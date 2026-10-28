@@ -7,5 +7,6 @@ export type BoardFilters = {
   startDate?: string[] | null;
   labels: string[] | null;
   customFields: Record<string, string[]> | null;
+  project: string[] | null;
   negated?: string[] | null;
 };

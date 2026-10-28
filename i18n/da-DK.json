@@ -2962,7 +2962,8 @@
 			"home": "Hjem",
 			"inbox": "Indbakke",
 			"myTasks": "Mine opgaver",
-			"invitePeople": "Invitér folk"
+			"invitePeople": "Invitér folk",
+			"tasks": "Tasks"
 		},
 		"projectList": {
 			"viewProject": "Vis projekt",
@@ -3120,7 +3121,8 @@
 				"editorNumberedList": "Nummereret liste",
 				"editorCodeBlock": "Kodeblok",
 				"editorUndo": "Fortryd",
-				"editorRedo": "Annullér fortryd"
+				"editorRedo": "Annullér fortryd",
+				"goToWorkspaceTasks": "Go to workspace tasks"
 			},
 			"title": "Tastaturgenveje",
 			"searchPlaceholder": "Søg efter handling eller tast",
@@ -3658,7 +3660,8 @@
 				"priority": "Prioritet",
 				"assignee": "Ansvarlig",
 				"dueDate": "Forfaldsdato",
-				"labels": "Etiketter"
+				"labels": "Etiketter",
+				"project": "Project"
 			},
 			"operators": {
 				"isAnyOf": "er en af",
@@ -3668,7 +3671,11 @@
 				"isNoneOf": "er ingen af",
 				"include": "indeholder",
 				"exclude": "udelader"
-			}
+			},
+			"moreMembers_one": "{{count}} more person",
+			"moreMembers_other": "{{count}} more people",
+			"quickFilterLabel": "Filter by assignee",
+			"unassigned": "Unassigned"
 		},
 		"calendar": {
 			"wrapTaskTitles": "Ombryd opgavetitler",
@@ -4115,6 +4122,18 @@
 			"description": "Kontakt en administrator for at gendanne adgangen.",
 			"otherWorkspaces": "Gå til arbejdsområder",
 			"manage": "Administrér arbejdsområder"
+		},
+		"tasks": {
+			"empty": "No open tasks",
+			"emptyDescription": "Tasks from every project you can see in this workspace show up here.",
+			"emptyFiltered": "No tasks match the current filters.",
+			"loadError": "Tasks couldn't be loaded.",
+			"moveFailed": "The task could not be moved.",
+			"moveNotAvailable": "{{project}} has no \"{{column}}\" column. Open the task to change its status.",
+			"pageTitle": "Tasks",
+			"retry": "Retry",
+			"showCompleted": "Show completed tasks",
+			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
 		}
 	},
 	"team": {

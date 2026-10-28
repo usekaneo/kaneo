@@ -1,10 +1,8 @@
-import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { PluginIcon } from "@/components/plugins/plugin-icon";
-import { cn } from "@/lib/cn";
 import { pluginLayoutId } from "@/lib/plugins/plugin-layout-id";
 import { useProjectPluginViews } from "@/lib/plugins/runtime/use-project-plugin-views";
-import { layoutColumns } from "./layout-columns";
+import { LayoutButtons, type LayoutOption } from "./layout-buttons";
 import {
   type ProjectRoute,
   type ProjectView,
@@ -17,12 +15,6 @@ type LayoutSwitchProps = {
   projectId: string;
   currentRoute: ProjectRoute;
   currentView: ProjectView;
-};
-
-type LayoutOption = {
-  id: ProjectView;
-  label: string;
-  icon: ReactNode;
 };
 
 export function LayoutSwitch({
@@ -48,36 +40,10 @@ export function LayoutSwitch({
   ];
 
   return (
-    <div
-      role="group"
-      aria-label={t("tasks:display.layout")}
-      className="grid gap-1 rounded-lg border border-border/80 bg-background p-1 dark:bg-input/32"
-      style={{
-        gridTemplateColumns: `repeat(${layoutColumns(layouts.length)}, minmax(0, 1fr))`,
-      }}
-    >
-      {layouts.map((layout) => {
-        const active = layout.id === currentView;
-        return (
-          <button
-            key={layout.id}
-            type="button"
-            aria-pressed={active}
-            onClick={() => goToView(layout.id)}
-            className={cn(
-              "flex h-13 min-w-0 flex-col items-center justify-center gap-1 rounded-[calc(var(--radius-lg)-5px)] px-1 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-              active
-                ? "bg-accent text-foreground"
-                : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
-            )}
-          >
-            <span aria-hidden="true" className="flex">
-              {layout.icon}
-            </span>
-            <span className="max-w-full truncate">{layout.label}</span>
-          </button>
-        );
-      })}
-    </div>
+    <LayoutButtons
+      layouts={layouts}
+      currentView={currentView}
+      onSelect={goToView}
+    />
   );
 }
