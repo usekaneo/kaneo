@@ -6,9 +6,12 @@ import {
   commentTable,
   taskTable,
 } from "../database/schema";
+import { queueStorageCleanup } from "./cleanup-queue";
 import { deleteS3Object } from "./s3";
 
 const ASSET_URL_PATTERN = /\/api\/asset\/([a-z0-9]+)/gi;
+
+type CleanupTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export function extractAssetIds(
   content: string | null | undefined,
@@ -44,12 +47,13 @@ export interface AssetCleanupScope {
  * the same task (description, comments, or activity comments).
  */
 async function isAssetReferencedElsewhere(
+  tx: CleanupTransaction,
   assetId: string,
   taskId: string,
 ): Promise<boolean> {
   const pattern = `%/api/asset/${assetId}%`;
 
-  const [taskRef] = await db
+  const [taskRef] = await tx
     .select({ description: taskTable.description })
     .from(taskTable)
     .where(and(eq(taskTable.id, taskId), like(taskTable.description, pattern)))
@@ -57,7 +61,7 @@ async function isAssetReferencedElsewhere(
 
   if (contentReferencesAsset(taskRef?.description, assetId)) return true;
 
-  const commentRefs = await db
+  const commentRefs = await tx
     .select({ content: commentTable.content })
     .from(commentTable)
     .where(
@@ -68,7 +72,7 @@ async function isAssetReferencedElsewhere(
     return true;
   }
 
-  const activityRefs = await db
+  const activityRefs = await tx
     .select({ content: activityTable.content })
     .from(activityTable)
     .where(
@@ -87,18 +91,25 @@ async function isAssetReferencedElsewhere(
   return false;
 }
 
+/**
+ * Drop the asset rows a content edit orphaned and hand their object keys to
+ * the storage cleanup queue. Runs inside the caller's transaction, so the
+ * reference check and the row deletion happen at the same point in time and
+ * the object itself is deleted later by the queue, never from the request.
+ */
 export async function deleteOrphanedAssets(
+  tx: CleanupTransaction,
   oldContent: string | null | undefined,
   newContent: string | null | undefined,
   scope: AssetCleanupScope,
 ): Promise<void> {
-  const oldIds = extractAssetIds(oldContent);
   const newIds = extractAssetIds(newContent);
-
-  const removedIds = [...oldIds].filter((id) => !newIds.has(id));
+  const removedIds = [...extractAssetIds(oldContent)].filter(
+    (id) => !newIds.has(id),
+  );
   if (removedIds.length === 0) return;
 
-  const assets = await db
+  const assets = await tx
     .select({ id: assetTable.id, objectKey: assetTable.objectKey })
     .from(assetTable)
     .where(
@@ -106,32 +117,53 @@ export async function deleteOrphanedAssets(
         inArray(assetTable.id, removedIds),
         eq(assetTable.taskId, scope.taskId),
       ),
-    );
+    )
+    .for("update");
 
-  const assetsToDelete: typeof assets = [];
+  const orphaned = [];
   for (const asset of assets) {
-    const stillReferenced = await isAssetReferencedElsewhere(
-      asset.id,
-      scope.taskId,
-    );
-    if (!stillReferenced) {
-      assetsToDelete.push(asset);
-    }
+    if (await isAssetReferencedElsewhere(tx, asset.id, scope.taskId)) continue;
+    orphaned.push(asset);
   }
+  if (orphaned.length === 0) return;
 
-  if (assetsToDelete.length === 0) return;
-
-  const deleteResults = await deleteS3Keys(
-    assetsToDelete.map((asset) => asset.objectKey),
+  await queueStorageCleanup(
+    tx,
+    orphaned.map((asset) => asset.objectKey),
   );
+  await tx.delete(assetTable).where(
+    inArray(
+      assetTable.id,
+      orphaned.map((asset) => asset.id),
+    ),
+  );
+}
 
-  const deletedAssetIds = assetsToDelete
-    .filter((_, index) => deleteResults[index]?.status === "fulfilled")
-    .map((asset) => asset.id);
+/**
+ * Same cleanup for callers that already committed their edit. The task row
+ * lock is what keeps a concurrent edit of the same task from re-adding an
+ * asset between the reference check and the row deletion.
+ */
+export async function runOrphanedAssetCleanup(
+  oldContent: string | null | undefined,
+  newContent: string | null | undefined,
+  scope: AssetCleanupScope,
+): Promise<void> {
+  const newIds = extractAssetIds(newContent);
+  const touched = [...extractAssetIds(oldContent)].some(
+    (id) => !newIds.has(id),
+  );
+  if (!touched) return;
 
-  if (deletedAssetIds.length === 0) return;
-
-  await db.delete(assetTable).where(inArray(assetTable.id, deletedAssetIds));
+  await db.transaction(async (tx) => {
+    const [task] = await tx
+      .select({ id: taskTable.id })
+      .from(taskTable)
+      .where(eq(taskTable.id, scope.taskId))
+      .for("update");
+    if (!task) return;
+    await deleteOrphanedAssets(tx, oldContent, newContent, scope);
+  });
 }
 
 export async function getTaskAssetKeys(taskId: string): Promise<string[]> {
