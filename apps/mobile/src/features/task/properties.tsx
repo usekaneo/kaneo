@@ -13,6 +13,7 @@ import { api } from "@/lib/api/endpoints";
 import type { WorkspaceMember } from "@/lib/api/types";
 import { daysOverdue, formatDate, isOverdue, toApiDate } from "@/lib/format";
 import { useAction } from "@/lib/query";
+import { useWorkspaceCapabilities } from "@/lib/use-workspace-capabilities";
 import {
   PRIORITIES,
   priorityLabel,
@@ -40,7 +41,7 @@ function PropChip({
   dashed,
 }: {
   children: ReactNode;
-  onPress: () => void;
+  onPress?: () => void;
   danger?: boolean;
   dashed?: boolean;
 }) {
@@ -48,6 +49,7 @@ function PropChip({
   return (
     <Touch
       onPress={onPress}
+      disabled={!onPress}
       style={{
         flexDirection: "row",
         alignItems: "center",
@@ -86,6 +88,9 @@ export function Properties({
   const { run } = useAction();
   const [picker, setPicker] = useState<Picker>(null);
   const { task, columns, labels } = detail;
+  const { data: capabilities } = useWorkspaceCapabilities(workspaceId ?? "");
+  const canChangeLabels =
+    capabilities?.updateTasks && capabilities.updateLabels;
   const assignee = members.find(
     (m) => m.id === (task.assigneeId ?? task.userId),
   );
@@ -164,7 +169,10 @@ export function Properties({
           {assigneeName ?? t("mobile:taskFields.assignee")}
         </Txt>
       </PropChip>
-      <PropChip onPress={() => setPicker("labels")} dashed={!labels.length}>
+      <PropChip
+        onPress={canChangeLabels ? () => setPicker("labels") : undefined}
+        dashed={!labels.length}
+      >
         {labels.length ? (
           labels.map((l) => (
             <View

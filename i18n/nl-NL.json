@@ -4535,6 +4535,7 @@
 			"signInRejected": "De server heeft het inloggen geweigerd.",
 			"tooManyRequests": "Te veel verzoeken. Wacht even.",
 			"unreachable": "Kan de server niet bereiken. Controleer je verbinding en het serveradres.",
+			"httpsRequired": "Gebruik een HTTPS-adres om veilig in te loggen.",
 			"uploadFailed": "Uploaden mislukt ({{status}})"
 		},
 		"home": {
@@ -4968,7 +4969,7 @@
 			"selfHosted": "Zelfgehost",
 			"sendTo": "Versturen naar {{email}}",
 			"serverAddress": "Serveradres",
-			"serverAddressHint": "Het adres waarop je Kaneo opent. Gebruik http:// voor servers zonder TLS. Voer het API-adres in als de API op een andere host draait.",
+			"serverAddressHint": "Voer het HTTPS-adres van Kaneo in. Als de API op een andere server draait, gebruik dan het HTTPS-adres van de API.",
 			"signIn": "Inloggen",
 			"signUp": {
 				"name": "Naam",

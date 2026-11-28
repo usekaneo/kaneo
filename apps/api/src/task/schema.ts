@@ -189,6 +189,8 @@ export const finalizeStagedImageUploadBody = finalizeImageUploadBody.extend({
   surface: z.literal("description"),
 });
 
+const MAX_REORDER_TASKS = 10_000;
+
 export const reorderTasksBody = z.object({
   projectId: z.string(),
   expectedTasks: z
@@ -199,6 +201,7 @@ export const reorderTasksBody = z.object({
         status: z.string(),
       }),
     )
+    .max(MAX_REORDER_TASKS)
     .optional()
     .describe(
       "Previous complete contents of the affected columns; stale snapshots return 409",
@@ -211,5 +214,6 @@ export const reorderTasksBody = z.object({
         status: z.string().optional(),
       }),
     )
-    .min(1),
+    .min(1)
+    .max(MAX_REORDER_TASKS),
 });

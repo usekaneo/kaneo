@@ -4455,6 +4455,7 @@
 			"signInRejected": "サーバーがサインインを拒否しました。",
 			"tooManyRequests": "リクエストが多すぎます。しばらくお待ちください。",
 			"unreachable": "サーバーに接続できません。接続状況とサーバーアドレスを確認してください。",
+			"httpsRequired": "安全にログインするには、HTTPS アドレスで接続してください。",
 			"uploadFailed": "アップロードに失敗しました（{{status}}）"
 		},
 		"home": {
@@ -4884,7 +4885,7 @@
 			"selfHosted": "セルフホスト",
 			"sendTo": "{{email}} に送信",
 			"serverAddress": "サーバーアドレス",
-			"serverAddressHint": "Kaneo にアクセスするアドレスです。TLS のないサーバーには http:// を使用してください。API が別のホストで動作している場合は、API のアドレスを入力してください。",
+			"serverAddressHint": "Kaneo の HTTPS アドレスを入力してください。API が別のホストにある場合は、API の HTTPS アドレスを入力してください。",
 			"signIn": "サインイン",
 			"signUp": {
 				"name": "名前",

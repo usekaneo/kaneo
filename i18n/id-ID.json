@@ -4291,6 +4291,7 @@
 		"errors": {
 			"notSignedIn": "Belum masuk",
 			"unreachable": "Tidak dapat menjangkau server. Periksa koneksi dan alamat server Anda.",
+			"httpsRequired": "Gunakan alamat HTTPS untuk masuk dengan aman.",
 			"sessionExpired": "Sesi Anda telah berakhir. Silakan masuk lagi.",
 			"forbidden": "Anda tidak memiliki izin untuk melakukannya.",
 			"notFound": "Tidak ditemukan.",
@@ -4312,7 +4313,7 @@
 			"captcha": "Server ini memerlukan pemeriksaan browser untuk langkah ini. Gunakan “Lanjutkan di browser”.",
 			"invalidClient": "Server ini tidak mengizinkan masuk dengan perangkat. Minta admin menambahkan “kaneo-cli” ke DEVICE_AUTH_CLIENT_IDS, atau masuk dengan kata sandi atau API key.",
 			"serverAddress": "Alamat server",
-			"serverAddressHint": "Alamat yang Anda gunakan untuk membuka Kaneo. Gunakan http:// untuk server tanpa TLS. Jika API berjalan di host lain, masukkan alamat API.",
+			"serverAddressHint": "Masukkan alamat HTTPS Kaneo. Jika API berjalan di server lain, gunakan alamat HTTPS API tersebut.",
 			"connect": "Hubungkan",
 			"recent": "Terbaru",
 			"change": "Ubah",

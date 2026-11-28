@@ -25,6 +25,7 @@ import {
   validateTaskAssetUploadInput,
   verifyTaskAssetUpload,
 } from "../storage/s3";
+import { boundedRequestBody } from "../utils/bounded-request-body";
 import { normalizeApiServerUrl } from "../utils/openapi-spec";
 import {
   hasWorkspacePermission,
@@ -253,8 +254,9 @@ const reorderTasksRoute = createRoute({
   tags: ["Tasks"],
   summary: "Reorder or move cards",
   description:
-    "Atomically update positions and optional column status for cards in one project. Other task fields are preserved.",
+    "Atomically update positions and optional column status for cards in one project. Other task fields are preserved. Each array is limited to 10,000 entries.",
   middleware: [
+    boundedRequestBody(2 * 1024 * 1024),
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ task: ["update"] }),
     requireEntitlement,
@@ -277,6 +279,7 @@ const reorderTasksRoute = createRoute({
     404: errorResponse(
       "Project not found, or tasks do not belong to the project",
     ),
+    413: errorResponse("Request body exceeds 2 MiB"),
     409: errorResponse(
       "Board changed or task moved; refresh before reordering",
     ),

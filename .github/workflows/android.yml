@@ -1,8 +1,7 @@
 name: Android APK
 
-# Builds a release APK of apps/mobile and uploads it as a workflow artifact. With the signing
-# secrets set, the APK is signed with the Kaneo release key, so later builds install as updates.
-# Without them (forks, or before the key exists) it falls back to the debug key.
+# Pull requests produce debug-signed APKs. Manual builds from main can use
+# release credentials stored in the protected android-release environment.
 
 on:
   pull_request:
@@ -26,8 +25,12 @@ permissions:
 
 jobs:
   apk:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    environment: ${{ github.event_name == 'workflow_dispatch' && 'android-release' || 'android-preview' }}
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 60
+    env:
+      SIGNED_WITH: ${{ github.event_name == 'pull_request' && 'debug' || 'release' }}
     steps:
       - name: Checkout repository
         uses: useblacksmith/checkout@2b9fe87d796feea153b455ec2f3125b471a7b0e7 # v1
@@ -65,28 +68,29 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
 
-      - name: Prepare the release key
+      - name: Build the release-signed APK
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        working-directory: apps/mobile/android
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KANEO_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KANEO_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KANEO_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set; signing with the debug key. This APK can't be updated by a release-signed one."
-            echo "SIGNED_WITH=debug" >> "$GITHUB_ENV"
-            exit 0
-          fi
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
-          {
-            echo "KANEO_ANDROID_KEYSTORE=$RUNNER_TEMP/release.keystore"
-            echo "KANEO_ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
-            echo "KANEO_ANDROID_KEY_ALIAS=$KEY_ALIAS"
-            echo "KANEO_ANDROID_KEY_PASSWORD=$KEY_PASSWORD"
-            echo "SIGNED_WITH=release"
-          } >> "$GITHUB_ENV"
+          set -euo pipefail
+          : "${KEYSTORE_BASE64:?Configure ANDROID_KEYSTORE_BASE64 in android-release}"
+          : "${KANEO_ANDROID_KEYSTORE_PASSWORD:?Configure ANDROID_KEYSTORE_PASSWORD in android-release}"
+          : "${KANEO_ANDROID_KEY_ALIAS:?Configure ANDROID_KEY_ALIAS in android-release}"
+          : "${KANEO_ANDROID_KEY_PASSWORD:?Configure ANDROID_KEY_PASSWORD in android-release}"
+          umask 077
+          export KANEO_ANDROID_KEYSTORE="$RUNNER_TEMP/release.keystore"
+          trap 'rm -f "$KANEO_ANDROID_KEYSTORE"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KANEO_ANDROID_KEYSTORE"
+          unset KEYSTORE_BASE64
+          ./gradlew assembleRelease --no-daemon
 
-      - name: Build the APK
+      - name: Build the debug-signed APK
+        if: github.event_name == 'pull_request'
         working-directory: apps/mobile/android
         run: ./gradlew assembleRelease --no-daemon
 

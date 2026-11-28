@@ -123,10 +123,10 @@ async function applyLabelFields(
 }
 
 /** Reads the issue under the field-label lease; "defer" leaves it to replay. */
-async function readAndApply(
+export async function readAndApplyLabelFields(
   integration: Integration,
   link: Link,
-  added: string | null | undefined,
+  added?: string | null,
 ): Promise<"done" | "defer"> {
   try {
     return await withSyncLease(
@@ -201,7 +201,7 @@ export async function syncLabelFieldsFromIssue(
   if (remaining <= 0) return defer(integration, link, added);
   let timedOut = false;
   let timer: NodeJS.Timeout | undefined;
-  const work = readAndApply(integration, link, added);
+  const work = readAndApplyLabelFields(integration, link, added);
   // A read that outlives the budget finishes in the background.
   work.catch(() => {
     if (timedOut)
