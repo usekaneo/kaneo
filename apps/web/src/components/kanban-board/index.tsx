@@ -19,6 +19,7 @@ import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import { useMutation } from "@tanstack/react-query";
 import reorderTasks, { type TaskReorder } from "@/fetchers/task/reorder-tasks";
 import { toast } from "@/lib/toast";
+import { HttpError } from "@/lib/http-error";
 import { useTranslation } from "react-i18next";
 import { rollbackBoardReorder } from "./apply-reorder";
 import { boardCollisionDetection } from "./board-collision-detection";
@@ -89,7 +90,7 @@ function KanbanBoard({
       for (const task of variables.tasks)
         void queryClient.invalidateQueries({ queryKey: ["task", task.id] });
     },
-    onError: (_error, variables, context) => {
+    onError: (error, variables, context) => {
       const previous = context?.previousBoard;
       if (previous) {
         const current = queryClient.getQueryData<ProjectWithTasks>([
@@ -105,7 +106,11 @@ function KanbanBoard({
             setProject(restored);
         }
       }
-      toast.error(t("tasks:board.reorderFailed"));
+      const detail =
+        error instanceof HttpError && [400, 413].includes(error.status)
+          ? (error.issues?.[0]?.message ?? error.message)
+          : undefined;
+      toast.error(t("tasks:board.reorderFailed"), { description: detail });
       void queryClient.invalidateQueries({ queryKey: ["tasks", project.id] });
     },
   });
