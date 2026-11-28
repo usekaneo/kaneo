@@ -47,7 +47,13 @@ vi.mock("../database", () => {
       returning() {
         return builder;
       },
-      then(resolve: (rows: unknown[]) => unknown, reject: (e: unknown) => unknown) {
+      // The code under test awaits the query builder, so the stand-in has to be
+      // thenable as well.
+      // eslint-disable-next-line unicorn/no-thenable
+      then(
+        resolve: (rows: unknown[]) => unknown,
+        reject: (e: unknown) => unknown,
+      ) {
         return Promise.resolve(
           state.rows.get(builder.table as object) ?? [],
         ).then(resolve, reject);
@@ -132,8 +138,8 @@ describe("asset cleanup after a content edit", () => {
 
 describe("extractAssetIds", () => {
   it("collects each asset id once", () => {
-    expect([...extractAssetIds(`${content("a1")} ${content("a1", "b2")}`)]).toEqual(
-      ["a1", "b2"],
-    );
+    expect([
+      ...extractAssetIds(`${content("a1")} ${content("a1", "b2")}`),
+    ]).toEqual(["a1", "b2"]);
   });
 });
