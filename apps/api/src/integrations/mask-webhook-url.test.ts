@@ -1,6 +1,12 @@
 import { expect, it } from "vite-plus/test";
 import { maskWebhookUrl } from "./mask-webhook-url";
 
+const credentialedUrl = new URL(
+  "https://hooks.example.com/hooks/abcdefgh1234?token=query#secret",
+);
+credentialedUrl.username = "user";
+credentialedUrl.password = "password";
+
 it.each([
   [
     "keeps the origin and non-secret path segments",
@@ -9,7 +15,7 @@ it.each([
   ],
   [
     "drops credentials, query strings, and fragments",
-    "https://user:password@hooks.example.com/hooks/abcdefgh1234?token=query#secret",
+    credentialedUrl.href,
     "https://hooks.example.com/hooks/abcd…1234",
   ],
   [
