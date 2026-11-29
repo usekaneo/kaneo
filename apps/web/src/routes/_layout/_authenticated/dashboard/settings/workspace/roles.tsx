@@ -608,7 +608,7 @@ export function PermissionList({
   );
 }
 
-function DraftEditor({
+export function DraftEditor({
   workspaceId,
   existingNames,
   onCreated,
@@ -641,6 +641,22 @@ function DraftEditor({
     const trimmed = name.trim().toLowerCase();
     if (!trimmed) {
       toast.error(t("settings:workspaceRoles.validation.nameRequired"));
+      return;
+    }
+    if (trimmed.includes(",")) {
+      toast.error(
+        t("settings:workspaceRoles.validation.noCommas", {
+          defaultValue: "Role name may not contain commas.",
+        }),
+      );
+      return;
+    }
+    if (trimmed.length > 64) {
+      toast.error(
+        t("settings:workspaceRoles.validation.nameTooLong", {
+          defaultValue: "Role name must be 64 characters or fewer.",
+        }),
+      );
       return;
     }
     if (existingNames.map((n) => n.toLowerCase()).includes(trimmed)) {
@@ -687,6 +703,7 @@ function DraftEditor({
             onChange={(e) => setName(e.target.value)}
             placeholder={t("settings:workspaceRoles.namePlaceholder")}
             className="w-full sm:w-64"
+            maxLength={64}
             autoFocus
             disabled={isPending}
           />
