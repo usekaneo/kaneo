@@ -4,6 +4,7 @@ import type { ProjectWithTasks } from "@/types/project";
 export function applyBoardReorder(
   project: ProjectWithTasks,
   tasks: Array<{ id: string; position: number | null; status?: string }>,
+  previousOrder?: ReadonlyMap<string, number>,
 ): ProjectWithTasks {
   const changes = new Map(tasks.map((task) => [task.id, task]));
   return produce(project, (draft) => {
@@ -40,7 +41,13 @@ export function applyBoardReorder(
     for (const { task, slug } of moved)
       buckets.find((bucket) => bucket.slug === slug)?.tasks.push(task);
     for (const bucket of buckets)
-      bucket.tasks.sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+      bucket.tasks.sort(
+        (a, b) =>
+          (a.position ?? Infinity) - (b.position ?? Infinity) ||
+          (previousOrder?.get(a.id) ?? Infinity) -
+            (previousOrder?.get(b.id) ?? Infinity) ||
+          0,
+      );
   });
 }
 
@@ -49,16 +56,16 @@ export function rollbackBoardReorder(
   previous: ProjectWithTasks,
   tasks: Array<{ id: string; position: number; status?: string }>,
 ) {
-  const prior = new Map(
-    previous.columns
-      .flatMap((column) => column.tasks)
-      .map((task) => [task.id, task]),
-  );
-  const cards = new Map(
-    current.columns
-      .flatMap((column) => column.tasks)
-      .map((task) => [task.id, task]),
-  );
+  const indexTasks = (board: ProjectWithTasks) =>
+    new Map(
+      [
+        ...board.columns.flatMap((column) => column.tasks),
+        ...board.plannedTasks,
+        ...board.archivedTasks,
+      ].map((task) => [task.id, task]),
+    );
+  const prior = indexTasks(previous);
+  const cards = indexTasks(current);
   if (
     !tasks.every(
       (change) =>
@@ -68,6 +75,9 @@ export function rollbackBoardReorder(
     )
   )
     return null;
+  const previousOrder = new Map(
+    [...prior.keys()].map((id, index) => [id, index]),
+  );
   return applyBoardReorder(
     current,
     tasks.flatMap((change) => {
@@ -82,5 +92,6 @@ export function rollbackBoardReorder(
           ]
         : [];
     }),
+    previousOrder,
   );
 }

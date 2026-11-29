@@ -111,7 +111,7 @@ const update = {
   type: "TASK_UPDATED",
   projectId: "project",
   taskId: "private-task",
-};
+} as const;
 beforeEach(() => {
   m.redis = false;
   m.admins.mockResolvedValue([]);

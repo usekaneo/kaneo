@@ -4,7 +4,6 @@ import reorderTasks, { type TaskReorder } from "@/fetchers/task/reorder-tasks";
 import { rollbackBoardReorder } from "@/components/kanban-board/apply-reorder";
 import { invalidateMyWork } from "@/lib/invalidate-my-work";
 import { toast } from "@/lib/toast";
-import useProjectStore from "@/store/project";
 import type { ProjectWithTasks } from "@/types/project";
 
 export function useReorderTasks() {
@@ -33,11 +32,7 @@ export function useReorderTasks() {
       const restored = current
         ? rollbackBoardReorder(current, previousBoard, tasks)
         : null;
-      if (restored) {
-        queryClient.setQueryData(queryKey, restored);
-        const { project, setProject } = useProjectStore.getState();
-        if (project?.id === projectId) setProject(restored);
-      }
+      if (restored) queryClient.setQueryData(queryKey, restored);
       toast.error(t("tasks:board.reorderFailed"));
       void queryClient.invalidateQueries({ queryKey });
     },

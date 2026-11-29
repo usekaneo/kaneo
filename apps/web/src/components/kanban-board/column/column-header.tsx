@@ -1,28 +1,30 @@
-import { produce } from "immer";
 import { Archive, Plus, ArchiveIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import CreateTaskModal from "@/components/shared/modals/create-task-modal";
-import { useUpdateTask } from "@/hooks/mutations/task/use-update-task";
+import { useBulkArchiveTasks } from "@/hooks/mutations/task/use-bulk-archive-tasks";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { getColumnIcon } from "@/lib/column";
 import { toast } from "@/lib/toast";
-import useProjectStore from "@/store/project";
 import type { ProjectWithTasks } from "@/types/project";
 import { ArchiveTasksModal } from "../../shared/modals/archive-tasks-modal";
 
 type ColumnHeaderProps = {
+  projectId: string;
+  archiveTasks: ProjectWithTasks["columns"][number]["tasks"];
   column: ProjectWithTasks["columns"][number];
   disableCollectionActions?: boolean;
 };
 
 export function ColumnHeader({
+  projectId,
   column,
+  archiveTasks,
   disableCollectionActions = false,
 }: ColumnHeaderProps) {
   const { t } = useTranslation();
-  const { project, setProject } = useProjectStore();
-  const { mutate: updateTask } = useUpdateTask();
+  const { mutateAsync: bulkArchive, isPending: isArchiving } =
+    useBulkArchiveTasks();
   const { canUpdateTasks, canCreateTasks } = useWorkspacePermission();
   const canTask = canUpdateTasks();
   const canCreate = canCreateTasks();
@@ -30,30 +32,25 @@ export function ColumnHeader({
   const [isArchiveModalOpen, setIsArchiveModalOpen] = useState(false);
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
 
-  const handleConfirmArchive = () => {
-    if (disableCollectionActions || !column.isFinal || !project) return;
-
-    const updatedProject = produce(project, (draft) => {
-      const archivedColumn = draft?.columns?.find(
-        (col) => col.id === column.id,
+  const handleConfirmArchive = async () => {
+    if (
+      disableCollectionActions ||
+      isArchiving ||
+      !column.isFinal ||
+      !archiveTasks.length
+    )
+      return;
+    try {
+      const { updatedCount } = await bulkArchive(
+        archiveTasks.map((task) => task.id),
       );
-      if (!archivedColumn) return;
-
-      for (const task of archivedColumn.tasks) {
-        updateTask({
-          ...task,
-          status: "archived",
-        });
-      }
-
-      archivedColumn.tasks = [];
-    });
-
-    setProject(updatedProject);
-    toast.success(t("tasks:archive.success", { count: column.tasks.length }), {
-      icon: ArchiveIcon,
-    });
-    setIsArchiveModalOpen(false);
+      toast.success(t("tasks:archive.success", { count: updatedCount }), {
+        icon: ArchiveIcon,
+      });
+      setIsArchiveModalOpen(false);
+    } catch {
+      toast.error(t("tasks:bulk.archiveError"));
+    }
   };
 
   return (
@@ -98,16 +95,16 @@ export function ColumnHeader({
       <CreateTaskModal
         open={isTaskModalOpen}
         onClose={() => setIsTaskModalOpen(false)}
-        projectId={project?.id}
+        projectId={projectId}
         status={column.id}
       />
 
       <ArchiveTasksModal
         open={isArchiveModalOpen}
         onClose={() => setIsArchiveModalOpen(false)}
-        disabled={disableCollectionActions}
+        disabled={disableCollectionActions || isArchiving}
         onConfirm={handleConfirmArchive}
-        taskCount={column.tasks.length}
+        taskCount={archiveTasks.length}
       />
     </div>
   );

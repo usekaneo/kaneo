@@ -116,12 +116,8 @@ vi.mock("@/hooks/use-workspace-permission", () => ({
   }),
 }));
 
-vi.mock("@/store/project", () => ({
-  default: () => ({
-    project: {
-      columns: [],
-    },
-  }),
+vi.mock("@/hooks/queries/task/use-cached-project", () => ({
+  useCachedProject: () => ({ columns: [] }),
 }));
 
 vi.mock("react-i18next", () => ({

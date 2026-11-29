@@ -16,7 +16,6 @@ import {
   vi,
 } from "vite-plus/test";
 import useBacklogBulkSelectionStore from "@/store/backlog-bulk-selection";
-import useProjectStore from "@/store/project";
 import type { ProjectWithTasks } from "@/types/project";
 import type Task from "@/types/task";
 import BacklogTaskRow from "./backlog-task-row";
@@ -43,7 +42,10 @@ const { useSortable } = vi.hoisted(() => ({
   })),
 }));
 vi.mock("@dnd-kit/sortable", () => ({ useSortable }));
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => vi.fn(),
+  useParams: () => ({ projectId: "project-1" }),
+}));
 vi.mock("@/hooks/mutations/task/use-delete-task", () => ({
   useDeleteTask: () => ({ mutateAsync: vi.fn() }),
 }));
@@ -112,7 +114,7 @@ const project: ProjectWithTasks = {
 };
 
 beforeEach(() => {
-  useProjectStore.setState({ project });
+  testQueryClient.setQueryData(["tasks", project.id], project);
   useBacklogBulkSelectionStore.setState(
     useBacklogBulkSelectionStore.getInitialState(),
   );
@@ -269,13 +271,17 @@ describe("backlog row subscriptions", () => {
     );
     useSortable.mockClear();
     act(() =>
-      useProjectStore
-        .getState()
-        .setProject({ ...project, description: "Updated description" }),
+      testQueryClient.setQueryData(["tasks", project.id], {
+        ...project,
+        description: "Updated description",
+      }),
     );
     expect(useSortable).not.toHaveBeenCalled();
     act(() =>
-      useProjectStore.getState().setProject({ ...project, slug: "NEW" }),
+      testQueryClient.setQueryData(["tasks", project.id], {
+        ...project,
+        slug: "NEW",
+      }),
     );
     expect(
       useSortable.mock.calls.map(([options]) => options.id).sort(),

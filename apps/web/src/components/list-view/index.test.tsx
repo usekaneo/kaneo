@@ -35,7 +35,6 @@ const m = vi.hoisted(() => ({
   },
   mutate: vi.fn(),
   reorder: vi.fn(),
-  setProject: vi.fn(),
   relations: { data: [] as unknown[], isLoading: false, isError: false },
   refetchRelations: vi.fn(),
 }));
@@ -50,14 +49,11 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
   useRouter: () => ({ preloadRoute: () => Promise.resolve() }),
 }));
-vi.mock("@/hooks/mutations/task/use-update-task", () => ({
-  useUpdateTask: () => ({ mutate: m.mutate }),
+vi.mock("@/hooks/mutations/task/use-bulk-archive-tasks", () => ({
+  useBulkArchiveTasks: () => ({ mutateAsync: m.mutate, isPending: false }),
 }));
 vi.mock("@/fetchers/task/reorder-tasks", () => ({
   default: m.reorder,
-}));
-vi.mock("@/store/project", () => ({
-  default: () => ({ setProject: m.setProject }),
 }));
 vi.mock("@/hooks/queries/task-relation/use-get-project-task-relations", () => ({
   default: () => ({ ...m.relations, refetch: m.refetchRelations }),
@@ -109,7 +105,6 @@ it("disables keyboard sensors and rejects drag completion on a partial board", (
     } as DragEndEvent),
   );
   expect(m.mutate).not.toHaveBeenCalled();
-  expect(m.setProject).not.toHaveBeenCalled();
 });
 
 it("sends only the moved card's status and position on a filtered cross-column drop", async () => {
@@ -153,11 +148,10 @@ it("sends only the moved card's status and position on a filtered cross-column d
       over: { id: "target" },
     } as DragEndEvent),
   );
-  const optimistic = m.setProject.mock.lastCall?.[0];
+  const optimistic = queryClient.getQueryData<ProjectWithTasks>(["tasks", "p"]);
   expect(
-    optimistic.columns.map((column: { tasks: unknown[] }) => column.tasks),
+    optimistic?.columns.map((column: { tasks: unknown[] }) => column.tasks),
   ).toEqual([[hidden], [target, { ...moving, position: 1, status: "doing" }]]);
-  expect(queryClient.getQueryData(["tasks", "p"])).toBe(optimistic);
   await waitFor(() =>
     expect(m.reorder).toHaveBeenCalledExactlyOnceWith({
       projectId: "p",
@@ -174,7 +168,7 @@ it("sends only the moved card's status and position on a filtered cross-column d
   expect(m.mutate).not.toHaveBeenCalled();
 });
 
-it("blocks archive-all during pagination or errors, including an already-open confirmation", () => {
+it("blocks archive-all on partial boards and includes hidden tasks once complete", async () => {
   const column = {
     id: "done",
     name: "Done",
@@ -209,12 +203,11 @@ it("blocks archive-all during pagination or errors, including an already-open co
   expect(m.archive.disabled).toBe(true);
   act(() => m.archive.onConfirm?.());
   expect(m.mutate).not.toHaveBeenCalled();
-  expect(m.setProject).not.toHaveBeenCalled();
-  rerender(<ListView project={complete} />);
+  rerender(<ListView project={project} completeProject={complete} />);
   expect(m.archive.taskCount).toBe(2);
-  act(() => m.archive.onConfirm?.());
-  expect(m.mutate).toHaveBeenCalledTimes(2);
-  expect(m.setProject).toHaveBeenCalledOnce();
+  m.mutate.mockResolvedValueOnce({ success: true, updatedCount: 2 });
+  await act(async () => void (await m.archive.onConfirm?.()));
+  expect(m.mutate).toHaveBeenCalledExactlyOnceWith(["a", "b"]);
 });
 
 // Without relations every task renders as a top-level row, which reads

@@ -17,14 +17,14 @@ import useGetProjectMembers from "@/hooks/queries/workspace-users/use-get-projec
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { PriorityGlyph } from "@/components/task-chips/priority-glyph";
 import { type ToastIcon, toast } from "@/lib/toast";
-import useProjectStore from "@/store/project";
+import { useCachedProject } from "@/hooks/queries/task/use-cached-project";
 
 export function useBulkActions(
   selectedTaskIds: Set<string>,
   clearSelection: () => void,
 ) {
   const { t } = useTranslation();
-  const { project } = useProjectStore();
+  const project = useCachedProject();
   const operations = useBulkOperations();
   const { data: workspace } = useActiveWorkspace();
   const { data: members = [] } = useGetProjectMembers({

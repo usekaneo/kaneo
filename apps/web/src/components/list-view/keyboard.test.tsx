@@ -1,4 +1,9 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+  skipToken,
+} from "@tanstack/react-query";
 import {
   act,
   cleanup,
@@ -13,7 +18,6 @@ import { shortcutRegistry } from "@/lib/shortcuts/registry";
 import { ShortcutTestWrapper } from "@/lib/shortcuts/shortcut-test-wrapper";
 import useBulkSelectionStore from "@/store/bulk-selection";
 import type { ProjectWithTasks } from "@/types/project";
-import useProjectStore from "@/store/project";
 import ListView from ".";
 
 const mocks = vi.hoisted(() => ({ reorder: vi.fn() }));
@@ -104,8 +108,10 @@ function mount({ hideSubtasks = false }: { hideSubtasks?: boolean } = {}) {
     ],
   } as ProjectWithTasks;
   function ListFixture() {
-    const project =
-      useProjectStore((state) => state.project) ?? originalProject;
+    const { data: project = originalProject } = useQuery<ProjectWithTasks>({
+      queryKey: ["tasks", originalProject.id],
+      queryFn: skipToken,
+    });
     const shown = hideSubtasks
       ? {
           ...project,
@@ -125,6 +131,7 @@ function mount({ hideSubtasks = false }: { hideSubtasks?: boolean } = {}) {
   }
 
   const queryClient = new QueryClient();
+  queryClient.setQueryData(["tasks", originalProject.id], originalProject);
   render(
     <QueryClientProvider client={queryClient}>
       <ShortcutTestWrapper>
@@ -143,7 +150,6 @@ afterEach(() => {
   localStorage.clear();
   useBulkSelectionStore.getState().clearFocus();
   useBulkSelectionStore.getState().clearSelection();
-  useProjectStore.getState().setProject(undefined);
   vi.clearAllMocks();
 });
 
@@ -234,10 +240,10 @@ it("moves a nested-only subtask optimistically and sends only reorder fields", a
     document.querySelector('[data-task-row-id="parent/child"]'),
   ).toHaveAttribute("data-task-position", "2");
   expect(document.querySelector('[data-task-row-id="child"]')).toBeNull();
-  const optimistic = useProjectStore.getState().project;
-  expect(queryClient.getQueryData(["tasks", originalProject.id])).toEqual(
-    optimistic,
-  );
+  const optimistic = queryClient.getQueryData<ProjectWithTasks>([
+    "tasks",
+    originalProject.id,
+  ]);
   expect(optimistic?.columns[1].tasks).toEqual([
     originalProject.columns[1].tasks[1],
     { ...originalProject.columns[1].tasks[0], position: 2 },
@@ -255,12 +261,13 @@ it("moves a nested-only subtask optimistically and sends only reorder fields", a
 });
 
 it("keeps hidden subtasks in the optimistic project after moving a visible row", async () => {
-  const { originalProject } = mount({ hideSubtasks: true });
+  const { originalProject, queryClient } = mount({ hideSubtasks: true });
   press("j", "KeyJ");
   press("ArrowDown", "ArrowDown", true);
-  expect(useProjectStore.getState().project?.columns[1]).toBe(
-    originalProject.columns[1],
-  );
+  expect(
+    queryClient.getQueryData<ProjectWithTasks>(["tasks", originalProject.id])
+      ?.columns[1],
+  ).toBe(originalProject.columns[1]);
   expect(
     document.querySelector('[data-task-row-id="parent/child"]'),
   ).toBeVisible();

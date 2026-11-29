@@ -13047,8 +13047,8 @@
                             "integer",
                             "null"
                           ],
-                          "minimum": 0,
-                          "maximum": 2147483646
+                          "minimum": -2147483648,
+                          "maximum": 2147483647
                         },
                         "status": {
                           "type": "string"

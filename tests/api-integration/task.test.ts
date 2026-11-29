@@ -467,6 +467,29 @@ describe("partial task updates", () => {
       });
 
     expect((await patch({ dueDate: "2030-01-10" })).status).toBe(400);
+    const invalidDueDate = "2030-01-10";
+    const dedicatedUpdate = await app.request(`/api/task/due-date/${task.id}`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ dueDate: invalidDueDate }),
+    });
+    expect(dedicatedUpdate.status).toBe(400);
+
+    const bulkUpdate = await app.request("/api/task/bulk", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        taskIds: [task.id],
+        operation: "updateDueDate",
+        value: invalidDueDate,
+      }),
+    });
+    expect(bulkUpdate.status).toBe(400);
+    const unchanged = await db.query.taskTable.findFirst({
+      where: eq(schema.taskTable.id, task.id),
+    });
+    expect(unchanged?.dueDate).toEqual(new Date("2030-01-19"));
+
     const response = await patch({ dueDate: "2030-01-18" });
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({

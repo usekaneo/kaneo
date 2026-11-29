@@ -23,7 +23,13 @@ export function GitlabIssuesSection({
   const handleImport = async () => {
     if (!canImport) return;
     try {
-      await importIssues(projectId);
+      const result = await importIssues(projectId);
+      if (result.errors?.length) {
+        toast.warning(t("settings:gitlabIntegration.toast.importError"), {
+          description: result.errors[0],
+        });
+        return;
+      }
       toast.success(t("settings:gitlabIntegration.toast.issuesImported"), {
         icon: ImportIcon,
       });

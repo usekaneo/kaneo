@@ -1,13 +1,32 @@
-export type ProjectBroadcastMessage = {
-  type: string;
+type ProjectMessageType =
+  | "COMMENT_UPDATED"
+  | "PROJECT_MEMBERS_UPDATED"
+  | "PROJECT_MOVED"
+  | "PROJECT_UPDATED"
+  | "TASK_CREATED"
+  | "TASK_DELETED"
+  | "TASK_LABEL_UPDATED"
+  | "TASK_MOVED"
+  | "TASK_RELATION_UPDATED"
+  | "TASK_UPDATED";
+
+type ProjectMessageFields = {
   projectId: string;
   taskId?: string;
-  tasks?: Array<{ id: string; position: number; status?: string }>;
   sourceTaskId?: string;
   targetTaskId?: string;
   linksChanged?: boolean;
   taskTitleChanged?: boolean;
 };
+
+export type ProjectBroadcastMessage = ProjectMessageFields &
+  (
+    | { type: ProjectMessageType }
+    | {
+        type: "TASKS_REORDERED";
+        tasks: Array<{ id: string; position: number | null; status?: string }>;
+      }
+  );
 
 export type BroadcastMessage = {
   projectId: string;

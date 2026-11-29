@@ -1,9 +1,9 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
-import { columnTable, projectTable, taskTable } from "../../database/schema";
+import { projectTable, taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
-import { assertValidTaskStatus } from "../validate-task-fields";
+import { resolveTaskStatusColumn } from "./resolve-task-status-column";
 import { assertTaskPosition } from "./next-task-position";
 import { publishTaskMutation } from "./task-mutation-effects";
 
@@ -22,17 +22,6 @@ export default async function reorderTasks(
       tasks.flatMap((task) => (task.status === undefined ? [] : [task.status])),
     ),
   ];
-  const columns = new Map<string, string | null>();
-  for (const status of statuses) {
-    await assertValidTaskStatus(status, projectId);
-    const column = await db.query.columnTable.findFirst({
-      where: and(
-        eq(columnTable.projectId, projectId),
-        eq(columnTable.slug, status),
-      ),
-    });
-    columns.set(status, column?.id ?? null);
-  }
   const { before, after, workspaceId } = await db.transaction(async (tx) => {
     // Task creation, duplication and moves lock this same row while allocating positions.
     const [project] = await tx
@@ -42,6 +31,10 @@ export default async function reorderTasks(
       .for("update");
     if (!project)
       throw new HTTPException(404, { message: "Project not found" });
+    const columns = new Map<string, string | null>();
+    for (const status of statuses) {
+      columns.set(status, await resolveTaskStatusColumn(tx, projectId, status));
+    }
     // Lock all affected cards together; a concurrent move cannot escape the
     // scope check between reading their current state and writing positions.
     const before = await tx
