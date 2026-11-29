@@ -22241,6 +22241,203 @@
 						}
 					},
 					"required": ["photos"]
+				},
+				"agent": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"title": {
+							"type": "string"
+						},
+						"welcome": {
+							"type": "string"
+						},
+						"placeholder": {
+							"type": "string"
+						},
+						"followUp": {
+							"type": "string"
+						},
+						"reviewMode": {
+							"type": "string"
+						},
+						"send": {
+							"type": "string"
+						},
+						"stop": {
+							"type": "string"
+						},
+						"recent": {
+							"type": "string"
+						},
+						"empty": {
+							"type": "string"
+						},
+						"unavailable": {
+							"type": "string"
+						},
+						"readOnly": {
+							"type": "string"
+						},
+						"older": {
+							"type": "string"
+						},
+						"share": {
+							"type": "string"
+						},
+						"unshare": {
+							"type": "string"
+						},
+						"shared": {
+							"type": "string"
+						},
+						"proposals": {
+							"type": "string"
+						},
+						"apply": {
+							"type": "string"
+						},
+						"discard": {
+							"type": "string"
+						},
+						"undo": {
+							"type": "string"
+						},
+						"applyFailed": {
+							"type": "string"
+						},
+						"taskCreate": {
+							"type": "string"
+						},
+						"taskUpdate": {
+							"type": "string"
+						},
+						"comment": {
+							"type": "string"
+						},
+						"coding": {
+							"type": "string"
+						},
+						"codingReview": {
+							"type": "string"
+						},
+						"project": {
+							"type": "string"
+						},
+						"status": {
+							"type": "string"
+						},
+						"priority": {
+							"type": "string"
+						},
+						"assignee": {
+							"type": "string"
+						},
+						"dueDate": {
+							"type": "string"
+						},
+						"none": {
+							"type": "string"
+						},
+						"statuses": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"queued": {
+									"type": "string"
+								},
+								"running": {
+									"type": "string"
+								},
+								"awaiting_review": {
+									"type": "string"
+								},
+								"completed": {
+									"type": "string"
+								},
+								"failed": {
+									"type": "string"
+								},
+								"cancelled": {
+									"type": "string"
+								},
+								"pending": {
+									"type": "string"
+								},
+								"applied": {
+									"type": "string"
+								},
+								"discarded": {
+									"type": "string"
+								},
+								"undone": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"queued",
+								"running",
+								"awaiting_review",
+								"completed",
+								"failed",
+								"cancelled",
+								"pending",
+								"applied",
+								"discarded",
+								"undone"
+							]
+						},
+						"examples": {
+							"type": "string"
+						},
+						"exampleRisk": {
+							"type": "string"
+						},
+						"exampleTriage": {
+							"type": "string"
+						},
+						"exampleReport": {
+							"type": "string"
+						}
+					},
+					"required": [
+						"title",
+						"welcome",
+						"placeholder",
+						"followUp",
+						"reviewMode",
+						"send",
+						"stop",
+						"recent",
+						"empty",
+						"unavailable",
+						"readOnly",
+						"older",
+						"share",
+						"unshare",
+						"shared",
+						"proposals",
+						"apply",
+						"discard",
+						"undo",
+						"applyFailed",
+						"taskCreate",
+						"taskUpdate",
+						"comment",
+						"coding",
+						"codingReview",
+						"project",
+						"status",
+						"priority",
+						"assignee",
+						"dueDate",
+						"none",
+						"statuses",
+						"examples",
+						"exampleRisk",
+						"exampleTriage",
+						"exampleReport"
+					]
 				}
 			},
 			"required": [
@@ -22275,7 +22472,8 @@
 				"workspaceSettings",
 				"members",
 				"labels",
-				"permissions"
+				"permissions",
+				"agent"
 			]
 		},
 		"agent": {
