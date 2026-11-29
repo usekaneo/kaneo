@@ -2,14 +2,17 @@ import { format, isSameMonth, isToday, isWeekend } from "date-fns";
 import { type DragEvent, type JSX, useMemo, useState } from "react";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format";
+import type { SchedulableTask } from "@/lib/task-schedule";
 import CalendarTaskBar, { type CalendarTask } from "./calendar-task-bar";
 import CalendarDayColumn from "./calendar-day-column";
 import DayOverflowPopover from "./day-overflow-popover";
 import { packWeekLanes } from "./month-grid-model";
 
+type GridTask = CalendarTask & Partial<SchedulableTask>;
+
 type MonthGridProps = {
   weeks: Date[][];
-  tasks: CalendarTask[];
+  tasks: GridTask[];
   visibleMonth: Date;
   maxLanes: number;
   wrapTaskTitles?: boolean;
@@ -30,10 +33,22 @@ export default function MonthGrid({
   onOpenTask,
   onMoveTask,
 }: MonthGridProps): JSX.Element {
-  const [drag, setDrag] = useState<{ taskId: string; grabbedDay: Date } | null>(
-    null,
-  );
+  const [drag, setDrag] = useState<{
+    task: GridTask;
+    grabbedDay: Date;
+  } | null>(null);
   const [dropDayKey, setDropDayKey] = useState<string | null>(null);
+  const activeDrag =
+    drag &&
+    tasks.some(
+      (task) =>
+        task.id === drag.task.id &&
+        task.startDate === drag.task.startDate &&
+        task.dueDate === drag.task.dueDate,
+    )
+      ? drag
+      : null;
+  const highlightedDay = onMoveTask && activeDrag ? dropDayKey : null;
 
   const clearDrag = () => {
     setDrag(null);
@@ -45,9 +60,11 @@ export default function MonthGrid({
     grabbedDay: Date,
     event: DragEvent<HTMLButtonElement>,
   ) => {
+    const task = tasks.find((item) => item.id === taskId);
+    if (!task) return;
     event.dataTransfer.effectAllowed = "move";
     event.dataTransfer.setData("text/plain", taskId);
-    setDrag({ taskId, grabbedDay });
+    setDrag({ task, grabbedDay });
   };
 
   const weekdayTemplate = weeks[0] ?? [];
@@ -82,23 +99,36 @@ export default function MonthGrid({
           return (
             <div
               key={`week-${week[0].toISOString()}`}
+              data-calendar-week=""
               className={cn(
                 "relative grid min-h-24 grid-cols-7 border-b border-border/70 sm:min-h-28",
                 showAllTasks || wrapTaskTitles ? "flex-none" : "flex-1",
               )}
               onDragOver={(event) => {
-                if (!drag || !onMoveTask) return;
+                if (!activeDrag || !onMoveTask) return;
                 event.preventDefault();
                 event.dataTransfer.dropEffect = "move";
-                const day = dayAtPointer(week, event);
+                const day = dayAtPointer(
+                  week,
+                  event.clientX,
+                  event.currentTarget,
+                );
                 if (day) setDropDayKey(format(day, "yyyy-MM-dd"));
               }}
               onDrop={(event) => {
-                if (!drag || !onMoveTask) return;
+                if (!activeDrag || !onMoveTask) {
+                  clearDrag();
+                  return;
+                }
                 event.preventDefault();
-                const day = dayAtPointer(week, event);
+                const day = dayAtPointer(
+                  week,
+                  event.clientX,
+                  event.currentTarget,
+                );
                 clearDrag();
-                if (day) onMoveTask(drag.taskId, drag.grabbedDay, day);
+                if (day)
+                  onMoveTask(activeDrag.task.id, activeDrag.grabbedDay, day);
               }}
               style={{
                 // Row 1 carries the date numbers, then one row per lane, then a
@@ -117,9 +147,11 @@ export default function MonthGrid({
                     tasks={tasksByDay[dayIndex]}
                     maxLanes={maxLanes}
                     showAllTasks={showAllTasks}
-                    dropHighlighted={dropDayKey === format(day, "yyyy-MM-dd")}
+                    dropHighlighted={
+                      highlightedDay === format(day, "yyyy-MM-dd")
+                    }
                     projectSlug={projectSlug}
-                    draggingTaskId={drag?.taskId ?? null}
+                    draggingTaskId={activeDrag?.task.id ?? null}
                     onStartDrag={
                       onMoveTask
                         ? (taskId, event) => startDrag(taskId, day, event)
@@ -138,7 +170,7 @@ export default function MonthGrid({
                     className={cn(
                       "min-w-0 border-r border-border/60",
                       isWeekend(day) && "bg-muted/25",
-                      dropDayKey === format(day, "yyyy-MM-dd") &&
+                      highlightedDay === format(day, "yyyy-MM-dd") &&
                         "bg-primary/15 ring-1 ring-inset ring-primary/40",
                     )}
                   />
@@ -171,17 +203,21 @@ export default function MonthGrid({
                     segment={segment}
                     wrapTitle={wrapTaskTitles}
                     projectSlug={projectSlug}
-                    isDragging={drag?.taskId === segment.task.id}
+                    isDragging={activeDrag?.task.id === segment.task.id}
                     onStartDrag={
                       onMoveTask
                         ? (taskId, event) => {
-                            const days = week.slice(
-                              segment.columnStart - 1,
-                              segment.columnEnd - 1,
+                            const row = event.currentTarget.closest(
+                              "[data-calendar-week]",
+                            );
+                            const grabbedDay = dayAtPointer(
+                              week,
+                              event.clientX,
+                              row,
                             );
                             startDrag(
                               taskId,
-                              dayAtPointer(days, event) ?? days[0],
+                              grabbedDay ?? week[segment.columnStart - 1],
                               event,
                             );
                           }
@@ -222,10 +258,10 @@ export default function MonthGrid({
   );
 }
 
-function dayAtPointer(days: Date[], event: DragEvent<HTMLElement>) {
-  const { left, width } = event.currentTarget.getBoundingClientRect();
-  if (!width) return;
-  const fraction = (event.clientX - left) / width;
+function dayAtPointer(days: Date[], clientX: number, row: Element | null) {
+  const rect = row?.getBoundingClientRect();
+  if (!rect?.width) return;
+  const fraction = (clientX - rect.left) / rect.width;
   const index = Math.max(
     0,
     Math.min(days.length - 1, Math.floor(fraction * days.length)),

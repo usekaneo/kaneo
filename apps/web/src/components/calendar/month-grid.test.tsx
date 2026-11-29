@@ -211,7 +211,7 @@ describe("MonthGrid visibility settings", () => {
     expect(onMoveTask).toHaveBeenCalledWith("task-0", week[2], week[5]);
   });
 
-  it("retains the grabbed day within a compact multi-day bar", () => {
+  it("uses the same day boundaries when grabbing and dropping a compact bar", () => {
     const onMoveTask = vi.fn();
     const { container } = render(
       <MonthGrid
@@ -241,12 +241,12 @@ describe("MonthGrid visibility settings", () => {
     const task = screen.getByRole("button", { name: "Task 0: open task" });
     expect(task).toHaveAttribute("draggable", "true");
     vi.spyOn(task, "getBoundingClientRect").mockReturnValue({
-      left: 0,
-      width: 300,
+      left: 4,
+      width: 292,
     } as DOMRect);
     const dragStart = new MouseEvent("dragstart", {
       bubbles: true,
-      clientX: 150,
+      clientX: 199.5,
     });
     Object.defineProperty(dragStart, "dataTransfer", { value: dragData });
     fireEvent(task, dragStart);
@@ -256,7 +256,7 @@ describe("MonthGrid visibility settings", () => {
       const event = new MouseEvent(type, {
         bubbles: true,
         cancelable: true,
-        clientX: 350,
+        clientX: 199.5,
       });
       Object.defineProperty(event, "dataTransfer", { value: dragData });
       fireEvent(weekRow!, event);
@@ -267,9 +267,54 @@ describe("MonthGrid visibility settings", () => {
     expect(dragData.setData).toHaveBeenCalledWith("text/plain", "task-0");
     expect(onMoveTask).toHaveBeenCalledExactlyOnceWith(
       "task-0",
-      week[0],
-      week[3],
+      week[1],
+      week[1],
     );
+  });
+
+  it("discards a drop if a refresh changed the grabbed task's dates", () => {
+    const onMoveTask = vi.fn();
+    const original = { ...tasks[0], dueDate: week[0].toISOString() };
+    const props = {
+      weeks: [week],
+      visibleMonth: week[0],
+      maxLanes: 3,
+      onMoveTask,
+      onOpenTask: vi.fn(),
+    };
+    const { container, rerender } = render(
+      <MonthGrid {...props} tasks={[original]} />,
+    );
+    const row = container.querySelector("[style*='grid-template-rows']")!;
+    vi.spyOn(row, "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      width: 700,
+    } as DOMRect);
+    const dataTransfer = { setData: vi.fn(), effectAllowed: "all" };
+    fireEvent.dragStart(
+      screen.getByRole("button", { name: "Task 0: open task" }),
+      {
+        dataTransfer,
+      },
+    );
+    expect(dataTransfer.setData).toHaveBeenCalledOnce();
+
+    rerender(
+      <MonthGrid
+        {...props}
+        tasks={[
+          { ...original, scheduleEnd: week[1], dueDate: week[1].toISOString() },
+        ]}
+      />,
+    );
+    const drop = new MouseEvent("drop", {
+      bubbles: true,
+      cancelable: true,
+      clientX: 350,
+    });
+    Object.defineProperty(drop, "dataTransfer", { value: dataTransfer });
+    fireEvent(row, drop);
+    expect(onMoveTask).not.toHaveBeenCalled();
   });
 
   it("does not move a task when the drag is cancelled", () => {

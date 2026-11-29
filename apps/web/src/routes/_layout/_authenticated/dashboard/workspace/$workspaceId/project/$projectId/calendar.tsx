@@ -50,7 +50,12 @@ function RouteComponent() {
   const { projectId, workspaceId } = Route.useParams();
   const { taskId } = Route.useSearch();
   const navigate = useNavigate();
-  const { data: project, isLoading, isError } = useGetTasks(projectId);
+  const {
+    data: project,
+    isLoading,
+    isError,
+    fetchStatus,
+  } = useGetTasks(projectId);
   const {
     data: relationData,
     isLoading: relationsLoading,
@@ -73,7 +78,8 @@ function RouteComponent() {
     workspace?.id === workspaceId &&
     canUpdateTasks() &&
     !relationsError &&
-    !isPending;
+    !isPending &&
+    fetchStatus === "idle";
   const view = useProjectTaskView({
     project,
     projectId,

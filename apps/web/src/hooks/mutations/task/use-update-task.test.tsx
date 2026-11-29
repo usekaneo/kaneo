@@ -13,7 +13,7 @@ vi.mock("@kaneo/libs", () => ({
   client: { task: { ":id": { $patch: patch } } },
 }));
 
-it("sends only date fields and settles after the board cache refreshes", async () => {
+it("sends only date fields and lets partial edits settle during refresh", async () => {
   const queryClient = new QueryClient();
   const queryKey = ["tasks", "project-1"];
   const changes = {
@@ -27,7 +27,6 @@ it("sends only date fields and settles after the board cache refreshes", async (
     resolveRefetch = resolve;
   });
   const queryFn = vi.fn(() => refetch);
-  const settled = vi.fn();
   patch.mockResolvedValue(Response.json(task));
   queryClient.setQueryData(queryKey, { tasks: [] });
 
@@ -49,19 +48,19 @@ it("sends only date fields and settles after the board cache refreshes", async (
     let mutation!: Promise<unknown>;
     act(() => {
       mutation = result.current.mutateAsync({ taskId: task.id, changes });
-      void mutation.then(settled);
     });
     await waitFor(() => expect(queryFn).toHaveBeenCalledOnce());
-    expect(settled).not.toHaveBeenCalled();
     const [request] = patch.mock.calls[0];
     expect(request.param).toEqual({ id: task.id });
     expect(JSON.parse(JSON.stringify(request.json))).toEqual(changes);
 
     await act(async () => {
-      resolveRefetch(refreshed);
-      await mutation;
+      expect(await mutation).toEqual(task);
     });
-    expect(settled).toHaveBeenCalledOnce();
+    expect(queryClient.getQueryData(queryKey)).toEqual({ tasks: [] });
+    await act(async () => {
+      resolveRefetch(refreshed);
+    });
     expect(queryClient.getQueryData(queryKey)).toEqual(refreshed);
   } finally {
     unmount();

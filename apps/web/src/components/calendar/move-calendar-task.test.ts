@@ -61,4 +61,29 @@ describe("moveCalendarTask", () => {
     expect(moveCalendarTask(task, grabbedDay, grabbedDay)).toBeNull();
     expect(moveCalendarTask(task, grabbedDay, new Date(Number.NaN))).toBeNull();
   });
+
+  it.each([[0], [45]])(
+    "keeps a valid range ordered across a spring-forward gap (due minute %i)",
+    (dueMinute) => {
+      const start = new Date(2026, 2, 7, 2, 45);
+      const due = new Date(2026, 2, 7, 3, dueMinute);
+      const target = new Date(2026, 2, 8);
+      const movedStart = new Date(2026, 2, 8, 2, 45);
+      const movedDue = new Date(2026, 2, 8, 3, dueMinute);
+      const expectedDue =
+        movedStart >= movedDue
+          ? new Date(movedStart.getTime() + due.getTime() - start.getTime())
+          : movedDue;
+      expect(
+        moveCalendarTask(
+          { startDate: start.toISOString(), dueDate: due.toISOString() },
+          start,
+          target,
+        ),
+      ).toEqual({
+        startDate: movedStart.toISOString(),
+        dueDate: expectedDue.toISOString(),
+      });
+    },
+  );
 });

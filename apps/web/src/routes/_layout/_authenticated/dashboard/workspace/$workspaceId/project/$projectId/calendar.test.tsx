@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   canUpdateTasks: true,
   workspaceId: "w",
   isPending: false,
+  fetchStatus: "idle",
   updateTask: vi.fn(),
   projectError: false,
   relationsError: true,
@@ -64,6 +65,7 @@ vi.mock("@/hooks/queries/task/use-get-tasks", () => ({
     data: state.project,
     isLoading: false,
     isError: state.projectError,
+    fetchStatus: state.fetchStatus,
   }),
 }));
 vi.mock("@/hooks/mutations/task/use-update-task", () => ({
@@ -164,6 +166,7 @@ afterEach(() => {
   state.canUpdateTasks = true;
   state.workspaceId = "w";
   state.isPending = false;
+  state.fetchStatus = "idle";
   state.updateTask.mockReset();
   state.projectError = false;
   state.relationsError = true;
@@ -221,9 +224,26 @@ it.each([
   ["permission loaded for a different workspace", { workspaceId: "other" }],
   ["relation data unavailable", { relationsError: true }],
   ["move pending", { isPending: true }],
+  ["board refresh paused", { fetchStatus: "paused" }],
 ])("disables drag when %s", (_label, overrides) => {
   state.relationsError = false;
   Object.assign(state, overrides);
   render(<Component />);
   expect(screen.queryByRole("button", { name: "Drop task" })).toBeNull();
+});
+
+it("blocks drops during the board refresh after a mutation settles", () => {
+  state.relationsError = false;
+  state.isPending = true;
+  const { rerender } = render(<Component />);
+  expect(screen.queryByRole("button", { name: "Drop task" })).toBeNull();
+
+  state.isPending = false;
+  state.fetchStatus = "fetching";
+  rerender(<Component />);
+  expect(screen.queryByRole("button", { name: "Drop task" })).toBeNull();
+
+  state.fetchStatus = "idle";
+  rerender(<Component />);
+  expect(screen.getByRole("button", { name: "Drop task" })).toBeVisible();
 });
