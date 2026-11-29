@@ -644,19 +644,11 @@ export function DraftEditor({
       return;
     }
     if (trimmed.includes(",")) {
-      toast.error(
-        t("settings:workspaceRoles.validation.noCommas", {
-          defaultValue: "Role name may not contain commas.",
-        }),
-      );
+      toast.error(t("settings:workspaceRoles.validation.noCommas"));
       return;
     }
     if (trimmed.length > 64) {
-      toast.error(
-        t("settings:workspaceRoles.validation.nameTooLong", {
-          defaultValue: "Role name must be 64 characters or fewer.",
-        }),
-      );
+      toast.error(t("settings:workspaceRoles.validation.nameTooLong"));
       return;
     }
     if (existingNames.map((n) => n.toLowerCase()).includes(trimmed)) {

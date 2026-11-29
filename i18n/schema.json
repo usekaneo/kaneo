@@ -5082,6 +5082,12 @@
 								"nameRequired": {
 									"type": "string"
 								},
+								"noCommas": {
+									"type": "string"
+								},
+								"nameTooLong": {
+									"type": "string"
+								},
 								"nameExists": {
 									"type": "string"
 								},
@@ -5089,7 +5095,13 @@
 									"type": "string"
 								}
 							},
-							"required": ["nameRequired", "nameExists", "permissionRequired"]
+							"required": [
+								"nameRequired",
+								"noCommas",
+								"nameTooLong",
+								"nameExists",
+								"permissionRequired"
+							]
 						},
 						"toast": {
 							"type": "object",

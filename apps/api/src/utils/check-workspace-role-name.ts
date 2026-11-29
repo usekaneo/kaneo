@@ -19,7 +19,14 @@ export function checkWorkspaceRoleName(name: string): WorkspaceRoleNameCheck {
   if (trimmed.length === 0) {
     return { ok: false, reason: "Role name is required." };
   }
-  if (trimmed.length > MAX_WORKSPACE_ROLE_NAME_LENGTH) {
+  if (name !== trimmed) {
+    return {
+      ok: false,
+      reason: "Role name may not start or end with whitespace.",
+    };
+  }
+  // Better Auth lowercases a role name before saving it.
+  if (trimmed.toLowerCase().length > MAX_WORKSPACE_ROLE_NAME_LENGTH) {
     return {
       ok: false,
       reason: `Role name must be ${MAX_WORKSPACE_ROLE_NAME_LENGTH} characters or fewer.`,
