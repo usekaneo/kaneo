@@ -4,6 +4,16 @@ export type WorkspaceRoleNameCheck =
   | { ok: true }
   | { ok: false; reason: string };
 
+function hasControlCharacter(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function checkWorkspaceRoleName(name: string): WorkspaceRoleNameCheck {
   const trimmed = name?.trim() ?? "";
   if (trimmed.length === 0) {
@@ -21,7 +31,7 @@ export function checkWorkspaceRoleName(name: string): WorkspaceRoleNameCheck {
   if (trimmed.includes(",")) {
     return { ok: false, reason: "Role name may not contain commas." };
   }
-  if (/[\x00-\x1f\x7f]/.test(trimmed)) {
+  if (hasControlCharacter(trimmed)) {
     return { ok: false, reason: "Role name contains invalid characters." };
   }
   return { ok: true };
