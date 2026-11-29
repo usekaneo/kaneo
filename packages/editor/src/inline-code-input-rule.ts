@@ -1,4 +1,5 @@
 import { Extension, getMarksBetween, InputRule } from "@tiptap/core";
+import { TextSelection } from "@tiptap/pm/state";
 
 function trailingInlineCodeMatch(text: string) {
   const match = /`([^`\n]+)`(\s)$/.exec(text);
@@ -48,6 +49,8 @@ export const InlineCodeInputRule = Extension.create({
           tr.delete(range.to - 2, range.to - 1);
           tr.addMark(range.from + 1, range.to - 2, codeMark.create());
           tr.delete(range.from, range.from + 1);
+          // Keep the caret past the whitespace after removing both backticks.
+          tr.setSelection(TextSelection.create(tr.doc, range.to - 2));
           tr.removeStoredMark(codeMark);
         },
       }),
