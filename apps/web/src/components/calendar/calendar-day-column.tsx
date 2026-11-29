@@ -8,8 +8,7 @@ type CalendarDayColumnProps = {
   day: Date;
   visibleMonth: Date;
   tasks: CalendarTask[];
-  showAllTasks: boolean;
-  maxLanes: number;
+  visibleTasks: CalendarTask[];
   dropHighlighted: boolean;
   projectSlug?: string;
   draggingTaskId: string | null;
@@ -23,8 +22,7 @@ export default function CalendarDayColumn({
   day,
   visibleMonth,
   tasks,
-  showAllTasks,
-  maxLanes,
+  visibleTasks,
   dropHighlighted,
   projectSlug,
   draggingTaskId,
@@ -32,7 +30,6 @@ export default function CalendarDayColumn({
   onEndDrag,
   onOpenTask,
 }: CalendarDayColumnProps) {
-  const visibleTasks = showAllTasks ? tasks : tasks.slice(0, maxLanes);
   const hiddenCount = tasks.length - visibleTasks.length;
 
   return (

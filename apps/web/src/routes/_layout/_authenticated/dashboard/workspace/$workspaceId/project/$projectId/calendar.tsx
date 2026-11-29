@@ -103,7 +103,7 @@ function RouteComponent() {
     async (taskId: string, grabbedDay: Date, targetDay: Date) => {
       if (!canMoveTask) return;
       const task = scheduledTasks.find((item) => item.id === taskId);
-      if (!task || task.subtasks?.length) return;
+      if (!task || task.hasSubtasks) return;
       const changes = moveCalendarTask(task, grabbedDay, targetDay);
       if (!changes) return;
 

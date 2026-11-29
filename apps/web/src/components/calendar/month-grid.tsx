@@ -92,6 +92,9 @@ export default function MonthGrid({
       <div className="flex min-h-0 flex-1 flex-col">
         {weeks.map((week, weekIndex) => {
           const { segments, hiddenCountByDay, tasksByDay } = layouts[weekIndex];
+          const wrappedVisibleTaskIds = wrapTaskTitles
+            ? new Set(segments.map(({ task }) => task.id))
+            : null;
           const laneCount = showAllTasks
             ? Math.max(1, ...segments.map((segment) => segment.lane + 1))
             : maxLanes;
@@ -138,15 +141,16 @@ export default function MonthGrid({
                   : `auto repeat(${laneCount}, min-content) auto`,
               }}
             >
-              {wrapTaskTitles &&
+              {wrappedVisibleTaskIds &&
                 week.map((day, dayIndex) => (
                   <CalendarDayColumn
                     key={day.toISOString()}
                     day={day}
                     visibleMonth={visibleMonth}
                     tasks={tasksByDay[dayIndex]}
-                    maxLanes={maxLanes}
-                    showAllTasks={showAllTasks}
+                    visibleTasks={tasksByDay[dayIndex].filter((task) =>
+                      wrappedVisibleTaskIds.has(task.id),
+                    )}
                     dropHighlighted={
                       highlightedDay === format(day, "yyyy-MM-dd")
                     }

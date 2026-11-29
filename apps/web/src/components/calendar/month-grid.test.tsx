@@ -135,6 +135,43 @@ describe("MonthGrid visibility settings", () => {
     expect(tuesday.querySelector("button")?.style.gridRow).toBe("");
   });
 
+  it("shows the visible lane when an earlier overflow task still spans that day", () => {
+    render(
+      <MonthGrid
+        weeks={[week]}
+        tasks={[
+          { ...tasks[0], scheduleEnd: week[1] },
+          { ...tasks[1], scheduleStart: week[1], scheduleEnd: week[3] },
+          { ...tasks[2], scheduleStart: week[2], scheduleEnd: week[2] },
+        ]}
+        visibleMonth={week[0]}
+        maxLanes={1}
+        wrapTaskTitles
+        onOpenTask={vi.fn()}
+      />,
+    );
+    const tuesday = within(screen.getByTestId("calendar-day-2026-08-04"));
+    expect(tuesday.getByText("Task 2")).toBeVisible();
+    expect(tuesday.queryByText("Task 1")).toBeNull();
+    expect(tuesday.getByText("+1 more")).toBeVisible();
+  });
+
+  it("does not allow dragging a parent with only filtered-out children", () => {
+    render(
+      <MonthGrid
+        weeks={[week]}
+        tasks={[{ ...tasks[0], hasSubtasks: true, subtasks: [] }]}
+        visibleMonth={week[0]}
+        maxLanes={3}
+        onOpenTask={vi.fn()}
+        onMoveTask={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "Task 0: open task" }),
+    ).toHaveAttribute("draggable", "false");
+  });
+
   it("retains multi-day tasks on every covered date when cards are wrapped", () => {
     const spanning = [
       {

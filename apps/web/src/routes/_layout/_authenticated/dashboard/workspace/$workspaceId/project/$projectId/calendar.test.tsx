@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
   workspaceId: "w",
   isPending: false,
   fetchStatus: "idle",
+  hideChild: false,
   updateTask: vi.fn(),
   projectError: false,
   relationsError: true,
@@ -95,7 +96,15 @@ vi.mock("@/store/user-preferences", () => ({
 }));
 vi.mock("@/components/project/toolbar/use-project-task-view", () => ({
   useProjectTaskView: () => ({
-    filters: { filteredProject: state.project, clearFilters: vi.fn() },
+    filters: {
+      filteredProject: state.hideChild
+        ? {
+            ...state.project,
+            columns: [{ tasks: [state.project.columns[0].tasks[0]] }],
+          }
+        : state.project,
+      clearFilters: vi.fn(),
+    },
     subjects: [],
   }),
 }));
@@ -167,6 +176,7 @@ afterEach(() => {
   state.workspaceId = "w";
   state.isPending = false;
   state.fetchStatus = "idle";
+  state.hideChild = false;
   state.updateTask.mockReset();
   state.projectError = false;
   state.relationsError = true;
@@ -246,4 +256,16 @@ it("blocks drops during the board refresh after a mutation settles", () => {
   state.fetchStatus = "idle";
   rerender(<Component />);
   expect(screen.getByRole("button", { name: "Drop task" })).toBeVisible();
+});
+
+it("rejects a parent drop when its subtasks are filtered out", () => {
+  state.relationsError = false;
+  state.hideChild = true;
+  state.relations = [
+    { sourceTaskId: "parent", targetTaskId: "child", relationType: "subtask" },
+  ];
+  render(<Component />);
+  expect(screen.getByText("parent:0")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Drop task" }));
+  expect(state.updateTask).not.toHaveBeenCalled();
 });

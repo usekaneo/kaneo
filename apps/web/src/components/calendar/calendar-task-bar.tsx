@@ -9,6 +9,7 @@ export type CalendarTask = PackableTask & {
   title: string;
   number: number | null;
   status: string;
+  hasSubtasks?: boolean;
   subtasks?: readonly { id: string; title: string }[];
 };
 
@@ -70,7 +71,8 @@ export default function CalendarTaskBar({
   )}`;
 
   // Grouped cards include child schedules; moving only the parent would misdate the group.
-  const canDrag = Boolean(onStartDrag) && !task.subtasks?.length;
+  const canDrag =
+    Boolean(onStartDrag) && !(task.hasSubtasks ?? task.subtasks?.length);
 
   return (
     <button
