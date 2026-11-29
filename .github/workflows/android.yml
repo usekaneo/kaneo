@@ -1,8 +1,7 @@
 name: Android APK
 
-# Builds a release APK of apps/mobile and uploads it as a workflow artifact. With the signing
-# secrets set, the APK is signed with the Kaneo release key, so later builds install as updates.
-# Without them (forks, or before the key exists) it falls back to the debug key.
+# Pull requests build debug-signed APKs. Release signing requires a manual run from
+# main and the android-release environment's branch policy and signing secrets.
 
 on:
   pull_request:
@@ -26,71 +25,66 @@ permissions:
 
 jobs:
   apk:
+    if: github.event_name == 'pull_request'
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 60
+    env:
+      SIGNED_WITH: debug
     steps:
-      - name: Checkout repository
+      - &checkout
+        name: Checkout repository
         uses: useblacksmith/checkout@2b9fe87d796feea153b455ec2f3125b471a7b0e7 # v1
         with:
           persist-credentials: false
 
-      - name: Setup pnpm
+      - &setup_pnpm
+        name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 12.18.0
 
-      - name: Setup Node.js
+      - &setup_node
+        name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 24.22.2
-          cache: pnpm
+          # Only PR builds use the shared dependency and Gradle caches.
+          package-manager-cache: false
+          cache: ${{ github.event_name == 'pull_request' && 'pnpm' || '' }}
 
-      - name: Install dependencies
+      - &install
+        name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build the shared editor
+      - &build_editor
+        name: Build the shared editor
         run: pnpm --filter @kaneo/editor build
 
-      - name: Generate the Android project
+      - &prebuild
+        name: Generate the Android project
         run: pnpm --filter @kaneo/mobile exec expo prebuild --platform android --clean --no-install
 
       # After prebuild, so the Gradle cache can key on the generated build files.
-      - name: Setup Java
+      - &setup_java
+        name: Setup Java
         uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
         with:
           distribution: temurin
           java-version: 25
-          cache: gradle
+          cache: ${{ github.event_name == 'pull_request' && 'gradle' || '' }}
 
-      - name: Setup Android SDK
+      - &setup_android
+        name: Setup Android SDK
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
 
-      - name: Prepare the release key
-        env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set; signing with the debug key. This APK can't be updated by a release-signed one."
-            echo "SIGNED_WITH=debug" >> "$GITHUB_ENV"
-            exit 0
-          fi
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
-          {
-            echo "KANEO_ANDROID_KEYSTORE=$RUNNER_TEMP/release.keystore"
-            echo "KANEO_ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
-            echo "KANEO_ANDROID_KEY_ALIAS=$KEY_ALIAS"
-            echo "KANEO_ANDROID_KEY_PASSWORD=$KEY_PASSWORD"
-            echo "SIGNED_WITH=release"
-          } >> "$GITHUB_ENV"
-
-      - name: Build the APK
+      - name: Build the debug-signed APK
         working-directory: apps/mobile/android
+        env:
+          KANEO_ANDROID_KEYSTORE: ""
         run: ./gradlew assembleRelease --no-daemon
 
-      - name: Name the APK
+      - &name_apk
+        name: Name the APK
         id: apk
         working-directory: apps/mobile
         run: |
@@ -103,10 +97,65 @@ jobs:
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "Built \`$name.apk\` (signed with the $SIGNED_WITH key)." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload the APK
+      - &upload_apk
+        name: Upload the APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.apk.outputs.name }}
           path: ${{ runner.temp }}/${{ steps.apk.outputs.name }}.apk
           if-no-files-found: error
           retention-days: 30
+
+  release-apk:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    environment: android-release
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 60
+    env:
+      SIGNED_WITH: release
+    steps:
+      - name: Require a reviewed release source
+        # Actions compares refs case-insensitively. Check the exact ref before checkout.
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ] || [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Release signing requires a manual dispatch from main."
+            exit 1
+          fi
+
+      - *checkout
+      - *setup_pnpm
+      - *setup_node
+      - *install
+      - *build_editor
+      - *prebuild
+      - *setup_java
+      - *setup_android
+
+      - name: Build the release-signed APK
+        shell: bash
+        working-directory: apps/mobile/android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KANEO_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KANEO_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KANEO_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KANEO_ANDROID_KEYSTORE_PASSWORD" ] ||
+             [ -z "$KANEO_ANDROID_KEY_ALIAS" ] || [ -z "$KANEO_ANDROID_KEY_PASSWORD" ]; then
+            echo "::error::Configure all four Android signing secrets in the android-release environment."
+            exit 1
+          fi
+
+          KANEO_ANDROID_KEYSTORE=$(mktemp "$RUNNER_TEMP/kaneo-release.XXXXXXXX")
+          trap 'rm -f -- "$KANEO_ANDROID_KEYSTORE"' EXIT
+          if ! printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KANEO_ANDROID_KEYSTORE" ||
+             [ ! -s "$KANEO_ANDROID_KEYSTORE" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 must contain a base64-encoded keystore."
+            exit 1
+          fi
+          unset KEYSTORE_BASE64
+          export KANEO_ANDROID_KEYSTORE
+          ./gradlew assembleRelease --no-daemon
+
+      - *name_apk
+      - *upload_apk

@@ -1,10 +1,10 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { withLockedTask } from "./with-locked-task";
-import { columnTable, taskTable } from "../../database/schema";
+import { taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
 import { publishTaskMutation } from "./task-mutation-effects";
-import { assertValidTaskStatus } from "../validate-task-fields";
+import { resolveTaskStatusColumn } from "./resolve-task-status-column";
 
 async function updateTaskStatus({
   id,
@@ -20,18 +20,15 @@ async function updateTaskStatus({
     after: updatedTask,
     workspaceId,
   } = await withLockedTask(id, async (tx, existingTask) => {
-    await assertValidTaskStatus(status, existingTask.projectId, tx);
-
-    const column = await tx.query.columnTable.findFirst({
-      where: and(
-        eq(columnTable.projectId, existingTask.projectId),
-        eq(columnTable.slug, status),
-      ),
-    });
+    const columnId = await resolveTaskStatusColumn(
+      tx,
+      existingTask.projectId,
+      status,
+    );
 
     const [updatedTask] = await tx
       .update(taskTable)
-      .set({ status, columnId: column?.id ?? null })
+      .set({ status, columnId })
       .where(eq(taskTable.id, id))
       .returning();
 

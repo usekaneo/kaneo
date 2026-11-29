@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ProjectLayout from "@/components/common/project-layout";
 import KanbanBoard from "@/components/kanban-board";
@@ -23,9 +23,7 @@ import { cn } from "@/lib/cn";
 import { sortTasks } from "@/lib/sort-tasks";
 import { countColumnTasks } from "@/lib/task-filters/count-tasks";
 import { useBackgroundStore } from "@/store/background";
-import useProjectStore from "@/store/project";
 import { useUserPreferencesStore } from "@/store/user-preferences";
-import type { ProjectWithTasks } from "@/types/project";
 
 type BoardSearchParams = {
   taskId?: string;
@@ -87,15 +85,12 @@ function RouteComponent() {
   const { taskId } = Route.useSearch();
   const navigate = useNavigate();
   const {
-    data,
+    data: project,
     isError: boardError,
     isFetching: boardFetching,
     isSuccess: boardLoaded,
     refetch: retryBoard,
   } = useGetTasks(projectId);
-  const { project: storedProject, setProject } = useProjectStore();
-  const project: ProjectWithTasks | undefined =
-    storedProject?.id === projectId ? storedProject : data;
   const viewMode = useUserPreferencesStore((state) => state.viewMode);
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
   const { sort, setSort } = useBoardSort(projectId);
@@ -115,12 +110,6 @@ function RouteComponent() {
       replace: true,
     });
   }, [navigate]);
-
-  useEffect(() => {
-    if (data) {
-      setProject(data);
-    }
-  }, [data, setProject]);
 
   const sortedProject = useMemo(() => {
     const filteredProject = filters.filteredProject;
@@ -221,6 +210,7 @@ function RouteComponent() {
               <KanbanBoard
                 key={projectId}
                 project={sortedProject}
+                completeProject={project}
                 disableCollectionActions={boardFetching || boardError}
                 disableDragDrop={
                   (boardFetching && !boardLoaded) ||
@@ -236,9 +226,13 @@ function RouteComponent() {
               <ListView
                 key={projectId}
                 project={sortedProject}
+                subtaskSource={filters.subtaskSource}
+                completeProject={project}
                 disableCollectionActions={boardFetching || boardError}
                 disableDragDrop={
-                  boardFetching || boardError || sort.field !== "position"
+                  (boardFetching && !boardLoaded) ||
+                  boardError ||
+                  sort.field !== "position"
                 }
               />
             )

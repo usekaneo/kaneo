@@ -9745,6 +9745,9 @@
 								},
 								"issue_closed": {
 									"type": "string"
+								},
+								"issue_reopened": {
+									"type": "string"
 								}
 							},
 							"required": [
@@ -9752,7 +9755,8 @@
 								"pr_opened",
 								"pr_merged",
 								"issue_opened",
-								"issue_closed"
+								"issue_closed",
+								"issue_reopened"
 							]
 						},
 						"dontMove": {
@@ -15050,6 +15054,12 @@
 					"type": "object",
 					"additionalProperties": false,
 					"properties": {
+						"wrapTaskTitles": {
+							"type": "string"
+						},
+						"showAllTasks": {
+							"type": "string"
+						},
 						"pageTitle": {
 							"type": "string"
 						},
@@ -15106,6 +15116,8 @@
 						}
 					},
 					"required": [
+						"wrapTaskTitles",
+						"showAllTasks",
 						"pageTitle",
 						"title",
 						"previousMonth",

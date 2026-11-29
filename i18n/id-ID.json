@@ -1242,7 +1242,8 @@
 				"pr_opened": "Pull request dibuka",
 				"pr_merged": "Pull request digabungkan",
 				"issue_opened": "Issue dibuka",
-				"issue_closed": "Issue ditutup"
+				"issue_closed": "Issue ditutup",
+				"issue_reopened": "Issue dibuka kembali"
 			},
 			"connectMore": "Hubungkan {{providers}} di <link>Integrasi</link> untuk mengotomatiskannya juga.",
 			"dontMove": "Jangan pindahkan",
@@ -3754,6 +3755,8 @@
 			}
 		},
 		"calendar": {
+			"wrapTaskTitles": "Wrap task titles",
+			"showAllTasks": "Show all tasks per day",
 			"dayTasksAriaLabel": "Tampilkan semua tugas untuk {{date}}",
 			"moreTasks": "+{{count}} lainnya",
 			"nextMonth": "Bulan berikutnya",

@@ -1,3 +1,8 @@
+import {
+  ProviderImportRateLimitError,
+  readProviderPage,
+} from "../../import/read-provider-page";
+import { runProviderPages } from "../../import/run-provider-pages";
 import { confirmedFieldLabels } from "../../plugins/sync/field-labels";
 import { acceptsIssue, readSyncRules } from "../../plugins/sync/rules";
 import { canSyncTask } from "../../plugins/sync/eligibility";
@@ -172,25 +177,28 @@ export async function importIssues(projectId: string, runId?: string) {
           "GitHub repository could not be verified; check the integration and resume",
       });
     }
-    for (
-      let page = 0;
-      page < IMPORT_PAGES_PER_REQUEST && run.state.phase !== "complete";
-      page++
-    ) {
+    let checkpoint = run;
+    await runProviderPages(IMPORT_PAGES_PER_REQUEST, async () => {
+      if (checkpoint.state.phase === "complete") return false;
       let payload: unknown;
       await lease.check();
       try {
-        payload = await fetchImportPage(octokit, config, run.state);
-      } catch {
+        payload = await readProviderPage(() =>
+          fetchImportPage(octokit, config, checkpoint.state),
+        );
+      } catch (error) {
         throw new HTTPException(502, {
-          message: "GitHub import paused; retry to resume saved progress",
+          message:
+            error instanceof ProviderImportRateLimitError
+              ? `${error.message} Retrying will resume saved progress.`
+              : "GitHub import paused; retry to resume saved progress",
         });
       }
       const rules = readSyncRules(integration.config);
       let admitted = rules !== null;
       let scopeLabels: unknown = [];
       if (
-        run.state.phase === "issues" &&
+        checkpoint.state.phase === "issues" &&
         (rules?.incoming.mode === "labels" || rules?.outgoing.mode === "labels")
       ) {
         const parsed = issuesPageSchema.safeParse(payload);
@@ -216,12 +224,12 @@ export async function importIssues(projectId: string, runId?: string) {
           }
         }
       }
-      const currentRun: typeof githubImportTable.$inferSelect = run;
+      const currentRun: typeof githubImportTable.$inferSelect = checkpoint;
       const notifications = new Map<
         string,
         { type: ImportEvent; taskId: string }
       >();
-      run = await lease.transaction(async (tx) => {
+      checkpoint = await lease.transaction(async (tx) => {
         const [currentProject] = await tx
           .select()
           .from(projectTable)
@@ -278,9 +286,14 @@ export async function importIssues(projectId: string, runId?: string) {
         if (!saved) throw conflict();
         return saved;
       });
-      run = await publishImportNotifications(run, projectId, lease);
-    }
-    return importProgress(run.runId, run.state);
+      checkpoint = await publishImportNotifications(
+        checkpoint,
+        projectId,
+        lease,
+      );
+      return checkpoint.state.phase !== "complete";
+    });
+    return importProgress(checkpoint.runId, checkpoint.state);
   });
 }
 

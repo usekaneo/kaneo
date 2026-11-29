@@ -77,7 +77,8 @@ import { getPriorityIcon } from "@/lib/priority";
 import { toast } from "@/lib/toast";
 import { useAutoGrowTextarea } from "@/hooks/use-auto-grow-textarea";
 import { stripLineBreaks } from "@/lib/strip-line-breaks";
-import useProjectStore from "@/store/project";
+import { useQueryClient } from "@tanstack/react-query";
+import type { ProjectWithTasks } from "@/types/project";
 import type Task from "@/types/task";
 import type { TaskRecurrence } from "@/types/task/recurrence";
 import { getInitialTaskColumn } from "./initial-task-column";
@@ -147,7 +148,7 @@ function CreateTaskModalContent({
   instant = false,
 }: CreateTaskModalProps) {
   const { t } = useTranslation();
-  const { project, setProject } = useProjectStore();
+  const queryClient = useQueryClient();
 
   const labelColors = useMemo(
     () =>
@@ -267,7 +268,6 @@ function CreateTaskModalContent({
     workspaceId: workspace?.id || "",
   });
   // Only a project from this workspace's query may receive new content.
-  // The global project store can still contain the last visited workspace.
   const resolvedProject = workspaceProjects?.find(
     (candidate) => candidate.id === (explicitProjectId || selectedProjectId),
   );
@@ -449,7 +449,10 @@ function CreateTaskModalContent({
 
   const syncTaskIntoProject = useCallback(
     (task: Task) => {
-      if (!activeRef.current || project?.id !== task.projectId) return;
+      if (!activeRef.current) return;
+      const key = ["tasks", task.projectId];
+      const project = queryClient.getQueryData<ProjectWithTasks>(key);
+      if (!project) return;
 
       const updatedProject = produce(project, (draft) => {
         let existingTask:
@@ -497,9 +500,9 @@ function CreateTaskModalContent({
         });
       });
 
-      setProject(updatedProject);
+      queryClient.setQueryData(key, updatedProject);
     },
-    [project, setProject, workspaceUsers?.members],
+    [queryClient, workspaceUsers?.members],
   );
 
   const stageAsset = useCallback(

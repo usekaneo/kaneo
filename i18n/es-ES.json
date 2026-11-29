@@ -1066,7 +1066,8 @@
 				"pr_opened": "Pull request abierta",
 				"pr_merged": "Pull request fusionada",
 				"issue_opened": "Issue abierto",
-				"issue_closed": "Issue cerrado"
+				"issue_closed": "Issue cerrado",
+				"issue_reopened": "Issue reabierto"
 			},
 			"connectMore": "Conecta {{providers}} en <link>Integraciones</link> para automatizarlos también.",
 			"dontMove": "No mover",
@@ -3891,6 +3892,8 @@
 			}
 		},
 		"calendar": {
+			"wrapTaskTitles": "Wrap task titles",
+			"showAllTasks": "Show all tasks per day",
 			"dayTasksAriaLabel": "Mostrar todas las tareas del {{date}}",
 			"moreTasks": "+{{count}} más",
 			"nextMonth": "Mes siguiente",

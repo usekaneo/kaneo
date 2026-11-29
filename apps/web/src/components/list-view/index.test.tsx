@@ -6,6 +6,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
@@ -33,7 +34,7 @@ const m = vi.hoisted(() => ({
     taskCount?: number;
   },
   mutate: vi.fn(),
-  setProject: vi.fn(),
+  reorder: vi.fn(),
   relations: { data: [] as unknown[], isLoading: false, isError: false },
   refetchRelations: vi.fn(),
 }));
@@ -48,14 +49,12 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
   useRouter: () => ({ preloadRoute: () => Promise.resolve() }),
 }));
-vi.mock("@/hooks/mutations/task/use-update-task", () => ({
-  useUpdateTask: () => ({ mutate: m.mutate }),
+vi.mock("@/hooks/mutations/task/use-bulk-archive-tasks", () => ({
+  useBulkArchiveTasks: () => ({ mutateAsync: m.mutate, isPending: false }),
 }));
-vi.mock("@/store/project", () => ({
-  default: () => ({ setProject: m.setProject }),
+vi.mock("@/fetchers/task/reorder-tasks", () => ({
+  default: m.reorder,
 }));
-// This view groups subtasks under their parents, so it reads the project's
-// relations. The suite mounts ListView without a QueryClientProvider.
 vi.mock("@/hooks/queries/task-relation/use-get-project-task-relations", () => ({
   default: () => ({ ...m.relations, refetch: m.refetchRelations }),
 }));
@@ -70,6 +69,7 @@ vi.mock("../shared/modals/archive-tasks-modal", () => ({
 }));
 afterEach(() => {
   cleanup();
+  queryClient.clear();
   vi.clearAllMocks();
   m.relations = { data: [], isLoading: false, isError: false };
   window.localStorage.clear();
@@ -105,10 +105,84 @@ it("disables keyboard sensors and rejects drag completion on a partial board", (
     } as DragEndEvent),
   );
   expect(m.mutate).not.toHaveBeenCalled();
-  expect(m.setProject).not.toHaveBeenCalled();
 });
 
-it("blocks archive-all during pagination or errors, including an already-open confirmation", () => {
+it("queues a filtered drop during refresh and sends only its status and position", async () => {
+  const moving = { id: "moving", status: "todo", position: 0 };
+  const hidden = {
+    id: "hidden",
+    status: "todo",
+    position: 1,
+    title: "Hidden child",
+    description: "Keep this text",
+    priority: "urgent",
+  };
+  const target = { id: "target", status: "doing", position: 0 };
+  const columns = [
+    { id: "todo", slug: "todo", name: "To do", tasks: [moving, hidden] },
+    { id: "doing", slug: "doing", name: "Doing", tasks: [target] },
+  ];
+  const completeProject = {
+    id: "p",
+    workspaceId: "w",
+    columns,
+    plannedTasks: [],
+    archivedTasks: [],
+  } as unknown as ProjectWithTasks;
+  const shown = {
+    ...completeProject,
+    columns: [
+      {
+        ...completeProject.columns[0],
+        tasks: [completeProject.columns[0].tasks[0]],
+      },
+      completeProject.columns[1],
+    ],
+  };
+  const key = ["tasks", "p"];
+  queryClient.setQueryData(key, completeProject);
+  let finishRefresh!: (project: ProjectWithTasks) => void;
+  void queryClient.fetchQuery({
+    queryKey: key,
+    queryFn: () =>
+      new Promise<ProjectWithTasks>((resolve) => {
+        finishRefresh = resolve;
+      }),
+  });
+  render(<ListView project={shown} completeProject={completeProject} />, {
+    wrapper: Providers,
+  });
+  act(() =>
+    m.props.onDragEnd?.({
+      active: { id: "moving" },
+      over: { id: "target" },
+    } as DragEndEvent),
+  );
+  expect(m.reorder).not.toHaveBeenCalled();
+  expect(queryClient.getQueryData(key)).toBe(completeProject);
+  act(() => finishRefresh(completeProject));
+  await waitFor(() => expect(m.reorder).toHaveBeenCalledOnce());
+  const optimistic = queryClient.getQueryData<ProjectWithTasks>(["tasks", "p"]);
+  expect(
+    optimistic?.columns.map((column: { tasks: unknown[] }) => column.tasks),
+  ).toEqual([[hidden], [target, { ...moving, position: 1, status: "doing" }]]);
+  await waitFor(() =>
+    expect(m.reorder).toHaveBeenCalledExactlyOnceWith({
+      projectId: "p",
+      tasks: [{ id: "moving", position: 1, status: "doing" }],
+      expectedTasks: [moving, hidden, target].map(
+        ({ id, status, position }) => ({
+          id,
+          status,
+          position,
+        }),
+      ),
+    }),
+  );
+  expect(m.mutate).not.toHaveBeenCalled();
+});
+
+it("blocks archive-all on partial boards and includes hidden tasks once complete", async () => {
   const column = {
     id: "done",
     name: "Done",
@@ -141,14 +215,17 @@ it("blocks archive-all during pagination or errors, including an already-open co
     true,
   );
   expect(m.archive.disabled).toBe(true);
-  act(() => m.archive.onConfirm?.());
+  await act(async () => {
+    await m.archive.onConfirm?.();
+  });
   expect(m.mutate).not.toHaveBeenCalled();
-  expect(m.setProject).not.toHaveBeenCalled();
-  rerender(<ListView project={complete} />);
+  rerender(<ListView project={project} completeProject={complete} />);
   expect(m.archive.taskCount).toBe(2);
-  act(() => m.archive.onConfirm?.());
-  expect(m.mutate).toHaveBeenCalledTimes(2);
-  expect(m.setProject).toHaveBeenCalledOnce();
+  m.mutate.mockResolvedValueOnce({ success: true, updatedCount: 2 });
+  await act(async () => {
+    await m.archive.onConfirm?.();
+  });
+  expect(m.mutate).toHaveBeenCalledExactlyOnceWith(["a", "b"]);
 });
 
 // Without relations every task renders as a top-level row, which reads
