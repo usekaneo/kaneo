@@ -76,6 +76,8 @@ import { initializeScheduler, shutdownScheduler } from "./scheduler";
 import search from "./search";
 import slackIntegration from "./slack-integration";
 import { getPrivateObject } from "./storage/s3";
+import tangledIntegration from "./tangled-integration";
+import { tangledWebhook } from "./tangled-integration/webhook";
 import task from "./task";
 import {
   getDescriptionPage,
@@ -441,6 +443,8 @@ export function createApp() {
     );
 
   api.route("/calendar-feed", publicCalendarFeed);
+
+  const tangledWebhookApi = api.route("/tangled-integration", tangledWebhook);
 
   api.post("/github-integration/webhook", handleGithubWebhookRoute);
 
@@ -844,6 +848,10 @@ export function createApp() {
     "/github-integration",
     githubIntegration,
   );
+  const tangledIntegrationApi = api.route(
+    "/tangled-integration",
+    tangledIntegration,
+  );
   const giteaIntegrationApi = api.route("/gitea-integration", giteaIntegration);
   const gitlabIntegrationApi = api.route(
     "/gitlab-integration",
@@ -993,6 +1001,8 @@ export function createApp() {
     integrationSyncApi,
     githubIntegrationApi,
     giteaIntegrationApi,
+    tangledIntegrationApi,
+    tangledWebhookApi,
     gitlabIntegrationApi,
     invitationApi,
     invitationPublicApi,
@@ -1128,6 +1138,8 @@ const {
   integrationSyncApi,
   githubIntegrationApi,
   giteaIntegrationApi,
+  tangledIntegrationApi,
+  tangledWebhookApi,
   gitlabIntegrationApi,
   invitationApi,
   invitationPublicApi,
@@ -1179,6 +1191,8 @@ export type AppType =
   | typeof searchApi
   | typeof integrationSyncApi
   | typeof githubIntegrationApi
+  | typeof tangledIntegrationApi
+  | typeof tangledWebhookApi
   | typeof giteaIntegrationApi
   | typeof gitlabIntegrationApi
   | typeof genericWebhookIntegrationApi
