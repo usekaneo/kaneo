@@ -107,7 +107,7 @@ it("disables keyboard sensors and rejects drag completion on a partial board", (
   expect(m.mutate).not.toHaveBeenCalled();
 });
 
-it("sends only the moved card's status and position on a filtered cross-column drop", async () => {
+it("queues a filtered drop during refresh and sends only its status and position", async () => {
   const moving = { id: "moving", status: "todo", position: 0 };
   const hidden = {
     id: "hidden",
@@ -139,6 +139,16 @@ it("sends only the moved card's status and position on a filtered cross-column d
       completeProject.columns[1],
     ],
   };
+  const key = ["tasks", "p"];
+  queryClient.setQueryData(key, completeProject);
+  let finishRefresh!: (project: ProjectWithTasks) => void;
+  void queryClient.fetchQuery({
+    queryKey: key,
+    queryFn: () =>
+      new Promise<ProjectWithTasks>((resolve) => {
+        finishRefresh = resolve;
+      }),
+  });
   render(<ListView project={shown} completeProject={completeProject} />, {
     wrapper: Providers,
   });
@@ -148,6 +158,10 @@ it("sends only the moved card's status and position on a filtered cross-column d
       over: { id: "target" },
     } as DragEndEvent),
   );
+  expect(m.reorder).not.toHaveBeenCalled();
+  expect(queryClient.getQueryData(key)).toBe(completeProject);
+  act(() => finishRefresh(completeProject));
+  await waitFor(() => expect(m.reorder).toHaveBeenCalledOnce());
   const optimistic = queryClient.getQueryData<ProjectWithTasks>(["tasks", "p"]);
   expect(
     optimistic?.columns.map((column: { tasks: unknown[] }) => column.tasks),

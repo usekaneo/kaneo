@@ -12,7 +12,7 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { snapCenterToCursor } from "@dnd-kit/modifiers";
-import { useQueryClient } from "@tanstack/react-query";
+import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import { Flag, ArchiveIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useReducedMotion } from "motion/react";
@@ -222,9 +222,11 @@ function ListView({
     }
   };
 
+  const isFetching =
+    useIsFetching({ queryKey: ["tasks", projectId], exact: true }) > 0;
   const { queueMove } = useBoardMoveQueue({
     projectId,
-    waiting: isReordering,
+    waiting: isReordering || isFetching,
     disabled: disableDragDrop,
     onMove: ({ activeId, overId }, onSettled) => {
       const queryKey = ["tasks", projectId];

@@ -25,7 +25,7 @@ import { useTaskViewShortcuts } from "@/components/project/task-view-keys/use-ta
 import { useCollapsedSections } from "@/hooks/use-collapsed-sections";
 import { cn } from "@/lib/cn";
 import useBacklogBulkSelectionStore from "@/store/backlog-bulk-selection";
-import { useQueryClient } from "@tanstack/react-query";
+import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import type { ProjectWithTasks } from "@/types/project";
 import BacklogBulkToolbar from "../bulk-selection/backlog-bulk-toolbar";
 import CreateTaskModal from "../shared/modals/create-task-modal";
@@ -121,9 +121,11 @@ function BacklogListView({
   };
 
   const projectId = project?.id ?? "";
+  const isFetching =
+    useIsFetching({ queryKey: ["tasks", projectId], exact: true }) > 0;
   const { queueMove } = useBoardMoveQueue({
     projectId,
-    waiting: isReordering,
+    waiting: isReordering || isFetching,
     disabled: disableDragDrop,
     onMove: ({ activeId, overId }, onSettled) => {
       const key = ["tasks", projectId];
