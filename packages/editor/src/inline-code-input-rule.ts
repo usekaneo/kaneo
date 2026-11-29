@@ -2,7 +2,7 @@ import { Extension, getMarksBetween, InputRule } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 
 function trailingInlineCodeMatch(text: string) {
-  const match = /`([^`\n]+)`(\s)$/.exec(text);
+  const match = /`([^`\n]+)`([\p{Zs}\t])$/u.exec(text);
   if (!match) return null;
   if (match.index > 0 && text[match.index - 1] === "`") return null;
 
@@ -16,8 +16,8 @@ function trailingInlineCodeMatch(text: string) {
 // is typed at the end (`...`). When a user types ``, moves left, types `hi`,
 // moves right, and presses Space, the closing backtick was already in the
 // document so the built-in rule never matches. This rule converts `` `hi` ``
-// into an inline `code` mark when followed by whitespace while keeping the
-// trailing whitespace unmarked.
+// into an inline `code` mark when followed by horizontal whitespace.
+// Tiptap also passes a synthetic newline to input rules on Enter.
 export const InlineCodeInputRule = Extension.create({
   name: "inlineCodeInputRule",
 
