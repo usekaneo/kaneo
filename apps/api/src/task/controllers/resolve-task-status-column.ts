@@ -14,9 +14,6 @@ export async function resolveTaskStatusColumn(
   projectId: string,
   status: string,
 ): Promise<string | null> {
-  if (status === VIRTUAL_STATUSES[0] || status === VIRTUAL_STATUSES[1])
-    return null;
-
   const [column] = await tx
     .select({ id: columnTable.id })
     .from(columnTable)
@@ -26,6 +23,8 @@ export async function resolveTaskStatusColumn(
     .limit(1)
     .for("key share");
   if (column) return column.id;
+  if (status === VIRTUAL_STATUSES[0] || status === VIRTUAL_STATUSES[1])
+    return null;
 
   const validStatuses = await getValidTaskStatuses(projectId, tx);
   throw new HTTPException(400, {

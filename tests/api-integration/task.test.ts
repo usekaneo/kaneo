@@ -427,6 +427,40 @@ describe("API integration: task creation", () => {
 describe("partial task updates", () => {
   beforeEach(resetTestDatabase);
 
+  it("retains the column when saving a task in a legacy planned column", async () => {
+    const { user, workspace } = await createWorkspaceMember();
+    const { project } = await createProjectFixture({
+      workspaceId: workspace.id,
+    });
+    const [column] = await db
+      .insert(schema.columnTable)
+      .values({ projectId: project.id, name: "Planned", slug: "planned" })
+      .returning();
+    const [task] = await db
+      .insert(schema.taskTable)
+      .values({
+        projectId: project.id,
+        title: "Existing planned task",
+        status: "planned",
+        columnId: column.id,
+      })
+      .returning();
+    mockAuthenticatedSession(user);
+    const { app } = createApp();
+
+    const response = await app.request(`/api/task/status/${task.id}`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ status: "planned" }),
+    });
+
+    expect(response.status).toBe(200);
+    const persisted = await db.query.taskTable.findFirst({
+      where: eq(schema.taskTable.id, task.id),
+    });
+    expect(persisted).toMatchObject({ status: "planned", columnId: column.id });
+  });
+
   it("reschedules a task without reverting fields from another edit", async () => {
     const role = "scheduler";
     const { user, workspace } = await createWorkspaceMember({ role });
