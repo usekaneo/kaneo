@@ -5,10 +5,9 @@ import { AgentRecentRunRow } from "./agent-recent-run-row";
 
 type AgentRecentRunsProps = {
   workspaceId: string;
-  onOpen: (conversationId: string) => void;
 };
 
-export function AgentRecentRuns({ workspaceId, onOpen }: AgentRecentRunsProps) {
+export function AgentRecentRuns({ workspaceId }: AgentRecentRunsProps) {
   const { t } = useTranslation();
   const { data, isPending, isError, refetch } = useRecentAgentRuns(workspaceId);
 
@@ -42,7 +41,7 @@ export function AgentRecentRuns({ workspaceId, onOpen }: AgentRecentRunsProps) {
             <AgentRecentRunRow
               key={run.id}
               run={run}
-              onOpen={() => onOpen(run.conversationId)}
+              workspaceId={workspaceId}
             />
           ))}
         </ul>

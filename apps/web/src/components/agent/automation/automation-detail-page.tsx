@@ -1,4 +1,5 @@
 import useAutomation from "@/hooks/queries/agent-automation/use-automation";
+import { isAgentAccessDenied } from "../is-agent-access-denied";
 import { AutomationDetail } from "./automation-detail";
 import { AutomationPageState } from "./automation-page-state";
 
@@ -15,11 +16,12 @@ export function AutomationDetailPage({
 }: AutomationDetailPageProps) {
   const {
     data: automation,
+    error,
     isPending,
     isError,
     refetch,
   } = useAutomation(workspaceId, automationId);
-  if (!automation)
+  if (!automation || isAgentAccessDenied(error))
     return (
       <AutomationPageState
         workspaceId={workspaceId}
@@ -30,6 +32,7 @@ export function AutomationDetailPage({
     );
   return (
     <AutomationDetail
+      key={`${workspaceId}:${automation.id}`}
       workspaceId={workspaceId}
       automation={automation}
       runId={runId}

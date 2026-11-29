@@ -72,12 +72,10 @@ export async function reserveCredit(input: {
   amount: bigint;
   multiplierBps: number;
 }) {
-  return db.transaction(async (tx) => {
+  const reservation = await db.transaction(async (tx) => {
     const wallet = await initializeWallet(input.workspaceId, tx);
     if (input.amount <= 0n || wallet.balance - wallet.reserved < input.amount)
-      throw new HTTPException(402, {
-        message: "Insufficient AI balance. Add credit in workspace billing.",
-      });
+      return null;
     const [reservation] = await tx
       .insert(schema.aiReservationTable)
       .values(input)
@@ -88,6 +86,12 @@ export async function reserveCredit(input: {
       .where(eq(schema.aiWalletTable.workspaceId, input.workspaceId));
     return reservation!;
   });
+  // A rejected reservation must still commit the workspace's initial trial.
+  if (!reservation)
+    throw new HTTPException(402, {
+      message: "Insufficient AI balance. Add credit in workspace billing.",
+    });
+  return reservation;
 }
 
 export async function settleCredit(id: string, amount: bigint) {
@@ -134,34 +138,50 @@ export async function settleCredit(id: string, amount: bigint) {
   });
 }
 
-export async function readWallet(workspaceId: string) {
-  const wallet = await db.transaction((tx) =>
-    initializeWallet(workspaceId, tx),
-  );
-  const entries = await db
-    .select({
-      id: schema.aiLedgerTable.id,
-      kind: schema.aiLedgerTable.kind,
-      amount: schema.aiLedgerTable.amount,
-      model: schema.aiLedgerTable.model,
-      createdAt: schema.aiLedgerTable.createdAt,
-    })
-    .from(schema.aiLedgerTable)
-    .where(eq(schema.aiLedgerTable.workspaceId, workspaceId))
-    .orderBy(
-      desc(schema.aiLedgerTable.createdAt),
-      desc(schema.aiLedgerTable.id),
-    )
-    .limit(30);
-  return {
-    balanceMicroUsd: wallet.balance.toString(),
-    reservedMicroUsd: wallet.reserved.toString(),
-    availableMicroUsd: (wallet.balance - wallet.reserved).toString(),
-    trialGranted: wallet.trialGranted,
-    entries: entries.map((entry) => ({
-      ...entry,
-      amount: entry.amount.toString(),
-      createdAt: entry.createdAt.toISOString(),
-    })),
-  };
+export async function readWallet(workspaceId: string, topupId?: string) {
+  return db.transaction(async (tx) => {
+    // Credit writers take the same wallet lock. Read history before releasing it.
+    const wallet = await initializeWallet(workspaceId, tx);
+    const entries = await tx
+      .select({
+        id: schema.aiLedgerTable.id,
+        kind: schema.aiLedgerTable.kind,
+        amount: schema.aiLedgerTable.amount,
+        model: schema.aiLedgerTable.model,
+        createdAt: schema.aiLedgerTable.createdAt,
+      })
+      .from(schema.aiLedgerTable)
+      .where(eq(schema.aiLedgerTable.workspaceId, workspaceId))
+      .orderBy(
+        desc(schema.aiLedgerTable.createdAt),
+        desc(schema.aiLedgerTable.id),
+      )
+      .limit(30);
+    const purchase = topupId
+      ? await tx.query.aiTopupTable.findFirst({
+          columns: { status: true },
+          where: and(
+            eq(schema.aiTopupTable.workspaceId, workspaceId),
+            eq(schema.aiTopupTable.id, topupId),
+          ),
+        })
+      : undefined;
+    const status = purchase?.status;
+    const checkoutStatus: "pending" | "paid" | "reversed" | null =
+      status === "pending" || status === "paid" || status === "reversed"
+        ? status
+        : null;
+    return {
+      balanceMicroUsd: wallet.balance.toString(),
+      reservedMicroUsd: wallet.reserved.toString(),
+      availableMicroUsd: (wallet.balance - wallet.reserved).toString(),
+      trialGranted: wallet.trialGranted,
+      checkoutStatus,
+      entries: entries.map((entry) => ({
+        ...entry,
+        amount: entry.amount.toString(),
+        createdAt: entry.createdAt.toISOString(),
+      })),
+    };
+  });
 }

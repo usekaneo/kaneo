@@ -156,6 +156,13 @@
 				"statusLoadError": "Impossible de charger les statuts du projet."
 			}
 		},
+		"plugins": {
+			"commandFailed": "La commande de l'extension a échoué",
+			"failedToLoad": "Cette extension n'a pas pu être chargée",
+			"openTaskFailed": "Impossible d'ouvrir la tâche",
+			"unavailable": "Cette vue de l'extension n'est pas disponible",
+			"layoutPageTitle": "{{name}} / {{view}}"
+		},
 		"editor": {
 			"link": {
 				"label": "URL du lien",
@@ -232,7 +239,10 @@
 			"passwordRequired": "Saisissez votre mot de passe.",
 			"passwordTooShort": "Utilisez au moins 8 caractères.",
 			"disposableEmail": "Utilisez une adresse e-mail permanente. Les adresses jetables ne permettent pas de créer un compte.",
-			"continueWithEmail": "Continuer avec l'e-mail"
+			"continueWithEmail": "Continuer avec l'e-mail",
+			"captchaChecking": "Vérification de sécurité rapide avant de continuer.",
+			"captchaFailed": "La vérification de sécurité ne s'est pas chargée, la connexion est donc en pause. Vérifiez votre connexion ou votre bloqueur de contenu.",
+			"captchaRetry": "Réessayer"
 		},
 		"checkEmail": {
 			"pageTitle": "Vérifier vos mails",
@@ -390,8 +400,6 @@
 				}
 			},
 			"progress": "Étape {{current}} sur {{total}}",
-			"welcome": "Bienvenue, {{name}}",
-			"settingUp": "Configuration de {{name}}",
 			"continue": "Continuer",
 			"signedInAs": "Connecté en tant que {{email}}",
 			"signOut": "Se déconnecter",
@@ -407,7 +415,7 @@
 				"title": "Lancez votre premier projet",
 				"description": "Nous ajouterons quelques tâches de démarrage pour vous guider. Renommez-les ou supprimez-les à tout moment.",
 				"label": "Nom du projet",
-				"numbered": "Les tâches seront numérotées"
+				"ticketStart": "Les identifiants des tâches commenceront à {{ticket}}."
 			},
 			"invite": {
 				"title": "Invitez votre équipe",
@@ -436,7 +444,6 @@
 				"paymentNote": "Les paiements sont traités par Creem."
 			},
 			"ready": {
-				"eyebrow": "Tout est prêt",
 				"title": "{{name}} est prêt",
 				"description": "Voici ce que nous avons configuré. Vous pourrez tout modifier plus tard.",
 				"workspace": "Espace de travail",
@@ -451,9 +458,6 @@
 				"open": "Ouvrir {{name}}"
 			},
 			"preview": {
-				"live": "Aperçu en direct de {{name}}",
-				"liveNoName": "Aperçu en direct",
-				"ready": "{{name}} est prêt",
 				"untitled": "Votre espace de travail"
 			}
 		},
@@ -762,7 +766,6 @@
 			"selectViewMode": "Sélectionnez un mode d'affichage",
 			"board": "Tableau",
 			"list": "Liste",
-			"gantt": "Gantt",
 			"priorityIcons": "Icônes de priorité",
 			"priorityIconsDescription": "L'apparence de la priorité des tâches sur les cartes, les lignes et dans les menus.",
 			"priorityIconsMarks": "Repères",
@@ -964,7 +967,8 @@
 			"connect": "Connecter",
 			"configure": "Configurer",
 			"done": "Terminé",
-			"turnedOffByAdmin": "Turned off by an administrator"
+			"turnedOffByAdmin": "Turned off by an administrator",
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status."
 		},
 		"projectVisibility": {
 			"pageTitle": "Visibilité du projet",
@@ -1175,7 +1179,9 @@
 			"validation": {
 				"botTokenInvalid": "Entrez un jeton de bot Telegram valide",
 				"chatIdRequired": "L'identifiant du chat est requis",
-				"threadIdInvalid": "Entrez un identifiant de sujet valide"
+				"threadIdInvalid": "Entrez un identifiant de sujet valide",
+				"botTokenRequiredForServer": "Enter the bot token again to use a different server",
+				"serverUrlInvalid": "Enter a valid server URL, for example https://tg.example.com"
 			},
 			"toast": {
 				"saved": "Intégration Telegram enregistrée avec succès",
@@ -1190,6 +1196,9 @@
 			"botTokenPlaceholder": "123456789:AAExampleBotToken",
 			"botTokenHint": "Créez un bot avec BotFather et collez son jeton ici.",
 			"botTokenHintConfigured": "Jeton actuel : {{token}}",
+			"serverUrlHint": "Optional. Set this if you run your own Bot API server. Leave empty to use api.telegram.org.",
+			"serverUrlLabel": "Bot API server URL",
+			"serverUrlPlaceholder": "https://api.telegram.org",
 			"chatIdLabel": "Identifiant du chat",
 			"chatIdPlaceholder": "-1001234567890 ou @team_updates",
 			"threadIdLabel": "Identifiant du sujet",
@@ -1249,7 +1258,8 @@
 				"pr_opened": "Pull request ouverte",
 				"pr_merged": "Pull request fusionnée",
 				"issue_opened": "Issue ouverte",
-				"issue_closed": "Issue fermée"
+				"issue_closed": "Issue fermée",
+				"issue_reopened": "Issue rouverte"
 			},
 			"connectMore": "Connectez {{providers}} dans <link>Intégrations</link> pour les automatiser aussi.",
 			"dontMove": "Ne pas déplacer",
@@ -2022,8 +2032,51 @@
 				"amountInvalid": "Enter an amount in dollars and cents, like 12.50.",
 				"amountMinimum": "The minimum is {{amount}}.",
 				"amountMaximum": "The maximum is {{amount}}.",
-				"checkout": "Continue to checkout"
+				"checkout": "Continue to checkout",
+				"paymentConfirmed": "Your AI credit was added.",
+				"paymentOtherWorkspace": "This checkout belongs to another workspace.",
+				"paymentReversed": "This AI credit payment was reversed.",
+				"paymentUnknown": "This AI credit payment could not be found.",
+				"switchCheckoutWorkspace": "Switch workspace",
+				"switchCheckoutWorkspaceError": "Couldn't switch to the workspace for this checkout."
 			}
+		},
+		"workspacePlugins": {
+			"empty": {
+				"description": "Les extensions sont ajoutées par l'administrateur de l'instance dans kaneo.config.ts. Une fois installée, une extension apparaît ici et les admins de l'espace de travail peuvent l'activer.",
+				"link": "En savoir plus sur les extensions",
+				"title": "Aucune extension installée"
+			},
+			"enable": "Activer {{name}}",
+			"form": {
+				"none": "Aucun",
+				"save": "Enregistrer les paramètres",
+				"secretCancel": "Annuler",
+				"secretClear": "Effacer",
+				"secretConfigured": "Configuré",
+				"secretPlaceholder": "Saisissez une nouvelle valeur",
+				"secretReplace": "Remplacer",
+				"secretUndo": "Annuler",
+				"secretWillClear": "Sera effacé à l'enregistrement",
+				"selectPlaceholder": "Sélectionnez une option"
+			},
+			"loadError": "Impossible de charger les extensions. Actualisez la page pour réessayer.",
+			"pageTitle": "Paramètres des extensions",
+			"status": {
+				"failed": "Échec du chargement",
+				"loaded": "Active",
+				"loading": "Chargement"
+			},
+			"subtitle": "Choisissez les extensions installées qu'utilise cet espace de travail et configurez-les.",
+			"title": "Extensions",
+			"toast": {
+				"disabled": "Extension {{name}} désactivée",
+				"enabled": "Extension {{name}} activée",
+				"invalid": "Certains paramètres nécessitent votre attention",
+				"saved": "Paramètres de l'extension enregistrés",
+				"updateError": "Impossible de mettre à jour l'extension"
+			},
+			"builtIn": "Intégrée"
 		},
 		"syncRules": {
 			"addLabel": "Ajouter un label",
@@ -2599,6 +2652,7 @@
 				"roleDeleted": "Role deleted",
 				"roleUpdated": "Role updated",
 				"instanceSettingsUpdated": "Updated instance settings",
+				"pluginDataPurged": "Données d'extension supprimées",
 				"webhookCreated": "Created webhook",
 				"webhookDeleted": "Deleted webhook",
 				"webhookSecretRotated": "Rotated webhook secret",
@@ -2923,6 +2977,43 @@
 			"url": "URL",
 			"save": "Save"
 		},
+		"tangledIntegration": {
+			"active": "Enable this connection",
+			"baseUrl": "Tangled read API origin",
+			"branchPattern": "Branch naming pattern",
+			"connect": "Connect Tangled",
+			"disconnectDescription": "This removes the connection and its managed links. Manual links and tasks remain.",
+			"disconnectTitle": "Disconnect Tangled?",
+			"instructions": "Choose a spindle in Tangled, then create a signed webhook using the URL below. The Kaneo API must be publicly reachable without redirects. Pull request events are not linked automatically.",
+			"loadError": "Could not load the Tangled connection.",
+			"outcomeEmpty": "No Tangled deliveries have been processed yet.",
+			"outcomeError": "Could not load the latest delivery result.",
+			"outcomeLoading": "Loading the latest delivery result…",
+			"outcomes": {
+				"branchConflict": "The branch is linked to a different task. Review the existing link.",
+				"branchLinked": "A branch was linked to a task.",
+				"branchUnchanged": "The branch link is up to date.",
+				"branchUnmatched": "The branch name does not match this project's pattern.",
+				"prUnsupported": "Pull request events cannot be linked automatically yet.",
+				"repositoryChanged": "The repository identity changed. Verify and update the connection.",
+				"tagIgnored": "Tag updates are not linked to tasks.",
+				"taskNotFound": "No task matches the branch name.",
+				"upstreamFailed": "Could not read the current branch from Tangled. Check the read API and retry.",
+				"branchMissing": "The branch no longer exists. Scheduled reconciliation removes its link."
+			},
+			"removed": "Tangled connection removed",
+			"removeError": "Could not disconnect Tangled. Try again.",
+			"repositoryDid": "Repository DID",
+			"repositoryId": "Webhook repository identity (owner DID/name)",
+			"repositoryUrl": "Repository URL",
+			"retry": "Retry",
+			"saved": "Tangled connection saved",
+			"saveError": "Could not save the Tangled connection. Check the repository identity and read API, then retry.",
+			"secret": "Webhook secret",
+			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
+			"webhookUrl": "Webhook URL",
+			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
+		},
 		"adminAgent": {
 			"title": "Agent models",
 			"description": "Choose the models everyone can use and the default for new runs. Provider credentials stay on the server.",
@@ -2976,7 +3067,8 @@
 				"navigate": "Naviguer",
 				"open": "Ouvrir",
 				"close": "Fermer"
-			}
+			},
+			"plugins": "Extensions"
 		},
 		"sidebar": {
 			"projects": "Projets",
@@ -3357,6 +3449,20 @@
 		"movedFromOtherProject": "a déplacé la tâche depuis un autre projet vers « {{to}} »"
 	},
 	"tasks": {
+		"dateFilter": {
+			"startDate": "Date de début",
+			"noDate": "Aucune date",
+			"condition": "Condition de date",
+			"exact": "Date exacte",
+			"range": "Plage de dates",
+			"before": "Avant",
+			"after": "Après",
+			"apply": "Appliquer le filtre de date",
+			"exactValue": "Le {{date}}",
+			"beforeValue": "Avant le {{date}}",
+			"afterValue": "Après le {{date}}",
+			"rangeValue": "{{date}} – {{end}}"
+		},
 		"title": "Tâches",
 		"status": {
 			"label": "Statut",
@@ -3844,6 +3950,8 @@
 			}
 		},
 		"calendar": {
+			"wrapTaskTitles": "Wrap task titles",
+			"showAllTasks": "Show all tasks per day",
 			"dayTasksAriaLabel": "Afficher toutes les tâches du {{date}}",
 			"moreTasks": "+{{count}} de plus",
 			"nextMonth": "Mois suivant",
@@ -3883,7 +3991,11 @@
 		},
 		"board": {
 			"reorderFailed": "Impossible de déplacer la tâche. Veuillez réessayer.",
-			"keyboardInstructions": "Appuyez sur Espace pour l'aperçu et sur Entrée pour ouvrir cette tâche. Utilisez Alt ou Option avec les flèches pour la déplacer."
+			"keyboardInstructions": "Appuyez sur Espace pour l'aperçu et sur Entrée pour ouvrir cette tâche. Utilisez Alt ou Option avec les flèches pour la déplacer.",
+			"loadErrorTitle": "Ce tableau ne s'est pas chargé",
+			"loadErrorDescription": "Un problème est survenu lors de la récupération des tâches. Vérifiez votre connexion et réessayez.",
+			"refreshError": "Impossible d'actualiser ce tableau, il n'est peut-être pas à jour.",
+			"tryAgain": "Réessayer"
 		},
 		"recurrence": {
 			"daily_many": "Tous les {{count}} jours",
@@ -3917,7 +4029,9 @@
 			"showOnRows": "Afficher sur les lignes",
 			"checklistProgress": "Progression de la liste",
 			"projectBackground": "Arrière-plan du projet",
-			"layout": "Disposition"
+			"layout": "Disposition",
+			"includeSubtasks": "Inclure les sous-tâches",
+			"useProjectDefault": "Utiliser le réglage par défaut du projet"
 		},
 		"filterBar": {
 			"label": "Filtres actifs",
@@ -3964,6 +4078,21 @@
 			"startsOn": "Commence le {{date}}",
 			"beforeStart": "{{date}} est avant la date de début",
 			"afterDue": "{{date}} est après l’échéance"
+		},
+		"timeTracking": {
+			"empty": "Aucun temps enregistré pour le moment.",
+			"loadError": "Impossible de charger les entrées de temps.",
+			"retry": "Réessayer",
+			"running": "En cours",
+			"start": "Démarrer le minuteur",
+			"startError": "Impossible de démarrer le minuteur.",
+			"stop": "Arrêter le minuteur",
+			"stopError": "Impossible d’arrêter le minuteur.",
+			"title": "Suivi du temps",
+			"unknownUser": "Inconnu",
+			"durationSeconds": "{{seconds, number}} s",
+			"durationMinutes": "{{minutes, number}} min",
+			"durationHoursMinutes": "{{hours, number}} h {{minutes, number}} min"
 		}
 	},
 	"invitations": {
@@ -4309,7 +4438,8 @@
 			"title": "Une gestion de projet",
 			"titleAccent": "qui ne devient pas un projet en soi.",
 			"description": "Une gestion de projet open source avec des tableaux, des diagrammes de Gantt et une intégration GitHub. Auto-hébergez gratuitement avec le SSO inclus, ou laissez Kaneo Cloud s'occuper de l'hébergement.",
-			"pricingCta": "See pricing"
+			"pricingCta": "See pricing",
+			"appStore": "App Store"
 		},
 		"navigation": {
 			"product": "Produit",
@@ -4439,6 +4569,11 @@
 				"question": "Les clients d'IA peuvent-ils utiliser Kaneo ?",
 				"answer": "Oui. Kaneo fournit un serveur MCP via le paquet @kaneo/mcp et un point d'accès HTTP. Les clients d'IA compatibles peuvent consulter et modifier les tâches avec une clé API liée à un utilisateur, dans la limite des permissions de l'espace de travail.",
 				"link": "Lire le guide MCP"
+			},
+			"mobile": {
+				"answer": "Yes. Kaneo is on the App Store for iPhone and iPad, and Android is coming soon. The app is free for Kaneo Cloud accounts. Connecting it to a self-hosted server is a one-time $9.99 unlock per person, and like the rest of Kaneo, the app is open source.",
+				"link": "Download on the App Store",
+				"question": "Is there a mobile app?"
 			}
 		},
 		"comparison": {
@@ -4609,7 +4744,8 @@
 				"empty": "Aucun lien",
 				"url": "URL",
 				"titleLabel": "Titre",
-				"optional": "Facultatif"
+				"optional": "Facultatif",
+				"openFailed": "Couldn’t open this link."
 			},
 			"time": {
 				"title": "Temps",
@@ -5349,7 +5485,9 @@
 			},
 			"removeAttachment": "Remove {{name}}",
 			"previewAttachment": "Preview {{name}}",
-			"uploading": "Uploading {{name}}"
+			"uploading": "Uploading {{name}}",
+			"promptTooLong": "Prompts can be up to 16,000 characters.",
+			"tooManyMentions": "Mention at most 10 tasks or projects."
 		},
 		"errors": {
 			"conflict": "This conversation already has a run in progress.",
@@ -5699,7 +5837,9 @@
 			},
 			"viewAll": "View all",
 			"you": "You",
-			"openRun": "Open run"
+			"openRun": "Open run",
+			"conversationLabel": "This conversation contains automation runs.",
+			"openAutomation": "Open automation"
 		},
 		"code": {
 			"actionsRun": "Actions run",

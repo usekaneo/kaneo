@@ -1,9 +1,8 @@
-import { and, eq, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, isNotNull, or, sql, type SQL } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db, { schema } from "../../database";
-import { projectAccessCondition } from "../../project-access/project-access-condition";
 import { hasUserWorkspacePermission } from "../../utils/require-workspace-permission";
-import { conversationReadable } from "../run-visibility";
+import { conversationReadable, readableProjectScope } from "../run-visibility";
 import type { AgentSubject } from "../types";
 
 const automation = schema.agentAutomationTable;
@@ -25,10 +24,7 @@ export const ownerConversationJoin = and(
 );
 
 export function readableAutomationScope(subject: AgentSubject) {
-  return or(
-    isNull(automation.projectId),
-    projectAccessCondition(subject.userId, automation.projectId),
-  );
+  return readableProjectScope(subject, automation.projectId);
 }
 
 // Match conversation headers: a nonempty thread needs at least one visible run.

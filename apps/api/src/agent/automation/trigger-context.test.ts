@@ -29,10 +29,16 @@ const task = {
   project: "API Platform",
   projectId: "p1",
 };
+const project = {
+  type: "project" as const,
+  id: "p1",
+  name: "API Platform",
+  key: "API",
+};
 
 describe("withAutomationContext", () => {
   it("lists events with current task details as escaped data", () => {
-    const text = withAutomationContext("Triage it", trigger, [task]);
+    const text = withAutomationContext("Triage it", trigger, [task, project]);
     expect(text).toContain("<automation_trigger source=event>");
     expect(text).toContain("- task_created at=2026-10-27T10:00:00.000Z");
     expect(text).toContain('by="Jordan"');
@@ -48,6 +54,15 @@ describe("withAutomationContext", () => {
     );
     expect(text).not.toContain("t1");
     expect(text).toContain("- 4 more events not listed");
+  });
+
+  it("drops a snapshot after the task moved out of a restricted project", () => {
+    const text = withAutomationContext("Triage it", trigger, [
+      { ...task, projectId: "p2" },
+      { ...project, id: "p2" },
+    ]);
+    expect(text).not.toContain("Jordan");
+    expect(text).toContain("- 1 more events not listed");
   });
 
   it("describes schedule runs without events", () => {
@@ -80,7 +95,7 @@ describe("withAutomationContext", () => {
           },
         ],
       },
-      [task],
+      [task, project],
     );
     expect(text).toContain('pull_request=#12 "Fix retries"');
     expect(text).toContain('comment="Looks good"');

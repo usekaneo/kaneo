@@ -1,8 +1,13 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { HttpError } from "@/lib/http-error";
 import { AgentConversationView } from "./agent-conversation-view";
 
-const state = vi.hoisted(() => ({ userId: "viewer" }));
+const state = vi.hoisted(() => ({
+  userId: "viewer",
+  error: undefined as Error | undefined,
+  automationId: null as string | null,
+}));
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -19,7 +24,9 @@ vi.mock("@/hooks/queries/agent/use-agent-conversation", () => ({
       userId: "owner",
       sharedAt: "2026-10-28T10:00:00.000Z",
       owner: { id: "owner", name: "Mira Kowalski", image: null },
+      automationId: state.automationId,
     },
+    error: state.error,
   }),
 }));
 vi.mock("@/hooks/queries/agent/use-agent-conversation-runs", () => ({
@@ -52,8 +59,15 @@ vi.mock("./agent-composer", () => ({
   ),
 }));
 vi.mock("./agent-model-picker", () => ({ AgentModelPicker: () => null }));
+vi.mock("./automation/automation-conversation-link", () => ({
+  AutomationConversationLink: () => <div data-testid="automation-link" />,
+}));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  state.error = undefined;
+  state.automationId = null;
+});
 
 const renderView = () =>
   render(
@@ -85,6 +99,36 @@ describe("AgentConversationView", () => {
     expect(screen.getByTestId("composer")).toHaveAttribute(
       "data-project-scope",
       "project-scope",
+    );
+  });
+
+  it("shows historical automation runs with no follow-up composer for the owner", () => {
+    state.userId = "owner";
+    state.automationId = "automation";
+    renderView();
+    expect(screen.getByTestId("automation-link")).toBeInTheDocument();
+    expect(screen.getByTestId("thread")).toHaveAttribute(
+      "data-read-only",
+      "false",
+    );
+    expect(screen.queryByTestId("composer")).not.toBeInTheDocument();
+  });
+
+  it("hides the thread when a shared conversation becomes inaccessible despite cached data", () => {
+    state.userId = "viewer";
+    const view = renderView();
+    expect(screen.getByTestId("thread")).toBeInTheDocument();
+    state.error = new HttpError(404, "Conversation not found");
+    view.rerender(
+      <AgentConversationView
+        workspaceId="ws"
+        conversationId="conversation"
+        enabled
+      />,
+    );
+    expect(screen.queryByTestId("thread")).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "agent:thread.loadError",
     );
   });
 });

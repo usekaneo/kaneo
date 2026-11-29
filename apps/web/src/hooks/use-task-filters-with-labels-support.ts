@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from "react";
+import type { BoardFilters } from "@/lib/task-filters/board-filters";
 import { countActiveFilters } from "@/lib/task-filters/count-active-filters";
 import { filterProjectTasks } from "@/lib/task-filters/filter-project-tasks";
 import {
@@ -14,7 +15,6 @@ import type { ProjectWithTasks } from "@/types/project";
 import type Task from "@/types/task";
 import useGetCachedCustomFieldValues from "./queries/custom-field/use-get-all-custom-field-values-by-project";
 import useGetLabelsByWorkspace from "./queries/label/use-get-labels-by-workspace";
-import type { BoardFilters } from "./use-task-filters";
 import { useStoredState } from "./use-stored-state";
 
 const DEFAULT_FILTERS: BoardFilters = {
@@ -22,6 +22,7 @@ const DEFAULT_FILTERS: BoardFilters = {
   priority: null,
   assignee: null,
   dueDate: null,
+  startDate: null,
   labels: null,
   customFields: null,
   negated: null,
@@ -34,6 +35,7 @@ const FILTER_KEYS: Array<keyof BoardFilters> = [
   "priority",
   "assignee",
   "dueDate",
+  "startDate",
   "labels",
   "customFields",
   "negated",
@@ -83,6 +85,15 @@ export function useTaskFiltersWithLabelsSupport(
   descriptionMatches?: ReadonlySet<string>,
   ignore: ReadonlyArray<keyof BoardFilters> = NO_IGNORED_FILTERS,
 ) {
+  const [includeSubtasksOverride, setIncludeSubtasks] = useStoredState<
+    boolean | null
+  >(
+    projectId ? `kaneo:include-subtasks:${projectId}` : null,
+    (raw) => (typeof raw === "boolean" ? raw : null),
+    null,
+  );
+  const includeSubtasks =
+    includeSubtasksOverride ?? project?.includeSubtasks ?? true;
   const weekStartsOn = useUserPreferencesStore((state) => state.weekStartsOn);
   const [filters, setFilters] = useStoredState(
     projectId ? `kaneo:board-filters:${projectId}` : null,
@@ -129,7 +140,7 @@ export function useTaskFiltersWithLabelsSupport(
   );
   const { getValuesForTask, hasData } = customFieldValues;
 
-  const createMatcher = useCallback(() => {
+  const createFilterMatcher = useCallback(() => {
     const context = {
       query: textQuery,
       projectSlug: project?.slug,
@@ -155,6 +166,12 @@ export function useTaskFiltersWithLabelsSupport(
     matchingLabelIds,
   ]);
 
+  const createMatcher = useCallback(() => {
+    const matchesFilters = createFilterMatcher();
+    return (task: Task) =>
+      (includeSubtasks || !task.isSubtask) && matchesFilters(task);
+  }, [createFilterMatcher, includeSubtasks]);
+
   const filterTasks = useCallback(
     (tasks: Task[]): Task[] => tasks.filter(createMatcher()),
     [createMatcher],
@@ -163,6 +180,16 @@ export function useTaskFiltersWithLabelsSupport(
   const filteredProject = useMemo(
     () => (project ? filterProjectTasks(project, createMatcher()) : null),
     [project, createMatcher],
+  );
+
+  // Hiding subtasks only removes their own rows. The list still nests them
+  // under their parents, filtered like every other task.
+  const subtaskSource = useMemo(
+    () =>
+      includeSubtasks || !project
+        ? filteredProject
+        : filterProjectTasks(project, createFilterMatcher()),
+    [includeSubtasks, project, filteredProject, createFilterMatcher],
   );
 
   const activeFilterCount = countActiveFilters(effectiveFilters);
@@ -205,7 +232,13 @@ export function useTaskFiltersWithLabelsSupport(
   };
 
   const toggleFilter = (
-    key: "status" | "priority" | "assignee" | "dueDate" | "labels",
+    key:
+      | "status"
+      | "priority"
+      | "assignee"
+      | "dueDate"
+      | "startDate"
+      | "labels",
     value: string,
   ) => {
     setFilters((prev) => {
@@ -251,6 +284,9 @@ export function useTaskFiltersWithLabelsSupport(
   };
 
   return {
+    includeSubtasks,
+    hasIncludeSubtasksOverride: includeSubtasksOverride !== null,
+    setIncludeSubtasks,
     customFieldValues: {
       ...customFieldValues,
       isLoading: !!effectiveFilters.customFields && customFieldValues.isLoading,
@@ -265,6 +301,7 @@ export function useTaskFiltersWithLabelsSupport(
     updateCustomFieldFilter,
     filterTasks,
     filteredProject,
+    subtaskSource,
     activeFilterCount,
     hasActiveFilters,
     clearFilters,

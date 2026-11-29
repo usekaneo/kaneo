@@ -12,6 +12,7 @@ vi.mock("dotenv-mono", () => ({ config: () => {} }));
 
 beforeEach(() => {
   vi.stubEnv("KANEO_AGENT_ENABLED", "true");
+  vi.stubEnv("KANEO_CLOUD", "false");
   vi.stubEnv("OPENROUTER_API_KEY", "test-key");
   for (const name of [
     "OPENROUTER_MODEL",
@@ -86,6 +87,19 @@ describe("agent configuration", () => {
   it("keeps legacy variant IDs on OpenRouter", () => {
     vi.stubEnv("OPENROUTER_MODEL", "meta-llama/llama-4:free");
     expect(getAgentConfig()?.providers).toHaveProperty("openrouter");
+  });
+  it("limits cloud agent configuration to the managed OpenRouter endpoint", () => {
+    vi.stubEnv("KANEO_CLOUD", "true");
+    vi.stubEnv("ANTHROPIC_API_KEY", "anthropic-test");
+    vi.stubEnv("KANEO_AGENT_MODEL", "anthropic:claude-sonnet-5-5");
+    expect(getAgentConfig()).toBeNull();
+
+    vi.stubEnv("KANEO_AGENT_MODEL", "openrouter:openai/gpt-6-luna");
+    vi.stubEnv("OPENROUTER_BASE_URL", "https://custom.example/v1");
+    expect(getAgentConfig()).toBeNull();
+
+    vi.stubEnv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1/");
+    expect(getAgentConfig()?.models).toEqual(["openrouter:openai/gpt-6-luna"]);
   });
   it("fails closed for unreadable file secrets", () => {
     vi.stubEnv("OPENROUTER_API_KEY", "");

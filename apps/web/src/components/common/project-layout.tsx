@@ -1,6 +1,6 @@
 import { ShortcutKeys } from "@/components/shortcuts/shortcut-keys";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AgentButton } from "@/components/agent/agent-button";
 import { AgentPanel } from "@/components/agent/agent-panel";
@@ -10,12 +10,13 @@ import WorkspaceCrumbSelect from "@/components/common/header/workspace-crumb-sel
 import Layout from "@/components/common/layout";
 import { ProjectScopeToggle } from "@/components/project/views/project-scope-toggle";
 import {
-  PROJECT_ROUTE_PATHS,
   type ProjectRoute,
   resolveProjectView,
 } from "@/components/project/views/project-views";
 import { useGoToProjectView } from "@/components/project/views/use-go-to-project-view";
 import { useProjectViewShortcuts } from "@/components/project/views/use-project-view-shortcuts";
+import { useTasksView } from "@/components/project/views/use-tasks-view";
+import { viewLocation } from "@/components/project/views/view-location";
 import CreateProjectModal from "@/components/shared/modals/create-project-modal";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import {
@@ -28,6 +29,9 @@ import useAgentConfig from "@/hooks/queries/agent/use-agent-config";
 import useGetProject from "@/hooks/queries/project/use-get-project";
 import { useProjectWebSocket } from "@/hooks/use-project-websocket";
 import { cn } from "@/lib/cn";
+import { pluginLayoutId } from "@/lib/plugins/plugin-layout-id";
+import { usePluginViewShortcuts } from "@/lib/plugins/runtime/use-plugin-view-shortcuts";
+import { useProjectPluginViews } from "@/lib/plugins/runtime/use-project-plugin-views";
 import { getProjectUnavailableReason } from "@/lib/project-unavailable-reason";
 import { useAgentPanelStore } from "@/store/agent-panel";
 import { useBackgroundStore } from "@/store/background";
@@ -70,6 +74,10 @@ export default function ProjectLayout({
   const { data: agentConfig } = useAgentConfig(workspaceId);
   const agentEnabled = agentConfig?.enabled === true && !unavailableReason;
   const agentOpen = useAgentPanelStore((state) => state.open);
+  const setAgentOpen = useAgentPanelStore((state) => state.setOpen);
+  const agentButton = useRef<HTMLButtonElement>(null);
+  const pluginViews = useProjectPluginViews(workspaceId, projectId);
+  const tasksView = useTasksView(pluginViews);
 
   useProjectWebSocket(unavailableReason ? "" : projectId);
 
@@ -79,9 +87,7 @@ export default function ProjectLayout({
       ? "backlog"
       : location.pathname.includes("/calendar")
         ? "calendar"
-        : location.pathname.includes("/gantt")
-          ? "gantt"
-          : "board");
+        : "board");
   const currentView = resolveProjectView(resolvedRoute, viewMode);
   const showViews = showViewSwitcher && !unavailableReason;
 
@@ -90,30 +96,19 @@ export default function ProjectLayout({
     projectId,
     currentRoute: resolvedRoute,
   });
-  useProjectViewShortcuts(goToView, currentView, showViews);
+  useProjectViewShortcuts(goToView, currentView, tasksView, showViews);
+  usePluginViewShortcuts(
+    pluginViews,
+    (view) => goToView(pluginLayoutId(view)),
+    showViews,
+  );
 
   const handleProjectSwitch = (nextProjectId: string) => {
-    navigate({
-      to: PROJECT_ROUTE_PATHS[resolvedRoute],
-      params: {
-        workspaceId,
-        projectId: nextProjectId,
-      },
-    });
+    navigate(viewLocation(resolvedRoute, workspaceId, nextProjectId));
   };
 
   return (
-    <Layout
-      aside={
-        agentEnabled && agentOpen ? (
-          <AgentPanel
-            workspaceId={workspaceId}
-            projectId={projectId}
-            projectName={project?.name}
-          />
-        ) : null
-      }
-    >
+    <>
       <Layout.Header
         className={cn("h-11 border-border/80 px-2", {
           "bg-card/90 backdrop-blur": !!background,
@@ -160,7 +155,7 @@ export default function ProjectLayout({
 
           {agentEnabled && (
             <div className="ml-auto flex shrink-0 items-center gap-1.5">
-              <AgentButton />
+              <AgentButton ref={agentButton} />
             </div>
           )}
         </div>
@@ -179,6 +174,7 @@ export default function ProjectLayout({
                 workspaceId={workspaceId}
                 projectId={projectId}
                 currentView={currentView}
+                tasksView={tasksView}
                 onSelect={goToView}
               />
             )}
@@ -204,10 +200,25 @@ export default function ProjectLayout({
         )}
       </Layout.Content>
 
+      {agentEnabled && agentOpen && (
+        <Layout.Aside>
+          <AgentPanel
+            key={projectId}
+            workspaceId={workspaceId}
+            projectId={projectId}
+            projectName={project?.name}
+            onClose={() => {
+              setAgentOpen(false);
+              agentButton.current?.focus();
+            }}
+          />
+        </Layout.Aside>
+      )}
+
       <CreateProjectModal
         open={isCreateProjectModalOpen}
         onClose={() => setIsCreateProjectModalOpen(false)}
       />
-    </Layout>
+    </>
   );
 }

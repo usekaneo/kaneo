@@ -126,6 +126,24 @@ describe("metered model provider responses", () => {
     expect(state.settle).not.toHaveBeenCalled();
   });
 
+  it("captures a generation response header before any stream metadata arrives", async () => {
+    const model = await wrappedModel(
+      async () =>
+        new Response("data: [DONE]\n\n", {
+          headers: {
+            "content-type": "text/event-stream",
+            "X-Generation-Id": "gen-header-only",
+          },
+        }),
+    );
+    const result = await model.doStream({ prompt: [] });
+    expect(state.set).toHaveBeenCalledExactlyOnceWith({
+      generationId: "gen-header-only",
+    });
+    expect(state.settle).not.toHaveBeenCalled();
+    await result.stream.cancel();
+  });
+
   it("persists the repeated generation ID once while retaining every text chunk and settlement", async () => {
     const model = await wrappedModel(async () =>
       streamedAnswer("gen-same", 1000),

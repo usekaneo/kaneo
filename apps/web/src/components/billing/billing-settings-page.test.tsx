@@ -1,4 +1,11 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import {
   afterEach,
   beforeEach,
@@ -13,6 +20,7 @@ const state = vi.hoisted(() => ({
   cloud: true,
   billingEnabled: false,
   credit: vi.fn(),
+  setActive: vi.fn(),
 }));
 
 vi.mock("react-i18next", () => ({
@@ -27,6 +35,9 @@ vi.mock("@/hooks/use-workspace-permission", () => ({
     isAdmin: true,
     canManageSettings: () => true,
   }),
+}));
+vi.mock("@/lib/auth-client", () => ({
+  authClient: { organization: { setActive: state.setActive } },
 }));
 vi.mock("@/hooks/queries/config/use-get-config", () => ({
   default: () => ({ data: { isCloud: state.cloud } }),
@@ -63,6 +74,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.cloud = true;
   state.billingEnabled = false;
+  state.setActive.mockResolvedValue({ error: null });
   state.credit.mockReturnValue({
     isPending: false,
     isError: false,
@@ -114,5 +126,32 @@ describe("AI credit without subscription billing", () => {
     expect(screen.getByText("Current subscription")).toBeInTheDocument();
     expect(screen.getByText("settings:billing.ai.title")).toBeInTheDocument();
     expect(screen.getByText("$1.00")).toBeInTheDocument();
+  });
+
+  it("does not check a returned purchase against the active workspace and offers the checkout workspace", async () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <BillingSettingsPage
+          checkout="ai-success"
+          checkoutWorkspaceId="target-workspace"
+          checkoutTopupId="target-purchase"
+          onDismissCheckout={() => {}}
+        />
+      </QueryClientProvider>,
+    );
+    expect(state.credit).toHaveBeenCalledWith("workspace", undefined);
+    expect(
+      screen.getByText("settings:billing.ai.paymentOtherWorkspace"),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "settings:billing.ai.switchCheckoutWorkspace",
+      }),
+    );
+    await waitFor(() => {
+      expect(state.setActive).toHaveBeenCalledWith({
+        organizationId: "target-workspace",
+      });
+    });
   });
 });

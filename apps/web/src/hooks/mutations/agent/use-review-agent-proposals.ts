@@ -8,14 +8,15 @@ import { agentQueryKeys } from "@/hooks/queries/agent/agent-query-keys";
 // whatever the outcome so selections never act on stale statuses.
 function useReviewAgentProposals(workspaceId: string, runId: string) {
   const queryClient = useQueryClient();
-  const onSettled = () => {
-    queryClient.invalidateQueries({
-      queryKey: agentQueryKeys.run(workspaceId, runId),
-    });
-    queryClient.invalidateQueries({
-      queryKey: agentQueryKeys.recentRuns(workspaceId),
-    });
-  };
+  const onSettled = () =>
+    Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: agentQueryKeys.run(workspaceId, runId),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: agentQueryKeys.recentRuns(workspaceId),
+      }),
+    ]);
 
   const apply = useMutation({
     mutationFn: (proposalIds: string[]) =>

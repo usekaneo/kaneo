@@ -10,7 +10,6 @@ import {
   vi,
 } from "vite-plus/test";
 import deleteTask from "@/fetchers/task/delete-task";
-import useProjectStore from "@/store/project";
 import type Task from "@/types/task";
 import { useDeleteTask } from "./use-delete-task";
 
@@ -80,16 +79,14 @@ beforeEach(() => {
     },
   });
   vi.clearAllMocks();
-  useProjectStore.getState().setProject(undefined);
 });
 
 afterEach(() => {
   queryClient.clear();
-  useProjectStore.getState().setProject(undefined);
 });
 
 describe("useDeleteTask", () => {
-  it("removes a deleted task from query and project-store state", async () => {
+  it("removes a deleted task from the board cache", async () => {
     const project = makeProject();
     const deletedTask = {
       ...makeTask("delete-me"),
@@ -97,7 +94,6 @@ describe("useDeleteTask", () => {
     };
     queryClient.setQueryData(["tasks", project.id], project);
     queryClient.setQueryData(["task", deletedTask.id], deletedTask);
-    useProjectStore.getState().setProject(project);
     vi.mocked(deleteTask).mockResolvedValue(deletedTask);
 
     const { result } = renderHook(() => useDeleteTask(), { wrapper: Wrapper });
@@ -118,21 +114,13 @@ describe("useDeleteTask", () => {
     expect(
       queryClient.getQueryState(["tasks", project.id])?.isInvalidated,
     ).toBe(true);
-
-    const storedProject = useProjectStore.getState().project;
-    expect(storedProject?.columns[0]?.tasks.map(({ id }) => id)).toEqual([
-      "keep-me",
-    ]);
-    expect(storedProject?.plannedTasks).toEqual([]);
-    expect(storedProject?.archivedTasks).toEqual([]);
   });
 
-  it("leaves query and project-store state unchanged when deletion fails", async () => {
+  it("leaves the board cache unchanged when deletion fails", async () => {
     const project = makeProject();
     const task = makeTask("delete-me");
     queryClient.setQueryData(["tasks", project.id], project);
     queryClient.setQueryData(["task", task.id], task);
-    useProjectStore.getState().setProject(project);
     vi.mocked(deleteTask).mockRejectedValue(new Error("Delete failed"));
 
     const { result } = renderHook(() => useDeleteTask(), { wrapper: Wrapper });
@@ -145,6 +133,5 @@ describe("useDeleteTask", () => {
 
     expect(queryClient.getQueryData(["tasks", project.id])).toEqual(project);
     expect(queryClient.getQueryData(["task", task.id])).toEqual(task);
-    expect(useProjectStore.getState().project).toEqual(project);
   });
 });

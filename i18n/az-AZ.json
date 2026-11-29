@@ -156,6 +156,13 @@
 				"statusLoadError": "Project statuses couldn’t be loaded."
 			}
 		},
+		"plugins": {
+			"commandFailed": "Plagin əmri uğursuz oldu",
+			"failedToLoad": "Bu plagin yüklənə bilmədi",
+			"openTaskFailed": "Tapşırığı açmaq alınmadı",
+			"unavailable": "Bu plagin görünüşü əlçatan deyil",
+			"layoutPageTitle": "{{name}} / {{view}}"
+		},
 		"editor": {
 			"link": {
 				"label": "Keçid URL-i",
@@ -232,7 +239,10 @@
 			"passwordRequired": "Parolunuzu daxil edin.",
 			"passwordTooShort": "Ən azı 8 simvoldan istifadə edin.",
 			"disposableEmail": "Daimi e-poçt ünvanından istifadə edin. Birdəfəlik ünvanlarla hesab yaratmaq olmur.",
-			"continueWithEmail": "E-poçtla davam et"
+			"continueWithEmail": "E-poçtla davam et",
+			"captchaChecking": "Davam etməzdən əvvəl qısa təhlükəsizlik yoxlaması aparılır.",
+			"captchaFailed": "Təhlükəsizlik yoxlaması yüklənmədi, buna görə giriş dayandırılıb. Bağlantınızı və ya məzmun bloklayıcınızı yoxlayın.",
+			"captchaRetry": "Yenidən cəhd et"
 		},
 		"checkEmail": {
 			"pageTitle": "E-poçtunuzu yoxlayın",
@@ -389,8 +399,6 @@
 				}
 			},
 			"progress": "Addım {{current}} / {{total}}",
-			"welcome": "Xoş gəlmisiniz, {{name}}",
-			"settingUp": "{{name}} hazırlanır",
 			"continue": "Davam et",
 			"signedInAs": "{{email}} kimi daxil olmusunuz",
 			"signOut": "Çıxış",
@@ -406,7 +414,7 @@
 				"title": "İlk layihənizi başladın",
 				"description": "Sizə yol göstərmək üçün bir neçə başlanğıc tapşırığı əlavə edəcəyik. Onların adını istənilən vaxt dəyişə və ya silə bilərsiniz.",
 				"label": "Layihənin adı",
-				"numbered": "Tapşırıqlar belə nömrələnəcək:"
+				"ticketStart": "Tapşırıq ID-ləri {{ticket}} ilə başlayacaq."
 			},
 			"invite": {
 				"title": "Komandanızı gətirin",
@@ -433,7 +441,6 @@
 				"paymentNote": "Ödənişləri Creem emal edir."
 			},
 			"ready": {
-				"eyebrow": "Hər şey hazırdır",
 				"title": "{{name}} hazırdır",
 				"description": "Qurduqlarımız bunlardır. İstənilən vaxt dəyişə bilərsiniz.",
 				"workspace": "İş sahəsi",
@@ -446,9 +453,6 @@
 				"open": "{{name}} iş sahəsini aç"
 			},
 			"preview": {
-				"live": "Canlı önizləmə: {{name}}",
-				"liveNoName": "Canlı önizləmə",
-				"ready": "{{name}} hazırdır",
 				"untitled": "İş sahəniz"
 			}
 		},
@@ -754,7 +758,6 @@
 			"selectViewMode": "Görünüş rejimini seçin",
 			"board": "Lövhə",
 			"list": "Siyahı",
-			"gantt": "Qant diaqramı",
 			"priorityIcons": "Prioritet ikonları",
 			"priorityIconsDescription": "Tapşırıq prioritetinin kartlarda, sətirlərdə və menyularda necə göründüyü.",
 			"priorityIconsMarks": "İşarələr",
@@ -1201,7 +1204,8 @@
 			"connect": "Qoş",
 			"configure": "Tənzimlə",
 			"done": "Hazır",
-			"turnedOffByAdmin": "Turned off by an administrator"
+			"turnedOffByAdmin": "Turned off by an administrator",
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status."
 		},
 		"projectVisibility": {
 			"pageTitle": "Layihənin görünürlüğü",
@@ -1430,7 +1434,9 @@
 			"validation": {
 				"botTokenInvalid": "Etibarlı Telegram bot giriş nişanı daxil edin",
 				"chatIdRequired": "Söhbət identifikatoru tələb olunur",
-				"threadIdInvalid": "Etibarlı mövzu identifikatoru daxil edin"
+				"threadIdInvalid": "Etibarlı mövzu identifikatoru daxil edin",
+				"botTokenRequiredForServer": "Enter the bot token again to use a different server",
+				"serverUrlInvalid": "Enter a valid server URL, for example https://tg.example.com"
 			},
 			"toast": {
 				"saved": "Telegram inteqrasiyası uğurla yadda saxlanıldı",
@@ -1445,6 +1451,9 @@
 			"botTokenPlaceholder": "123456789:AAExampleBotToken",
 			"botTokenHint": "BotFather ilə bot yaradın və giriş nişanını buraya yapışdırın.",
 			"botTokenHintConfigured": "Cari giriş nişanı: {{token}}",
+			"serverUrlHint": "Optional. Set this if you run your own Bot API server. Leave empty to use api.telegram.org.",
+			"serverUrlLabel": "Bot API server URL",
+			"serverUrlPlaceholder": "https://api.telegram.org",
 			"chatIdLabel": "Söhbət identifikatoru",
 			"chatIdPlaceholder": "-1001234567890 və ya @komanda_yenilikleri",
 			"threadIdLabel": "Mövzu identifikatoru",
@@ -1504,7 +1513,8 @@
 				"pr_opened": "Birləşdirmə sorğusu açıldı",
 				"pr_merged": "Birləşdirmə sorğusu birləşdirildi",
 				"issue_opened": "Məsələ açıldı",
-				"issue_closed": "Məsələ bağlandı"
+				"issue_closed": "Məsələ bağlandı",
+				"issue_reopened": "Məsələ yenidən açıldı"
 			},
 			"connectMore": "{{providers}} üçün də avtomatlaşdırma istəyirsinizsə, onları <link>İnteqrasiyalar</link> bölməsində qoşun.",
 			"dontMove": "Köçürülməsin",
@@ -2009,8 +2019,51 @@
 				"amountInvalid": "Enter an amount in dollars and cents, like 12.50.",
 				"amountMinimum": "The minimum is {{amount}}.",
 				"amountMaximum": "The maximum is {{amount}}.",
-				"checkout": "Continue to checkout"
+				"checkout": "Continue to checkout",
+				"paymentConfirmed": "Your AI credit was added.",
+				"paymentOtherWorkspace": "This checkout belongs to another workspace.",
+				"paymentReversed": "This AI credit payment was reversed.",
+				"paymentUnknown": "This AI credit payment could not be found.",
+				"switchCheckoutWorkspace": "Switch workspace",
+				"switchCheckoutWorkspaceError": "Couldn't switch to the workspace for this checkout."
 			}
+		},
+		"workspacePlugins": {
+			"empty": {
+				"description": "Plaginlər instans administratoru tərəfindən kaneo.config.ts faylına əlavə edilir. Plagin quraşdırıldıqdan sonra burada görünür və iş sahəsinin inzibatçıları onu aktivləşdirə bilər.",
+				"link": "Plaginlər haqqında ətraflı",
+				"title": "Quraşdırılmış plagin yoxdur"
+			},
+			"enable": "{{name}} plaginini aktivləşdir",
+			"form": {
+				"none": "Heç biri",
+				"save": "Parametrləri yadda saxla",
+				"secretCancel": "Ləğv et",
+				"secretClear": "Təmizlə",
+				"secretConfigured": "Tənzimlənib",
+				"secretPlaceholder": "Yeni dəyər daxil edin",
+				"secretReplace": "Əvəzlə",
+				"secretUndo": "Geri qaytar",
+				"secretWillClear": "Yadda saxladıqda təmizlənəcək",
+				"selectPlaceholder": "Seçim edin"
+			},
+			"loadError": "Plaginləri yükləmək alınmadı. Yenidən cəhd etmək üçün səhifəni yeniləyin.",
+			"pageTitle": "Plagin parametrləri",
+			"status": {
+				"failed": "Yüklənə bilmədi",
+				"loaded": "Aktiv",
+				"loading": "Yüklənir"
+			},
+			"subtitle": "Bu iş sahəsinin hansı quraşdırılmış plaginlərdən istifadə edəcəyini seçin və onları tənzimləyin.",
+			"title": "Plaginlər",
+			"toast": {
+				"disabled": "{{name}} söndürüldü",
+				"enabled": "{{name}} aktivləşdirildi",
+				"invalid": "Bəzi parametrlər diqqət tələb edir",
+				"saved": "Plagin parametrləri yadda saxlanıldı",
+				"updateError": "Plagini yeniləmək alınmadı"
+			},
+			"builtIn": "Daxili"
 		},
 		"syncRules": {
 			"addLabel": "Add label",
@@ -2557,6 +2610,7 @@
 				"roleDeleted": "Role deleted",
 				"roleUpdated": "Role updated",
 				"instanceSettingsUpdated": "Updated instance settings",
+				"pluginDataPurged": "Plaqin məlumatları silindi",
 				"webhookCreated": "Created webhook",
 				"webhookDeleted": "Deleted webhook",
 				"webhookSecretRotated": "Rotated webhook secret",
@@ -2874,6 +2928,43 @@
 			"url": "URL",
 			"save": "Save"
 		},
+		"tangledIntegration": {
+			"active": "Enable this connection",
+			"baseUrl": "Tangled read API origin",
+			"branchPattern": "Branch naming pattern",
+			"connect": "Connect Tangled",
+			"disconnectDescription": "This removes the connection and its managed links. Manual links and tasks remain.",
+			"disconnectTitle": "Disconnect Tangled?",
+			"instructions": "Choose a spindle in Tangled, then create a signed webhook using the URL below. The Kaneo API must be publicly reachable without redirects. Pull request events are not linked automatically.",
+			"loadError": "Could not load the Tangled connection.",
+			"outcomeEmpty": "No Tangled deliveries have been processed yet.",
+			"outcomeError": "Could not load the latest delivery result.",
+			"outcomeLoading": "Loading the latest delivery result…",
+			"outcomes": {
+				"branchConflict": "The branch is linked to a different task. Review the existing link.",
+				"branchLinked": "A branch was linked to a task.",
+				"branchUnchanged": "The branch link is up to date.",
+				"branchUnmatched": "The branch name does not match this project's pattern.",
+				"prUnsupported": "Pull request events cannot be linked automatically yet.",
+				"repositoryChanged": "The repository identity changed. Verify and update the connection.",
+				"tagIgnored": "Tag updates are not linked to tasks.",
+				"taskNotFound": "No task matches the branch name.",
+				"upstreamFailed": "Could not read the current branch from Tangled. Check the read API and retry.",
+				"branchMissing": "The branch no longer exists. Scheduled reconciliation removes its link."
+			},
+			"removed": "Tangled connection removed",
+			"removeError": "Could not disconnect Tangled. Try again.",
+			"repositoryDid": "Repository DID",
+			"repositoryId": "Webhook repository identity (owner DID/name)",
+			"repositoryUrl": "Repository URL",
+			"retry": "Retry",
+			"saved": "Tangled connection saved",
+			"saveError": "Could not save the Tangled connection. Check the repository identity and read API, then retry.",
+			"secret": "Webhook secret",
+			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
+			"webhookUrl": "Webhook URL",
+			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
+		},
 		"adminAgent": {
 			"title": "Agent models",
 			"description": "Choose the models everyone can use and the default for new runs. Provider credentials stay on the server.",
@@ -2927,7 +3018,8 @@
 				"navigate": "Keçid et",
 				"open": "Aç",
 				"close": "Bağla"
-			}
+			},
+			"plugins": "Plaginlər"
 		},
 		"sidebar": {
 			"projects": "Layihələr",
@@ -3303,6 +3395,20 @@
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},
 	"tasks": {
+		"dateFilter": {
+			"startDate": "Başlama tarixi",
+			"noDate": "Tarix yoxdur",
+			"condition": "Tarix şərti",
+			"exact": "Dəqiq tarix",
+			"range": "Tarix aralığı",
+			"before": "Əvvəl",
+			"after": "Sonra",
+			"apply": "Tarix filtrini tətbiq et",
+			"exactValue": "{{date}} tarixində",
+			"beforeValue": "{{date}} tarixindən əvvəl",
+			"afterValue": "{{date}} tarixindən sonra",
+			"rangeValue": "{{date}} – {{end}}"
+		},
 		"title": "Tapşırıqlar",
 		"status": {
 			"label": "Vəziyyət",
@@ -3645,6 +3751,8 @@
 			"noValuesUsedYet": "No values used yet"
 		},
 		"calendar": {
+			"wrapTaskTitles": "Wrap task titles",
+			"showAllTasks": "Show all tasks per day",
 			"pageTitle": "{{name}} / Təqvim",
 			"title": "Təqvim",
 			"previousMonth": "Əvvəlki ay",
@@ -3820,7 +3928,11 @@
 		},
 		"board": {
 			"reorderFailed": "Could not move task. Please try again.",
-			"keyboardInstructions": "Önbaxış üçün Boşluq, bu tapşırığı açmaq üçün Enter düyməsini basın. Köçürmək üçün Alt və ya Option ilə ox düymələrindən istifadə edin."
+			"keyboardInstructions": "Önbaxış üçün Boşluq, bu tapşırığı açmaq üçün Enter düyməsini basın. Köçürmək üçün Alt və ya Option ilə ox düymələrindən istifadə edin.",
+			"loadErrorTitle": "Bu lövhə yüklənmədi",
+			"loadErrorDescription": "Tapşırıqlar alınarkən xəta baş verdi. Bağlantınızı yoxlayın və yenidən cəhd edin.",
+			"refreshError": "Lövhəni yeniləmək mümkün olmadı, ona görə köhnə ola bilər.",
+			"tryAgain": "Yenidən cəhd et"
 		},
 		"recurrence": {
 			"daily_one": "Hər gün",
@@ -3848,7 +3960,9 @@
 			"showOnRows": "Sətirlərdə göstər",
 			"checklistProgress": "Yoxlama siyahısının gedişatı",
 			"projectBackground": "Layihə fonu",
-			"layout": "Düzən"
+			"layout": "Düzən",
+			"includeSubtasks": "Alt tapşırıqları daxil et",
+			"useProjectDefault": "Layihənin standart ayarından istifadə et"
 		},
 		"filterBar": {
 			"label": "Aktiv süzgəclər",
@@ -3892,6 +4006,21 @@
 			"startsOn": "Başlayır: {{date}}",
 			"beforeStart": "{{date}} başlama tarixindən əvvəldir",
 			"afterDue": "{{date}} son tarixdən sonradır"
+		},
+		"timeTracking": {
+			"empty": "Hələ vaxt qeydə alınmayıb.",
+			"loadError": "Vaxt qeydlərini yükləmək mümkün olmadı.",
+			"retry": "Yenidən cəhd et",
+			"running": "İşləyir",
+			"start": "Taymeri başlat",
+			"startError": "Taymeri başlatmaq mümkün olmadı.",
+			"stop": "Taymeri dayandır",
+			"stopError": "Taymeri dayandırmaq mümkün olmadı.",
+			"title": "Vaxtın izlənməsi",
+			"unknownUser": "Naməlum",
+			"durationSeconds": "{{seconds, number}} san",
+			"durationMinutes": "{{minutes, number}} dəq",
+			"durationHoursMinutes": "{{hours, number}} saat {{minutes, number}} dəq"
 		}
 	},
 	"invitations": {
@@ -4232,7 +4361,8 @@
 			"title": "Project management",
 			"titleAccent": "that doesn't become the project.",
 			"description": "Open-source project management with boards, Gantt charts, and GitHub integration. Self-host for free with SSO included, or let Kaneo Cloud handle the hosting.",
-			"pricingCta": "See pricing"
+			"pricingCta": "See pricing",
+			"appStore": "App Store"
 		},
 		"navigation": {
 			"product": "Product",
@@ -4362,6 +4492,11 @@
 				"question": "Can AI clients work with Kaneo?",
 				"answer": "Yes. Kaneo provides an MCP server through the @kaneo/mcp package and an HTTP endpoint. Compatible AI clients can read and update tasks using an API key tied to a user, subject to workspace permissions.",
 				"link": "Read the MCP guide"
+			},
+			"mobile": {
+				"answer": "Yes. Kaneo is on the App Store for iPhone and iPad, and Android is coming soon. The app is free for Kaneo Cloud accounts. Connecting it to a self-hosted server is a one-time $9.99 unlock per person, and like the rest of Kaneo, the app is open source.",
+				"link": "Download on the App Store",
+				"question": "Is there a mobile app?"
 			}
 		},
 		"comparison": {
@@ -5038,7 +5173,8 @@
 				"synced": "Sinxronlaşdırılıb",
 				"title": "Keçidlər",
 				"titleLabel": "Başlıq",
-				"url": "URL"
+				"url": "URL",
+				"openFailed": "Couldn’t open this link."
 			},
 			"menu": {
 				"delete": "Tapşırığı sil",
@@ -5256,7 +5392,9 @@
 			},
 			"removeAttachment": "Remove {{name}}",
 			"previewAttachment": "Preview {{name}}",
-			"uploading": "Uploading {{name}}"
+			"uploading": "Uploading {{name}}",
+			"promptTooLong": "Prompts can be up to 16,000 characters.",
+			"tooManyMentions": "Mention at most 10 tasks or projects."
 		},
 		"errors": {
 			"conflict": "This conversation already has a run in progress.",
@@ -5594,7 +5732,9 @@
 			},
 			"viewAll": "View all",
 			"you": "You",
-			"openRun": "Open run"
+			"openRun": "Open run",
+			"conversationLabel": "This conversation contains automation runs.",
+			"openAutomation": "Open automation"
 		},
 		"code": {
 			"actionsRun": "Actions run",

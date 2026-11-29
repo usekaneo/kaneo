@@ -17,6 +17,7 @@ type AgentHistoryMenuProps = {
   workspaceId: string;
   projectId: string;
   activeId?: string;
+  disabled?: boolean;
   onSelect: (conversationId: string) => void;
 };
 
@@ -24,6 +25,7 @@ export function AgentHistoryMenu({
   workspaceId,
   projectId,
   activeId,
+  disabled,
   onSelect,
 }: AgentHistoryMenuProps) {
   const { t } = useTranslation();
@@ -47,6 +49,7 @@ export function AgentHistoryMenu({
             size="icon"
             className="size-7 text-muted-foreground"
             aria-label={t("agent:panel.history")}
+            disabled={disabled}
           />
         }
       >

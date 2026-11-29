@@ -3,6 +3,7 @@ import useAgentRun from "@/hooks/queries/agent/use-agent-run";
 import { formatDateTime } from "@/lib/format";
 import type { AutomationRun } from "@/types/agent-automation";
 import { AgentRunOutput } from "../agent-run-output";
+import { isAgentAccessDenied } from "../is-agent-access-denied";
 import { AutomationRunTrigger } from "./automation-run-trigger";
 import { formatCost, formatRunDuration, formatTokens } from "./format-run-meta";
 
@@ -25,8 +26,12 @@ export function AutomationRunPanel({
 }: AutomationRunPanelProps) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage || i18n.language;
-  const { data: run, isError } = useAgentRun(workspaceId, runId, readOnly);
-  const source = run ?? summary;
+  const {
+    data: run,
+    isError,
+    error,
+  } = useAgentRun(workspaceId, runId, readOnly);
+  const source = isAgentAccessDenied(error) ? undefined : (run ?? summary);
   if (!source)
     return (
       <p

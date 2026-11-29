@@ -13,8 +13,10 @@ type AgentThreadProps = {
   hasOlder?: boolean;
   isLoadingOlder?: boolean;
   onLoadOlder?: () => void;
+  onRetry?: () => void;
   getTaskKey?: (taskId: string) => string | undefined;
   readOnly?: boolean;
+  focusRunId?: string;
 };
 
 export function AgentThread({
@@ -25,13 +27,16 @@ export function AgentThread({
   hasOlder,
   isLoadingOlder,
   onLoadOlder,
+  onRetry,
   getTaskKey,
   readOnly,
+  focusRunId,
 }: AgentThreadProps) {
   const { t } = useTranslation();
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const pinnedRef = useRef(true);
+  const focusedRun = useRef<string>(undefined);
   const olderAnchor = useRef<{
     height: number;
     top: number;
@@ -49,6 +54,17 @@ export function AgentThread({
       olderAnchor.current = null;
     }
   }, [runs, isLoadingOlder]);
+
+  useLayoutEffect(() => {
+    const scroller = scrollRef.current;
+    if (!scroller || !focusRunId || focusedRun.current === focusRunId) return;
+    const row = document.getElementById(`agent-run-${focusRunId}`);
+    if (!row || !scroller.contains(row)) return;
+    focusedRun.current = focusRunId;
+    pinnedRef.current = false;
+    scroller.scrollTop +=
+      row.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+  }, [focusRunId, runs]);
 
   // Follow new output while the reader stays at the bottom.
   useEffect(() => {
@@ -102,9 +118,16 @@ export function AgentThread({
           </div>
         )}
         {isError && (
-          <p role="alert" className="text-destructive-foreground text-sm">
-            {t("agent:thread.loadError")}
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p role="alert" className="text-destructive-foreground text-sm">
+              {t("agent:thread.loadError")}
+            </p>
+            {onRetry && (
+              <Button variant="outline" size="sm" onClick={onRetry}>
+                {t("common:error.tryAgain")}
+              </Button>
+            )}
+          </div>
         )}
         {runs.map((run) => (
           <AgentRunItem

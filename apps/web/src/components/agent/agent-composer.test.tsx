@@ -39,31 +39,36 @@ vi.mock("./agent-review-badge", () => ({ AgentReviewBadge: () => null }));
 
 function Harness({
   onSubmit,
+  sending,
+  initialValue = "Describe this",
 }: {
   onSubmit: (input: AgentRunAttachmentInput[]) => void;
+  sending?: boolean;
+  initialValue?: string;
 }) {
   const attachments = useAgentAttachments("workspace");
-  const [value, setValue] = useState("Describe this");
+  const [value, setValue] = useState(initialValue);
   return (
     <AgentComposer
       value={value}
       onValueChange={setValue}
       attachments={attachments}
       onSubmit={() => onSubmit(attachments.toRunInput())}
+      sending={sending}
       placeholder="Ask"
       mentionScope={{ workspaceId: "workspace" }}
     />
   );
 }
 
-function setup() {
+function setup(props: { sending?: boolean; initialValue?: string } = {}) {
   const onSubmit = vi.fn();
   const client = new QueryClient({
     defaultOptions: { mutations: { retry: false } },
   });
   const view = render(
     <QueryClientProvider client={client}>
-      <Harness onSubmit={onSubmit} />
+      <Harness onSubmit={onSubmit} {...props} />
     </QueryClientProvider>,
   );
   return { ...view, onSubmit, input: screen.getByLabelText("Ask") };
@@ -95,6 +100,39 @@ afterEach(() => {
 });
 
 describe("AgentComposer attachments", () => {
+  it("locks the draft and all attachment input while the send is pending", () => {
+    const { container, input, onSubmit } = setup({ sending: true });
+    expect(input).toHaveAttribute("contenteditable", "false");
+    const files = [image()];
+    fireEvent.paste(input, { clipboardData: { files } });
+    fireEvent.drop(container.querySelector("form")!, {
+      dataTransfer: { types: ["Files"], files },
+    });
+    fireEvent.change(container.querySelector('input[type="file"]')!, {
+      target: { files },
+    });
+    fireEvent.click(send());
+    expect(mocks.upload).not.toHaveBeenCalled();
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(input).toHaveTextContent("Describe this");
+  });
+
+  it.each([
+    ["x".repeat(16001), "agent:composer.promptTooLong"],
+    [
+      Array.from({ length: 11 }, (_, i) => `@[Task ${i}](task:t${i})`).join(
+        " ",
+      ),
+      "agent:composer.tooManyMentions",
+    ],
+  ])("explains why an invalid prompt cannot be sent", (initialValue, key) => {
+    const { input } = setup({ initialValue });
+    const error = screen.getByRole("alert");
+    expect(error).toHaveTextContent(key);
+    expect(input).toHaveAttribute("aria-describedby", error.id);
+    expect(send()).toBeDisabled();
+  });
+
   it("uploads a pasted screenshot, shows its thumbnail, and sends its id", async () => {
     const upload = deferred<{ id: string }>();
     mocks.upload.mockReturnValue(upload.promise);

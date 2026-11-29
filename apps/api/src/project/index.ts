@@ -86,7 +86,7 @@ const moveProjectRoute = createRoute({
     ),
     404: errorResponse("Project or destination workspace not found"),
     409: errorResponse(
-      "Project key conflict or cross-project task relationships",
+      "Project key conflict, cross-project task relationships, or pending task label deletion",
     ),
   },
 });
@@ -537,7 +537,8 @@ const project = apiRouter<BaseVariables & { workspaceId: string }>()
   })
   .openapi(updateProjectRoute, async (c) => {
     const { id } = c.req.valid("param");
-    const { name, icon, slug, description, isPublic } = c.req.valid("json");
+    const { name, icon, slug, description, isPublic, includeSubtasks } =
+      c.req.valid("json");
     const workspaceId = c.get("workspaceId");
     const updatedProject = await updateProjectCtrl(
       id,
@@ -548,7 +549,9 @@ const project = apiRouter<BaseVariables & { workspaceId: string }>()
       isPublic,
       workspaceId,
       await hasWorkspacePermission(c, { project: ["share"] }),
+      includeSubtasks,
     );
+    await publishEvent("project.updated", { projectId: id });
     return c.json(toPublicProject(updatedProject), 200);
   })
   .openapi(deleteProjectRoute, async (c) => {

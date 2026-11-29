@@ -25,7 +25,7 @@ The workflow grants only `contents: read` and `id-token: write`, and disables ch
 
 A workspace administrator with `workspace:manage_settings` can opt a project repository in through `PATCH /api/github-integration/project/{projectId}` with `{"codingAgentEnabled":true}`. Use `false` to disable new jobs and prevent pending changesets from being committed. The opt-in has no settings control yet.
 
-Starting requires a Kaneo user session, `agent:run_code`, project/task read access, and a linked GitHub account with repository write, maintain, or admin access. Owner and newly seeded admin roles have `agent:run_code` by default; edited/existing stored role permissions remain under your control. An owner can grant the new permission where necessary.
+Starting requires a Kaneo user session, `agent:run_code`, project/task read access, and a linked GitHub account with repository write, maintain, or admin access. Owner and admin roles have `agent:run_code` by default. The upgrade adds it to existing built-in admin roles and preserves their other permissions. Workspace owners can edit role permissions after the upgrade.
 
 `POST /api/agent/{workspaceId}/jobs` accepts a UUID `requestId`, `taskId`, `integrationId`, `instructions`, and optional `baseRef`. Reusing the request ID with the same input returns the same job. An approved `code.run` proposal starts the same kind of job. Jobs stay private unless their conversation is shared, and project access still applies when reading them.
 
@@ -41,4 +41,4 @@ Kaneo refuses default/base-branch writes, workflow definitions, local Actions, G
 
 The claim is single use and bound to the repository ID, returned workflow run ID, first run attempt, trusted workflow path, and workflow commit. Callback credentials expire with the job and are revoked on upload, failure, or cancellation. Cancellation is available until PR creation begins; once the job is `committing`, close the resulting PR through GitHub if needed.
 
-Kaneo reconciles stale jobs and retries bounded dispatch/commit steps after transient errors. GitHub dispatch is not transactional: a crash and delayed run visibility can produce an extra CI run, but only the stored run may claim and write results. Never rerun a claimed workflow; start a fresh job with a new request ID. A persistent branch collision fails the job instead of moving someone else's branch.
+After an uncertain dispatch, Kaneo looks up the workflow run by job name and commit. Only the recorded run can claim the job and submit results. If the job expires, Kaneo retries remote cancellation for up to five minutes. Its callback credentials expire at the original deadline. To retry a failed job, start a fresh one with a new request ID. A persistent branch collision fails the job and leaves the existing branch in place.

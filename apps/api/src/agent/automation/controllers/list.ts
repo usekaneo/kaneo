@@ -84,7 +84,10 @@ export async function listAutomations(
           .from(a)
           .leftJoin(c, ownerConversationJoin)
           .innerJoin(schema.userTable, eq(a.ownerId, schema.userTable.id))
-          .leftJoin(p, eq(a.projectId, p.id))
+          .leftJoin(
+            p,
+            and(eq(a.projectId, p.id), eq(p.workspaceId, subject.workspaceId)),
+          )
           .where(condition)
           .orderBy(desc(a.createdAt), desc(a.id))
           .limit(take),

@@ -75,7 +75,8 @@
 							"core/functional/collaborate-with-team",
 							"core/functional/account-notifications",
 							"core/functional/personalize-your-workspace",
-							"core/functional/manage-your-account"
+							"core/functional/manage-your-account",
+							"core/functional/mobile-app"
 						]
 					},
 					{
@@ -125,6 +126,10 @@
 						]
 					},
 					{
+						"group": "Plugins",
+						"pages": ["core/plugins/index"]
+					},
+					{
 						"group": "Keep it running",
 						"pages": [
 							"core/operations/administration",
@@ -158,7 +163,8 @@
 							"core/integrations/github/coding-agent",
 							"core/integrations/github/troubleshooting",
 							"core/integrations/gitea/setup",
-							"core/integrations/gitlab/setup"
+							"core/integrations/gitlab/setup",
+							"core/integrations/tangled/setup"
 						]
 					},
 					{
@@ -207,6 +213,10 @@
 							"cli/scripting",
 							"cli/reference"
 						]
+					},
+					{
+						"group": "Plugins",
+						"pages": ["core/plugins/writing-plugins", "core/plugins/reference"]
 					},
 					{
 						"group": "Endpoint reference",

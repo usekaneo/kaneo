@@ -1,9 +1,11 @@
 import { jobsForRuns } from "../code/read-jobs";
-import { and, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, or, sql } from "drizzle-orm";
 import db, { schema } from "../../database";
-import { projectAccessCondition } from "../../project-access/project-access-condition";
 import { ownerColumns } from "../owner-columns";
-import { touchedProjectsReadable } from "../run-visibility";
+import {
+  readableProjectScope,
+  touchedProjectsReadable,
+} from "../run-visibility";
 import type { AgentSubject } from "../types";
 
 function countProposals(status: "pending" | "applied") {
@@ -41,14 +43,11 @@ export async function listRecentRuns(
     .where(
       and(
         eq(conversation.workspaceId, subject.workspaceId),
+        readableProjectScope(subject, conversation.projectId),
         or(
           eq(conversation.userId, subject.userId),
           and(
             isNotNull(conversation.sharedAt),
-            or(
-              isNull(conversation.projectId),
-              projectAccessCondition(subject.userId, conversation.projectId),
-            ),
             touchedProjectsReadable(subject),
           ),
         ),

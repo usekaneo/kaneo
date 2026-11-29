@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 import {
   agentPromptToPlainText,
   getAgentMentionRefs,
@@ -15,9 +16,16 @@ type SendAgentPromptInput = {
   attachments: AgentRunAttachmentInput[];
 };
 
+type PromptAttempt = {
+  key: string;
+  requestId: string;
+  targetId: Promise<string>;
+};
+
 function useSendAgentPrompt(workspaceId: string, projectId?: string) {
   const queryClient = useQueryClient();
   const { model } = useAgentModel(workspaceId);
+  const retry = useRef<PromptAttempt | null>(null);
 
   return useMutation({
     mutationFn: async ({
@@ -25,32 +33,53 @@ function useSendAgentPrompt(workspaceId: string, projectId?: string) {
       prompt,
       attachments,
     }: SendAgentPromptInput) => {
-      const targetId =
-        conversationId ??
-        (
-          await createAgentConversation(workspaceId, {
-            title: agentPromptToPlainText(prompt).slice(0, 120),
-            ...(projectId ? { projectId } : {}),
-          })
-        ).id;
+      const key = JSON.stringify([
+        workspaceId,
+        projectId,
+        conversationId,
+        model,
+        prompt,
+        attachments,
+      ]);
+      let attempt = retry.current;
+      if (attempt?.key !== key) {
+        attempt = {
+          key,
+          requestId: crypto.randomUUID(),
+          targetId: conversationId
+            ? Promise.resolve(conversationId)
+            : createAgentConversation(workspaceId, {
+                title: agentPromptToPlainText(prompt).slice(0, 120),
+                ...(projectId ? { projectId } : {}),
+              }).then(({ id }) => id),
+        };
+        retry.current = attempt;
+      }
+      const targetId = await attempt.targetId.catch((error) => {
+        if (retry.current === attempt) retry.current = null;
+        throw error;
+      });
+      // An accepted run can lose its HTTP reply. Retry the same request
+      // and reuse the conversation made before the original attempt.
       const run = await createAgentRun(workspaceId, targetId, {
-        requestId: crypto.randomUUID(),
+        requestId: attempt.requestId,
         prompt,
         attachments,
         mentions: getAgentMentionRefs(prompt),
         ...(model ? { model } : {}),
       });
+      if (retry.current === attempt) retry.current = null;
       return { conversationId: targetId, runId: run.id };
     },
     onSuccess: ({ conversationId }) => {
-      queryClient.invalidateQueries({
-        queryKey: agentQueryKeys.conversationRuns(workspaceId, conversationId),
-      });
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: [...agentQueryKeys.all(workspaceId), "conversations"],
       });
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: agentQueryKeys.recentRuns(workspaceId),
+      });
+      return queryClient.invalidateQueries({
+        queryKey: agentQueryKeys.conversationRuns(workspaceId, conversationId),
       });
     },
   });

@@ -1,6 +1,7 @@
 import * as Sentry from "@sentry/node";
 import { config } from "dotenv-mono";
 import type { App } from "octokit";
+import { resolveFileSecret } from "../../../utils/file-secret";
 import { type GitHubConfig, hasVerifiedGitHubBinding } from "../config";
 import {
   getGithubAppClient,
@@ -13,20 +14,20 @@ config();
 export { resolveGithubPrivateKey };
 
 export function getGithubApp(boundedImport = false): App | null {
+  const appId = process.env.GITHUB_APP_ID?.trim();
+  if (!appId) return null;
+
   const privateKey = resolveGithubPrivateKey();
-  if (
-    !process.env.GITHUB_WEBHOOK_SECRET ||
-    !process.env.GITHUB_APP_ID ||
-    !privateKey
-  ) {
+  const webhookSecret = resolveFileSecret("GITHUB_WEBHOOK_SECRET");
+  if (!webhookSecret || !privateKey) {
     return null;
   }
   return getGithubAppClient(
     "integration",
     {
-      appId: process.env.GITHUB_APP_ID,
+      appId,
       privateKey,
-      webhookSecret: process.env.GITHUB_WEBHOOK_SECRET,
+      webhookSecret,
     },
     boundedImport,
   );

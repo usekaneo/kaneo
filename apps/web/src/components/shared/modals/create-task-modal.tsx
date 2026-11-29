@@ -77,7 +77,8 @@ import { getPriorityIcon } from "@/lib/priority";
 import { toast } from "@/lib/toast";
 import { useAutoGrowTextarea } from "@/hooks/use-auto-grow-textarea";
 import { stripLineBreaks } from "@/lib/strip-line-breaks";
-import useProjectStore from "@/store/project";
+import { useQueryClient } from "@tanstack/react-query";
+import type { ProjectWithTasks } from "@/types/project";
 import type Task from "@/types/task";
 import type { TaskRecurrence } from "@/types/task/recurrence";
 import { getInitialTaskColumn } from "./initial-task-column";
@@ -147,7 +148,7 @@ function CreateTaskModalContent({
   instant = false,
 }: CreateTaskModalProps) {
   const { t } = useTranslation();
-  const { project, setProject } = useProjectStore();
+  const queryClient = useQueryClient();
 
   const labelColors = useMemo(
     () =>
@@ -246,6 +247,9 @@ function CreateTaskModalContent({
   const [recurrence, setRecurrence] = useState<TaskRecurrence | null>(null);
   const [startDateOpen, setStartDateOpen] = useState(false);
   const [dueDateOpen, setDueDateOpen] = useState(false);
+  const [projectOpen, setProjectOpen] = useState(false);
+  const [priorityOpen, setPriorityOpen] = useState(false);
+  const [assigneeOpen, setAssigneeOpen] = useState(false);
   const [createMore, setCreateMore] = useState(false);
   const [labels, setLabels] = useState<Label[]>([]);
   const [discardConfirmationOpen, setDiscardConfirmationOpen] = useState(false);
@@ -264,7 +268,6 @@ function CreateTaskModalContent({
     workspaceId: workspace?.id || "",
   });
   // Only a project from this workspace's query may receive new content.
-  // The global project store can still contain the last visited workspace.
   const resolvedProject = workspaceProjects?.find(
     (candidate) => candidate.id === (explicitProjectId || selectedProjectId),
   );
@@ -446,7 +449,10 @@ function CreateTaskModalContent({
 
   const syncTaskIntoProject = useCallback(
     (task: Task) => {
-      if (!activeRef.current || project?.id !== task.projectId) return;
+      if (!activeRef.current) return;
+      const key = ["tasks", task.projectId];
+      const project = queryClient.getQueryData<ProjectWithTasks>(key);
+      if (!project) return;
 
       const updatedProject = produce(project, (draft) => {
         let existingTask:
@@ -494,9 +500,9 @@ function CreateTaskModalContent({
         });
       });
 
-      setProject(updatedProject);
+      queryClient.setQueryData(key, updatedProject);
     },
-    [project, setProject, workspaceUsers?.members],
+    [queryClient, workspaceUsers?.members],
   );
 
   const stageAsset = useCallback(
@@ -860,7 +866,7 @@ function CreateTaskModalContent({
 
             <div className="flex flex-wrap items-center gap-2 py-2">
               {!explicitProjectId && (
-                <Popover>
+                <Popover open={projectOpen} onOpenChange={setProjectOpen}>
                   <PopoverTrigger asChild>
                     <button
                       type="button"
@@ -897,6 +903,7 @@ function CreateTaskModalContent({
                               !submittingRef.current
                             ) {
                               setSelectedProjectId(workspaceProject.id);
+                              setProjectOpen(false);
                             }
                           }}
                         >
@@ -956,7 +963,7 @@ function CreateTaskModalContent({
                 </PopoverContent>
               </Popover>
 
-              <Popover>
+              <Popover open={priorityOpen} onOpenChange={setPriorityOpen}>
                 <PopoverTrigger asChild>
                   <button
                     type="button"
@@ -982,7 +989,10 @@ function CreateTaskModalContent({
                         key={option.value}
                         type="button"
                         className="w-full flex items-center gap-2 px-2 py-1.5 text-sm hover:bg-accent/50 text-left transition-colors h-8"
-                        onClick={() => setPriority(option.value as Priority)}
+                        onClick={() => {
+                          setPriority(option.value as Priority);
+                          setPriorityOpen(false);
+                        }}
                       >
                         {getPriorityIcon(option.value)}
                         <span className="text-sm">{option.label}</span>
@@ -995,7 +1005,7 @@ function CreateTaskModalContent({
                 </PopoverContent>
               </Popover>
 
-              <Popover>
+              <Popover open={assigneeOpen} onOpenChange={setAssigneeOpen}>
                 <PopoverTrigger asChild>
                   <button
                     type="button"
@@ -1032,7 +1042,10 @@ function CreateTaskModalContent({
                     <button
                       type="button"
                       className="w-full flex items-center gap-2 px-2 py-1.5 text-sm hover:bg-accent/50 text-left transition-colors h-8"
-                      onClick={() => setAssigneeId("")}
+                      onClick={() => {
+                        setAssigneeId("");
+                        setAssigneeOpen(false);
+                      }}
                     >
                       <div
                         className="w-6 h-6 rounded-full bg-muted border border-border flex items-center justify-center"
@@ -1054,7 +1067,10 @@ function CreateTaskModalContent({
                         key={member.id}
                         type="button"
                         className="w-full flex items-center gap-2 px-2 py-1.5 text-sm hover:bg-accent/50 text-left transition-colors h-8"
-                        onClick={() => setAssigneeId(member.id)}
+                        onClick={() => {
+                          setAssigneeId(member.id);
+                          setAssigneeOpen(false);
+                        }}
                       >
                         <Avatar className="h-6 w-6">
                           <AvatarImage

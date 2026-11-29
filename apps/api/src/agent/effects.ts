@@ -8,11 +8,29 @@ import { publishAgentEffect } from "./publish-effect";
 export async function deliverAgentEffects() {
   for (let index = 0; index < 20; index++) {
     const owner = randomUUID();
-    const effect = await db.transaction(async (tx) => {
+    const entry = await db.transaction(async (tx) => {
       const earlier = alias(schema.agentEffectTable, "earlier_agent_effect");
-      const [effect] = await tx
-        .select()
+      const [entry] = await tx
+        .select({
+          effect: schema.agentEffectTable,
+          workspaceId: schema.agentConversationTable.workspaceId,
+        })
         .from(schema.agentEffectTable)
+        .innerJoin(
+          schema.agentProposalTable,
+          eq(schema.agentEffectTable.proposalId, schema.agentProposalTable.id),
+        )
+        .innerJoin(
+          schema.agentRunTable,
+          eq(schema.agentProposalTable.runId, schema.agentRunTable.id),
+        )
+        .innerJoin(
+          schema.agentConversationTable,
+          eq(
+            schema.agentRunTable.conversationId,
+            schema.agentConversationTable.id,
+          ),
+        )
         .where(
           and(
             isNull(schema.agentEffectTable.deliveredAt),
@@ -36,21 +54,22 @@ export async function deliverAgentEffects() {
         )
         .orderBy(schema.agentEffectTable.sequence)
         .limit(1)
-        .for("update", { skipLocked: true });
-      if (!effect) return null;
+        .for("update", { of: schema.agentEffectTable, skipLocked: true });
+      if (!entry) return null;
       await tx
         .update(schema.agentEffectTable)
         .set({
           leaseOwner: owner,
           leaseExpiresAt: new Date(Date.now() + 60000),
         })
-        .where(eq(schema.agentEffectTable.id, effect.id));
-      return effect;
+        .where(eq(schema.agentEffectTable.id, entry.effect.id));
+      return entry;
     });
-    if (!effect) return;
+    if (!entry) return;
+    const { effect, workspaceId } = entry;
     try {
       await eventContext.exit(() =>
-        publishAgentEffect(effect.payload, effect.userId),
+        publishAgentEffect(effect.payload, effect.userId, workspaceId),
       );
       await db
         .update(schema.agentEffectTable)

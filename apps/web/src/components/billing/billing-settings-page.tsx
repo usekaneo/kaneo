@@ -1,4 +1,5 @@
 import { AiCreditCard } from "./ai-credit-card";
+import { AiCreditCheckoutNotice } from "./ai-credit-checkout-notice";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { CheckoutSuccessCallout } from "@/components/billing/checkout-success-callout";
@@ -15,11 +16,15 @@ import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 
 type BillingSettingsPageProps = {
   checkout: string | undefined;
+  checkoutWorkspaceId?: string;
+  checkoutTopupId?: string;
   onDismissCheckout: () => void;
 };
 
 export function BillingSettingsPage({
   checkout,
+  checkoutWorkspaceId,
+  checkoutTopupId,
   onDismissCheckout,
 }: BillingSettingsPageProps) {
   const { t } = useTranslation();
@@ -29,12 +34,27 @@ export function BillingSettingsPage({
   const { data: config } = useGetConfig();
   const planPickerRef = useRef<HTMLDivElement>(null);
   useTrackSubscription(checkout, billing?.seats);
+  const otherCheckoutWorkspaceId =
+    checkout === "ai-success" &&
+    workspaceId &&
+    checkoutWorkspaceId !== workspaceId
+      ? checkoutWorkspaceId
+      : undefined;
+  const otherCheckout = otherCheckoutWorkspaceId ? (
+    <AiCreditCheckoutNotice
+      status="otherWorkspace"
+      otherWorkspaceId={otherCheckoutWorkspaceId}
+      onDismiss={onDismissCheckout}
+    />
+  ) : null;
   const aiCredit = workspaceId ? (
     <AiCreditCard
       key={workspaceId}
       workspaceId={workspaceId}
       canManage={canManageSettings()}
-      checkout={checkout}
+      checkout={otherCheckoutWorkspaceId ? undefined : checkout}
+      checkoutTopupId={otherCheckoutWorkspaceId ? undefined : checkoutTopupId}
+      onDismissCheckout={onDismissCheckout}
     />
   ) : null;
 
@@ -54,7 +74,12 @@ export function BillingSettingsPage({
           title={t("settings:billing.pageTitle")}
           description={t("settings:billing.disabled")}
         >
-          {config?.isCloud ? aiCredit : null}
+          {config?.isCloud ? (
+            <>
+              {otherCheckout}
+              {aiCredit}
+            </>
+          ) : null}
         </SettingsPage>
       </>
     );
@@ -97,6 +122,7 @@ export function BillingSettingsPage({
           />
         </SettingsSection>
 
+        {otherCheckout}
         {aiCredit}
 
         {showPlanPicker ? (

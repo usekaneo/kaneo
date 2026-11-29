@@ -33,7 +33,7 @@ import { isTaskCompleted } from "@/lib/due-date-status";
 import { toast } from "@/lib/toast";
 import { useAgentPanelStore } from "@/store/agent-panel";
 import useBulkSelectionStore from "@/store/bulk-selection";
-import useProjectStore from "@/store/project";
+import { useCachedProject } from "@/hooks/queries/task/use-cached-project";
 import { useUserPreferencesStore } from "@/store/user-preferences";
 import type Task from "@/types/task";
 import TaskCardContextMenuContent from "../task-card-context-menu/task-card-context-menu-content";
@@ -56,9 +56,13 @@ function TaskCardContent({
   onDragTouchStart,
 }: TaskCardContentProps) {
   const { t } = useTranslation();
-  const { project } = useProjectStore();
+  const columns = useCachedProject((project) =>
+    isFinalColumn === undefined ? project.columns : undefined,
+  );
+  const projectId = useCachedProject((project) => project.id);
+  const projectSlug = useCachedProject((project) => project.slug);
   const taskIsCompleted =
-    isFinalColumn ?? isTaskCompleted(task.status, project?.columns);
+    isFinalColumn ?? isTaskCompleted(task.status, columns);
   const hasPriority = Boolean(task.priority) && task.priority !== "no-priority";
   const { data: workspace } = useActiveWorkspace();
   const workspaceId = workspace?.id ?? "";
@@ -168,7 +172,7 @@ function TaskCardContent({
                           : "text-board-id",
                       )}
                     >
-                      {project?.slug}-{task.number}
+                      {projectSlug}-{task.number}
                     </span>
                   )}
                 </div>
@@ -233,11 +237,11 @@ function TaskCardContent({
           </div>
         </ContextMenuTrigger>
 
-        {hasOpenedMenu && project && workspace && (
+        {hasOpenedMenu && projectId && workspace && (
           <TaskCardContextMenuContent
             task={task}
             taskCardContext={{
-              projectId: project.id,
+              projectId,
               worskpaceId: workspace.id,
               workspaceSlug: workspace.slug,
             }}

@@ -1,6 +1,8 @@
 packages:
   - packages/**
   - apps/**
+  - examples/**
+  - plugins/**
 overrides:
   "@isaacs/brace-expansion": 5.0.1
   "@hono/node-server": ">=2.1.5 <3"
@@ -11,17 +13,21 @@ overrides:
   hono: ">=4.13.14 <5"
   lodash: 4.18.1
   markdown-it: 15.0.3
-  minimatch: 10.2.6
+  minimatch: 11.0.4
+  glob: 14.0.3
+  node-forge: 1.4.3
   rollup: 4.65.1
-  seroval: ">=1.5.3"
+  seroval: 1.6.11
   "effect@<4.0.0-0": ">=3.20.0"
+  # platform-node 4.0.7 allows shared 4.1.x, which needs Effect 4.1.x.
+  "@effect/platform-node@4.0.7>@effect/platform-node-shared": 4.0.7
   fast-xml-parser: ">=5.5.7"
   socket.io-parser: ">=4.2.7"
   picomatch: ">=4.0.4"
   path-to-regexp: ">=8.4.0"
   brace-expansion: ">=5.0.12 <6"
   yaml: ">=2.8.3"
-  qs: ">=6.16.0"
+  qs: 6.16.2
   ws: ">=8.20.1"
   ip-address: 10.7.5
   postcss: ">=8.5.32 <9"
@@ -47,8 +53,8 @@ overrides:
   vite@*: "catalog:"
   vitest@*: "catalog:"
 patchedDependencies:
-  # No upstream release yet; preserve the existing Forge and Zod 3 consumer APIs.
-  node-forge@1.4.0: patches/node-forge@1.4.0.patch
+  # Preserve compatibility while upstream fixes remain unavailable.
+  deepmerge@4.3.1: patches/deepmerge@4.3.1.patch
   zod@3.25.76: patches/zod@3.25.76.patch
 allowBuilds:
   opencode-ai: true
@@ -60,10 +66,10 @@ allowBuilds:
   better-sqlite3: true
   esbuild: true
 catalog:
-  vite: npm:@voidzero-dev/vite-plus-core@1.4.0
-  vitest: 5.0.5
-  vite-plus: 1.4.0
-  "@vitest/coverage-v8": 5.0.5
+  vite: npm:@voidzero-dev/vite-plus-core@1.6.0
+  vitest: 5.1.0
+  vite-plus: 1.6.0
+  "@vitest/coverage-v8": 5.1.0
 peerDependencyRules:
   allowAny:
     - vite
@@ -123,3 +129,8 @@ minimumReleaseAgeExclude:
 
   - "@expo/log-box@58.0.14"
   - "@expo/metro-runtime@58.0.16"
+  - node-forge@1.4.2
+  - glob@14.0.3
+  - minimatch@11.0.4
+  - qs@6.16.2
+  - seroval@1.6.11

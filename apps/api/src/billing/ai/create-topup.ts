@@ -70,11 +70,16 @@ export async function createTopup(
     if (!current || current.status !== "pending")
       throw new HTTPException(409, { message: "Top-up already completed" });
     if (current.checkoutUrl) return { checkoutUrl: current.checkoutUrl };
+    const returnSearch = new URLSearchParams({
+      checkout: "ai-success",
+      checkoutWorkspaceId: workspaceId,
+      aiTopupId: current.id,
+    });
     const result = await createCheckoutSession({
       productId: current.productId,
       customPrice: current.cents,
       units: 1,
-      successUrl: `${process.env.KANEO_CLIENT_URL ?? ""}/dashboard/settings/workspace/billing?checkout=ai-success`,
+      successUrl: `${process.env.KANEO_CLIENT_URL ?? ""}/dashboard/settings/workspace/billing?${returnSearch}`,
       requestId: current.id,
       customerEmail: email,
       metadata: {

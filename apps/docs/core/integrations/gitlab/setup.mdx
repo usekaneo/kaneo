@@ -61,6 +61,10 @@ The webhook URL includes your integration id, for example:
 
 `https://your-kaneo-host/api/gitlab-integration/webhook/<integrationId>`
 
+## Configure automation
+
+Open **Workflow → Automations** in the Kaneo project and choose the destination column for each GitLab event you want to move tasks. If you previously relied on GitLab's default or legacy status transitions, check these mappings after upgrading. An event set to **Don't move** leaves existing tasks in their current column.
+
 ## GitLab on a private network
 
 By default Kaneo refuses a GitLab URL that resolves to a private or loopback address. If your instance is only reachable inside your network, set `KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS=true` on the API. The same variable lifts the check for Gitea, notification destinations, and [import sources](/core/migrations), so only enable it on a trusted deployment.

@@ -18,6 +18,7 @@ import { resetTestDatabase } from "./helpers/database";
 import { createSharedAgentWorkspace } from "./helpers/agent/shared-agent-workspace";
 import { scriptedModel } from "./helpers/agent/scripted-model";
 import { executeQueuedAutomationRun } from "./helpers/agent-automation";
+import { restrictToProjects } from "./helpers/project-access/restrict-to-projects";
 
 beforeEach(async () => {
   await resetTestDatabase();
@@ -182,6 +183,52 @@ describe("automation touched-project sharing", () => {
     expect(run?.trigger?.moreEvents).toBe(1);
     expect(run?.touchedProjectIds).toEqual(sorted(ctx.alpha.id, ctx.beta.id));
     expect(await ctx.status(ctx.restricted, `/runs/${run!.id}`)).toBe(404);
+  });
+
+  it("omits an old project snapshot from the model after a move and access change", async () => {
+    const ctx = await createSharedAgentWorkspace();
+    const id = await saveAutomation(
+      { userId: ctx.viewer.id, workspaceId: ctx.workspace.id, projectId: null },
+      createAutomationSchema.parse({
+        name: "Review comments",
+        prompt: "Review the comment",
+        output: "digest",
+        trigger: { type: "event", event: "comment_added" },
+      }),
+    );
+    const now = new Date();
+    const comment = "Sample comment from the original project";
+    await ingestAutomationEvent(
+      "comment_added",
+      { taskId: ctx.betaTask.id, projectId: ctx.beta.id, comment },
+      randomUUID(),
+      new Date(now.getTime() - 6 * 60000),
+    );
+    await tickAutomations(now);
+    const [queued] = await db.select().from(schema.agentRunTable);
+    expect(queued?.trigger).toMatchObject({
+      automationId: id,
+      events: [{ commentPreview: comment }],
+    });
+
+    await db
+      .update(schema.taskTable)
+      .set({
+        projectId: ctx.alpha.id,
+        columnId: ctx.alphaTask.columnId,
+        number: 2,
+      })
+      .where(eq(schema.taskTable.id, ctx.betaTask.id));
+    await restrictToProjects(ctx.workspace.id, ctx.viewer.id, [ctx.alpha.id]);
+
+    const model = scriptedModel([]);
+    const run = await executeQueuedAutomationRun(queued!.id, model);
+
+    expect(run.status).toBe("completed");
+    expect(run.touchedProjectIds).toEqual(sorted(ctx.alpha.id, ctx.beta.id));
+    expect(JSON.stringify(model.doStreamCalls[0]?.prompt)).not.toContain(
+      comment,
+    );
   });
 
   it("filters automation history before pagination, latest-run summaries, and monthly costs", async () => {

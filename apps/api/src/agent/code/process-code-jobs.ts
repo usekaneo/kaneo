@@ -19,6 +19,7 @@ import { notifyJob } from "./notify";
 import { CODE_JOB_ERRORS, type CodeJobError } from "./lifecycle";
 
 const jobs = schema.agentJobTable;
+const DISPATCH_CANCELLATION_GRACE_MS = 5 * 60 * 1000;
 let processing = false;
 
 async function releaseLease(
@@ -39,7 +40,7 @@ async function releaseLease(
 
 async function fail(input: CodeJob, error: CodeJobError, owner: string) {
   let job = input;
-  let cancelled = false;
+  let attemptedCancellation = false;
   if (job.status === "queued") {
     const current = await db.query.agentJobTable.findFirst({
       where: and(eq(jobs.id, job.id), eq(jobs.leaseOwner, owner)),
@@ -59,16 +60,22 @@ async function fail(input: CodeJob, error: CodeJobError, owner: string) {
             .update(jobs)
             .set(recovered)
             .where(and(eq(jobs.id, job.id), eq(jobs.leaseOwner, owner)));
-          // Do not mark it terminal if cancellation could not be confirmed.
+          attemptedCancellation = true;
           await cancelGithubJob(job);
-          cancelled = true;
         } else if (current.deadline.getTime() > Date.now()) {
           await releaseLease(current, owner, 30000, true);
           return;
         }
       } catch {
-        await releaseLease(current, owner, 30000, true);
-        return;
+        // Expired jobs cannot claim or write results. Keep trying to clean up
+        // their remote run briefly, then finish even if GitHub remains down.
+        if (
+          current.deadline.getTime() + DISPATCH_CANCELLATION_GRACE_MS >
+          Date.now()
+        ) {
+          await releaseLease(current, owner, 30000, true);
+          return;
+        }
       }
     }
   }
@@ -92,7 +99,7 @@ async function fail(input: CodeJob, error: CodeJobError, owner: string) {
     if (locked) await finishJob(tx, locked, { status: "failed", error });
   });
   await notifyJob(job);
-  if (!cancelled) await cancelGithubJob(job).catch(() => {});
+  if (!attemptedCancellation) await cancelGithubJob(job).catch(() => {});
 }
 
 async function executeJob(

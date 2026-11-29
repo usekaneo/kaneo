@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  cleanup,
+  fireEvent,
+  render as renderView,
+  screen,
+} from "@testing-library/react";
 import {
   afterEach,
   beforeEach,
@@ -22,6 +28,7 @@ const state = vi.hoisted(() => ({
       availableMicroUsd: "0",
       multiplierBps: 15000,
       trialGranted: true,
+      checkoutStatus: null as "pending" | "paid" | "reversed" | null,
       entries: [] as {
         id: string;
         kind: string;
@@ -67,11 +74,21 @@ const amountInput = () =>
     name: "settings:billing.ai.amountLabel",
   });
 
+function render(card: React.ReactElement) {
+  const client = new QueryClient();
+  return renderView(card, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+}
+
 afterEach(cleanup);
 beforeEach(() => {
   state.purchase.isPending = false;
   state.purchase.isError = false;
   state.credit.isError = false;
+  state.credit.data.checkoutStatus = null;
   state.credit.data.entries = [];
   state.credit.data.topup = { minimumCents: 500, maximumCents: 99999999 };
   vi.clearAllMocks();
@@ -91,8 +108,14 @@ describe("AI credit billing", () => {
     expect(screen.queryByRole("button", { name: checkout })).toBeNull();
   });
   it("starts checkout for the $5 minimum without granting credit on redirect", () => {
+    state.credit.data.checkoutStatus = "pending";
     render(
-      <AiCreditCard workspaceId="workspace" canManage checkout="ai-success" />,
+      <AiCreditCard
+        workspaceId="workspace"
+        canManage
+        checkout="ai-success"
+        checkoutTopupId="purchase"
+      />,
     );
     expect(amountInput().value).toBe("5");
     expect(
@@ -102,6 +125,46 @@ describe("AI credit billing", () => {
     expect(state.purchase.mutate).toHaveBeenCalledWith(500);
     expect(screen.getByText("settings:billing.ai.paymentPending")).toBeTruthy();
     expect(screen.getByText("$0.00")).toBeTruthy();
+  });
+  it("reveals confirmed credit after the payment status refreshes and offers dismissal", () => {
+    const onDismissCheckout = vi.fn();
+    state.credit.data.checkoutStatus = "pending";
+    const card = () => (
+      <AiCreditCard
+        workspaceId="workspace"
+        canManage
+        checkout="ai-success"
+        checkoutTopupId="purchase"
+        onDismissCheckout={onDismissCheckout}
+      />
+    );
+    const { rerender } = render(card());
+    expect(screen.getByText("settings:billing.ai.paymentPending")).toBeTruthy();
+    state.credit.data.checkoutStatus = "paid";
+    rerender(card());
+    expect(screen.queryByText("settings:billing.ai.paymentPending")).toBeNull();
+    expect(
+      screen.getByText("settings:billing.ai.paymentConfirmed"),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: "common:actions.close" }),
+    );
+    expect(onDismissCheckout).toHaveBeenCalledOnce();
+  });
+  it.each([
+    [null, "settings:billing.ai.paymentUnknown"],
+    ["reversed", "settings:billing.ai.paymentReversed"],
+  ] as const)("shows a result for checkout status %s", (status, message) => {
+    state.credit.data.checkoutStatus = status;
+    render(
+      <AiCreditCard
+        workspaceId="workspace"
+        canManage
+        checkout="ai-success"
+        checkoutTopupId="purchase"
+      />,
+    );
+    expect(screen.getByText(message)).toBeTruthy();
   });
   it("sends a custom amount as exact cents", () => {
     render(<AiCreditCard workspaceId="workspace" canManage />);

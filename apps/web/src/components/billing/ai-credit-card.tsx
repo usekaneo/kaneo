@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAiCredit } from "@/hooks/queries/billing/use-ai-credit";
 import { AiCreditBalanceRow } from "./ai-credit-balance-row";
+import { AiCreditCheckoutNotice } from "./ai-credit-checkout-notice";
 import { AiCreditHistory } from "./ai-credit-history";
 import { AiCreditTopUpRow } from "./ai-credit-top-up-row";
 
@@ -13,13 +14,17 @@ export function AiCreditCard({
   workspaceId,
   canManage,
   checkout,
+  checkoutTopupId,
+  onDismissCheckout,
 }: {
   workspaceId: string;
   canManage: boolean;
   checkout?: string;
+  checkoutTopupId?: string;
+  onDismissCheckout?: () => void;
 }) {
   const { t } = useTranslation();
-  const credit = useAiCredit(workspaceId);
+  const credit = useAiCredit(workspaceId, checkoutTopupId);
 
   return (
     <SettingsSection
@@ -58,12 +63,13 @@ export function AiCreditCard({
       ) : (
         <SettingsCard>
           {checkout === "ai-success" ? (
-            <p
-              role="status"
-              className="bg-info/4 px-4 py-3 text-xs text-foreground"
-            >
-              {t("settings:billing.ai.paymentPending")}
-            </p>
+            <AiCreditCheckoutNotice
+              status={
+                credit.data.checkoutStatus ??
+                (checkoutTopupId ? "unknown" : "pending")
+              }
+              onDismiss={onDismissCheckout}
+            />
           ) : null}
           <AiCreditBalanceRow
             availableMicroUsd={credit.data.availableMicroUsd}

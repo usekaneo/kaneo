@@ -16,6 +16,7 @@ const destination = vi.hoisted(() => ({
   pending: false,
   ready: true,
 }));
+const repositories = vi.hoisted(() => ({ ready: true }));
 
 vi.mock("./use-agent-creation-destinations", () => ({
   useAgentCreationDestinations: () => new Map([["create", destination]]),
@@ -34,9 +35,10 @@ vi.mock("@/hooks/mutations/agent/use-review-agent-proposals", () => ({
 
 vi.mock("@/hooks/queries/agent/use-agent-code-repositories", () => ({
   default: (workspaceId: string) => ({
-    data: workspaceId
-      ? [{ integrationId: "integration", fullName: "usekaneo/kaneo" }]
-      : undefined,
+    data:
+      workspaceId && repositories.ready
+        ? [{ integrationId: "integration", fullName: "usekaneo/kaneo" }]
+        : undefined,
   }),
 }));
 vi.mock("@/components/public-project/markdown-renderer", () => ({
@@ -54,6 +56,7 @@ afterEach(cleanup);
 beforeEach(() => {
   destination.pending = false;
   destination.ready = true;
+  repositories.ready = true;
 });
 
 const before = {
@@ -202,6 +205,17 @@ describe("AgentProposalReview", () => {
     expect(screen.getByText("agent:proposal.action.code")).toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("blocks a coding proposal if the repository cannot be shown for approval", () => {
+    repositories.ready = false;
+    render(<AgentProposalReview workspaceId="ws" run={codeRun} />);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "agent:code.errors.repositoryUnavailable",
+    );
+    expect(
+      screen.getByRole("button", { name: "agent:review.apply" }),
+    ).toBeDisabled();
   });
 });
 

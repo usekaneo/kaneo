@@ -477,6 +477,32 @@ describe("automation execution, caps, and failure handling", () => {
     expect((await automation(ctx.id)).consecutiveFailures).toBe(0);
   });
 
+  it("ignores a terminal run whose automation has moved to a different scope", async () => {
+    const ctx = await automationFixture({ output: "digest" });
+    const run = await runAutomationNow(ctx.subject, ctx.id);
+    await db
+      .update(schema.agentRunTable)
+      .set({ status: "failed", finishedAt: new Date() })
+      .where(eq(schema.agentRunTable.id, run.id));
+    await saveAutomation(
+      ctx.subject,
+      { ...ctx.input, projectId: null },
+      ctx.id,
+    );
+
+    await completeAutomationRuns();
+
+    expect(await automation(ctx.id)).toMatchObject({
+      enabled: true,
+      projectId: null,
+      consecutiveFailures: 0,
+    });
+    expect(await getNotifications(ctx.user.id, ctx.workspace.id)).toEqual([]);
+    expect(await getRun(ctx.subject, run.id)).toMatchObject({
+      status: "failed",
+    });
+  });
+
   it("pauses when the owner leaves, and allows an admin to take over and re-enable", async () => {
     const ctx = await automationFixture();
     const { user: admin } = await automationMember(ctx.workspace.id, "admin");
@@ -790,5 +816,39 @@ it("isolates history when scope changes while preserving daily caps and costs", 
   expect((await getRun(ctx.subject, run.id)).id).toBe(run.id);
   await expect(runAutomationNow(ctx.subject, ctx.id)).rejects.toMatchObject({
     status: 429,
+  });
+});
+
+it("keeps a transferred project out of the original workspace's agent views", async () => {
+  const ctx = await automationFixture();
+  const run = await executeAutomationRun(ctx.subject, ctx.id);
+  const { workspace: destination } = await createWorkspaceMember();
+  await db
+    .update(schema.projectTable)
+    .set({ workspaceId: destination.id, name: "Destination workspace board" })
+    .where(eq(schema.projectTable.id, ctx.project.id));
+
+  mockAuthenticatedSession(ctx.user);
+  const { app } = createApp();
+  const base = `/api/agent/${ctx.workspace.id}`;
+  for (const path of ["/conversations", "/runs"]) {
+    const response = await app.request(base + path);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual([]);
+  }
+  expect((await app.request(`${base}/runs/${run.id}`)).status).toBe(404);
+  expect(await getAutomation(ctx.subject, ctx.id)).toMatchObject({
+    project: null,
+    prompt: null,
+    conversationId: null,
+  });
+  await expect(
+    listAutomationRuns(ctx.subject, ctx.id, paging),
+  ).rejects.toMatchObject({
+    status: 404,
+  });
+  const response = await app.request(`${base}/automations?kind=agent`);
+  expect(await response.json()).toMatchObject({
+    items: [{ id: ctx.id, project: null, lastRun: null }],
   });
 });

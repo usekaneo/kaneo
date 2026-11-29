@@ -345,7 +345,7 @@ describe("project WebSocket read authorization", () => {
         type: "TASK_UPDATED",
         projectId,
         taskId: "private-task",
-      };
+      } as const;
       broadcastToProject(projectId, update);
       expect((await closed)[0]).toBe(1008);
       expect(leaked).not.toHaveBeenCalled();

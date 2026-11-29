@@ -63,6 +63,7 @@ export async function completeAutomationRuns() {
       if (
         !conversation ||
         conversation.userId !== automation.ownerId ||
+        conversation.projectId !== automation.projectId ||
         run.status === "cancelled"
       )
         return null;

@@ -3,6 +3,7 @@ import { ArrowUpRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ExternalLinksAccordion } from "@/components/external-links/external-links-accordion";
+import { PluginTaskPanels } from "@/components/plugins/plugin-task-panels";
 import useExternalLinks from "@/hooks/queries/external-link/use-external-links";
 import useGetProject from "@/hooks/queries/project/use-get-project";
 import useGetTask from "@/hooks/queries/task/use-get-task";
@@ -14,6 +15,7 @@ import TaskDescription from "./task-description";
 import TaskRelations from "./task-relations";
 import TaskSubtasks from "./task-subtasks";
 import TaskTitle from "./task-title";
+import { TaskTimeTracking } from "./task-time-tracking";
 
 type TaskDetailsContentProps = {
   taskId: string | undefined;
@@ -35,7 +37,6 @@ export default function TaskDetailsContent({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { data: task } = useGetTask(taskId ?? "");
-  const { data: project } = useGetProject({ id: projectId, workspaceId });
   const { data: externalLinks = [], isLoading: isLoadingExternalLinks } =
     useExternalLinks(taskId ?? "");
   const { data: relations = [] } = useGetTaskRelations(taskId ?? "");
@@ -43,6 +44,10 @@ export default function TaskDetailsContent({
   const parentTask = relations.find(
     (rel) => rel.relationType === "subtask" && rel.targetTaskId === taskId,
   )?.sourceTask;
+  const { data: parentProject } = useGetProject({
+    id: parentTask?.projectId ?? "",
+    workspaceId,
+  });
 
   if (!taskId) return null;
 
@@ -56,15 +61,19 @@ export default function TaskDetailsContent({
             onClick={() =>
               navigate({
                 to: "/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId",
-                params: { workspaceId, projectId, taskId: parentTask.id },
+                params: {
+                  workspaceId,
+                  projectId: parentTask.projectId,
+                  taskId: parentTask.id,
+                },
               })
             }
           >
             <ArrowUpRight className="size-3 shrink-0" />
             <span className="shrink-0">{t("tasks:detail.subtaskOf")}</span>
-            {project?.slug && parentTask.number != null && (
+            {parentProject?.slug && parentTask.number != null && (
               <span className="shrink-0 font-mono">
-                {project.slug}-{parentTask.number}
+                {parentProject.slug}-{parentTask.number}
               </span>
             )}
             <span className="truncate font-medium text-foreground/80">
@@ -93,10 +102,17 @@ export default function TaskDetailsContent({
           projectId={projectId}
           workspaceId={workspaceId}
         />
+        <TaskTimeTracking key={taskId} taskId={taskId} />
         <ExternalLinksAccordion
           taskId={taskId}
           externalLinks={externalLinks as ExternalLink[]}
           isLoading={isLoadingExternalLinks}
+        />
+        <PluginTaskPanels
+          taskId={taskId}
+          projectId={projectId}
+          workspaceId={workspaceId}
+          taskWorkspaceId={task?.workspaceId}
         />
       </div>
 

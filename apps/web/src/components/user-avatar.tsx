@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { LogOut, Settings, LogOutIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -18,7 +17,6 @@ import useSignOut from "@/hooks/mutations/use-sign-out";
 import useGetConfig from "@/hooks/queries/config/use-get-config";
 import { getInitials } from "@/lib/get-initials";
 import { toast } from "@/lib/toast";
-import useProjectStore from "@/store/project";
 
 export function UserAvatar() {
   const { t } = useTranslation();
@@ -27,15 +25,11 @@ export function UserAvatar() {
   const { mutateAsync: signOut, isPending } = useSignOut(
     config?.customOAuthLogoutUrl,
   );
-  const queryClient = useQueryClient();
-  const { setProject } = useProjectStore();
   const navigate = useNavigate();
 
   const handleSignOut = async () => {
     try {
       await signOut();
-      queryClient.clear();
-      setProject(undefined);
       toast.success(t("navigation:userMenu.signedOutSuccess"), {
         icon: LogOutIcon,
       });

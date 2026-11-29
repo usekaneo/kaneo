@@ -97,13 +97,13 @@ export async function executeAgentRun(
       subject,
       parseMentionRefs(run.prompt),
     );
-    const triggeringTasks = run.trigger
+    const triggeringItems = run.trigger
       ? await resolveMentions(
           subject,
-          run.trigger.events.map((event) => ({
-            type: "task" as const,
-            id: event.taskId,
-          })),
+          run.trigger.events.flatMap((event) => [
+            { type: "task", id: event.taskId },
+            { type: "project", id: event.projectId },
+          ]),
         )
       : [];
     // Earlier answers, mentions, and triggering tasks reach the model too.
@@ -112,15 +112,11 @@ export async function executeAgentRun(
       subject.projectId,
       ...history.touchedProjectIds,
       ...projectsInMentions(mentioned),
-      ...projectsInMentions(triggeringTasks),
+      ...projectsInMentions(triggeringItems),
       ...(run.trigger?.events.map((event) => event.projectId) ?? []),
     ]);
     const prompt = run.trigger
-      ? withAutomationContext(
-          run.prompt,
-          run.trigger,
-          triggeringTasks.filter((item) => item.type === "task"),
-        )
+      ? withAutomationContext(run.prompt, run.trigger, triggeringItems)
       : run.prompt;
     messages.push({
       role: "user",

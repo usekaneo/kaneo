@@ -49,6 +49,7 @@ export function AutomationPromptField({
         <AgentPromptEditor
           editorRef={editorRef}
           labelledBy="automation-prompt-label"
+          errorId={error ? "automation-prompt-error" : undefined}
           value={value}
           onValueChange={onValueChange}
           onSubmit={() => {}}

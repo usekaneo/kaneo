@@ -31,8 +31,18 @@ export function AgentProposalReview({
   const [deselected, setDeselected] = useState<ReadonlySet<string>>(new Set());
   // Repository names come from GitHub, so only look them up for owners of
   // runs that propose coding jobs.
-  const { data: repositories = [] } = useAgentCodeRepositories(
+  const {
+    data: repositories = [],
+    isPending: loadingRepositories,
+    isError: repositoryError,
+  } = useAgentCodeRepositories(
     !readOnly && run.codeProposals.length > 0 ? workspaceId : "",
+  );
+  const repositoryNames = new Map(
+    repositories.map(({ integrationId, fullName }) => [
+      integrationId,
+      fullName,
+    ]),
   );
   const proposals = run.proposals.filter(
     (proposal) => proposal.status !== "discarded",
@@ -48,11 +58,15 @@ export function AgentProposalReview({
   );
   const selectedIds = pending
     .filter((proposal) => !deselected.has(proposal.id))
-    .filter(
-      (proposal) =>
-        proposal.action.type !== "task.create" ||
-        destinations.get(proposal.id)?.ready,
-    )
+    .filter((proposal) => {
+      if (proposal.action.type === "task.create")
+        return destinations.get(proposal.id)?.ready;
+      if (proposal.action.type === "code.run")
+        return (
+          !repositoryError && repositoryNames.has(proposal.action.integrationId)
+        );
+      return true;
+    })
     .map((proposal) => proposal.id);
   const canUndoSelection =
     selectedIds.length > 0 &&
@@ -128,6 +142,7 @@ export function AgentProposalReview({
   return (
     <section
       aria-label={t("agent:review.label")}
+      aria-busy={busy}
       className="overflow-hidden rounded-xl border border-border bg-card shadow-xs/5"
     >
       <header className="flex items-center justify-between gap-2 border-border/60 border-b bg-muted/30 px-3 py-2.5">
@@ -173,34 +188,47 @@ export function AgentProposalReview({
             onUndo={readOnly ? undefined : () => void handleUndo(proposal)}
           />
         ))}
-        {codeProposals.map((proposal) => (
-          <AgentCodeProposalRow
-            key={proposal.id}
-            proposal={proposal}
-            taskKey={getTaskKey?.(proposal.action.taskId)}
-            repositoryName={
-              repositories.find(
-                (repository) =>
-                  repository.integrationId === proposal.action.integrationId,
-              )?.fullName
-            }
-            selected={!deselected.has(proposal.id)}
-            disabled={busy || !canReview}
-            onSelectedChange={
-              readOnly ? undefined : (selected) => toggle(proposal.id, selected)
-            }
-          />
-        ))}
+        {codeProposals.map((proposal) => {
+          const repositoryName = repositoryNames.get(
+            proposal.action.integrationId,
+          );
+          const missingRepository =
+            canReview &&
+            proposal.status === "pending" &&
+            (repositoryError || !repositoryName);
+          return (
+            <AgentCodeProposalRow
+              key={proposal.id}
+              proposal={proposal}
+              taskKey={getTaskKey?.(proposal.action.taskId)}
+              repositoryName={repositoryName}
+              repositoryState={
+                missingRepository
+                  ? loadingRepositories
+                    ? "loading"
+                    : "unavailable"
+                  : undefined
+              }
+              selected={!deselected.has(proposal.id)}
+              disabled={busy || !canReview || missingRepository}
+              onSelectedChange={
+                readOnly
+                  ? undefined
+                  : (selected) => toggle(proposal.id, selected)
+              }
+            />
+          );
+        })}
       </ul>
       {canReview && (
-        <footer className="flex items-center justify-between gap-2 border-border/60 border-t px-3 py-2.5">
+        <footer className="flex flex-wrap items-center justify-between gap-2 border-border/60 border-t px-3 py-2.5">
           {canUndoSelection && (
             <span className="flex items-center gap-1.5 text-muted-foreground text-xs">
               <Undo2 aria-hidden="true" className="size-3" />
               {t("agent:review.undoHint")}
             </span>
           )}
-          <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5">
             <Button
               variant="outline"
               size="sm"

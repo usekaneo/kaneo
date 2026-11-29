@@ -1,5 +1,7 @@
 import * as creemClient from "../../apps/api/src/billing/creem-client";
+import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { promisify } from "node:util";
 import { eq } from "drizzle-orm";
 import {
   beforeEach,
@@ -149,6 +151,76 @@ describe("AI prepaid wallet", () => {
         .from(schema.aiLedgerTable)
         .where(eq(schema.aiLedgerTable.kind, "usage")),
     ).toHaveLength(1);
+  });
+  it("keeps the first trial grant when the model reservation is too large", async () => {
+    const owner = await createWorkspaceMember({ role: "owner" });
+    await expect(
+      reserveCredit({
+        workspaceId: owner.workspace.id,
+        runId: "first_run",
+        model: "model",
+        amount: USD + 1n,
+        multiplierBps: 15000,
+      }),
+    ).rejects.toMatchObject({ status: 402 });
+    const [entry] = await db.select().from(schema.aiLedgerTable);
+    expect(entry).toMatchObject({
+      workspaceId: owner.workspace.id,
+      kind: "trial",
+      amount: USD,
+    });
+    expect(await db.select().from(schema.aiReservationTable)).toHaveLength(0);
+  });
+  it("lists pages of aged, unmatched reservations for an operator's selected workspace", async () => {
+    const { workspace } = await createWorkspaceMember({ role: "owner" });
+    const outsider = await createWorkspaceMember({ role: "owner" });
+    const old = new Date(Date.now() - 1200000);
+    const ids: string[] = [];
+    for (const [reservationWorkspace, generationId] of [
+      [workspace.id, null],
+      [workspace.id, null],
+      [workspace.id, "gen-known"],
+      [outsider.workspace.id, null],
+    ] as const) {
+      const row = await reserveCredit({
+        workspaceId: reservationWorkspace,
+        runId: "audit",
+        model: "model",
+        amount: 1n,
+        multiplierBps: 15000,
+      });
+      await db
+        .update(schema.aiReservationTable)
+        .set({ createdAt: old, generationId })
+        .where(eq(schema.aiReservationTable.id, row.id));
+      if (reservationWorkspace === workspace.id && !generationId)
+        ids.push(row.id);
+    }
+
+    const list = async (...args: string[]) => {
+      const { stdout } = await promisify(execFile)(
+        process.execPath,
+        [
+          "--import",
+          "tsx",
+          "scripts/list-ai-credit-reservations.ts",
+          "--workspace",
+          workspace.id,
+          "--missing-generation-id",
+          "--limit",
+          "1",
+          ...args,
+        ],
+        { cwd: new URL("../../apps/api", import.meta.url), timeout: 5000 },
+      );
+      return JSON.parse(stdout);
+    };
+    const [first, second] = ids.sort();
+    expect(await list()).toMatchObject([{ id: first, generationId: null }]);
+    expect(await list("--after", first!)).toMatchObject([
+      { id: second, generationId: null },
+    ]);
+    expect(await list("--after", second!)).toEqual([]);
   });
   it("records upstream overruns as debt and blocks further calls", async () => {
     const owner = await createWorkspaceMember({ role: "owner" });
@@ -316,6 +388,30 @@ function routes(userId: string) {
   return app.route("/", aiBillingRoutes);
 }
 describe("AI credit authorization", () => {
+  it("reports the returned top-up status only in the workspace where it was created", async () => {
+    vi.stubEnv("KANEO_CLOUD", "true");
+    const { owner, purchase, data } = await seedPurchase();
+    const outsider = await createWorkspaceMember({ role: "owner" });
+    const ownStatus = () =>
+      routes(owner.user.id).request(
+        `/${owner.workspace.id}/ai?topupId=${purchase.id}`,
+      );
+    expect(await (await ownStatus()).json()).toMatchObject({
+      checkoutStatus: "pending",
+      balanceMicroUsd: "1000000",
+    });
+    await handleWebhook({ id: "evt_paid", type: "checkout.completed", data });
+    expect(await (await ownStatus()).json()).toMatchObject({
+      checkoutStatus: "paid",
+      balanceMicroUsd: "6000000",
+    });
+    const anotherWorkspace = await routes(outsider.user.id).request(
+      `/${outsider.workspace.id}/ai?topupId=${purchase.id}`,
+    );
+    expect(await anotherWorkspace.json()).toMatchObject({
+      checkoutStatus: null,
+    });
+  });
   it("hides other workspaces and rejects non-admin purchases", async () => {
     vi.stubEnv("KANEO_CLOUD", "true");
     const owner = await createWorkspaceMember({ role: "owner" });
@@ -374,6 +470,9 @@ describe("AI credit authorization", () => {
           requestId: purchase!.id,
           customPrice: cents,
           metadata: expect.objectContaining({ aiTopupId: purchase!.id }),
+          successUrl: expect.stringContaining(
+            `?checkout=ai-success&checkoutWorkspaceId=${owner.workspace.id}&aiTopupId=${purchase!.id}`,
+          ),
         }),
       );
     },

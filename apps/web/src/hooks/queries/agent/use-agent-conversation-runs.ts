@@ -22,6 +22,7 @@ function useAgentConversationRuns(
         ? lastOffset + 10
         : undefined,
     enabled: Boolean(conversationId),
+    refetchOnMount: ({ state }) => (watch ? "always" : state.isInvalidated),
     refetchInterval: watch ? 30_000 : false,
     // Newest first from the API; the thread reads top to bottom.
     // New runs can arrive between offset pages. Keep each run only once.

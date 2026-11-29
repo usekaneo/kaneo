@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { HTTPException } from "hono/http-exception";
 import { parseModelReference } from "../../agent/providers/model-reference";
+import { OPENROUTER_MANAGED_BASE_URL } from "./config";
 import { applyMargin, microUsd } from "./money";
 
 const catalogSchema = z.object({
@@ -34,7 +35,7 @@ export async function quoteModel(
       message: "Cloud AI requires a metered OpenRouter model",
     });
   if (!cached || cached.expires < Date.now()) {
-    const response = await fetch("https://openrouter.ai/api/v1/models", {
+    const response = await fetch(`${OPENROUTER_MANAGED_BASE_URL}/models`, {
       signal: AbortSignal.timeout(10000),
     });
     if (!response.ok) throw new Error("AI pricing unavailable");

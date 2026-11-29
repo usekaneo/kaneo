@@ -10,6 +10,7 @@ type AgentCodeProposalRowProps = {
   taskKey?: string;
   // Unknown to viewers who can't list coding repositories.
   repositoryName?: string;
+  repositoryState?: "loading" | "unavailable";
   selected: boolean;
   disabled: boolean;
   // Omitted for read-only viewers of a shared conversation.
@@ -20,6 +21,7 @@ export function AgentCodeProposalRow({
   proposal,
   taskKey,
   repositoryName,
+  repositoryState,
   selected,
   disabled,
   onSelectedChange,
@@ -76,6 +78,16 @@ export function AgentCodeProposalRow({
               </span>
             )}
           </div>
+        )}
+        {repositoryState === "loading" && (
+          <p role="status" className="text-muted-foreground text-xs">
+            {t("common:empty.loading")}
+          </p>
+        )}
+        {repositoryState === "unavailable" && (
+          <p role="alert" className="text-destructive-foreground text-xs">
+            {t("agent:code.errors.repositoryUnavailable")}
+          </p>
         )}
         <AgentProposalComment body={instructions} />
         <p className="text-muted-foreground text-xs">{proposal.reason}</p>

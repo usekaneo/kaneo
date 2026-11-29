@@ -88,16 +88,13 @@ vi.mock(
   }),
 );
 
-vi.mock("@/store/project", () => ({
-  default: (
-    selector?: (state: {
-      project: { id: string; slug: string; columns: never[] };
-    }) => unknown,
-  ) => {
-    const state = { project: { id: "project-1", slug: "kan", columns: [] } };
-    return selector ? selector(state) : state;
-  },
-}));
+vi.mock("@/hooks/queries/task/use-cached-project", () => {
+  const state = { project: { id: "project-1", slug: "kan", columns: [] } };
+  return {
+    useCachedProject: (select?: (project: typeof state.project) => unknown) =>
+      select ? select(state.project) : state.project,
+  };
+});
 
 vi.mock("@/store/user-preferences", () => ({
   useUserPreferencesStore: () => ({

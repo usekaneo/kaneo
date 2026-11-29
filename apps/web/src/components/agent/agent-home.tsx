@@ -29,17 +29,17 @@ export function AgentHome({
   const { inputRef, pick } = usePickPrompt(setDraft);
   const send = useSendAgentPrompt(workspaceId);
 
-  const handleSubmit = async (prompt: string) => {
-    try {
-      const { conversationId } = await send.mutateAsync({
+  const handleSubmit = (prompt: string) =>
+    send.mutate(
+      {
         prompt,
         attachments: attachments.toRunInput(),
-      });
-      onOpenConversation(conversationId);
-    } catch (error) {
-      toast.error(t(getAgentErrorKey(error)));
-    }
-  };
+      },
+      {
+        onSuccess: ({ conversationId }) => onOpenConversation(conversationId),
+        onError: (error) => toast.error(t(getAgentErrorKey(error))),
+      },
+    );
 
   return (
     <div className="flex justify-center px-6 py-10 sm:px-14">
@@ -54,7 +54,7 @@ export function AgentHome({
               value={draft}
               onValueChange={setDraft}
               attachments={attachments}
-              onSubmit={(prompt) => void handleSubmit(prompt)}
+              onSubmit={handleSubmit}
               placeholder={t("agent:home.placeholder")}
               sending={send.isPending}
               autoFocus
@@ -66,12 +66,9 @@ export function AgentHome({
             <AgentUnavailable />
           )}
         </section>
-        {enabled && <AgentExamples onPick={pick} />}
+        {enabled && <AgentExamples onPick={pick} disabled={send.isPending} />}
         <div className="grid gap-11 lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-10">
-          <AgentRecentRuns
-            workspaceId={workspaceId}
-            onOpen={onOpenConversation}
-          />
+          <AgentRecentRuns workspaceId={workspaceId} />
           <AutomationsHomeSection
             workspaceId={workspaceId}
             canCreate={enabled}

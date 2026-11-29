@@ -21,7 +21,7 @@ const apps = new Map<string, App>();
 //
 // Returns "" when nothing is set; the caller's existence check handles that.
 export function resolveGithubPrivateKey(name = "GITHUB_PRIVATE_KEY"): string {
-  const base64 = process.env[`${name}_BASE64`];
+  const base64 = resolveFileSecret(`${name}_BASE64`);
   if (base64 && base64.trim() !== "") {
     return Buffer.from(base64.trim(), "base64").toString("utf8");
   }

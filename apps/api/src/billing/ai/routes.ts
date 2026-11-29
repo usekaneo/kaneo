@@ -31,6 +31,7 @@ const walletSchema = z.object({
   reservedMicroUsd: z.string(),
   availableMicroUsd: z.string(),
   trialGranted: z.boolean(),
+  checkoutStatus: z.enum(["pending", "paid", "reversed"]).nullable(),
   topup: z
     .object({ minimumCents: z.number().int(), maximumCents: z.number().int() })
     .nullable(),
@@ -51,7 +52,10 @@ const readRoute = createRoute({
   operationId: "getAiWallet",
   tags: ["Billing"],
   summary: "Get workspace AI credit",
-  request: { params: workspaceIdParam },
+  request: {
+    params: workspaceIdParam,
+    query: z.object({ topupId: z.string().min(1).max(128).optional() }),
+  },
   responses: {
     200: jsonResponse(
       "AI credit and recent usage in integer microdollars (USD)",
@@ -119,6 +123,7 @@ export const aiBillingRoutes = apiRouter<BaseVariables>()
           reservedMicroUsd: "0",
           availableMicroUsd: "0",
           trialGranted: false,
+          checkoutStatus: null,
           topup: null,
           entries: [],
         },
@@ -128,7 +133,7 @@ export const aiBillingRoutes = apiRouter<BaseVariables>()
       {
         enabled: true,
         multiplierBps: marginBps(),
-        ...(await readWallet(workspaceId)),
+        ...(await readWallet(workspaceId, c.req.valid("query").topupId)),
         topup:
           isBillingEnabled() && topupProductId()
             ? { minimumCents: MIN_TOPUP_CENTS, maximumCents: MAX_TOPUP_CENTS }

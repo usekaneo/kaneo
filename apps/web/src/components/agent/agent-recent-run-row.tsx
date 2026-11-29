@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { Code } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { isAgentRunActive } from "@/lib/agent-run-status";
@@ -12,10 +13,13 @@ import { agentPromptToPlainText } from "./mention/agent-mention-token";
 
 type AgentRecentRunRowProps = {
   run: RecentAgentRun;
-  onOpen: () => void;
+  workspaceId: string;
 };
 
-export function AgentRecentRunRow({ run, onOpen }: AgentRecentRunRowProps) {
+export function AgentRecentRunRow({
+  run,
+  workspaceId,
+}: AgentRecentRunRowProps) {
   const { t } = useTranslation();
   const job = getLatestCodeJob(run.jobs);
   const toReview = run.status === "awaiting_review" && run.pendingProposals > 0;
@@ -34,10 +38,11 @@ export function AgentRecentRunRow({ run, onOpen }: AgentRecentRunRowProps) {
 
   return (
     <li>
-      <button
-        type="button"
+      <Link
+        to="/dashboard/workspace/$workspaceId/agent"
+        params={{ workspaceId }}
+        search={{ conversationId: run.conversationId, runId: run.id }}
         className="flex h-11 w-full items-center gap-3 rounded-lg px-2 text-left outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
-        onClick={onOpen}
       >
         <span className="flex size-4 shrink-0 items-center justify-center">
           {showJob ? (
@@ -69,7 +74,7 @@ export function AgentRecentRunRow({ run, onOpen }: AgentRecentRunRowProps) {
         >
           {formatRelativeTime(run.createdAt)}
         </time>
-      </button>
+      </Link>
     </li>
   );
 }

@@ -176,6 +176,18 @@ describe("AgentPromptEditor mentions", () => {
     expect(ui.lastValue()).toBe("@lau");
   });
 
+  it("allows Shift+Tab to move focus without accepting a mention", async () => {
+    const ui = setup();
+    ui.type("@lau");
+    await screen.findByRole("listbox");
+
+    expect(fireEvent.keyDown(ui.input, { key: "Tab", shiftKey: true })).toBe(
+      true,
+    );
+    expect(ui.lastValue()).toBe("@lau");
+    expect(ui.onSubmit).not.toHaveBeenCalled();
+  });
+
   it("removes a chip with one Backspace", async () => {
     const ui = setup();
     ui.type("Ship @lau");

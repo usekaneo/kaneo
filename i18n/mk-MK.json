@@ -156,6 +156,13 @@
 				"statusLoadError": "Project statuses couldn’t be loaded."
 			}
 		},
+		"plugins": {
+			"commandFailed": "Командата на приклучокот не успеа",
+			"failedToLoad": "Овој приклучок не можеше да се вчита",
+			"openTaskFailed": "Задачата не можеше да се отвори",
+			"unavailable": "Овој приказ на приклучокот не е достапен",
+			"layoutPageTitle": "{{name}} / {{view}}"
+		},
 		"editor": {
 			"link": {
 				"label": "URL на врската",
@@ -232,7 +239,10 @@
 			"passwordRequired": "Внеси ја твојата лозинка.",
 			"passwordTooShort": "Користи најмалку 8 знаци.",
 			"disposableEmail": "Користи трајна адреса за е-пошта. Со привремени адреси не може да се креираат сметки.",
-			"continueWithEmail": "Продолжи со е-пошта"
+			"continueWithEmail": "Продолжи со е-пошта",
+			"captchaChecking": "Се извршува кратка безбедносна проверка пред да продолжите.",
+			"captchaFailed": "Безбедносната проверка не се вчита, па најавувањето е паузирано. Проверете ја врската или блокаторот на содржина.",
+			"captchaRetry": "Обиди се повторно"
 		},
 		"checkEmail": {
 			"pageTitle": "Провери ја е-поштата",
@@ -389,8 +399,6 @@
 				}
 			},
 			"progress": "Чекор {{current}} од {{total}}",
-			"welcome": "Добредојде, {{name}}",
-			"settingUp": "Го поставуваме {{name}}",
 			"continue": "Продолжи",
 			"signedInAs": "Најавена сметка: {{email}}",
 			"signOut": "Одјави се",
@@ -406,7 +414,7 @@
 				"title": "Започни го првиот проект",
 				"description": "Ќе додадеме неколку почетни задачи за да се снајдеш. Преименувај ги или избриши ги кога сакаш.",
 				"label": "Име на проектот",
-				"numbered": "Задачите ќе бидат нумерирани"
+				"ticketStart": "ID-ата на задачите ќе почнуваат од {{ticket}}."
 			},
 			"invite": {
 				"title": "Доведи го твојот тим",
@@ -433,7 +441,6 @@
 				"paymentNote": "Плаќањата ги обработува Creem."
 			},
 			"ready": {
-				"eyebrow": "Сè е подготвено",
 				"title": "{{name}} е подготвен",
 				"description": "Ова е она што го поставивме. Сè можеш да смениш подоцна.",
 				"workspace": "Работен простор",
@@ -446,9 +453,6 @@
 				"open": "Отвори го {{name}}"
 			},
 			"preview": {
-				"live": "Преглед во живо на {{name}}",
-				"liveNoName": "Преглед во живо",
-				"ready": "{{name}} е подготвен",
 				"untitled": "Твојот работен простор"
 			}
 		},
@@ -754,7 +758,6 @@
 			"selectViewMode": "Избери режим на приказ",
 			"board": "Табла",
 			"list": "Листа",
-			"gantt": "Gantt",
 			"priorityIcons": "Икони за приоритет",
 			"priorityIconsDescription": "Како изгледа приоритетот на задачите на картички, редови и во менија.",
 			"priorityIconsMarks": "Ознаки",
@@ -956,7 +959,8 @@
 			"connect": "Поврзи",
 			"configure": "Конфигурирај",
 			"done": "Готово",
-			"turnedOffByAdmin": "Turned off by an administrator"
+			"turnedOffByAdmin": "Turned off by an administrator",
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status."
 		},
 		"projectVisibility": {
 			"pageTitle": "Видливост на проект",
@@ -1167,7 +1171,9 @@
 			"validation": {
 				"botTokenInvalid": "Внеси валиден Telegram bot token",
 				"chatIdRequired": "Chat ID е задолжително",
-				"threadIdInvalid": "Внеси валиден ID на тема"
+				"threadIdInvalid": "Внеси валиден ID на тема",
+				"botTokenRequiredForServer": "Enter the bot token again to use a different server",
+				"serverUrlInvalid": "Enter a valid server URL, for example https://tg.example.com"
 			},
 			"toast": {
 				"saved": "Telegram интеграцијата е успешно зачувана",
@@ -1182,6 +1188,9 @@
 			"botTokenPlaceholder": "123456789:AAExampleBotToken",
 			"botTokenHint": "Креирај бот со BotFather и залепи го неговиот token тука.",
 			"botTokenHintConfigured": "Тековен токен: {{token}}",
+			"serverUrlHint": "Optional. Set this if you run your own Bot API server. Leave empty to use api.telegram.org.",
+			"serverUrlLabel": "Bot API server URL",
+			"serverUrlPlaceholder": "https://api.telegram.org",
 			"chatIdLabel": "Chat ID",
 			"chatIdPlaceholder": "-1001234567890 или @team_updates",
 			"threadIdLabel": "ID на тема",
@@ -1241,7 +1250,8 @@
 				"pr_opened": "Отворен pull request",
 				"pr_merged": "Споен pull request",
 				"issue_opened": "Отворен issue",
-				"issue_closed": "Затворен issue"
+				"issue_closed": "Затворен issue",
+				"issue_reopened": "Повторно отворен issue"
 			},
 			"connectMore": "Поврзи {{providers}} во <link>Интеграции</link> за да ги автоматизираш и нив.",
 			"dontMove": "Не преместувај",
@@ -2009,8 +2019,51 @@
 				"amountInvalid": "Enter an amount in dollars and cents, like 12.50.",
 				"amountMinimum": "The minimum is {{amount}}.",
 				"amountMaximum": "The maximum is {{amount}}.",
-				"checkout": "Continue to checkout"
+				"checkout": "Continue to checkout",
+				"paymentConfirmed": "Your AI credit was added.",
+				"paymentOtherWorkspace": "This checkout belongs to another workspace.",
+				"paymentReversed": "This AI credit payment was reversed.",
+				"paymentUnknown": "This AI credit payment could not be found.",
+				"switchCheckoutWorkspace": "Switch workspace",
+				"switchCheckoutWorkspaceError": "Couldn't switch to the workspace for this checkout."
 			}
+		},
+		"workspacePlugins": {
+			"empty": {
+				"description": "Приклучоците ги додава администраторот на инстанцата во kaneo.config.ts. Откако ќе се инсталира, приклучокот се појавува тука и администраторите на работниот простор можат да го вклучат.",
+				"link": "Дознај повеќе за приклучоците",
+				"title": "Нема инсталирани приклучоци"
+			},
+			"enable": "Вклучи {{name}}",
+			"form": {
+				"none": "Ниедно",
+				"save": "Зачувај поставки",
+				"secretCancel": "Откажи",
+				"secretClear": "Исчисти",
+				"secretConfigured": "Конфигурирано",
+				"secretPlaceholder": "Внеси нова вредност",
+				"secretReplace": "Замени",
+				"secretUndo": "Врати",
+				"secretWillClear": "Ќе се исчисти кога ќе зачуваш",
+				"selectPlaceholder": "Избери опција"
+			},
+			"loadError": "Приклучоците не можеа да се вчитаат. Освежи ја страницата за да пробаш повторно.",
+			"pageTitle": "Поставки за приклучоци",
+			"status": {
+				"failed": "Неуспешно вчитување",
+				"loaded": "Активен",
+				"loading": "Се вчитува"
+			},
+			"subtitle": "Избери кои инсталирани приклучоци ги користи овој работен простор и конфигурирај ги.",
+			"title": "Приклучоци",
+			"toast": {
+				"disabled": "{{name}} е исклучен",
+				"enabled": "{{name}} е вклучен",
+				"invalid": "Некои поставки бараат внимание",
+				"saved": "Поставките за приклучокот се зачувани",
+				"updateError": "Приклучокот не можеше да се ажурира"
+			},
+			"builtIn": "Вграден"
 		},
 		"syncRules": {
 			"addLabel": "Add label",
@@ -2557,6 +2610,7 @@
 				"roleDeleted": "Role deleted",
 				"roleUpdated": "Role updated",
 				"instanceSettingsUpdated": "Updated instance settings",
+				"pluginDataPurged": "Избришани податоци од приклучок",
 				"webhookCreated": "Created webhook",
 				"webhookDeleted": "Deleted webhook",
 				"webhookSecretRotated": "Rotated webhook secret",
@@ -2874,6 +2928,43 @@
 			"url": "URL",
 			"save": "Save"
 		},
+		"tangledIntegration": {
+			"active": "Enable this connection",
+			"baseUrl": "Tangled read API origin",
+			"branchPattern": "Branch naming pattern",
+			"connect": "Connect Tangled",
+			"disconnectDescription": "This removes the connection and its managed links. Manual links and tasks remain.",
+			"disconnectTitle": "Disconnect Tangled?",
+			"instructions": "Choose a spindle in Tangled, then create a signed webhook using the URL below. The Kaneo API must be publicly reachable without redirects. Pull request events are not linked automatically.",
+			"loadError": "Could not load the Tangled connection.",
+			"outcomeEmpty": "No Tangled deliveries have been processed yet.",
+			"outcomeError": "Could not load the latest delivery result.",
+			"outcomeLoading": "Loading the latest delivery result…",
+			"outcomes": {
+				"branchConflict": "The branch is linked to a different task. Review the existing link.",
+				"branchLinked": "A branch was linked to a task.",
+				"branchUnchanged": "The branch link is up to date.",
+				"branchUnmatched": "The branch name does not match this project's pattern.",
+				"prUnsupported": "Pull request events cannot be linked automatically yet.",
+				"repositoryChanged": "The repository identity changed. Verify and update the connection.",
+				"tagIgnored": "Tag updates are not linked to tasks.",
+				"taskNotFound": "No task matches the branch name.",
+				"upstreamFailed": "Could not read the current branch from Tangled. Check the read API and retry.",
+				"branchMissing": "The branch no longer exists. Scheduled reconciliation removes its link."
+			},
+			"removed": "Tangled connection removed",
+			"removeError": "Could not disconnect Tangled. Try again.",
+			"repositoryDid": "Repository DID",
+			"repositoryId": "Webhook repository identity (owner DID/name)",
+			"repositoryUrl": "Repository URL",
+			"retry": "Retry",
+			"saved": "Tangled connection saved",
+			"saveError": "Could not save the Tangled connection. Check the repository identity and read API, then retry.",
+			"secret": "Webhook secret",
+			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
+			"webhookUrl": "Webhook URL",
+			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
+		},
 		"adminAgent": {
 			"title": "Agent models",
 			"description": "Choose the models everyone can use and the default for new runs. Provider credentials stay on the server.",
@@ -2927,7 +3018,8 @@
 				"navigate": "Навигирај",
 				"open": "Отвори",
 				"close": "Затвори"
-			}
+			},
+			"plugins": "Приклучоци"
 		},
 		"sidebar": {
 			"projects": "Проекти",
@@ -3303,6 +3395,20 @@
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},
 	"tasks": {
+		"dateFilter": {
+			"startDate": "Почетен датум",
+			"noDate": "Без датум",
+			"condition": "Услов за датум",
+			"exact": "Точен датум",
+			"range": "Опсег на датуми",
+			"before": "Пред",
+			"after": "По",
+			"apply": "Примени филтер за датум",
+			"exactValue": "На {{date}}",
+			"beforeValue": "Пред {{date}}",
+			"afterValue": "По {{date}}",
+			"rangeValue": "{{date}} – {{end}}"
+		},
 		"title": "Задачи",
 		"status": {
 			"label": "Статус",
@@ -3783,6 +3889,8 @@
 			}
 		},
 		"calendar": {
+			"wrapTaskTitles": "Wrap task titles",
+			"showAllTasks": "Show all tasks per day",
 			"dayTasksAriaLabel": "Прикажи ги сите задачи за {{date}}",
 			"moreTasks": "+{{count}} повеќе",
 			"nextMonth": "Следен месец",
@@ -3820,7 +3928,11 @@
 		},
 		"board": {
 			"reorderFailed": "Could not move task. Please try again.",
-			"keyboardInstructions": "Притиснете Space за преглед и Enter за да ја отворите оваа задача. Користете Alt или Option со стрелките за да ја преместите."
+			"keyboardInstructions": "Притиснете Space за преглед и Enter за да ја отворите оваа задача. Користете Alt или Option со стрелките за да ја преместите.",
+			"loadErrorTitle": "Оваа табла не се вчита",
+			"loadErrorDescription": "Нешто тргна наопаку при преземањето на задачите. Проверете ја врската и обидете се повторно.",
+			"refreshError": "Таблата не може да се освежи, па можеби не е ажурна.",
+			"tryAgain": "Обиди се повторно"
 		},
 		"recurrence": {
 			"daily_one": "На секој {{count}} ден",
@@ -3848,7 +3960,9 @@
 			"showOnRows": "Прикажи во редовите",
 			"checklistProgress": "Напредок на списокот",
 			"projectBackground": "Позадина на проектот",
-			"layout": "Распоред"
+			"layout": "Распоред",
+			"includeSubtasks": "Вклучи подзадачи",
+			"useProjectDefault": "Користи ја стандардната поставка на проектот"
 		},
 		"filterBar": {
 			"label": "Активни филтри",
@@ -3892,6 +4006,21 @@
 			"startsOn": "Почнува: {{date}}",
 			"beforeStart": "{{date}} е пред датумот на почеток",
 			"afterDue": "{{date}} е по рокот"
+		},
+		"timeTracking": {
+			"empty": "Сè уште нема забележано време.",
+			"loadError": "Неуспешно вчитување на временските записи.",
+			"retry": "Обиди се повторно",
+			"running": "Во тек",
+			"start": "Вклучи тајмер",
+			"startError": "Неуспешно стартување на тајмерот.",
+			"stop": "Запри го тајмерот",
+			"stopError": "Неуспешно запирање на тајмерот.",
+			"title": "Следење на време",
+			"unknownUser": "Непознат",
+			"durationSeconds": "{{seconds, number}} с",
+			"durationMinutes": "{{minutes, number}} мин",
+			"durationHoursMinutes": "{{hours, number}} ч {{minutes, number}} мин"
 		}
 	},
 	"invitations": {
@@ -4232,7 +4361,8 @@
 			"title": "Project management",
 			"titleAccent": "that doesn't become the project.",
 			"description": "Open-source project management with boards, Gantt charts, and GitHub integration. Self-host for free with SSO included, or let Kaneo Cloud handle the hosting.",
-			"pricingCta": "See pricing"
+			"pricingCta": "See pricing",
+			"appStore": "App Store"
 		},
 		"navigation": {
 			"product": "Product",
@@ -4362,6 +4492,11 @@
 				"question": "Can AI clients work with Kaneo?",
 				"answer": "Yes. Kaneo provides an MCP server through the @kaneo/mcp package and an HTTP endpoint. Compatible AI clients can read and update tasks using an API key tied to a user, subject to workspace permissions.",
 				"link": "Read the MCP guide"
+			},
+			"mobile": {
+				"answer": "Yes. Kaneo is on the App Store for iPhone and iPad, and Android is coming soon. The app is free for Kaneo Cloud accounts. Connecting it to a self-hosted server is a one-time $9.99 unlock per person, and like the rest of Kaneo, the app is open source.",
+				"link": "Download on the App Store",
+				"question": "Is there a mobile app?"
 			}
 		},
 		"comparison": {
@@ -4532,7 +4667,8 @@
 				"empty": "Нема врски",
 				"url": "URL",
 				"titleLabel": "Наслов",
-				"optional": "Опционално"
+				"optional": "Опционално",
+				"openFailed": "Couldn’t open this link."
 			},
 			"time": {
 				"title": "Време",
@@ -5256,7 +5392,9 @@
 			},
 			"removeAttachment": "Remove {{name}}",
 			"previewAttachment": "Preview {{name}}",
-			"uploading": "Uploading {{name}}"
+			"uploading": "Uploading {{name}}",
+			"promptTooLong": "Prompts can be up to 16,000 characters.",
+			"tooManyMentions": "Mention at most 10 tasks or projects."
 		},
 		"errors": {
 			"conflict": "This conversation already has a run in progress.",
@@ -5594,7 +5732,9 @@
 			},
 			"viewAll": "View all",
 			"you": "You",
-			"openRun": "Open run"
+			"openRun": "Open run",
+			"conversationLabel": "This conversation contains automation runs.",
+			"openAutomation": "Open automation"
 		},
 		"code": {
 			"actionsRun": "Actions run",

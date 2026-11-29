@@ -745,7 +745,10 @@ describe("repo-ci coding jobs", () => {
     ];
     await db
       .update(schema.agentJobTable)
-      .set({ deadline: new Date(0), leaseExpiresAt: new Date(0) })
+      .set({
+        deadline: new Date(Date.now() - 1000),
+        leaseExpiresAt: new Date(0),
+      })
       .where(eq(schema.agentJobTable.id, job.id));
     github.rejectCancelOnce = true;
     await processCodeJobs();
@@ -773,6 +776,39 @@ describe("repo-ci coding jobs", () => {
         call.path.endsWith("/actions/runs/123/cancel"),
       ),
     ).toBe(true);
+    expect(github.dispatches).toBe(1);
+  });
+  it("finishes a long-expired dispatch if GitHub cancellation is unavailable", async () => {
+    const ctx = await createCodingFixture(github);
+    const job = await (await ctx.start()).json();
+    github.loseDispatchReply = true;
+    await processCodeJobs();
+    github.visibleRuns = [
+      {
+        id: 123,
+        display_title: `Kaneo job ${job.id}`,
+        head_sha: github.baseSha,
+      },
+    ];
+    await db
+      .update(schema.agentJobTable)
+      .set({
+        deadline: new Date(Date.now() - 10 * 60 * 1000),
+        leaseExpiresAt: new Date(0),
+      })
+      .where(eq(schema.agentJobTable.id, job.id));
+    github.rejectCancelOnce = true;
+    await processCodeJobs();
+    expect(
+      await db.query.agentJobTable.findFirst({
+        where: eq(schema.agentJobTable.id, job.id),
+      }),
+    ).toMatchObject({
+      status: "failed",
+      error: "timed_out",
+      externalRef: "123",
+      credentialHash: null,
+    });
     expect(github.dispatches).toBe(1);
   });
   it("expires stale jobs and keeps private jobs hidden from other workspace admins", async () => {

@@ -11,6 +11,7 @@ import { INSTANCE_SETTINGS_ID } from "../../instance-settings/read-stored-settin
 import type { AdminAuditRequest } from "../audit/admin-audit-request";
 import { recordAdminAction } from "../audit/record-admin-action";
 import { readAgentSettings } from "./read-settings";
+import { isCloud } from "../../utils/is-cloud";
 
 export async function updateAgentSettings(
   policy: AgentModelPolicy | null,
@@ -37,8 +38,9 @@ export async function updateAgentSettings(
       if (!configured)
         throw new ApiError(400, {
           code: "AGENT_PROVIDER_UNAVAILABLE",
-          message:
-            "Configure the model provider on the server before allowing this model.",
+          message: isCloud()
+            ? "Cloud AI requires a configured OpenRouter key and the managed endpoint."
+            : "Configure the model provider on the server before allowing this model.",
         });
     }
   await db.transaction(async (tx) => {

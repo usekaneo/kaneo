@@ -1,6 +1,8 @@
 import { statSync } from "node:fs";
 import { isAbsolute } from "node:path";
+import { isManagedOpenRouterEndpoint } from "../../billing/ai/config";
 import { resolveFileSecret } from "../../utils/file-secret";
+import { isCloud } from "../../utils/is-cloud";
 import { builtinProviders } from "./builtins";
 import type { ProviderSettings } from "./types";
 
@@ -11,6 +13,7 @@ export function getProviderModule() {
 }
 
 export function getProviderSettings(provider: string): ProviderSettings | null {
+  if (isCloud() && provider !== "openrouter") return null;
   const definition = Object.hasOwn(builtinProviders, provider)
     ? builtinProviders[provider]
     : undefined;
@@ -20,6 +23,7 @@ export function getProviderSettings(provider: string): ProviderSettings | null {
     : undefined;
   const baseURL =
     process.env[`${provider.replaceAll("-", "_").toUpperCase()}_BASE_URL`];
+  if (isCloud() && !isManagedOpenRouterEndpoint(baseURL)) return null;
   if (baseURL) {
     const url = new URL(baseURL);
     if (

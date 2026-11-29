@@ -39,6 +39,10 @@ const ownerResponse = z
   .describe("Who started the conversation");
 export const conversationDetailResponse = conversationResponse.extend({
   owner: ownerResponse,
+  automationId: z
+    .string()
+    .nullable()
+    .describe("Automation linked to the conversation, if any"),
 });
 export const attachmentResponse = z.object({
   id: z.string(),

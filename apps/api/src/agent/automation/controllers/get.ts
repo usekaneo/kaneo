@@ -25,7 +25,12 @@ export async function getAutomation(subject: AgentSubject, id: string) {
     ? await db
         .select({ id: schema.projectTable.id, name: schema.projectTable.name })
         .from(schema.projectTable)
-        .where(eq(schema.projectTable.id, row.projectId))
+        .where(
+          and(
+            eq(schema.projectTable.id, row.projectId),
+            eq(schema.projectTable.workspaceId, subject.workspaceId),
+          ),
+        )
     : [];
   const [cost] =
     canRead && conversation

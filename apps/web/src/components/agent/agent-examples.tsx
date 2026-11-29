@@ -13,9 +13,10 @@ const exampleKeys = ["first", "second"] as const;
 
 type AgentExamplesProps = {
   onPick: (prompt: string) => void;
+  disabled?: boolean;
 };
 
-export function AgentExamples({ onPick }: AgentExamplesProps) {
+export function AgentExamples({ onPick, disabled }: AgentExamplesProps) {
   const { t } = useTranslation();
 
   return (
@@ -45,7 +46,8 @@ export function AgentExamples({ onPick }: AgentExamplesProps) {
                 <button
                   key={example}
                   type="button"
-                  className="rounded-[10px] bg-muted/70 px-3 py-2.5 text-left text-[13px] text-foreground leading-snug transition-colors hover:bg-muted"
+                  className="rounded-[10px] bg-muted/70 px-3 py-2.5 text-left text-[13px] text-foreground leading-snug transition-colors hover:bg-muted disabled:opacity-64"
+                  disabled={disabled}
                   onClick={() =>
                     onPick(t(`agent:home.examples.${key}.${example}`))
                   }

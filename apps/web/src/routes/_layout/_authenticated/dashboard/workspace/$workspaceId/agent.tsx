@@ -11,6 +11,7 @@ import useAgentConfig from "@/hooks/queries/agent/use-agent-config";
 
 type AgentSearchParams = {
   conversationId?: string;
+  runId?: string;
 };
 
 export const Route = createFileRoute(
@@ -22,13 +23,14 @@ export const Route = createFileRoute(
       typeof search.conversationId === "string"
         ? search.conversationId
         : undefined,
+    runId: typeof search.runId === "string" ? search.runId : undefined,
   }),
 });
 
 function RouteComponent() {
   const { t } = useTranslation();
   const { workspaceId } = Route.useParams();
-  const { conversationId } = Route.useSearch();
+  const { conversationId, runId } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const { data: config } = useAgentConfig(workspaceId);
   const enabled = config?.enabled === true;
@@ -60,14 +62,16 @@ function RouteComponent() {
       >
         {conversationId ? (
           <AgentConversationView
-            key={conversationId}
+            key={`${workspaceId}:${conversationId}`}
             workspaceId={workspaceId}
             conversationId={conversationId}
+            runId={runId}
             enabled={enabled}
           />
         ) : (
           <div className="h-full overflow-y-auto">
             <AgentHome
+              key={workspaceId}
               workspaceId={workspaceId}
               enabled={enabled}
               onOpenConversation={(id) =>

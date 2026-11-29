@@ -1,5 +1,6 @@
 import { Navigate } from "@tanstack/react-router";
 import useAutomation from "@/hooks/queries/agent-automation/use-automation";
+import { isAgentAccessDenied } from "../is-agent-access-denied";
 import { AutomationEditForm } from "./automation-edit-form";
 import { AutomationPageState } from "./automation-page-state";
 
@@ -14,12 +15,13 @@ export function AutomationEditPage({
 }: AutomationEditPageProps) {
   const {
     data: automation,
+    error,
     isPending,
     isError,
     refetch,
   } = useAutomation(workspaceId, automationId);
 
-  if (!automation)
+  if (!automation || isAgentAccessDenied(error))
     return (
       <AutomationPageState
         workspaceId={workspaceId}
@@ -38,6 +40,10 @@ export function AutomationEditPage({
       />
     );
   return (
-    <AutomationEditForm workspaceId={workspaceId} automation={automation} />
+    <AutomationEditForm
+      key={`${workspaceId}:${automation.id}`}
+      workspaceId={workspaceId}
+      automation={automation}
+    />
   );
 }

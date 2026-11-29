@@ -24,6 +24,36 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("current project access on shared runs", () => {
+  it("hides owned project histories after the project grant is revoked", async () => {
+    const ctx = await createSharedAgentWorkspace();
+    const [thread] = await db
+      .insert(schema.agentConversationTable)
+      .values({
+        userId: ctx.viewer.id,
+        workspaceId: ctx.workspace.id,
+        projectId: ctx.beta.id,
+        title: "Beta conversation",
+      })
+      .returning();
+    const run = await ctx.insertRun(thread!.id, {
+      touchedProjectIds: [ctx.beta.id],
+    });
+
+    expect(await ctx.json(ctx.viewer, "/conversations")).toMatchObject([
+      { id: thread!.id },
+    ]);
+    expect(await ctx.json(ctx.viewer, "/runs")).toMatchObject([{ id: run.id }]);
+
+    await restrictToProjects(ctx.workspace.id, ctx.viewer.id, [ctx.alpha.id]);
+
+    expect(await ctx.status(ctx.viewer, `/conversations/${thread!.id}`)).toBe(
+      404,
+    );
+    expect(await ctx.status(ctx.viewer, `/runs/${run.id}`)).toBe(404);
+    expect(await ctx.json(ctx.viewer, "/conversations")).toEqual([]);
+    expect(await ctx.json(ctx.viewer, "/runs")).toEqual([]);
+  });
+
   it("checks all projects and reflects revoked and restored access", async () => {
     const ctx = await createSharedAgentWorkspace();
     const run = await ctx.execute(await ctx.conversation(), [

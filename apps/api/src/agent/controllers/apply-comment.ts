@@ -33,6 +33,7 @@ export async function applyComment(
     task.id,
     subject.userId,
     action.body,
+    { workspaceId: subject.workspaceId },
   );
   const before = taskSnapshot(task);
   await tx

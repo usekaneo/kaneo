@@ -42,7 +42,6 @@ function createWrapper() {
 const useLocation = vi.fn();
 const deleteTask = vi.fn(async () => {});
 const updateTask = vi.fn(async (input: Record<string, unknown>) => input);
-const setProject = vi.fn();
 let workspaceId = "workspace-1";
 let projects: { id: string; name: string; slug: string }[] | undefined;
 let columnsError = false;
@@ -51,10 +50,12 @@ const refetchColumns = vi.fn();
 let projectColumns:
   | { id: string; slug: string; name: string; isFinal: boolean }[]
   | undefined;
-let storedProject: { id: string; columns: unknown[] } | null = null;
 let uploadAsset: ((file: File) => Promise<unknown>) | undefined;
 const stageUpload = vi.fn();
 let customFieldDefs: unknown[] | undefined;
+let projectMembers:
+  | { id: string; name: string; image: string | null }[]
+  | undefined;
 vi.mock("@/lib/upload-draft-asset", () => ({
   uploadDraftAsset: (...args: unknown[]) => stageUpload(...args),
 }));
@@ -65,8 +66,8 @@ beforeEach(() => {
     { id: "project-1", name: "Alpha", slug: "alp" },
     { id: "project-2", name: "Beta", slug: "bet" },
   ];
-  storedProject = null;
   customFieldDefs = undefined;
+  projectMembers = undefined;
   columnsError = false;
   columnsFetching = false;
   refetchColumns.mockImplementation(async () => ({
@@ -153,7 +154,7 @@ vi.mock(
 );
 
 vi.mock("@/hooks/queries/workspace-users/use-get-project-members", () => ({
-  default: () => ({ data: undefined }),
+  default: () => ({ data: projectMembers }),
 }));
 
 vi.mock("@/hooks/use-workspace-permission", () => ({
@@ -181,10 +182,6 @@ vi.mock(
 
 vi.mock("@/hooks/queries/project/use-get-projects", () => ({
   default: () => ({ data: projects }),
-}));
-
-vi.mock("@/store/project", () => ({
-  default: () => ({ project: storedProject, setProject }),
 }));
 
 vi.mock("@/lib/toast", () => ({
@@ -340,6 +337,46 @@ describe("CreateTaskModal", () => {
     expect(
       await screen.findByText("common:modals.createTask.discardTitle"),
     ).toBeTruthy();
+  });
+
+  it("closes single-choice pickers after a selection", async () => {
+    projectMembers = [{ id: "user-1", name: "Ada", image: null }];
+
+    render(<CreateTaskModal open onClose={vi.fn()} />, {
+      wrapper: createWrapper(),
+    });
+
+    fireEvent.click(screen.getByText("common:modals.createTask.selectProject"));
+    fireEvent.click(await screen.findByText("Beta"));
+    await vi.waitFor(() => {
+      expect(screen.getAllByText("Beta")).toHaveLength(1);
+    });
+
+    fireEvent.click(screen.getByText("tasks:priority.no-priority"));
+    fireEvent.click(await screen.findByText("tasks:priority.high"));
+    await vi.waitFor(() => {
+      expect(screen.getAllByText("tasks:priority.high")).toHaveLength(1);
+    });
+
+    fireEvent.click(screen.getByText("common:modals.createTask.assign"));
+    fireEvent.click(await screen.findByText("Ada"));
+    await vi.waitFor(() => {
+      expect(screen.getAllByText("Ada")).toHaveLength(1);
+    });
+
+    fireEvent.click(screen.getByText("Ada"));
+    fireEvent.click(
+      await screen.findByText("common:modals.createTask.assignUnassigned"),
+    );
+    await vi.waitFor(() => {
+      expect(
+        screen.queryByText("common:modals.createTask.assignUnassigned"),
+      ).toBeNull();
+    });
+    expect(screen.queryByText("Ada")).toBeNull();
+    expect(
+      screen.getByText("common:modals.createTask.assign"),
+    ).toBeInTheDocument();
   });
 
   it("shows a project picker and creates the task in the chosen project", async () => {
@@ -613,7 +650,6 @@ function submit() {
 
 describe("CreateTaskModal context isolation", () => {
   it("never falls back to the last globally visited project", () => {
-    storedProject = { id: "foreign-project", columns: [] };
     render(<CreateTaskModal open onClose={vi.fn()} />, {
       wrapper: createWrapper(),
     });
@@ -763,7 +799,6 @@ describe("CreateTaskModal context isolation", () => {
     view.rerender(<CreateTaskModal open={false} onClose={vi.fn()} />);
     expect(createTask).not.toHaveBeenCalled();
     expect(deleteTask).not.toHaveBeenCalled();
-    expect(setProject).not.toHaveBeenCalled();
   });
 });
 

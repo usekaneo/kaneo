@@ -58,7 +58,9 @@ The Docker Compose quick-start pins image `2.28.3`, which predates `_FILE`
 support. Raise `KANEO_IMAGE_TAG` to a release containing this feature before
 following [Keep secrets in files](/core/installation/docker-compose#keep-secrets-in-files).
 
-For the supported `_FILE` variables, a non-empty direct value takes precedence. Kaneo removes trailing line endings from secret files but keeps other whitespace. Missing, unreadable, or empty files fail startup instead of silently using a fallback. Secrets are read at startup; restart Kaneo after rotating a file. `DATABASE_URL` takes precedence over both PostgreSQL password variables.
+For the supported `_FILE` variables, a non-empty direct value takes precedence. Kaneo removes trailing line endings from secret files but keeps other whitespace. Missing, unreadable, or empty files are an error instead of silently using a fallback. The database and authentication secrets are read at startup. Restart Kaneo after rotating any secret file; API secrets are cached after the first successful read. `DATABASE_URL` takes precedence over both PostgreSQL password variables.
+
+The same `_FILE` form works for these secrets: `SMTP_PASSWORD`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `GITHUB_PRIVATE_KEY`, `GITHUB_PRIVATE_KEY_BASE64`, `GITHUB_WEBHOOK_SECRET`, `GITHUB_OAUTH_CLIENT_SECRET`, `GITHUB_CLIENT_SECRET`, `TURNSTILE_SECRET_KEY`, `NOTIFICATION_SECRET_ENCRYPTION_KEY`, `CREEM_API_KEY`, and `CREEM_WEBHOOK_SECRET`. For example, set `SMTP_PASSWORD_FILE=/run/secrets/smtp_password`. SMTP password files are read at startup only when `SMTP_HOST`, `SMTP_FROM`, and `SMTP_USER` are set. The GitHub sign-in secrets are read at startup when their client IDs are set, and so are the GitHub App secrets when `GITHUB_APP_ID` is set. The S3, Turnstile, notification, and billing secrets are read when that feature is first used, so a bad file for one of those shows up as an error from that feature instead of at startup.
 
 ## Optional variables
 
@@ -67,6 +69,15 @@ For the supported `_FILE` variables, a non-empty direct value takes precedence. 
 Name | Description | Default |
 --- | --- | --- |
 | `KANEO_INTERNAL_API_URL` | API origin used only for server-side requests from the built-in HTTP MCP endpoint. Override it only if the API is not reachable at the default loopback address from its own process. | `http://127.0.0.1:1337` |
+
+### Plugins
+
+Kaneo loads the plugins declared in a config file when it starts. See [Plugins](/core/plugins/index) for setup.
+
+Name | Description | Default |
+--- | --- | --- |
+| `KANEO_CONFIG` | Path to the config file that declares plugins. Accepts `.ts`, `.js`, or `.mjs`. When unset, Kaneo looks for `kaneo.config.ts`, `kaneo.config.js`, or `kaneo.config.mjs` in `/kaneo`, and starts without plugins if there is none. | `/kaneo/kaneo.config.ts` |
+| `DISABLE_PLUGINS` | Set to `true` to start without loading any plugins, even when a config file exists. Workspace plugin settings and plugin data are kept. | `false` |
 
 ### Object Storage
 
@@ -125,7 +136,7 @@ Name | Description | Default |
 Name | Description | Default |
 --- | --- | --- |
 | `NOTIFICATION_SECRET_ENCRYPTION_KEY` | Required to store personal notification tokens and webhook signing secrets. Generate a random value, keep it stable, and include it in protected configuration backups. Changing or losing it prevents decryption of existing secrets. | Unset |
-| `KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS` | Allow outbound notification destinations (ntfy, Gotify, generic webhooks), self-managed Gitea or GitLab instances, and [import sources](/core/migrations) that resolve to private or non-routable addresses. Off by default to prevent SSRF; the `http`/`https` requirement still applies. Only enable on a trusted, isolated deployment. | `false` |
+| `KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS` | Allow outbound notification destinations (ntfy, Gotify, generic webhooks), self-managed Gitea or GitLab instances, custom Telegram Bot API servers, and [import sources](/core/migrations) that resolve to private or non-routable addresses. Off by default to prevent SSRF; the `http`/`https` requirement still applies. Also lets GitLab and Telegram use plain `http`. Only enable on a trusted, isolated deployment. | `false` |
 
 ### Project assistant
 
@@ -375,21 +386,33 @@ Cancelled and failed requests can still cost money. Known pre-inference HTTP
 rejections release their reservation; network errors and missing terminal costs
 retain it. The worker reconciles known generation IDs against OpenRouter after ten
 minutes, in batches once per minute. Costs are never assumed to be zero because
-accounting is missing. Requests with no saved generation ID require an operator to
-audit provider activity and settle explicitly with the recovery commands below.
+accounting is missing. Kaneo saves a generation ID from the response header when
+available, or from stream metadata. Requests that stop before Kaneo can save an
+ID require an operator to audit provider activity and settle with the recovery
+commands below.
 Requests carry their opaque reservation ID as the provider audit user key.
 This also covers a crash between receiving a provider response and saving its ID.
 Do not release reservations on a timer without checking provider usage.
+
+Run the recovery commands from a source checkout of the deployed version, with
+workspace dependencies installed and the database connection configured.
 
 ```sh
 # List aged reservations, including those with no generation ID.
 pnpm --filter @kaneo/api exec tsx scripts/list-ai-credit-reservations.ts
 
+# Find no-ID holds for one workspace.
+pnpm --filter @kaneo/api exec tsx scripts/list-ai-credit-reservations.ts \
+  --workspace WORKSPACE_ID --missing-generation-id
+
 pnpm --filter @kaneo/api exec tsx scripts/settle-ai-credit.ts \
   --reservation RESERVATION_ID --cost-usd AUDITED_PROVIDER_COST --confirm
 ```
 
-This is an operator recovery command, not a customer billing API. Use the original
+The list defaults to 100 results. Use `--limit` to change the page size and
+`--after RESERVATION_ID` with the last result's ID to continue the same search.
+
+Settlement is an operator recovery command. Use the original
 reservation's price multiplier; the command does this automatically. Confirm zero
 cost with provider records before settling at zero. Ledger source IDs make repeat
 settlement a safe no-op.

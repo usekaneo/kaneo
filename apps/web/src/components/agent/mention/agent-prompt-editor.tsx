@@ -46,6 +46,7 @@ type AgentPromptEditorProps = {
   // Enter starts a new paragraph instead of submitting.
   multiline?: boolean;
   labelledBy?: string;
+  errorId?: string;
 };
 
 // Matches the API's per-prompt limit.
@@ -67,6 +68,7 @@ export function AgentPromptEditor({
   editorRef,
   multiline = false,
   labelledBy,
+  errorId,
 }: AgentPromptEditorProps) {
   const { t } = useTranslation();
   const menuId = useId();
@@ -76,7 +78,7 @@ export function AgentPromptEditor({
   const found = useAgentMentionSearch(mentionScope, mention?.query ?? null);
   const options =
     getAgentMentionRefs(value).length < MENTION_LIMIT ? found : [];
-  const open = focused && mention !== null && options.length > 0;
+  const open = !disabled && focused && mention !== null && options.length > 0;
   const activeIndex =
     highlight.query === mention?.query
       ? Math.min(highlight.index, options.length - 1)
@@ -90,6 +92,9 @@ export function AgentPromptEditor({
         ? { "aria-labelledby": labelledBy }
         : { "aria-label": placeholder }),
       "aria-autocomplete": "list",
+      ...(errorId
+        ? { "aria-invalid": "true", "aria-describedby": errorId }
+        : {}),
       ...(open
         ? {
             "aria-controls": menuId,
@@ -102,7 +107,16 @@ export function AgentPromptEditor({
         className,
       ),
     }),
-    [placeholder, labelledBy, open, menuId, activeIndex, disabled, className],
+    [
+      placeholder,
+      labelledBy,
+      errorId,
+      open,
+      menuId,
+      activeIndex,
+      disabled,
+      className,
+    ],
   );
 
   // ProseMirror keeps the callbacks it was created with; route them through a
@@ -164,7 +178,15 @@ export function AgentPromptEditor({
   };
 
   const handleMenuKey = (event: KeyboardEvent) => {
-    if (!open) return false;
+    if (
+      !open ||
+      event.isComposing ||
+      event.shiftKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey
+    )
+      return false;
     const move = (step: number) =>
       setHighlight({
         query: mention?.query ?? "",

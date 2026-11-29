@@ -2,7 +2,7 @@ import { and, eq, inArray, isNotNull, lt, lte } from "drizzle-orm";
 import { z } from "zod";
 import db, { schema } from "../../database";
 import { getProviderSettings } from "../../agent/providers/settings";
-import { aiBillingEnabled } from "./config";
+import { aiBillingEnabled, OPENROUTER_MANAGED_BASE_URL } from "./config";
 import { pricedMicroUsd } from "./money";
 import { reconcilePaymentReversals } from "./payment-reversals";
 import { settleCredit } from "./wallet";
@@ -15,19 +15,23 @@ const generationSchema = z.object({
   }),
 });
 let lastPoll = 0;
-export async function reconcileAiCredit(now = new Date()) {
-  if (!aiBillingEnabled() || now.getTime() - lastPoll < 60000) return;
+export async function reconcileAiCredit(
+  now = new Date(),
+  signal?: AbortSignal,
+) {
+  if (
+    !aiBillingEnabled() ||
+    signal?.aborted ||
+    now.getTime() - lastPoll < 60000
+  )
+    return;
   lastPoll = now.getTime();
   await reconcilePaymentReversals().catch(() =>
     console.error("AI payment reversal reconciliation failed"),
   );
+  if (signal?.aborted) return;
   const settings = getProviderSettings("openrouter");
-  if (
-    !settings?.apiKey ||
-    (settings.baseURL &&
-      settings.baseURL.replace(/\/$/, "") !== "https://openrouter.ai/api/v1")
-  )
-    return;
+  if (!settings?.apiKey) return;
   const held = await db.transaction(async (tx) => {
     const rows = await tx
       .select()
@@ -63,12 +67,14 @@ export async function reconcileAiCredit(now = new Date()) {
     return rows;
   });
   for (const item of held) {
+    if (signal?.aborted) return;
     try {
+      const timeout = AbortSignal.timeout(5000);
       const response = await fetch(
-        `https://openrouter.ai/api/v1/generation?id=${encodeURIComponent(item.generationId!)}`,
+        `${OPENROUTER_MANAGED_BASE_URL}/generation?id=${encodeURIComponent(item.generationId!)}`,
         {
           headers: { Authorization: `Bearer ${settings.apiKey}` },
-          signal: AbortSignal.timeout(5000),
+          signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
         },
       );
       if (!response.ok) continue;

@@ -1,20 +1,30 @@
 import type React from "react";
-import type { ReactNode } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
 import { AppSidebar } from "@/components/app-sidebar";
 import { DemoAlert } from "@/components/demo-alert";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { isDemoMode } from "@/constants/urls";
+import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
 import { useUserPreferencesEffects } from "@/hooks/use-user-preferences-effects";
 import { cn } from "@/lib/cn";
 import { useBackgroundStore } from "@/store/background";
 import { useUserPreferencesStore } from "@/store/user-preferences";
+import { hasShellEntered, markShellEntered } from "./shell-entered";
+import { useShellReveal } from "./use-shell-reveal";
 
 type LayoutProps = {
   children: ReactNode;
   className?: string;
-  // Rendered beside the main panel, e.g. the agent panel.
-  aside?: ReactNode;
 };
+
+const LayoutAsideContext = createContext<HTMLDivElement | null>(null);
 
 type HeaderProps = {
   children: ReactNode;
@@ -47,14 +57,30 @@ function LayoutContent({ children, className }: ContentProps) {
   );
 }
 
-function Layout({ children, className, aside }: LayoutProps) {
+function LayoutAside({ children }: { children: ReactNode }) {
+  const target = useContext(LayoutAsideContext);
+  return target ? createPortal(children, target) : null;
+}
+
+function Layout({ children, className }: LayoutProps) {
   const { sidebarDefaultOpen } = useUserPreferencesStore();
   const { background } = useBackgroundStore();
+  const [isEntering] = useState(() => !hasShellEntered());
+  const [asideTarget, setAsideTarget] = useState<HTMLDivElement | null>(null);
+  const { data: workspace } = useActiveWorkspace();
+  const isRevealed = useShellReveal(isEntering, !!workspace);
 
   useUserPreferencesEffects();
 
+  useEffect(markShellEntered, []);
+
   return (
-    <div className="flex w-full bg-background">
+    <div
+      className={cn(
+        "flex w-full bg-background",
+        isEntering && (isRevealed ? "shell-reveal" : "shell-pending"),
+      )}
+    >
       <SidebarProvider
         defaultOpen={sidebarDefaultOpen}
         style={
@@ -80,9 +106,11 @@ function Layout({ children, className, aside }: LayoutProps) {
           }}
         >
           {isDemoMode && <DemoAlert />}
-          {children}
+          <LayoutAsideContext.Provider value={asideTarget}>
+            {children}
+          </LayoutAsideContext.Provider>
         </SidebarInset>
-        {aside}
+        <div ref={setAsideTarget} className="contents" />
       </SidebarProvider>
     </div>
   );
@@ -90,5 +118,6 @@ function Layout({ children, className, aside }: LayoutProps) {
 
 Layout.Header = LayoutHeader;
 Layout.Content = LayoutContent;
+Layout.Aside = LayoutAside;
 
 export default Layout;

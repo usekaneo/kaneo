@@ -23,8 +23,8 @@ vi.mock("react-i18next", () => ({
   }),
   initReactI18next: { type: "3rdParty", init: vi.fn() },
 }));
-vi.mock("@/store/project", () => ({
-  default: () => ({
+vi.mock("@/hooks/queries/task/use-cached-project", () => {
+  const state = {
     project: {
       id: "project",
       slug: "PROJ",
@@ -33,8 +33,12 @@ vi.mock("@/store/project", () => ({
         { id: "shared", slug: "shared", isFinal: false },
       ],
     },
-  }),
-}));
+  };
+  return {
+    useCachedProject: (select?: (project: typeof state.project) => unknown) =>
+      select ? select(state.project) : state.project,
+  };
+});
 vi.mock("@/store/user-preferences", () => ({
   useUserPreferencesStore: () => ({
     showLabels: true,

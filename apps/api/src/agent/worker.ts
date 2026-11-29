@@ -12,6 +12,7 @@ let timer: ReturnType<typeof setInterval> | undefined;
 let shutdown = new AbortController();
 let polling = false;
 let codePoll: Promise<void> | undefined;
+let creditPoll: Promise<void> | undefined;
 const active = new Set<Promise<void>>();
 
 export async function processAgentQueue(signal: AbortSignal = shutdown.signal) {
@@ -21,9 +22,12 @@ export async function processAgentQueue(signal: AbortSignal = shutdown.signal) {
       .finally(() => {
         codePoll = undefined;
       });
-  await reconcileAiCredit().catch(() =>
-    console.error("AI credit reconciliation failed"),
-  );
+  if (!creditPoll)
+    creditPoll = reconcileAiCredit(new Date(), signal)
+      .catch(() => console.error("AI credit reconciliation failed"))
+      .finally(() => {
+        creditPoll = undefined;
+      });
   await failExpiredRuns();
   await completeAutomationRuns();
   await deliverAgentEffects();
@@ -78,6 +82,8 @@ export async function processAgentQueue(signal: AbortSignal = shutdown.signal) {
 export function initializeAgentWorker() {
   if (timer) return;
   shutdown = new AbortController();
+  // Disabled instances can still have accepted jobs or effects to drain.
+  const interval = process.env.KANEO_AGENT_ENABLED === "true" ? 1000 : 15000;
   timer = setInterval(() => {
     if (polling) return;
     polling = true;
@@ -86,7 +92,7 @@ export function initializeAgentWorker() {
       .finally(() => {
         polling = false;
       });
-  }, 1000);
+  }, interval);
   timer.unref();
 }
 
@@ -95,7 +101,7 @@ export async function shutdownAgentWorker() {
   timer = undefined;
   shutdown.abort();
   await Promise.race([
-    Promise.allSettled([...active, ...(codePoll ? [codePoll] : [])]),
+    Promise.allSettled([...active, codePoll, creditPoll]),
     new Promise((resolve) => {
       const deadline = setTimeout(resolve, 5000);
       deadline.unref();

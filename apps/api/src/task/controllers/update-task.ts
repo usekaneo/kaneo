@@ -1,7 +1,7 @@
 import { and, eq, getTableColumns, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
-import { columnTable, projectTable, taskTable } from "../../database/schema";
+import { projectTable, taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
 import {
   publishTaskMutation,
@@ -12,7 +12,7 @@ import {
   getProjectWorkspaceId,
 } from "../../utils/assert-assignable-user";
 import { boardDescription, descriptionDeferred } from "../description-pages";
-import { assertValidTaskStatus } from "../validate-task-fields";
+import { resolveTaskStatusColumn } from "./resolve-task-status-column";
 import { assertTaskPosition } from "./next-task-position";
 
 async function updateTask(
@@ -59,8 +59,6 @@ async function updateTask(
     });
   }
 
-  await assertValidTaskStatus(status, projectId);
-
   const normalizedUserId = userId?.trim() || undefined;
 
   if (normalizedUserId && normalizedUserId !== existingTask.userId) {
@@ -71,23 +69,17 @@ async function updateTask(
     );
   }
 
-  const column = await db.query.columnTable.findFirst({
-    where: and(
-      eq(columnTable.projectId, projectId),
-      eq(columnTable.slug, status),
-    ),
-  });
-
   const initialPosition = existingTask.position;
   const initialStatus = existingTask.status;
-  const updatedTask = await db.transaction(async (tx) => {
+  const { updatedTask, workspaceId } = await db.transaction(async (tx) => {
     const [project] = await tx
-      .select({ id: projectTable.id })
+      .select({ workspaceId: projectTable.workspaceId })
       .from(projectTable)
       .where(eq(projectTable.id, projectId))
       .for("update");
     if (!project)
       throw new HTTPException(404, { message: "Project not found" });
+    const columnId = await resolveTaskStatusColumn(tx, projectId, status);
     const [locked] = await tx
       .select({
         id: taskTable.id,
@@ -120,7 +112,7 @@ async function updateTask(
       .set({
         title,
         status,
-        columnId: column?.id ?? null,
+        columnId,
         startDate: startDate || null,
         dueDate: dueDate || null,
         projectId,
@@ -142,7 +134,7 @@ async function updateTask(
         { title, dueDate: dueDate ?? null },
         currentUserId,
       );
-    return task;
+    return { updatedTask: task, workspaceId: project.workspaceId };
   });
 
   if (!updatedTask) {
@@ -159,6 +151,7 @@ async function updateTask(
     },
     { ...updatedTask, description: description ?? updatedTask.description },
     currentUserId,
+    { workspaceId },
   );
 
   await publishEvent("task.updated", {

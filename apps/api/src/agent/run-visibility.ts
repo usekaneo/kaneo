@@ -1,7 +1,17 @@
-import { sql, type SQLWrapper } from "drizzle-orm";
+import { isNull, or, sql, type SQLWrapper } from "drizzle-orm";
 import { schema } from "../database";
 import { projectAccessCondition } from "../project-access/project-access-condition";
 import type { AgentSubject } from "./types";
+
+export function readableProjectScope(
+  subject: AgentSubject,
+  projectId: SQLWrapper,
+) {
+  return or(
+    isNull(projectId),
+    touchedProjectsReadable(subject, sql`array[${projectId}]`),
+  );
+}
 
 // A viewer may see a shared run only while they can read every project it
 // touched. IDs that match no project in the workspace (a deleted project, or

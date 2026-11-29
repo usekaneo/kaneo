@@ -516,71 +516,113 @@
     {
       "idx": 73,
       "version": "7",
-      "when": 1793188838398,
-      "tag": "0073_agent_assistant",
+      "when": 1793798733016,
+      "tag": "0073_thick_talisman",
       "breakpoints": true
     },
     {
       "idx": 74,
       "version": "7",
-      "when": 1793191575878,
-      "tag": "0074_agent_attachments",
+      "when": 1795806906994,
+      "tag": "0074_repair_legacy_credential_accounts",
       "breakpoints": true
     },
     {
       "idx": 75,
       "version": "7",
-      "when": 1793200116638,
-      "tag": "0075_agent_conversation_sharing",
+      "when": 1795859344312,
+      "tag": "0075_plugins",
       "breakpoints": true
     },
     {
       "idx": 76,
       "version": "7",
-      "when": 1793205563409,
-      "tag": "0076_agent_run_touched_projects",
+      "when": 1795859806847,
+      "tag": "0076_scheduled_job_occurrence",
       "breakpoints": true
     },
     {
       "idx": 77,
       "version": "7",
-      "when": 1793215342007,
-      "tag": "0077_agent_automations",
+      "when": 1795863592749,
+      "tag": "0077_durable_label_deletion_effects",
       "breakpoints": true
     },
     {
       "idx": 78,
       "version": "7",
-      "when": 1793217741471,
-      "tag": "0078_agent_coding_jobs",
+      "when": 1795887239165,
+      "tag": "0078_tangled_integration",
       "breakpoints": true
     },
     {
       "idx": 79,
       "version": "7",
-      "when": 1793530880011,
-      "tag": "0079_purple_madrox",
+      "when": 1795887239166,
+      "tag": "0079_agent_assistant",
       "breakpoints": true
     },
     {
       "idx": 80,
       "version": "7",
-      "when": 1793533160656,
-      "tag": "0080_tricky_magik",
+      "when": 1795887239167,
+      "tag": "0080_agent_attachments",
       "breakpoints": true
     },
     {
       "idx": 81,
       "version": "7",
-      "when": 1793534691033,
-      "tag": "0081_real_scarecrow",
+      "when": 1795887239168,
+      "tag": "0081_agent_conversation_sharing",
       "breakpoints": true
     },
     {
       "idx": 82,
       "version": "7",
-      "when": 1793651002526,
-      "tag": "0082_agent_admin_code_permission",
+      "when": 1795887239169,
+      "tag": "0082_agent_run_touched_projects",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1795887239170,
+      "tag": "0083_agent_automations",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1795887239171,
+      "tag": "0084_agent_coding_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1795887239172,
+      "tag": "0085_purple_madrox",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1795887239173,
+      "tag": "0086_tricky_magik",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1795887239174,
+      "tag": "0087_real_scarecrow",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1795887239175,
+      "tag": "0088_agent_admin_code_permission",
       "breakpoints": true
     }
   ]

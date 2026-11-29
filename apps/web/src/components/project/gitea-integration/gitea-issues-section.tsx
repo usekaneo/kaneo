@@ -27,7 +27,13 @@ export function GiteaIssuesSection({
   const handleImport = async () => {
     if (!canImport) return;
     try {
-      await importIssues(projectId);
+      const result = await importIssues(projectId);
+      if (result.errors?.length) {
+        toast.warning(t("settings:giteaIntegration.toast.importError"), {
+          description: result.errors[0],
+        });
+        return;
+      }
       toast.success(t("settings:giteaIntegration.toast.issuesImported"), {
         icon: ImportIcon,
       });

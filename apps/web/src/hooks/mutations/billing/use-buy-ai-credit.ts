@@ -11,6 +11,7 @@ export function useBuyAiCredit(workspaceId: string) {
       return buyAiCredit(workspaceId, cents, pending.current.requestId);
     },
     onSuccess: ({ checkoutUrl }) => {
+      pending.current = null;
       window.location.assign(checkoutUrl);
     },
   });

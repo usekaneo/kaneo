@@ -614,6 +614,34 @@
 					},
 					"required": ["createProject", "createWorkspace", "createTask"]
 				},
+				"plugins": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"failedToLoad": {
+							"type": "string"
+						},
+						"unavailable": {
+							"type": "string"
+						},
+						"commandFailed": {
+							"type": "string"
+						},
+						"openTaskFailed": {
+							"type": "string"
+						},
+						"layoutPageTitle": {
+							"type": "string"
+						}
+					},
+					"required": [
+						"failedToLoad",
+						"unavailable",
+						"commandFailed",
+						"openTaskFailed",
+						"layoutPageTitle"
+					]
+				},
 				"editor": {
 					"type": "object",
 					"additionalProperties": false,
@@ -653,6 +681,7 @@
 				"people",
 				"error",
 				"modals",
+				"plugins",
 				"editor"
 			]
 		},
@@ -907,6 +936,15 @@
 						},
 						"continueWithEmail": {
 							"type": "string"
+						},
+						"captchaChecking": {
+							"type": "string"
+						},
+						"captchaFailed": {
+							"type": "string"
+						},
+						"captchaRetry": {
+							"type": "string"
 						}
 					},
 					"required": [
@@ -924,7 +962,10 @@
 						"passwordRequired",
 						"passwordTooShort",
 						"disposableEmail",
-						"continueWithEmail"
+						"continueWithEmail",
+						"captchaChecking",
+						"captchaFailed",
+						"captchaRetry"
 					]
 				},
 				"checkEmail": {
@@ -1513,12 +1554,6 @@
 						"progress": {
 							"type": "string"
 						},
-						"welcome": {
-							"type": "string"
-						},
-						"settingUp": {
-							"type": "string"
-						},
 						"continue": {
 							"type": "string"
 						},
@@ -1567,11 +1602,11 @@
 								"label": {
 									"type": "string"
 								},
-								"numbered": {
+								"ticketStart": {
 									"type": "string"
 								}
 							},
-							"required": ["title", "description", "label", "numbered"]
+							"required": ["title", "description", "label", "ticketStart"]
 						},
 						"invite": {
 							"type": "object",
@@ -1686,9 +1721,6 @@
 							"type": "object",
 							"additionalProperties": false,
 							"properties": {
-								"eyebrow": {
-									"type": "string"
-								},
 								"title": {
 									"type": "string"
 								},
@@ -1745,7 +1777,6 @@
 								}
 							},
 							"required": [
-								"eyebrow",
 								"title",
 								"description",
 								"workspace",
@@ -1758,20 +1789,11 @@
 							"type": "object",
 							"additionalProperties": false,
 							"properties": {
-								"live": {
-									"type": "string"
-								},
-								"liveNoName": {
-									"type": "string"
-								},
-								"ready": {
-									"type": "string"
-								},
 								"untitled": {
 									"type": "string"
 								}
 							},
-							"required": ["live", "liveNoName", "ready", "untitled"]
+							"required": ["untitled"]
 						}
 					},
 					"required": [
@@ -1787,8 +1809,6 @@
 						"projectNameDefault",
 						"starterTasks",
 						"progress",
-						"welcome",
-						"settingUp",
 						"continue",
 						"signedInAs",
 						"signOut",
@@ -3851,6 +3871,9 @@
 								"instanceSettingsUpdated": {
 									"type": "string"
 								},
+								"pluginDataPurged": {
+									"type": "string"
+								},
 								"webhookCreated": {
 									"type": "string"
 								},
@@ -3893,6 +3916,7 @@
 								"roleUpdated",
 								"roleDeleted",
 								"instanceSettingsUpdated",
+								"pluginDataPurged",
 								"webhookCreated",
 								"webhookUpdated",
 								"webhookDeleted",
@@ -4733,9 +4757,6 @@
 						"list": {
 							"type": "string"
 						},
-						"gantt": {
-							"type": "string"
-						},
 						"priorityIcons": {
 							"type": "string"
 						},
@@ -4807,7 +4828,6 @@
 						"selectViewMode",
 						"board",
 						"list",
-						"gantt",
 						"priorityIcons",
 						"priorityIconsDescription",
 						"priorityIconsMarks",
@@ -6110,6 +6130,150 @@
 						"emptyTitle",
 						"emptyDescription",
 						"loadError"
+					]
+				},
+				"workspacePlugins": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"pageTitle": {
+							"type": "string"
+						},
+						"title": {
+							"type": "string"
+						},
+						"subtitle": {
+							"type": "string"
+						},
+						"loadError": {
+							"type": "string"
+						},
+						"enable": {
+							"type": "string"
+						},
+						"builtIn": {
+							"type": "string"
+						},
+						"empty": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"description": {
+									"type": "string"
+								},
+								"link": {
+									"type": "string"
+								}
+							},
+							"required": ["title", "description", "link"]
+						},
+						"status": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"loading": {
+									"type": "string"
+								},
+								"loaded": {
+									"type": "string"
+								},
+								"failed": {
+									"type": "string"
+								}
+							},
+							"required": ["loading", "loaded", "failed"]
+						},
+						"form": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"save": {
+									"type": "string"
+								},
+								"none": {
+									"type": "string"
+								},
+								"selectPlaceholder": {
+									"type": "string"
+								},
+								"secretPlaceholder": {
+									"type": "string"
+								},
+								"secretConfigured": {
+									"type": "string"
+								},
+								"secretReplace": {
+									"type": "string"
+								},
+								"secretClear": {
+									"type": "string"
+								},
+								"secretCancel": {
+									"type": "string"
+								},
+								"secretUndo": {
+									"type": "string"
+								},
+								"secretWillClear": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"save",
+								"none",
+								"selectPlaceholder",
+								"secretPlaceholder",
+								"secretConfigured",
+								"secretReplace",
+								"secretClear",
+								"secretCancel",
+								"secretUndo",
+								"secretWillClear"
+							]
+						},
+						"toast": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"enabled": {
+									"type": "string"
+								},
+								"disabled": {
+									"type": "string"
+								},
+								"saved": {
+									"type": "string"
+								},
+								"invalid": {
+									"type": "string"
+								},
+								"updateError": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"enabled",
+								"disabled",
+								"saved",
+								"invalid",
+								"updateError"
+							]
+						}
+					},
+					"required": [
+						"pageTitle",
+						"title",
+						"subtitle",
+						"loadError",
+						"enable",
+						"builtIn",
+						"empty",
+						"status",
+						"form",
+						"toast"
 					]
 				},
 				"workspaceImport": {
@@ -7618,10 +7782,162 @@
 						"moving"
 					]
 				},
+				"tangledIntegration": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"instructions": {
+							"type": "string"
+						},
+						"webhookUrl": {
+							"type": "string"
+						},
+						"baseUrl": {
+							"type": "string"
+						},
+						"repositoryDid": {
+							"type": "string"
+						},
+						"repositoryDidHint": {
+							"type": "string"
+						},
+						"repositoryId": {
+							"type": "string"
+						},
+						"repositoryUrl": {
+							"type": "string"
+						},
+						"secret": {
+							"type": "string"
+						},
+						"secretHint": {
+							"type": "string"
+						},
+						"branchPattern": {
+							"type": "string"
+						},
+						"active": {
+							"type": "string"
+						},
+						"connect": {
+							"type": "string"
+						},
+						"saved": {
+							"type": "string"
+						},
+						"saveError": {
+							"type": "string"
+						},
+						"removed": {
+							"type": "string"
+						},
+						"removeError": {
+							"type": "string"
+						},
+						"disconnectTitle": {
+							"type": "string"
+						},
+						"disconnectDescription": {
+							"type": "string"
+						},
+						"loadError": {
+							"type": "string"
+						},
+						"retry": {
+							"type": "string"
+						},
+						"outcomeLoading": {
+							"type": "string"
+						},
+						"outcomeError": {
+							"type": "string"
+						},
+						"outcomeEmpty": {
+							"type": "string"
+						},
+						"outcomes": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"branchLinked": {
+									"type": "string"
+								},
+								"branchUnchanged": {
+									"type": "string"
+								},
+								"branchMissing": {
+									"type": "string"
+								},
+								"branchUnmatched": {
+									"type": "string"
+								},
+								"branchConflict": {
+									"type": "string"
+								},
+								"taskNotFound": {
+									"type": "string"
+								},
+								"tagIgnored": {
+									"type": "string"
+								},
+								"prUnsupported": {
+									"type": "string"
+								},
+								"upstreamFailed": {
+									"type": "string"
+								},
+								"repositoryChanged": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"branchLinked",
+								"branchUnchanged",
+								"branchMissing",
+								"branchUnmatched",
+								"branchConflict",
+								"taskNotFound",
+								"tagIgnored",
+								"prUnsupported",
+								"upstreamFailed",
+								"repositoryChanged"
+							]
+						}
+					},
+					"required": [
+						"instructions",
+						"webhookUrl",
+						"baseUrl",
+						"repositoryDid",
+						"repositoryDidHint",
+						"repositoryId",
+						"repositoryUrl",
+						"secret",
+						"secretHint",
+						"branchPattern",
+						"active",
+						"connect",
+						"saved",
+						"saveError",
+						"removed",
+						"removeError",
+						"disconnectTitle",
+						"disconnectDescription",
+						"loadError",
+						"retry",
+						"outcomeLoading",
+						"outcomeError",
+						"outcomeEmpty",
+						"outcomes"
+					]
+				},
 				"projectIntegrations": {
 					"type": "object",
 					"additionalProperties": false,
 					"properties": {
+						"tangledSectionSubtitle": {
+							"type": "string"
+						},
 						"turnedOffByAdmin": {
 							"type": "string"
 						},
@@ -7705,6 +8021,7 @@
 						}
 					},
 					"required": [
+						"tangledSectionSubtitle",
 						"turnedOffByAdmin",
 						"pageTitle",
 						"title",
@@ -9079,12 +9396,20 @@
 								},
 								"threadIdInvalid": {
 									"type": "string"
+								},
+								"serverUrlInvalid": {
+									"type": "string"
+								},
+								"botTokenRequiredForServer": {
+									"type": "string"
 								}
 							},
 							"required": [
 								"botTokenInvalid",
 								"chatIdRequired",
-								"threadIdInvalid"
+								"threadIdInvalid",
+								"serverUrlInvalid",
+								"botTokenRequiredForServer"
 							]
 						},
 						"toast": {
@@ -9135,6 +9460,15 @@
 						"botTokenHintConfigured": {
 							"type": "string"
 						},
+						"serverUrlLabel": {
+							"type": "string"
+						},
+						"serverUrlPlaceholder": {
+							"type": "string"
+						},
+						"serverUrlHint": {
+							"type": "string"
+						},
 						"chatIdLabel": {
 							"type": "string"
 						},
@@ -9170,6 +9504,9 @@
 						"botTokenPlaceholder",
 						"botTokenHint",
 						"botTokenHintConfigured",
+						"serverUrlLabel",
+						"serverUrlPlaceholder",
+						"serverUrlHint",
 						"chatIdLabel",
 						"chatIdPlaceholder",
 						"threadIdLabel",
@@ -9408,6 +9745,9 @@
 								},
 								"issue_closed": {
 									"type": "string"
+								},
+								"issue_reopened": {
+									"type": "string"
 								}
 							},
 							"required": [
@@ -9415,7 +9755,8 @@
 								"pr_opened",
 								"pr_merged",
 								"issue_opened",
-								"issue_closed"
+								"issue_closed",
+								"issue_reopened"
 							]
 						},
 						"dontMove": {
@@ -10274,6 +10615,24 @@
 								"paymentPending": {
 									"type": "string"
 								},
+								"paymentConfirmed": {
+									"type": "string"
+								},
+								"paymentReversed": {
+									"type": "string"
+								},
+								"paymentUnknown": {
+									"type": "string"
+								},
+								"paymentOtherWorkspace": {
+									"type": "string"
+								},
+								"switchCheckoutWorkspace": {
+									"type": "string"
+								},
+								"switchCheckoutWorkspaceError": {
+									"type": "string"
+								},
 								"pricing": {
 									"type": "string"
 								},
@@ -10327,6 +10686,12 @@
 								"reversal",
 								"disabled",
 								"paymentPending",
+								"paymentConfirmed",
+								"paymentReversed",
+								"paymentUnknown",
+								"paymentOtherWorkspace",
+								"switchCheckoutWorkspace",
+								"switchCheckoutWorkspaceError",
 								"pricing",
 								"pausedBadge",
 								"depletedMember",
@@ -11891,8 +12256,10 @@
 				"workspaceGeneral",
 				"workspaceRoles",
 				"workspaceLabels",
+				"workspacePlugins",
 				"workspaceImport",
 				"projectGeneral",
+				"tangledIntegration",
 				"projectIntegrations",
 				"projectVisibility",
 				"projectWorkflow",
@@ -11994,6 +12361,9 @@
 								}
 							},
 							"required": ["navigate", "open", "close"]
+						},
+						"plugins": {
+							"type": "string"
 						}
 					},
 					"required": [
@@ -12011,7 +12381,8 @@
 						"keyboardShortcuts",
 						"inputPlaceholder",
 						"empty",
-						"footer"
+						"footer",
+						"plugins"
 					]
 				},
 				"sidebar": {
@@ -14977,6 +15348,12 @@
 					"type": "object",
 					"additionalProperties": false,
 					"properties": {
+						"wrapTaskTitles": {
+							"type": "string"
+						},
+						"showAllTasks": {
+							"type": "string"
+						},
 						"pageTitle": {
 							"type": "string"
 						},
@@ -15033,6 +15410,8 @@
 						}
 					},
 					"required": [
+						"wrapTaskTitles",
+						"showAllTasks",
 						"pageTitle",
 						"title",
 						"previousMonth",
@@ -15929,9 +16308,28 @@
 						},
 						"keyboardInstructions": {
 							"type": "string"
+						},
+						"loadErrorTitle": {
+							"type": "string"
+						},
+						"loadErrorDescription": {
+							"type": "string"
+						},
+						"refreshError": {
+							"type": "string"
+						},
+						"tryAgain": {
+							"type": "string"
 						}
 					},
-					"required": ["reorderFailed", "keyboardInstructions"]
+					"required": [
+						"reorderFailed",
+						"keyboardInstructions",
+						"loadErrorTitle",
+						"loadErrorDescription",
+						"refreshError",
+						"tryAgain"
+					]
 				},
 				"toolbar": {
 					"type": "object",
@@ -16006,6 +16404,12 @@
 						},
 						"layout": {
 							"type": "string"
+						},
+						"includeSubtasks": {
+							"type": "string"
+						},
+						"useProjectDefault": {
+							"type": "string"
 						}
 					},
 					"required": [
@@ -16015,7 +16419,9 @@
 						"showOnRows",
 						"checklistProgress",
 						"projectBackground",
-						"layout"
+						"layout",
+						"includeSubtasks",
+						"useProjectDefault"
 					]
 				},
 				"filterBar": {
@@ -16211,6 +16617,122 @@
 						"beforeStart",
 						"afterDue"
 					]
+				},
+				"dateFilter": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"startDate": {
+							"type": "string"
+						},
+						"noDate": {
+							"type": "string"
+						},
+						"condition": {
+							"type": "string"
+						},
+						"exact": {
+							"type": "string"
+						},
+						"range": {
+							"type": "string"
+						},
+						"before": {
+							"type": "string"
+						},
+						"after": {
+							"type": "string"
+						},
+						"apply": {
+							"type": "string"
+						},
+						"exactValue": {
+							"type": "string"
+						},
+						"beforeValue": {
+							"type": "string"
+						},
+						"afterValue": {
+							"type": "string"
+						},
+						"rangeValue": {
+							"type": "string"
+						}
+					},
+					"required": [
+						"startDate",
+						"noDate",
+						"condition",
+						"exact",
+						"range",
+						"before",
+						"after",
+						"apply",
+						"exactValue",
+						"beforeValue",
+						"afterValue",
+						"rangeValue"
+					]
+				},
+				"timeTracking": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"title": {
+							"type": "string"
+						},
+						"start": {
+							"type": "string"
+						},
+						"stop": {
+							"type": "string"
+						},
+						"running": {
+							"type": "string"
+						},
+						"empty": {
+							"type": "string"
+						},
+						"unknownUser": {
+							"type": "string"
+						},
+						"startError": {
+							"type": "string"
+						},
+						"stopError": {
+							"type": "string"
+						},
+						"loadError": {
+							"type": "string"
+						},
+						"retry": {
+							"type": "string"
+						},
+						"durationSeconds": {
+							"type": "string"
+						},
+						"durationMinutes": {
+							"type": "string"
+						},
+						"durationHoursMinutes": {
+							"type": "string"
+						}
+					},
+					"required": [
+						"title",
+						"start",
+						"stop",
+						"running",
+						"empty",
+						"unknownUser",
+						"startError",
+						"stopError",
+						"loadError",
+						"retry",
+						"durationSeconds",
+						"durationMinutes",
+						"durationHoursMinutes"
+					]
 				}
 			},
 			"required": [
@@ -16260,7 +16782,9 @@
 				"filterMenu",
 				"shortcuts",
 				"due",
-				"datePicker"
+				"datePicker",
+				"dateFilter",
+				"timeTracking"
 			]
 		},
 		"invitations": {
@@ -17600,6 +18124,9 @@
 						"github": {
 							"type": "string"
 						},
+						"appStore": {
+							"type": "string"
+						},
 						"productHunt": {
 							"type": "string"
 						},
@@ -17618,6 +18145,7 @@
 						"pricingCta",
 						"trialNote",
 						"github",
+						"appStore",
 						"productHunt",
 						"title",
 						"titleAccent",
@@ -18094,6 +18622,22 @@
 								}
 							},
 							"required": ["question", "answer", "link"]
+						},
+						"mobile": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"question": {
+									"type": "string"
+								},
+								"answer": {
+									"type": "string"
+								},
+								"link": {
+									"type": "string"
+								}
+							},
+							"required": ["question", "answer", "link"]
 						}
 					},
 					"required": [
@@ -18103,7 +18647,8 @@
 						"hosting",
 						"planning",
 						"sso",
-						"agents"
+						"agents",
+						"mobile"
 					]
 				},
 				"comparison": {
@@ -18764,6 +19309,9 @@
 								},
 								"optional": {
 									"type": "string"
+								},
+								"openFailed": {
+									"type": "string"
 								}
 							},
 							"required": [
@@ -18774,7 +19322,8 @@
 								"empty",
 								"url",
 								"titleLabel",
-								"optional"
+								"optional",
+								"openFailed"
 							]
 						},
 						"time": {
@@ -21746,6 +22295,12 @@
 						"followUp": {
 							"type": "string"
 						},
+						"promptTooLong": {
+							"type": "string"
+						},
+						"tooManyMentions": {
+							"type": "string"
+						},
 						"send": {
 							"type": "string"
 						},
@@ -21834,6 +22389,8 @@
 					"required": [
 						"panelPlaceholder",
 						"followUp",
+						"promptTooLong",
+						"tooManyMentions",
 						"send",
 						"stop",
 						"model",
@@ -22503,6 +23060,12 @@
 					"type": "object",
 					"additionalProperties": false,
 					"properties": {
+						"conversationLabel": {
+							"type": "string"
+						},
+						"openAutomation": {
+							"type": "string"
+						},
 						"title": {
 							"type": "string"
 						},
@@ -23220,6 +23783,8 @@
 						}
 					},
 					"required": [
+						"conversationLabel",
+						"openAutomation",
 						"title",
 						"new",
 						"newShort",

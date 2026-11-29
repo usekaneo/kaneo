@@ -156,6 +156,13 @@
 				}
 			}
 		},
+		"plugins": {
+			"failedToLoad": "This plugin failed to load",
+			"unavailable": "This plugin view is not available",
+			"commandFailed": "The plugin command failed",
+			"openTaskFailed": "Could not open the task",
+			"layoutPageTitle": "{{name}} / {{view}}"
+		},
 		"editor": {
 			"link": {
 				"label": "Link URL",
@@ -232,7 +239,10 @@
 			"passwordRequired": "Enter your password.",
 			"passwordTooShort": "Use at least 8 characters.",
 			"disposableEmail": "Use a permanent email address. Disposable addresses cannot create accounts.",
-			"continueWithEmail": "Continue with email"
+			"continueWithEmail": "Continue with email",
+			"captchaChecking": "Running a quick security check before you can continue.",
+			"captchaFailed": "The security check didn't load, so signing in is paused. Check your connection or content blocker.",
+			"captchaRetry": "Try again"
 		},
 		"checkEmail": {
 			"pageTitle": "Check Your Email",
@@ -389,14 +399,12 @@
 				}
 			},
 			"progress": "Step {{current}} of {{total}}",
-			"welcome": "Welcome, {{name}}",
-			"settingUp": "Setting up {{name}}",
 			"continue": "Continue",
 			"signedInAs": "Signed in as {{email}}",
 			"signOut": "Sign out",
 			"workspace": {
 				"title": "Name your workspace",
-				"description": "This is where your projects live. Use your team or company name, you can change it later."
+				"description": "This is where your projects live. Use your team or company name. You can change it later."
 			},
 			"usage": {
 				"title": "Who's it for?",
@@ -406,7 +414,7 @@
 				"title": "Start your first project",
 				"description": "We'll add a few starter tasks to show you around. Rename or delete them anytime.",
 				"label": "Project name",
-				"numbered": "Tasks will be numbered"
+				"ticketStart": "Task IDs will start at {{ticket}}."
 			},
 			"invite": {
 				"title": "Bring your team",
@@ -433,7 +441,6 @@
 				"paymentNote": "Payments are processed by Creem."
 			},
 			"ready": {
-				"eyebrow": "All set",
 				"title": "{{name}} is ready",
 				"description": "Here's what we set up. You can change any of it later.",
 				"workspace": "Workspace",
@@ -446,9 +453,6 @@
 				"open": "Open {{name}}"
 			},
 			"preview": {
-				"live": "Live preview of {{name}}",
-				"liveNoName": "Live preview",
-				"ready": "{{name}} is ready",
 				"untitled": "Your workspace"
 			}
 		},
@@ -978,6 +982,7 @@
 				"roleUpdated": "Role updated",
 				"roleDeleted": "Role deleted",
 				"instanceSettingsUpdated": "Updated instance settings",
+				"pluginDataPurged": "Purged plugin data",
 				"webhookCreated": "Created webhook",
 				"webhookUpdated": "Updated webhook",
 				"webhookDeleted": "Deleted webhook",
@@ -1183,7 +1188,6 @@
 			"selectViewMode": "Select a view mode",
 			"board": "Board",
 			"list": "List",
-			"gantt": "Gantt",
 			"priorityIcons": "Priority icons",
 			"priorityIconsDescription": "How task priority looks on cards, rows, and menus.",
 			"priorityIconsMarks": "Marks",
@@ -1547,6 +1551,43 @@
 			"emptyDescription": "Add labels to sort and filter tasks across projects.",
 			"loadError": "Could not load labels. Please try again."
 		},
+		"workspacePlugins": {
+			"pageTitle": "Plugin Settings",
+			"title": "Plugins",
+			"subtitle": "Choose which installed plugins this workspace uses and configure them.",
+			"loadError": "Could not load plugins. Refresh the page to try again.",
+			"enable": "Enable {{name}}",
+			"builtIn": "Built in",
+			"empty": {
+				"title": "No plugins installed",
+				"description": "Plugins are added by the instance operator in kaneo.config.ts. Once a plugin is installed, it appears here for workspace admins to turn on.",
+				"link": "Learn about plugins"
+			},
+			"status": {
+				"loading": "Loading",
+				"loaded": "Active",
+				"failed": "Failed to load"
+			},
+			"form": {
+				"save": "Save settings",
+				"none": "None",
+				"selectPlaceholder": "Select an option",
+				"secretPlaceholder": "Enter a new value",
+				"secretConfigured": "Configured",
+				"secretReplace": "Replace",
+				"secretClear": "Clear",
+				"secretCancel": "Cancel",
+				"secretUndo": "Undo",
+				"secretWillClear": "Will be cleared when you save"
+			},
+			"toast": {
+				"enabled": "{{name}} turned on",
+				"disabled": "{{name}} turned off",
+				"saved": "Plugin settings saved",
+				"invalid": "Some settings need attention",
+				"updateError": "Could not update the plugin"
+			}
+		},
 		"workspaceImport": {
 			"pageTitle": "Import",
 			"title": "Import",
@@ -1867,7 +1908,45 @@
 			"moveDialogDescription": "Tasks assigned to people outside the new workspace become unassigned, and notification subscriptions for this project are cleared.",
 			"moving": "Moving..."
 		},
+		"tangledIntegration": {
+			"instructions": "Choose a spindle in Tangled, then create a signed webhook using the URL below. The Kaneo API must be publicly reachable without redirects. Pull request events are not linked automatically.",
+			"webhookUrl": "Webhook URL",
+			"baseUrl": "Tangled read API origin",
+			"repositoryDid": "Repository DID",
+			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID.",
+			"repositoryId": "Webhook repository identity (owner DID/name)",
+			"repositoryUrl": "Repository URL",
+			"secret": "Webhook secret",
+			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
+			"branchPattern": "Branch naming pattern",
+			"active": "Enable this connection",
+			"connect": "Connect Tangled",
+			"saved": "Tangled connection saved",
+			"saveError": "Could not save the Tangled connection. Check the repository identity and read API, then retry.",
+			"removed": "Tangled connection removed",
+			"removeError": "Could not disconnect Tangled. Try again.",
+			"disconnectTitle": "Disconnect Tangled?",
+			"disconnectDescription": "This removes the connection and its managed links. Manual links and tasks remain.",
+			"loadError": "Could not load the Tangled connection.",
+			"retry": "Retry",
+			"outcomeLoading": "Loading the latest delivery result…",
+			"outcomeError": "Could not load the latest delivery result.",
+			"outcomeEmpty": "No Tangled deliveries have been processed yet.",
+			"outcomes": {
+				"branchLinked": "A branch was linked to a task.",
+				"branchUnchanged": "The branch link is up to date.",
+				"branchMissing": "The branch no longer exists. Scheduled reconciliation removes its link.",
+				"branchUnmatched": "The branch name does not match this project's pattern.",
+				"branchConflict": "The branch is linked to a different task. Review the existing link.",
+				"taskNotFound": "No task matches the branch name.",
+				"tagIgnored": "Tag updates are not linked to tasks.",
+				"prUnsupported": "Pull request events cannot be linked automatically yet.",
+				"upstreamFailed": "Could not read the current branch from Tangled. Check the read API and retry.",
+				"repositoryChanged": "The repository identity changed. Verify and update the connection."
+			}
+		},
 		"projectIntegrations": {
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status.",
 			"turnedOffByAdmin": "Turned off by an administrator",
 			"pageTitle": "Integrations",
 			"title": "Integrations",
@@ -2233,7 +2312,9 @@
 			"validation": {
 				"botTokenInvalid": "Enter a valid Telegram bot token",
 				"chatIdRequired": "Chat ID is required",
-				"threadIdInvalid": "Enter a valid topic ID"
+				"threadIdInvalid": "Enter a valid topic ID",
+				"serverUrlInvalid": "Enter a valid server URL, for example https://tg.example.com",
+				"botTokenRequiredForServer": "Enter the bot token again to use a different server"
 			},
 			"toast": {
 				"saved": "Telegram integration saved successfully",
@@ -2248,6 +2329,9 @@
 			"botTokenPlaceholder": "123456789:AAExampleBotToken",
 			"botTokenHint": "Create a bot with BotFather and paste its token here.",
 			"botTokenHintConfigured": "Current token: {{token}}",
+			"serverUrlLabel": "Bot API server URL",
+			"serverUrlPlaceholder": "https://api.telegram.org",
+			"serverUrlHint": "Optional. Set this if you run your own Bot API server. Leave empty to use api.telegram.org.",
 			"chatIdLabel": "Chat ID",
 			"chatIdPlaceholder": "-1001234567890 or @team_updates",
 			"threadIdLabel": "Topic ID",
@@ -2307,7 +2391,8 @@
 				"pr_opened": "Pull request opened",
 				"pr_merged": "Pull request merged",
 				"issue_opened": "Issue opened",
-				"issue_closed": "Issue closed"
+				"issue_closed": "Issue closed",
+				"issue_reopened": "Issue reopened"
 			},
 			"dontMove": "Don't move",
 			"emptyTitle": "No connected repositories",
@@ -2530,6 +2615,12 @@
 				"reversal": "Payment reversal",
 				"disabled": "AI billing is disabled on this instance.",
 				"paymentPending": "Thanks! Your credit appears here once the payment is confirmed. This page updates on its own.",
+				"paymentConfirmed": "Your AI credit was added.",
+				"paymentReversed": "This AI credit payment was reversed.",
+				"paymentUnknown": "This AI credit payment could not be found.",
+				"paymentOtherWorkspace": "This checkout belongs to another workspace.",
+				"switchCheckoutWorkspace": "Switch workspace",
+				"switchCheckoutWorkspaceError": "Couldn't switch to the workspace for this checkout.",
 				"pricing": "AI usage costs {{multiplier}}× the model provider's price. Before each request, we hold enough credit for the model's maximum request size, then return whatever isn't used.",
 				"pausedBadge": "Paused",
 				"depletedMember": "AI requests are paused until an admin adds credit. Everything else in Kaneo keeps working.",
@@ -2927,7 +3018,8 @@
 				"navigate": "Navigate",
 				"open": "Open",
 				"close": "Close"
-			}
+			},
+			"plugins": "Plugins"
 		},
 		"sidebar": {
 			"projects": "Projects",
@@ -3646,6 +3738,8 @@
 			}
 		},
 		"calendar": {
+			"wrapTaskTitles": "Wrap task titles",
+			"showAllTasks": "Show all tasks per day",
 			"pageTitle": "{{name}} / Calendar",
 			"title": "Calendar",
 			"previousMonth": "Previous month",
@@ -3831,7 +3925,11 @@
 		"descriptionLoadError": "The description could not be loaded. Retry to load the current version.",
 		"board": {
 			"reorderFailed": "Could not move task. Please try again.",
-			"keyboardInstructions": "Press Space to preview and Enter to open this task. Use Alt or Option with the arrow keys to move it."
+			"keyboardInstructions": "Press Space to preview and Enter to open this task. Use Alt or Option with the arrow keys to move it.",
+			"loadErrorTitle": "This board didn't load",
+			"loadErrorDescription": "Something went wrong while fetching its tasks. Check your connection and try again.",
+			"refreshError": "Couldn't refresh this board, so it may be out of date.",
+			"tryAgain": "Try again"
 		},
 		"toolbar": {
 			"search": "Search tasks",
@@ -3848,7 +3946,9 @@
 			"showOnRows": "Show on rows",
 			"checklistProgress": "Checklist progress",
 			"projectBackground": "Project background",
-			"layout": "Layout"
+			"layout": "Layout",
+			"includeSubtasks": "Include Sub Tasks",
+			"useProjectDefault": "Use project default"
 		},
 		"filterBar": {
 			"label": "Active filters",
@@ -3892,6 +3992,35 @@
 			"startsOn": "Starts {{date}}",
 			"beforeStart": "{{date}} is before the start date",
 			"afterDue": "{{date}} is after the due date"
+		},
+		"dateFilter": {
+			"startDate": "Start date",
+			"noDate": "No date",
+			"condition": "Date condition",
+			"exact": "On",
+			"range": "Between",
+			"before": "Before",
+			"after": "After",
+			"apply": "Apply date filter",
+			"exactValue": "On {{date}}",
+			"beforeValue": "Before {{date}}",
+			"afterValue": "After {{date}}",
+			"rangeValue": "{{date}} – {{end}}"
+		},
+		"timeTracking": {
+			"title": "Time tracking",
+			"start": "Start timer",
+			"stop": "Stop timer",
+			"running": "Running",
+			"empty": "No time logged yet.",
+			"unknownUser": "Unknown",
+			"startError": "Failed to start the timer.",
+			"stopError": "Failed to stop the timer.",
+			"loadError": "Failed to load time entries.",
+			"retry": "Retry",
+			"durationSeconds": "{{seconds, number}}s",
+			"durationMinutes": "{{minutes, number}}m",
+			"durationHoursMinutes": "{{hours, number}}h {{minutes, number}}m"
 		}
 	},
 	"invitations": {
@@ -4229,6 +4358,7 @@
 			"pricingCta": "See pricing",
 			"trialNote": "14-day cloud trial. No credit card required.",
 			"github": "GitHub",
+			"appStore": "App Store",
 			"productHunt": "Product Hunt",
 			"title": "Project management",
 			"titleAccent": "that doesn't become the project.",
@@ -4362,6 +4492,11 @@
 				"question": "Can AI clients work with Kaneo?",
 				"answer": "Yes. Kaneo provides an MCP server through the @kaneo/mcp package and an HTTP endpoint. Compatible AI clients can read and update tasks using an API key tied to a user, subject to workspace permissions.",
 				"link": "Read the MCP guide"
+			},
+			"mobile": {
+				"question": "Is there a mobile app?",
+				"answer": "Yes. Kaneo is on the App Store for iPhone and iPad, and Android is coming soon. The app is free for Kaneo Cloud accounts. Connecting it to a self-hosted server is a one-time $9.99 unlock per person, and like the rest of Kaneo, the app is open source.",
+				"link": "Download on the App Store"
 			}
 		},
 		"comparison": {
@@ -4532,7 +4667,8 @@
 				"empty": "No links",
 				"url": "URL",
 				"titleLabel": "Title",
-				"optional": "Optional"
+				"optional": "Optional",
+				"openFailed": "Couldn’t open this link."
 			},
 			"time": {
 				"title": "Time",
@@ -5237,6 +5373,8 @@
 		"composer": {
 			"panelPlaceholder": "Ask anything, or type @ to mention a task…",
 			"followUp": "Ask a follow-up…",
+			"promptTooLong": "Prompts can be up to 16,000 characters.",
+			"tooManyMentions": "Mention at most 10 tasks or projects.",
 			"send": "Send",
 			"stop": "Stop the agent",
 			"model": "Model: {{model}}",
@@ -5411,6 +5549,8 @@
 			"aiCredit": "AI credit is depleted or reserved. Add credit in workspace billing to continue."
 		},
 		"automations": {
+			"conversationLabel": "This conversation contains automation runs.",
+			"openAutomation": "Open automation",
 			"title": "Automations",
 			"new": "New automation",
 			"newShort": "New",

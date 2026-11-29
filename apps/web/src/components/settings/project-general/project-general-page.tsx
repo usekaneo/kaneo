@@ -1,5 +1,4 @@
 import { useParams } from "@tanstack/react-router";
-import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import PageTitle from "@/components/page-title";
 import { AutosaveNote } from "@/components/settings/autosave-note";
@@ -11,15 +10,13 @@ import { SettingsPage } from "@/components/settings/settings-page";
 import { useGetTasks } from "@/hooks/queries/task/use-get-tasks";
 import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
-import useProjectStore from "@/store/project";
 
 export function ProjectGeneralPage() {
   const { t } = useTranslation();
   const { data: workspace } = useActiveWorkspace();
   const { projectId: rawProjectId } = useParams({ strict: false });
   const projectId = rawProjectId ?? "";
-  const { data: fetchedProject } = useGetTasks(projectId);
-  const { project, setProject } = useProjectStore();
+  const { data: project } = useGetTasks(projectId);
   const isCurrentProject = project?.id === projectId;
   const { canUpdateProjects, canDeleteProjects } = useWorkspacePermission();
   const canEdit = canUpdateProjects();
@@ -29,12 +26,6 @@ export function ProjectGeneralPage() {
     workspaceId: workspace?.id,
     canEdit,
   });
-
-  useEffect(() => {
-    if (fetchedProject) {
-      setProject(fetchedProject);
-    }
-  }, [fetchedProject, setProject]);
 
   return (
     <>

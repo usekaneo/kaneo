@@ -2,6 +2,12 @@ import { isCloud } from "../../utils/is-cloud";
 
 export const aiBillingEnabled = isCloud;
 
+export const OPENROUTER_MANAGED_BASE_URL = "https://openrouter.ai/api/v1";
+
+export function isManagedOpenRouterEndpoint(baseURL: string | undefined) {
+  return !baseURL || baseURL.replace(/\/$/, "") === OPENROUTER_MANAGED_BASE_URL;
+}
+
 export function marginBps() {
   const value = Number(process.env.KANEO_AI_PRICE_MULTIPLIER_BPS ?? "15000");
   if (!Number.isInteger(value) || value < 10000 || value > 100000)

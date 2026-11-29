@@ -156,6 +156,13 @@
 				"statusLoadError": "Project statuses couldn’t be loaded."
 			}
 		},
+		"plugins": {
+			"commandFailed": "플러그인 명령이 실패했습니다",
+			"failedToLoad": "이 플러그인을 불러오지 못했습니다",
+			"openTaskFailed": "작업을 열 수 없습니다",
+			"unavailable": "이 플러그인 보기를 사용할 수 없습니다",
+			"layoutPageTitle": "{{name}} / {{view}}"
+		},
 		"editor": {
 			"link": {
 				"label": "링크 URL",
@@ -232,7 +239,10 @@
 			"passwordRequired": "비밀번호를 입력하세요.",
 			"passwordTooShort": "8자 이상 입력하세요.",
 			"disposableEmail": "영구적인 이메일 주소를 사용하세요. 일회용 주소로는 계정을 만들 수 없습니다.",
-			"continueWithEmail": "이메일로 계속하기"
+			"continueWithEmail": "이메일로 계속하기",
+			"captchaChecking": "계속하기 전에 간단한 보안 확인을 진행하고 있습니다.",
+			"captchaFailed": "보안 확인을 불러오지 못해 로그인이 일시 중지되었습니다. 연결 상태나 콘텐츠 차단기를 확인하세요.",
+			"captchaRetry": "다시 시도"
 		},
 		"checkEmail": {
 			"pageTitle": "이메일을 확인하세요",
@@ -388,8 +398,6 @@
 				}
 			},
 			"progress": "{{total}}단계 중 {{current}}단계",
-			"welcome": "{{name}}님, 환영합니다",
-			"settingUp": "{{name}} 설정 중",
 			"continue": "계속",
 			"signedInAs": "{{email}} 계정으로 로그인됨",
 			"signOut": "로그아웃",
@@ -405,7 +413,7 @@
 				"title": "첫 프로젝트 시작하기",
 				"description": "사용법을 익힐 수 있도록 시작 작업 몇 개를 추가합니다. 언제든 이름을 바꾸거나 삭제할 수 있습니다.",
 				"label": "프로젝트 이름",
-				"numbered": "작업 번호 예시"
+				"ticketStart": "작업 ID는 {{ticket}}부터 시작합니다."
 			},
 			"invite": {
 				"title": "팀원 초대하기",
@@ -430,7 +438,6 @@
 				"paymentNote": "결제는 Creem에서 처리합니다."
 			},
 			"ready": {
-				"eyebrow": "준비 완료",
 				"title": "{{name}} 준비 완료",
 				"description": "설정한 내용은 다음과 같습니다. 언제든 변경할 수 있습니다.",
 				"workspace": "워크스페이스",
@@ -441,9 +448,6 @@
 				"open": "{{name}} 열기"
 			},
 			"preview": {
-				"live": "{{name}} 실시간 미리보기",
-				"liveNoName": "실시간 미리보기",
-				"ready": "{{name}} 준비 완료",
 				"untitled": "내 워크스페이스"
 			}
 		},
@@ -746,7 +750,6 @@
 			"selectViewMode": "보기 모드 선택",
 			"board": "보드",
 			"list": "목록",
-			"gantt": "간트",
 			"priorityIcons": "우선순위 아이콘",
 			"priorityIconsDescription": "카드, 행, 메뉴에서 작업 우선순위가 표시되는 방식입니다.",
 			"priorityIconsMarks": "마크",
@@ -948,7 +951,8 @@
 			"connect": "연결",
 			"configure": "구성",
 			"done": "완료",
-			"turnedOffByAdmin": "Turned off by an administrator"
+			"turnedOffByAdmin": "Turned off by an administrator",
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status."
 		},
 		"projectVisibility": {
 			"pageTitle": "프로젝트 공개 설정",
@@ -1159,7 +1163,9 @@
 			"validation": {
 				"botTokenInvalid": "유효한 Telegram 봇 토큰을 입력하세요",
 				"chatIdRequired": "채팅 ID는 필수입니다",
-				"threadIdInvalid": "유효한 토픽 ID를 입력하세요"
+				"threadIdInvalid": "유효한 토픽 ID를 입력하세요",
+				"botTokenRequiredForServer": "Enter the bot token again to use a different server",
+				"serverUrlInvalid": "Enter a valid server URL, for example https://tg.example.com"
 			},
 			"toast": {
 				"saved": "Telegram 연동이 저장되었습니다",
@@ -1174,6 +1180,9 @@
 			"botTokenPlaceholder": "123456789:AAExampleBotToken",
 			"botTokenHint": "BotFather로 봇을 만들고 해당 토큰을 여기에 붙여넣으세요.",
 			"botTokenHintConfigured": "현재 토큰: {{token}}",
+			"serverUrlHint": "Optional. Set this if you run your own Bot API server. Leave empty to use api.telegram.org.",
+			"serverUrlLabel": "Bot API server URL",
+			"serverUrlPlaceholder": "https://api.telegram.org",
 			"chatIdLabel": "채팅 ID",
 			"chatIdPlaceholder": "-1001234567890 또는 @team_updates",
 			"threadIdLabel": "토픽 ID",
@@ -1233,7 +1242,8 @@
 				"pr_opened": "풀 리퀘스트 열림",
 				"pr_merged": "풀 리퀘스트 병합됨",
 				"issue_opened": "이슈 열림",
-				"issue_closed": "이슈 닫힘"
+				"issue_closed": "이슈 닫힘",
+				"issue_reopened": "이슈 다시 열림"
 			},
 			"connectMore": "<link>연동</link>에서 {{providers}}을(를) 연결하면 함께 자동화할 수 있습니다.",
 			"dontMove": "이동 안 함",
@@ -1996,8 +2006,51 @@
 				"amountInvalid": "Enter an amount in dollars and cents, like 12.50.",
 				"amountMinimum": "The minimum is {{amount}}.",
 				"amountMaximum": "The maximum is {{amount}}.",
-				"checkout": "Continue to checkout"
+				"checkout": "Continue to checkout",
+				"paymentConfirmed": "Your AI credit was added.",
+				"paymentOtherWorkspace": "This checkout belongs to another workspace.",
+				"paymentReversed": "This AI credit payment was reversed.",
+				"paymentUnknown": "This AI credit payment could not be found.",
+				"switchCheckoutWorkspace": "Switch workspace",
+				"switchCheckoutWorkspaceError": "Couldn't switch to the workspace for this checkout."
 			}
+		},
+		"workspacePlugins": {
+			"empty": {
+				"description": "플러그인은 인스턴스 관리자가 kaneo.config.ts에서 추가합니다. 플러그인이 설치되면 여기에 표시되며 워크스페이스 관리자가 활성화할 수 있습니다.",
+				"link": "플러그인 자세히 알아보기",
+				"title": "설치된 플러그인이 없습니다"
+			},
+			"enable": "{{name}} 활성화",
+			"form": {
+				"none": "없음",
+				"save": "설정 저장",
+				"secretCancel": "취소",
+				"secretClear": "지우기",
+				"secretConfigured": "구성됨",
+				"secretPlaceholder": "새 값 입력",
+				"secretReplace": "교체",
+				"secretUndo": "실행 취소",
+				"secretWillClear": "저장하면 지워집니다",
+				"selectPlaceholder": "옵션 선택"
+			},
+			"loadError": "플러그인을 불러올 수 없습니다. 페이지를 새로고침한 후 다시 시도하세요.",
+			"pageTitle": "플러그인 설정",
+			"status": {
+				"failed": "불러오기 실패",
+				"loaded": "활성",
+				"loading": "로딩 중"
+			},
+			"subtitle": "이 워크스페이스에서 사용할 설치된 플러그인을 선택하고 구성합니다.",
+			"title": "플러그인",
+			"toast": {
+				"disabled": "{{name}} 비활성화됨",
+				"enabled": "{{name}} 활성화됨",
+				"invalid": "확인이 필요한 설정이 있습니다",
+				"saved": "플러그인 설정이 저장되었습니다",
+				"updateError": "플러그인을 업데이트하지 못했습니다"
+			},
+			"builtIn": "기본 제공"
 		},
 		"syncRules": {
 			"addLabel": "Add label",
@@ -2515,6 +2568,7 @@
 				"roleDeleted": "Role deleted",
 				"roleUpdated": "Role updated",
 				"instanceSettingsUpdated": "Updated instance settings",
+				"pluginDataPurged": "플러그인 데이터 삭제됨",
 				"webhookCreated": "Created webhook",
 				"webhookDeleted": "Deleted webhook",
 				"webhookSecretRotated": "Rotated webhook secret",
@@ -2825,6 +2879,43 @@
 			"url": "URL",
 			"save": "Save"
 		},
+		"tangledIntegration": {
+			"active": "Enable this connection",
+			"baseUrl": "Tangled read API origin",
+			"branchPattern": "Branch naming pattern",
+			"connect": "Connect Tangled",
+			"disconnectDescription": "This removes the connection and its managed links. Manual links and tasks remain.",
+			"disconnectTitle": "Disconnect Tangled?",
+			"instructions": "Choose a spindle in Tangled, then create a signed webhook using the URL below. The Kaneo API must be publicly reachable without redirects. Pull request events are not linked automatically.",
+			"loadError": "Could not load the Tangled connection.",
+			"outcomeEmpty": "No Tangled deliveries have been processed yet.",
+			"outcomeError": "Could not load the latest delivery result.",
+			"outcomeLoading": "Loading the latest delivery result…",
+			"outcomes": {
+				"branchConflict": "The branch is linked to a different task. Review the existing link.",
+				"branchLinked": "A branch was linked to a task.",
+				"branchUnchanged": "The branch link is up to date.",
+				"branchUnmatched": "The branch name does not match this project's pattern.",
+				"prUnsupported": "Pull request events cannot be linked automatically yet.",
+				"repositoryChanged": "The repository identity changed. Verify and update the connection.",
+				"tagIgnored": "Tag updates are not linked to tasks.",
+				"taskNotFound": "No task matches the branch name.",
+				"upstreamFailed": "Could not read the current branch from Tangled. Check the read API and retry.",
+				"branchMissing": "The branch no longer exists. Scheduled reconciliation removes its link."
+			},
+			"removed": "Tangled connection removed",
+			"removeError": "Could not disconnect Tangled. Try again.",
+			"repositoryDid": "Repository DID",
+			"repositoryId": "Webhook repository identity (owner DID/name)",
+			"repositoryUrl": "Repository URL",
+			"retry": "Retry",
+			"saved": "Tangled connection saved",
+			"saveError": "Could not save the Tangled connection. Check the repository identity and read API, then retry.",
+			"secret": "Webhook secret",
+			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
+			"webhookUrl": "Webhook URL",
+			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
+		},
 		"adminAgent": {
 			"title": "Agent models",
 			"description": "Choose the models everyone can use and the default for new runs. Provider credentials stay on the server.",
@@ -2878,7 +2969,8 @@
 				"navigate": "이동",
 				"open": "열기",
 				"close": "닫기"
-			}
+			},
+			"plugins": "플러그인"
 		},
 		"sidebar": {
 			"projects": "프로젝트",
@@ -3249,6 +3341,20 @@
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},
 	"tasks": {
+		"dateFilter": {
+			"startDate": "시작일",
+			"noDate": "날짜 없음",
+			"condition": "날짜 조건",
+			"exact": "특정 날짜",
+			"range": "날짜 범위",
+			"before": "지정일 이전",
+			"after": "지정일 이후",
+			"apply": "날짜 필터 적용",
+			"exactValue": "{{date}} 당일",
+			"beforeValue": "{{date}} 이전",
+			"afterValue": "{{date}} 이후",
+			"rangeValue": "{{date}} – {{end}}"
+		},
 		"title": "작업",
 		"status": {
 			"label": "상태",
@@ -3587,6 +3693,8 @@
 			"noValuesUsedYet": "No values used yet"
 		},
 		"calendar": {
+			"wrapTaskTitles": "Wrap task titles",
+			"showAllTasks": "Show all tasks per day",
 			"pageTitle": "{{name}} / 캘린더",
 			"title": "캘린더",
 			"previousMonth": "이전 달",
@@ -3757,7 +3865,11 @@
 		},
 		"board": {
 			"reorderFailed": "Could not move task. Please try again.",
-			"keyboardInstructions": "Space를 눌러 미리 보고 Enter를 눌러 이 작업을 엽니다. Alt 또는 Option과 화살표 키로 이동할 수 있습니다."
+			"keyboardInstructions": "Space를 눌러 미리 보고 Enter를 눌러 이 작업을 엽니다. Alt 또는 Option과 화살표 키로 이동할 수 있습니다.",
+			"loadErrorTitle": "이 보드를 불러오지 못했습니다",
+			"loadErrorDescription": "작업을 가져오는 중 문제가 발생했습니다. 연결을 확인하고 다시 시도하세요.",
+			"refreshError": "보드를 새로 고치지 못해 최신 상태가 아닐 수 있습니다.",
+			"tryAgain": "다시 시도"
 		},
 		"recurrence": {
 			"daily_other": "{{count}}일마다",
@@ -3779,7 +3891,9 @@
 			"showOnRows": "행에 표시",
 			"checklistProgress": "체크리스트 진행률",
 			"projectBackground": "프로젝트 배경",
-			"layout": "레이아웃"
+			"layout": "레이아웃",
+			"includeSubtasks": "하위 작업 포함",
+			"useProjectDefault": "프로젝트 기본값 사용"
 		},
 		"filterBar": {
 			"label": "적용된 필터",
@@ -3820,6 +3934,21 @@
 			"startsOn": "시작: {{date}}",
 			"beforeStart": "{{date}}은(는) 시작일 이전입니다",
 			"afterDue": "{{date}}은(는) 마감일 이후입니다"
+		},
+		"timeTracking": {
+			"empty": "아직 기록된 시간이 없습니다.",
+			"loadError": "시간 기록을 불러오지 못했습니다.",
+			"retry": "다시 시도",
+			"running": "실행 중",
+			"start": "타이머 시작",
+			"startError": "타이머를 시작하지 못했습니다.",
+			"stop": "타이머 중지",
+			"stopError": "타이머를 중지하지 못했습니다.",
+			"title": "시간 추적",
+			"unknownUser": "알 수 없음",
+			"durationSeconds": "{{seconds, number}}초",
+			"durationMinutes": "{{minutes, number}}분",
+			"durationHoursMinutes": "{{hours, number}}시간 {{minutes, number}}분"
 		}
 	},
 	"invitations": {
@@ -4155,7 +4284,8 @@
 			"title": "Project management",
 			"titleAccent": "that doesn't become the project.",
 			"description": "Open-source project management with boards, Gantt charts, and GitHub integration. Self-host for free with SSO included, or let Kaneo Cloud handle the hosting.",
-			"pricingCta": "See pricing"
+			"pricingCta": "See pricing",
+			"appStore": "App Store"
 		},
 		"navigation": {
 			"product": "Product",
@@ -4285,6 +4415,11 @@
 				"question": "Can AI clients work with Kaneo?",
 				"answer": "Yes. Kaneo provides an MCP server through the @kaneo/mcp package and an HTTP endpoint. Compatible AI clients can read and update tasks using an API key tied to a user, subject to workspace permissions.",
 				"link": "Read the MCP guide"
+			},
+			"mobile": {
+				"answer": "Yes. Kaneo is on the App Store for iPhone and iPad, and Android is coming soon. The app is free for Kaneo Cloud accounts. Connecting it to a self-hosted server is a one-time $9.99 unlock per person, and like the rest of Kaneo, the app is open source.",
+				"link": "Download on the App Store",
+				"question": "Is there a mobile app?"
 			}
 		},
 		"comparison": {
@@ -4954,7 +5089,8 @@
 				"synced": "동기화됨",
 				"title": "링크",
 				"titleLabel": "제목",
-				"url": "URL"
+				"url": "URL",
+				"openFailed": "Couldn’t open this link."
 			},
 			"menu": {
 				"delete": "작업 삭제",
@@ -5163,7 +5299,9 @@
 			},
 			"removeAttachment": "Remove {{name}}",
 			"previewAttachment": "Preview {{name}}",
-			"uploading": "Uploading {{name}}"
+			"uploading": "Uploading {{name}}",
+			"promptTooLong": "Prompts can be up to 16,000 characters.",
+			"tooManyMentions": "Mention at most 10 tasks or projects."
 		},
 		"errors": {
 			"conflict": "This conversation already has a run in progress.",
@@ -5489,7 +5627,9 @@
 			},
 			"viewAll": "View all",
 			"you": "You",
-			"openRun": "Open run"
+			"openRun": "Open run",
+			"conversationLabel": "This conversation contains automation runs.",
+			"openAutomation": "Open automation"
 		},
 		"code": {
 			"actionsRun": "Actions run",

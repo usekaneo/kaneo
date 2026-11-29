@@ -156,6 +156,13 @@
 				"statusLoadError": "Project statuses couldn’t be loaded."
 			}
 		},
+		"plugins": {
+			"commandFailed": "Perintah plugin gagal",
+			"failedToLoad": "Plugin ini gagal dimuat",
+			"openTaskFailed": "Tidak dapat membuka tugas",
+			"unavailable": "Tampilan plugin ini tidak tersedia",
+			"layoutPageTitle": "{{name}} / {{view}}"
+		},
 		"editor": {
 			"link": {
 				"label": "URL tautan",
@@ -232,7 +239,10 @@
 			"passwordRequired": "Masukkan kata sandi Anda.",
 			"passwordTooShort": "Gunakan minimal 8 karakter.",
 			"disposableEmail": "Gunakan alamat email permanen. Alamat email sekali pakai tidak dapat digunakan untuk membuat akun.",
-			"continueWithEmail": "Lanjutkan dengan email"
+			"continueWithEmail": "Lanjutkan dengan email",
+			"captchaChecking": "Menjalankan pemeriksaan keamanan singkat sebelum Anda dapat melanjutkan.",
+			"captchaFailed": "Pemeriksaan keamanan tidak termuat, jadi proses masuk dijeda. Periksa koneksi atau pemblokir konten Anda.",
+			"captchaRetry": "Coba lagi"
 		},
 		"checkEmail": {
 			"pageTitle": "Periksa Email Anda",
@@ -388,8 +398,6 @@
 				}
 			},
 			"progress": "Langkah {{current}} dari {{total}}",
-			"welcome": "Selamat datang, {{name}}",
-			"settingUp": "Menyiapkan {{name}}",
 			"continue": "Lanjutkan",
 			"signedInAs": "Masuk sebagai {{email}}",
 			"signOut": "Keluar",
@@ -405,7 +413,7 @@
 				"title": "Mulai proyek pertama Anda",
 				"description": "Kami akan menambahkan beberapa tugas awal untuk memandu Anda. Ganti nama atau hapus kapan saja.",
 				"label": "Nama proyek",
-				"numbered": "Tugas akan diberi nomor"
+				"ticketStart": "ID tugas akan dimulai dari {{ticket}}."
 			},
 			"invite": {
 				"title": "Ajak tim Anda",
@@ -430,7 +438,6 @@
 				"paymentNote": "Pembayaran diproses oleh Creem."
 			},
 			"ready": {
-				"eyebrow": "Semua siap",
 				"title": "{{name}} sudah siap",
 				"description": "Inilah yang kami siapkan. Anda dapat mengubah semuanya nanti.",
 				"workspace": "Ruang kerja",
@@ -441,9 +448,6 @@
 				"open": "Buka {{name}}"
 			},
 			"preview": {
-				"live": "Pratinjau langsung {{name}}",
-				"liveNoName": "Pratinjau langsung",
-				"ready": "{{name}} sudah siap",
 				"untitled": "Ruang kerja Anda"
 			}
 		},
@@ -746,7 +750,6 @@
 			"selectViewMode": "Pilih mode tampilan",
 			"board": "Papan",
 			"list": "Daftar",
-			"gantt": "Gantt",
 			"priorityIcons": "Ikon prioritas",
 			"priorityIconsDescription": "Tampilan prioritas tugas di kartu, baris, dan menu.",
 			"priorityIconsMarks": "Tanda",
@@ -948,7 +951,8 @@
 			"connect": "Hubungkan",
 			"configure": "Konfigurasi",
 			"done": "Selesai",
-			"turnedOffByAdmin": "Turned off by an administrator"
+			"turnedOffByAdmin": "Turned off by an administrator",
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status."
 		},
 		"projectVisibility": {
 			"pageTitle": "Visibilitas Proyek",
@@ -1159,7 +1163,9 @@
 			"validation": {
 				"botTokenInvalid": "Masukkan token bot Telegram yang valid",
 				"chatIdRequired": "Chat ID wajib diisi",
-				"threadIdInvalid": "Masukkan ID topik yang valid"
+				"threadIdInvalid": "Masukkan ID topik yang valid",
+				"botTokenRequiredForServer": "Enter the bot token again to use a different server",
+				"serverUrlInvalid": "Enter a valid server URL, for example https://tg.example.com"
 			},
 			"toast": {
 				"saved": "Integrasi Telegram berhasil disimpan",
@@ -1174,6 +1180,9 @@
 			"botTokenPlaceholder": "123456789:AAExampleBotToken",
 			"botTokenHint": "Buat bot dengan BotFather dan tempel tokennya di sini.",
 			"botTokenHintConfigured": "Token saat ini: {{token}}",
+			"serverUrlHint": "Optional. Set this if you run your own Bot API server. Leave empty to use api.telegram.org.",
+			"serverUrlLabel": "Bot API server URL",
+			"serverUrlPlaceholder": "https://api.telegram.org",
 			"chatIdLabel": "Chat ID",
 			"chatIdPlaceholder": "-1001234567890 atau @team_updates",
 			"threadIdLabel": "ID topik",
@@ -1233,7 +1242,8 @@
 				"pr_opened": "Pull request dibuka",
 				"pr_merged": "Pull request digabungkan",
 				"issue_opened": "Issue dibuka",
-				"issue_closed": "Issue ditutup"
+				"issue_closed": "Issue ditutup",
+				"issue_reopened": "Issue dibuka kembali"
 			},
 			"connectMore": "Hubungkan {{providers}} di <link>Integrasi</link> untuk mengotomatiskannya juga.",
 			"dontMove": "Jangan pindahkan",
@@ -1996,8 +2006,51 @@
 				"amountInvalid": "Enter an amount in dollars and cents, like 12.50.",
 				"amountMinimum": "The minimum is {{amount}}.",
 				"amountMaximum": "The maximum is {{amount}}.",
-				"checkout": "Continue to checkout"
+				"checkout": "Continue to checkout",
+				"paymentConfirmed": "Your AI credit was added.",
+				"paymentOtherWorkspace": "This checkout belongs to another workspace.",
+				"paymentReversed": "This AI credit payment was reversed.",
+				"paymentUnknown": "This AI credit payment could not be found.",
+				"switchCheckoutWorkspace": "Switch workspace",
+				"switchCheckoutWorkspaceError": "Couldn't switch to the workspace for this checkout."
 			}
+		},
+		"workspacePlugins": {
+			"empty": {
+				"description": "Plugin ditambahkan oleh administrator instans di kaneo.config.ts. Setelah dipasang, plugin akan muncul di sini agar admin ruang kerja dapat mengaktifkannya.",
+				"link": "Pelajari tentang plugin",
+				"title": "Belum ada plugin terpasang"
+			},
+			"enable": "Aktifkan {{name}}",
+			"form": {
+				"none": "Tidak ada",
+				"save": "Simpan pengaturan",
+				"secretCancel": "Batal",
+				"secretClear": "Hapus",
+				"secretConfigured": "Dikonfigurasi",
+				"secretPlaceholder": "Masukkan nilai baru",
+				"secretReplace": "Ganti",
+				"secretUndo": "Urungkan",
+				"secretWillClear": "Akan dihapus saat Anda menyimpan",
+				"selectPlaceholder": "Pilih opsi"
+			},
+			"loadError": "Tidak dapat memuat plugin. Muat ulang halaman untuk mencoba lagi.",
+			"pageTitle": "Pengaturan Plugin",
+			"status": {
+				"failed": "Gagal dimuat",
+				"loaded": "Aktif",
+				"loading": "Memuat"
+			},
+			"subtitle": "Pilih plugin terpasang yang digunakan ruang kerja ini dan konfigurasikan.",
+			"title": "Plugin",
+			"toast": {
+				"disabled": "{{name}} dinonaktifkan",
+				"enabled": "{{name}} diaktifkan",
+				"invalid": "Beberapa pengaturan perlu diperiksa",
+				"saved": "Pengaturan plugin disimpan",
+				"updateError": "Tidak dapat memperbarui plugin"
+			},
+			"builtIn": "Bawaan"
 		},
 		"syncRules": {
 			"addLabel": "Add label",
@@ -2515,6 +2568,7 @@
 				"roleDeleted": "Role deleted",
 				"roleUpdated": "Role updated",
 				"instanceSettingsUpdated": "Updated instance settings",
+				"pluginDataPurged": "Data plugin dihapus",
 				"webhookCreated": "Created webhook",
 				"webhookDeleted": "Deleted webhook",
 				"webhookSecretRotated": "Rotated webhook secret",
@@ -2825,6 +2879,43 @@
 			"url": "URL",
 			"save": "Save"
 		},
+		"tangledIntegration": {
+			"active": "Enable this connection",
+			"baseUrl": "Tangled read API origin",
+			"branchPattern": "Branch naming pattern",
+			"connect": "Connect Tangled",
+			"disconnectDescription": "This removes the connection and its managed links. Manual links and tasks remain.",
+			"disconnectTitle": "Disconnect Tangled?",
+			"instructions": "Choose a spindle in Tangled, then create a signed webhook using the URL below. The Kaneo API must be publicly reachable without redirects. Pull request events are not linked automatically.",
+			"loadError": "Could not load the Tangled connection.",
+			"outcomeEmpty": "No Tangled deliveries have been processed yet.",
+			"outcomeError": "Could not load the latest delivery result.",
+			"outcomeLoading": "Loading the latest delivery result…",
+			"outcomes": {
+				"branchConflict": "The branch is linked to a different task. Review the existing link.",
+				"branchLinked": "A branch was linked to a task.",
+				"branchUnchanged": "The branch link is up to date.",
+				"branchUnmatched": "The branch name does not match this project's pattern.",
+				"prUnsupported": "Pull request events cannot be linked automatically yet.",
+				"repositoryChanged": "The repository identity changed. Verify and update the connection.",
+				"tagIgnored": "Tag updates are not linked to tasks.",
+				"taskNotFound": "No task matches the branch name.",
+				"upstreamFailed": "Could not read the current branch from Tangled. Check the read API and retry.",
+				"branchMissing": "The branch no longer exists. Scheduled reconciliation removes its link."
+			},
+			"removed": "Tangled connection removed",
+			"removeError": "Could not disconnect Tangled. Try again.",
+			"repositoryDid": "Repository DID",
+			"repositoryId": "Webhook repository identity (owner DID/name)",
+			"repositoryUrl": "Repository URL",
+			"retry": "Retry",
+			"saved": "Tangled connection saved",
+			"saveError": "Could not save the Tangled connection. Check the repository identity and read API, then retry.",
+			"secret": "Webhook secret",
+			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
+			"webhookUrl": "Webhook URL",
+			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
+		},
 		"adminAgent": {
 			"title": "Agent models",
 			"description": "Choose the models everyone can use and the default for new runs. Provider credentials stay on the server.",
@@ -2878,7 +2969,8 @@
 				"navigate": "Navigasi",
 				"open": "Buka",
 				"close": "Tutup"
-			}
+			},
+			"plugins": "Plugin"
 		},
 		"sidebar": {
 			"projects": "Proyek",
@@ -3249,6 +3341,20 @@
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},
 	"tasks": {
+		"dateFilter": {
+			"startDate": "Tanggal mulai",
+			"noDate": "Tanpa tanggal",
+			"condition": "Kondisi tanggal",
+			"exact": "Tanggal tertentu",
+			"range": "Rentang tanggal",
+			"before": "Sebelum",
+			"after": "Setelah",
+			"apply": "Terapkan filter tanggal",
+			"exactValue": "Pada {{date}}",
+			"beforeValue": "Sebelum {{date}}",
+			"afterValue": "Setelah {{date}}",
+			"rangeValue": "{{date}} – {{end}}"
+		},
 		"title": "Tugas",
 		"status": {
 			"label": "Status",
@@ -3722,6 +3828,8 @@
 			}
 		},
 		"calendar": {
+			"wrapTaskTitles": "Wrap task titles",
+			"showAllTasks": "Show all tasks per day",
 			"dayTasksAriaLabel": "Tampilkan semua tugas untuk {{date}}",
 			"moreTasks": "+{{count}} lainnya",
 			"nextMonth": "Bulan berikutnya",
@@ -3757,7 +3865,11 @@
 		},
 		"board": {
 			"reorderFailed": "Could not move task. Please try again.",
-			"keyboardInstructions": "Tekan Spasi untuk pratinjau dan Enter untuk membuka tugas ini. Gunakan Alt atau Option dengan tombol panah untuk memindahkannya."
+			"keyboardInstructions": "Tekan Spasi untuk pratinjau dan Enter untuk membuka tugas ini. Gunakan Alt atau Option dengan tombol panah untuk memindahkannya.",
+			"loadErrorTitle": "Papan ini tidak termuat",
+			"loadErrorDescription": "Terjadi masalah saat mengambil tugasnya. Periksa koneksi Anda dan coba lagi.",
+			"refreshError": "Papan ini tidak dapat diperbarui, jadi mungkin belum terbaru.",
+			"tryAgain": "Coba lagi"
 		},
 		"recurrence": {
 			"daily_other": "Setiap {{count}} hari",
@@ -3779,7 +3891,9 @@
 			"showOnRows": "Tampilkan di baris",
 			"checklistProgress": "Progres daftar periksa",
 			"projectBackground": "Latar belakang proyek",
-			"layout": "Tata letak"
+			"layout": "Tata letak",
+			"includeSubtasks": "Sertakan subtugas",
+			"useProjectDefault": "Gunakan pengaturan bawaan proyek"
 		},
 		"filterBar": {
 			"label": "Filter aktif",
@@ -3820,6 +3934,21 @@
 			"startsOn": "Mulai {{date}}",
 			"beforeStart": "{{date}} sebelum tanggal mulai",
 			"afterDue": "{{date}} setelah tenggat"
+		},
+		"timeTracking": {
+			"empty": "Belum ada waktu yang dicatat.",
+			"loadError": "Gagal memuat catatan waktu.",
+			"retry": "Coba lagi",
+			"running": "Berjalan",
+			"start": "Mulai timer",
+			"startError": "Gagal memulai pengatur waktu.",
+			"stop": "Hentikan pengatur waktu",
+			"stopError": "Gagal menghentikan pengatur waktu.",
+			"title": "Pelacakan waktu",
+			"unknownUser": "Tidak diketahui",
+			"durationSeconds": "{{seconds, number}} dtk",
+			"durationMinutes": "{{minutes, number}} mnt",
+			"durationHoursMinutes": "{{hours, number}} j {{minutes, number}} mnt"
 		}
 	},
 	"invitations": {
@@ -4155,7 +4284,8 @@
 			"title": "Project management",
 			"titleAccent": "that doesn't become the project.",
 			"description": "Open-source project management with boards, Gantt charts, and GitHub integration. Self-host for free with SSO included, or let Kaneo Cloud handle the hosting.",
-			"pricingCta": "See pricing"
+			"pricingCta": "See pricing",
+			"appStore": "App Store"
 		},
 		"navigation": {
 			"product": "Product",
@@ -4285,6 +4415,11 @@
 				"question": "Can AI clients work with Kaneo?",
 				"answer": "Yes. Kaneo provides an MCP server through the @kaneo/mcp package and an HTTP endpoint. Compatible AI clients can read and update tasks using an API key tied to a user, subject to workspace permissions.",
 				"link": "Read the MCP guide"
+			},
+			"mobile": {
+				"answer": "Yes. Kaneo is on the App Store for iPhone and iPad, and Android is coming soon. The app is free for Kaneo Cloud accounts. Connecting it to a self-hosted server is a one-time $9.99 unlock per person, and like the rest of Kaneo, the app is open source.",
+				"link": "Download on the App Store",
+				"question": "Is there a mobile app?"
 			}
 		},
 		"comparison": {
@@ -4455,7 +4590,8 @@
 				"empty": "Tidak ada tautan",
 				"url": "URL",
 				"titleLabel": "Judul",
-				"optional": "Opsional"
+				"optional": "Opsional",
+				"openFailed": "Couldn’t open this link."
 			},
 			"time": {
 				"title": "Waktu",
@@ -5163,7 +5299,9 @@
 			},
 			"removeAttachment": "Remove {{name}}",
 			"previewAttachment": "Preview {{name}}",
-			"uploading": "Uploading {{name}}"
+			"uploading": "Uploading {{name}}",
+			"promptTooLong": "Prompts can be up to 16,000 characters.",
+			"tooManyMentions": "Mention at most 10 tasks or projects."
 		},
 		"errors": {
 			"conflict": "This conversation already has a run in progress.",
@@ -5489,7 +5627,9 @@
 			},
 			"viewAll": "View all",
 			"you": "You",
-			"openRun": "Open run"
+			"openRun": "Open run",
+			"conversationLabel": "This conversation contains automation runs.",
+			"openAutomation": "Open automation"
 		},
 		"code": {
 			"actionsRun": "Actions run",

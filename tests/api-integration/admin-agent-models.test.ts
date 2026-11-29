@@ -142,6 +142,30 @@ it("restores environment defaults and invalidates the active policy cache", asyn
   expect((await requireEffectiveAgentConfig()).model).toBe(sonnet);
 });
 
+it("offers only managed OpenRouter in cloud and rejects unavailable providers before saving", async () => {
+  vi.stubEnv("KANEO_CLOUD", "true");
+  vi.stubEnv("OPENROUTER_API_KEY", "synthetic-openrouter-key");
+  vi.stubEnv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1");
+  const ctx = await setup();
+  const settings = await ctx.app.request("/api/admin/agent/settings");
+  expect(await settings.json()).toMatchObject({
+    enabled: false,
+    providers: [{ id: "openrouter" }],
+  });
+  expect((await ctx.patch({ model: sonnet, models: [sonnet] })).status).toBe(
+    400,
+  );
+
+  const managed = "openrouter:openai/gpt-6-luna";
+  const policy = { model: managed, models: [managed] };
+  vi.stubEnv("OPENROUTER_BASE_URL", "https://custom.example/v1");
+  expect((await ctx.patch(policy)).status).toBe(400);
+  vi.stubEnv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1");
+  const saved = await ctx.patch(policy);
+  expect(saved.status).toBe(200);
+  expect(await saved.json()).toMatchObject({ enabled: true, model: managed });
+});
+
 it("rejects removed models for both new and already queued runs without provider calls", async () => {
   const ctx = await setup();
   await ctx.patch({ model: haiku, models: [sonnet, haiku] });

@@ -1,5 +1,6 @@
 import { and, desc, eq } from "drizzle-orm";
 import db, { schema } from "../../database";
+import { readableProjectScope } from "../run-visibility";
 import type { AgentSubject } from "../types";
 
 export async function listConversations(
@@ -13,6 +14,7 @@ export async function listConversations(
       and(
         eq(schema.agentConversationTable.userId, subject.userId),
         eq(schema.agentConversationTable.workspaceId, subject.workspaceId),
+        readableProjectScope(subject, schema.agentConversationTable.projectId),
         query.projectId
           ? eq(schema.agentConversationTable.projectId, query.projectId)
           : undefined,

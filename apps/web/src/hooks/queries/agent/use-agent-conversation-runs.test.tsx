@@ -11,6 +11,7 @@ import {
 } from "vite-plus/test";
 import getAgentConversationRuns from "@/fetchers/agent/get-agent-conversation-runs";
 import type { AgentRunSummary } from "@/types/agent";
+import { agentQueryKeys } from "./agent-query-keys";
 import useAgentConversationRuns from "./use-agent-conversation-runs";
 
 vi.mock("@/fetchers/agent/get-agent-conversation-runs", () => ({
@@ -22,10 +23,12 @@ afterEach(cleanup);
 const run = (id: number) =>
   ({ id: String(id), prompt: `Turn ${id}` }) as AgentRunSummary;
 
-function setup(conversationId: string | undefined) {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+function setup(
+  conversationId: string | undefined,
+  client = new QueryClient({
+    defaultOptions: { queries: { retry: false, refetchOnMount: false } },
+  }),
+) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
@@ -105,5 +108,26 @@ describe("useAgentConversationRuns", () => {
   it("does not request history before a conversation exists", () => {
     setup(undefined);
     expect(getAgentConversationRuns).not.toHaveBeenCalled();
+  });
+
+  it("refreshes invalidated conversation history when opened again", async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, refetchOnMount: false } },
+    });
+    vi.mocked(getAgentConversationRuns)
+      .mockResolvedValueOnce([run(1)])
+      .mockResolvedValueOnce([run(2), run(1)]);
+    const initial = setup("conversation", client);
+    await waitFor(() => expect(initial.result.current.data).toEqual([run(1)]));
+    initial.unmount();
+    await client.invalidateQueries({
+      queryKey: agentQueryKeys.conversationRuns("workspace", "conversation"),
+    });
+    expect(getAgentConversationRuns).toHaveBeenCalledOnce();
+
+    const reopened = setup("conversation", client);
+    await waitFor(() =>
+      expect(reopened.result.current.data).toEqual([run(1), run(2)]),
+    );
   });
 });

@@ -2,7 +2,11 @@ import { APICallError, wrapLanguageModel, type LanguageModel } from "ai";
 import { eq } from "drizzle-orm";
 import db, { schema } from "../../database";
 import type { ProviderSettings } from "../../agent/providers/types";
-import { aiBillingEnabled, marginBps } from "./config";
+import {
+  aiBillingEnabled,
+  isManagedOpenRouterEndpoint,
+  marginBps,
+} from "./config";
 import { quoteModel } from "./model-quote";
 import { pricedMicroUsd } from "./money";
 import { reserveCredit, settleCredit } from "./wallet";
@@ -20,10 +24,7 @@ export async function meteredModel(
   if (!aiBillingEnabled()) return model;
   if (typeof model === "string")
     throw new Error("Cloud AI requires an explicit model");
-  if (
-    input.settings?.baseURL &&
-    input.settings.baseURL.replace(/\/$/, "") !== "https://openrouter.ai/api/v1"
-  )
+  if (!isManagedOpenRouterEndpoint(input.settings?.baseURL))
     throw new Error("Cloud AI requires the managed OpenRouter endpoint");
   const multiplierBps = marginBps();
   const quote = await quoteModel(
@@ -76,6 +77,16 @@ export async function meteredModel(
             user: reservation.id,
           },
         };
+        let generationId: string | undefined;
+        async function rememberGeneration(id: string | undefined) {
+          if (!id || id === generationId) return;
+          await db
+            .update(schema.aiReservationTable)
+            .set({ generationId: id })
+            .where(eq(schema.aiReservationTable.id, reservation.id));
+          generationId = id;
+        }
+
         // Once a request is sent, a network error does not prove it was free.
         // Retain the reservation if no terminal accounting arrives.
         const result = await Promise.resolve()
@@ -91,23 +102,21 @@ export async function meteredModel(
               await settleCredit(reservation.id, 0n);
             throw error;
           });
-        let generationId: string | undefined;
+        try {
+          await rememberGeneration(
+            result.response?.headers?.["x-generation-id"],
+          );
+        } catch (error) {
+          await result.stream.cancel().catch(() => {});
+          throw error;
+        }
         return {
           ...result,
           stream: result.stream.pipeThrough(
             new TransformStream({
               async transform(chunk, controller) {
-                if (
-                  chunk.type === "response-metadata" &&
-                  chunk.id &&
-                  chunk.id !== generationId
-                ) {
-                  await db
-                    .update(schema.aiReservationTable)
-                    .set({ generationId: chunk.id })
-                    .where(eq(schema.aiReservationTable.id, reservation.id));
-                  generationId = chunk.id;
-                }
+                if (chunk.type === "response-metadata")
+                  await rememberGeneration(chunk.id);
                 if (chunk.type === "finish") {
                   const accounting = chunk.providerMetadata?.openrouter?.usage;
                   const cost =

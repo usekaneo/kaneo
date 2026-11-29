@@ -190,7 +190,7 @@ export async function handleGitlabMergeRequestOpened(
       const targetStatus = await resolveTargetStatus(
         integration.projectId,
         "pr_opened",
-        config.statusTransitions?.onPROpen || "in-review",
+        null,
         database,
       );
 
@@ -204,7 +204,7 @@ export async function handleGitlabMergeRequestOpened(
         wasDraft ||
         !(await isTaskInFinalState(currentTask, database));
 
-      if (currentTask.status !== targetStatus && canMove) {
+      if (targetStatus && currentTask.status !== targetStatus && canMove) {
         const statusResult = await updateTaskStatus(
           task.id,
           targetStatus,
@@ -216,6 +216,7 @@ export async function handleGitlabMergeRequestOpened(
         ) {
           afterCommit(() =>
             publishEvent("task.status_changed", {
+              workspaceId: integration.project?.workspaceId,
               taskId: statusResult.after.id,
               projectId: statusResult.after.projectId,
               userId: null,

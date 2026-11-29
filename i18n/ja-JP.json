@@ -156,6 +156,13 @@
 				"statusLoadError": "Project statuses couldn’t be loaded."
 			}
 		},
+		"plugins": {
+			"commandFailed": "プラグインのコマンドが失敗しました",
+			"failedToLoad": "このプラグインを読み込めませんでした",
+			"openTaskFailed": "タスクを開けませんでした",
+			"unavailable": "このプラグインのビューは利用できません",
+			"layoutPageTitle": "{{name}} / {{view}}"
+		},
 		"editor": {
 			"link": {
 				"label": "リンク URL",
@@ -232,7 +239,10 @@
 			"passwordRequired": "パスワードを入力してください。",
 			"passwordTooShort": "8文字以上で入力してください。",
 			"disposableEmail": "恒久的なメールアドレスを使用してください。使い捨てのメールアドレスではアカウントを作成できません。",
-			"continueWithEmail": "メールアドレスで続ける"
+			"continueWithEmail": "メールアドレスで続ける",
+			"captchaChecking": "続行する前に簡単なセキュリティチェックを行っています。",
+			"captchaFailed": "セキュリティチェックを読み込めなかったため、サインインを一時停止しています。接続またはコンテンツブロッカーを確認してください。",
+			"captchaRetry": "再試行"
 		},
 		"checkEmail": {
 			"pageTitle": "メールを確認してください",
@@ -388,8 +398,6 @@
 				}
 			},
 			"progress": "ステップ {{current}}/{{total}}",
-			"welcome": "ようこそ、{{name}} さん",
-			"settingUp": "{{name}} をセットアップ中",
 			"continue": "続ける",
 			"signedInAs": "{{email}} でサインイン中",
 			"signOut": "サインアウト",
@@ -405,7 +413,7 @@
 				"title": "最初のプロジェクトを作成しましょう",
 				"description": "使い方がわかるように、いくつかのサンプルタスクを追加します。名前の変更や削除はいつでもできます。",
 				"label": "プロジェクト名",
-				"numbered": "タスク番号の例"
+				"ticketStart": "タスクIDは {{ticket}} から始まります。"
 			},
 			"invite": {
 				"title": "チームを招待しましょう",
@@ -430,7 +438,6 @@
 				"paymentNote": "お支払いは Creem によって処理されます。"
 			},
 			"ready": {
-				"eyebrow": "準備完了",
 				"title": "{{name}} の準備ができました",
 				"description": "以下の内容を設定しました。すべて後から変更できます。",
 				"workspace": "ワークスペース",
@@ -441,9 +448,6 @@
 				"open": "{{name}} を開く"
 			},
 			"preview": {
-				"live": "{{name}} のライブプレビュー",
-				"liveNoName": "ライブプレビュー",
-				"ready": "{{name}} の準備ができました",
 				"untitled": "あなたのワークスペース"
 			}
 		},
@@ -746,7 +750,6 @@
 			"selectViewMode": "ビューモードを選択",
 			"board": "ボード",
 			"list": "リスト",
-			"gantt": "ガント",
 			"priorityIcons": "優先度アイコン",
 			"priorityIconsDescription": "カード、行、メニューでのタスク優先度の表示方法。",
 			"priorityIconsMarks": "マーク",
@@ -1192,7 +1195,8 @@
 			"connect": "接続",
 			"configure": "設定",
 			"done": "完了",
-			"turnedOffByAdmin": "Turned off by an administrator"
+			"turnedOffByAdmin": "Turned off by an administrator",
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status."
 		},
 		"projectVisibility": {
 			"pageTitle": "プロジェクトの公開設定",
@@ -1403,7 +1407,9 @@
 			"validation": {
 				"botTokenInvalid": "有効な Telegram ボットトークンを入力してください",
 				"chatIdRequired": "チャット ID は必須です",
-				"threadIdInvalid": "有効なトピック ID を入力してください"
+				"threadIdInvalid": "有効なトピック ID を入力してください",
+				"botTokenRequiredForServer": "Enter the bot token again to use a different server",
+				"serverUrlInvalid": "Enter a valid server URL, for example https://tg.example.com"
 			},
 			"toast": {
 				"saved": "Telegram 連携を保存しました",
@@ -1418,6 +1424,9 @@
 			"botTokenPlaceholder": "123456789:AAExampleBotToken",
 			"botTokenHint": "BotFather でボットを作成し、そのトークンをここに貼り付けます。",
 			"botTokenHintConfigured": "現在のトークン: {{token}}",
+			"serverUrlHint": "Optional. Set this if you run your own Bot API server. Leave empty to use api.telegram.org.",
+			"serverUrlLabel": "Bot API server URL",
+			"serverUrlPlaceholder": "https://api.telegram.org",
 			"chatIdLabel": "チャット ID",
 			"chatIdPlaceholder": "-1001234567890 または @team_updates",
 			"threadIdLabel": "トピック ID",
@@ -1477,7 +1486,8 @@
 				"pr_opened": "プルリクエストのオープン",
 				"pr_merged": "プルリクエストのマージ",
 				"issue_opened": "Issue のオープン",
-				"issue_closed": "Issue のクローズ"
+				"issue_closed": "Issue のクローズ",
+				"issue_reopened": "Issue の再オープン"
 			},
 			"connectMore": "<link>連携</link>で {{providers}} を接続すると、こちらも自動化できます。",
 			"dontMove": "移動しない",
@@ -1996,8 +2006,51 @@
 				"amountInvalid": "Enter an amount in dollars and cents, like 12.50.",
 				"amountMinimum": "The minimum is {{amount}}.",
 				"amountMaximum": "The maximum is {{amount}}.",
-				"checkout": "Continue to checkout"
+				"checkout": "Continue to checkout",
+				"paymentConfirmed": "Your AI credit was added.",
+				"paymentOtherWorkspace": "This checkout belongs to another workspace.",
+				"paymentReversed": "This AI credit payment was reversed.",
+				"paymentUnknown": "This AI credit payment could not be found.",
+				"switchCheckoutWorkspace": "Switch workspace",
+				"switchCheckoutWorkspaceError": "Couldn't switch to the workspace for this checkout."
 			}
+		},
+		"workspacePlugins": {
+			"empty": {
+				"description": "プラグインはインスタンスの管理者が kaneo.config.ts で追加します。インストールされたプラグインはここに表示され、ワークスペースの管理者が有効にできます。",
+				"link": "プラグインについて詳しく見る",
+				"title": "インストール済みのプラグインはありません"
+			},
+			"enable": "{{name}} を有効にする",
+			"form": {
+				"none": "なし",
+				"save": "設定を保存",
+				"secretCancel": "キャンセル",
+				"secretClear": "クリア",
+				"secretConfigured": "設定済み",
+				"secretPlaceholder": "新しい値を入力",
+				"secretReplace": "置き換え",
+				"secretUndo": "元に戻す",
+				"secretWillClear": "保存するとクリアされます",
+				"selectPlaceholder": "オプションを選択"
+			},
+			"loadError": "プラグインを読み込めませんでした。ページを再読み込みしてもう一度お試しください。",
+			"pageTitle": "プラグイン設定",
+			"status": {
+				"failed": "読み込み失敗",
+				"loaded": "有効",
+				"loading": "読み込み中"
+			},
+			"subtitle": "このワークスペースで使用するインストール済みプラグインを選択し、設定します。",
+			"title": "プラグイン",
+			"toast": {
+				"disabled": "{{name}} を無効にしました",
+				"enabled": "{{name}} を有効にしました",
+				"invalid": "確認が必要な設定があります",
+				"saved": "プラグイン設定を保存しました",
+				"updateError": "プラグインを更新できませんでした"
+			},
+			"builtIn": "組み込み"
 		},
 		"syncRules": {
 			"addLabel": "Add label",
@@ -2515,6 +2568,7 @@
 				"roleDeleted": "Role deleted",
 				"roleUpdated": "Role updated",
 				"instanceSettingsUpdated": "Updated instance settings",
+				"pluginDataPurged": "プラグインのデータを削除しました",
 				"webhookCreated": "Created webhook",
 				"webhookDeleted": "Deleted webhook",
 				"webhookSecretRotated": "Rotated webhook secret",
@@ -2825,6 +2879,43 @@
 			"url": "URL",
 			"save": "Save"
 		},
+		"tangledIntegration": {
+			"active": "Enable this connection",
+			"baseUrl": "Tangled read API origin",
+			"branchPattern": "Branch naming pattern",
+			"connect": "Connect Tangled",
+			"disconnectDescription": "This removes the connection and its managed links. Manual links and tasks remain.",
+			"disconnectTitle": "Disconnect Tangled?",
+			"instructions": "Choose a spindle in Tangled, then create a signed webhook using the URL below. The Kaneo API must be publicly reachable without redirects. Pull request events are not linked automatically.",
+			"loadError": "Could not load the Tangled connection.",
+			"outcomeEmpty": "No Tangled deliveries have been processed yet.",
+			"outcomeError": "Could not load the latest delivery result.",
+			"outcomeLoading": "Loading the latest delivery result…",
+			"outcomes": {
+				"branchConflict": "The branch is linked to a different task. Review the existing link.",
+				"branchLinked": "A branch was linked to a task.",
+				"branchUnchanged": "The branch link is up to date.",
+				"branchUnmatched": "The branch name does not match this project's pattern.",
+				"prUnsupported": "Pull request events cannot be linked automatically yet.",
+				"repositoryChanged": "The repository identity changed. Verify and update the connection.",
+				"tagIgnored": "Tag updates are not linked to tasks.",
+				"taskNotFound": "No task matches the branch name.",
+				"upstreamFailed": "Could not read the current branch from Tangled. Check the read API and retry.",
+				"branchMissing": "The branch no longer exists. Scheduled reconciliation removes its link."
+			},
+			"removed": "Tangled connection removed",
+			"removeError": "Could not disconnect Tangled. Try again.",
+			"repositoryDid": "Repository DID",
+			"repositoryId": "Webhook repository identity (owner DID/name)",
+			"repositoryUrl": "Repository URL",
+			"retry": "Retry",
+			"saved": "Tangled connection saved",
+			"saveError": "Could not save the Tangled connection. Check the repository identity and read API, then retry.",
+			"secret": "Webhook secret",
+			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
+			"webhookUrl": "Webhook URL",
+			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
+		},
 		"adminAgent": {
 			"title": "Agent models",
 			"description": "Choose the models everyone can use and the default for new runs. Provider credentials stay on the server.",
@@ -2878,7 +2969,8 @@
 				"navigate": "移動",
 				"open": "開く",
 				"close": "閉じる"
-			}
+			},
+			"plugins": "プラグイン"
 		},
 		"sidebar": {
 			"projects": "プロジェクト",
@@ -3249,6 +3341,20 @@
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},
 	"tasks": {
+		"dateFilter": {
+			"startDate": "開始日",
+			"noDate": "日付なし",
+			"condition": "日付の条件",
+			"exact": "指定日",
+			"range": "日付範囲",
+			"before": "指定日より前",
+			"after": "指定日より後",
+			"apply": "日付フィルターを適用",
+			"exactValue": "{{date}}",
+			"beforeValue": "{{date}}より前",
+			"afterValue": "{{date}}より後",
+			"rangeValue": "{{date}} – {{end}}"
+		},
 		"title": "タスク",
 		"status": {
 			"label": "ステータス",
@@ -3587,6 +3693,8 @@
 			"noValuesUsedYet": "No values used yet"
 		},
 		"calendar": {
+			"wrapTaskTitles": "Wrap task titles",
+			"showAllTasks": "Show all tasks per day",
 			"pageTitle": "{{name}} / カレンダー",
 			"title": "カレンダー",
 			"previousMonth": "前月",
@@ -3757,7 +3865,11 @@
 		},
 		"board": {
 			"reorderFailed": "Could not move task. Please try again.",
-			"keyboardInstructions": "Space でプレビュー、Enter でこのタスクを開きます。Alt または Option と矢印キーで移動できます。"
+			"keyboardInstructions": "Space でプレビュー、Enter でこのタスクを開きます。Alt または Option と矢印キーで移動できます。",
+			"loadErrorTitle": "このボードを読み込めませんでした",
+			"loadErrorDescription": "タスクの取得中に問題が発生しました。接続を確認して、もう一度お試しください。",
+			"refreshError": "ボードを更新できなかったため、内容が古い可能性があります。",
+			"tryAgain": "再試行"
 		},
 		"recurrence": {
 			"daily_other": "{{count}}日ごと",
@@ -3779,7 +3891,9 @@
 			"showOnRows": "行に表示",
 			"checklistProgress": "チェックリストの進捗",
 			"projectBackground": "プロジェクトの背景",
-			"layout": "レイアウト"
+			"layout": "レイアウト",
+			"includeSubtasks": "サブタスクを含める",
+			"useProjectDefault": "プロジェクトの既定値を使用"
 		},
 		"filterBar": {
 			"label": "適用中のフィルター",
@@ -3820,6 +3934,21 @@
 			"startsOn": "開始: {{date}}",
 			"beforeStart": "{{date}} は開始日より前です",
 			"afterDue": "{{date}} は期日より後です"
+		},
+		"timeTracking": {
+			"empty": "まだ時間が記録されていません。",
+			"loadError": "時間の記録を読み込めませんでした。",
+			"retry": "再試行",
+			"running": "計測中",
+			"start": "タイマーを開始",
+			"startError": "タイマーを開始できませんでした。",
+			"stop": "タイマーを停止",
+			"stopError": "タイマーを停止できませんでした。",
+			"title": "時間の記録",
+			"unknownUser": "不明なユーザー",
+			"durationSeconds": "{{seconds, number}}秒",
+			"durationMinutes": "{{minutes, number}}分",
+			"durationHoursMinutes": "{{hours, number}}時間 {{minutes, number}}分"
 		}
 	},
 	"invitations": {
@@ -4155,7 +4284,8 @@
 			"title": "Project management",
 			"titleAccent": "that doesn't become the project.",
 			"description": "Open-source project management with boards, Gantt charts, and GitHub integration. Self-host for free with SSO included, or let Kaneo Cloud handle the hosting.",
-			"pricingCta": "See pricing"
+			"pricingCta": "See pricing",
+			"appStore": "App Store"
 		},
 		"navigation": {
 			"product": "Product",
@@ -4285,6 +4415,11 @@
 				"question": "Can AI clients work with Kaneo?",
 				"answer": "Yes. Kaneo provides an MCP server through the @kaneo/mcp package and an HTTP endpoint. Compatible AI clients can read and update tasks using an API key tied to a user, subject to workspace permissions.",
 				"link": "Read the MCP guide"
+			},
+			"mobile": {
+				"answer": "Yes. Kaneo is on the App Store for iPhone and iPad, and Android is coming soon. The app is free for Kaneo Cloud accounts. Connecting it to a self-hosted server is a one-time $9.99 unlock per person, and like the rest of Kaneo, the app is open source.",
+				"link": "Download on the App Store",
+				"question": "Is there a mobile app?"
 			}
 		},
 		"comparison": {
@@ -4954,7 +5089,8 @@
 				"synced": "同期済み",
 				"title": "リンク",
 				"titleLabel": "タイトル",
-				"url": "URL"
+				"url": "URL",
+				"openFailed": "Couldn’t open this link."
 			},
 			"menu": {
 				"delete": "タスクを削除",
@@ -5163,7 +5299,9 @@
 			},
 			"removeAttachment": "Remove {{name}}",
 			"previewAttachment": "Preview {{name}}",
-			"uploading": "Uploading {{name}}"
+			"uploading": "Uploading {{name}}",
+			"promptTooLong": "Prompts can be up to 16,000 characters.",
+			"tooManyMentions": "Mention at most 10 tasks or projects."
 		},
 		"errors": {
 			"conflict": "This conversation already has a run in progress.",
@@ -5489,7 +5627,9 @@
 			},
 			"viewAll": "View all",
 			"you": "You",
-			"openRun": "Open run"
+			"openRun": "Open run",
+			"conversationLabel": "This conversation contains automation runs.",
+			"openAutomation": "Open automation"
 		},
 		"code": {
 			"actionsRun": "Actions run",

@@ -4,9 +4,10 @@ const suggestionKeys = ["risk", "workload", "statusUpdate"] as const;
 
 type AgentSuggestionsProps = {
   onPick: (prompt: string) => void;
+  disabled?: boolean;
 };
 
-export function AgentSuggestions({ onPick }: AgentSuggestionsProps) {
+export function AgentSuggestions({ onPick, disabled }: AgentSuggestionsProps) {
   const { t } = useTranslation();
 
   return (
@@ -15,7 +16,8 @@ export function AgentSuggestions({ onPick }: AgentSuggestionsProps) {
         <button
           key={key}
           type="button"
-          className="h-6.5 rounded-full border border-border/80 px-2.5 font-medium text-foreground/80 text-xs transition-colors hover:bg-muted hover:text-foreground"
+          className="h-6.5 rounded-full border border-border/80 px-2.5 font-medium text-foreground/80 text-xs transition-colors hover:bg-muted hover:text-foreground disabled:opacity-64"
+          disabled={disabled}
           onClick={() => onPick(t(`agent:suggestions.${key}`))}
         >
           {t(`agent:suggestions.${key}`)}

@@ -51,6 +51,7 @@ export function AutomationForm({
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
+    if (pending) return;
     setSubmitted(true);
     if (Object.keys(validateAutomationDraft(draft)).length > 0) return;
     onSubmit(draft);

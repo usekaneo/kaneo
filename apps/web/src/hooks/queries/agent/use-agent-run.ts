@@ -13,6 +13,7 @@ function useAgentRun(
     queryKey: agentQueryKeys.run(workspaceId, runId ?? ""),
     queryFn: () => getAgentRun(workspaceId, runId ?? ""),
     enabled: Boolean(runId),
+    refetchOnMount: ({ state }) => (watch ? "always" : state.isInvalidated),
     // Shared viewers receive no owner socket events. Keep review/undo state
     // current for them after execution finishes, too.
     refetchInterval: (query) =>
