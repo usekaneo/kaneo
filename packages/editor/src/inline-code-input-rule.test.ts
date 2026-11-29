@@ -67,6 +67,22 @@ describe("InlineCodeInputRule", () => {
     ]);
   });
 
+  it("keeps the caret after the space when text input arrives before the selection update", () => {
+    const instance = createEditor("<p>`hi`</p>");
+    instance.commands.setTextSelection(4);
+
+    const inputPosition = 5;
+    const handled = instance.view.someProp("handleTextInput", (fn) =>
+      fn(instance.view, inputPosition, inputPosition, " ", () =>
+        instance.state.tr.insertText(" ", inputPosition, inputPosition),
+      ),
+    );
+
+    expect(handled).toBe(true);
+    typeText(instance, "x");
+    expect(instance.getHTML()).toBe("<p><code>hi</code> x</p>");
+  });
+
   it("still formats inline code when typing closing backtick directly", () => {
     const instance = createEditor();
     instance.commands.focus("end");
