@@ -10,6 +10,7 @@ import { validationHookWithMessage } from "./errors/validation-error";
 import { handleGiteaWebhookRoute } from "./gitea-integration";
 import { handleGithubWebhookRoute } from "./github-integration";
 import { handleGitlabWebhookRoute } from "./gitlab-integration";
+import { tangledWebhook } from "./tangled-integration/webhook";
 import getInstanceStatus from "./instance/controllers/get-instance-status";
 import { createRoute, errorResponse, jsonResponse, z } from "./openapi";
 import { dispatchPluginWebhook, servePluginAsset } from "./plugin-host";
@@ -156,6 +157,8 @@ export function registerPublicRoutes(api: OpenAPIHono<ApiEnvironment>) {
 
   api.route("/calendar-feed", publicCalendarFeed);
 
+  const tangledWebhookApi = api.route("/tangled-integration", tangledWebhook);
+
   api.post("/github-integration/webhook", handleGithubWebhookRoute);
 
   api.post(
@@ -184,5 +187,5 @@ export function registerPublicRoutes(api: OpenAPIHono<ApiEnvironment>) {
     return c.json(result);
   });
 
-  return { publicProjectApi, invitationPublicApi };
+  return { publicProjectApi, invitationPublicApi, tangledWebhookApi };
 }
