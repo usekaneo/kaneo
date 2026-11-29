@@ -15,16 +15,17 @@ export function useReorderTasks() {
       ...request
     }: TaskReorder & { previousBoard: ProjectWithTasks }) =>
       reorderTasks(request),
-    onSuccess: (_result, variables) => {
+    onSuccess: async (_result, variables) => {
       if (variables.tasks.some((task) => task.status !== undefined)) {
         invalidateMyWork(queryClient);
         void queryClient.invalidateQueries({ queryKey: ["projects"] });
       }
-      void queryClient.invalidateQueries({
-        queryKey: ["tasks", variables.projectId],
-      });
       for (const task of variables.tasks)
         void queryClient.invalidateQueries({ queryKey: ["task", task.id] });
+      // Keep move queues pending until the replacement board is available.
+      await queryClient.invalidateQueries({
+        queryKey: ["tasks", variables.projectId],
+      });
     },
     onError: (_error, { projectId, previousBoard, tasks }) => {
       const queryKey = ["tasks", projectId];

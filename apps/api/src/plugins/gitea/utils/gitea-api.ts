@@ -1,3 +1,4 @@
+import { providerRateLimitHeaders } from "../../sync/provider-rate-limit-headers";
 import * as Sentry from "@sentry/node";
 import { destinationFetch } from "../../../import/destination-fetch";
 import { assertPublicDestination } from "../../../utils/assert-public-destination";
@@ -57,6 +58,7 @@ export class GiteaApiError extends Error {
     public status: number,
     public kind: GiteaApiErrorKind,
     public body?: string,
+    public response?: { headers: Record<string, string> },
   ) {
     super(message);
     this.name = "GiteaApiError";
@@ -135,6 +137,7 @@ export async function giteaFetch<T>(
         res.status,
         "HTTP_ERROR",
         text,
+        { headers: providerRateLimitHeaders(res.headers) },
       );
     }
 

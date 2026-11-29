@@ -205,3 +205,25 @@ it("keeps board refetches working after a passive cache reader mounts", async ()
   await waitFor(() => expect(reader.result.current).toBe("NEW"));
   expect(getTasks).toHaveBeenCalledTimes(2);
 });
+
+it("lets passive readers select a first page without caching a partial board", async () => {
+  let complete!: (board: unknown) => void;
+  const firstPage = { id: "active", slug: "FIRST", columns: [] };
+  const final = { ...firstPage, slug: "FINAL" };
+  getTasks.mockImplementationOnce((_id, _signal, onProgress) => {
+    onProgress(firstPage);
+    return new Promise((resolve) => {
+      complete = resolve;
+    });
+  });
+
+  renderHook(() => useGetTasks("active"), { wrapper: Wrapper });
+  const reader = renderHook(() => useCachedProject((project) => project.slug), {
+    wrapper: Wrapper,
+  });
+
+  await waitFor(() => expect(reader.result.current).toBe("FIRST"));
+  expect(queryClient.getQueryData(["tasks", "active"])).toBeUndefined();
+  act(() => complete(final));
+  await waitFor(() => expect(reader.result.current).toBe("FINAL"));
+});

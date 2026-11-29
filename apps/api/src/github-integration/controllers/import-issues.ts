@@ -1,4 +1,7 @@
-import { readProviderPage } from "../../import/read-provider-page";
+import {
+  ProviderImportRateLimitError,
+  readProviderPage,
+} from "../../import/read-provider-page";
 import { runProviderPages } from "../../import/run-provider-pages";
 import { confirmedFieldLabels } from "../../plugins/sync/field-labels";
 import { acceptsIssue, readSyncRules } from "../../plugins/sync/rules";
@@ -183,9 +186,12 @@ export async function importIssues(projectId: string, runId?: string) {
         payload = await readProviderPage(() =>
           fetchImportPage(octokit, config, checkpoint.state),
         );
-      } catch {
+      } catch (error) {
         throw new HTTPException(502, {
-          message: "GitHub import paused; retry to resume saved progress",
+          message:
+            error instanceof ProviderImportRateLimitError
+              ? `${error.message} Retrying will resume saved progress.`
+              : "GitHub import paused; retry to resume saved progress",
         });
       }
       const rules = readSyncRules(integration.config);
