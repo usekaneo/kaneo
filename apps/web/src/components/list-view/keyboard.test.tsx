@@ -236,9 +236,11 @@ it("moves a nested-only subtask optimistically and sends only reorder fields", a
   press("j", "KeyJ");
   press("ArrowDown", "ArrowDown", true);
 
-  expect(
-    document.querySelector('[data-task-row-id="parent/child"]'),
-  ).toHaveAttribute("data-task-position", "2");
+  await waitFor(() =>
+    expect(
+      document.querySelector('[data-task-row-id="parent/child"]'),
+    ).toHaveAttribute("data-task-position", "2"),
+  );
   expect(document.querySelector('[data-task-row-id="child"]')).toBeNull();
   const optimistic = queryClient.getQueryData<ProjectWithTasks>([
     "tasks",

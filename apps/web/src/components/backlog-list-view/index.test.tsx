@@ -263,7 +263,7 @@ it("rolls back an optimistic backlog status change", () => {
   ).toEqual(project);
 });
 
-it.each([null, -1, 2_147_483_646, 2_147_483_647])(
+it.each([null, 2_147_483_646, 2_147_483_647])(
   "can move a backlog task after a legacy position of %s",
   (position) => {
     const [moving, task] = makeTasks("planned", 2);
@@ -291,6 +291,21 @@ it("keeps the original order of tied positions when rolling back a backlog move"
   const current = { ...project, plannedTasks: [moving, tied] };
 
   const moved = moveBacklogTask(current, moving.id, "archived");
+  expect(
+    moved && rollbackBoardReorder(moved.project, current, moved.tasks),
+  ).toEqual(current);
+});
+
+it("restores a negative legacy position after a cross-section move rolls back", () => {
+  const moving = project.plannedTasks[0];
+  const target = { ...project.archivedTasks[0], position: -1 };
+  const current = { ...project, archivedTasks: [target] };
+
+  const moved = moveBacklogTask(current, moving.id, "archived");
+  expect(moved?.tasks).toEqual([
+    { id: target.id, position: 0 },
+    { id: moving.id, position: 1, status: "archived" },
+  ]);
   expect(
     moved && rollbackBoardReorder(moved.project, current, moved.tasks),
   ).toEqual(current);

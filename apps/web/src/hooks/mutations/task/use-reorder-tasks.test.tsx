@@ -22,12 +22,18 @@ afterEach(cleanup);
 
 it("keeps the move pending until the refreshed board is available", async () => {
   const key = ["tasks", "project"];
-  const board = {
+  const board: ProjectWithTasks = {
     id: "project",
+    workspaceId: "workspace",
+    name: "Project",
+    slug: "PROJ",
+    description: null,
+    icon: null,
+    isPublic: false,
     columns: [],
     plannedTasks: [],
     archivedTasks: [],
-  } as ProjectWithTasks;
+  };
   const client = new QueryClient();
   client.setQueryData(key, board);
   const wrapper = ({ children }: { children: ReactNode }) => (

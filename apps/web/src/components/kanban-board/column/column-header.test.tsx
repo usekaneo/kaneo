@@ -62,7 +62,9 @@ it("prevents archive confirmation while the board is partial and includes hidden
     true,
   );
   expect(m.archive.disabled).toBe(true);
-  act(() => m.archive.onConfirm?.());
+  await act(async () => {
+    await m.archive.onConfirm?.();
+  });
   expect(m.mutate).not.toHaveBeenCalled();
   const complete = {
     ...column,
@@ -77,6 +79,8 @@ it("prevents archive confirmation while the board is partial and includes hidden
   );
   expect(m.archive.taskCount).toBe(2);
   m.mutate.mockResolvedValueOnce({ success: true, updatedCount: 2 });
-  await act(async () => void (await m.archive.onConfirm?.()));
+  await act(async () => {
+    await m.archive.onConfirm?.();
+  });
   expect(m.mutate).toHaveBeenCalledExactlyOnceWith(["a", "b"]);
 });

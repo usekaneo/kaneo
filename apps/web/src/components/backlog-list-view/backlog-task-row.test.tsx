@@ -5,6 +5,7 @@ import {
   fireEvent,
   render as renderWithoutClient,
   screen,
+  waitFor,
 } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
 import {
@@ -262,7 +263,7 @@ describe("backlog row subscriptions", () => {
     ).not.toBeNull();
   });
 
-  it("ignores unrelated project updates but keeps task numbers in sync with the slug", () => {
+  it("ignores unrelated project updates but keeps task numbers in sync with the slug", async () => {
     render(
       <>
         <BacklogTaskRow task={task} />
@@ -270,23 +271,23 @@ describe("backlog row subscriptions", () => {
       </>,
     );
     useSortable.mockClear();
-    act(() =>
+    await act(async () => {
       testQueryClient.setQueryData(["tasks", project.id], {
         ...project,
         description: "Updated description",
-      }),
-    );
+      });
+    });
     expect(useSortable).not.toHaveBeenCalled();
-    act(() =>
+    act(() => {
       testQueryClient.setQueryData(["tasks", project.id], {
         ...project,
         slug: "NEW",
-      }),
-    );
+      });
+    });
+    await waitFor(() => expect(screen.getAllByText("NEW-1")).toHaveLength(2));
     expect(
       useSortable.mock.calls.map(([options]) => options.id).sort(),
     ).toEqual(["task-1", "task-2"]);
-    expect(screen.getAllByText("NEW-1")).toHaveLength(2);
   });
 
   it("skips unchanged task props but renders refreshed task data", () => {

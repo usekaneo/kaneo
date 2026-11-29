@@ -215,12 +215,16 @@ it("blocks archive-all on partial boards and includes hidden tasks once complete
     true,
   );
   expect(m.archive.disabled).toBe(true);
-  act(() => m.archive.onConfirm?.());
+  await act(async () => {
+    await m.archive.onConfirm?.();
+  });
   expect(m.mutate).not.toHaveBeenCalled();
   rerender(<ListView project={project} completeProject={complete} />);
   expect(m.archive.taskCount).toBe(2);
   m.mutate.mockResolvedValueOnce({ success: true, updatedCount: 2 });
-  await act(async () => void (await m.archive.onConfirm?.()));
+  await act(async () => {
+    await m.archive.onConfirm?.();
+  });
   expect(m.mutate).toHaveBeenCalledExactlyOnceWith(["a", "b"]);
 });
 
