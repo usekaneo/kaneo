@@ -8,7 +8,7 @@ export function BlogCta({ compact = false }: { compact?: boolean }) {
   return (
     <aside
       className={cn(
-        "rounded-xl border bg-sidebar",
+        "rounded-3xl border bg-sidebar",
         compact ? "p-6" : "p-6 md:p-8",
       )}
     >
@@ -38,7 +38,10 @@ export function BlogCta({ compact = false }: { compact?: boolean }) {
       >
         <Button
           size="lg"
-          className={cn("h-12 px-5 text-sm sm:h-12", compact && "w-full")}
+          className={cn(
+            "h-12 rounded-full px-5 text-sm sm:h-12",
+            compact && "w-full",
+          )}
           render={<a href={SIGN_UP} />}
         >
           Start a 14-day free trial
@@ -46,7 +49,10 @@ export function BlogCta({ compact = false }: { compact?: boolean }) {
         <Button
           variant="outline"
           size="lg"
-          className={cn("h-12 px-5 text-sm sm:h-12", compact && "w-full")}
+          className={cn(
+            "h-12 rounded-full px-5 text-sm sm:h-12",
+            compact && "w-full",
+          )}
           render={<a href={PRICING} />}
         >
           See pricing

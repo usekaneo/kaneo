@@ -13,7 +13,7 @@ export function CommunityProjectCard({
 
   return (
     <a
-      className="group flex h-full flex-col rounded-xl border bg-sidebar p-6 transition-colors focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4 hover:border-foreground/30 md:p-8"
+      className="group flex h-full flex-col rounded-3xl border bg-sidebar p-6 transition-colors focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4 hover:border-foreground/30 md:p-8"
       href={project.href}
       rel="noreferrer"
       target="_blank"

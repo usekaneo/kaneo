@@ -17619,6 +17619,501 @@
 			"type": "object",
 			"additionalProperties": false,
 			"properties": {
+				"interior": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"pricingTitle": {
+							"type": "string"
+						},
+						"pricingLead": {
+							"type": "string"
+						},
+						"blogTitle": {
+							"type": "string"
+						},
+						"blogLead": {
+							"type": "string"
+						},
+						"guidesTitle": {
+							"type": "string"
+						},
+						"guidesLead": {
+							"type": "string"
+						},
+						"guidesNavigation": {
+							"type": "string"
+						},
+						"comparisonsTitle": {
+							"type": "string"
+						},
+						"comparisonsLead": {
+							"type": "string"
+						},
+						"comparisonsNavigation": {
+							"type": "string"
+						},
+						"communityTitle": {
+							"type": "string"
+						},
+						"communityLead": {
+							"type": "string"
+						}
+					},
+					"required": [
+						"pricingTitle",
+						"pricingLead",
+						"blogTitle",
+						"blogLead",
+						"guidesTitle",
+						"guidesLead",
+						"guidesNavigation",
+						"comparisonsTitle",
+						"comparisonsLead",
+						"comparisonsNavigation",
+						"communityTitle",
+						"communityLead"
+					]
+				},
+				"homepage": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"lead": {
+							"type": "string"
+						},
+						"selfHost": {
+							"type": "string"
+						},
+						"docs": {
+							"type": "string"
+						},
+						"signIn": {
+							"type": "string"
+						},
+						"getStarted": {
+							"type": "string"
+						},
+						"primaryNavigation": {
+							"type": "string"
+						},
+						"notFound": {
+							"type": "string"
+						},
+						"worksWith": {
+							"type": "string"
+						},
+						"boardAlt": {
+							"type": "string"
+						},
+						"features": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"description": {
+									"type": "string"
+								},
+								"subtasks": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"title": {
+											"type": "string"
+										},
+										"description": {
+											"type": "string"
+										}
+									},
+									"required": ["title", "description"]
+								},
+								"sync": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"title": {
+											"type": "string"
+										},
+										"description": {
+											"type": "string"
+										}
+									},
+									"required": ["title", "description"]
+								},
+								"dependencies": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"title": {
+											"type": "string"
+										},
+										"description": {
+											"type": "string"
+										}
+									},
+									"required": ["title", "description"]
+								},
+								"timeline": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"title": {
+											"type": "string"
+										},
+										"description": {
+											"type": "string"
+										}
+									},
+									"required": ["title", "description"]
+								},
+								"example": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"publish": {
+											"type": "string"
+										},
+										"description": {
+											"type": "string"
+										},
+										"copyReview": {
+											"type": "string"
+										},
+										"mobileReview": {
+											"type": "string"
+										},
+										"pullRequest": {
+											"type": "string"
+										},
+										"progress": {
+											"type": "string"
+										},
+										"high": {
+											"type": "string"
+										},
+										"merged": {
+											"type": "string"
+										},
+										"review": {
+											"type": "string"
+										},
+										"done": {
+											"type": "string"
+										},
+										"inProgress": {
+											"type": "string"
+										},
+										"todo": {
+											"type": "string"
+										},
+										"blocks": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"publish",
+										"description",
+										"copyReview",
+										"mobileReview",
+										"pullRequest",
+										"progress",
+										"high",
+										"merged",
+										"review",
+										"done",
+										"inProgress",
+										"todo",
+										"blocks"
+									]
+								}
+							},
+							"required": [
+								"title",
+								"description",
+								"subtasks",
+								"sync",
+								"dependencies",
+								"timeline",
+								"example"
+							]
+						},
+						"agent": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"description": {
+									"type": "string"
+								},
+								"imageAlt": {
+									"type": "string"
+								},
+								"plan": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"title": {
+											"type": "string"
+										},
+										"description": {
+											"type": "string"
+										}
+									},
+									"required": ["title", "description"]
+								},
+								"code": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"title": {
+											"type": "string"
+										},
+										"description": {
+											"type": "string"
+										}
+									},
+									"required": ["title", "description"]
+								},
+								"automate": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"title": {
+											"type": "string"
+										},
+										"description": {
+											"type": "string"
+										}
+									},
+									"required": ["title", "description"]
+								},
+								"models": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"title": {
+											"type": "string"
+										},
+										"description": {
+											"type": "string"
+										}
+									},
+									"required": ["title", "description"]
+								}
+							},
+							"required": [
+								"title",
+								"description",
+								"imageAlt",
+								"plan",
+								"code",
+								"automate",
+								"models"
+							]
+						},
+						"integrations": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"description": {
+									"type": "string"
+								},
+								"repositories": {
+									"type": "string"
+								},
+								"notifications": {
+									"type": "string"
+								},
+								"github": {
+									"type": "string"
+								},
+								"gitlab": {
+									"type": "string"
+								},
+								"gitea": {
+									"type": "string"
+								},
+								"slack": {
+									"type": "string"
+								},
+								"discord": {
+									"type": "string"
+								},
+								"mattermost": {
+									"type": "string"
+								},
+								"telegram": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"description",
+								"repositories",
+								"notifications",
+								"github",
+								"gitlab",
+								"gitea",
+								"slack",
+								"discord",
+								"mattermost",
+								"telegram"
+							]
+						},
+						"hosting": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"description": {
+									"type": "string"
+								},
+								"commandNote": {
+									"type": "string"
+								},
+								"guide": {
+									"type": "string"
+								},
+								"sourceTitle": {
+									"type": "string"
+								},
+								"sourceDescription": {
+									"type": "string"
+								},
+								"sourceLink": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"description",
+								"commandNote",
+								"guide",
+								"sourceTitle",
+								"sourceDescription",
+								"sourceLink"
+							]
+						},
+						"faq": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"hostingQuestion": {
+									"type": "string"
+								},
+								"hostingAnswer": {
+									"type": "string"
+								},
+								"planningAnswer": {
+									"type": "string"
+								},
+								"ssoAnswer": {
+									"type": "string"
+								},
+								"agentsAnswer": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"hostingQuestion",
+								"hostingAnswer",
+								"planningAnswer",
+								"ssoAnswer",
+								"agentsAnswer"
+							]
+						},
+						"founderQuote": {
+							"type": "string"
+						},
+						"founderRole": {
+							"type": "string"
+						},
+						"closingTitle": {
+							"type": "string"
+						},
+						"footer": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"tagline": {
+									"type": "string"
+								},
+								"cloud": {
+									"type": "string"
+								},
+								"features": {
+									"type": "string"
+								},
+								"press": {
+									"type": "string"
+								},
+								"license": {
+									"type": "string"
+								},
+								"contributing": {
+									"type": "string"
+								},
+								"sponsor": {
+									"type": "string"
+								},
+								"legal": {
+									"type": "string"
+								},
+								"privacy": {
+									"type": "string"
+								},
+								"terms": {
+									"type": "string"
+								},
+								"support": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"tagline",
+								"cloud",
+								"features",
+								"press",
+								"license",
+								"contributing",
+								"sponsor",
+								"legal",
+								"privacy",
+								"terms",
+								"support"
+							]
+						}
+					},
+					"required": [
+						"lead",
+						"selfHost",
+						"docs",
+						"signIn",
+						"getStarted",
+						"primaryNavigation",
+						"notFound",
+						"worksWith",
+						"boardAlt",
+						"features",
+						"agent",
+						"integrations",
+						"hosting",
+						"faq",
+						"founderQuote",
+						"founderRole",
+						"closingTitle",
+						"footer"
+					]
+				},
 				"sponsors": {
 					"type": "object",
 					"additionalProperties": false,
@@ -18261,6 +18756,8 @@
 				}
 			},
 			"required": [
+				"interior",
+				"homepage",
 				"sponsors",
 				"founder",
 				"hero",
