@@ -105,6 +105,7 @@ import {
   userExistsByEmail,
 } from "./utils/check-registration-allowed";
 import { checkWorkspaceName } from "./utils/check-workspace-name";
+import { checkWorkspaceRoleName } from "./utils/check-workspace-role-name";
 import {
   assertCustomOAuthEnv,
   parseManagedProfileFields,
@@ -955,6 +956,31 @@ export const auth = betterAuth({
         );
         if (ctx.path === "/admin/remove-user") {
           await prepareAdminUserRemoval(ctx);
+        }
+
+        if (
+          ctx.path === "/organization/create-role" &&
+          typeof ctx.body?.role === "string"
+        ) {
+          const check = checkWorkspaceRoleName(ctx.body.role);
+          if (!check.ok) {
+            throw new APIError("BAD_REQUEST", {
+              code: "INVALID_ROLE_NAME",
+              message: check.reason,
+            });
+          }
+        }
+        if (
+          ctx.path === "/organization/update-role" &&
+          typeof ctx.body?.data?.roleName === "string"
+        ) {
+          const check = checkWorkspaceRoleName(ctx.body.data.roleName);
+          if (!check.ok) {
+            throw new APIError("BAD_REQUEST", {
+              code: "INVALID_ROLE_NAME",
+              message: check.reason,
+            });
+          }
         }
 
         if (
