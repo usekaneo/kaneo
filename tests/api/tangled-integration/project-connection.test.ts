@@ -8,6 +8,7 @@ const m = vi.hoisted(() => ({
   update: vi.fn(),
   delete: vi.fn(),
   repository: vi.fn(),
+  publishEvent: vi.fn(),
 }));
 
 vi.mock("../../../apps/api/src/database", () => ({
@@ -22,6 +23,10 @@ vi.mock("../../../apps/api/src/database", () => ({
   },
 }));
 
+vi.mock("../../../apps/api/src/events", () => ({
+  publishEvent: m.publishEvent,
+}));
+
 vi.mock("../../../apps/api/src/plugins/tangled/read-client", () => ({
   createTangledReadClient: () => ({ getRepository: m.repository }),
 }));
@@ -32,6 +37,9 @@ const { default: createTangledIntegration } =
   await import("../../../apps/api/src/tangled-integration/controllers/create-tangled-integration");
 const { default: updateTangledIntegration } =
   await import("../../../apps/api/src/tangled-integration/controllers/update-tangled-integration");
+
+const { default: deleteTangledIntegration } =
+  await import("../../../apps/api/src/tangled-integration/controllers/delete-tangled-integration");
 
 const body = {
   baseUrl: "https://tangled.example",
@@ -166,6 +174,64 @@ describe("Tangled project connection", () => {
     expect(JSON.parse(savedConfig).webhookSecret).toBe(body.webhookSecret);
     expect(JSON.parse(savedConfig).active).toBe(false);
     expect(updateCondition).toContain('"is_active"');
+  });
+
+  it("does not propagate credentials from create or update query errors", async () => {
+    const rejectedWrite = async () => {
+      throw new Error(`Synthetic query parameters: ${body.webhookSecret}`);
+    };
+    m.insert.mockReturnValue({
+      values: () => ({
+        onConflictDoNothing: () => ({ returning: rejectedWrite }),
+      }),
+    });
+    const expectSanitized = {
+      status: 500,
+      message: "Failed to save Tangled integration",
+      cause: undefined,
+    };
+    await expect(
+      createTangledIntegration({ projectId: "project", body }),
+    ).rejects.toMatchObject(expectSanitized);
+
+    m.integration.mockResolvedValue({
+      id: "integration",
+      isActive: false,
+      config: JSON.stringify({
+        ...body,
+        origin: body.baseUrl,
+        repositoryFullName: body.repositoryId,
+        active: false,
+      }),
+    });
+    m.update.mockReturnValue({
+      set: () => ({ where: () => ({ returning: rejectedWrite }) }),
+    });
+    await expect(
+      updateTangledIntegration({
+        projectId: "project",
+        body: { isActive: false },
+      }),
+    ).rejects.toMatchObject(expectSanitized);
+  });
+
+  it("refreshes project links only when an integration was deleted", async () => {
+    const returning = vi
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: "integration" }]);
+    m.delete.mockReturnValue({ where: () => ({ returning }) });
+    await expect(deleteTangledIntegration("project")).rejects.toMatchObject({
+      status: 404,
+    });
+    expect(m.publishEvent).not.toHaveBeenCalled();
+    await expect(deleteTangledIntegration("project")).resolves.toEqual({
+      success: true,
+    });
+    expect(m.publishEvent).toHaveBeenCalledWith("project.updated", {
+      projectId: "project",
+      linksChanged: true,
+    });
   });
 
   it("returns the server-configured public webhook URL", async () => {

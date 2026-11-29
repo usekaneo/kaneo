@@ -79,7 +79,13 @@ export default async function updateTangledIntegration({
           : eq(integrationTable.isActive, row.isActive),
       ),
     )
-    .returning({ id: integrationTable.id });
+    .returning({ id: integrationTable.id })
+    .catch(() => {
+      // Drizzle query errors can contain the serialized webhook secret.
+      throw new HTTPException(500, {
+        message: "Failed to save Tangled integration",
+      });
+    });
   if (!saved)
     throw new HTTPException(409, {
       message: "Integration changed; refresh before updating",

@@ -62,7 +62,13 @@ export default async function createTangledIntegration({
     .onConflictDoNothing({
       target: [integrationTable.projectId, integrationTable.type],
     })
-    .returning({ id: integrationTable.id });
+    .returning({ id: integrationTable.id })
+    .catch(() => {
+      // Drizzle query errors can contain the serialized webhook secret.
+      throw new HTTPException(500, {
+        message: "Failed to save Tangled integration",
+      });
+    });
   if (!inserted) {
     throw new HTTPException(409, {
       message: "Tangled integration already exists",
