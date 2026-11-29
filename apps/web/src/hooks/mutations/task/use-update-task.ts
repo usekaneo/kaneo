@@ -13,13 +13,10 @@ export function useUpdateTask() {
       "changes" in input
         ? patchTask(input.taskId, input.changes)
         : updateTask(input.id, input),
-    onSuccess: (task) => {
+    onSuccess: (task, input) => {
       invalidateMyWork(queryClient);
       queryClient.invalidateQueries({
         queryKey: ["task", task.id],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["tasks", task.projectId],
       });
       queryClient.invalidateQueries({
         queryKey: ["notifications"],
@@ -30,6 +27,11 @@ export function useUpdateTask() {
       queryClient.invalidateQueries({
         queryKey: ["activities", task.id],
       });
+      const refreshBoard = queryClient.invalidateQueries({
+        queryKey: ["tasks", task.projectId],
+      });
+      // Consumers of a partial edit may read the updated board on settlement.
+      if ("changes" in input) return refreshBoard;
     },
   });
 }

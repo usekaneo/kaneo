@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import MonthGrid from "./month-grid";
 
@@ -160,12 +166,12 @@ describe("MonthGrid visibility settings", () => {
     );
   });
 
-  it("preserves drag-and-drop between wrapped day columns", () => {
+  it("retains the grabbed day when dragging a wrapped copy", () => {
     const onMoveTask = vi.fn();
     render(
       <MonthGrid
         weeks={[week]}
-        tasks={tasks}
+        tasks={[{ ...tasks[0], scheduleEnd: week[2] }]}
         visibleMonth={week[0]}
         maxLanes={3}
         wrapTaskTitles
@@ -187,7 +193,10 @@ describe("MonthGrid visibility settings", () => {
       dropEffect: "none",
     };
     fireEvent.dragStart(
-      screen.getByRole("button", { name: "Task 0: open task" }),
+      within(screen.getByTestId("calendar-day-2026-08-04")).getByRole(
+        "button",
+        { name: "Task 0: open task" },
+      ),
       {
         dataTransfer,
       },
@@ -199,15 +208,15 @@ describe("MonthGrid visibility settings", () => {
     });
     Object.defineProperty(event, "dataTransfer", { value: dataTransfer });
     fireEvent(weekRow, event);
-    expect(onMoveTask).toHaveBeenCalledWith("task-0", week[5]);
+    expect(onMoveTask).toHaveBeenCalledWith("task-0", week[2], week[5]);
   });
 
-  it("drags a task onto a new calendar day and calls its move handler", () => {
+  it("retains the grabbed day within a compact multi-day bar", () => {
     const onMoveTask = vi.fn();
     const { container } = render(
       <MonthGrid
         weeks={[week]}
-        tasks={tasks}
+        tasks={[{ ...tasks[0], scheduleEnd: week[2] }]}
         visibleMonth={week[0]}
         maxLanes={3}
         showAllTasks
@@ -231,7 +240,16 @@ describe("MonthGrid visibility settings", () => {
     };
     const task = screen.getByRole("button", { name: "Task 0: open task" });
     expect(task).toHaveAttribute("draggable", "true");
-    fireEvent.dragStart(task, { dataTransfer: dragData });
+    vi.spyOn(task, "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      width: 300,
+    } as DOMRect);
+    const dragStart = new MouseEvent("dragstart", {
+      bubbles: true,
+      clientX: 150,
+    });
+    Object.defineProperty(dragStart, "dataTransfer", { value: dragData });
+    fireEvent(task, dragStart);
     // JSDOM's dragEvent constructor does not expose clientX. A MouseEvent
     // with the drag event type reproduces the browser's pointer coordinates.
     const dispatch = (type: string) => {
@@ -247,7 +265,11 @@ describe("MonthGrid visibility settings", () => {
     dispatch("drop");
 
     expect(dragData.setData).toHaveBeenCalledWith("text/plain", "task-0");
-    expect(onMoveTask).toHaveBeenCalledExactlyOnceWith("task-0", week[3]);
+    expect(onMoveTask).toHaveBeenCalledExactlyOnceWith(
+      "task-0",
+      week[0],
+      week[3],
+    );
   });
 
   it("does not move a task when the drag is cancelled", () => {

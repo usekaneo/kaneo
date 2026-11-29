@@ -2,60 +2,63 @@ import { differenceInCalendarDays, parseISO } from "date-fns";
 import { describe, expect, it } from "vite-plus/test";
 import { moveCalendarTask } from "./move-calendar-task";
 
-const calendarDay = (iso: string) => {
-  const date = parseISO(iso);
-  return [date.getFullYear(), date.getMonth() + 1, date.getDate()];
-};
-
 describe("moveCalendarTask", () => {
-  it("moves a due-only task without inventing its start date", () => {
-    const task = { startDate: null, dueDate: "2026-11-16T00:00:00.000Z" };
-    const result = moveCalendarTask(task, new Date(2026, 10, 19));
-    expect(result?.startDate).toBeNull();
-    expect(calendarDay(result!.dueDate!)).toEqual([2026, 11, 19]);
-    expect(task.dueDate).toBe("2026-11-16T00:00:00.000Z");
+  it("moves a due-only task without sending a start date", () => {
+    const due = new Date(2026, 10, 16, 14, 30);
+    const task = { startDate: null, dueDate: due.toISOString() };
+    expect(moveCalendarTask(task, due, new Date(2026, 10, 19))).toEqual({
+      dueDate: new Date(2026, 10, 19, 14, 30).toISOString(),
+    });
   });
 
-  it("moves a start-only task without inventing its due date", () => {
-    const result = moveCalendarTask(
-      { startDate: "2026-11-16", dueDate: null },
-      new Date(2026, 10, 22),
-    );
-    expect(result?.dueDate).toBeNull();
-    expect(calendarDay(result!.startDate!)).toEqual([2026, 11, 22]);
+  it("moves a start-only task without sending a due date", () => {
+    expect(
+      moveCalendarTask(
+        { startDate: "2026-11-16", dueDate: null },
+        new Date(2026, 10, 16),
+        new Date(2026, 10, 22),
+      ),
+    ).toEqual({ startDate: new Date(2026, 10, 22).toISOString() });
   });
 
-  it("preserves a range and moves it across month boundaries", () => {
+  it("moves the grabbed day to the target and keeps the range across months", () => {
+    expect(
+      moveCalendarTask(
+        { startDate: "2026-11-29", dueDate: "2026-12-02" },
+        new Date(2026, 11, 1),
+        new Date(2026, 11, 5),
+      ),
+    ).toEqual({
+      startDate: new Date(2026, 11, 3).toISOString(),
+      dueDate: new Date(2026, 11, 6).toISOString(),
+    });
+  });
+
+  it("preserves local times and calendar duration across daylight saving", () => {
     const result = moveCalendarTask(
-      { startDate: "2026-11-29", dueDate: "2026-12-02" },
-      new Date(2026, 11, 5),
+      {
+        startDate: new Date(2026, 2, 6, 9, 20, 15, 123).toISOString(),
+        dueDate: new Date(2026, 2, 7, 16, 45, 30, 456).toISOString(),
+      },
+      new Date(2026, 2, 7),
+      new Date(2026, 2, 9),
     );
-    expect(calendarDay(result!.startDate!)).toEqual([2026, 12, 5]);
-    expect(calendarDay(result!.dueDate!)).toEqual([2026, 12, 8]);
+    expect(result).toEqual({
+      startDate: new Date(2026, 2, 8, 9, 20, 15, 123).toISOString(),
+      dueDate: new Date(2026, 2, 9, 16, 45, 30, 456).toISOString(),
+    });
     expect(
       differenceInCalendarDays(
         parseISO(result!.dueDate!),
         parseISO(result!.startDate!),
       ),
-    ).toBe(3);
-  });
-
-  it("preserves calendar duration across daylight saving changes", () => {
-    const result = moveCalendarTask(
-      { startDate: "2026-03-28", dueDate: "2026-03-30" },
-      new Date(2026, 9, 24),
-    );
-    expect(
-      differenceInCalendarDays(
-        parseISO(result!.dueDate!),
-        parseISO(result!.startDate!),
-      ),
-    ).toBe(2);
+    ).toBe(1);
   });
 
   it("ignores invalid or same-day drops", () => {
-    const task = { startDate: null, dueDate: "2026-11-16" };
-    expect(moveCalendarTask(task, new Date(2026, 10, 16))).toBeNull();
-    expect(moveCalendarTask(task, new Date(Number.NaN))).toBeNull();
+    const task = { startDate: "2026-11-14", dueDate: "2026-11-16" };
+    const grabbedDay = new Date(2026, 10, 16);
+    expect(moveCalendarTask(task, grabbedDay, grabbedDay)).toBeNull();
+    expect(moveCalendarTask(task, grabbedDay, new Date(Number.NaN))).toBeNull();
   });
 });

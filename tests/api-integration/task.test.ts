@@ -428,8 +428,17 @@ describe("partial task updates", () => {
   beforeEach(resetTestDatabase);
 
   it("reschedules a task without reverting fields from another edit", async () => {
-    const { user, workspace } = await createWorkspaceMember({ role: "owner" });
-    const { project } = await createProjectFixture({
+    const role = "scheduler";
+    const { user, workspace } = await createWorkspaceMember({ role });
+    await db.insert(schema.workspaceRoleTable).values({
+      workspaceId: workspace.id,
+      role,
+      permission: JSON.stringify({
+        project: ["read"],
+        task: ["read", "update"],
+      }),
+    });
+    const { project, columns } = await createProjectFixture({
       workspaceId: workspace.id,
     });
     const [task] = await db
@@ -440,6 +449,10 @@ describe("partial task updates", () => {
         description: "Recent detail edit",
         userId: user.id,
         priority: "high",
+        status: "in-progress",
+        columnId: columns.inProgress.id,
+        position: 421,
+        number: 12,
         startDate: new Date("2030-01-15"),
         dueDate: new Date("2030-01-19"),
       })
@@ -464,11 +477,73 @@ describe("partial task updates", () => {
       startDate: "2030-01-15T00:00:00.000Z",
       dueDate: "2030-01-18T00:00:00.000Z",
     });
+    // The new start falls after the current due date. The range only works
+    // when both dates are applied together.
+    const startDate = "2030-02-03T12:30:00.000Z";
+    const dueDate = "2030-02-06T14:45:00.000Z";
+    expect(
+      (await patch({ startDate: dueDate, dueDate: startDate })).status,
+    ).toBe(400);
+    expect(
+      await db.query.taskTable.findFirst({
+        where: eq(schema.taskTable.id, task.id),
+      }),
+    ).toMatchObject({
+      startDate: task.startDate,
+      dueDate: new Date("2030-01-18"),
+    });
+    const moved = await patch({ startDate, dueDate });
+    expect(moved.status).toBe(200);
+    expect(await moved.json()).toMatchObject({ startDate, dueDate });
+    const persisted = await db.query.taskTable.findFirst({
+      where: eq(schema.taskTable.id, task.id),
+    });
+    expect(persisted).toEqual({
+      ...task,
+      updatedAt: expect.any(Date),
+      startDate: new Date(startDate),
+      dueDate: new Date(dueDate),
+    });
     const cleared = await patch({ startDate: null, dueDate: null });
     expect(cleared.status).toBe(200);
     expect(await cleared.json()).toMatchObject({
       startDate: null,
       dueDate: null,
     });
+  });
+
+  it("rejects date-only changes from a workspace viewer", async () => {
+    const { user, workspace } = await createWorkspaceMember({ role: "viewer" });
+    const { project } = await createProjectFixture({
+      workspaceId: workspace.id,
+    });
+    const [task] = await db
+      .insert(schema.taskTable)
+      .values({
+        projectId: project.id,
+        title: "Scheduled task",
+        startDate: new Date("2030-01-15"),
+        dueDate: new Date("2030-01-19"),
+      })
+      .returning();
+
+    mockAuthenticatedSession(user);
+    const { app } = createApp();
+    const response = await app.request(`/api/task/${task.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ startDate: "2030-02-03", dueDate: "2030-02-06" }),
+    });
+
+    expect(response.status).toBe(403);
+    expect(await readErrorBody(response)).toMatchObject({
+      code: "MISSING_PERMISSION",
+      missingPermissions: ["task:update"],
+    });
+    expect(
+      await db.query.taskTable.findFirst({
+        where: eq(schema.taskTable.id, task.id),
+      }),
+    ).toEqual(task);
   });
 });
