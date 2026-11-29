@@ -30,7 +30,11 @@ export function filterCount(f: BoardFilters) {
   );
 }
 
-export function matches(f: BoardFilters, task: BoardTask): boolean {
+export function matches(
+  f: BoardFilters,
+  task: BoardTask,
+  isFinal = false,
+): boolean {
   const q = f.query.trim();
   if (q) {
     const inTitle = task.title.toLowerCase().includes(q.toLowerCase());
@@ -53,7 +57,7 @@ export function matches(f: BoardFilters, task: BoardTask): boolean {
     !(task.labels ?? []).some((l) => f.labels.includes(l.name))
   )
     return false;
-  if (f.overdueOnly && !isOverdue(task.dueDate)) return false;
+  if (f.overdueOnly && (isFinal || !isOverdue(task.dueDate))) return false;
   return true;
 }
 
@@ -90,7 +94,7 @@ export function lanes(
       name: col.name,
       icon: col.icon,
       isFinal: !!col.isFinal,
-      tasks: tasks.filter((t) => matches(f, t)),
+      tasks: tasks.filter((t) => matches(f, t, !!col.isFinal)),
       total: tasks.length,
     });
   });
