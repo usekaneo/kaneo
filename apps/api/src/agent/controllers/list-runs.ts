@@ -3,6 +3,7 @@ import { jobsForRuns } from "../code/read-jobs";
 import db, { schema } from "../../database";
 import { getVisibleConversation } from "../access";
 import { summarizeAttachments } from "../attachment-summary";
+import { readableRunTrigger } from "../automation/readable-run-trigger";
 import { touchedProjectsReadable } from "../run-visibility";
 import type { AgentSubject } from "../types";
 
@@ -17,7 +18,10 @@ export async function listRuns(
       id: schema.agentRunTable.id,
       conversationId: schema.agentRunTable.conversationId,
       requestId: schema.agentRunTable.requestId,
-      trigger: schema.agentRunTable.trigger,
+      trigger: readableRunTrigger({
+        ...subject,
+        projectId: conversation.projectId,
+      }),
       prompt: schema.agentRunTable.prompt,
       attachments: schema.agentRunTable.attachments,
       response: schema.agentRunTable.response,

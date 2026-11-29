@@ -11,6 +11,7 @@ import {
 import db, { schema } from "../../apps/api/src/database";
 import { saveAutomation } from "../../apps/api/src/agent/automation/controllers/save";
 import { runAutomationNow } from "../../apps/api/src/agent/automation/controllers/run-now";
+import type { AgentRunTrigger } from "../../apps/api/src/agent/automation/types";
 import { createAutomationSchema } from "../../apps/api/src/agent/automation/schema";
 import { ingestAutomationEvent } from "../../apps/api/src/agent/automation/ingest-event";
 import { tickAutomations } from "../../apps/api/src/agent/automation/tick";
@@ -29,10 +30,13 @@ beforeEach(async () => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
-async function fixture(input: Record<string, unknown> = {}) {
+async function fixture(
+  input: Record<string, unknown> = {},
+  owner: "workspaceOwner" | "member" = "workspaceOwner",
+) {
   const ctx = await createSharedAgentWorkspace();
   const subject = {
-    userId: ctx.owner.id,
+    userId: (owner === "member" ? ctx.viewer : ctx.owner).id,
     workspaceId: ctx.workspace.id,
     projectId: null,
   };
@@ -230,6 +234,76 @@ describe("automation touched-project sharing", () => {
       comment,
     );
   });
+
+  it.each(["source", "current"] as const)(
+    "omits the saved snapshot when the owner loses access to the %s project",
+    async (denied) => {
+      const ctx = await fixture(
+        { trigger: { type: "event", event: "comment_added" } },
+        "member",
+      );
+      const sourceProject = denied === "source" ? ctx.beta.id : ctx.alpha.id;
+      if (denied === "source")
+        await db
+          .update(schema.taskTable)
+          .set({
+            projectId: ctx.alpha.id,
+            columnId: ctx.alphaTask.columnId,
+            number: 2,
+          })
+          .where(eq(schema.taskTable.id, ctx.betaTask.id));
+
+      const allowedEvent = {
+        event: "comment_added" as const,
+        projectId: ctx.alpha.id,
+        taskId: ctx.alphaTask.id,
+        occurredAt: new Date().toISOString(),
+        commentPreview: "Visible comment",
+        actorName: null,
+        columnName: null,
+        pullRequest: null,
+      };
+      const trigger: AgentRunTrigger = {
+        automationId: ctx.id,
+        source: "event",
+        output: "digest",
+        scheduledFor: null,
+        events: [
+          {
+            ...allowedEvent,
+            projectId: sourceProject,
+            taskId: ctx.betaTask.id,
+            commentPreview: "Revoked comment",
+          },
+          allowedEvent,
+        ],
+        moreEvents: 2,
+      };
+      const run = await ctx.insertRun(ctx.thread.id, {
+        trigger,
+        touchedProjectIds: [ctx.alpha.id, sourceProject],
+      });
+      const list = `/automations/${ctx.id}/runs`;
+      expect(await ctx.json(ctx.viewer, list)).toMatchObject([
+        { id: run.id, trigger },
+      ]);
+
+      await restrictToProjects(ctx.workspace.id, ctx.viewer.id, [ctx.alpha.id]);
+
+      const redacted = { ...trigger, events: [allowedEvent] };
+      for (const path of [list, `/conversations/${ctx.thread.id}/runs`])
+        expect(await ctx.json(ctx.viewer, path)).toMatchObject([
+          { id: run.id, status: run.status, trigger: redacted },
+        ]);
+      expect(await ctx.json(ctx.viewer, `/runs/${run.id}`)).toMatchObject({
+        id: run.id,
+        trigger: redacted,
+      });
+      expect(await ctx.json(ctx.owner, list)).toMatchObject([
+        { id: run.id, trigger },
+      ]);
+    },
+  );
 
   it("filters automation history before pagination, latest-run summaries, and monthly costs", async () => {
     const ctx = await fixture();

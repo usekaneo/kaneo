@@ -73,9 +73,9 @@ describe("runs recorded before touched projects", () => {
       ),
     ).toEqual([scoped.id]);
 
-    // A later turn sees the legacy answer, so it inherits the marker.
+    // A later turn omits the legacy answer with unknown project access.
     const next = await ctx.execute(workspaceThread, []);
-    expect(next.touchedProjectIds).toEqual(["*"]);
-    expect(await ctx.status(ctx.viewer, `/runs/${next.id}`)).toBe(404);
+    expect(next.touchedProjectIds).toEqual([]);
+    expect(await ctx.status(ctx.viewer, `/runs/${next.id}`)).toBe(200);
   });
 });

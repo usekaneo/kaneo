@@ -4,6 +4,7 @@ import db, { schema } from "../../../database";
 import { touchedProjectsReadable } from "../../run-visibility";
 import type { AgentSubject } from "../../types";
 import { getVisibleAutomation } from "../access";
+import { readableRunTrigger } from "../readable-run-trigger";
 
 export async function listAutomationRuns(
   subject: AgentSubject,
@@ -24,7 +25,10 @@ export async function listAutomationRuns(
       costUsd: r.costUsd,
       inputTokens: r.inputTokens,
       outputTokens: r.outputTokens,
-      trigger: r.trigger,
+      trigger: readableRunTrigger({
+        ...subject,
+        projectId: conversation.projectId,
+      }),
       createdAt: r.createdAt,
       finishedAt: r.finishedAt,
       pendingProposals: sql<number>`(SELECT count(*)::int FROM agent_proposal p WHERE p.run_id = ${r.id} AND p.status = 'pending')`,

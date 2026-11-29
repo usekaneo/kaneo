@@ -91,7 +91,7 @@ export async function executeAgentRun(
       return;
     await assertAgentAccess(subject);
     await requireWorkspaceEntitlement(subject.workspaceId);
-    const history = await loadConversationHistory(conversation.id);
+    const history = await loadConversationHistory(subject, conversation.id);
     const messages = history.messages;
     const mentioned = await resolveMentions(
       subject,

@@ -3,6 +3,7 @@ import db, { schema } from "../../database";
 import { getVisibleRun } from "../access";
 import { jobsForRuns } from "../code/read-jobs";
 import { summarizeAttachments } from "../attachment-summary";
+import { readableRunTrigger } from "../automation/readable-run-trigger";
 import type { AgentSubject } from "../types";
 
 export async function getRun(subject: AgentSubject, runId: string) {
@@ -10,16 +11,17 @@ export async function getRun(subject: AgentSubject, runId: string) {
   // can add a newly restricted project while this request is reading the run.
   return db.transaction(
     async (tx) => {
-      const { run } = await getVisibleRun(subject, runId, tx);
+      const { run, subject: scoped } = await getVisibleRun(subject, runId, tx);
       const {
         automationHandledAt: _handled,
         leaseOwner: _owner,
         leaseExpiresAt: _lease,
         attachments,
+        trigger,
         touchedProjectIds: _touched,
         ...publicRun
       } = run;
-      const [steps, proposals] = await Promise.all([
+      const [steps, proposals, triggerRow] = await Promise.all([
         tx
           .select()
           .from(schema.agentStepTable)
@@ -35,9 +37,16 @@ export async function getRun(subject: AgentSubject, runId: string) {
             schema.agentProposalTable.id,
           )
           .limit(20),
+        trigger?.events.length
+          ? tx
+              .select({ trigger: readableRunTrigger(scoped) })
+              .from(schema.agentRunTable)
+              .where(eq(schema.agentRunTable.id, runId))
+          : [{ trigger }],
       ]);
       return {
         ...publicRun,
+        trigger: triggerRow[0]?.trigger ?? null,
         jobs: await jobsForRuns([runId], subject, tx),
         attachments: summarizeAttachments(attachments),
         steps,

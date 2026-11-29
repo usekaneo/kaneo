@@ -17,6 +17,7 @@ import { undoProposal } from "../../apps/api/src/agent/controllers/undo-proposal
 import { resetTestDatabase } from "./helpers/database";
 import { createSharedAgentWorkspace } from "./helpers/agent/shared-agent-workspace";
 import { scriptedModel } from "./helpers/agent/scripted-model";
+import { restrictToProjects } from "./helpers/project-access/restrict-to-projects";
 
 type Context = Awaited<ReturnType<typeof createSharedAgentWorkspace>>;
 type Conversation = typeof schema.agentConversationTable.$inferSelect;
@@ -274,6 +275,72 @@ describe("recorded agent conversation history", () => {
     expect(history.serialized).not.toContain("Foreign private");
     expect(history.serialized).not.toContain("foreign-private-tool");
     expect(history.serialized).not.toContain("Excluded");
+  });
+
+  it("drops inaccessible turns and their execution records after the owner loses project access", async () => {
+    const ctx = await createSharedAgentWorkspace();
+    const [conversation] = await db
+      .insert(schema.agentConversationTable)
+      .values({
+        userId: ctx.viewer.id,
+        workspaceId: ctx.workspace.id,
+        title: "Workspace conversation",
+      })
+      .returning();
+    const thread = conversation!;
+    await ctx.insertRun(thread.id, {
+      prompt: "Permitted prompt",
+      response: "Permitted answer",
+      touchedProjectIds: [ctx.alpha.id],
+      createdAt: new Date(Date.UTC(2026, 0, 1)),
+    });
+    const hidden = await ctx.execute(
+      thread,
+      [
+        { toolName: "get_task", input: { taskId: ctx.betaTask.id } },
+        {
+          toolName: "propose_change",
+          input: {
+            action: {
+              type: "task.update",
+              taskId: ctx.betaTask.id,
+              patch: { priority: "high" },
+            },
+            reason: "Synthetic beta proposal",
+          },
+        },
+      ],
+      "Revoked beta prompt",
+    );
+    expect(hidden.touchedProjectIds).toContain(ctx.beta.id);
+    expect(hidden.status).toBe("awaiting_review");
+    await db
+      .update(schema.agentRunTable)
+      .set({
+        response: "Revoked beta answer",
+        attachments: [{ name: "Revoked beta notes.txt", content: "Synthetic" }],
+      })
+      .where(eq(schema.agentRunTable.id, hidden.id));
+    for (const projectId of ["*", randomUUID(), ctx.beta.id])
+      await ctx.insertRun(thread.id, {
+        prompt: "Unverifiable prompt",
+        response: "Unverifiable answer",
+        touchedProjectIds: [projectId],
+      });
+
+    await restrictToProjects(ctx.workspace.id, ctx.viewer.id, [ctx.alpha.id]);
+    const history = await capture(ctx, thread);
+    expect(history.serialized).toContain("Permitted prompt");
+    expect(history.serialized).toContain("Permitted answer");
+    expect(history.serialized).not.toContain("Revoked beta");
+    expect(history.serialized).not.toContain("Unverifiable");
+    expect(history.serialized).not.toContain(ctx.betaTask.id);
+    expect(history.records).toEqual([{ turn: 1, tools: [], proposals: [] }]);
+    expect(
+      await db.query.agentRunTable.findFirst({
+        where: eq(schema.agentRunTable.id, history.runId),
+      }),
+    ).toMatchObject({ touchedProjectIds: [ctx.alpha.id] });
   });
 
   it("does not expose another project's metadata or grant a new read capability", async () => {
