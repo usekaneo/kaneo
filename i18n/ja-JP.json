@@ -3582,6 +3582,8 @@
 			"noValuesUsedYet": "No values used yet"
 		},
 		"calendar": {
+			"wrapTaskTitles": "Wrap task titles",
+			"showAllTasks": "Show all tasks per day",
 			"pageTitle": "{{name}} / カレンダー",
 			"title": "カレンダー",
 			"previousMonth": "前月",
