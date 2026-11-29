@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import {
   afterEach,
   beforeEach,
@@ -13,6 +13,7 @@ import { requireAgentConfig } from "../../apps/api/src/agent/config";
 import { executeAgentRun } from "../../apps/api/src/agent/runner";
 import { applyProposals } from "../../apps/api/src/agent/controllers/apply-proposals";
 import { discardProposals } from "../../apps/api/src/agent/controllers/discard-proposals";
+import { loadConversationHistory } from "../../apps/api/src/agent/load-conversation-history";
 import { undoProposal } from "../../apps/api/src/agent/controllers/undo-proposal";
 import { resetTestDatabase } from "./helpers/database";
 import { createSharedAgentWorkspace } from "./helpers/agent/shared-agent-workspace";
@@ -341,6 +342,25 @@ describe("recorded agent conversation history", () => {
         where: eq(schema.agentRunTable.id, history.runId),
       }),
     ).toMatchObject({ touchedProjectIds: [ctx.alpha.id] });
+
+    await db
+      .delete(schema.workspaceUserTable)
+      .where(
+        and(
+          eq(schema.workspaceUserTable.workspaceId, ctx.workspace.id),
+          eq(schema.workspaceUserTable.userId, ctx.viewer.id),
+        ),
+      );
+    await expect(
+      loadConversationHistory(
+        {
+          userId: ctx.viewer.id,
+          workspaceId: ctx.workspace.id,
+          projectId: null,
+        },
+        thread.id,
+      ),
+    ).rejects.toMatchObject({ status: 403 });
   });
 
   it("does not expose another project's metadata or grant a new read capability", async () => {

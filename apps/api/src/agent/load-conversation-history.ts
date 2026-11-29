@@ -1,6 +1,7 @@
 import type { ModelMessage } from "ai";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import db, { schema } from "../database";
+import { assertAgentAccess } from "./access";
 import { withAttachmentNames } from "./attachment-messages";
 import { touchedProjectsReadable } from "./run-visibility";
 import type { AgentAction, AgentSubject } from "./types";
@@ -13,6 +14,7 @@ export function loadConversationHistory(
   // Keep the provenance check and execution records in the same snapshot.
   return db.transaction(
     async (tx) => {
+      await assertAgentAccess(subject, undefined, tx);
       const previous = await tx
         .select({
           id: schema.agentRunTable.id,

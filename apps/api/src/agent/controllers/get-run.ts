@@ -37,7 +37,7 @@ export async function getRun(subject: AgentSubject, runId: string) {
             schema.agentProposalTable.id,
           )
           .limit(20),
-        trigger?.events.length
+        trigger && (trigger.events.length > 0 || trigger.moreEvents > 0)
           ? tx
               .select({ trigger: readableRunTrigger(scoped) })
               .from(schema.agentRunTable)

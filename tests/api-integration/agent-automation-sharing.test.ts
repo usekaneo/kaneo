@@ -290,7 +290,11 @@ describe("automation touched-project sharing", () => {
 
       await restrictToProjects(ctx.workspace.id, ctx.viewer.id, [ctx.alpha.id]);
 
-      const redacted = { ...trigger, events: [allowedEvent] };
+      const redacted = {
+        ...trigger,
+        events: [allowedEvent],
+        moreEvents: denied === "source" ? 0 : trigger.moreEvents,
+      };
       for (const path of [list, `/conversations/${ctx.thread.id}/runs`])
         expect(await ctx.json(ctx.viewer, path)).toMatchObject([
           { id: run.id, status: run.status, trigger: redacted },

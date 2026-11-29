@@ -15,7 +15,7 @@ export function readableRunTrigger(subject: AgentSubject) {
           and ${task.projectId} = ${subject.projectId}`
     : sql.empty();
 
-  return sql<AgentRunTrigger | null>`jsonb_set(
+  const readableEvents = sql`jsonb_set(
     ${trigger},
     '{events}',
     coalesce((
@@ -25,5 +25,13 @@ export function readableRunTrigger(subject: AgentSubject) {
       where ${touchedProjectsReadable(subject, sql`array[${sourceProject}, ${task.projectId}]`)}
       ${inScope}
     ), '[]'::jsonb)
+  )`;
+  return sql<AgentRunTrigger | null>`jsonb_set(
+    ${readableEvents},
+    '{moreEvents}',
+    case when ${touchedProjectsReadable(subject)}
+      then coalesce(${trigger}->'moreEvents', '0'::jsonb)
+      else '0'::jsonb
+    end
   )`;
 }
