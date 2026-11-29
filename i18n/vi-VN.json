@@ -1060,7 +1060,9 @@
 			"validation": {
 				"nameRequired": "Cần có tên vai trò",
 				"nameExists": "Đã tồn tại vai trò với tên này",
-				"permissionRequired": "Phải chọn ít nhất một quyền"
+				"permissionRequired": "Phải chọn ít nhất một quyền",
+				"nameTooLong": "Role name must be 64 characters or fewer",
+				"noCommas": "Role name may not contain commas"
 			},
 			"toast": {
 				"created": "Đã tạo vai trò",

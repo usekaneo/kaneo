@@ -34,10 +34,21 @@ describe("checkWorkspaceRoleName", () => {
     }
   });
 
+  it("checks the length of the lowercased role name that will be stored", () => {
+    expect(checkWorkspaceRoleName("İ".repeat(33)).ok).toBe(false);
+  });
+
   it("rejects empty or whitespace-only names", () => {
     expect(checkWorkspaceRoleName("").ok).toBe(false);
     expect(checkWorkspaceRoleName("   ").ok).toBe(false);
   });
+
+  it.each([" qa", "qa ", " ".repeat(64) + "qa"])(
+    "rejects a padded role name",
+    (name) => {
+      expect(checkWorkspaceRoleName(name).ok).toBe(false);
+    },
+  );
 
   it("rejects control characters", () => {
     expect(checkWorkspaceRoleName("qa\nlead").ok).toBe(false);

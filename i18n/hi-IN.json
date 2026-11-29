@@ -1069,7 +1069,9 @@
 			"validation": {
 				"nameRequired": "भूमिका का नाम आवश्यक है",
 				"nameExists": "इस नाम की भूमिका पहले से मौजूद है",
-				"permissionRequired": "कम से कम एक अनुमति चुनी जानी चाहिए"
+				"permissionRequired": "कम से कम एक अनुमति चुनी जानी चाहिए",
+				"nameTooLong": "Role name must be 64 characters or fewer",
+				"noCommas": "Role name may not contain commas"
 			},
 			"toast": {
 				"created": "भूमिका बनाई गई",

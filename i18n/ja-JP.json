@@ -1060,7 +1060,9 @@
 			"validation": {
 				"nameRequired": "ロール名は必須です",
 				"nameExists": "この名前のロールは既に存在します",
-				"permissionRequired": "権限を1つ以上選択してください"
+				"permissionRequired": "権限を1つ以上選択してください",
+				"nameTooLong": "Role name must be 64 characters or fewer",
+				"noCommas": "Role name may not contain commas"
 			},
 			"toast": {
 				"created": "ロールを作成しました",
