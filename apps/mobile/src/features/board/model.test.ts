@@ -98,6 +98,35 @@ describe("lanes", () => {
     expect(done.tasks).toHaveLength(1);
     expect(done.isFinal).toBe(true);
   });
+
+  it("does not treat tasks in a final lane as overdue", () => {
+    const overdueData: BoardData = {
+      ...data,
+      columns: [
+        {
+          id: "c1",
+          slug: "to-do",
+          name: "To do",
+          tasks: [task({ id: "t1", dueDate: "2020-01-01" })],
+        },
+        {
+          id: "c2",
+          slug: "done",
+          name: "Done",
+          isFinal: true,
+          tasks: [task({ id: "t2", status: "done", dueDate: "2020-01-01" })],
+        },
+      ],
+    };
+    const [todo, done] = lanes(
+      overdueData,
+      { ...emptyFilters, overdueOnly: true },
+      false,
+      false,
+    );
+    expect(todo.tasks).toHaveLength(1);
+    expect(done.tasks).toHaveLength(0);
+  });
 });
 
 describe("endPosition", () => {
