@@ -22249,9 +22249,6 @@
 						"title": {
 							"type": "string"
 						},
-						"welcome": {
-							"type": "string"
-						},
 						"placeholder": {
 							"type": "string"
 						},
@@ -22402,7 +22399,6 @@
 					},
 					"required": [
 						"title",
-						"welcome",
 						"placeholder",
 						"followUp",
 						"reviewMode",

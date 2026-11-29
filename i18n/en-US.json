@@ -5369,7 +5369,6 @@
 		},
 		"agent": {
 			"title": "Agent",
-			"welcome": "What can I take off your plate?",
 			"placeholder": "Describe what you need",
 			"followUp": "Ask a follow-up…",
 			"reviewMode": "Ask before changes",

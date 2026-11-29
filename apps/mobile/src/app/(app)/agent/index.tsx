@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { ChevronRight, Sparkles } from "lucide-react-native";
+import { ChevronRight } from "lucide-react-native";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, View } from "react-native";
@@ -52,14 +52,12 @@ export default function AgentHomeScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           paddingHorizontal: inset,
-          paddingTop: 30,
+          paddingTop: 16,
           paddingBottom: bottom,
-          gap: 28,
+          gap: 24,
         }}
       >
         <View style={{ gap: 14 }}>
-          <Sparkles size={23} color={c.ink} />
-          <Txt variant="title">{t("mobile:agent.welcome")}</Txt>
           {allowed && config.isPending ? (
             <Loading />
           ) : config.error ? (
