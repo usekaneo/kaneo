@@ -4,7 +4,6 @@ import reorderTasks, { type TaskReorder } from "@/fetchers/task/reorder-tasks";
 import { rollbackBoardReorder } from "@/components/kanban-board/apply-reorder";
 import { invalidateMyWork } from "@/lib/invalidate-my-work";
 import { toast } from "@/lib/toast";
-import useProjectStore from "@/store/project";
 import type { ProjectWithTasks } from "@/types/project";
 
 export function useReorderTasks() {
@@ -16,16 +15,17 @@ export function useReorderTasks() {
       ...request
     }: TaskReorder & { previousBoard: ProjectWithTasks }) =>
       reorderTasks(request),
-    onSuccess: (_result, variables) => {
+    onSuccess: async (_result, variables) => {
       if (variables.tasks.some((task) => task.status !== undefined)) {
         invalidateMyWork(queryClient);
         void queryClient.invalidateQueries({ queryKey: ["projects"] });
       }
-      void queryClient.invalidateQueries({
-        queryKey: ["tasks", variables.projectId],
-      });
       for (const task of variables.tasks)
         void queryClient.invalidateQueries({ queryKey: ["task", task.id] });
+      // Keep move queues pending until the replacement board is available.
+      await queryClient.invalidateQueries({
+        queryKey: ["tasks", variables.projectId],
+      });
     },
     onError: (_error, { projectId, previousBoard, tasks }) => {
       const queryKey = ["tasks", projectId];
@@ -33,11 +33,7 @@ export function useReorderTasks() {
       const restored = current
         ? rollbackBoardReorder(current, previousBoard, tasks)
         : null;
-      if (restored) {
-        queryClient.setQueryData(queryKey, restored);
-        const { project, setProject } = useProjectStore.getState();
-        if (project?.id === projectId) setProject(restored);
-      }
+      if (restored) queryClient.setQueryData(queryKey, restored);
       toast.error(t("tasks:board.reorderFailed"));
       void queryClient.invalidateQueries({ queryKey });
     },

@@ -1,3 +1,4 @@
+import { providerRateLimitHeaders } from "../../sync/provider-rate-limit-headers";
 import { setTimeout as delay } from "node:timers/promises";
 import * as Sentry from "@sentry/node";
 import { destinationFetch } from "../../../import/destination-fetch";
@@ -82,6 +83,7 @@ export class GitlabApiError extends Error {
     public status: number,
     public kind: GitlabApiErrorKind,
     public body?: string,
+    public response?: { headers: Record<string, string> },
   ) {
     super(message);
     this.name = "GitlabApiError";
@@ -175,6 +177,7 @@ export async function gitlabFetch<T>(
         res.status,
         "HTTP_ERROR",
         text,
+        { headers: providerRateLimitHeaders(res.headers) },
       );
     }
 

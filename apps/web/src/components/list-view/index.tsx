@@ -12,19 +12,17 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { snapCenterToCursor } from "@dnd-kit/modifiers";
-import { useQueryClient } from "@tanstack/react-query";
-import { produce } from "immer";
+import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import { Flag, ArchiveIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useReducedMotion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { moveBoardTask } from "@/components/kanban-board/move-task";
-import { selectReorderBoard } from "@/components/kanban-board/select-reorder-board";
 import { useBoardMoveQueue } from "@/components/kanban-board/use-board-move-queue";
 import { Button } from "@/components/ui/button";
 import { priorityColorsTaskCard } from "@/constants/priority-colors";
 import { useReorderTasks } from "@/hooks/mutations/task/use-reorder-tasks";
-import { useUpdateTask } from "@/hooks/mutations/task/use-update-task";
+import { useBulkArchiveTasks } from "@/hooks/mutations/task/use-bulk-archive-tasks";
 import useGetProjectTaskRelations from "@/hooks/queries/task-relation/use-get-project-task-relations";
 import { useTaskViewShortcuts } from "@/components/project/task-view-keys/use-task-view-shortcuts";
 import { useCollapsedSections } from "@/hooks/use-collapsed-sections";
@@ -37,7 +35,6 @@ import {
 import { buildSubtaskChildren, flattenSubtaskRows } from "@/lib/subtask-tree";
 import { toast } from "@/lib/toast";
 import useBulkSelectionStore from "@/store/bulk-selection";
-import useProjectStore from "@/store/project";
 import type { ProjectWithTasks } from "@/types/project";
 import BulkToolbar from "../bulk-selection/bulk-toolbar";
 import { ArchiveTasksModal } from "../shared/modals/archive-tasks-modal";
@@ -63,12 +60,12 @@ function ListView({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const reduceMotion = useReducedMotion();
-  const { setProject } = useProjectStore();
   const setAvailableTasks = useBulkSelectionStore(
     (state) => state.setAvailableTasks,
   );
   const clearFocus = useBulkSelectionStore((state) => state.clearFocus);
-  const { mutate: updateTask } = useUpdateTask();
+  const { mutateAsync: bulkArchive, isPending: isArchiving } =
+    useBulkArchiveTasks();
   const { mutate: reorder, isPending: isReordering } = useReorderTasks();
   const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
   const [overColumnId, setOverColumnId] = useState<string | null>(null);
@@ -80,7 +77,7 @@ function ListView({
   const [activeColumn, setActiveColumn] = useState<string | null>(null);
   const [isArchiveModalOpen, setIsArchiveModalOpen] = useState(false);
   const [columnToArchive, setColumnToArchive] = useState<string | null>(null);
-  const archiveColumn = project.columns.find(
+  const archiveColumn = completeProject.columns.find(
     (column) => column.id === columnToArchive,
   );
 
@@ -225,18 +222,16 @@ function ListView({
     }
   };
 
+  const isFetching =
+    useIsFetching({ queryKey: ["tasks", projectId], exact: true }) > 0;
   const { queueMove } = useBoardMoveQueue({
     projectId,
-    waiting: isReordering,
+    waiting: isReordering || isFetching,
     disabled: disableDragDrop,
     onMove: ({ activeId, overId }, onSettled) => {
       const queryKey = ["tasks", projectId];
-      const previousBoard = selectReorderBoard(
-        projectId,
-        activeId,
-        queryClient.getQueryData<ProjectWithTasks>(queryKey),
-        completeProject,
-      );
+      const previousBoard =
+        queryClient.getQueryData<ProjectWithTasks>(queryKey) ?? completeProject;
       const moved =
         previousBoard && moveBoardTask(previousBoard, activeId, overId);
       if (!previousBoard || !moved || !moved.tasks.length) {
@@ -245,7 +240,6 @@ function ListView({
       }
       for (const task of moved.tasks)
         markBoardCacheChanged(queryClient, projectId, task.id);
-      setProject(moved.project);
       queryClient.setQueryData(queryKey, moved.project);
       reorder(
         {
@@ -324,36 +318,26 @@ function ListView({
     [disableCollectionActions],
   );
 
-  const handleConfirmArchive = () => {
-    if (disableCollectionActions || !archiveColumn?.isFinal) return;
-
-    const archivedTaskIds = new Set(archiveColumn.tasks.map((task) => task.id));
-    const updatedProject = produce(completeProject, (draft) => {
-      const archivedColumn = draft?.columns?.find(
-        (col) => col.id === columnToArchive,
+  const handleConfirmArchive = async () => {
+    if (
+      disableCollectionActions ||
+      isArchiving ||
+      !archiveColumn?.isFinal ||
+      !archiveColumn.tasks.length
+    )
+      return;
+    try {
+      const { updatedCount } = await bulkArchive(
+        archiveColumn.tasks.map((task) => task.id),
       );
-      if (!archivedColumn) return;
-
-      for (const task of archiveColumn.tasks) {
-        updateTask({
-          ...task,
-          status: "archived",
-        });
-      }
-
-      archivedColumn.tasks = archivedColumn.tasks.filter(
-        (task) => !archivedTaskIds.has(task.id),
-      );
-    });
-
-    setProject(updatedProject);
-    toast.success(
-      t("tasks:archive.success", { count: archiveColumn.tasks.length }),
-      { icon: ArchiveIcon },
-    );
-
-    setIsArchiveModalOpen(false);
-    setColumnToArchive(null);
+      toast.success(t("tasks:archive.success", { count: updatedCount }), {
+        icon: ArchiveIcon,
+      });
+      setIsArchiveModalOpen(false);
+      setColumnToArchive(null);
+    } catch {
+      toast.error(t("tasks:bulk.archiveError"));
+    }
   };
 
   if (!project?.columns) {
@@ -464,7 +448,7 @@ function ListView({
           setIsArchiveModalOpen(false);
           setColumnToArchive(null);
         }}
-        disabled={disableCollectionActions}
+        disabled={disableCollectionActions || isArchiving}
         onConfirm={handleConfirmArchive}
         taskCount={archiveColumn?.tasks.length ?? 0}
       />

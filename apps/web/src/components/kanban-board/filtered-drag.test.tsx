@@ -14,7 +14,6 @@ import KanbanBoard from "./index";
 
 const mocks = vi.hoisted(() => ({
   project: null as unknown,
-  setProject: vi.fn(),
   reorder: vi.fn(),
   setQueryData: vi.fn(),
   invalidateQueries: vi.fn(),
@@ -50,9 +49,6 @@ vi.mock("react-i18next", () => ({
     t: (key: string, options?: { sort?: string }) =>
       options?.sort ? `${key}:${options.sort}` : key,
   }),
-}));
-vi.mock("@/store/project", () => ({
-  default: () => ({ project: mocks.project, setProject: mocks.setProject }),
 }));
 vi.mock("@/store/background", () => ({
   useBackgroundStore: () => ({ setBackground: vi.fn() }),
@@ -170,7 +166,7 @@ describe("filtered board dragging", () => {
     const view = render(<KanbanBoard project={filtered} />);
     fireEvent.click(view.getByText("drop"));
     expect(
-      mocks.setProject.mock.calls[0][0].columns[0].tasks.map(
+      mocks.setQueryData.mock.calls[0][1].columns[0].tasks.map(
         (task: { id: string }) => task.id,
       ),
     ).toEqual(["hidden", "b", "a"]);
@@ -211,7 +207,6 @@ it("rejects an in-flight Kanban drop after a failed refresh disables dragging", 
   view.rerender(<KanbanBoard project={canonical} disableDragDrop />);
   fireEvent.click(view.getByText("drop"));
   expect(mocks.reorder).not.toHaveBeenCalled();
-  expect(mocks.setProject).not.toHaveBeenCalled();
   expect(mocks.setQueryData).not.toHaveBeenCalled();
 });
 
@@ -241,7 +236,7 @@ it("queues a second task move through the first save and refresh", () => {
   fireEvent.click(view.getByText("drop-c"));
   expect(mocks.reorder).toHaveBeenCalledOnce();
 
-  const afterFirst = mocks.setProject.mock.calls[0][0];
+  const afterFirst = mocks.setQueryData.mock.calls[0][1];
   mocks.project = afterFirst;
   mocks.isReordering = true;
   view.rerender(<KanbanBoard project={afterFirst} />);
@@ -339,7 +334,7 @@ function shownIds(view: ReturnType<typeof render>, columnId: string) {
 }
 
 function savedIds(columnIndex: number) {
-  return mocks.setProject.mock.calls[0][0].columns[columnIndex].tasks.map(
+  return mocks.setQueryData.mock.calls[0][1].columns[columnIndex].tasks.map(
     (task: { id: string }) => task.id,
   );
 }
@@ -357,9 +352,9 @@ describe("cross-column dragging", () => {
 
     fireEvent.click(view.getByText("drop-on-card"));
     expect(savedIds(1)).toEqual(["a", "c", "d"]);
-    expect(mocks.setProject.mock.calls[0][0].columns[1].tasks[0].priority).toBe(
-      "low",
-    );
+    expect(
+      mocks.setQueryData.mock.calls[0][1].columns[1].tasks[0].priority,
+    ).toBe("low");
     expect(mocks.reorder).toHaveBeenCalledOnce();
     expect(mocks.reorder.mock.calls[0][0].tasks).toContainEqual({
       id: "a",
@@ -392,7 +387,6 @@ describe("cross-column dragging", () => {
     expect(shownIds(view, "doing")).toBe("c,d");
 
     fireEvent.click(view.getByText("drop-on-card"));
-    expect(mocks.setProject).not.toHaveBeenCalled();
     expect(mocks.reorder).not.toHaveBeenCalled();
   });
 

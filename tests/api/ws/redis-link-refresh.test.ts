@@ -43,3 +43,27 @@ it("retains the link-refresh flag when receiving a Redis project broadcast", asy
   );
   await adapter.shutdown();
 });
+
+it("delivers reorder payloads without dropping legacy null positions", async () => {
+  const adapter = new RedisBroadcastAdapter();
+  const receive = vi.fn();
+  await adapter.subscribe(receive);
+  const handle = mocks.on.mock.calls.findLast(
+    ([event]) => event === "pmessage",
+  )![1];
+  const broadcast = {
+    projectId: "project",
+    message: {
+      type: "TASKS_REORDERED",
+      projectId: "project",
+      tasks: [{ id: "task", position: null, status: "planned" }],
+    },
+  };
+  handle(
+    "kaneo:ws:*:broadcast",
+    "kaneo:ws:project:broadcast",
+    JSON.stringify(broadcast),
+  );
+  expect(receive).toHaveBeenCalledExactlyOnceWith(broadcast);
+  await adapter.shutdown();
+});

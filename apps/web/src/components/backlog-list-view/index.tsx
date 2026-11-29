@@ -12,22 +12,25 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { snapCenterToCursor } from "@dnd-kit/modifiers";
-import { produce } from "immer";
 import { Archive, Clock, Flag } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useReducedMotion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { priorityColorsTaskCard } from "@/constants/priority-colors";
-import { useUpdateTask } from "@/hooks/mutations/task/use-update-task";
+import { useReorderTasks } from "@/hooks/mutations/task/use-reorder-tasks";
+import { useBoardMoveQueue } from "@/components/kanban-board/use-board-move-queue";
+import { markBoardCacheChanged } from "@/lib/board-cache-version";
+import { toast } from "@/lib/toast";
 import { useTaskViewShortcuts } from "@/components/project/task-view-keys/use-task-view-shortcuts";
 import { useCollapsedSections } from "@/hooks/use-collapsed-sections";
 import { cn } from "@/lib/cn";
 import useBacklogBulkSelectionStore from "@/store/backlog-bulk-selection";
-import useProjectStore from "@/store/project";
+import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import type { ProjectWithTasks } from "@/types/project";
 import BacklogBulkToolbar from "../bulk-selection/backlog-bulk-toolbar";
 import CreateTaskModal from "../shared/modals/create-task-modal";
 import BacklogSection from "./backlog-section";
+import { moveBacklogTask } from "./move-backlog-task";
 
 type BacklogListViewProps = {
   project?: ProjectWithTasks;
@@ -40,8 +43,8 @@ function BacklogListView({
 }: BacklogListViewProps) {
   const { t } = useTranslation();
   const reduceMotion = useReducedMotion();
-  const { mutate: updateTask } = useUpdateTask();
-  const setProject = useProjectStore((state) => state.setProject);
+  const { mutate: reorder, isPending: isReordering } = useReorderTasks();
+  const queryClient = useQueryClient();
   const setAvailableTasks = useBacklogBulkSelectionStore(
     (state) => state.setAvailableTasks,
   );
@@ -117,118 +120,40 @@ function BacklogListView({
     }
   };
 
-  const moveTask = (activeTaskId: string, overId: string) => {
-    if (!project) return;
-
-    const plannedTasks = project.plannedTasks || [];
-    const archivedTasks = project.archivedTasks || [];
-    const activeTask = [...plannedTasks, ...archivedTasks].find(
-      (task) => task.id === activeTaskId,
-    );
-
-    if (!activeTask) return;
-
-    let targetSection = overId;
-    if (overId !== "planned" && overId !== "archived") {
-      if (plannedTasks.some((task) => task.id === overId)) {
-        targetSection = "planned";
-      } else if (archivedTasks.some((task) => task.id === overId)) {
-        targetSection = "archived";
-      } else {
+  const projectId = project?.id ?? "";
+  const isFetching =
+    useIsFetching({ queryKey: ["tasks", projectId], exact: true }) > 0;
+  const { queueMove } = useBoardMoveQueue({
+    projectId,
+    waiting: isReordering || isFetching,
+    disabled: disableDragDrop,
+    onMove: ({ activeId, overId }, onSettled) => {
+      const key = ["tasks", projectId];
+      const current = queryClient.getQueryData<ProjectWithTasks>(key);
+      const moved = current && moveBacklogTask(current, activeId, overId);
+      if (!current || !moved) {
+        onSettled();
         return;
       }
-    }
 
-    const updatedProject = produce(project, (draft) => {
-      const sourceSection =
-        activeTask.status === "planned"
-          ? draft.plannedTasks || []
-          : draft.archivedTasks || [];
-
-      const sourceTaskIndex = sourceSection.findIndex(
-        (task) => task.id === activeTaskId,
+      for (const task of moved.tasks)
+        markBoardCacheChanged(queryClient, projectId, task.id);
+      queryClient.setQueryData(key, moved.project);
+      reorder(
+        {
+          projectId,
+          tasks: moved.tasks,
+          expectedTasks: moved.expectedTasks,
+          previousBoard: current,
+        },
+        { onSettled: (_result, error) => onSettled(Boolean(error)) },
       );
-      const task = sourceSection[sourceTaskIndex];
+    },
+    onCancel: () => toast.error(t("tasks:board.reorderFailed")),
+  });
 
-      if (!task) return;
-
-      if (activeTask.status === "planned") {
-        draft.plannedTasks =
-          draft.plannedTasks?.filter((t) => t.id !== activeTaskId) || [];
-      } else {
-        draft.archivedTasks =
-          draft.archivedTasks?.filter((t) => t.id !== activeTaskId) || [];
-      }
-
-      if (activeTask.status === targetSection) {
-        const targetSectionTasks =
-          activeTask.status === "planned"
-            ? draft.plannedTasks || []
-            : draft.archivedTasks || [];
-
-        let destinationIndex = targetSectionTasks.findIndex(
-          (t) => t.id === overId,
-        );
-
-        if (sourceTaskIndex <= destinationIndex) {
-          destinationIndex += 1;
-        }
-
-        if (activeTask.status === "planned") {
-          draft.plannedTasks?.splice(destinationIndex, 0, task);
-        } else {
-          draft.archivedTasks?.splice(destinationIndex, 0, task);
-        }
-
-        const finalTasks =
-          activeTask.status === "planned"
-            ? draft.plannedTasks || []
-            : draft.archivedTasks || [];
-
-        finalTasks.forEach((t, index) => {
-          updateTask({
-            ...t,
-            position: index,
-          });
-        });
-      } else {
-        task.status = targetSection;
-
-        if (targetSection === "planned") {
-          draft.plannedTasks = [...(draft.plannedTasks || []), task];
-        } else {
-          draft.archivedTasks = [...(draft.archivedTasks || []), task];
-        }
-
-        const updatedTasks =
-          targetSection === "planned"
-            ? draft.plannedTasks || []
-            : draft.archivedTasks || [];
-
-        updatedTasks.forEach((t, index) => {
-          updateTask({
-            ...t,
-            status: targetSection,
-            position: index,
-          });
-        });
-
-        const sourceTasks =
-          activeTask.status === "planned"
-            ? draft.plannedTasks || []
-            : draft.archivedTasks || [];
-
-        sourceTasks.forEach((t, index) => {
-          updateTask({
-            ...t,
-            position: index,
-          });
-        });
-      }
-    });
-
-    setProject(updatedProject);
-  };
+  const moveTask = (activeId: string, overId: string) =>
+    queueMove({ activeId, overId });
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     setActiveId(null);

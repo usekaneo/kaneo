@@ -10,11 +10,13 @@ import {
 type BacklogToolbarActionsProps = {
   onPlan: () => void;
   onMoveAll: () => void;
+  moveAllDisabled: boolean;
 };
 
 export function BacklogToolbarActions({
   onPlan,
   onMoveAll,
+  moveAllDisabled,
 }: BacklogToolbarActionsProps) {
   const { t } = useTranslation();
   const planLabel = t("tasks:backlog.plan");
@@ -45,6 +47,7 @@ export function BacklogToolbarActions({
               size="icon-sm"
               aria-label={moveAllLabel}
               onClick={onMoveAll}
+              disabled={moveAllDisabled}
             />
           }
         >

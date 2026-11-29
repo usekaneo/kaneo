@@ -209,7 +209,13 @@ export const reorderTasksBody = z.object({
     .array(
       z.object({
         id: z.string(),
-        position: z.number().int().min(0).max(MAX_TASK_POSITION).nullable(),
+        // A snapshot can include positions saved before the write limit existed.
+        position: z
+          .number()
+          .int()
+          .min(-2_147_483_648)
+          .max(2_147_483_647)
+          .nullable(),
         status: z.string(),
       }),
     )

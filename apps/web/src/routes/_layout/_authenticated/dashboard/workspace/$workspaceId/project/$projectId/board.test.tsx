@@ -37,9 +37,6 @@ vi.mock("@/hooks/queries/task/use-get-tasks", () => ({
     refetch: m.retry,
   }),
 }));
-vi.mock("@/store/project", () => ({
-  default: () => ({ project: m.project, setProject: vi.fn() }),
-}));
 vi.mock("@/store/user-preferences", () => ({
   useUserPreferencesStore: (
     selector: (state: { viewMode: "board" | "list" }) => unknown,

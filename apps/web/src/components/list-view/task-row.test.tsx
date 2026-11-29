@@ -88,14 +88,11 @@ vi.mock(
   }),
 );
 
-vi.mock("@/store/project", () => {
+vi.mock("@/hooks/queries/task/use-cached-project", () => {
   const state = { project: { id: "project-1", slug: "kan", columns: [] } };
   return {
-    default: Object.assign(
-      (selector?: (value: typeof state) => unknown) =>
-        selector ? selector(state) : state,
-      { getState: () => state },
-    ),
+    useCachedProject: (select?: (project: typeof state.project) => unknown) =>
+      select ? select(state.project) : state.project,
   };
 });
 

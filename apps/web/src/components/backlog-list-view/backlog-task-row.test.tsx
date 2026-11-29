@@ -5,6 +5,7 @@ import {
   fireEvent,
   render as renderWithoutClient,
   screen,
+  waitFor,
 } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
 import {
@@ -16,7 +17,6 @@ import {
   vi,
 } from "vite-plus/test";
 import useBacklogBulkSelectionStore from "@/store/backlog-bulk-selection";
-import useProjectStore from "@/store/project";
 import type { ProjectWithTasks } from "@/types/project";
 import type Task from "@/types/task";
 import BacklogTaskRow from "./backlog-task-row";
@@ -43,7 +43,10 @@ const { useSortable } = vi.hoisted(() => ({
   })),
 }));
 vi.mock("@dnd-kit/sortable", () => ({ useSortable }));
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => vi.fn(),
+  useParams: () => ({ projectId: "project-1" }),
+}));
 vi.mock("@/hooks/mutations/task/use-delete-task", () => ({
   useDeleteTask: () => ({ mutateAsync: vi.fn() }),
 }));
@@ -112,7 +115,7 @@ const project: ProjectWithTasks = {
 };
 
 beforeEach(() => {
-  useProjectStore.setState({ project });
+  testQueryClient.setQueryData(["tasks", project.id], project);
   useBacklogBulkSelectionStore.setState(
     useBacklogBulkSelectionStore.getInitialState(),
   );
@@ -260,7 +263,7 @@ describe("backlog row subscriptions", () => {
     ).not.toBeNull();
   });
 
-  it("ignores unrelated project updates but keeps task numbers in sync with the slug", () => {
+  it("ignores unrelated project updates but keeps task numbers in sync with the slug", async () => {
     render(
       <>
         <BacklogTaskRow task={task} />
@@ -268,19 +271,23 @@ describe("backlog row subscriptions", () => {
       </>,
     );
     useSortable.mockClear();
-    act(() =>
-      useProjectStore
-        .getState()
-        .setProject({ ...project, description: "Updated description" }),
-    );
+    await act(async () => {
+      testQueryClient.setQueryData(["tasks", project.id], {
+        ...project,
+        description: "Updated description",
+      });
+    });
     expect(useSortable).not.toHaveBeenCalled();
-    act(() =>
-      useProjectStore.getState().setProject({ ...project, slug: "NEW" }),
-    );
+    act(() => {
+      testQueryClient.setQueryData(["tasks", project.id], {
+        ...project,
+        slug: "NEW",
+      });
+    });
+    await waitFor(() => expect(screen.getAllByText("NEW-1")).toHaveLength(2));
     expect(
       useSortable.mock.calls.map(([options]) => options.id).sort(),
     ).toEqual(["task-1", "task-2"]);
-    expect(screen.getAllByText("NEW-1")).toHaveLength(2);
   });
 
   it("skips unchanged task props but renders refreshed task data", () => {
