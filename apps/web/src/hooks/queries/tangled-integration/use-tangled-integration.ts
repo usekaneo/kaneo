@@ -27,7 +27,12 @@ export function useTangledIntegration(projectId: string) {
   });
   const disconnect = useMutation({
     mutationFn: () => deleteTangledConnection(projectId),
-    onSuccess: refresh,
+    onSuccess: async () => {
+      await Promise.all([
+        refresh(),
+        queryClient.invalidateQueries({ queryKey: ["external-links"] }),
+      ]);
+    },
   });
   return {
     ...query,

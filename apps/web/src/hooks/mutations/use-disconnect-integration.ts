@@ -29,6 +29,8 @@ export function useDisconnectIntegration(id: IntegrationId) {
       await disconnect[id](projectId);
     },
     onSuccess: (_, projectId) => {
+      if (id === "tangled")
+        void queryClient.invalidateQueries({ queryKey: ["external-links"] });
       void queryClient.invalidateQueries({
         queryKey: [
           `${id === "webhook" ? "generic-webhook" : id}-integration`,
