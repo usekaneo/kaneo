@@ -62,7 +62,7 @@ The **Android APK** workflow (`.github/workflows/android.yml`) uploads debug-sig
 
 ### Configure CI signing
 
-Before enabling signing, set up the GitHub Actions environment named **Release**. Under **Deployment branches and tags**, choose **Selected branches and tags** and add a single **Branch** rule for `main`. Leave tag rules empty. Store `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` only as secrets in that environment. Remove any repository or organization copies that are available to this repository, since those scopes can expose the key to other workflows.
+Use the **android-release** GitHub Actions environment for signing. Under **Deployment branches and tags**, choose **Selected branches and tags** and add a single **Branch** rule for `main`. Leave tag rules empty. Store `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` only as secrets in that environment. Remove any repository or organization copies that are available to this repository, since those scopes can expose the key to other workflows.
 
 Reuse the existing release key so installed APKs can receive updates. For a first release, generate a key and keep a secure backup.
 

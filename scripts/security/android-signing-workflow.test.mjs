@@ -55,7 +55,7 @@ test("only main dispatch jobs target the Android signing environment", () => {
     release.if,
     "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'",
   );
-  assert.equal(release.environment, "Release");
+  assert.equal(release.environment, "android-release");
   assert.equal(release.env.SIGNED_WITH, "release");
   assert.deepEqual(
     Object.entries(workflow.jobs)

@@ -1,7 +1,7 @@
 name: Android APK
 
 # Pull requests build debug-signed APKs. Release signing requires a manual run from
-# main and the Release environment's branch policy and signing secrets.
+# main and the android-release environment's branch policy and signing secrets.
 
 on:
   pull_request:
@@ -108,7 +108,7 @@ jobs:
 
   release-apk:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-    environment: Release
+    environment: android-release
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 60
     env:
@@ -142,7 +142,7 @@ jobs:
         run: |
           if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KANEO_ANDROID_KEYSTORE_PASSWORD" ] ||
              [ -z "$KANEO_ANDROID_KEY_ALIAS" ] || [ -z "$KANEO_ANDROID_KEY_PASSWORD" ]; then
-            echo "::error::Configure all four Android signing secrets in the Release environment."
+            echo "::error::Configure all four Android signing secrets in the android-release environment."
             exit 1
           fi
 
