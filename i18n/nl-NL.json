@@ -1401,7 +1401,9 @@
 			"validation": {
 				"nameRequired": "Rolnaam is verplicht",
 				"nameExists": "Er bestaat al een rol met deze naam",
-				"permissionRequired": "Er moet minimaal één permissie geselecteerd zijn"
+				"permissionRequired": "Er moet minimaal één permissie geselecteerd zijn",
+				"nameTooLong": "Role name must be 64 characters or fewer",
+				"noCommas": "Role name may not contain commas"
 			},
 			"toast": {
 				"created": "Rol aangemaakt",

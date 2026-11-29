@@ -1476,7 +1476,9 @@
 			"validation": {
 				"nameRequired": "Le nom du rôle est requis",
 				"nameExists": "Un rôle avec ce nom existe déjà",
-				"permissionRequired": "Au moins une permission doit être sélectionnée"
+				"permissionRequired": "Au moins une permission doit être sélectionnée",
+				"nameTooLong": "Role name must be 64 characters or fewer",
+				"noCommas": "Role name may not contain commas"
 			},
 			"toast": {
 				"created": "Rôle créé",

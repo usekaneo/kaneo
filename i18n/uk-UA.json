@@ -1486,7 +1486,9 @@
 			"validation": {
 				"nameRequired": "Назва ролі є обов'язковою",
 				"nameExists": "Роль із такою назвою вже існує",
-				"permissionRequired": "Потрібно обрати щонайменше один дозвіл"
+				"permissionRequired": "Потрібно обрати щонайменше один дозвіл",
+				"nameTooLong": "Role name must be 64 characters or fewer",
+				"noCommas": "Role name may not contain commas"
 			},
 			"toast": {
 				"created": "Роль створено",

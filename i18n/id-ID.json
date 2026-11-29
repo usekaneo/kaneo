@@ -1459,7 +1459,9 @@
 			"validation": {
 				"nameRequired": "Nama wajib diisi",
 				"nameExists": "Peran dengan nama tersebut sudah ada",
-				"permissionRequired": "Pilih setidaknya satu izin"
+				"permissionRequired": "Pilih setidaknya satu izin",
+				"nameTooLong": "Role name must be 64 characters or fewer",
+				"noCommas": "Role name may not contain commas"
 			},
 			"toast": {
 				"created": "Peran dibuat",

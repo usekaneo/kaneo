@@ -1468,7 +1468,9 @@
 			"validation": {
 				"nameRequired": "Το όνομα ρόλου είναι υποχρεωτικό",
 				"nameExists": "Υπάρχει ήδη ρόλος με αυτό το όνομα",
-				"permissionRequired": "Πρέπει να επιλεγεί τουλάχιστον ένα δικαίωμα"
+				"permissionRequired": "Πρέπει να επιλεγεί τουλάχιστον ένα δικαίωμα",
+				"nameTooLong": "Role name must be 64 characters or fewer",
+				"noCommas": "Role name may not contain commas"
 			},
 			"toast": {
 				"created": "Ο ρόλος δημιουργήθηκε",

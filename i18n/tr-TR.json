@@ -1468,7 +1468,9 @@
 			"validation": {
 				"nameRequired": "Rol adı gereklidir",
 				"nameExists": "Bu ada sahip bir rol zaten var",
-				"permissionRequired": "En az bir izin seçilmelidir"
+				"permissionRequired": "En az bir izin seçilmelidir",
+				"nameTooLong": "Role name must be 64 characters or fewer",
+				"noCommas": "Role name may not contain commas"
 			},
 			"toast": {
 				"created": "Rol oluşturuldu",

@@ -2227,7 +2227,9 @@
 			"validation": {
 				"nameExists": "Rola o tej nazwie już istnieje",
 				"nameRequired": "Nazwa roli jest wymagana",
-				"permissionRequired": "Należy wybrać co najmniej jedno uprawnienie"
+				"permissionRequired": "Należy wybrać co najmniej jedno uprawnienie",
+				"nameTooLong": "Role name must be 64 characters or fewer",
+				"noCommas": "Role name may not contain commas"
 			}
 		},
 		"mattermostIntegration": {
