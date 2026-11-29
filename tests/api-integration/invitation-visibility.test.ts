@@ -108,6 +108,15 @@ describe("workspace invitation visibility", () => {
     },
   );
 
+  it("still denies invitation lists to authenticated non-members", async () => {
+    const { app, invitations } = await setup("viewer");
+    const outsider = await signUpWithSession(app, {
+      email: "outsider@example.com",
+      name: "Outsider",
+    });
+    await invitations(outsider.cookies, false, 403);
+  });
+
   it("preserves invitation visibility for a custom inviter role", async () => {
     const { app, viewer, invitation, invitations } = await setup("inviter", {
       invitation: ["create"],
