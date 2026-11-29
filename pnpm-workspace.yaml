@@ -19,6 +19,8 @@ overrides:
   rollup: 4.65.1
   seroval: 1.6.11
   "effect@<4.0.0-0": ">=3.20.0"
+  # platform-node 4.0.7 allows shared 4.1.x, which needs Effect 4.1.x.
+  "@effect/platform-node@4.0.7>@effect/platform-node-shared": 4.0.7
   fast-xml-parser: ">=5.5.7"
   socket.io-parser: ">=4.2.7"
   picomatch: ">=4.0.4"
