@@ -152,6 +152,31 @@ describe("workspace invitation visibility", () => {
     }
   });
 
+  it("keeps ordinary invitations visible to a padded custom inviter", async () => {
+    const { owner, viewer, invitation, invitations } = await setup(
+      "recruiter",
+      { invitation: ["create"], workspace: ["read"] },
+    );
+    await db
+      .update(schema.workspaceUserTable)
+      .set({ role: "member, recruiter, owner" })
+      .where(eq(schema.workspaceUserTable.userId, viewer.userId));
+    await db.insert(schema.invitationTable).values({
+      workspaceId: invitation.workspaceId,
+      inviterId: owner.userId,
+      email: "future-owner@example.com",
+      role: "owner",
+      status: "pending",
+      expiresAt: new Date(Date.now() + 86_400_000),
+    });
+
+    for (const full of [false, true]) {
+      expect(await invitations(viewer.cookies, full)).toEqual([
+        expect.objectContaining({ id: invitation.id }),
+      ]);
+    }
+  });
+
   it.each(["owner", "member,owner"])(
     "hides %s invitation credentials from a custom inviter who cannot assign owner",
     async (role) => {

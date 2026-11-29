@@ -1,7 +1,27 @@
 diff --git a/dist/plugins/organization/has-permission.mjs b/dist/plugins/organization/has-permission.mjs
 --- a/dist/plugins/organization/has-permission.mjs
 +++ b/dist/plugins/organization/has-permission.mjs
-@@ -66,7 +66,7 @@
+@@ -56,17 +56,23 @@
+ * can mint such links anyway; any other role, including one that may only
+ * cancel, must not see them.
+ */
+-const canViewInvitations = (input, ctx) => hasPermission({
+-	...input,
+-	permissions: { invitation: ["create"] }
+-}, ctx);
++const canViewInvitations = (input, ctx) => {
++	const creatorRole = input.options.creatorRole || "owner";
++	// Trim legacy custom-role padding without turning a padded creator token into ownership.
++	const role = input.role.split(",").filter((token) => token === creatorRole || token.trim() !== creatorRole).map((token) => token.trim()).join(",");
++	return hasPermission({
++		...input,
++		role,
++		permissions: { invitation: ["create"] }
++	}, ctx);
++};
+ /**
+ * Drops invitations that grant the creator role unless the member holds it,
+ * matching the rule that only the creator role can hand it out.
  */
  const withoutCreatorRoleInvitations = (invitations, input) => {
  	const creatorRole = input.options.creatorRole || "owner";
