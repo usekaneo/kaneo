@@ -99,6 +99,22 @@ describe("InlineCodeInputRule", () => {
     ]);
   });
 
+  it.each([
+    { shiftKey: false, html: "<p>`hi`</p><p></p>" },
+    { shiftKey: true, html: "<p>`hi`<br></p>" },
+  ])(
+    "keeps literal text when Enter is pressed with Shift=$shiftKey",
+    ({ shiftKey, html }) => {
+      const instance = createEditor("<p>`hi`</p>");
+      instance.commands.setTextSelection(5);
+
+      const event = new KeyboardEvent("keydown", { key: "Enter", shiftKey });
+      instance.view.someProp("handleKeyDown", (fn) => fn(instance.view, event));
+
+      expect(instance.getHTML()).toBe(html);
+    },
+  );
+
   it("does not format double-backtick fenced prefixes followed by space", () => {
     const instance = createEditor();
     instance.commands.focus("end");
