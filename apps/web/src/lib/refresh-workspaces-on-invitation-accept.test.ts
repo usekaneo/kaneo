@@ -19,13 +19,19 @@ function respondWith(status: number, body: unknown) {
   );
 }
 
-async function workspaceListRefreshedBy(action: () => Promise<unknown>) {
-  const $listOrg = authClient.$store.atoms.$listOrg;
-  const before = $listOrg.get();
-  await action();
-  // Better Auth flips the signal on a short timer after the response.
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  return $listOrg.get() !== before;
+async function workspaceListRefreshesAfter(action: () => Promise<unknown>) {
+  const refreshed = vi.fn();
+  const unlisten = authClient.$store.atoms.$listOrg.listen(refreshed);
+  vi.useFakeTimers({ toFake: ["setTimeout"] });
+  try {
+    await action();
+    // Better Auth sets the signal on a timer after the response.
+    vi.runAllTimers();
+  } finally {
+    vi.useRealTimers();
+    unlisten();
+  }
+  return refreshed.mock.calls.length;
 }
 
 describe("refreshWorkspacesOnInvitationAccept", () => {
@@ -36,29 +42,29 @@ describe("refreshWorkspacesOnInvitationAccept", () => {
     });
 
     expect(
-      await workspaceListRefreshedBy(() =>
+      await workspaceListRefreshesAfter(() =>
         authClient.organization.acceptInvitation({ invitationId: "inv-1" }),
       ),
-    ).toBe(true);
+    ).toBe(1);
   });
 
   it("leaves the workspace list alone when accepting fails", async () => {
     respondWith(400, { message: "Invitation not found" });
 
     expect(
-      await workspaceListRefreshedBy(() =>
+      await workspaceListRefreshesAfter(() =>
         authClient.organization.acceptInvitation({ invitationId: "inv-1" }),
       ),
-    ).toBe(false);
+    ).toBe(0);
   });
 
   it("leaves the workspace list alone after an invitation is rejected", async () => {
     respondWith(200, { invitation: { id: "inv-1" }, member: null });
 
     expect(
-      await workspaceListRefreshedBy(() =>
+      await workspaceListRefreshesAfter(() =>
         authClient.organization.rejectInvitation({ invitationId: "inv-1" }),
       ),
-    ).toBe(false);
+    ).toBe(0);
   });
 });
