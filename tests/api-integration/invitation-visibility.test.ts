@@ -108,6 +108,15 @@ describe("workspace invitation visibility", () => {
     },
   );
 
+  it("still denies invitation lists to authenticated non-members", async () => {
+    const { app, invitations } = await setup("viewer");
+    const outsider = await signUpWithSession(app, {
+      email: "outsider@example.com",
+      name: "Outsider",
+    });
+    await invitations(outsider.cookies, false, 403);
+  });
+
   it("preserves invitation visibility for a custom inviter role", async () => {
     const { app, viewer, invitation, invitations } = await setup("inviter", {
       invitation: ["create"],
@@ -140,6 +149,31 @@ describe("workspace invitation visibility", () => {
           expect.objectContaining({ id: invitation.id }),
         ]),
       );
+    }
+  });
+
+  it("keeps ordinary invitations visible to a padded custom inviter", async () => {
+    const { owner, viewer, invitation, invitations } = await setup(
+      "recruiter",
+      { invitation: ["create"], workspace: ["read"] },
+    );
+    await db
+      .update(schema.workspaceUserTable)
+      .set({ role: "member, recruiter, owner" })
+      .where(eq(schema.workspaceUserTable.userId, viewer.userId));
+    await db.insert(schema.invitationTable).values({
+      workspaceId: invitation.workspaceId,
+      inviterId: owner.userId,
+      email: "future-owner@example.com",
+      role: "owner",
+      status: "pending",
+      expiresAt: new Date(Date.now() + 86_400_000),
+    });
+
+    for (const full of [false, true]) {
+      expect(await invitations(viewer.cookies, full)).toEqual([
+        expect.objectContaining({ id: invitation.id }),
+      ]);
     }
   });
 

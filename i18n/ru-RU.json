@@ -1494,7 +1494,9 @@
 			"validation": {
 				"nameRequired": "Название роли обязательно",
 				"nameExists": "Роль с таким названием уже существует",
-				"permissionRequired": "Необходимо выбрать хотя бы одно право"
+				"permissionRequired": "Необходимо выбрать хотя бы одно право",
+				"nameTooLong": "Role name must be 64 characters or fewer",
+				"noCommas": "Role name may not contain commas"
 			},
 			"toast": {
 				"created": "Роль создана",

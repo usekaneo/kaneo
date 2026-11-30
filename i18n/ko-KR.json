@@ -1459,7 +1459,9 @@
 			"validation": {
 				"nameRequired": "역할 이름은 필수입니다",
 				"nameExists": "같은 이름의 역할이 이미 있습니다",
-				"permissionRequired": "최소 한 개의 권한을 선택해야 합니다"
+				"permissionRequired": "최소 한 개의 권한을 선택해야 합니다",
+				"nameTooLong": "Role name must be 64 characters or fewer",
+				"noCommas": "Role name may not contain commas"
 			},
 			"toast": {
 				"created": "역할이 생성되었습니다",

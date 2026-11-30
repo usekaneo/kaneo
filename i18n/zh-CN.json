@@ -1060,7 +1060,9 @@
 			"validation": {
 				"nameRequired": "角色名称不能为空",
 				"nameExists": "已存在同名角色",
-				"permissionRequired": "至少需要选择一项权限"
+				"permissionRequired": "至少需要选择一项权限",
+				"nameTooLong": "Role name must be 64 characters or fewer",
+				"noCommas": "Role name may not contain commas"
 			},
 			"toast": {
 				"created": "角色已创建",

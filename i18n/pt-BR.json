@@ -1077,7 +1077,9 @@
 			"validation": {
 				"nameRequired": "O nome da função é obrigatório",
 				"nameExists": "Já existe uma função com esse nome",
-				"permissionRequired": "Pelo menos uma permissão deve ser selecionada"
+				"permissionRequired": "Pelo menos uma permissão deve ser selecionada",
+				"nameTooLong": "Role name must be 64 characters or fewer",
+				"noCommas": "Role name may not contain commas"
 			},
 			"toast": {
 				"created": "Função criada",

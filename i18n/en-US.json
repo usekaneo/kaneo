@@ -1498,6 +1498,8 @@
 			},
 			"validation": {
 				"nameRequired": "Role name is required",
+				"noCommas": "Role name may not contain commas",
+				"nameTooLong": "Role name must be 64 characters or fewer",
 				"nameExists": "A role with this name already exists",
 				"permissionRequired": "At least one permission must be selected"
 			},

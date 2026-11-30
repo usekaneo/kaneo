@@ -12,9 +12,13 @@ const m = vi.hoisted(() => ({
   setViewMode: vi.fn(),
   setTaskLayout: vi.fn(),
   projectWorkspaceId: "w",
+  linkedLayout: undefined as "board" | "list" | undefined,
 }));
 
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => m.navigate }));
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => m.navigate,
+  useSearch: () => m.linkedLayout,
+}));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -48,6 +52,7 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   m.projectWorkspaceId = "w";
+  m.linkedLayout = undefined;
 });
 
 function renderSwitch(
@@ -121,6 +126,20 @@ it("lists layouts from plugins enabled in the project's workspace", () => {
       pluginId: "gantt",
       viewId: "timeline",
     },
+  });
+});
+
+it("clears the linked layout when manually switching layouts and keeps the open task", () => {
+  m.linkedLayout = "list";
+  renderSwitch({ route: "board", view: "list" });
+  fireEvent.click(screen.getByRole("button", { name: "tasks:view.board" }));
+
+  expect(m.setViewMode).toHaveBeenCalledWith("board");
+  const navigation = m.navigate.mock.lastCall?.[0];
+  expect(navigation).toMatchObject({ replace: true });
+  expect(navigation.search({ taskId: "task-1", layout: "list" })).toEqual({
+    taskId: "task-1",
+    layout: undefined,
   });
 });
 
