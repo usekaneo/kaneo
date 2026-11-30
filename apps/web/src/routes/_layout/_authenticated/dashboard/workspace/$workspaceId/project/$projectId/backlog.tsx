@@ -1,5 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  retainSearchParams,
+  useNavigate,
+} from "@tanstack/react-router";
 import { SquareKanbanIcon } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,6 +17,7 @@ import { ActiveFiltersBar } from "@/components/project/task-filters/active-filte
 import { ProjectToolbar } from "@/components/project/toolbar/project-toolbar";
 import { TaskCount } from "@/components/project/toolbar/task-count";
 import { useProjectTaskView } from "@/components/project/toolbar/use-project-task-view";
+import { parseTaskLayout } from "@/components/project/views/project-views";
 import { ConfirmDialog } from "@/components/settings/confirm-dialog";
 import CreateTaskModal from "@/components/shared/modals/create-task-modal";
 import TaskDetailsSheet from "@/components/task/task-details-sheet";
@@ -22,10 +27,12 @@ import { useBoardSort } from "@/hooks/use-board-sort";
 import { sortTasks } from "@/lib/sort-tasks";
 import { countBacklogTasks } from "@/lib/task-filters/count-tasks";
 import { toast } from "@/lib/toast";
+import type { TaskLayout } from "@/store/user-preferences";
 import type { ProjectWithTasks } from "@/types/project";
 
 type BacklogSearchParams = {
   taskId?: string;
+  returnTo?: TaskLayout;
 };
 
 export const Route = createFileRoute(
@@ -34,13 +41,15 @@ export const Route = createFileRoute(
   component: RouteComponent,
   validateSearch: (search: Record<string, unknown>): BacklogSearchParams => ({
     taskId: typeof search.taskId === "string" ? search.taskId : undefined,
+    returnTo: parseTaskLayout(search.returnTo),
   }),
+  search: { middlewares: [retainSearchParams(["returnTo"])] },
 });
 
 function RouteComponent() {
   const { t } = useTranslation();
   const { projectId, workspaceId } = Route.useParams();
-  const { taskId } = Route.useSearch();
+  const { taskId, returnTo } = Route.useSearch();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const {
@@ -121,6 +130,7 @@ function RouteComponent() {
       projectId={projectId}
       workspaceId={workspaceId}
       activeView="backlog"
+      tasksReturnTo={returnTo}
       toolbar={
         <ProjectToolbar
           view={view}

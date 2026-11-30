@@ -12,6 +12,7 @@ const m = vi.hoisted(() => ({
   } as unknown,
   retry: vi.fn(),
   viewMode: "board" as "board" | "list",
+  linkedLayout: undefined as "board" | "list" | undefined,
   isError: true,
   isFetching: false,
   isSuccess: false,
@@ -20,9 +21,11 @@ vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => ({
     ...(options as object),
     useParams: () => ({ projectId: "p", workspaceId: "w" }),
-    useSearch: () => ({}),
+    useSearch: () => ({ layout: m.linkedLayout }),
   }),
+  retainSearchParams: () => () => undefined,
   useNavigate: () => vi.fn(),
+  useSearch: () => m.linkedLayout,
 }));
 vi.mock("react-i18next", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react-i18next")>()),
@@ -82,9 +85,18 @@ vi.mock("@/components/task/task-details-sheet", () => ({
 afterEach(() => {
   cleanup();
   m.viewMode = "board";
+  m.linkedLayout = undefined;
   m.isError = true;
   m.isFetching = false;
   m.isSuccess = false;
+});
+
+it("opens a linked List view when the saved default is Board", () => {
+  m.linkedLayout = "list";
+  const Component = (Route as unknown as { component: ComponentType })
+    .component;
+  render(<Component />);
+  expect(screen.getByLabelText("Project list")).toBeVisible();
 });
 it("keeps cached tasks readable and disables reordering when a refresh fails", () => {
   const Component = (Route as unknown as { component: ComponentType })
