@@ -6,6 +6,7 @@ import MentionList, {
   type MentionListRef,
   type MentionMember,
 } from "./mention-list";
+import { getMentionPopupPlacement } from "./mention-popup-placement";
 
 type MentionSuggestionOptions = {
   getMembers: () => MentionMember[];
@@ -57,8 +58,15 @@ export const MentionSuggestion = Extension.create<MentionSuggestionOptions>({
           if (!popup || !clientRect) return;
           const rect = clientRect();
           if (!rect) return;
-          popup.style.top = `${rect.bottom + window.scrollY + 4}px`;
-          popup.style.left = `${rect.left + window.scrollX}px`;
+          const placement = getMentionPopupPlacement(rect, window.innerHeight);
+          popup.style.top = placement.top === null ? "" : `${placement.top}px`;
+          popup.style.bottom =
+            placement.bottom === null ? "" : `${placement.bottom}px`;
+          popup.style.left = `${placement.left}px`;
+          popup.style.setProperty(
+            "--kaneo-mention-max-height",
+            `${placement.maxHeight}px`,
+          );
         };
 
         return {

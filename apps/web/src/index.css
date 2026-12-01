@@ -685,7 +685,7 @@ input:-webkit-autofill:active {
   }
 
   .kaneo-mention-popup {
-    position: absolute;
+    position: fixed;
     z-index: 50;
   }
 
@@ -694,7 +694,7 @@ input:-webkit-autofill:active {
     flex-direction: column;
     gap: 0.1rem;
     min-width: 12rem;
-    max-height: 16rem;
+    max-height: var(--kaneo-mention-max-height);
     overflow-y: auto;
     border: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
     border-radius: 0.5rem;
