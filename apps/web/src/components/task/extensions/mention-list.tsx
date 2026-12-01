@@ -36,8 +36,8 @@ const MentionList = forwardRef<MentionListRef, MentionListProps>(
       if (item) command(item);
     };
 
-    // The list can be shorter than its items near a viewport edge, so keep the
-    // keyboard selection in view. Hover selection must not scroll the list.
+    // A full list is taller than its max height, so keep the keyboard selection
+    // in view. Hover selection must not scroll the list.
     const moveSelection = (offset: number) => {
       const next = (selected + offset + items.length) % items.length;
       setSelected(next);
