@@ -40,8 +40,10 @@ export async function uploadTaskImageAsset(
   const contentType = asset.mimeType ?? "image/jpeg";
   const filename =
     asset.fileName ?? `image.${contentType.split("/")[1] ?? "jpg"}`;
-  const blob = await (await fetch(asset.uri)).blob();
-  const size = asset.fileSize ?? blob.size;
+  // expo/fetch replaces Content-Type with a Blob body's own type, which is empty for a
+  // picked file, so the presigned PUT sends bytes to keep the signed Content-Type.
+  const body = await (await fetch(asset.uri)).arrayBuffer();
+  const size = asset.fileSize ?? body.byteLength;
 
   const upload = await api.createImageUpload(taskId, {
     filename,
@@ -54,7 +56,7 @@ export async function uploadTaskImageAsset(
   const put = await fetch(resolveUrl(serverUrl, upload.uploadUrl)!, {
     method: "PUT",
     headers: { "Content-Type": contentType, ...upload.headers },
-    body: blob,
+    body,
   });
   if (!put.ok)
     throw new ApiError(
