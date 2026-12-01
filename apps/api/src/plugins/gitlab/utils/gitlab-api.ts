@@ -23,6 +23,24 @@ export type GitlabUser = {
   avatar_url?: string | null;
 };
 
+export type GitlabMilestone = {
+  id: number;
+  iid?: number;
+  title: string;
+  description: string | null;
+  state: "active" | "closed";
+  due_date: string | null;
+  /** Set on group milestones, which are not synced. */
+  group_id?: number | null;
+};
+
+export type GitlabMilestoneInput = {
+  title?: string;
+  description?: string | null;
+  due_date?: string | null;
+  state_event?: "activate" | "close";
+};
+
 export type GitlabIssue = {
   id: number;
   iid: number;
@@ -34,6 +52,7 @@ export type GitlabIssue = {
   author?: GitlabUser | null;
   updated_at?: string;
   confidential?: boolean;
+  milestone?: GitlabMilestone | null;
 };
 
 export type GitlabNote = {
@@ -379,6 +398,66 @@ export function createGitlabClient(
         }),
         "create label",
       );
+    },
+
+    async findMilestoneByTitle(
+      projectPath: string,
+      title: string,
+    ): Promise<GitlabMilestone | undefined> {
+      const matches = required(
+        await call<GitlabMilestone[]>(
+          `${project(projectPath)}/milestones?title=${encodeURIComponent(title)}`,
+        ),
+        "milestones",
+      );
+      // The filter is exact on GitLab; keep the check in case it ever is not.
+      return matches.find((milestone) => milestone.title === title);
+    },
+
+    async getMilestone(
+      projectPath: string,
+      id: number,
+    ): Promise<GitlabMilestone> {
+      return required(
+        await call<GitlabMilestone>(`${project(projectPath)}/milestones/${id}`),
+        "milestone",
+      );
+    },
+
+    async createMilestone(
+      projectPath: string,
+      body: GitlabMilestoneInput & { title: string },
+    ): Promise<GitlabMilestone> {
+      return required(
+        await call<GitlabMilestone>(`${project(projectPath)}/milestones`, {
+          method: "POST",
+          body: JSON.stringify(body),
+        }),
+        "create milestone",
+      );
+    },
+
+    async updateMilestone(
+      projectPath: string,
+      id: number,
+      body: GitlabMilestoneInput,
+    ): Promise<GitlabMilestone> {
+      return required(
+        await call<GitlabMilestone>(
+          `${project(projectPath)}/milestones/${id}`,
+          {
+            method: "PUT",
+            body: JSON.stringify(body),
+          },
+        ),
+        "update milestone",
+      );
+    },
+
+    async deleteMilestone(projectPath: string, id: number): Promise<void> {
+      await call<undefined>(`${project(projectPath)}/milestones/${id}`, {
+        method: "DELETE",
+      });
     },
 
     async listMergeRequests(

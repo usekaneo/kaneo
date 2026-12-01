@@ -53,6 +53,7 @@ Example: `https://gitlab.com/acme/my-app/-/hooks`
    - **Issues events**
    - **Comments**
    - **Merge request events**
+   - **Milestone events** (to sync milestones)
 
 8. Save and use **Test → Push events** to confirm a `200` response from Kaneo.  
    - If Kaneo runs on a private address, an administrator must first enable **Admin → Settings → Network → Outbound requests → Allow requests to the local network from webhooks and integrations**.
@@ -64,6 +65,16 @@ The webhook URL includes your integration id, for example:
 ## Configure automation
 
 Open **Workflow → Automations** in the Kaneo project and choose the destination column for each GitLab event you want to move tasks. If you previously relied on GitLab's default or legacy status transitions, check these mappings after upgrading. An event set to **Don't move** leaves existing tasks in their current column.
+
+## Milestones
+
+Kaneo [milestones](/core/functional/plan-and-execute-tasks#group-work-into-milestones) and GitLab project milestones are matched by title:
+
+- Creating, renaming, rescheduling, closing, reopening, or deleting a milestone on one side does the same on the other.
+- Putting a task in a milestone sets the linked issue's milestone, and changing an issue's milestone in GitLab moves its task. When the other side has no milestone with that title yet, it is created.
+- Importing issues brings their milestones along.
+
+Without **Milestone events**, milestones created in GitLab still reach Kaneo when an issue is put in them, but closing, renaming, or deleting them in GitLab does not. Group milestones are not synced.
 
 ## GitLab on a private network
 

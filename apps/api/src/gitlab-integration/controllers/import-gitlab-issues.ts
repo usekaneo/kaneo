@@ -1,3 +1,5 @@
+import { findOrCreateMilestone } from "../../plugins/gitlab/utils/issue-milestone";
+import { publishMilestoneChanged } from "../../milestone/milestone-events";
 import {
   importNumberedProviderCollections,
   type ProviderImportResult,
@@ -157,6 +159,26 @@ async function importSingleIssue(
   const status = extractIssueStatus(labels);
 
   const notes = await fetchIssueNotes(issue, config, client);
+  // Group milestones are not synced, so they leave the task's milestone alone.
+  const milestone = issue.milestone?.group_id ? undefined : issue.milestone;
+  const applyMilestone = async (
+    database: Parameters<typeof findOrCreateMilestone>[0],
+    afterCommit: (effect: () => Promise<void>) => void,
+  ) => {
+    if (!milestone) return milestone === null ? null : undefined;
+    const result = await findOrCreateMilestone(database, projectId, milestone);
+    if (result.created) {
+      afterCommit(() =>
+        publishMilestoneChanged({
+          projectId,
+          action: "created",
+          milestone: result.milestone,
+          sourceIntegrationId: integrationId,
+        }),
+      );
+    }
+    return result.milestone.id;
+  };
 
   if (existingLink) {
     const result = await withIntegrationTask(
@@ -187,6 +209,8 @@ async function importSingleIssue(
 
         if (priority) updateData.priority = priority;
         if (status) updateData.status = status;
+        const milestoneId = await applyMilestone(database, afterCommit);
+        if (milestoneId !== undefined) updateData.milestoneId = milestoneId;
 
         await database
           .update(taskTable)
@@ -221,7 +245,7 @@ async function importSingleIssue(
   const createdTask = await withIntegrationTask(
     null,
     { id: integrationId, projectId, project: { workspaceId } },
-    async (tx) => {
+    async (tx, afterCommit) => {
       const binding = await tx.query.integrationTable.findFirst({
         where: eq(integrationTable.id, integrationId),
       });
@@ -241,6 +265,7 @@ async function importSingleIssue(
         description: taskDescriptionFromIssue(issue.description),
         status: status || "to-do",
         priority: priority ?? "low",
+        milestoneId: (await applyMilestone(tx, afterCommit)) ?? null,
         number,
       };
 

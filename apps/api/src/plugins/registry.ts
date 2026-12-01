@@ -12,6 +12,8 @@ import type {
   TaskDeletedEvent,
   TaskDescriptionChangedEvent,
   TaskDueDateChangedEvent,
+  TaskMilestoneChangedEvent,
+  MilestoneChangedEvent,
   TaskMovedEvent,
   TaskPriorityChangedEvent,
   TaskStatusChangedEvent,
@@ -224,6 +226,30 @@ export function initializeEventSubscriptions(): void {
       projectId: data.projectId,
       userId: data.userId,
       title: data.title,
+    });
+  });
+
+  subscribeToEvent<TaskMilestoneChangedEvent>(
+    "task.milestone_changed",
+    async (data) => {
+      await broadcastTaskMilestoneChanged({
+        sourceIntegrationId: data.sourceIntegrationId,
+        taskId: data.taskId,
+        projectId: data.projectId,
+        userId: data.userId,
+        oldMilestoneId: data.oldMilestoneId,
+        newMilestoneId: data.newMilestoneId,
+      });
+    },
+  );
+
+  subscribeToEvent<MilestoneChangedEvent>("milestone.changed", async (data) => {
+    await broadcastMilestoneChanged({
+      sourceIntegrationId: data.sourceIntegrationId,
+      projectId: data.projectId,
+      action: data.action,
+      milestone: data.milestone,
+      previousTitle: data.previousTitle,
     });
   });
 
@@ -521,6 +547,45 @@ export async function broadcastTaskUnassigned(
       await plugin.onTaskUnassigned(event, context);
     } catch (error) {
       console.error(`Plugin ${plugin.type} error on task.unassigned:`, error);
+    }
+  }
+}
+
+export async function broadcastTaskMilestoneChanged(
+  event: TaskMilestoneChangedEvent,
+): Promise<void> {
+  const integrations = await getActiveIntegrations(event.projectId);
+
+  for (const integration of integrations) {
+    if (integration.id === event.sourceIntegrationId) continue;
+    const plugin = getPlugin(integration.type);
+    if (!plugin?.onTaskMilestoneChanged) continue;
+
+    try {
+      await plugin.onTaskMilestoneChanged(event, createContext(integration));
+    } catch (error) {
+      console.error(
+        `Plugin ${plugin.type} error on task.milestone_changed:`,
+        error,
+      );
+    }
+  }
+}
+
+export async function broadcastMilestoneChanged(
+  event: MilestoneChangedEvent,
+): Promise<void> {
+  const integrations = await getActiveIntegrations(event.projectId);
+
+  for (const integration of integrations) {
+    if (integration.id === event.sourceIntegrationId) continue;
+    const plugin = getPlugin(integration.type);
+    if (!plugin?.onMilestoneChanged) continue;
+
+    try {
+      await plugin.onMilestoneChanged(event, createContext(integration));
+    } catch (error) {
+      console.error(`Plugin ${plugin.type} error on milestone.changed:`, error);
     }
   }
 }
