@@ -58,6 +58,7 @@ export async function completeLabelDeletion(
             label,
             task,
             projectId: task.projectId,
+            workspaceId: task.workspaceId,
             taskId: task.id,
             userId,
             type: "label_deleted",
