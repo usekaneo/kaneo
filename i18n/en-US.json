@@ -2927,6 +2927,28 @@
 				"response": "Invalid response"
 			},
 			"save": "Save"
+		},
+		"projectMilestones": {
+			"pageTitle": "Milestones",
+			"title": "Milestones",
+			"subtitle": "Group this project's tasks into releases or goals with an optional due date.",
+			"listTitle": "Milestones",
+			"listDescription": "Closed milestones stay on their tasks but are no longer offered when you pick one. A project connected to GitLab keeps its milestones in sync with the GitLab project's.",
+			"titleHeader": "Milestone",
+			"dueDateHeader": "Due date",
+			"closedHeader": "Closed",
+			"newPlaceholder": "New milestone title",
+			"renameAria": "Rename {{name}} milestone",
+			"dueDateAria": "Due date of {{name}}",
+			"closeAria": "Close {{name}} milestone",
+			"deleteAria": "Delete {{name}} milestone",
+			"deleteTitle": "Delete “{{name}}”?",
+			"deleteDescription": "Its tasks are kept and no longer belong to a milestone.",
+			"deleteConfirm": "Delete milestone",
+			"createError": "Failed to create milestone",
+			"updateError": "Failed to update milestone",
+			"deleteError": "Failed to delete milestone",
+			"empty": "No milestones yet."
 		}
 	},
 	"navigation": {
@@ -3654,7 +3676,8 @@
 				"priority": "Priority",
 				"assignee": "Assignee",
 				"dueDate": "Due date",
-				"labels": "Labels"
+				"labels": "Labels",
+				"milestone": "Milestone"
 			},
 			"operators": {
 				"isAnyOf": "is any of",
@@ -3950,6 +3973,15 @@
 			"durationSeconds": "{{seconds, number}}s",
 			"durationMinutes": "{{minutes, number}}m",
 			"durationHoursMinutes": "{{hours, number}}h {{minutes, number}}m"
+		},
+		"milestone": {
+			"label": "Milestone",
+			"none": "No milestone",
+			"placeholder": "Set milestone...",
+			"create": "Create \"{{title}}\"",
+			"closed": "Closed",
+			"updateError": "Failed to update task milestone",
+			"createError": "Failed to create milestone"
 		}
 	},
 	"invitations": {

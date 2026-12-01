@@ -39,6 +39,20 @@ function task(overrides: Partial<Task>): Task {
 }
 
 describe("taskMatchesFilters", () => {
+  it("filters by milestone, with none matching tasks outside any milestone", () => {
+    const inRelease = task({ milestoneId: "m1" });
+    const unplanned = task({ milestoneId: null });
+    const release = { ...noFilters, milestone: ["m1"] };
+    const releaseOrNone = { ...noFilters, milestone: ["m1", "none"] };
+    const notRelease = { ...release, negated: ["milestone"] };
+
+    expect(taskMatchesFilters(inRelease, release, context)).toBe(true);
+    expect(taskMatchesFilters(unplanned, release, context)).toBe(false);
+    expect(taskMatchesFilters(unplanned, releaseOrNone, context)).toBe(true);
+    expect(taskMatchesFilters(inRelease, notRelease, context)).toBe(false);
+    expect(taskMatchesFilters(unplanned, notRelease, context)).toBe(true);
+  });
+
   it.each([
     ["pricing", true],
     ["faq", true],

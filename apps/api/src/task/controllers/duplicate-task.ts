@@ -389,6 +389,7 @@ async function duplicateTask({
           recurrence,
           description,
           priority: sourceTask.priority,
+          milestoneId: sourceTask.milestoneId ?? null,
           number: taskNumber,
           position: nextPosition,
         })

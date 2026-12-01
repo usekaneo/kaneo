@@ -19,6 +19,7 @@ import gitlabIntegration from "./gitlab-integration";
 import importRoutes from "./import";
 import invitation from "./invitation";
 import label from "./label";
+import milestone from "./milestone";
 import mattermostIntegration from "./mattermost-integration";
 import notification from "./notification";
 import notificationPreferences from "./notification-preferences";
@@ -48,6 +49,7 @@ export function registerAuthenticatedRoutes(api: OpenAPIHono<ApiEnvironment>) {
   const commentApi = api.route("/comment", comment);
   const timeEntryApi = api.route("/time-entry", timeEntry);
   const labelApi = api.route("/label", label);
+  const milestoneApi = api.route("/milestone", milestone);
   const notificationApi = api.route("/notification", notification);
   const notificationPreferencesApi = api.route(
     "/notification-preferences",
@@ -120,6 +122,7 @@ export function registerAuthenticatedRoutes(api: OpenAPIHono<ApiEnvironment>) {
     commentApi,
     timeEntryApi,
     labelApi,
+    milestoneApi,
     notificationApi,
     notificationPreferencesApi,
     searchApi,

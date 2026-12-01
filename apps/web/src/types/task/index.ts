@@ -30,6 +30,7 @@ type Task = {
   descriptionDeferred?: boolean;
   status: string;
   priority: string | null;
+  milestoneId?: string | null;
   startDate: string | null;
   dueDate: string | null;
   recurrence?: TaskRecurrence | null;

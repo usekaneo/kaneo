@@ -65,6 +65,7 @@ describe("registerTools", () => {
       "list_workspace_members",
       "search",
       "list_project_columns",
+      "list_project_milestones",
       "list_project_custom_fields",
       "get_task_custom_field_values",
       "list_task_time_entries",
@@ -479,6 +480,57 @@ describe("registerTools", () => {
       }),
     });
     expect(result?.isError).toBe(false);
+  });
+
+  it("lists, creates and assigns project milestones", async () => {
+    const { server, tools } = createServerMock();
+    const client = { json: vi.fn().mockResolvedValue({ id: "milestone-1" }) };
+
+    registerTools(server as never, { client: client as never });
+
+    await tools.get("list_project_milestones")?.handler({
+      projectId: "project 1",
+    });
+    await tools.get("create_milestone")?.handler({
+      projectId: "project-1",
+      title: "tap-tempo 1.0.1",
+      dueDate: "2026-12-15",
+    });
+    await tools.get("update_task_milestone")?.handler({
+      taskId: "task-1",
+      milestoneId: null,
+    });
+
+    expect(client.json.mock.calls).toEqual([
+      ["/api/milestone/project%201"],
+      [
+        "/api/milestone/project-1",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            title: "tap-tempo 1.0.1",
+            dueDate: "2026-12-15",
+          }),
+        },
+      ],
+      [
+        "/api/task/milestone/task-1",
+        { method: "PUT", body: JSON.stringify({ milestoneId: null }) },
+      ],
+    ]);
+  });
+
+  it("validates milestone due dates as calendar days", () => {
+    const { server, tools } = createServerMock();
+    registerTools(server as never, { client: { json: vi.fn() } as never });
+
+    const schema = tools.get("create_milestone")?.config.inputSchema;
+    expect(() =>
+      schema?.parse({ projectId: "p", title: "1.0", dueDate: "tomorrow" }),
+    ).toThrow();
+    expect(() =>
+      schema?.parse({ projectId: "p", title: "1.0", dueDate: "2026-12-15" }),
+    ).not.toThrow();
   });
 
   it("validates relationType for create_task_relation", () => {

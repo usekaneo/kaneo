@@ -1,4 +1,5 @@
 import { useGetColumns } from "@/hooks/queries/column/use-get-columns";
+import { useGetMilestones } from "@/hooks/queries/milestone/use-get-milestones";
 import useGetLabelsByTask from "@/hooks/queries/label/use-get-labels-by-task";
 import useGetProject from "@/hooks/queries/project/use-get-project";
 import useGetProjects from "@/hooks/queries/project/use-get-projects";
@@ -17,6 +18,7 @@ export function useTaskProperties(
   const { data: columns = [] } = useGetColumns(projectId);
   const { data: workspaceUsers } = useGetActiveWorkspaceUsers(workspaceId);
   const { data: labels = [] } = useGetLabelsByTask(taskId);
+  const { data: milestones = [] } = useGetMilestones(projectId);
   const { data: workspaceProjects = [] } = useGetProjects({ workspaceId });
 
   const statusColumn = columns.find(
@@ -38,6 +40,9 @@ export function useTaskProperties(
     dueStatus: getDueDateStatus(
       task?.dueDate ?? null,
       isTaskCompleted(task?.status ?? "", columns),
+    ),
+    milestone: milestones.find(
+      (milestone) => milestone.id === task?.milestoneId,
     ),
     canMoveTask:
       Boolean(task) &&
