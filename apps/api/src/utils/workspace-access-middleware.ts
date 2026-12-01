@@ -153,8 +153,16 @@ export function workspaceAccessMiddleware(
     }
 
     if (!workspaceId) {
+      const bodyIsNotJson =
+        (await c.req.text()) !== "" &&
+        (await c.req.json().then(
+          () => false,
+          () => true,
+        ));
       throw new HTTPException(400, {
-        message: "Workspace ID could not be determined",
+        message: bodyIsNotJson
+          ? "Request body must be valid JSON"
+          : "Workspace ID could not be determined",
       });
     }
 

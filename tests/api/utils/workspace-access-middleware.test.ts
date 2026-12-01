@@ -203,4 +203,18 @@ describe("workspaceAccess lookup sources", () => {
     });
     expect(state.lookedUpIds).toEqual([]);
   });
+
+  it("says the body must be JSON when it cannot be parsed", async () => {
+    const res = await buildApp().request("/comment", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "taskId=task-in-my-workspace",
+    });
+
+    expect(await snapshot(res)).toEqual({
+      status: 400,
+      body: "Request body must be valid JSON",
+    });
+    expect(state.lookedUpIds).toEqual([]);
+  });
 });
