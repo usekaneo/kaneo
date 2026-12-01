@@ -25,6 +25,7 @@ vi.mock("./oauth-store", () => ({
 
 import {
   ACCESS_TOKEN_TTL_SECONDS,
+  AUTHORIZED_CLIENT_TTL_MS,
   CLIENT_TTL_MS,
   registerClient,
 } from "./oauth";
@@ -40,8 +41,9 @@ describe("MCP OAuth client registration TTL", () => {
     vi.useRealTimers();
   });
 
-  it("keeps client registrations valid longer than access tokens", () => {
+  it("keeps client registrations valid longer than access tokens and extends authorized clients further", () => {
     expect(CLIENT_TTL_MS).toBeGreaterThan(ACCESS_TOKEN_TTL_SECONDS * 1000);
+    expect(AUTHORIZED_CLIENT_TTL_MS).toBeGreaterThan(CLIENT_TTL_MS);
   });
 
   it("stores newly registered clients with CLIENT_TTL_MS expiry", async () => {

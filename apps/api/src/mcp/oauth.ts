@@ -32,11 +32,12 @@ export type AuthorizationRequest = {
   state?: string;
 };
 
-// Keep registered clients valid well beyond the 30-day access token lifetime
-// and refresh their TTL on each successful re-authorization, so MCP clients
-// that don't automatically re-register on invalid_client can re-login cleanly.
+// Keep unauthenticated registrations short enough to limit table-fill abuse
+// while still outliving the 30-day access token, then extend to a year once a
+// user actually authorizes the client in exchangeCode.
 export const ACCESS_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60;
-export const CLIENT_TTL_MS = 365 * 24 * 60 * 60 * 1000;
+export const CLIENT_TTL_MS = 60 * 24 * 60 * 60 * 1000;
+export const AUTHORIZED_CLIENT_TTL_MS = 365 * 24 * 60 * 60 * 1000;
 const codeTtlMs = 5 * 60 * 1000;
 const requestTtlMs = 10 * 60 * 1000;
 
@@ -167,7 +168,7 @@ export async function exchangeCode(
     });
     await tx
       .update(mcpOauthStateTable)
-      .set({ expiresAt: new Date(Date.now() + CLIENT_TTL_MS) })
+      .set({ expiresAt: new Date(Date.now() + AUTHORIZED_CLIENT_TTL_MS) })
       .where(
         and(
           eq(mcpOauthStateTable.kind, "client"),
