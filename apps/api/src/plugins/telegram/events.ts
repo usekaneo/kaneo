@@ -224,10 +224,15 @@ export async function handleTaskCreated(
   event: TaskCreatedEvent,
   context: PluginContext,
 ): Promise<void> {
-  await runTelegramHandler(context, event, "taskCreated", () => ({
-    title: "New task created",
-    body: `A new task was added: ${event.title}`,
-  }));
+  await runTelegramHandler(
+    context,
+    { ...event, userId: event.currentUserId ?? null },
+    "taskCreated",
+    () => ({
+      title: "New task created",
+      body: `A new task was added: ${event.title}`,
+    }),
+  );
 }
 
 export async function handleTaskStatusChanged(
