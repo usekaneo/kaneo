@@ -1,5 +1,7 @@
-import { findOrCreateMilestone } from "../../plugins/gitlab/utils/issue-milestone";
-import { publishMilestoneChanged } from "../../milestone/milestone-events";
+import {
+  findOrCreateMilestone,
+  publishResolvedMilestone,
+} from "../../plugins/gitlab/utils/issue-milestone";
 import {
   importNumberedProviderCollections,
   type ProviderImportResult,
@@ -166,17 +168,13 @@ async function importSingleIssue(
     afterCommit: (effect: () => Promise<void>) => void,
   ) => {
     if (!milestone) return milestone === null ? null : undefined;
-    const result = await findOrCreateMilestone(database, projectId, milestone);
-    if (result.created) {
-      afterCommit(() =>
-        publishMilestoneChanged({
-          projectId,
-          action: "created",
-          milestone: result.milestone,
-          sourceIntegrationId: integrationId,
-        }),
-      );
-    }
+    const result = await findOrCreateMilestone(
+      database,
+      projectId,
+      milestone,
+      integrationId,
+    );
+    afterCommit(() => publishResolvedMilestone(result, integrationId));
     return result.milestone.id;
   };
 

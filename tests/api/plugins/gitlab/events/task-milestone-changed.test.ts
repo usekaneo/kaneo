@@ -8,6 +8,14 @@ const mocks = vi.hoisted(() => ({
   createMilestone: vi.fn(),
   updateMilestone: vi.fn(),
   updateIssue: vi.fn(),
+  linkedExternalId: vi.fn(),
+  linkMilestone: vi.fn(),
+  getMilestone: vi.fn(),
+}));
+
+vi.mock("../../../../../apps/api/src/milestone/external-links", () => ({
+  linkedExternalId: (...args: unknown[]) => mocks.linkedExternalId(...args),
+  linkMilestone: (...args: unknown[]) => mocks.linkMilestone(...args),
 }));
 
 vi.mock("../../../../../apps/api/src/database", () => ({
@@ -42,7 +50,9 @@ vi.mock(
 );
 
 vi.mock("../../../../../apps/api/src/plugins/gitlab/utils/gitlab-api", () => ({
+  GitlabApiError: class extends Error {},
   createGitlabClient: () => ({
+    getMilestone: mocks.getMilestone,
     findMilestoneByTitle: mocks.findMilestoneByTitle,
     createMilestone: mocks.createMilestone,
     updateMilestone: mocks.updateMilestone,
@@ -94,6 +104,7 @@ beforeEach(() => {
     externalId: "12",
   });
   mocks.milestoneFindFirst.mockResolvedValue(milestone);
+  mocks.linkedExternalId.mockResolvedValue(undefined);
 });
 
 describe("handleTaskMilestoneChanged", () => {
@@ -121,6 +132,23 @@ describe("handleTaskMilestoneChanged", () => {
     });
     expect(mocks.updateIssue).toHaveBeenCalledWith("acme/web", 12, {
       milestone_id: 9,
+    });
+  });
+
+  it("uses the linked GitLab milestone after it was renamed in GitLab", async () => {
+    mocks.linkedExternalId.mockResolvedValue("7");
+    mocks.getMilestone.mockResolvedValue({
+      ...milestone,
+      id: 7,
+      title: "renamed in GitLab",
+    });
+
+    await change("milestone-1");
+
+    expect(mocks.findMilestoneByTitle).not.toHaveBeenCalled();
+    expect(mocks.createMilestone).not.toHaveBeenCalled();
+    expect(mocks.updateIssue).toHaveBeenCalledWith("acme/web", 12, {
+      milestone_id: 7,
     });
   });
 

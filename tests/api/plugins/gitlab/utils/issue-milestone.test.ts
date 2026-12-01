@@ -8,6 +8,14 @@ const mocks = vi.hoisted(() => ({
   publishMilestoneChanged: vi.fn(),
   publishTaskMilestoneChanged: vi.fn(),
   getMilestone: vi.fn(),
+  findLinkedMilestone: vi.fn(),
+  linkMilestone: vi.fn(),
+}));
+
+vi.mock("../../../../../apps/api/src/milestone/external-links", () => ({
+  findLinkedMilestone: (...args: unknown[]) =>
+    mocks.findLinkedMilestone(...args),
+  linkMilestone: (...args: unknown[]) => mocks.linkMilestone(...args),
 }));
 
 vi.mock("../../../../../apps/api/src/milestone/milestone-events", () => ({
@@ -47,7 +55,12 @@ const database = {
   update: () => ({
     set: (values: Record<string, unknown>) => {
       mocks.taskUpdates.push(values);
-      return { where: async () => undefined };
+      const where = Object.assign(Promise.resolve(undefined), {
+        returning: async () => [
+          { id: "milestone-1", projectId: "project-1", ...values },
+        ],
+      });
+      return { where: () => where };
     },
   }),
 } as unknown as Parameters<typeof applyIssueMilestone>[0];
@@ -83,6 +96,7 @@ beforeEach(() => {
   mocks.inserted.length = 0;
   mocks.insertReturns = [];
   mocks.taskUpdates.length = 0;
+  mocks.findLinkedMilestone.mockResolvedValue(undefined);
 });
 
 describe("applyIssueMilestone", () => {
@@ -121,6 +135,38 @@ describe("applyIssueMilestone", () => {
       }),
     );
     expect(mocks.taskUpdates).toEqual([{ milestoneId: "milestone-2" }]);
+  });
+
+  it("renames the linked milestone when GitLab renamed it", async () => {
+    mocks.findLinkedMilestone.mockResolvedValue({
+      id: "milestone-1",
+      projectId: "project-1",
+      title: "tap-tempo 1.0",
+    });
+
+    await apply({ milestoneId: "milestone-1" }, gitlabMilestone);
+
+    expect(mocks.taskUpdates).toEqual([{ title: "tap-tempo 1.0.1" }]);
+    expect(mocks.publishMilestoneChanged).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "updated",
+        previousTitle: "tap-tempo 1.0",
+        sourceIntegrationId: "integration-1",
+      }),
+    );
+  });
+
+  it("links the milestone it finds by title", async () => {
+    mocks.selected.push([{ id: "milestone-1", title: "tap-tempo 1.0.1" }]);
+
+    await apply({ milestoneId: "milestone-1" }, gitlabMilestone);
+
+    expect(mocks.linkMilestone).toHaveBeenCalledWith(
+      database,
+      "milestone-1",
+      "integration-1",
+      "7",
+    );
   });
 
   it("changes nothing for the echo of Kaneo's own assignment", async () => {

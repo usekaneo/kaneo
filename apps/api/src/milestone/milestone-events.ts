@@ -12,6 +12,8 @@ export type MilestoneChangedEvent = {
   >;
   /** Set on a rename, so a provider can find the milestone under its old title. */
   previousTitle?: string;
+  /** On delete: the provider ids the milestone was linked to, by integration. */
+  externalIds?: Record<string, string>;
   /** The integration that reported the change; it is not sent back there. */
   sourceIntegrationId?: string;
 };

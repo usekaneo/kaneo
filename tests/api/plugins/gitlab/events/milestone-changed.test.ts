@@ -1,13 +1,31 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
+  linkedExternalId: vi.fn(),
+  linkMilestone: vi.fn(),
+  getMilestone: vi.fn(),
   findMilestoneByTitle: vi.fn(),
   createMilestone: vi.fn(),
   updateMilestone: vi.fn(),
   deleteMilestone: vi.fn(),
 }));
 
+vi.mock("../../../../../apps/api/src/database", () => ({ default: {} }));
+
+vi.mock("../../../../../apps/api/src/milestone/external-links", () => ({
+  linkedExternalId: (...args: unknown[]) => mocks.linkedExternalId(...args),
+  linkMilestone: (...args: unknown[]) => mocks.linkMilestone(...args),
+}));
+
 vi.mock("../../../../../apps/api/src/plugins/gitlab/utils/gitlab-api", () => ({
+  GitlabApiError: class extends Error {
+    constructor(
+      message: string,
+      public status: number,
+    ) {
+      super(message);
+    }
+  },
   createGitlabClient: () => mocks,
 }));
 
@@ -42,6 +60,7 @@ const gitlabMilestone = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.linkedExternalId.mockResolvedValue(undefined);
   mocks.createMilestone.mockResolvedValue({ ...gitlabMilestone, id: 8 });
 });
 
@@ -60,6 +79,59 @@ describe("handleMilestoneChanged", () => {
       due_date: "2026-12-15",
     });
     expect(mocks.updateMilestone).not.toHaveBeenCalled();
+  });
+
+  it("links the GitLab milestone it creates", async () => {
+    mocks.findMilestoneByTitle.mockResolvedValue(undefined);
+
+    await handleMilestoneChanged(
+      { projectId: "project-1", action: "created", milestone },
+      context,
+    );
+
+    expect(mocks.linkMilestone).toHaveBeenCalledWith(
+      {},
+      "milestone-1",
+      "integration-1",
+      "8",
+    );
+  });
+
+  it("renames the linked GitLab milestone even when no title matches", async () => {
+    mocks.linkedExternalId.mockResolvedValue("7");
+    mocks.getMilestone.mockResolvedValue({
+      ...gitlabMilestone,
+      title: "renamed in GitLab",
+    });
+    mocks.findMilestoneByTitle.mockResolvedValue(undefined);
+
+    await handleMilestoneChanged(
+      { projectId: "project-1", action: "updated", milestone },
+      context,
+    );
+
+    expect(mocks.getMilestone).toHaveBeenCalledWith("acme/web", 7);
+    expect(mocks.updateMilestone).toHaveBeenCalledWith("acme/web", 7, {
+      title: "tap-tempo 1.0.1",
+    });
+    expect(mocks.createMilestone).not.toHaveBeenCalled();
+  });
+
+  it("deletes the GitLab milestone the deleted one was linked to", async () => {
+    mocks.getMilestone.mockResolvedValue({ ...gitlabMilestone, title: "x" });
+
+    await handleMilestoneChanged(
+      {
+        projectId: "project-1",
+        action: "deleted",
+        milestone,
+        externalIds: { "integration-1": "7" },
+      },
+      context,
+    );
+
+    expect(mocks.findMilestoneByTitle).not.toHaveBeenCalled();
+    expect(mocks.deleteMilestone).toHaveBeenCalledWith("acme/web", 7);
   });
 
   it("closes a milestone created closed right after creating it", async () => {

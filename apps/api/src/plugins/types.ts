@@ -73,6 +73,7 @@ export type MilestoneChangedEvent = {
     state: "active" | "closed";
   };
   previousTitle?: string;
+  externalIds?: Record<string, string>;
 };
 
 export type TaskCommentCreatedEvent = {

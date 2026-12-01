@@ -718,6 +718,43 @@ export const milestoneTable = pgTable(
   ],
 );
 
+// The provider's own id of a synced milestone. GitLab sends no webhook when a
+// milestone is renamed, so its title alone cannot identify it later.
+export const milestoneExternalLinkTable = pgTable(
+  "milestone_external_link",
+  {
+    id: text("id")
+      .$defaultFn(() => createId())
+      .primaryKey(),
+    milestoneId: text("milestone_id")
+      .notNull()
+      .references(() => milestoneTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    integrationId: text("integration_id")
+      .notNull()
+      .references(() => integrationTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    externalId: text("external_id").notNull(),
+    createdAt: timestamp("created_at", { mode: "date" })
+      .default(utcNow)
+      .notNull(),
+  },
+  (table) => [
+    unique("milestone_external_link_integration_external_unique").on(
+      table.integrationId,
+      table.externalId,
+    ),
+    unique("milestone_external_link_milestone_integration_unique").on(
+      table.milestoneId,
+      table.integrationId,
+    ),
+  ],
+);
+
 export const taskTable = pgTable(
   "task",
   {

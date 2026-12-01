@@ -2,6 +2,11 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
+import {
+  findLinkedMilestone,
+  linkMilestone,
+  milestoneExternalIds,
+} from "../../apps/api/src/milestone/external-links";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
@@ -225,5 +230,32 @@ describe("milestones", () => {
 
     expect(list.status).toBe(404);
     expect(rename.status).toBe(404);
+  });
+
+  it("links a milestone to one provider milestone per integration", async () => {
+    const { project, send } = await setup();
+    const [integration] = await db
+      .insert(schema.integrationTable)
+      .values({ projectId: project.id, type: "gitlab", config: "{}" })
+      .returning();
+    if (!integration) throw new Error("Failed to seed integration");
+    const first = await (
+      await send("POST", `/api/milestone/${project.id}`, { title: "1.0" })
+    ).json();
+    const second = await (
+      await send("POST", `/api/milestone/${project.id}`, { title: "2.0" })
+    ).json();
+
+    await linkMilestone(db, first.id, integration.id, "7");
+    // GitLab id 7 now stands for the second milestone.
+    await linkMilestone(db, second.id, integration.id, "7");
+
+    expect((await findLinkedMilestone(db, integration.id, "7"))?.id).toBe(
+      second.id,
+    );
+    expect(await milestoneExternalIds(db, first.id)).toEqual({});
+
+    await send("DELETE", `/api/milestone/${second.id}`);
+    expect(await findLinkedMilestone(db, integration.id, "7")).toBeUndefined();
   });
 });

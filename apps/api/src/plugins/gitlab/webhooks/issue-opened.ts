@@ -28,9 +28,9 @@ import { taskDescriptionFromIssue } from "../utils/issue-description";
 import {
   fetchIssueMilestone,
   findOrCreateMilestone,
+  publishResolvedMilestone,
 } from "../utils/issue-milestone";
 import { addLabelsToIssueGitlab } from "../utils/labels";
-import { publishMilestoneChanged } from "../../../milestone/milestone-events";
 import type {
   GitlabWebhookLabel,
   GitlabWebhookProject,
@@ -150,7 +150,12 @@ export async function handleGitlabIssueOpened(
         });
       const nextTaskNumber = await claimTaskNumber(projectId, tx);
       const milestone = gitlabMilestone
-        ? await findOrCreateMilestone(tx, projectId, gitlabMilestone)
+        ? await findOrCreateMilestone(
+            tx,
+            projectId,
+            gitlabMilestone,
+            integration.id,
+          )
         : null;
       const [task] = await tx
         .insert(taskTable)
@@ -207,14 +212,7 @@ export async function handleGitlabIssueOpened(
       milestone,
     } = result;
 
-    if (milestone?.created) {
-      await publishMilestoneChanged({
-        projectId,
-        action: "created",
-        milestone: milestone.milestone,
-        sourceIntegrationId: integration.id,
-      });
-    }
+    if (milestone) await publishResolvedMilestone(milestone, integration.id);
 
     await publishEvent("task.created", {
       workspaceId: integration.project?.workspaceId,

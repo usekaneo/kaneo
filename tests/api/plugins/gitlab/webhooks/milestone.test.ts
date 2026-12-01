@@ -7,6 +7,14 @@ const mocks = vi.hoisted(() => ({
   createMilestone: vi.fn(),
   updateMilestone: vi.fn(),
   deleteMilestone: vi.fn(),
+  findLinkedMilestone: vi.fn(),
+  linkMilestone: vi.fn(),
+}));
+
+vi.mock("../../../../../apps/api/src/milestone/external-links", () => ({
+  findLinkedMilestone: (...args: unknown[]) =>
+    mocks.findLinkedMilestone(...args),
+  linkMilestone: (...args: unknown[]) => mocks.linkMilestone(...args),
 }));
 
 vi.mock("../../../../../apps/api/src/database", () => ({
@@ -54,7 +62,9 @@ function payload(
   attributes: Record<string, unknown> = {},
   changes?: Record<string, unknown>,
 ) {
+  // GitLab puts the action at the top level of a milestone event.
   return {
+    action,
     object_attributes: {
       id: 7,
       title: "tap-tempo 1.0.1",
@@ -62,7 +72,6 @@ function payload(
       state: "active",
       due_date: "2026-12-15",
       project_id: 3,
-      action,
       ...attributes,
     },
     ...(changes ? { changes } : {}),
@@ -87,6 +96,8 @@ beforeEach(() => {
     { id: "integration-1", projectId: "project-1" },
   ]);
   mocks.milestoneFindFirst.mockResolvedValue(undefined);
+  mocks.findLinkedMilestone.mockResolvedValue(undefined);
+  mocks.createMilestone.mockResolvedValue({ id: "milestone-new" });
 });
 
 describe("handleGitlabMilestone", () => {
@@ -101,6 +112,36 @@ describe("handleGitlabMilestone", () => {
         dueDate: "2026-12-15",
         state: "active",
       },
+      source,
+    );
+  });
+
+  it("links the milestone it creates to the GitLab milestone", async () => {
+    await handleGitlabMilestone(payload("create"), "integration-1");
+
+    expect(mocks.linkMilestone).toHaveBeenCalledWith(
+      expect.anything(),
+      "milestone-new",
+      "integration-1",
+      "7",
+    );
+  });
+
+  it("applies a GitLab rename with the next event, as GitLab sends none for it", async () => {
+    mocks.findLinkedMilestone.mockResolvedValue({
+      ...existing,
+      title: "tap-tempo 1.0",
+    });
+
+    await handleGitlabMilestone(
+      payload("close", { state: "closed" }),
+      "integration-1",
+    );
+
+    expect(mocks.createMilestone).not.toHaveBeenCalled();
+    expect(mocks.updateMilestone).toHaveBeenCalledWith(
+      "milestone-1",
+      { title: "tap-tempo 1.0.1", state: "closed" },
       source,
     );
   });

@@ -7,7 +7,7 @@ import { findExternalLinksByTask } from "../../github/services/link-manager";
 import type { PluginContext, TaskMilestoneChangedEvent } from "../../types";
 import type { GitlabConfig } from "../config";
 import { createGitlabClient } from "../utils/gitlab-api";
-import { ensureGitlabMilestone } from "../utils/milestones";
+import { resolveGitlabMilestone } from "../utils/milestones";
 
 /** Sets the linked issue's milestone to the GitLab milestone with the same title. */
 export async function handleTaskMilestoneChanged(
@@ -54,7 +54,12 @@ export async function handleTaskMilestoneChanged(
     );
     await write(async () => {
       const gitlabMilestone = milestone
-        ? await ensureGitlabMilestone(client, config.projectPath, milestone)
+        ? await resolveGitlabMilestone(
+            client,
+            config.projectPath,
+            context.integrationId,
+            milestone,
+          )
         : null;
       // GitLab removes the milestone when milestone_id is 0.
       return client.updateIssue(config.projectPath, issueIid, {

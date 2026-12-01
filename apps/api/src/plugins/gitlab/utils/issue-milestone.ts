@@ -5,6 +5,10 @@ import {
   publishMilestoneChanged,
 } from "../../../milestone/milestone-events";
 import { publishTaskMilestoneChanged } from "../../../task/publish-task-milestone-changed";
+import {
+  findLinkedMilestone,
+  linkMilestone,
+} from "../../../milestone/external-links";
 import type { IntegrationDatabase } from "../../github/services/integration-task-scope";
 import type { GitlabConfig } from "../config";
 import { createGitlabClient, type GitlabMilestone } from "./gitlab-api";
@@ -34,18 +38,56 @@ export async function fetchIssueMilestone(
   }
 }
 
-/** The project milestone with the GitLab milestone's title, created when missing. */
+/**
+ * The project milestone that stands for a GitLab milestone: the linked one
+ * (renamed when GitLab renamed it, since GitLab sends no event for that), else
+ * the one with its title, else a new one. The result is linked to it.
+ */
 export async function findOrCreateMilestone(
   db: IntegrationDatabase,
   projectId: string,
   gitlab: GitlabMilestone,
-): Promise<{ milestone: Milestone; created: boolean }> {
+  integrationId: string,
+): Promise<{ milestone: Milestone; created: boolean; previousTitle?: string }> {
+  const gitlabId = String(gitlab.id);
+  const titleTaken = async (title: string) =>
+    (
+      await db
+        .select({ id: milestoneTable.id })
+        .from(milestoneTable)
+        .where(
+          and(
+            eq(milestoneTable.projectId, projectId),
+            eq(milestoneTable.title, title),
+          ),
+        )
+    ).length > 0;
+
+  const linked = await findLinkedMilestone(db, integrationId, gitlabId);
+  if (linked?.projectId === projectId) {
+    if (linked.title === gitlab.title || (await titleTaken(gitlab.title)))
+      return { milestone: linked, created: false };
+    const [renamed] = await db
+      .update(milestoneTable)
+      .set({ title: gitlab.title })
+      .where(eq(milestoneTable.id, linked.id))
+      .returning();
+    return {
+      milestone: renamed ?? linked,
+      created: false,
+      previousTitle: linked.title,
+    };
+  }
+
   const byTitle = and(
     eq(milestoneTable.projectId, projectId),
     eq(milestoneTable.title, gitlab.title),
   );
   const [existing] = await db.select().from(milestoneTable).where(byTitle);
-  if (existing) return { milestone: existing, created: false };
+  if (existing) {
+    await linkMilestone(db, existing.id, integrationId, gitlabId);
+    return { milestone: existing, created: false };
+  }
 
   const [inserted] = await db
     .insert(milestoneTable)
@@ -60,11 +102,26 @@ export async function findOrCreateMilestone(
       target: [milestoneTable.projectId, milestoneTable.title],
     })
     .returning();
-  if (inserted) return { milestone: inserted, created: true };
+  const milestone =
+    inserted ?? (await db.select().from(milestoneTable).where(byTitle))[0];
+  if (!milestone) throw new Error("Failed to create milestone from GitLab");
+  await linkMilestone(db, milestone.id, integrationId, gitlabId);
+  return { milestone, created: Boolean(inserted) };
+}
 
-  const [concurrent] = await db.select().from(milestoneTable).where(byTitle);
-  if (!concurrent) throw new Error("Failed to create milestone from GitLab");
-  return { milestone: concurrent, created: false };
+/** Publishes a milestone that syncing an issue created or renamed. */
+export function publishResolvedMilestone(
+  result: Awaited<ReturnType<typeof findOrCreateMilestone>>,
+  integrationId: string,
+) {
+  if (!result.created && !result.previousTitle) return Promise.resolve();
+  return publishMilestoneChanged({
+    projectId: result.milestone.projectId,
+    action: result.created ? "created" : "updated",
+    milestone: result.milestone,
+    ...(result.previousTitle ? { previousTitle: result.previousTitle } : {}),
+    sourceIntegrationId: integrationId,
+  });
 }
 
 /** Puts a linked task in the milestone its GitLab issue now has. */
@@ -82,22 +139,14 @@ export async function applyIssueMilestone(
 ) {
   let milestoneId: string | null = null;
   if (gitlab) {
-    const { milestone, created } = await findOrCreateMilestone(
+    const result = await findOrCreateMilestone(
       db,
       task.projectId,
       gitlab,
+      integration.id,
     );
-    milestoneId = milestone.id;
-    if (created) {
-      afterCommit(() =>
-        publishMilestoneChanged({
-          projectId: task.projectId,
-          action: "created",
-          milestone,
-          sourceIntegrationId: integration.id,
-        }),
-      );
-    }
+    milestoneId = result.milestone.id;
+    afterCommit(() => publishResolvedMilestone(result, integration.id));
   }
 
   // The echo of Kaneo's own outbound write lands here and changes nothing.

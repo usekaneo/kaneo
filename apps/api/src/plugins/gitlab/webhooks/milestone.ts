@@ -5,12 +5,18 @@ import { milestoneTable } from "../../../database/schema";
 import createMilestone from "../../../milestone/controllers/create-milestone";
 import deleteMilestone from "../../../milestone/controllers/delete-milestone";
 import updateMilestone from "../../../milestone/controllers/update-milestone";
+import {
+  findLinkedMilestone,
+  linkMilestone,
+} from "../../../milestone/external-links";
 import { findAllIntegrationsByGitlabProject } from "../services/integration-lookup";
 import { fromGitlabDueDate, toGitlabDueDate } from "../utils/milestones";
 import type { GitlabWebhookProject } from "../utils/payload";
 import { baseUrlFromProjectWebUrl } from "../utils/webhook-project";
 
 type MilestonePayload = {
+  /** GitLab sends create, close, reopen or delete here, not in object_attributes. */
+  action?: string;
   object_attributes: {
     id: number;
     title: string;
@@ -36,7 +42,11 @@ async function findByTitle(projectId: string, title: string) {
   });
 }
 
-/** Mirrors a GitLab project milestone's create, edit, close, reopen or delete. */
+/**
+ * Mirrors a GitLab project milestone's create, close, reopen or delete. GitLab
+ * sends no event for a rename, so milestones are found by their linked GitLab
+ * id and a new title is applied with the next event.
+ */
 export async function handleGitlabMilestone(
   payload: MilestonePayload,
   integrationId?: string,
@@ -58,6 +68,8 @@ export async function handleGitlabMilestone(
     integrationId,
   );
 
+  const action = payload.action ?? attributes.action;
+  const gitlabId = String(attributes.id);
   const previousTitle = payload.changes?.title?.previous ?? undefined;
   const fields = {
     title: attributes.title,
@@ -70,18 +82,24 @@ export async function handleGitlabMilestone(
     const projectId = integration.projectId;
     const source = { sourceIntegrationId: integration.id };
     try {
+      const linked = await findLinkedMilestone(db, integration.id, gitlabId);
       const existing =
+        (linked?.projectId === projectId ? linked : undefined) ??
         (previousTitle ? await findByTitle(projectId, previousTitle) : null) ??
         (await findByTitle(projectId, attributes.title));
 
-      if (attributes.action === "delete") {
+      if (action === "delete") {
         if (existing) await deleteMilestone(existing.id, source);
         continue;
       }
 
       if (!existing) {
-        await createMilestone(projectId, fields, source);
+        const created = await createMilestone(projectId, fields, source);
+        await linkMilestone(db, created.id, integration.id, gitlabId);
         continue;
+      }
+      if (existing !== linked) {
+        await linkMilestone(db, existing.id, integration.id, gitlabId);
       }
 
       const changes = {

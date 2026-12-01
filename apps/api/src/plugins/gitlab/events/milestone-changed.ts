@@ -2,11 +2,12 @@ import type { MilestoneChangedEvent, PluginContext } from "../../types";
 import type { GitlabConfig } from "../config";
 import { createGitlabClient } from "../utils/gitlab-api";
 import {
-  ensureGitlabMilestone,
+  findGitlabMilestoneById,
   gitlabMilestoneChanges,
+  resolveGitlabMilestone,
 } from "../utils/milestones";
 
-/** Mirrors a Kaneo milestone to the GitLab project milestone with the same title. */
+/** Mirrors a Kaneo milestone to its GitLab project milestone. */
 export async function handleMilestoneChanged(
   event: MilestoneChangedEvent,
   context: PluginContext,
@@ -18,26 +19,32 @@ export async function handleMilestoneChanged(
   const { milestone } = event;
 
   try {
-    const existing =
-      (event.previousTitle
-        ? await client.findMilestoneByTitle(
-            config.projectPath,
-            event.previousTitle,
-          )
-        : undefined) ??
-      (await client.findMilestoneByTitle(config.projectPath, milestone.title));
-
     if (event.action === "deleted") {
+      // The link was deleted with the milestone, so the event carries its id.
+      const existing =
+        (await findGitlabMilestoneById(
+          client,
+          config.projectPath,
+          event.externalIds?.[context.integrationId],
+        )) ??
+        (await client.findMilestoneByTitle(
+          config.projectPath,
+          milestone.title,
+        ));
       if (existing) {
         await client.deleteMilestone(config.projectPath, existing.id);
       }
       return;
     }
 
-    if (!existing) {
-      await ensureGitlabMilestone(client, config.projectPath, milestone);
-      return;
-    }
+    const existing = await resolveGitlabMilestone(
+      client,
+      config.projectPath,
+      context.integrationId,
+      milestone,
+      { previousTitle: event.previousTitle },
+    );
+    if (!existing) return;
 
     const changes = gitlabMilestoneChanges(existing, milestone);
     // An unchanged milestone is usually the echo of a GitLab webhook.

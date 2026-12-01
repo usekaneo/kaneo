@@ -1,8 +1,14 @@
+import db from "../../../database";
+import {
+  linkedExternalId,
+  linkMilestone,
+} from "../../../milestone/external-links";
 import type { MilestoneChangedEvent } from "../../types";
-import type {
-  createGitlabClient,
-  GitlabMilestone,
-  GitlabMilestoneInput,
+import {
+  type createGitlabClient,
+  GitlabApiError,
+  type GitlabMilestone,
+  type GitlabMilestoneInput,
 } from "./gitlab-api";
 
 type GitlabClient = ReturnType<typeof createGitlabClient>;
@@ -60,4 +66,55 @@ export async function ensureGitlabMilestone(
     });
   }
   return created;
+}
+
+/** The GitLab milestone with this id, or undefined once GitLab has deleted it. */
+export async function findGitlabMilestoneById(
+  client: GitlabClient,
+  projectPath: string,
+  id: string | undefined,
+): Promise<GitlabMilestone | undefined> {
+  const number = Number(id);
+  if (!id || !Number.isInteger(number)) return undefined;
+  try {
+    return await client.getMilestone(projectPath, number);
+  } catch (error) {
+    if (error instanceof GitlabApiError && error.status === 404)
+      return undefined;
+    throw error;
+  }
+}
+
+/**
+ * The GitLab milestone a Kaneo milestone stands for: the linked one, else the
+ * one with its title (or previous title), created when GitLab has none. The
+ * result is linked, so a later rename on either side still finds it.
+ */
+export async function resolveGitlabMilestone(
+  client: GitlabClient,
+  projectPath: string,
+  integrationId: string,
+  milestone: KaneoMilestone,
+  options: { previousTitle?: string; create?: boolean } = {},
+): Promise<GitlabMilestone | undefined> {
+  const linked = await findGitlabMilestoneById(
+    client,
+    projectPath,
+    await linkedExternalId(db, milestone.id, integrationId),
+  );
+  const found =
+    linked ??
+    (options.previousTitle
+      ? await client.findMilestoneByTitle(projectPath, options.previousTitle)
+      : undefined) ??
+    (await client.findMilestoneByTitle(projectPath, milestone.title));
+  const gitlab =
+    found ??
+    (options.create === false
+      ? undefined
+      : await ensureGitlabMilestone(client, projectPath, milestone));
+  if (gitlab && gitlab !== linked) {
+    await linkMilestone(db, milestone.id, integrationId, String(gitlab.id));
+  }
+  return gitlab;
 }

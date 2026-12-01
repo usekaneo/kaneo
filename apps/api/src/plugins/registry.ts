@@ -250,6 +250,7 @@ export function initializeEventSubscriptions(): void {
       action: data.action,
       milestone: data.milestone,
       previousTitle: data.previousTitle,
+      externalIds: data.externalIds,
     });
   });
 
