@@ -14,7 +14,7 @@ overrides:
   lodash: 4.18.1
   markdown-it: 15.0.3
   minimatch: 11.0.4
-  glob: 14.0.3
+  glob: 14.0.6
   node-forge: 1.4.3
   rollup: 4.65.1
   seroval: 1.6.11
