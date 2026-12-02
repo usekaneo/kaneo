@@ -8,7 +8,7 @@ minimumReleaseAgeExclude:
   - glob@14.0.3
 overrides:
   "get-uri>basic-ftp": 6.2.4
-  minimatch: 11.0.4
+  minimatch: 11.0.8
   glob: 14.0.3
   follow-redirects: 1.16.2
 allowBuilds:
