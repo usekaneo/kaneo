@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Linking, View } from "react-native";
 
 import { Sheet } from "@/components/sheet";
+import { Txt } from "@/components/text";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui";
 
@@ -42,8 +43,18 @@ export function LinkActionsSheet({
   };
 
   return (
-    <Sheet visible={visible} onClose={onClose} title={href}>
-      <View style={{ paddingHorizontal: 20, paddingBottom: 12, gap: 12 }}>
+    <Sheet visible={visible} onClose={onClose}>
+      <View
+        style={{
+          paddingHorizontal: 20,
+          paddingTop: 8,
+          paddingBottom: 12,
+          gap: 12,
+        }}
+      >
+        <Txt variant="h3" numberOfLines={3}>
+          {href}
+        </Txt>
         <Button
           label={t("mobile:editor.openLink")}
           onPress={() => void open()}
