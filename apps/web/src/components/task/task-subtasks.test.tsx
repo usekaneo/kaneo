@@ -349,6 +349,7 @@ describe("cross-project subtask progress", () => {
         taskId="parent"
         projectId="parent-project"
         workspaceId="workspace-1"
+        parentStatus="to-do"
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: "Toggle child" }));
