@@ -68,6 +68,10 @@ async function readJsonObjectBody(
 export function workspaceAccessMiddleware(
   config: WorkspaceAccessMiddlewareConfig,
 ) {
+  const readsBody = config.sources.some(
+    (source) => source.type !== "query" && source.type !== "param",
+  );
+
   return async (c: Context, next: Next) => {
     const userId = c.get("userId");
 
@@ -154,7 +158,8 @@ export function workspaceAccessMiddleware(
 
     if (!workspaceId) {
       const bodyIsNotJson =
-        (await c.req.text()) !== "" &&
+        readsBody &&
+        (await c.req.text().catch(() => "")) !== "" &&
         (await c.req.json().then(
           () => false,
           () => true,
