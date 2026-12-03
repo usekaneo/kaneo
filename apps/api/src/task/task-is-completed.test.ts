@@ -12,10 +12,11 @@ describe("task completion SQL predicates", () => {
     expect(sql).not.toContain("'archived'");
   });
 
-  it("treats archived subtasks as completed in subtaskIsCompleted", () => {
+  it("treats archived subtasks as completed in subtaskIsCompleted only when completedBeforeArchive is true", () => {
     const { sql } = dialect.sqlToQuery(subtaskIsCompleted);
 
     expect(sql).toContain('"task"."status" = \'archived\'');
+    expect(sql).toContain('"task"."completed_before_archive" = true');
     expect(sql).toContain('"column"."is_final" = true');
   });
 });

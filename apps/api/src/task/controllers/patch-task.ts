@@ -11,7 +11,10 @@ import {
 } from "../../utils/validate-dates";
 import type { z } from "../../openapi";
 import type { patchTaskBody } from "../schema";
-import { resolveTaskStatusColumn } from "./resolve-task-status-column";
+import {
+  resolveCompletedBeforeArchive,
+  resolveTaskStatusColumn,
+} from "./resolve-task-status-column";
 import {
   publishTaskMutation,
   recordTaskMutation,
@@ -34,6 +37,7 @@ export async function patchTask(
     dueDate: parseDate(dueDate, "dueDate"),
     userId: userId === undefined ? undefined : userId?.trim() || null,
     columnId: undefined as string | null | undefined,
+    completedBeforeArchive: undefined as boolean | undefined,
   };
 
   const { before, after } = await db.transaction(async (tx) => {
@@ -75,6 +79,12 @@ export async function patchTask(
       changes.columnId = await resolveTaskStatusColumn(
         tx,
         project.id,
+        changes.status,
+      );
+      changes.completedBeforeArchive = await resolveCompletedBeforeArchive(
+        tx,
+        project.id,
+        before.status,
         changes.status,
       );
     }

@@ -9,10 +9,9 @@ export const taskIsCompleted = sql<boolean>`exists (
     and ${columnTable.isFinal} = true
 )`;
 
-// Archived subtasks lose their column reference (`columnId` becomes null), so
-// treat them as completed in subtask lists and progress counts without changing
-// workflow/recurrence completion semantics.
+// Archived subtasks lose their column reference, so preserve completion only
+// when the task was in a final column before it was archived.
 export const subtaskIsCompleted = sql<boolean>`(
-  ${taskTable.status} = 'archived'
-  or ${taskIsCompleted}
+  ${taskIsCompleted}
+  or (${taskTable.status} = 'archived' and ${taskTable.completedBeforeArchive} = true)
 )`;

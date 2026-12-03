@@ -5,6 +5,7 @@ import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import {
   assetTable,
+  columnTable,
   labelTable,
   projectTable,
   taskTable,
@@ -136,25 +137,70 @@ async function bulkUpdateTasks({
           const projectTaskIds = tasks
             .filter((task) => task.projectId === projectId)
             .map((task) => task.id);
-          const changed = await tx
-            .update(taskTable)
-            .set({
-              status: value,
-              columnId: destinations.get(projectId) ?? null,
-            })
-            .where(
-              and(
-                inArray(taskTable.id, projectTaskIds),
-                eq(taskTable.projectId, projectId),
-              ),
-            )
-            .returning({
-              id: taskTable.id,
-              projectId: taskTable.projectId,
-              status: taskTable.status,
-              title: taskTable.title,
-              userId: taskTable.userId,
-            });
+          const columnId = destinations.get(projectId) ?? null;
+
+          const updateBucket = (
+            ids: string[],
+            completedBeforeArchive?: boolean,
+          ) => {
+            if (ids.length === 0) return Promise.resolve([]);
+            return tx
+              .update(taskTable)
+              .set({
+                status: value,
+                columnId,
+                ...(completedBeforeArchive !== undefined
+                  ? { completedBeforeArchive }
+                  : {}),
+              })
+              .where(
+                and(
+                  inArray(taskTable.id, ids),
+                  eq(taskTable.projectId, projectId),
+                ),
+              )
+              .returning({
+                id: taskTable.id,
+                projectId: taskTable.projectId,
+                status: taskTable.status,
+                title: taskTable.title,
+                userId: taskTable.userId,
+              });
+          };
+
+          let changed: typeof result = [];
+          if (value !== "archived") {
+            changed = await updateBucket(projectTaskIds, false);
+          } else {
+            const finalColumns = await tx
+              .select({ slug: columnTable.slug })
+              .from(columnTable)
+              .where(
+                and(
+                  eq(columnTable.projectId, projectId),
+                  eq(columnTable.isFinal, true),
+                ),
+              );
+            const finalSlugs = new Set(finalColumns.map((col) => col.slug));
+            const alreadyArchivedIds: string[] = [];
+            const fromFinalIds: string[] = [];
+            const fromNonFinalIds: string[] = [];
+            for (const taskId of projectTaskIds) {
+              const prevStatus = beforeById.get(taskId)?.status;
+              if (prevStatus === "archived") {
+                alreadyArchivedIds.push(taskId);
+              } else if (prevStatus && finalSlugs.has(prevStatus)) {
+                fromFinalIds.push(taskId);
+              } else {
+                fromNonFinalIds.push(taskId);
+              }
+            }
+            changed = [
+              ...(await updateBucket(alreadyArchivedIds)),
+              ...(await updateBucket(fromFinalIds, true)),
+              ...(await updateBucket(fromNonFinalIds, false)),
+            ];
+          }
           if (changed.length !== projectTaskIds.length)
             throw new HTTPException(409, {
               message: "Tasks changed projects; retry the operation",

@@ -29,6 +29,7 @@ type Task = {
   description: string | null;
   descriptionDeferred?: boolean;
   status: string;
+  isCompleted?: boolean;
   priority: string | null;
   startDate: string | null;
   dueDate: string | null;
