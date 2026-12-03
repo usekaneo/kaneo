@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
-import { columnTable, projectTable, taskTable } from "../../database/schema";
+import { projectTable, taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
 import { findInaccessibleProjectIds } from "../../project-access/find-inaccessible-project-ids";
 import { assertAssignableUser } from "../../utils/assert-assignable-user";
@@ -11,7 +11,7 @@ import {
 } from "../../utils/validate-dates";
 import type { z } from "../../openapi";
 import type { patchTaskBody } from "../schema";
-import { assertValidTaskStatus } from "../validate-task-fields";
+import { resolveTaskStatusColumn } from "./resolve-task-status-column";
 import {
   publishTaskMutation,
   recordTaskMutation,
@@ -72,14 +72,11 @@ export async function patchTask(
       );
     }
     if (changes.status !== undefined) {
-      await assertValidTaskStatus(changes.status, project.id, tx);
-      const column = await tx.query.columnTable.findFirst({
-        where: and(
-          eq(columnTable.projectId, project.id),
-          eq(columnTable.slug, changes.status),
-        ),
-      });
-      changes.columnId = column?.id ?? null;
+      changes.columnId = await resolveTaskStatusColumn(
+        tx,
+        project.id,
+        changes.status,
+      );
     }
     if (changes.userId && changes.userId !== before.userId) {
       await assertAssignableUser(changes.userId, workspaceId, project.id, tx);

@@ -951,7 +951,8 @@
 			"connect": "연결",
 			"configure": "구성",
 			"done": "완료",
-			"turnedOffByAdmin": "Turned off by an administrator"
+			"turnedOffByAdmin": "Turned off by an administrator",
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status."
 		},
 		"projectVisibility": {
 			"pageTitle": "프로젝트 공개 설정",
@@ -1241,7 +1242,8 @@
 				"pr_opened": "풀 리퀘스트 열림",
 				"pr_merged": "풀 리퀘스트 병합됨",
 				"issue_opened": "이슈 열림",
-				"issue_closed": "이슈 닫힘"
+				"issue_closed": "이슈 닫힘",
+				"issue_reopened": "이슈 다시 열림"
 			},
 			"connectMore": "<link>연동</link>에서 {{providers}}을(를) 연결하면 함께 자동화할 수 있습니다.",
 			"dontMove": "이동 안 함",
@@ -1457,7 +1459,9 @@
 			"validation": {
 				"nameRequired": "역할 이름은 필수입니다",
 				"nameExists": "같은 이름의 역할이 이미 있습니다",
-				"permissionRequired": "최소 한 개의 권한을 선택해야 합니다"
+				"permissionRequired": "최소 한 개의 권한을 선택해야 합니다",
+				"nameTooLong": "Role name must be 64 characters or fewer",
+				"noCommas": "Role name may not contain commas"
 			},
 			"toast": {
 				"created": "역할이 생성되었습니다",
@@ -2837,6 +2841,43 @@
 			"title": "Webhooks",
 			"url": "URL",
 			"save": "Save"
+		},
+		"tangledIntegration": {
+			"active": "Enable this connection",
+			"baseUrl": "Tangled read API origin",
+			"branchPattern": "Branch naming pattern",
+			"connect": "Connect Tangled",
+			"disconnectDescription": "This removes the connection and its managed links. Manual links and tasks remain.",
+			"disconnectTitle": "Disconnect Tangled?",
+			"instructions": "Choose a spindle in Tangled, then create a signed webhook using the URL below. The Kaneo API must be publicly reachable without redirects. Pull request events are not linked automatically.",
+			"loadError": "Could not load the Tangled connection.",
+			"outcomeEmpty": "No Tangled deliveries have been processed yet.",
+			"outcomeError": "Could not load the latest delivery result.",
+			"outcomeLoading": "Loading the latest delivery result…",
+			"outcomes": {
+				"branchConflict": "The branch is linked to a different task. Review the existing link.",
+				"branchLinked": "A branch was linked to a task.",
+				"branchUnchanged": "The branch link is up to date.",
+				"branchUnmatched": "The branch name does not match this project's pattern.",
+				"prUnsupported": "Pull request events cannot be linked automatically yet.",
+				"repositoryChanged": "The repository identity changed. Verify and update the connection.",
+				"tagIgnored": "Tag updates are not linked to tasks.",
+				"taskNotFound": "No task matches the branch name.",
+				"upstreamFailed": "Could not read the current branch from Tangled. Check the read API and retry.",
+				"branchMissing": "The branch no longer exists. Scheduled reconciliation removes its link."
+			},
+			"removed": "Tangled connection removed",
+			"removeError": "Could not disconnect Tangled. Try again.",
+			"repositoryDid": "Repository DID",
+			"repositoryId": "Webhook repository identity (owner DID/name)",
+			"repositoryUrl": "Repository URL",
+			"retry": "Retry",
+			"saved": "Tangled connection saved",
+			"saveError": "Could not save the Tangled connection. Check the repository identity and read API, then retry.",
+			"secret": "Webhook secret",
+			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
+			"webhookUrl": "Webhook URL",
+			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
 		}
 	},
 	"navigation": {
@@ -3581,6 +3622,8 @@
 			"noValuesUsedYet": "No values used yet"
 		},
 		"calendar": {
+			"wrapTaskTitles": "Wrap task titles",
+			"showAllTasks": "Show all tasks per day",
 			"pageTitle": "{{name}} / 캘린더",
 			"title": "캘린더",
 			"previousMonth": "이전 달",

@@ -4,10 +4,14 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import queryClient from "@/query-client";
 import useGetPublicProject from "../project/use-get-public-project";
+import { useCachedProject } from "./use-cached-project";
 import { useGetTasks } from "./use-get-tasks";
 
 const getTasks = vi.hoisted(() => vi.fn());
 const getPublicProject = vi.hoisted(() => vi.fn());
+vi.mock("@tanstack/react-router", () => ({
+  useParams: () => ({ projectId: "active" }),
+}));
 vi.mock("@/fetchers/task/get-tasks", () => ({ default: getTasks }));
 vi.mock("@/fetchers/project/get-public-project", () => ({
   default: getPublicProject,
@@ -179,4 +183,47 @@ it("does not restart a cancelled initial board after a queued local invalidation
   await Promise.resolve();
   expect(getTasks).toHaveBeenCalledOnce();
   expect(queryClient.getQueryData(["tasks", "cancelled"])).toBeUndefined();
+});
+
+it("keeps board refetches working after a passive cache reader mounts", async () => {
+  const previous = { id: "active", slug: "OLD", columns: [] };
+  const updated = { ...previous, slug: "NEW" };
+  getTasks.mockResolvedValueOnce(previous).mockResolvedValueOnce(updated);
+
+  renderHook(() => useGetTasks("active"), { wrapper: Wrapper });
+  await waitFor(() =>
+    expect(queryClient.getQueryData(["tasks", "active"])).toEqual(previous),
+  );
+
+  const reader = renderHook(() => useCachedProject((project) => project.slug), {
+    wrapper: Wrapper,
+  });
+  expect(reader.result.current).toBe("OLD");
+  await act(async () => {
+    await queryClient.invalidateQueries({ queryKey: ["tasks", "active"] });
+  });
+  await waitFor(() => expect(reader.result.current).toBe("NEW"));
+  expect(getTasks).toHaveBeenCalledTimes(2);
+});
+
+it("lets passive readers select a first page without caching a partial board", async () => {
+  let complete!: (board: unknown) => void;
+  const firstPage = { id: "active", slug: "FIRST", columns: [] };
+  const final = { ...firstPage, slug: "FINAL" };
+  getTasks.mockImplementationOnce((_id, _signal, onProgress) => {
+    onProgress(firstPage);
+    return new Promise((resolve) => {
+      complete = resolve;
+    });
+  });
+
+  renderHook(() => useGetTasks("active"), { wrapper: Wrapper });
+  const reader = renderHook(() => useCachedProject((project) => project.slug), {
+    wrapper: Wrapper,
+  });
+
+  await waitFor(() => expect(reader.result.current).toBe("FIRST"));
+  expect(queryClient.getQueryData(["tasks", "active"])).toBeUndefined();
+  act(() => complete(final));
+  await waitFor(() => expect(reader.result.current).toBe("FINAL"));
 });

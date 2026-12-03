@@ -19,7 +19,9 @@ import { ShortcutTestWrapper } from "@/lib/shortcuts/shortcut-test-wrapper";
 import useBacklogBulkSelectionStore from "@/store/backlog-bulk-selection";
 import type { ProjectWithTasks } from "@/types/project";
 import type Task from "@/types/task";
+import { rollbackBoardReorder } from "@/components/kanban-board/apply-reorder";
 import BacklogListView from "./index";
+import { moveBacklogTask } from "./move-backlog-task";
 
 const queryClient = new QueryClient();
 
@@ -56,8 +58,8 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => navigate,
   useRouter: () => ({ preloadRoute: () => Promise.resolve() }),
 }));
-vi.mock("@/hooks/mutations/task/use-update-task", () => ({
-  useUpdateTask: () => ({ mutate: vi.fn() }),
+vi.mock("@/hooks/mutations/task/use-reorder-tasks", () => ({
+  useReorderTasks: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("../shared/modals/create-task-modal", () => ({
   default: ({ open, status }: { open: boolean; status: string }) =>
@@ -76,6 +78,7 @@ function makeTasks(status: string, count: number): Task[] {
     id: `${status}-${index}`,
     title: `${status} task ${index}`,
     status,
+    columnId: null,
     number: index,
     description: null,
     priority: null,
@@ -234,4 +237,76 @@ describe("backlog row lifecycle", () => {
     expect(mountRow).not.toHaveBeenCalled();
     expect(unmountRow).not.toHaveBeenCalled();
   });
+});
+
+it("sends only position changes when reordering around a hidden backlog task", () => {
+  const [moving, hidden, target] = makeTasks("planned", 3);
+  const current = { ...project, plannedTasks: [moving, hidden, target] };
+  const moved = moveBacklogTask(current, moving.id, target.id);
+  expect(moved?.tasks).toEqual([{ id: moving.id, position: 3 }]);
+  expect(moved?.expectedTasks).toContainEqual({
+    id: hidden.id,
+    position: 1,
+    status: "planned",
+  });
+  expect(moved?.project.plannedTasks[0]).toBe(hidden);
+});
+
+it("rolls back an optimistic backlog status change", () => {
+  const task = project.plannedTasks[0];
+  const moved = moveBacklogTask(project, task.id, "archived");
+  expect(moved?.tasks).toEqual([
+    { id: task.id, position: 3, status: "archived" },
+  ]);
+  expect(
+    moved && rollbackBoardReorder(moved.project, project, moved.tasks),
+  ).toEqual(project);
+});
+
+it.each([null, 2_147_483_646, 2_147_483_647])(
+  "can move a backlog task after a legacy position of %s",
+  (position) => {
+    const [moving, task] = makeTasks("planned", 2);
+    const target = { ...task, position };
+    const current = { ...project, plannedTasks: [moving, target] };
+
+    const moved = moveBacklogTask(current, moving.id, target.id);
+    expect(moved?.tasks).toEqual([
+      { id: target.id, position: 0 },
+      { id: moving.id, position: 1 },
+    ]);
+    expect(moved?.project.plannedTasks.map(({ id }) => id)).toEqual([
+      target.id,
+      moving.id,
+    ]);
+    expect(
+      moved && rollbackBoardReorder(moved.project, current, moved.tasks),
+    ).toEqual(current);
+  },
+);
+
+it("keeps the original order of tied positions when rolling back a backlog move", () => {
+  const [moving, task] = makeTasks("planned", 2);
+  const tied = { ...task, position: moving.position };
+  const current = { ...project, plannedTasks: [moving, tied] };
+
+  const moved = moveBacklogTask(current, moving.id, "archived");
+  expect(
+    moved && rollbackBoardReorder(moved.project, current, moved.tasks),
+  ).toEqual(current);
+});
+
+it("restores a negative legacy position after a cross-section move rolls back", () => {
+  const moving = project.plannedTasks[0];
+  const target = { ...project.archivedTasks[0], position: -1 };
+  const current = { ...project, archivedTasks: [target] };
+
+  const moved = moveBacklogTask(current, moving.id, "archived");
+  expect(moved?.tasks).toEqual([
+    { id: target.id, position: 0 },
+    { id: moving.id, position: 1, status: "archived" },
+  ]);
+  expect(
+    moved && rollbackBoardReorder(moved.project, current, moved.tasks),
+  ).toEqual(current);
 });

@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
+import { validateDateRange } from "../../utils/validate-dates";
 import db from "../../database";
 import { getProjectWorkspaceId } from "../../utils/assert-assignable-user";
 import { taskTable } from "../../database/schema";
@@ -34,6 +35,7 @@ async function updateTaskDueDate({
       .where(eq(taskTable.id, id))
       .for("update");
     if (!locked) throw new HTTPException(404, { message: "Task not found" });
+    validateDateRange(locked.startDate, dueDate);
     existingTask = locked;
     const workspaceId = await getProjectWorkspaceId(locked.projectId, tx);
 

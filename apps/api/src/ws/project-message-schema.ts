@@ -1,0 +1,43 @@
+import * as v from "valibot";
+
+const projectMessageFields = {
+  projectId: v.string(),
+  taskId: v.optional(v.string()),
+  sourceTaskId: v.optional(v.string()),
+  targetTaskId: v.optional(v.string()),
+  linksChanged: v.optional(v.boolean()),
+  taskTitleChanged: v.optional(v.boolean()),
+};
+
+export const projectMessageSchema = v.union([
+  v.object({
+    ...projectMessageFields,
+    type: v.picklist([
+      "COMMENT_UPDATED",
+      "PROJECT_MEMBERS_UPDATED",
+      "PROJECT_MOVED",
+      "PROJECT_UPDATED",
+      "TASK_CREATED",
+      "TASK_DELETED",
+      "TASK_LABEL_UPDATED",
+      "TASK_MOVED",
+      "TASK_RELATION_UPDATED",
+      "TASK_UPDATED",
+    ]),
+  }),
+  v.object({
+    ...projectMessageFields,
+    type: v.literal("TASKS_REORDERED"),
+    tasks: v.array(
+      v.object({
+        id: v.string(),
+        position: v.nullable(v.number()),
+        status: v.optional(v.string()),
+      }),
+    ),
+  }),
+]);
+
+export type ProjectBroadcastMessage = v.InferOutput<
+  typeof projectMessageSchema
+>;

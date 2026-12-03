@@ -19,6 +19,8 @@ overrides:
   rollup: 4.65.1
   seroval: 1.6.11
   "effect@<4.0.0-0": ">=3.20.0"
+  # platform-node 4.0.7 allows shared 4.1.x, which needs Effect 4.1.x.
+  "@effect/platform-node@4.0.7>@effect/platform-node-shared": 4.0.7
   fast-xml-parser: ">=5.5.7"
   socket.io-parser: ">=4.2.7"
   picomatch: ">=4.0.4"
@@ -34,8 +36,8 @@ overrides:
   handlebars: ">=4.7.10 <5"
   engine.io: ">=6.6.11 <7"
   valibot: ">=1.5.0 <2"
-  better-auth: 1.7.14
-  "@better-auth/core": 1.7.14
+  better-auth: 1.7.27
+  "@better-auth/core": 1.7.27
   undici: ">=8.12.3 <9"
   js-yaml: ">=5.5.0 <6"
   "@babel/core@<8": ">=7.29.6 <8"
@@ -52,6 +54,8 @@ overrides:
   vitest@*: "catalog:"
 patchedDependencies:
   # Preserve compatibility while upstream fixes remain unavailable.
+  # Preserve Kaneo's stored-role and invitation response contracts.
+  better-auth@1.7.27: patches/better-auth@1.7.27.patch
   deepmerge@4.3.1: patches/deepmerge@4.3.1.patch
   zod@3.25.76: patches/zod@3.25.76.patch
 allowBuilds:

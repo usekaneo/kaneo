@@ -29,7 +29,7 @@ jobs:
           permission-issues: write
           permission-pull-requests: write
       - name: Review descriptions
-        uses: randoneering/mellon@a381a74bfa5b2429285d55315a02faff267809d4 # v0.1.6
+        uses: randoneering/mellon@586ea67277ec96dbbc273b29e17800b08040b0dd # v0.1.9
         with:
           token: ${{ steps.app-token.outputs.token }}
           moderation-bot-login: '${{ steps.app-token.outputs.app-slug }}[bot]'

@@ -1,3 +1,4 @@
+import { projectMessageSchema } from "./project-message-schema";
 import type Redis from "ioredis";
 import * as v from "valibot";
 import { closeRedis, getRedisPub, getRedisSub } from "../redis";
@@ -16,24 +17,7 @@ const USER_CHANNEL_PATTERN = `${USER_CHANNEL_PREFIX}*${CHANNEL_SUFFIX}`;
 
 const broadcastMessageSchema = v.object({
   projectId: v.string(),
-  message: v.object({
-    type: v.string(),
-    projectId: v.string(),
-    taskId: v.optional(v.string()),
-    tasks: v.optional(
-      v.array(
-        v.object({
-          id: v.string(),
-          position: v.number(),
-          status: v.optional(v.string()),
-        }),
-      ),
-    ),
-    sourceTaskId: v.optional(v.string()),
-    targetTaskId: v.optional(v.string()),
-    linksChanged: v.optional(v.boolean()),
-    taskTitleChanged: v.optional(v.boolean()),
-  }),
+  message: projectMessageSchema,
   excludeInitiatorId: v.optional(v.string()),
   authorizationBatch: v.optional(v.string()),
 });

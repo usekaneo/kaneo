@@ -1420,6 +1420,17 @@ input:-webkit-autofill:active {
     margin-top: 0.75rem;
   }
 
+  .kaneo-comment-editor-prose blockquote {
+    margin: 0.5rem 0;
+    border-left: 2px solid var(--border);
+    padding-left: 0.75rem;
+    color: color-mix(in srgb, var(--foreground) 78%, transparent);
+  }
+
+  .kaneo-comment-editor-prose blockquote > p + p {
+    margin-top: 0.75rem;
+  }
+
   .kaneo-comment-editor-prose h1,
   .kaneo-comment-editor-prose h2,
   .kaneo-comment-editor-prose h3 {

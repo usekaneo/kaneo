@@ -25,7 +25,7 @@ import { isOwnDomEvent } from "@/lib/is-own-dom-event";
 import { isTaskCompleted } from "@/lib/due-date-status";
 import { toast } from "@/lib/toast";
 import useBacklogBulkSelectionStore from "@/store/backlog-bulk-selection";
-import useProjectStore from "@/store/project";
+import { useCachedProject } from "@/hooks/queries/task/use-cached-project";
 import type Task from "@/types/task";
 import TaskCardContextMenuContent from "../kanban-board/task-card-context-menu/task-card-context-menu-content";
 import { ContextMenu, ContextMenuTrigger } from "../ui/context-menu";
@@ -53,9 +53,9 @@ const BacklogTaskRow = memo(function BacklogTaskRow({
     transition: { duration: 200, easing: EASE_OUT_CSS },
   });
 
-  const projectId = useProjectStore((state) => state.project?.id);
-  const projectSlug = useProjectStore((state) => state.project?.slug);
-  const projectColumns = useProjectStore((state) => state.project?.columns);
+  const projectId = useCachedProject((project) => project.id);
+  const projectSlug = useCachedProject((project) => project.slug);
+  const projectColumns = useCachedProject((project) => project.columns);
   const taskIsCompleted = isTaskCompleted(task.status, projectColumns);
   const { data: workspace } = useActiveWorkspace();
   const [isDeleteTaskModalOpen, setIsDeleteTaskModalOpen] = useState(false);

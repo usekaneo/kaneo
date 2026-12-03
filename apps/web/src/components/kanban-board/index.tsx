@@ -1,6 +1,4 @@
-import { invalidateMyWork } from "@/lib/invalidate-my-work";
 import { markBoardCacheChanged } from "@/lib/board-cache-version";
-import { selectReorderBoard } from "./select-reorder-board";
 import {
   DndContext,
   type DragEndEvent,
@@ -16,24 +14,21 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
-import { useMutation } from "@tanstack/react-query";
-import reorderTasks, { type TaskReorder } from "@/fetchers/task/reorder-tasks";
 import { toast } from "@/lib/toast";
 import { useTranslation } from "react-i18next";
-import { rollbackBoardReorder } from "./apply-reorder";
 import { boardCollisionDetection } from "./board-collision-detection";
 import { findTaskColumn } from "./drag-preview/find-task-column";
 import { moveBoardTask } from "./move-task";
 import { useDragPreview } from "./drag-preview/use-drag-preview";
 import { useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
+import { useReorderTasks } from "@/hooks/mutations/task/use-reorder-tasks";
 import { useTaskViewShortcuts } from "@/components/project/task-view-keys/use-task-view-shortcuts";
 import { useProjectBackground } from "@/hooks/use-project-background";
 import { cn } from "@/lib/cn";
 import { EASE_OUT_CSS } from "@/lib/motion";
 import { useBackgroundStore } from "@/store/background";
 import useBulkSelectionStore from "@/store/bulk-selection";
-import useProjectStore from "@/store/project";
 import type { ProjectWithTasks } from "@/types/project";
 import BulkToolbar from "../bulk-selection/bulk-toolbar";
 import Column from "./column";
@@ -43,6 +38,7 @@ import { previewBoardMoves } from "./preview-board-moves";
 
 type KanbanBoardProps = {
   project: ProjectWithTasks;
+  completeProject?: ProjectWithTasks;
   disableDragDrop?: boolean;
   disableCollectionActions?: boolean;
   sortedByNumber?: boolean;
@@ -51,6 +47,7 @@ type KanbanBoardProps = {
 
 function KanbanBoard({
   project,
+  completeProject = project,
   disableDragDrop = false,
   disableCollectionActions = false,
   sortedByNumber = false,
@@ -62,7 +59,6 @@ function KanbanBoard({
     useIsFetching({ queryKey: ["tasks", project.id], exact: true }) > 0;
   const isLoadingPages =
     isFetching && queryClient.getQueryData(["tasks", project.id]) === undefined;
-  const { project: storedProject, setProject } = useProjectStore();
   const setAvailableTasks = useBulkSelectionStore(
     (state) => state.setAvailableTasks,
   );
@@ -71,44 +67,7 @@ function KanbanBoard({
   const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
   const [sortHintColumnId, setSortHintColumnId] = useState<string | null>(null);
   const { t } = useTranslation();
-  const { mutate: reorder, isPending: isReordering } = useMutation({
-    mutationFn: ({
-      previousBoard: _previousBoard,
-      ...request
-    }: TaskReorder & { previousBoard: ProjectWithTasks }) =>
-      reorderTasks(request),
-    onMutate: (variables) => ({ previousBoard: variables.previousBoard }),
-    onSuccess: (_result, variables) => {
-      if (variables.tasks.some((task) => task.status !== undefined)) {
-        invalidateMyWork(queryClient);
-        void queryClient.invalidateQueries({ queryKey: ["projects"] });
-      }
-      void queryClient.invalidateQueries({
-        queryKey: ["tasks", variables.projectId],
-      });
-      for (const task of variables.tasks)
-        void queryClient.invalidateQueries({ queryKey: ["task", task.id] });
-    },
-    onError: (_error, variables, context) => {
-      const previous = context?.previousBoard;
-      if (previous) {
-        const current = queryClient.getQueryData<ProjectWithTasks>([
-          "tasks",
-          variables.projectId,
-        ]);
-        const restored = current
-          ? rollbackBoardReorder(current, previous, variables.tasks)
-          : null;
-        if (restored) {
-          queryClient.setQueryData(["tasks", variables.projectId], restored);
-          if (useProjectStore.getState().project?.id === variables.projectId)
-            setProject(restored);
-        }
-      }
-      toast.error(t("tasks:board.reorderFailed"));
-      void queryClient.invalidateQueries({ queryKey: ["tasks", project.id] });
-    },
-  });
+  const { mutate: reorder, isPending: isReordering } = useReorderTasks();
   const background = useProjectBackground({
     backgroundVersion: project.backgroundVersion,
     projectId: project.id,
@@ -199,12 +158,10 @@ function KanbanBoard({
       onSettled();
       return;
     }
-    const canonical = selectReorderBoard(
+    const canonical = queryClient.getQueryData<ProjectWithTasks>([
+      "tasks",
       project.id,
-      activeId,
-      queryClient.getQueryData<ProjectWithTasks>(["tasks", project.id]),
-      storedProject,
-    );
+    ]);
     if (!canonical) {
       onSettled();
       return;
@@ -220,7 +177,6 @@ function KanbanBoard({
     }
     for (const task of moved.tasks)
       markBoardCacheChanged(queryClient, project.id, task.id);
-    setProject(moved.project);
     queryClient.setQueryData(["tasks", project.id], moved.project);
     reorder(
       {
@@ -275,6 +231,11 @@ function KanbanBoard({
     canMove: !disableDragDrop,
     onMove: (activeId, overId) => queueMove({ activeId, overId }),
   });
+
+  const completeColumns = useMemo(
+    () => new Map(completeProject.columns.map((column) => [column.id, column])),
+    [completeProject.columns],
+  );
 
   if (!project?.columns) {
     return (
@@ -358,7 +319,11 @@ function KanbanBoard({
                 className="h-full max-w-96 min-w-[min(20rem,calc(100vw-4.5rem))] shrink-0 flex-1 snap-start"
               >
                 <Column
+                  projectId={project.id}
                   column={column}
+                  archiveTasks={
+                    completeColumns.get(column.id)?.tasks ?? column.tasks
+                  }
                   activeTaskId={
                     activeId !== null &&
                     column.tasks.some((task) => task.id === activeId)

@@ -64,6 +64,7 @@ export function toCalendarTasks<T extends SchedulableTask & { id: string }>(
     children.set(root, siblings);
   }
 
+  const parentIds = new Set(parents.values());
   const grouped = tasks
     .filter(
       (task) =>
@@ -72,7 +73,8 @@ export function toCalendarTasks<T extends SchedulableTask & { id: string }>(
     )
     .map((task) => {
       const subtasks = children.get(task.id) ?? [];
-      if (subtasks.length === 0) return { ...task, subtasks };
+      const hasSubtasks = parentIds.has(task.id);
+      if (subtasks.length === 0) return { ...task, subtasks, hasSubtasks };
       const scheduledParent = toScheduledTask(task);
       let start = scheduledParent?.scheduleStart ?? null;
       let end = scheduledParent?.scheduleEnd ?? null;
@@ -86,6 +88,7 @@ export function toCalendarTasks<T extends SchedulableTask & { id: string }>(
       return {
         ...task,
         subtasks,
+        hasSubtasks,
         startDate: start?.toISOString() ?? null,
         dueDate: end?.toISOString() ?? null,
       };

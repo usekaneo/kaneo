@@ -42,7 +42,6 @@ function createWrapper() {
 const useLocation = vi.fn();
 const deleteTask = vi.fn(async () => {});
 const updateTask = vi.fn(async (input: Record<string, unknown>) => input);
-const setProject = vi.fn();
 let workspaceId = "workspace-1";
 let projects: { id: string; name: string; slug: string }[] | undefined;
 let columnsError = false;
@@ -51,7 +50,6 @@ const refetchColumns = vi.fn();
 let projectColumns:
   | { id: string; slug: string; name: string; isFinal: boolean }[]
   | undefined;
-let storedProject: { id: string; columns: unknown[] } | null = null;
 let uploadAsset: ((file: File) => Promise<unknown>) | undefined;
 const stageUpload = vi.fn();
 let customFieldDefs: unknown[] | undefined;
@@ -68,7 +66,6 @@ beforeEach(() => {
     { id: "project-1", name: "Alpha", slug: "alp" },
     { id: "project-2", name: "Beta", slug: "bet" },
   ];
-  storedProject = null;
   customFieldDefs = undefined;
   projectMembers = undefined;
   columnsError = false;
@@ -185,10 +182,6 @@ vi.mock(
 
 vi.mock("@/hooks/queries/project/use-get-projects", () => ({
   default: () => ({ data: projects }),
-}));
-
-vi.mock("@/store/project", () => ({
-  default: () => ({ project: storedProject, setProject }),
 }));
 
 vi.mock("@/lib/toast", () => ({
@@ -657,7 +650,6 @@ function submit() {
 
 describe("CreateTaskModal context isolation", () => {
   it("never falls back to the last globally visited project", () => {
-    storedProject = { id: "foreign-project", columns: [] };
     render(<CreateTaskModal open onClose={vi.fn()} />, {
       wrapper: createWrapper(),
     });
@@ -807,7 +799,6 @@ describe("CreateTaskModal context isolation", () => {
     view.rerender(<CreateTaskModal open={false} onClose={vi.fn()} />);
     expect(createTask).not.toHaveBeenCalled();
     expect(deleteTask).not.toHaveBeenCalled();
-    expect(setProject).not.toHaveBeenCalled();
   });
 });
 

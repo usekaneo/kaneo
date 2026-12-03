@@ -1,3 +1,5 @@
+import { invalidateBulkTaskStatus } from "./invalidate-bulk-task-status";
+import { useBulkArchiveTasks } from "./use-bulk-archive-tasks";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { invalidateMyWork } from "@/lib/invalidate-my-work";
 import bulkOperation from "@/fetchers/task/bulk-operation";
@@ -23,32 +25,14 @@ export function useBulkOperations() {
     },
   });
 
-  const bulkArchive = useMutation({
-    mutationFn: async (taskIds: string[]) => {
-      await bulkOperation({
-        taskIds,
-        operation: "updateStatus",
-        value: "archived",
-      });
-    },
-    onSuccess: invalidateCommon,
-  });
+  const bulkArchive = useBulkArchiveTasks();
 
   const bulkChangeStatus = useMutation({
-    mutationFn: async ({
-      taskIds,
-      status,
-    }: {
-      taskIds: string[];
-      status: string;
-    }) => {
-      await bulkOperation({
-        taskIds,
-        operation: "updateStatus",
-        value: status,
-      });
+    mutationFn: ({ taskIds, status }: { taskIds: string[]; status: string }) =>
+      bulkOperation({ taskIds, operation: "updateStatus", value: status }),
+    onSuccess: (_, { taskIds }) => {
+      invalidateBulkTaskStatus(queryClientRef, taskIds);
     },
-    onSuccess: invalidateCommon,
   });
 
   const bulkAssign = useMutation({
@@ -155,6 +139,7 @@ export function useBulkOperations() {
     isDeleting: bulkDelete.isPending,
     bulkArchive: bulkArchive.mutateAsync,
     bulkChangeStatus: bulkChangeStatus.mutateAsync,
+    isChangingStatus: bulkChangeStatus.isPending,
     bulkAssign: bulkAssign.mutateAsync,
     bulkMoveToBacklog: bulkMoveToBacklog.mutateAsync,
     bulkMoveToBoard: bulkMoveToBoard.mutateAsync,

@@ -1,7 +1,11 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { produce } from "immer";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  createFileRoute,
+  retainSearchParams,
+  useNavigate,
+} from "@tanstack/react-router";
 import { SquareKanbanIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import BacklogListView from "@/components/backlog-list-view";
 import { BacklogToolbarActions } from "@/components/backlog-list-view/backlog-toolbar-actions";
@@ -13,20 +17,22 @@ import { ActiveFiltersBar } from "@/components/project/task-filters/active-filte
 import { ProjectToolbar } from "@/components/project/toolbar/project-toolbar";
 import { TaskCount } from "@/components/project/toolbar/task-count";
 import { useProjectTaskView } from "@/components/project/toolbar/use-project-task-view";
+import { parseTaskLayout } from "@/components/project/views/project-views";
 import { ConfirmDialog } from "@/components/settings/confirm-dialog";
 import CreateTaskModal from "@/components/shared/modals/create-task-modal";
 import TaskDetailsSheet from "@/components/task/task-details-sheet";
-import { useUpdateTask } from "@/hooks/mutations/task/use-update-task";
+import { useBulkOperations } from "@/hooks/mutations/task/use-bulk-operations";
 import { useGetTasks } from "@/hooks/queries/task/use-get-tasks";
 import { useBoardSort } from "@/hooks/use-board-sort";
 import { sortTasks } from "@/lib/sort-tasks";
 import { countBacklogTasks } from "@/lib/task-filters/count-tasks";
 import { toast } from "@/lib/toast";
-import useProjectStore from "@/store/project";
+import type { TaskLayout } from "@/store/user-preferences";
 import type { ProjectWithTasks } from "@/types/project";
 
 type BacklogSearchParams = {
   taskId?: string;
+  returnTo?: TaskLayout;
 };
 
 export const Route = createFileRoute(
@@ -35,27 +41,28 @@ export const Route = createFileRoute(
   component: RouteComponent,
   validateSearch: (search: Record<string, unknown>): BacklogSearchParams => ({
     taskId: typeof search.taskId === "string" ? search.taskId : undefined,
+    returnTo: parseTaskLayout(search.returnTo),
   }),
+  search: { middlewares: [retainSearchParams(["returnTo"])] },
 });
 
 function RouteComponent() {
   const { t } = useTranslation();
   const { projectId, workspaceId } = Route.useParams();
-  const { taskId } = Route.useSearch();
+  const { taskId, returnTo } = Route.useSearch();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const {
-    data,
+    data: project,
     isError: backlogError,
+    isSuccess: backlogLoaded,
     isFetching: backlogFetching,
     refetch: retryBacklog,
   } = useGetTasks(projectId);
-  const { project: storedProject, setProject } = useProjectStore();
-  const project: ProjectWithTasks | undefined =
-    storedProject?.id === projectId ? storedProject : data;
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
   const [isMoveAllOpen, setIsMoveAllOpen] = useState(false);
-  const [moveAllCount, setMoveAllCount] = useState(0);
-  const { mutate: updateTask } = useUpdateTask();
+  const { bulkChangeStatus, isChangingStatus } = useBulkOperations();
+  const canMoveAll = backlogLoaded && !backlogFetching && !isChangingStatus;
   const { sort, setSort } = useBoardSort(projectId, "backlog");
   const view = useProjectTaskView({
     project,
@@ -73,12 +80,6 @@ function RouteComponent() {
     });
   }, [navigate]);
 
-  useEffect(() => {
-    if (data) {
-      setProject(data);
-    }
-  }, [data, setProject]);
-
   const sortedProject = useMemo(() => {
     const filteredProject = filters.filteredProject;
     if (!filteredProject || sort.field === "position") return filteredProject;
@@ -90,52 +91,38 @@ function RouteComponent() {
   }, [filters.filteredProject, sort]);
 
   const handleMoveAllPlannedToTodo = () => {
-    if (!project) return;
-
-    const plannedTasks = project.plannedTasks || [];
-
-    if (plannedTasks.length === 0) {
+    if (!canMoveAll || !project) return;
+    if (!project.plannedTasks.length) {
       toast.info(t("tasks:backlog.noTasksToMove"));
       return;
     }
 
-    setMoveAllCount(plannedTasks.length);
     setIsMoveAllOpen(true);
   };
 
-  const confirmMoveAllPlannedToTodo = () => {
+  const confirmMoveAllPlannedToTodo = async () => {
+    if (!canMoveAll) return;
     setIsMoveAllOpen(false);
-    if (!project) return;
+    const current = queryClient.getQueryData<ProjectWithTasks>([
+      "tasks",
+      projectId,
+    ]);
+    if (!current?.plannedTasks.length) return;
 
-    const plannedTasks = project.plannedTasks || [];
-
-    for (const task of plannedTasks) {
-      updateTask({
-        ...task,
+    try {
+      const { updatedCount } = await bulkChangeStatus({
+        taskIds: current.plannedTasks.map((task) => task.id),
         status: "to-do",
       });
+      toast.success(
+        t("tasks:backlog.moveAllSuccess", {
+          count: updatedCount,
+        }),
+        { icon: SquareKanbanIcon },
+      );
+    } catch {
+      toast.error(t("tasks:bulk.moveToBoardError"));
     }
-
-    const updatedProject = produce(project, (draft) => {
-      // "to-do" is a column slug, so it can only be matched against slug.
-      const todoColumn = draft.columns?.find((col) => col.slug === "to-do");
-      if (todoColumn && draft.plannedTasks) {
-        todoColumn.tasks.push(
-          ...draft.plannedTasks.map((task) => ({
-            ...task,
-            status: "to-do",
-          })),
-        );
-
-        draft.plannedTasks = [];
-      }
-    });
-
-    setProject(updatedProject);
-    toast.success(
-      t("tasks:backlog.moveAllSuccess", { count: plannedTasks.length }),
-      { icon: SquareKanbanIcon },
-    );
   };
 
   return (
@@ -143,6 +130,7 @@ function RouteComponent() {
       projectId={projectId}
       workspaceId={workspaceId}
       activeView="backlog"
+      tasksReturnTo={returnTo}
       toolbar={
         <ProjectToolbar
           view={view}
@@ -150,6 +138,7 @@ function RouteComponent() {
             <BacklogToolbarActions
               onPlan={() => setIsTaskModalOpen(true)}
               onMoveAll={handleMoveAllPlannedToTodo}
+              moveAllDisabled={!canMoveAll}
             />
           }
           display={
@@ -189,7 +178,7 @@ function RouteComponent() {
             <BacklogListView
               key={projectId}
               project={sortedProject}
-              disableDragDrop={sort.field !== "position"}
+              disableDragDrop={!backlogLoaded || sort.field !== "position"}
             />
           ) : backlogError ? (
             <BoardLoadError
@@ -219,9 +208,12 @@ function RouteComponent() {
         <ConfirmDialog
           open={isMoveAllOpen}
           onOpenChange={setIsMoveAllOpen}
-          title={t("tasks:backlog.moveAllConfirm", { count: moveAllCount })}
+          title={t("tasks:backlog.moveAllConfirm", {
+            count: project?.plannedTasks.length ?? 0,
+          })}
           confirmLabel={t("tasks:backlog.moveAll")}
           destructive={false}
+          confirmDisabled={!canMoveAll || !project?.plannedTasks.length}
           onConfirm={confirmMoveAllPlannedToTodo}
         />
 
