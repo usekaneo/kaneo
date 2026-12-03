@@ -7,7 +7,7 @@ import {
   userTable,
 } from "../../database/schema";
 import { projectAccessCondition } from "../../project-access/project-access-condition";
-import { taskIsCompleted } from "../../task/task-is-completed";
+import { subtaskIsCompleted } from "../../task/task-is-completed";
 
 async function getTaskRelations(
   taskId: string,
@@ -57,7 +57,7 @@ async function getTaskRelations(
         id: taskTable.id,
         title: taskTable.title,
         status: taskTable.status,
-        isCompleted: taskIsCompleted,
+        isCompleted: subtaskIsCompleted,
         priority: taskTable.priority,
         number: taskTable.number,
         projectId: taskTable.projectId,
