@@ -77,9 +77,13 @@ export function parseArgs(argv: string[]): ParsedArgs {
     }
 
     const value = inlineValue ?? argv[++index];
+    const nextFlag = value?.split("=", 1)[0] ?? "";
     if (
       value === undefined ||
-      (inlineValue === undefined && value !== "-" && value.startsWith("-"))
+      (inlineValue === undefined &&
+        (nextFlag === "--project" ||
+          Object.hasOwn(BOOLEAN_FLAGS, nextFlag) ||
+          Object.hasOwn(STRING_FLAGS, nextFlag)))
     ) {
       throw new Error(`${flag} requires a value`);
     }
