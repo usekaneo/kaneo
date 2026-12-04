@@ -3,6 +3,7 @@ import {
   type Day,
   endOfWeek,
   isWithinInterval,
+  parseISO,
   startOfWeek,
 } from "date-fns";
 import type Task from "@/types/task";
@@ -62,7 +63,7 @@ function matchesDueDate(
   if (weeksAhead === null) return false;
 
   const reference = addWeeks(context.today, weeksAhead);
-  return isWithinInterval(new Date(task.dueDate), {
+  return isWithinInterval(parseISO(task.dueDate), {
     start: startOfWeek(reference, { weekStartsOn: context.weekStartsOn }),
     end: endOfWeek(reference, { weekStartsOn: context.weekStartsOn }),
   });
