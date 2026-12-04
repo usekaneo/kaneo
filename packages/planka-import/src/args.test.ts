@@ -84,12 +84,21 @@ describe("parseArgs", () => {
     ["--icon", "--dry-run"],
     ["--project", "--dry-run"],
     ["--workspace", "-y"],
-    ["--project", "--unknown"],
+    ["--project", "--project"],
     ["--icon", "--report=plan.json"],
   ])("rejects %s without a value before %s", (option, nextFlag) => {
     expect(() => parseArgs([option, nextFlag])).toThrow(
       `${option} requires a value`,
     );
+  });
+
+  it("accepts hyphen-prefixed values that are not recognized options", () => {
+    expect(
+      parseArgs(["--planka-password", "-secret", "--project", "--legacy"]),
+    ).toMatchObject({
+      plankaPassword: "-secret",
+      projects: ["--legacy"],
+    });
   });
 });
 
