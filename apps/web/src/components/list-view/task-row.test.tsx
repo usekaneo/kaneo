@@ -416,7 +416,7 @@ describe("TaskRow", () => {
 
   it.each(["board", "list"])(
 
-    "disables text selection so Shift+click cannot select text in the %s view",
+  "disables text selection so Shift+click cannot select text in the %s view",
     (view) => {
       const { container } = render(
         view === "board" ? (
