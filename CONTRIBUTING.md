@@ -213,9 +213,11 @@ The root `package.json` includes scripts to keep locale files in sync:
 | ------- | ----------- |
 | `pnpm i18n:check [locale]` | Compares `en-US.json` with the other locale files and reports missing or extra keys. You can filter by locale, for example `pnpm i18n:check de-DE`. |
 | `pnpm i18n:check:fix [locale]` | Adds missing keys to other locale files using the English source text from `en-US.json`. |
-| `pnpm i18n:report` | Scans `.ts` and `.tsx` files in the React app and reports missing keys, unused locale keys, and dynamic translation calls that static analysis cannot verify. |
-| `pnpm i18n:report:fix` | Removes unused keys from `en-US.json` and the other locale files. |
+| `pnpm i18n:report` | Scans `.ts` and `.tsx` files in `apps/web/src` for missing keys, dynamic translation calls, and catalog keys with no detected web reference. It also lists translations that match the English source text. |
+| `pnpm i18n:report:fix` | Automatic pruning is disabled. The command prints an error, exits with status 1, and leaves all locale files intact. |
 | `pnpm i18n:schema` | Generates [`i18n/schema.json`](./i18n/schema.json) from `en-US.json` for editor and tooling validation. |
+
+The read-only report exits with status 1 for missing keys or dynamic calls. Keys with no detected web reference and translations that match English are advisory and allow status 0. Review possible uses in mobile, the site, invitation emails, and code that builds keys at runtime before deleting shared catalog entries.
 
 #### Adding a new locale
 
@@ -255,7 +257,7 @@ t("projects:greeting", { name: userName });
 #### Contribution notes
 
 - If you change UI copy, update the locale files in the same PR
-- If you remove or rename translation keys, run `pnpm i18n:report:fix` to keep locale files clean
+- If you remove or rename translation keys, verify usage across consumers and update the locale files by hand
 - If a locale is not fully translated yet, leaving the English source text as a placeholder is fine
 
 ### Project Structure
