@@ -25,14 +25,19 @@ export function useSlashMenuFlip(
 
   useLayoutEffect(() => {
     if (caretTop === undefined || caretBottom === undefined) return;
-    if (!menuRef.current) return;
-    setFlipped(
-      shouldFlipAbove(
-        { top: caretTop, bottom: caretBottom },
-        menuRef.current.offsetHeight,
-        window.innerHeight,
-      ),
-    );
+    const place = () => {
+      if (!menuRef.current) return;
+      setFlipped(
+        shouldFlipAbove(
+          { top: caretTop, bottom: caretBottom },
+          menuRef.current.offsetHeight,
+          window.innerHeight,
+        ),
+      );
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
   }, [caretTop, caretBottom, itemCount, menuRef]);
 
   return (top: number) =>

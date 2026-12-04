@@ -1,4 +1,4 @@
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { shouldFlipAbove, useSlashMenuFlip } from "./use-slash-menu-flip";
 
@@ -38,6 +38,23 @@ describe("useSlashMenuFlip", () => {
 
     expect(result.current(618)).toEqual({
       top: 582,
+      transform: "translateY(-100%)",
+    });
+  });
+
+  it("moves the menu above the caret when the window shrinks while it is open", () => {
+    const { result } = renderHook(() =>
+      useSlashMenuFlip(menuRef, { top: 300, bottom: 320 }, 9),
+    );
+    expect(result.current(328)).toEqual({ top: 328 });
+
+    act(() => {
+      window.innerHeight = 500;
+      window.dispatchEvent(new Event("resize"));
+    });
+
+    expect(result.current(328)).toEqual({
+      top: 292,
       transform: "translateY(-100%)",
     });
   });
