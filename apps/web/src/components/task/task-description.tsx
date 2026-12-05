@@ -1,3 +1,4 @@
+import { useSlashMenuFlip } from "@/components/editor/use-slash-menu-flip";
 import { ShortcutKeys } from "@/components/shortcuts/shortcut-keys";
 import {
   richTextCommands,
@@ -89,6 +90,8 @@ type SlashMenuState = {
   query: string;
   top: number;
   left: number;
+  caretTop: number;
+  caretBottom: number;
   selectedIndex: number;
 };
 
@@ -262,13 +265,16 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
       const coords = editorView.coordsAtPos(pos);
       const shellRect = editorShellRef.current?.getBoundingClientRect();
 
+      const caret = { caretTop: coords.top, caretBottom: coords.bottom };
+
       if (!shellRect) {
-        return { top: coords.bottom + 8, left: coords.left };
+        return { top: coords.bottom + 8, left: coords.left, ...caret };
       }
 
       return {
         top: coords.bottom - shellRect.top + 8,
         left: coords.left - shellRect.left,
+        ...caret,
       };
     },
     [],
@@ -685,6 +691,13 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
     );
   }, [slashCommands, slashMenu?.query]);
 
+  const slashMenuElRef = useRef<HTMLDivElement | null>(null);
+  const slashMenuPlacement = useSlashMenuFlip(
+    slashMenuElRef,
+    slashMenu && { top: slashMenu.caretTop, bottom: slashMenu.caretBottom },
+    filteredSlashCommands.length,
+  );
+
   const filteredSlashCommandsRef = useRef<SlashCommand[]>(
     filteredSlashCommands,
   );
@@ -770,6 +783,8 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
           query,
           top: coords.top - 2,
           left: coords.left,
+          caretTop: coords.caretTop,
+          caretBottom: coords.caretBottom,
           selectedIndex: isSameQuery ? current.selectedIndex : 0,
         };
       });
@@ -1547,9 +1562,10 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
 
       {editor && canEdit && slashMenu && (
         <div
+          ref={slashMenuElRef}
           className="kaneo-tiptap-slash-menu"
           style={{
-            top: slashMenu.top,
+            ...slashMenuPlacement(slashMenu.top),
             left: slashMenu.left,
             position: "absolute",
           }}
