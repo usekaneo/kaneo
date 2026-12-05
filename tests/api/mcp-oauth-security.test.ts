@@ -34,7 +34,12 @@ const mocks = vi.hoisted(() => {
       }),
     }),
   }));
-  return { getSession, insert, select, insertedSessions };
+  const update = vi.fn(() => ({
+    set: vi.fn(() => ({
+      where: vi.fn(async () => undefined),
+    })),
+  }));
+  return { getSession, insert, select, update, insertedSessions };
 });
 
 vi.mock("../../apps/api/src/auth", () => ({
@@ -44,7 +49,11 @@ vi.mock("../../apps/api/src/auth", () => ({
 vi.mock("../../apps/api/src/database", async () => ({
   default: {
     transaction: async (callback: (tx: unknown) => Promise<unknown>) =>
-      callback({ insert: mocks.insert, select: mocks.select }),
+      callback({
+        insert: mocks.insert,
+        select: mocks.select,
+        update: mocks.update,
+      }),
   },
   schema: await import("../../apps/api/src/database/schema"),
 }));
