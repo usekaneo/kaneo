@@ -16,12 +16,16 @@ import { claimTaskNumber } from "../../../task/controllers/claim-task-numbers";
 import {
   createExternalLink,
   findExternalLink,
+  findExternalLinkByTaskAndType,
 } from "../../github/services/link-manager";
 import {
   extractIssuePriority,
   extractIssueStatus,
 } from "../../github/utils/extract-priority";
-import { formatTaskDescriptionFromIssue } from "../../github/utils/format";
+import {
+  extractTaskIdFromIssueBody,
+  formatTaskDescriptionFromIssue,
+} from "../../github/utils/format";
 import type { GiteaConfig } from "../config";
 import {
   findAllIntegrationsByGiteaRepo,
@@ -104,6 +108,26 @@ export async function handleGiteaIssueOpened(
         !acceptsIssue(current.config, issue.labels)
       )
         return null;
+      const announcedTaskId = extractTaskIdFromIssueBody(issue.body);
+      if (announcedTaskId) {
+        const announcedTask = await tx.query.taskTable.findFirst({
+          columns: { id: true },
+          where: and(
+            eq(taskTable.id, announcedTaskId),
+            eq(taskTable.projectId, projectId),
+          ),
+        });
+        if (
+          announcedTask &&
+          !(await findExternalLinkByTaskAndType(
+            announcedTask.id,
+            integration.id,
+            "issue",
+            tx,
+          ))
+        )
+          return null;
+      }
       if (
         await findExternalLink(
           integration.id,
