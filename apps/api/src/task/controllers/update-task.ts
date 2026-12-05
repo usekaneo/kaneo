@@ -12,7 +12,10 @@ import {
   getProjectWorkspaceId,
 } from "../../utils/assert-assignable-user";
 import { boardDescription, descriptionDeferred } from "../description-pages";
-import { resolveTaskStatusColumn } from "./resolve-task-status-column";
+import {
+  resolveCompletedBeforeArchive,
+  resolveTaskStatusColumn,
+} from "./resolve-task-status-column";
 import { assertTaskPosition } from "./next-task-position";
 
 async function updateTask(
@@ -106,6 +109,12 @@ async function updateTask(
         message: "Task order changed; refresh before updating",
       });
     existingTask = locked;
+    const completedBeforeArchive = await resolveCompletedBeforeArchive(
+      tx,
+      locked.projectId,
+      locked.status,
+      status,
+    );
 
     const [task] = await tx
       .update(taskTable)
@@ -113,6 +122,9 @@ async function updateTask(
         title,
         status,
         columnId,
+        ...(completedBeforeArchive !== undefined
+          ? { completedBeforeArchive }
+          : {}),
         startDate: startDate || null,
         dueDate: dueDate || null,
         projectId,
