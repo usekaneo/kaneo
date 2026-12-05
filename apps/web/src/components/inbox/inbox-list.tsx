@@ -82,7 +82,7 @@ export function InboxList({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-border/60 border-b px-3">
+      <div className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-border/60 border-b px-3 py-2">
         <fieldset className="inline-flex items-center gap-0.5 rounded-lg bg-muted/70 p-0.5">
           <legend className="sr-only">
             {t("notifications:inbox.filters.label")}
@@ -109,16 +109,17 @@ export function InboxList({
             </button>
           ))}
         </fieldset>
-        <div className="flex items-center gap-0.5">
+        <div className="ms-auto flex items-center gap-0.5">
           <Button
             variant="ghost"
-            size="xs"
+            size="icon-xs"
             disabled={unreadCount === 0}
             onClick={() => markAllAsRead()}
             className="text-muted-foreground"
+            title={t("common:actions.markAllRead")}
           >
             <CheckCheck />
-            {t("common:actions.markAllRead")}
+            <span className="sr-only">{t("common:actions.markAllRead")}</span>
           </Button>
           <Button
             variant="ghost"
