@@ -21,8 +21,15 @@ export const KaneoMention = Node.create({
       },
       label: {
         default: "",
+        // Older stored tags carry only an id and the display name as inner
+        // text (e.g. `<kaneo-mention id="u1">Team member</kaneo-mention>`
+        // from integration-adopted descriptions). Without this fallback the
+        // label hydrates as "" and the mention renders as a bare "@", then
+        // autosave serializes an empty label for good.
         parseHTML: (el) =>
-          el.getAttribute("label") || el.getAttribute("data-label") || "",
+          el.getAttribute("label") ||
+          el.getAttribute("data-label") ||
+          (el.textContent || "").replace(/^@/, "").trim(),
         renderHTML: (attrs) => ({ "data-label": attrs.label }),
       },
     };
