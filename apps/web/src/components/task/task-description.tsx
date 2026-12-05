@@ -46,6 +46,9 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { KaneoMention } from "@kaneo/editor";
+import type { MentionMember } from "./extensions/mention-list";
+import { MentionSuggestion } from "./extensions/mention-suggestion";
 import { AuthContext } from "@/components/providers/auth-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogPopup } from "@/components/ui/dialog";
@@ -60,6 +63,9 @@ import {
 } from "@/components/ui/menu";
 import { useUpdateTaskDescription } from "@/hooks/mutations/task/use-update-task-description";
 import useGetTask from "@/hooks/queries/task/use-get-task";
+import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
+import { useGetActiveWorkspaceUsers } from "@/hooks/queries/workspace-users/use-get-active-workspace-users";
+import useGetProjectMembers from "@/hooks/queries/workspace-users/use-get-project-members";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { cn } from "@/lib/cn";
 import { descriptionSaveQueue } from "@/lib/description-save-queue";
@@ -180,6 +186,37 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
   const { t } = useTranslation();
   const { data: task } = useGetTask(taskId);
   const { mutateAsync: updateTaskDescription } = useUpdateTaskDescription();
+  // Mention members, mirroring CommentEditor: project members when the task
+  // belongs to a project, workspace users otherwise. Kept in a ref so the
+  // suggestion plugin always reads the latest list without recreating the
+  // editor. Without these the description editor has no kaneoMention node,
+  // so stored <kaneo-mention> tags are dropped on hydration (#2322).
+  const { data: activeWorkspace } = useActiveWorkspace();
+  const projectId = task?.projectId ?? "";
+  const mentionWorkspaceId = activeWorkspace?.id ?? "";
+  const { data: workspaceUsers } = useGetActiveWorkspaceUsers(
+    projectId ? "" : mentionWorkspaceId,
+  );
+  const { data: projectMembers } = useGetProjectMembers({
+    workspaceId: mentionWorkspaceId,
+    projectId,
+  });
+  const mentionMembersRef = useRef<MentionMember[]>([]);
+  mentionMembersRef.current = useMemo(
+    () =>
+      projectId
+        ? (projectMembers ?? []).map((member) => ({
+            id: member.id,
+            label: member.name || member.email,
+            image: member.image,
+          }))
+        : (workspaceUsers?.members ?? []).map((member) => ({
+            id: member.userId,
+            label: member.user?.name ?? member.user?.email ?? "",
+            image: member.user?.image ?? null,
+          })),
+    [projectId, projectMembers, workspaceUsers],
+  );
   const { canUpdateTasks } = useWorkspacePermission();
   const ownerId = useContext(AuthContext).user?.id ?? "";
   const savesPaused = useSyncExternalStore(descriptionSaveQueue.subscribe, () =>
@@ -465,6 +502,12 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
         highlighter: () => shikiHighlighterRef.current,
         resolveLanguage: toShikiLanguage,
         image: ResizableImage,
+        extra: [
+          KaneoMention,
+          MentionSuggestion.configure({
+            getMembers: () => mentionMembersRef.current,
+          }),
+        ],
       }),
       editorProps: {
         attributes: {
