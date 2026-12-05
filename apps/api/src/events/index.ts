@@ -70,7 +70,3 @@ export async function subscribeToEvent<T>(
     throw error;
   }
 }
-
-process.on("SIGTERM", () => {
-  shutdownEventBus().catch(console.error);
-});
