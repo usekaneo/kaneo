@@ -26,19 +26,41 @@ describe("evaluateApiKeyUsage", () => {
       status: "valid",
       remaining: null,
       lastRefillAt: null,
+      lastRequest: at(-10_000),
       requestCount: 2,
       rateLimit: { limit: 5, remaining: 3, resetAt: at(50_000) },
     });
   });
 
-  it("spends one request and restarts the window when consuming", () => {
+  it("spends one request without moving the active window anchor", () => {
     expect(evaluateApiKeyUsage(row({ remaining: 4 }), now, true)).toEqual({
       status: "valid",
       remaining: 3,
       lastRefillAt: null,
+      lastRequest: at(-10_000),
       requestCount: 3,
-      rateLimit: { limit: 5, remaining: 2, resetAt: at(60_000) },
+      rateLimit: { limit: 5, remaining: 2, resetAt: at(50_000) },
     });
+  });
+
+  it("allows steady traffic under the limit across window rollovers", () => {
+    let state = row({
+      lastRequest: null,
+      requestCount: 0,
+      rateLimitMax: 5,
+      rateLimitTimeWindow: 3_000,
+    });
+    for (let sec = 0; sec < 8; sec++) {
+      const res = evaluateApiKeyUsage(state, at(sec * 1_000), true);
+      expect(res.status).toBe("valid");
+      if (res.status === "valid") {
+        state = {
+          ...state,
+          lastRequest: res.lastRequest,
+          requestCount: res.requestCount,
+        };
+      }
+    }
   });
 
   it("starts a fresh window after a full idle window", () => {
@@ -117,6 +139,7 @@ describe("evaluateApiKeyUsage", () => {
       status: "valid",
       remaining: null,
       lastRefillAt: null,
+      lastRequest: now,
       requestCount: 7,
       rateLimit: null,
     });
