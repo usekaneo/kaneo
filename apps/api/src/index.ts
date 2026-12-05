@@ -25,6 +25,7 @@ import { withJsonRateLimit } from "./errors/rate-limit-response";
 import { validationHook } from "./errors/validation-error";
 import { prepareDatabaseStartup } from "./database/prepare-database-startup";
 import { waitForDatabase } from "./database/wait-for-database";
+import { shutdownEventBus } from "./events";
 import { stopActiveImports } from "./import/runs/stop-active-imports";
 import { stopActiveRequestLeases } from "./database/with-request-lease";
 import { isPendingLabelDeletionError } from "./label/is-pending-label-deletion-error";
@@ -470,12 +471,33 @@ export async function startServer(
   injectWebSocket(server);
   const stopWebhookWorker = startWebhookWorker();
 
+  const closeServerWithTimeout = (timeoutMs = 10_000) =>
+    new Promise<boolean>((resolve) => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          resolve(false);
+        }
+      }, timeoutMs);
+      server.close(() => {
+        clearTimeout(timer);
+        if (!settled) {
+          settled = true;
+          resolve(true);
+        }
+      });
+    });
+
   const gracefulShutdown = async () => {
     if (shuttingDown) return;
     shuttingDown = true;
 
     console.log("🛑 Shutting down gracefully...");
-    server.close();
+    const serverClosed = await closeServerWithTimeout();
+    if (!serverClosed) {
+      console.warn("Timed out waiting for HTTP server to close");
+    }
     const requestLeasesStopped = stopActiveRequestLeases();
     shutdownScheduler();
     stopPluginJobs();
@@ -487,6 +509,7 @@ export async function startServer(
       stopActiveImports(),
       requestLeasesStopped,
     ]);
+    await shutdownEventBus();
     if (!signInEmailsDrained) {
       console.warn("Timed out waiting for pending sign-in emails");
     }
