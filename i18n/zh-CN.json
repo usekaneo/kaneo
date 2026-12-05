@@ -4368,6 +4368,132 @@
 			"composeLinkDescription": "官方维护的 compose.yml，含持久化存储和健康检查。",
 			"startLink": "启动并检查服务",
 			"startLinkDescription": "启动整套服务，查看运行状态，确认应用可以访问。"
+		},
+		"homepage": {
+			"agent": {
+				"automate": {
+					"description": "Write rules in plain language that run on a schedule or when something happens, like a pull request merging.",
+					"title": "Automate"
+				},
+				"code": {
+					"description": "Hand a task to the agent. It works in your repository’s GitHub Actions and opens a pull request.",
+					"title": "Code"
+				},
+				"description": "Kaneo’s agent plans work, rebalances the week and drafts updates. Every change waits for your review, and you can undo it anytime.",
+				"imageAlt": "The Kaneo agent panel next to a board, proposing to reassign one task and move another task’s due date, waiting for review.",
+				"models": {
+					"description": "Off by default when you self-host. Turn it on with your own OpenRouter key and choose which models your team can use.",
+					"title": "Your models, your key"
+				},
+				"plan": {
+					"description": "Turn meeting notes, images or a PDF into tasks with subtasks and dates. Mention any task or project with @.",
+					"title": "Plan"
+				},
+				"title": "Ask for the change. Review it. Apply it."
+			},
+			"boardAlt": "A Kaneo project board with To Do, In Progress, In Review and Done columns.",
+			"closingTitle": "Get your team back to the work.",
+			"docs": "Docs",
+			"faq": {
+				"agentsAnswer": "Yes. Kaneo provides an MCP server through the @kaneo/mcp package and an HTTP endpoint. Compatible clients can read and update tasks with an API key, subject to workspace permissions.",
+				"hostingAnswer": "Yes. Kaneo is MIT licensed and free to self-host, with single sign-on included. Run it alongside PostgreSQL with Docker Compose, or deploy with the official Helm chart. You manage infrastructure, updates, and backups.",
+				"hostingQuestion": "Is Kaneo free to self-host?",
+				"planningAnswer": "Yes. Gantt and calendar views sit alongside boards, lists, and backlog planning. Use start and due dates to plan work on a timeline.",
+				"ssoAnswer": "Yes. The free self-hosted build supports Google, GitHub, Discord, and custom OAuth/OIDC providers, without a separate paid edition."
+			},
+			"features": {
+				"dependencies": {
+					"description": "Connect blockers, follow dependencies, and keep related work close.",
+					"title": "See what’s holding things up."
+				},
+				"description": "Boards, backlog, Gantt and calendar views, custom fields and time tracking. Only what a team actually uses.",
+				"example": {
+					"blocks": "blocks",
+					"copyReview": "Review the copy",
+					"description": "Update the copy and check the layout before the next release.",
+					"done": "Done",
+					"high": "High",
+					"inProgress": "In Progress",
+					"merged": "Merged",
+					"mobileReview": "Check the mobile layout",
+					"progress": "1 of 2 subtasks complete",
+					"publish": "Publish the new homepage",
+					"pullRequest": "Update homepage copy",
+					"review": "In Review",
+					"todo": "To Do"
+				},
+				"subtasks": {
+					"description": "Break work into subtasks, assign each one, and track progress without losing the original brief.",
+					"title": "Big tasks. Clear next steps."
+				},
+				"sync": {
+					"description": "Issues and labels sync both ways. Linked pull requests move tasks through review to done as your code is opened and merged.",
+					"title": "From pull request to done."
+				},
+				"timeline": {
+					"description": "Gantt and calendar views use the same tasks as your board. Set start and due dates to see the plan over time.",
+					"title": "Plan on a board, a list or a timeline."
+				},
+				"title": "Every detail stays with the work."
+			},
+			"footer": {
+				"cloud": "Kaneo Cloud",
+				"contributing": "Contributing",
+				"features": "Features",
+				"legal": "Legal",
+				"license": "License",
+				"press": "Press",
+				"privacy": "Privacy",
+				"sponsor": "Sponsor",
+				"support": "Support",
+				"tagline": "Open-source project management that doesn’t become the project.",
+				"terms": "Terms"
+			},
+			"founderQuote": "I believe the best tools are invisible. They should amplify your team’s natural workflow, not force you to adapt to theirs.",
+			"founderRole": "Creator of Kaneo",
+			"getStarted": "Get started",
+			"hosting": {
+				"commandNote": "then open http://localhost:5173",
+				"description": "Deploy with Docker Compose or the official Helm chart and keep your workspace on infrastructure you control. Single sign-on is included for free.",
+				"guide": "Read the installation guide",
+				"sourceDescription": "Read the source, report an issue, or contribute a change. Kaneo is MIT licensed and developed in the open on GitHub.",
+				"sourceLink": "View the source",
+				"sourceTitle": "The code is open, too.",
+				"title": "Run it on your own server."
+			},
+			"integrations": {
+				"description": "Sync issues with your repository and post updates where your team already talks.",
+				"discord": "Send task activity to a Discord channel.",
+				"gitea": "Connect your Gitea server for issue sync and workflow automation.",
+				"github": "Sync issues and comments, link pull requests, and automate task status.",
+				"gitlab": "Connect GitLab.com or your own instance to sync issues and track merge requests.",
+				"mattermost": "Connect an incoming webhook on your Mattermost instance.",
+				"notifications": "Team notifications",
+				"repositories": "Repositories",
+				"slack": "Post task updates to a channel through an incoming webhook.",
+				"telegram": "Send updates through a bot to a chat, group, channel, or topic.",
+				"title": "Connect the tools your team already uses."
+			},
+			"lead": "Kaneo 3 brings a cleaner interface and an agent that works alongside your team. Open source, and free to self-host.",
+			"primaryNavigation": "Main navigation",
+			"selfHost": "Self-host Kaneo",
+			"signIn": "Sign in",
+			"worksWith": "Works with",
+			"notFound": "Page not found"
+		},
+		"interior": {
+			"blogLead": "Reviews, comparisons, and practical advice from the team that builds Kaneo.",
+			"blogTitle": "Kaneo blog",
+			"communityLead": "Open-source tools built and maintained by the Kaneo community.",
+			"communityTitle": "Community projects",
+			"comparisonsLead": "Compare Kaneo with other project management tools by price, license, hosting, and features.",
+			"comparisonsNavigation": "Comparison groups",
+			"comparisonsTitle": "How Kaneo compares",
+			"guidesLead": "Find a tool, plan a project, set up a workflow, or run your own project tracker.",
+			"guidesNavigation": "Guide topics",
+			"guidesTitle": "Project management guides",
+			"pricingLead": "Try Kaneo Cloud free for 14 days. No credit card required.",
+			"pricingTitle": "Kaneo pricing"
 		}
 	},
 	"mobile": {

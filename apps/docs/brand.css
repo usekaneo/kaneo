@@ -1,0 +1,47 @@
+:root {
+  --kaneo-ink: #0e1c44;
+  --kaneo-line: #e3e8f2;
+  --kaneo-panel: #f1f6fd;
+}
+
+html.dark {
+  --kaneo-ink: #eef4ff;
+  --kaneo-line: #263554;
+  --kaneo-panel: #131f3b;
+}
+
+#header {
+  border-bottom: 1px solid var(--kaneo-line);
+  padding-bottom: 1.5rem;
+}
+
+#page-title {
+  color: var(--kaneo-ink);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+#content :is(h2, h3) {
+  color: var(--kaneo-ink);
+  letter-spacing: -0.025em;
+}
+
+#content .card {
+  border-color: var(--kaneo-line);
+  border-radius: 16px;
+}
+
+@media (hover: hover) {
+  #content .card:hover {
+    background-color: var(--kaneo-panel);
+  }
+}
+
+#content [data-component-part="card-icon"] {
+  color: var(--kaneo-ink);
+}
+
+.kaneo-docs-board {
+  margin-top: 1.25rem;
+}
