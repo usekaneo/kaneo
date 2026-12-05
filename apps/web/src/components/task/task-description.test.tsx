@@ -418,5 +418,4 @@ describe("TaskDescription", () => {
       expect(saved).toContain('<kaneo-mention id="user-1" label="Team member">');
       unmount();
     });
-  
 });
