@@ -684,6 +684,77 @@ export const calendarFeedTable = pgTable(
   (table) => [index("calendar_feed_project_id_idx").on(table.projectId)],
 );
 
+export const milestoneTable = pgTable(
+  "milestone",
+  {
+    id: text("id")
+      .$defaultFn(() => createId())
+      .primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projectTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    title: text("title").notNull(),
+    description: text("description"),
+    dueDate: timestamp("due_date", { mode: "date" }),
+    state: text("state")
+      .$type<"active" | "closed">()
+      .notNull()
+      .default("active"),
+    createdAt: timestamp("created_at", { mode: "date" })
+      .default(utcNow)
+      .notNull(),
+    updatedAt: timestamp("updated_at", { mode: "date" })
+      .default(utcNow)
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    // GitLab and GitHub milestone titles are unique per project, and sync
+    // matches milestones by title.
+    unique("milestone_project_title_unique").on(table.projectId, table.title),
+  ],
+);
+
+// The provider's own id of a synced milestone. GitLab sends no webhook when a
+// milestone is renamed, so its title alone cannot identify it later.
+export const milestoneExternalLinkTable = pgTable(
+  "milestone_external_link",
+  {
+    id: text("id")
+      .$defaultFn(() => createId())
+      .primaryKey(),
+    milestoneId: text("milestone_id")
+      .notNull()
+      .references(() => milestoneTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    integrationId: text("integration_id")
+      .notNull()
+      .references(() => integrationTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    externalId: text("external_id").notNull(),
+    createdAt: timestamp("created_at", { mode: "date" })
+      .default(utcNow)
+      .notNull(),
+  },
+  (table) => [
+    unique("milestone_external_link_integration_external_unique").on(
+      table.integrationId,
+      table.externalId,
+    ),
+    unique("milestone_external_link_milestone_integration_unique").on(
+      table.milestoneId,
+      table.integrationId,
+    ),
+  ],
+);
+
 export const taskTable = pgTable(
   "task",
   {
@@ -711,6 +782,10 @@ export const taskTable = pgTable(
       onUpdate: "cascade",
     }),
     priority: text("priority").default("low").notNull(),
+    milestoneId: text("milestone_id").references(() => milestoneTable.id, {
+      onDelete: "set null",
+      onUpdate: "cascade",
+    }),
     startDate: timestamp("start_date", { mode: "date" }),
     dueDate: timestamp("due_date", { mode: "date" }),
     recurrence: jsonb("recurrence").$type<TaskRecurrence>(),
@@ -732,6 +807,7 @@ export const taskTable = pgTable(
     index("task_dueDate_idx").on(table.dueDate),
     index("task_assigneeId_idx").on(table.userId),
     index("task_columnId_idx").on(table.columnId),
+    index("task_milestoneId_idx").on(table.milestoneId),
     unique("task_project_number_unique").on(table.projectId, table.number),
   ],
 );

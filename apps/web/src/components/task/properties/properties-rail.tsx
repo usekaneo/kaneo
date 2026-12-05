@@ -1,4 +1,4 @@
-import { Calendar, CalendarDays } from "lucide-react";
+import { Calendar, CalendarDays, Flag } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import icons from "@/constants/project-icons";
 import { getColumnIcon } from "@/lib/column";
@@ -10,6 +10,7 @@ import { TaskCustomFieldRows } from "../custom-fields/task-custom-field-rows";
 import TaskAssigneePopover from "../task-assignee-popover";
 import TaskDueDatePopover from "../task-due-date-popover";
 import TaskLabelsPopover from "../task-labels-popover";
+import TaskMilestonePopover from "../task-milestone-popover";
 import TaskMovePopover from "../task-move-popover";
 import TaskPriorityPopover from "../task-priority-popover";
 import { TaskRecurrenceBadge } from "../task-recurrence-badge";
@@ -36,8 +37,16 @@ export function PropertiesRail({
   className,
 }: PropertiesRailProps) {
   const { t } = useTranslation();
-  const { task, project, labels, status, assignee, dueStatus, canMoveTask } =
-    useTaskProperties(taskId, projectId, workspaceId);
+  const {
+    task,
+    project,
+    labels,
+    status,
+    assignee,
+    dueStatus,
+    canMoveTask,
+    milestone,
+  } = useTaskProperties(taskId, projectId, workspaceId);
 
   if (!task) return null;
 
@@ -111,6 +120,22 @@ export function PropertiesRail({
               <LabelsValue labels={labels} />
             </PropertyValue>
           </TaskLabelsPopover>
+        </PropertyRow>
+
+        <PropertyRow label={t("tasks:milestone.label")}>
+          <TaskMilestonePopover task={task}>
+            <PropertyValue data-task-action="milestone">
+              <Flag className={cn(!milestone && "text-muted-foreground")} />
+              <span
+                className={cn(
+                  "truncate",
+                  !milestone && "text-muted-foreground",
+                )}
+              >
+                {milestone?.title ?? t("tasks:milestone.none")}
+              </span>
+            </PropertyValue>
+          </TaskMilestonePopover>
         </PropertyRow>
 
         <PropertyRow label={t("tasks:properties.dates")} align="start">

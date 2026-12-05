@@ -554,6 +554,20 @@
       "when": 1795887239165,
       "tag": "0078_tangled_integration",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1796114276575,
+      "tag": "0079_milestones",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1796131820551,
+      "tag": "0080_milestone_external_links",
+      "breakpoints": true
     }
   ]
 }

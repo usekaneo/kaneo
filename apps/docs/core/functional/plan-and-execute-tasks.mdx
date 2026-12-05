@@ -37,7 +37,7 @@ Switch the layout to **List** when you want to compare task properties without o
 
 Use the search icon, or press ⌘F (Ctrl+F on Windows and Linux), to find tasks by title, description, or task number.
 
-Use **Filter** to narrow the view by status, assignee, priority, labels, due date, or custom fields. Hover a property to pick its values, or type in **Add filter…** to search every value at once. Each filter appears as a chip above the tasks:
+Use **Filter** to narrow the view by status, assignee, priority, milestone, labels, due date, or custom fields. Hover a property to pick its values, or type in **Add filter…** to search every value at once. Each filter appears as a chip above the tasks:
 
 - Click the operator, such as **is**, to switch it to **is not** and hide matching tasks instead.
 - Click the values to change them.
@@ -60,10 +60,21 @@ Open a task to edit its description and properties. Use **Open in full page** fr
 - **Priority:** show what needs attention first. A task can have no priority.
 - **Dates:** add start and due dates when the work has a schedule.
 - **Repeat:** turn on **Repeat** in the due date picker for recurring work. See [Repeat a task](#repeat-a-task).
+- **Milestone:** put the task in one of the project's milestones, such as a release. See [Group work into milestones](#group-work-into-milestones).
 - **Labels:** group related work across projects. Removing a label from one task does not delete the workspace label.
 - **Comments:** ask questions and record decisions where everyone following the task can find them.
 
 Use the attachment button, paste, or drag a file into the editor to add supporting material. Images appear inline; other files appear as attachments. On self-hosted instances, an operator must [configure file storage](/core/installation/object-storage-and-image-uploads) first.
+
+## Group work into milestones
+
+A milestone gathers the tasks of one project that ship together, such as a release or a goal. It has a title, an optional due date, and is either active or closed.
+
+- Manage milestones in **Project settings → Milestones**: add one, rename it, set its due date, close it when it is done, or delete it. Deleting a milestone keeps its tasks.
+- Set a task's milestone from **Milestone** in the task's properties. Project admins can also create a milestone there by typing a new title.
+- Filter the board by **Milestone** to see what is left in a release, or choose **No milestone** to find unplanned work.
+
+A task belongs to at most one milestone. Moving a task to another project removes its milestone. A project connected to [GitLab](/core/integrations/gitlab/setup#milestones) keeps its milestones in sync with the GitLab project's.
 
 ## Repeat a task
 

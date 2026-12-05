@@ -10,6 +10,7 @@ import type { BoardFilters } from "./board-filters";
 import { matchesDateCondition, parseDateCondition } from "./date-condition";
 import { DUE_DATE_FILTER_VALUES } from "./due-date-filter-values";
 import { customFieldSubjectId } from "./filter-subject-id";
+import { NO_MILESTONE } from "./no-milestone";
 
 export type TaskFilterContext = {
   query?: string;
@@ -123,6 +124,12 @@ export function taskMatchesFilters(
             matchesDateCondition(task.startDate, condition)
           );
         }) ?? false,
+    ],
+    [
+      "milestone",
+      filters.milestone,
+      () =>
+        filters.milestone?.includes(task.milestoneId ?? NO_MILESTONE) ?? false,
     ],
     [
       "labels",

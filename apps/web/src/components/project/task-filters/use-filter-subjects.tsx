@@ -1,6 +1,6 @@
 import { parseDateCondition } from "@/lib/task-filters/date-condition";
 import { formatDateCondition } from "./format-date-condition";
-import { CalendarDays, CircleDot, Tag, UserRound } from "lucide-react";
+import { CalendarDays, CircleDot, Flag, Tag, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { getColumnIcon } from "@/lib/column";
 import { getPriorityLabel } from "@/lib/i18n/domain";
@@ -8,6 +8,7 @@ import { getPriorityIcon } from "@/lib/priority";
 import { countValues } from "@/lib/task-filters/count-values";
 import { DUE_DATE_OPTIONS } from "@/lib/task-filters/due-date-options";
 import { customFieldSubjectId } from "@/lib/task-filters/filter-subject-id";
+import { NO_MILESTONE } from "@/lib/task-filters/no-milestone";
 import {
   groupLabels,
   isLabelGroupSelected,
@@ -65,7 +66,7 @@ export function useFilterSubjects({
   });
 
   const listSubject = (
-    key: "status" | "priority" | "assignee" | "dueDate",
+    key: "status" | "priority" | "assignee" | "dueDate" | "milestone",
     fields: Pick<FilterSubject, "label" | "icon" | "options">,
   ) =>
     subject(key, {
@@ -114,6 +115,7 @@ export function useFilterSubjects({
     status: countValues(tasks, (task) => [task.status]),
     assignee: countValues(tasks, (task) => [task.userId]),
     priority: countValues(tasks, (task) => [task.priority]),
+    milestone: countValues(tasks, (task) => [task.milestoneId ?? NO_MILESTONE]),
     labels: countValues(tasks, (task) =>
       (task.labels ?? []).map((label) =>
         groupIdByLabel.get(labelGroupKey(label)),
@@ -161,6 +163,26 @@ export function useFilterSubjects({
         count: counts.priority[priority],
       })),
     }),
+    ...(options.milestones.length > 0
+      ? [
+          listSubject("milestone", {
+            label: t("tasks:boardFilters.subjects.milestone"),
+            icon: <Flag />,
+            options: [
+              {
+                value: NO_MILESTONE,
+                label: t("tasks:milestone.none"),
+                count: counts.milestone[NO_MILESTONE],
+              },
+              ...options.milestones.map((milestone) => ({
+                value: milestone.id,
+                label: milestone.title,
+                count: counts.milestone[milestone.id],
+              })),
+            ],
+          }),
+        ]
+      : []),
     subject(
       "labels",
       {

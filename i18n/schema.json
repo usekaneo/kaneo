@@ -11958,6 +11958,94 @@
 						"errors",
 						"save"
 					]
+				},
+				"projectMilestones": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"pageTitle": {
+							"type": "string"
+						},
+						"title": {
+							"type": "string"
+						},
+						"subtitle": {
+							"type": "string"
+						},
+						"listTitle": {
+							"type": "string"
+						},
+						"listDescription": {
+							"type": "string"
+						},
+						"titleHeader": {
+							"type": "string"
+						},
+						"dueDateHeader": {
+							"type": "string"
+						},
+						"closedHeader": {
+							"type": "string"
+						},
+						"newPlaceholder": {
+							"type": "string"
+						},
+						"renameAria": {
+							"type": "string"
+						},
+						"dueDateAria": {
+							"type": "string"
+						},
+						"closeAria": {
+							"type": "string"
+						},
+						"deleteAria": {
+							"type": "string"
+						},
+						"deleteTitle": {
+							"type": "string"
+						},
+						"deleteDescription": {
+							"type": "string"
+						},
+						"deleteConfirm": {
+							"type": "string"
+						},
+						"createError": {
+							"type": "string"
+						},
+						"updateError": {
+							"type": "string"
+						},
+						"deleteError": {
+							"type": "string"
+						},
+						"empty": {
+							"type": "string"
+						}
+					},
+					"required": [
+						"pageTitle",
+						"title",
+						"subtitle",
+						"listTitle",
+						"listDescription",
+						"titleHeader",
+						"dueDateHeader",
+						"closedHeader",
+						"newPlaceholder",
+						"renameAria",
+						"dueDateAria",
+						"closeAria",
+						"deleteAria",
+						"deleteTitle",
+						"deleteDescription",
+						"deleteConfirm",
+						"createError",
+						"updateError",
+						"deleteError",
+						"empty"
+					]
 				}
 			},
 			"required": [
@@ -12019,7 +12107,8 @@
 				"adminOverview",
 				"adminRoles",
 				"adminSettings",
-				"adminWebhooks"
+				"adminWebhooks",
+				"projectMilestones"
 			]
 		},
 		"navigation": {
@@ -15007,6 +15096,9 @@
 								},
 								"labels": {
 									"type": "string"
+								},
+								"milestone": {
+									"type": "string"
 								}
 							},
 							"required": [
@@ -15014,7 +15106,8 @@
 								"priority",
 								"assignee",
 								"dueDate",
-								"labels"
+								"labels",
+								"milestone"
 							]
 						},
 						"operators": {
@@ -16451,6 +16544,42 @@
 						"durationMinutes",
 						"durationHoursMinutes"
 					]
+				},
+				"milestone": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"label": {
+							"type": "string"
+						},
+						"none": {
+							"type": "string"
+						},
+						"placeholder": {
+							"type": "string"
+						},
+						"create": {
+							"type": "string"
+						},
+						"closed": {
+							"type": "string"
+						},
+						"updateError": {
+							"type": "string"
+						},
+						"createError": {
+							"type": "string"
+						}
+					},
+					"required": [
+						"label",
+						"none",
+						"placeholder",
+						"create",
+						"closed",
+						"updateError",
+						"createError"
+					]
 				}
 			},
 			"required": [
@@ -16502,7 +16631,8 @@
 				"due",
 				"datePicker",
 				"dateFilter",
-				"timeTracking"
+				"timeTracking",
+				"milestone"
 			]
 		},
 		"invitations": {

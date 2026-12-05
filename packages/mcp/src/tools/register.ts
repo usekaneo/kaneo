@@ -738,6 +738,72 @@ export function registerTools(
   );
 
   registerTool(
+    "list_project_milestones",
+    {
+      ...readOnly,
+      description:
+        "List a project's milestones (id, title, description, dueDate, state active or closed), active ones first. Use an id with update_task_milestone.",
+      inputSchema: z.object({ projectId: nonEmptyString }),
+    },
+    async (args) =>
+      run(() =>
+        client.json(`/api/milestone/${encodeURIComponent(args.projectId)}`),
+      ),
+  );
+
+  registerTool(
+    "create_milestone",
+    {
+      description:
+        "Create a milestone in a project, such as a release. Titles are unique within a project. Needs permission to update the project.",
+      inputSchema: z.object({
+        projectId: nonEmptyString,
+        title: nonEmptyString.max(255),
+        description: z.string().max(10_000).optional(),
+        dueDate: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD")
+          .optional()
+          .describe("Due date as YYYY-MM-DD"),
+      }),
+    },
+    async (args) =>
+      run(() =>
+        client.json(`/api/milestone/${encodeURIComponent(args.projectId)}`, {
+          method: "POST",
+          body: JSON.stringify({
+            title: args.title,
+            ...(args.description !== undefined
+              ? { description: args.description }
+              : {}),
+            ...(args.dueDate !== undefined ? { dueDate: args.dueDate } : {}),
+          }),
+        }),
+      ),
+  );
+
+  registerTool(
+    "update_task_milestone",
+    {
+      description:
+        "Put a task in a milestone of its project, or pass a null milestoneId to take it out of its milestone. Get ids from list_project_milestones.",
+      inputSchema: z.object({
+        taskId: nonEmptyString,
+        milestoneId: nonEmptyString
+          .nullable()
+          .describe("Milestone ID, or null to remove the milestone"),
+      }),
+    },
+    async (args) =>
+      run(() =>
+        client.json(`/api/task/milestone/${encodeURIComponent(args.taskId)}`, {
+          method: "PUT",
+          body: JSON.stringify({ milestoneId: args.milestoneId }),
+        }),
+      ),
+  );
+
+  registerTool(
     "list_project_custom_fields",
     {
       ...readOnly,

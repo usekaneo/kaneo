@@ -19,7 +19,12 @@ import {
   extractIssuePriority,
   extractIssueStatus,
 } from "../../github/utils/extract-priority";
+import type { GitlabConfig } from "../config";
 import { findAllIntegrationsByGitlabProject } from "../services/integration-lookup";
+import {
+  applyIssueMilestone,
+  fetchIssueMilestone,
+} from "../utils/issue-milestone";
 import { taskDescriptionFromIssue } from "../utils/issue-description";
 import {
   isEchoOf,
@@ -43,9 +48,11 @@ type IssueUpdatedPayload = {
     description: string | null;
     url: string;
     action?: string;
+    milestone_id?: number | null;
   };
   labels?: GitlabWebhookLabel[];
   changes?: {
+    milestone_id?: { previous?: number | null; current?: number | null };
     title?: { previous?: string | null; current?: string | null };
     description?: { previous?: string | null; current?: string | null };
     labels?: {
@@ -149,8 +156,9 @@ export async function handleGitlabIssueUpdated(
 
   const touchedText = Boolean(changes?.title || changes?.description);
   const touchedLabels = Boolean(changes?.labels);
+  const touchedMilestone = Boolean(changes?.milestone_id);
 
-  if (!touchedText && !touchedLabels) {
+  if (!touchedText && !touchedLabels && !touchedMilestone) {
     return;
   }
 
@@ -189,6 +197,16 @@ export async function handleGitlabIssueUpdated(
         }
         continue;
       }
+
+      const gitlabMilestone = touchedMilestone
+        ? await fetchIssueMilestone(
+            JSON.parse(integration.config) as GitlabConfig,
+            // object_attributes holds the issue's state after the update.
+            issue.milestone_id !== undefined
+              ? issue.milestone_id
+              : changes?.milestone_id?.current,
+          )
+        : undefined;
 
       await withIntegrationLink(
         externalLink,
@@ -267,6 +285,16 @@ export async function handleGitlabIssueUpdated(
                 }),
               );
             }
+          }
+
+          if (gitlabMilestone !== undefined) {
+            await applyIssueMilestone(
+              db,
+              afterCommit,
+              task,
+              gitlabMilestone,
+              integration,
+            );
           }
 
           if (!touchedLabels || !currentLabels) {

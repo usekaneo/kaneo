@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => {
     updateTaskStatus: vi.fn(),
     publishEvent: vi.fn(),
     taskFindFirst: vi.fn(),
+    fetchIssueMilestone: vi.fn(),
+    applyIssueMilestone: vi.fn(),
     db: {
       update: () => ({
         set: (values: Record<string, unknown>) => {
@@ -55,6 +57,16 @@ vi.mock(
   () => ({
     findAllIntegrationsByGitlabProject: (...args: unknown[]) =>
       mocks.findAllIntegrationsByGitlabProject(...args),
+  }),
+);
+
+vi.mock(
+  "../../../../../apps/api/src/plugins/gitlab/utils/issue-milestone",
+  () => ({
+    fetchIssueMilestone: (...args: unknown[]) =>
+      mocks.fetchIssueMilestone(...args),
+    applyIssueMilestone: (...args: unknown[]) =>
+      mocks.applyIssueMilestone(...args),
   }),
 );
 
@@ -152,6 +164,54 @@ describe("handleGitlabIssueUpdated", () => {
     await handleGitlabIssueUpdated(titleChangedPayload("Edited in GitLab"));
 
     expect(mocks.taskUpdates).toEqual([{ title: "Edited in GitLab" }]);
+  });
+
+  it("applies a milestone change made in GitLab", async () => {
+    const gitlabMilestone = { id: 7, title: "tap-tempo 1.0.1" };
+    mocks.findExternalLink.mockResolvedValue({
+      id: "link-1",
+      taskId: "task-1",
+      metadata: null,
+    });
+    mocks.fetchIssueMilestone.mockResolvedValue(gitlabMilestone);
+
+    const payload = titleChangedPayload("Fix the login bug");
+    await handleGitlabIssueUpdated({
+      ...payload,
+      object_attributes: { ...payload.object_attributes, milestone_id: 7 },
+      changes: { milestone_id: { previous: null, current: 7 } },
+    });
+
+    expect(mocks.fetchIssueMilestone).toHaveBeenCalledWith(
+      expect.objectContaining({ projectPath: "usekaneo/kaneo" }),
+      7,
+    );
+    expect(mocks.applyIssueMilestone).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.any(Function),
+      expect.objectContaining({ id: "task-1" }),
+      gitlabMilestone,
+      integration,
+    );
+    expect(mocks.taskUpdates).toHaveLength(0);
+  });
+
+  it("leaves the task's milestone alone when GitLab's cannot be read", async () => {
+    mocks.findExternalLink.mockResolvedValue({
+      id: "link-1",
+      taskId: "task-1",
+      metadata: null,
+    });
+    mocks.fetchIssueMilestone.mockResolvedValue(undefined);
+
+    const payload = titleChangedPayload("Fix the login bug");
+    await handleGitlabIssueUpdated({
+      ...payload,
+      object_attributes: { ...payload.object_attributes, milestone_id: 99 },
+      changes: { milestone_id: { previous: null, current: 99 } },
+    });
+
+    expect(mocks.applyIssueMilestone).not.toHaveBeenCalled();
   });
 
   it("does nothing when the update changed neither text nor labels", async () => {
