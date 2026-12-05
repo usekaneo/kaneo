@@ -1153,7 +1153,7 @@ subscribeToEvent<{
   projectId: string;
   initiatorId?: string;
   linksChanged?: boolean;
-}>("project.updated", async (data, options) => {
+}>("project.updated", async (data, _event, options) => {
   const { projectId, initiatorId } = data;
   if (!projectId) return;
 
@@ -1168,7 +1168,7 @@ subscribeToEvent<{
 });
 
 for (const eventName of taskUpdateEvents) {
-  subscribeToEvent<TaskEvent>(eventName, async (data, options) => {
+  subscribeToEvent<TaskEvent>(eventName, async (data, _event, options) => {
     const { projectId, initiatorId } = data;
     const taskId = data.taskId;
 
@@ -1245,5 +1245,36 @@ subscribeToEvent<{
     type: "TASKS_REORDERED",
     projectId: data.projectId,
     tasks: data.tasks,
+  });
+});
+
+subscribeToEvent<{
+  userId: string;
+  workspaceId: string;
+  runId: string;
+  conversationId: string;
+}>(
+  "agent.run_updated",
+  async ({ userId, workspaceId, runId, conversationId }) => {
+    broadcastToUser(userId, {
+      type: "AGENT_RUN_UPDATED",
+      workspaceId,
+      runId,
+      conversationId,
+    });
+  },
+);
+
+subscribeToEvent<{
+  userId: string;
+  workspaceId: string;
+  runId: string;
+  jobId: string;
+}>("agent.job_updated", async ({ userId, workspaceId, runId, jobId }) => {
+  broadcastToUser(userId, {
+    type: "AGENT_JOB_UPDATED",
+    workspaceId,
+    runId,
+    jobId,
   });
 });
