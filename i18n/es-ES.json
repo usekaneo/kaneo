@@ -4780,6 +4780,7 @@
 			"list": "Lista",
 			"code": "Código",
 			"link": "Enlace",
+			"openLink": "Abrir enlace",
 			"insertImage": "Insertar imagen",
 			"attachment": "Adjunto",
 			"applyLink": "Apply",

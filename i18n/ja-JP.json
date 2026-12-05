@@ -4521,6 +4521,7 @@
 			"insertImage": "画像を挿入",
 			"italic": "斜体",
 			"link": "リンク",
+			"openLink": "リンクを開く",
 			"list": "リスト",
 			"placeholder": "説明を追加… Markdown を使えます。",
 			"applyLink": "Apply",

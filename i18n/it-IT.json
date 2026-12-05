@@ -4780,6 +4780,7 @@
 			"list": "Elenco",
 			"code": "Codice",
 			"link": "Link",
+			"openLink": "Apri link",
 			"insertImage": "Inserisci immagine",
 			"attachment": "Allegato",
 			"applyLink": "Apply",

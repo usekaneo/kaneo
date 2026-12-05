@@ -1,4 +1,4 @@
-import { memo, useMemo } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LogBox, View, type LayoutChangeEvent } from "react-native";
 
@@ -6,6 +6,7 @@ import { useSession } from "@/lib/session";
 import { useColors } from "@/theme";
 
 import type { EditorTheme } from "./editor-theme";
+import { LinkActionsSheet } from "./link-actions-sheet";
 import RichEditorDom from "./rich-editor-dom";
 import type { RichDescription } from "./use-rich-description";
 
@@ -42,6 +43,11 @@ export const InlineDescription = memo(function InlineDescription({
     }),
     [c],
   );
+  const [link, setLink] = useState({ href: "", visible: false });
+  const openLink = useCallback(
+    async (href: string) => setLink({ href, visible: true }),
+    [],
+  );
 
   return (
     <View onLayout={onLayout} style={{ minHeight: 24 }}>
@@ -55,12 +61,18 @@ export const InlineDescription = memo(function InlineDescription({
         onChange={editor.onChange}
         onFormatChange={editor.onFormatChange}
         onFocusChange={editor.onFocusChange}
+        onOpenLink={openLink}
         dom={{
           matchContents: true,
           scrollEnabled: false,
           hideKeyboardAccessoryView: true,
           style: { backgroundColor: c.surface },
         }}
+      />
+      <LinkActionsSheet
+        href={link.href}
+        visible={link.visible}
+        onClose={() => setLink((current) => ({ ...current, visible: false }))}
       />
     </View>
   );
