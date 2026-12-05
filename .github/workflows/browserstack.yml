@@ -51,8 +51,6 @@ jobs:
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: steps.classify.outputs.skip_browserstack != 'true'
-        with:
-          version: 12.26.0
       - run: pnpm --dir tests/e2e install --frozen-lockfile --ignore-scripts
         if: steps.classify.outputs.skip_browserstack != 'true'
 
