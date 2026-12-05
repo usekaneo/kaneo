@@ -36,19 +36,17 @@ it("full updates store title history, assignment events and reset reminders toge
   await db
     .insert(schema.taskReminderSentTable)
     .values({ taskId: task.id, reminderType: "due_today" });
-  await updateTask(
-    task.id,
-    "new",
-    "to-do",
-    undefined,
-    new Date("2030-02-01"),
-    project.id,
-    undefined,
-    "low",
-    0,
-    user.id,
-    user.id,
-  );
+  await updateTask({
+    id: task.id,
+    title: "new",
+    status: "to-do",
+    dueDate: new Date("2030-02-01"),
+    projectId: project.id,
+    priority: "low",
+    position: 0,
+    userId: user.id,
+    currentUserId: user.id,
+  });
   expect(await db.query.activityTable.findMany()).toEqual([
     expect.objectContaining({
       type: "title_changed",
@@ -311,19 +309,15 @@ it.each(["single", "full"])(
         currentUserId: user.id,
       });
     else
-      await updateTask(
-        task.id,
-        task.title,
-        task.status,
-        undefined,
-        undefined,
-        project.id,
-        undefined,
-        task.priority,
-        task.position,
-        undefined,
-        user.id,
-      );
+      await updateTask({
+        id: task.id,
+        title: task.title,
+        status: task.status,
+        projectId: project.id,
+        priority: task.priority,
+        position: task.position,
+        currentUserId: user.id,
+      });
     expect(
       (
         await db.query.taskTable.findFirst({
