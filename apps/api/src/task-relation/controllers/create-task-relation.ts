@@ -135,6 +135,7 @@ async function createTaskRelation({
     ...relation,
     taskId: sourceTaskId,
     projectId: sourceTask.projectId,
+    workspaceId,
     userId,
   });
 
