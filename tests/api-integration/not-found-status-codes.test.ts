@@ -1,3 +1,4 @@
+import { createApp } from "../../apps/api/src/index";
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { mockAuthenticatedSession } from "./helpers/auth";
@@ -138,6 +139,26 @@ describe("missing and deleted resources return 404", () => {
     expect(response.status).toBe(400);
     expect(await readErrorBody(response)).toMatchObject({
       message: "Workspace ID could not be determined",
+      code: "BAD_REQUEST",
+    });
+  });
+
+  it("says the body must be JSON when a custom field is created with a form body", async () => {
+    const own = await workspaceWithTask();
+    mockAuthenticatedSession(own.user);
+
+    const response = await createApp().app.request("/api/custom-field", {
+      method: "POST",
+      headers: {
+        "content-type": "application/x-www-form-urlencoded",
+        origin: "http://localhost:5173",
+      },
+      body: `projectId=${own.project.id}&name=Effort&type=text`,
+    });
+
+    expect(response.status).toBe(400);
+    expect(await readErrorBody(response)).toMatchObject({
+      message: "Request body must be valid JSON",
       code: "BAD_REQUEST",
     });
   });
