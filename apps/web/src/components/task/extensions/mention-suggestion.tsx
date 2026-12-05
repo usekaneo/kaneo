@@ -51,15 +51,7 @@ export const MentionSuggestion = Extension.create<MentionSuggestionOptions>({
       },
       render: () => {
         let component: ReactRenderer<MentionListRef> | null = null;
-        let popup: HTMLDivElement | null = null;
-
-        const place = (clientRect?: (() => DOMRect | null) | null) => {
-          if (!popup || !clientRect) return;
-          const rect = clientRect();
-          if (!rect) return;
-          popup.style.top = `${rect.bottom + window.scrollY + 4}px`;
-          popup.style.left = `${rect.left + window.scrollX}px`;
-        };
+        let unmount: (() => void) | null = null;
 
         return {
           onStart: (props) => {
@@ -67,23 +59,23 @@ export const MentionSuggestion = Extension.create<MentionSuggestionOptions>({
               props,
               editor: props.editor,
             });
-            popup = document.createElement("div");
+            const popup = document.createElement("div");
             popup.className = "kaneo-mention-popup";
             popup.appendChild(component.element);
-            document.body.appendChild(popup);
-            place(props.clientRect);
+            // Flips above the caret when the list does not fit below, and keeps
+            // it anchored while the editor scrolls or the window resizes.
+            unmount = props.mount(popup);
           },
           onUpdate: (props) => {
             component?.updateProps(props);
-            place(props.clientRect);
           },
           onKeyDown: (props) => {
             if (props.event.key === "Escape") return false;
             return component?.ref?.onKeyDown(props) ?? false;
           },
           onExit: () => {
-            popup?.remove();
-            popup = null;
+            unmount?.();
+            unmount = null;
             component?.destroy();
             component = null;
           },
