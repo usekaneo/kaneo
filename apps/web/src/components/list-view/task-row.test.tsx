@@ -418,7 +418,7 @@ describe("TaskRow", () => {
   });
 
   it.each(["board", "list"])(
-  "disables text selection so Shift+click cannot select text in the %s view",
+    "disables text selection so Shift+click cannot select text in the %s view",
     (view) => {
       const { container } = render(
         view === "board" ? (
@@ -432,10 +432,11 @@ describe("TaskRow", () => {
       // Shift+click extended the text selection even though the click
       // handler called preventDefault (selection happens on mousedown, before
       // the click event fires). Both views must disable selection on the row.
+      // jsdom cannot observe user selection, so the class is the check.
       expect(container.firstElementChild).toHaveClass("select-none");
     },
   );
-  
+
   it("keeps the original left edge when a group has no subtasks", () => {
     const { container } = render(<TaskRow task={task} projectSlug="kan" />);
     const draggable = container.querySelector('[role="button"]');
