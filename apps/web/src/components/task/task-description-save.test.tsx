@@ -81,11 +81,11 @@ vi.mock("@/hooks/queries/workspace/use-active-workspace", () => ({
   default: () => ({ data: undefined }),
 }));
 vi.mock(
-    "@/hooks/queries/workspace-users/use-get-active-workspace-users",
-    () => ({
-          useGetActiveWorkspaceUsers: () => ({ data: undefined }),
-    }),
-  );
+  "@/hooks/queries/workspace-users/use-get-active-workspace-users",
+  () => ({
+    useGetActiveWorkspaceUsers: () => ({ data: undefined }),
+  }),
+);
 vi.mock("@/hooks/queries/workspace-users/use-get-project-members", () => ({
   default: () => ({ data: undefined }),
 }));

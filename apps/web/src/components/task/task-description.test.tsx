@@ -391,31 +391,31 @@ describe("TaskDescription", () => {
     unmount();
   });
 
-    it("recovers the name of an id-only mention stored with inner text (#2322)", async () => {
-      const taskId = "mention-no-label-task";
-      // Integration-adopted descriptions store mentions as id-only tags with
-      // the display name as inner text; the label attribute is absent.
-      const description =
-        'Ping <kaneo-mention id="user-1">Team member</kaneo-mention> about this.';
-      mocks.save.mockClear();
-      mocks.save.mockResolveValue(undefined);
-      mocks.tasks.set(taskId, { id: taskId, description });
-      const { container, unmount } = render(<TaskDescription taskId={taskId} />);
-      await waitFor(() =>
-        expect(
-          container.querySelector('[contenteditable="true"]'),
+  it("recovers the name of an id-only mention stored with inner text (#2322)", async () => {
+    const taskId = "mention-no-label-task";
+    // Integration-adopted descriptions store mentions as id-only tags with
+    // the display name as inner text; the label attribute is absent.
+    const description =
+      'Ping <kaneo-mention id="user-1">Team member</kaneo-mention> about this.';
+    mocks.save.mockClear();
+    mocks.save.mockResolvedValue(undefined);
+    mocks.tasks.set(taskId, { id: taskId, description });
+    const { container, unmount } = render(<TaskDescription taskId={taskId} />);
+    await waitFor(() =>
+      expect(
+        container.querySelector('[contenteditable="true"]'),
       ).not.toBeNull(),
-                );
-      await new Promise(requestAnimationFrame);
-      // Hydration recovers the name from the tag's inner text instead of
-      // rendering a bare "@".
-      expect(container.querySelector(".kaneo-mention")?.textContent).toBe(
-        "@Team member",
     );
-      mocks.editor!.commands.insertContent("!");
-      await waitFor(() => expect(mocks.save).toHaveBeenCalled());
-      const saved = mocks.save.mock.calls.at(-1)![0].description as string;
-      expect(saved).toContain('<kaneo-mention id="user-1" label="Team member">');
-      unmount();
-    });
+    await new Promise(requestAnimationFrame);
+    // Hydration recovers the name from the tag's inner text instead of
+    // rendering a bare "@".
+    expect(container.querySelector(".kaneo-mention")?.textContent).toBe(
+      "@Team member",
+    );
+    mocks.editor!.commands.insertContent("!");
+    await waitFor(() => expect(mocks.save).toHaveBeenCalled());
+    const saved = mocks.save.mock.calls.at(-1)![0].description as string;
+    expect(saved).toContain('<kaneo-mention id="user-1" label="Team member">');
+    unmount();
+  });
 });
