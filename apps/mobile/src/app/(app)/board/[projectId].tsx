@@ -386,6 +386,7 @@ export default function BoardScreen() {
                     key={t.id}
                     task={t}
                     projectSlug={slug}
+                    isFinal={lane.isFinal}
                     onPress={() => openTask(t)}
                     onLongPress={() => setQuick({ task: t, lane })}
                   />
@@ -469,7 +470,7 @@ export default function BoardScreen() {
                 }
               />
               {lane.tasks.map((t) => {
-                const overdue = isOverdue(t.dueDate);
+                const overdue = !lane.isFinal && isOverdue(t.dueDate);
                 return (
                   <Touch
                     key={t.id}

@@ -32,7 +32,7 @@ import { isOwnDomEvent } from "@/lib/is-own-dom-event";
 import { isTaskCompleted } from "@/lib/due-date-status";
 import { toast } from "@/lib/toast";
 import useBulkSelectionStore from "@/store/bulk-selection";
-import useProjectStore from "@/store/project";
+import { useCachedProject } from "@/hooks/queries/task/use-cached-project";
 import { useUserPreferencesStore } from "@/store/user-preferences";
 import type Task from "@/types/task";
 import TaskCardContextMenuContent from "../task-card-context-menu/task-card-context-menu-content";
@@ -55,11 +55,11 @@ function TaskCardContent({
   onDragTouchStart,
 }: TaskCardContentProps) {
   const { t } = useTranslation();
-  const columns = useProjectStore((state) =>
-    isFinalColumn === undefined ? state.project?.columns : undefined,
+  const columns = useCachedProject((project) =>
+    isFinalColumn === undefined ? project.columns : undefined,
   );
-  const projectId = useProjectStore((state) => state.project?.id);
-  const projectSlug = useProjectStore((state) => state.project?.slug);
+  const projectId = useCachedProject((project) => project.id);
+  const projectSlug = useCachedProject((project) => project.slug);
   const taskIsCompleted =
     isFinalColumn ?? isTaskCompleted(task.status, columns);
   const hasPriority = Boolean(task.priority) && task.priority !== "no-priority";

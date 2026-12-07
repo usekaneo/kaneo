@@ -58,9 +58,13 @@ pnpm --filter @kaneo/mobile test
 
 ## Release builds
 
-The **Android APK** workflow (`.github/workflows/android.yml`) builds a release APK and uploads it as a workflow artifact. It runs on pull requests that touch `apps/mobile` and can be started by hand. Bump `version` and `android.versionCode` in `app.json` for each APK you hand out; Android only installs an update with a higher `versionCode`.
+The **Android APK** workflow (`.github/workflows/android.yml`) uploads debug-signed APKs for pull requests that touch mobile build inputs, including PRs from branches in the repository and from forks. For an official APK, manually run **Android APK** from `main`. Bump `version` and `android.versionCode` in `app.json` for each APK you hand out. Android only installs an update with a higher `versionCode` and the same signing key.
 
-Release builds are signed with the key named by `KANEO_ANDROID_KEYSTORE`, `KANEO_ANDROID_KEYSTORE_PASSWORD`, `KANEO_ANDROID_KEY_ALIAS` and `KANEO_ANDROID_KEY_PASSWORD` (see `plugins/with-release-signing.js`), and with the debug key when those are unset. An APK only installs over one signed with the same key, so create the release key once and keep it safe:
+### Configure CI signing
+
+Use the **android-release** GitHub Actions environment for signing. Under **Deployment branches and tags**, choose **Selected branches and tags** and add a single **Branch** rule for `main`. Leave tag rules empty. Store `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` only as secrets in that environment. Remove any repository or organization copies that are available to this repository, since those scopes can expose the key to other workflows.
+
+Reuse the existing release key so installed APKs can receive updates. For a first release, generate a key and keep a secure backup.
 
 ```bash
 keytool -genkeypair -v -keystore kaneo-release.keystore -alias kaneo \
@@ -68,7 +72,11 @@ keytool -genkeypair -v -keystore kaneo-release.keystore -alias kaneo \
 base64 -i kaneo-release.keystore | pbcopy   # paste into the ANDROID_KEYSTORE_BASE64 secret
 ```
 
-CI reads the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. Locally, export the `KANEO_ANDROID_*` variables and run `pnpm --filter @kaneo/mobile exec expo run:android --variant release`. For iOS, build with `pnpm --filter @kaneo/mobile exec expo run:ios --configuration Release`.
+Manual release builds fail if any signing secret is missing. PR artifacts carry the `-debug-signed` suffix and use the Android debug key.
+
+### Build locally
+
+For Android, export `KANEO_ANDROID_KEYSTORE`, `KANEO_ANDROID_KEYSTORE_PASSWORD`, `KANEO_ANDROID_KEY_ALIAS` and `KANEO_ANDROID_KEY_PASSWORD` and run `pnpm --filter @kaneo/mobile exec expo run:android --variant release`. With the keystore path unset, local APKs use the debug key. For iOS, build with `pnpm --filter @kaneo/mobile exec expo run:ios --configuration Release`.
 
 ## Project layout
 

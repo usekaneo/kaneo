@@ -14,18 +14,20 @@ import { useColors } from "@/theme";
 export function TaskCard({
   task,
   projectSlug,
+  isFinal = false,
   onPress,
   onLongPress,
 }: {
   task: BoardTask;
   projectSlug?: string;
+  isFinal?: boolean;
   onPress: () => void;
   onLongPress: () => void;
 }) {
   const { t } = useTranslation(["mobile"]);
   const c = useColors();
-  const overdue = isOverdue(task.dueDate);
-  const late = daysOverdue(task.dueDate);
+  const overdue = !isFinal && isOverdue(task.dueDate);
+  const late = overdue ? daysOverdue(task.dueDate) : 0;
   const subtasks = task.subtaskCounts?.total
     ? `${task.subtaskCounts.completed ?? 0}/${task.subtaskCounts.total}`
     : null;

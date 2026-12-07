@@ -62,6 +62,11 @@ Navigate to your GitHub repository and verify:
 <Step>
 **Test Automatic Status Transitions**
 
+In the Kaneo project, open **Workflow → Automations** and save mappings for
+**Branch pushed**, **Pull request opened**, and **Pull request merged**. For
+the test below, use columns with the slugs `in-progress`, `in-review`, and
+`done`.
+
 Test branch-based workflow:
 1. Note your task number (e.g., `PROJ-123`)
 2. Create and push a branch matching the pattern (e.g., `proj-123`)
@@ -137,15 +142,14 @@ These rules apply to new associations from webhooks and imports. Existing PR ass
 
 ### Status Transition Configuration
 
-Customize when tasks automatically change status:
+Use **Workflow → Automations** to choose which events move existing tasks.
+If an event is set to **Don't move**, it leaves the task in its current column.
 
-| Event | Default Status | Customizable |
-|-------|---------------|--------------|
-| Branch Push | `in-progress` | ✅ |
-| PR Opened | `in-review` | ✅ |
-| PR Merged | `done` | ✅ |
-
-Configure these under **Workflow → Automations** to match your workflow.
+| Event | Example Destination Column |
+|-------|----------------------------|
+| Branch pushed | `in-progress` |
+| Pull request opened | `in-review` |
+| Pull request merged | `done` |
 
 <Warning>
 A completed task moves again only when new work starts on it: the first push to a branch that is not yet linked to the task, or a pull request that is not yet linked to it. More pushes to a linked branch, or reopening a pull request, leave a completed task where it is.

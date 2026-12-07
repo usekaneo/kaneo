@@ -5897,6 +5897,12 @@
 								"nameRequired": {
 									"type": "string"
 								},
+								"noCommas": {
+									"type": "string"
+								},
+								"nameTooLong": {
+									"type": "string"
+								},
 								"nameExists": {
 									"type": "string"
 								},
@@ -5904,7 +5910,13 @@
 									"type": "string"
 								}
 							},
-							"required": ["nameRequired", "nameExists", "permissionRequired"]
+							"required": [
+								"nameRequired",
+								"noCommas",
+								"nameTooLong",
+								"nameExists",
+								"permissionRequired"
+							]
 						},
 						"toast": {
 							"type": "object",
@@ -7782,10 +7794,162 @@
 						"moving"
 					]
 				},
+				"tangledIntegration": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"instructions": {
+							"type": "string"
+						},
+						"webhookUrl": {
+							"type": "string"
+						},
+						"baseUrl": {
+							"type": "string"
+						},
+						"repositoryDid": {
+							"type": "string"
+						},
+						"repositoryDidHint": {
+							"type": "string"
+						},
+						"repositoryId": {
+							"type": "string"
+						},
+						"repositoryUrl": {
+							"type": "string"
+						},
+						"secret": {
+							"type": "string"
+						},
+						"secretHint": {
+							"type": "string"
+						},
+						"branchPattern": {
+							"type": "string"
+						},
+						"active": {
+							"type": "string"
+						},
+						"connect": {
+							"type": "string"
+						},
+						"saved": {
+							"type": "string"
+						},
+						"saveError": {
+							"type": "string"
+						},
+						"removed": {
+							"type": "string"
+						},
+						"removeError": {
+							"type": "string"
+						},
+						"disconnectTitle": {
+							"type": "string"
+						},
+						"disconnectDescription": {
+							"type": "string"
+						},
+						"loadError": {
+							"type": "string"
+						},
+						"retry": {
+							"type": "string"
+						},
+						"outcomeLoading": {
+							"type": "string"
+						},
+						"outcomeError": {
+							"type": "string"
+						},
+						"outcomeEmpty": {
+							"type": "string"
+						},
+						"outcomes": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"branchLinked": {
+									"type": "string"
+								},
+								"branchUnchanged": {
+									"type": "string"
+								},
+								"branchMissing": {
+									"type": "string"
+								},
+								"branchUnmatched": {
+									"type": "string"
+								},
+								"branchConflict": {
+									"type": "string"
+								},
+								"taskNotFound": {
+									"type": "string"
+								},
+								"tagIgnored": {
+									"type": "string"
+								},
+								"prUnsupported": {
+									"type": "string"
+								},
+								"upstreamFailed": {
+									"type": "string"
+								},
+								"repositoryChanged": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"branchLinked",
+								"branchUnchanged",
+								"branchMissing",
+								"branchUnmatched",
+								"branchConflict",
+								"taskNotFound",
+								"tagIgnored",
+								"prUnsupported",
+								"upstreamFailed",
+								"repositoryChanged"
+							]
+						}
+					},
+					"required": [
+						"instructions",
+						"webhookUrl",
+						"baseUrl",
+						"repositoryDid",
+						"repositoryDidHint",
+						"repositoryId",
+						"repositoryUrl",
+						"secret",
+						"secretHint",
+						"branchPattern",
+						"active",
+						"connect",
+						"saved",
+						"saveError",
+						"removed",
+						"removeError",
+						"disconnectTitle",
+						"disconnectDescription",
+						"loadError",
+						"retry",
+						"outcomeLoading",
+						"outcomeError",
+						"outcomeEmpty",
+						"outcomes"
+					]
+				},
 				"projectIntegrations": {
 					"type": "object",
 					"additionalProperties": false,
 					"properties": {
+						"tangledSectionSubtitle": {
+							"type": "string"
+						},
 						"turnedOffByAdmin": {
 							"type": "string"
 						},
@@ -7869,6 +8033,7 @@
 						}
 					},
 					"required": [
+						"tangledSectionSubtitle",
 						"turnedOffByAdmin",
 						"pageTitle",
 						"title",
@@ -9592,6 +9757,9 @@
 								},
 								"issue_closed": {
 									"type": "string"
+								},
+								"issue_reopened": {
+									"type": "string"
 								}
 							},
 							"required": [
@@ -9599,7 +9767,8 @@
 								"pr_opened",
 								"pr_merged",
 								"issue_opened",
-								"issue_closed"
+								"issue_closed",
+								"issue_reopened"
 							]
 						},
 						"dontMove": {
@@ -11817,6 +11986,7 @@
 				"workspacePlugins",
 				"workspaceImport",
 				"projectGeneral",
+				"tangledIntegration",
 				"projectIntegrations",
 				"projectVisibility",
 				"projectWorkflow",
@@ -14896,6 +15066,12 @@
 					"type": "object",
 					"additionalProperties": false,
 					"properties": {
+						"wrapTaskTitles": {
+							"type": "string"
+						},
+						"showAllTasks": {
+							"type": "string"
+						},
 						"pageTitle": {
 							"type": "string"
 						},
@@ -14952,6 +15128,8 @@
 						}
 					},
 					"required": [
+						"wrapTaskTitles",
+						"showAllTasks",
 						"pageTitle",
 						"title",
 						"previousMonth",

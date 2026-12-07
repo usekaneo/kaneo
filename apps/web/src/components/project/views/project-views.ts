@@ -19,6 +19,7 @@ export type ProjectView =
   | PluginLayoutId;
 
 export type ProjectRoute = "board" | "backlog" | "calendar" | PluginLayoutId;
+export type BoardLayout = "board" | "list";
 
 export const PROJECT_ROUTE_PATHS = {
   board: "/dashboard/workspace/$workspaceId/project/$projectId/board",
@@ -65,6 +66,21 @@ export function resolveProjectView(
   viewMode: "board" | "list",
 ): ProjectView {
   return route === "board" ? viewMode : route;
+}
+
+export function parseTaskLayout(value: unknown): TaskLayout | undefined {
+  if (
+    value === "board" ||
+    value === "list" ||
+    value === "calendar" ||
+    isPluginLayoutId(value)
+  ) {
+    return value;
+  }
+}
+
+export function parseBoardLayout(value: unknown): BoardLayout | undefined {
+  return value === "board" || value === "list" ? value : undefined;
 }
 
 export const TASK_LAYOUTS = PROJECT_VIEWS.filter(

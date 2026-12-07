@@ -1,4 +1,10 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import type { ComponentType, ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import type { CalendarTask } from "@/components/calendar/calendar-task-bar";
@@ -6,6 +12,12 @@ import { Route } from "./calendar";
 
 const state = vi.hoisted(() => ({
   mobile: false,
+  canUpdateTasks: true,
+  workspaceId: "w",
+  isPending: false,
+  fetchStatus: "idle",
+  hideChild: false,
+  updateTask: vi.fn(),
   projectError: false,
   relationsError: true,
   relations: undefined as
@@ -54,6 +66,19 @@ vi.mock("@/hooks/queries/task/use-get-tasks", () => ({
     data: state.project,
     isLoading: false,
     isError: state.projectError,
+    fetchStatus: state.fetchStatus,
+  }),
+}));
+vi.mock("@/hooks/mutations/task/use-update-task", () => ({
+  useUpdateTask: () => ({
+    mutateAsync: state.updateTask,
+    isPending: state.isPending,
+  }),
+}));
+vi.mock("@/hooks/use-workspace-permission", () => ({
+  useWorkspacePermission: () => ({
+    canUpdateTasks: () => state.canUpdateTasks,
+    workspace: { id: state.workspaceId },
   }),
 }));
 vi.mock("@/hooks/queries/task-relation/use-get-project-task-relations", () => ({
@@ -71,7 +96,15 @@ vi.mock("@/store/user-preferences", () => ({
 }));
 vi.mock("@/components/project/toolbar/use-project-task-view", () => ({
   useProjectTaskView: () => ({
-    filters: { filteredProject: state.project, clearFilters: vi.fn() },
+    filters: {
+      filteredProject: state.hideChild
+        ? {
+            ...state.project,
+            columns: [{ tasks: [state.project.columns[0].tasks[0]] }],
+          }
+        : state.project,
+      clearFilters: vi.fn(),
+    },
     subjects: [],
   }),
 }));
@@ -98,8 +131,24 @@ vi.mock("@/components/project/task-filters/active-filters-bar", () => ({
   ActiveFiltersBar: () => null,
 }));
 vi.mock("@/components/calendar/month-grid", () => ({
-  default: ({ tasks }: { tasks: CalendarTask[] }) => (
+  default: ({
+    tasks,
+    onMoveTask,
+  }: {
+    tasks: CalendarTask[];
+    onMoveTask?: (id: string, grabbed: Date, target: Date) => void;
+  }) => (
     <div aria-label="Grid">
+      {onMoveTask && (
+        <button
+          type="button"
+          onClick={() =>
+            onMoveTask("parent", new Date(2026, 7, 12), new Date(2026, 7, 15))
+          }
+        >
+          Drop task
+        </button>
+      )}
       {tasks.map((task) => (
         <p key={task.id}>
           {task.id}:{task.subtasks?.length ?? 0}
@@ -123,6 +172,12 @@ const Component = (Route as unknown as { component: ComponentType }).component;
 afterEach(() => {
   cleanup();
   state.mobile = false;
+  state.canUpdateTasks = true;
+  state.workspaceId = "w";
+  state.isPending = false;
+  state.fetchStatus = "idle";
+  state.hideChild = false;
+  state.updateTask.mockReset();
   state.projectError = false;
   state.relationsError = true;
   state.relations = undefined;
@@ -157,4 +212,60 @@ it("still blocks the calendar when task loading fails", () => {
   render(<Component />);
   expect(screen.getByText("tasks:calendar.loadError")).toBeVisible();
   expect(screen.queryByLabelText("Grid")).toBeNull();
+});
+
+it("patches only the two shifted dates from the grabbed day", async () => {
+  state.relationsError = false;
+  render(<Component />);
+  fireEvent.click(screen.getByRole("button", { name: "Drop task" }));
+  await waitFor(() =>
+    expect(state.updateTask).toHaveBeenCalledExactlyOnceWith({
+      taskId: "parent",
+      changes: {
+        startDate: new Date(2026, 7, 13).toISOString(),
+        dueDate: new Date(2026, 7, 15).toISOString(),
+      },
+    }),
+  );
+});
+
+it.each([
+  ["update permission denied", { canUpdateTasks: false }],
+  ["permission loaded for a different workspace", { workspaceId: "other" }],
+  ["relation data unavailable", { relationsError: true }],
+  ["move pending", { isPending: true }],
+  ["board refresh paused", { fetchStatus: "paused" }],
+])("disables drag when %s", (_label, overrides) => {
+  state.relationsError = false;
+  Object.assign(state, overrides);
+  render(<Component />);
+  expect(screen.queryByRole("button", { name: "Drop task" })).toBeNull();
+});
+
+it("blocks drops during the board refresh after a mutation settles", () => {
+  state.relationsError = false;
+  state.isPending = true;
+  const { rerender } = render(<Component />);
+  expect(screen.queryByRole("button", { name: "Drop task" })).toBeNull();
+
+  state.isPending = false;
+  state.fetchStatus = "fetching";
+  rerender(<Component />);
+  expect(screen.queryByRole("button", { name: "Drop task" })).toBeNull();
+
+  state.fetchStatus = "idle";
+  rerender(<Component />);
+  expect(screen.getByRole("button", { name: "Drop task" })).toBeVisible();
+});
+
+it("rejects a parent drop when its subtasks are filtered out", () => {
+  state.relationsError = false;
+  state.hideChild = true;
+  state.relations = [
+    { sourceTaskId: "parent", targetTaskId: "child", relationType: "subtask" },
+  ];
+  render(<Component />);
+  expect(screen.getByText("parent:0")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Drop task" }));
+  expect(state.updateTask).not.toHaveBeenCalled();
 });
