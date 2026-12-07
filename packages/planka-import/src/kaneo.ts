@@ -8,8 +8,8 @@ export type KaneoLabel = { id: string; name: string; color: string };
 export type KaneoMember = { id: string; name: string; email: string };
 
 // Kaneo denies a rate-limited key with 429 and a Retry-After that already
-// covers its silence window, so one wait is enough. Longer waits are usage
-// quotas (hours or days); failing beats an import that looks hung.
+// covers its silence window, so one wait is enough. Ordinary windows carry
+// X-RateLimit-* headers; a longer wait without them is a usage quota.
 const MAX_RATE_LIMIT_WAIT_MS = 5 * 60_000;
 const MAX_RATE_LIMIT_RETRIES = 3;
 
@@ -167,7 +167,9 @@ export class KaneoClient {
       }
       if (waitMs > MAX_RATE_LIMIT_WAIT_MS) {
         throw new Error(
-          `Kaneo ${path}: API key usage limit reached (HTTP 429); retry in about ${formatWait(waitMs)} or raise the key's limits`,
+          res.headers.has("X-RateLimit-Limit")
+            ? `Kaneo ${path}: rate limited (HTTP 429), wait of ${formatWait(waitMs)} exceeds the importer's 5 minute limit; run again later`
+            : `Kaneo ${path}: API key usage limit reached (HTTP 429); retry in about ${formatWait(waitMs)} or raise the key's limits`,
         );
       }
       this.onRateLimit(waitMs);
