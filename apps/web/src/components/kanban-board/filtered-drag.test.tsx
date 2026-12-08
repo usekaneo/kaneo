@@ -9,7 +9,9 @@ import {
 } from "vite-plus/test";
 import type { ReactNode } from "react";
 import type { TaskReorder } from "@/fetchers/task/reorder-tasks";
+import { sortTasks, type SortConfig } from "@/lib/sort-tasks";
 import type { ProjectWithTasks } from "@/types/project";
+import type Task from "@/types/task";
 import KanbanBoard from "./index";
 
 const mocks = vi.hoisted(() => ({
@@ -106,6 +108,7 @@ vi.mock("@dnd-kit/core", () => ({
         <button onClick={drop("b")}>drop</button>
         <button onClick={drop("a")}>drop-on-card</button>
         <button onClick={drop("c")}>drop-c</button>
+        <button onClick={drop("doing")}>drop-doing</button>
         <button
           onClick={() => onDragEnd({ active: { id: "b" }, over: { id: "c" } })}
         >
@@ -347,6 +350,135 @@ function savedIds(columnIndex: number) {
     (task: { id: string }) => task.id,
   );
 }
+
+it("applies the status filter to an optimistic cross-column drop", () => {
+  const project = crossColumnBoard();
+  mocks.project = project;
+  const projectTasks = (tasks: Task[]) =>
+    tasks.filter((task) => task.status === "todo");
+  const filtered = {
+    ...project,
+    columns: project.columns.map((column) => ({
+      ...column,
+      tasks: projectTasks(column.tasks),
+    })),
+  };
+  const view = render(
+    <KanbanBoard
+      project={filtered}
+      completeProject={project}
+      projectTasks={projectTasks}
+    />,
+  );
+
+  fireEvent.click(view.getByText("start"));
+  fireEvent.click(view.getByText("drop-doing"));
+  expect(mocks.reorder).toHaveBeenCalledOnce();
+  expect(shownIds(view, "todo")).toBe("");
+  expect(shownIds(view, "doing")).toBe("");
+
+  const updated = mocks.setQueryData.mock.calls[0][1] as ProjectWithTasks;
+  const filteredUpdated = {
+    ...updated,
+    columns: updated.columns.map((column) => ({
+      ...column,
+      tasks: projectTasks(column.tasks),
+    })),
+  };
+  view.rerender(
+    <KanbanBoard
+      project={filteredUpdated}
+      completeProject={updated}
+      projectTasks={projectTasks}
+    />,
+  );
+  expect(shownIds(view, "doing")).toBe("");
+});
+
+it.each([
+  { field: "number", direction: "asc", expected: "c,a,d" },
+  { field: "number", direction: "desc", expected: "d,a,c" },
+  { field: "priority", direction: "asc", expected: "d,a,c" },
+  { field: "priority", direction: "desc", expected: "c,a,d" },
+] satisfies (SortConfig & { expected: string })[])(
+  "keeps the optimistic drop in $field $direction order",
+  (sort) => {
+    const project = crossColumnBoard();
+    project.columns[0].tasks[0].number = 2;
+    project.columns[0].tasks[0].priority = "medium";
+    project.columns[1].tasks[0].number = 1;
+    project.columns[1].tasks[1].number = 3;
+    project.columns[1].tasks[1].priority = "low";
+    const projectTasks = (tasks: Task[]) => sortTasks(tasks, sort);
+    const sorted = {
+      ...project,
+      columns: project.columns.map((column) => ({
+        ...column,
+        tasks: projectTasks(column.tasks),
+      })),
+    };
+    mocks.project = project;
+    const view = render(
+      <KanbanBoard
+        project={sorted}
+        completeProject={project}
+        projectTasks={projectTasks}
+        sortedByNumber={sort.field === "number"}
+        sortedByPriority={sort.field === "priority"}
+      />,
+    );
+
+    fireEvent.click(view.getByText("start"));
+    fireEvent.click(view.getByText("drop-c"));
+    const updated = mocks.setQueryData.mock.calls[0][1] as ProjectWithTasks;
+    expect(shownIds(view, "doing")).toBe(sort.expected);
+
+    const sortedUpdated = {
+      ...updated,
+      columns: updated.columns.map((column) => ({
+        ...column,
+        tasks: projectTasks(column.tasks),
+      })),
+    };
+    view.rerender(
+      <KanbanBoard
+        project={sortedUpdated}
+        completeProject={updated}
+        projectTasks={projectTasks}
+        sortedByNumber={sort.field === "number"}
+        sortedByPriority={sort.field === "priority"}
+      />,
+    );
+    expect(shownIds(view, "doing")).toBe(sort.expected);
+  },
+);
+
+it("keeps a queued move sorted through the refresh and commit", () => {
+  const project = crossColumnBoard();
+  project.columns[0].tasks[0].priority = "medium";
+  project.columns[1].tasks[1].priority = "low";
+  const projectTasks = (tasks: Task[]) =>
+    sortTasks(tasks, { field: "priority", direction: "desc" });
+  const props = {
+    project,
+    completeProject: project,
+    projectTasks,
+    sortedByPriority: true,
+  };
+  mocks.project = project;
+  mocks.isFetching = true;
+  const view = render(<KanbanBoard {...props} />);
+
+  fireEvent.click(view.getByText("start"));
+  fireEvent.click(view.getByText("drop-c"));
+  expect(mocks.reorder).not.toHaveBeenCalled();
+  expect(shownIds(view, "doing")).toBe("c,a,d");
+
+  mocks.isFetching = false;
+  view.rerender(<KanbanBoard {...props} />);
+  expect(mocks.reorder).toHaveBeenCalledOnce();
+  expect(shownIds(view, "doing")).toBe("c,a,d");
+});
 
 describe("cross-column dragging", () => {
   it("previews the card in the hovered card's slot and drops it there", () => {

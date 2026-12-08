@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentType, ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
+import type { SortConfig } from "@/lib/sort-tasks";
+import type Task from "@/types/task";
 import { Route } from "./board";
 const m = vi.hoisted(() => ({
   project: {
@@ -16,6 +18,10 @@ const m = vi.hoisted(() => ({
   isError: true,
   isFetching: false,
   isSuccess: false,
+  sort: { field: "position", direction: "asc" } as SortConfig,
+  filterTasks: (tasks: Task[]) =>
+    tasks.filter((task) => task.status === "todo"),
+  projectTasks: undefined as ((tasks: Task[]) => Task[]) | undefined,
 }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => ({
@@ -49,14 +55,18 @@ vi.mock("@/store/background", () => ({
   useBackgroundStore: () => ({ background: null }),
 }));
 vi.mock("@/hooks/use-board-sort", () => ({
-  useBoardSort: () => ({ sort: { field: "position" }, setSort: vi.fn() }),
+  useBoardSort: () => ({ sort: m.sort, setSort: vi.fn() }),
 }));
 vi.mock("@/components/project/toolbar/use-project-task-view", () => ({
   useProjectTaskView: () => ({
     search: "",
     setSearch: vi.fn(),
     descriptionSearch: { isLoading: false, isError: false, retry: vi.fn() },
-    filters: { filteredProject: m.project, clearFilters: vi.fn() },
+    filters: {
+      filteredProject: m.project,
+      filterTasks: m.filterTasks,
+      clearFilters: vi.fn(),
+    },
     subjects: [],
   }),
 }));
@@ -64,11 +74,20 @@ vi.mock("@/components/common/project-layout", () => ({
   default: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("@/components/kanban-board", () => ({
-  default: ({ disableDragDrop }: { disableDragDrop: boolean }) => (
-    <div aria-label="Cached board" data-drag-disabled={disableDragDrop}>
-      Cached task
-    </div>
-  ),
+  default: ({
+    disableDragDrop,
+    projectTasks,
+  }: {
+    disableDragDrop: boolean;
+    projectTasks: (tasks: Task[]) => Task[];
+  }) => {
+    m.projectTasks = projectTasks;
+    return (
+      <div aria-label="Cached board" data-drag-disabled={disableDragDrop}>
+        Cached task
+      </div>
+    );
+  },
 }));
 vi.mock("@/components/list-view", () => ({
   default: ({ disableDragDrop }: { disableDragDrop: boolean }) => (
@@ -89,6 +108,21 @@ afterEach(() => {
   m.isError = true;
   m.isFetching = false;
   m.isSuccess = false;
+  m.sort = { field: "position", direction: "asc" };
+  m.projectTasks = undefined;
+});
+
+it("projects optimistic board tasks with the active filter and sort", () => {
+  m.sort = { field: "number", direction: "desc" };
+  const Component = (Route as unknown as { component: ComponentType })
+    .component;
+  render(<Component />);
+  const tasks = [
+    { id: "a", number: 1, status: "todo" },
+    { id: "b", number: 3, status: "doing" },
+    { id: "c", number: 2, status: "todo" },
+  ] as Task[];
+  expect(m.projectTasks?.(tasks).map((task) => task.id)).toEqual(["c", "a"]);
 });
 
 it("opens a linked List view when the saved default is Board", () => {

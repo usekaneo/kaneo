@@ -30,6 +30,7 @@ import { EASE_OUT_CSS } from "@/lib/motion";
 import { useBackgroundStore } from "@/store/background";
 import useBulkSelectionStore from "@/store/bulk-selection";
 import type { ProjectWithTasks } from "@/types/project";
+import type Task from "@/types/task";
 import BulkToolbar from "../bulk-selection/bulk-toolbar";
 import Column from "./column";
 import TaskCardContent from "./task-card/task-card-content";
@@ -39,6 +40,7 @@ import { previewBoardMoves } from "./preview-board-moves";
 type KanbanBoardProps = {
   project: ProjectWithTasks;
   completeProject?: ProjectWithTasks;
+  projectTasks?: (tasks: Task[]) => Task[];
   disableDragDrop?: boolean;
   disableCollectionActions?: boolean;
   sortedByNumber?: boolean;
@@ -48,6 +50,7 @@ type KanbanBoardProps = {
 function KanbanBoard({
   project,
   completeProject = project,
+  projectTasks,
   disableDragDrop = false,
   disableCollectionActions = false,
   sortedByNumber = false,
@@ -212,23 +215,28 @@ function KanbanBoard({
       commitMove(activeId, overId, onSettled, insertAfterTarget),
     onCancel: () => toast.error(t("tasks:board.reorderFailed")),
   });
-  const queuedProject = useMemo(
-    () =>
-      previewBoardMoves(
-        project,
-        optimisticMove?.base === completeProject
-          ? [optimisticMove.move, ...pendingMoves]
-          : pendingMoves,
-        isAutomaticallySorted,
-      ),
-    [
-      project,
-      completeProject,
-      optimisticMove,
-      pendingMoves,
-      isAutomaticallySorted,
-    ],
-  );
+  const queuedProject = useMemo(() => {
+    const moves =
+      optimisticMove?.base === completeProject
+        ? [optimisticMove.move, ...pendingMoves]
+        : pendingMoves;
+    const preview = previewBoardMoves(project, moves, isAutomaticallySorted);
+    if (!moves.length || !projectTasks) return preview;
+    return {
+      ...preview,
+      columns: preview.columns.map((column) => ({
+        ...column,
+        tasks: projectTasks(column.tasks),
+      })),
+    };
+  }, [
+    project,
+    completeProject,
+    optimisticMove,
+    pendingMoves,
+    isAutomaticallySorted,
+    projectTasks,
+  ]);
   const dragPreview = useDragPreview(queuedProject);
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
