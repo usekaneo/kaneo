@@ -58,7 +58,7 @@ function TaskCard({
 
   const style: CSSProperties = {
     transform: CSS.Transform.toString(transform),
-    transition: transition || `transform 200ms ${EASE_OUT_CSS}`,
+    transition,
     opacity: isDragging ? 0.6 : 1,
     touchAction: isDragging ? "none" : "auto",
     zIndex: isDragging ? 999 : "auto",

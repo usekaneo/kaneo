@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   reorder: vi.fn(),
   setQueryData: vi.fn(),
   invalidateQueries: vi.fn(),
+  dropAnimation: undefined as unknown,
   isReordering: false,
   isFetching: false,
   success: undefined as
@@ -117,7 +118,10 @@ vi.mock("@dnd-kit/core", () => ({
       </>
     );
   },
-  DragOverlay: () => null,
+  DragOverlay: ({ dropAnimation }: { dropAnimation: unknown }) => {
+    mocks.dropAnimation = dropAnimation;
+    return null;
+  },
   MouseSensor: {},
   TouchSensor: {},
   KeyboardSensor: {},
@@ -132,6 +136,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.isReordering = false;
   mocks.isFetching = false;
+  mocks.dropAnimation = undefined;
 });
 afterEach(cleanup);
 describe("filtered board dragging", () => {
@@ -165,6 +170,10 @@ describe("filtered board dragging", () => {
     } as unknown as ProjectWithTasks;
     const view = render(<KanbanBoard project={filtered} />);
     fireEvent.click(view.getByText("drop"));
+    expect(view.getByTestId("column-todo")).toHaveAttribute(
+      "data-task-ids",
+      "b,a",
+    );
     expect(
       mocks.setQueryData.mock.calls[0][1].columns[0].tasks.map(
         (task: { id: string }) => task.id,
@@ -351,6 +360,7 @@ describe("cross-column dragging", () => {
     expect(shownIds(view, "doing")).toBe("a,c,d");
 
     fireEvent.click(view.getByText("drop-on-card"));
+    expect(mocks.dropAnimation).toBeNull();
     expect(savedIds(1)).toEqual(["a", "c", "d"]);
     expect(
       mocks.setQueryData.mock.calls[0][1].columns[1].tasks[0].priority,
@@ -361,7 +371,41 @@ describe("cross-column dragging", () => {
       position: 0,
       status: "doing",
     });
-    expect(shownIds(view, "doing")).toBe("c,d");
+    expect(shownIds(view, "todo")).toBe("");
+    expect(shownIds(view, "doing")).toBe("a,c,d");
+
+    const updated = mocks.setQueryData.mock.calls[0][1] as ProjectWithTasks;
+    view.rerender(<KanbanBoard project={updated} />);
+    expect(shownIds(view, "doing")).toBe("a,c,d");
+  });
+
+  it("keeps the new order visible while a same-column move reaches the board", () => {
+    const project = {
+      id: "p",
+      columns: [
+        {
+          id: "todo",
+          slug: "todo",
+          tasks: [
+            { id: "a", status: "todo", position: 0 },
+            { id: "b", status: "todo", position: 1 },
+          ],
+        },
+      ],
+      plannedTasks: [],
+      archivedTasks: [],
+    } as unknown as ProjectWithTasks;
+    mocks.project = project;
+    const view = render(<KanbanBoard project={project} />);
+
+    fireEvent.click(view.getByText("start"));
+    fireEvent.click(view.getByText("drop"));
+
+    expect(shownIds(view, "todo")).toBe("b,a");
+
+    const updated = mocks.setQueryData.mock.calls[0][1] as ProjectWithTasks;
+    view.rerender(<KanbanBoard project={updated} />);
+    expect(shownIds(view, "todo")).toBe("b,a");
   });
 
   it("applies a final sortable hover inside the destination column", () => {
@@ -373,6 +417,22 @@ describe("cross-column dragging", () => {
     fireEvent.click(view.getByText("over-c"));
     fireEvent.click(view.getByText("drop-c"));
     expect(savedIds(1)).toEqual(["c", "a", "d"]);
+    expect(shownIds(view, "doing")).toBe("c,a,d");
+  });
+
+  it("restores the original board when saving fails", () => {
+    const project = crossColumnBoard();
+    mocks.project = project;
+    const view = render(<KanbanBoard project={project} />);
+
+    fireEvent.click(view.getByText("start"));
+    fireEvent.click(view.getByText("over-c"));
+    fireEvent.click(view.getByText("drop-on-card"));
+    expect(shownIds(view, "doing")).toBe("a,c,d");
+
+    act(() => mocks.reorder.mock.calls[0][1].onSettled(undefined, new Error()));
+    expect(shownIds(view, "todo")).toBe("a");
+    expect(shownIds(view, "doing")).toBe("c,d");
   });
 
   it("leaves the board unchanged when the card returns to its column", () => {
