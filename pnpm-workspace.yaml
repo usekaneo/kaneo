@@ -55,7 +55,7 @@ overrides:
 patchedDependencies:
   # Preserve compatibility while upstream fixes remain unavailable.
   # Preserve Kaneo's stored-role and invitation response contracts.
-  better-auth@1.7.27: patches/better-auth@1.7.27.patch
+  better-auth@1.7.29: patches/better-auth@1.7.29.patch
   deepmerge@4.3.1: patches/deepmerge@4.3.1.patch
   zod@3.25.76: patches/zod@3.25.76.patch
 allowBuilds:
