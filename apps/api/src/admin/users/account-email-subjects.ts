@@ -8,6 +8,11 @@ const subjects = {
     reset: "Choose a new {{instanceName}} password",
     verification: "Confirm your email address for {{instanceName}}",
   },
+  da: {
+    setup: "Opsæt din {{instanceName}}-konto",
+    reset: "Vælg en ny {{instanceName}}-adgangskode",
+    verification: "Bekræft din e-mailadresse til {{instanceName}}",
+  },
   de: {
     setup: "Richte dein {{instanceName}}-Konto ein",
     reset: "Lege ein neues {{instanceName}}-Passwort fest",

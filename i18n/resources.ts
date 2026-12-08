@@ -2,6 +2,7 @@ export const supportedLocales = [
   "az-AZ",
   "mk-MK",
   "nl-NL",
+  "da-DK",
   "de-DE",
   "el-GR",
   "en-US",
@@ -34,6 +35,8 @@ export async function loadLocale(locale: AppLocale): Promise<object> {
   switch (locale) {
     case "az-AZ":
       return (await import("./az-AZ.json")).default;
+    case "da-DK":
+      return (await import("./da-DK.json")).default;
     case "de-DE":
       return (await import("./de-DE.json")).default;
     case "el-GR":

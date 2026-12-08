@@ -10,10 +10,10 @@ export function getLocaleLabel(locale: AppLocale) {
       supportedLocales.filter((supportedLocale) =>
         supportedLocale.startsWith(`${localeObj.language}-`),
       ).length > 1;
-    return (
+    const name =
       languageDisplayNames.of(sharesLanguage ? locale : localeObj.language) ??
-      locale
-    );
+      locale;
+    return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
   } catch {
     return locale;
   }
