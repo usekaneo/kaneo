@@ -7,6 +7,7 @@ import { activeIntegrationCondition } from "../active-integration-condition";
 export async function getSyncIntegrations(
   projectId: string,
   integrationId?: string,
+  { includeLegacy = false }: { includeLegacy?: boolean } = {},
 ) {
   const rows = await db.query.integrationTable.findMany({
     where: and(
@@ -19,8 +20,10 @@ export async function getSyncIntegrations(
   return rows.flatMap((integration) => {
     try {
       const config = JSON.parse(integration.config) as Record<string, unknown>;
-      // Legacy integrations retain their existing task-created behavior.
-      return config.syncRules && readSyncRules(config)
+      if (!config || typeof config !== "object" || Array.isArray(config))
+        return [];
+      return (includeLegacy || config.syncRules !== undefined) &&
+        readSyncRules(config)
         ? [{ ...integration, parsedConfig: config }]
         : [];
     } catch {

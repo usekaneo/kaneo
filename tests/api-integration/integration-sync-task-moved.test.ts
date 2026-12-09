@@ -7,6 +7,7 @@ import {
   initializeEventSubscriptions,
   registerPlugin,
 } from "../../apps/api/src/plugins/registry";
+import { getSyncIntegrations } from "../../apps/api/src/plugins/sync/integrations";
 import * as reconciliation from "../../apps/api/src/plugins/sync/reconcile";
 import moveTask from "../../apps/api/src/task/controllers/move-task";
 import { resetTestDatabase } from "./helpers/database";
@@ -60,11 +61,17 @@ beforeEach(async () => {
 
 it.each(
   (["github", "gitea", "gitlab"] as const).flatMap((provider) =>
-    [true, false].map((qualifying) => ({ provider, qualifying })),
+    [
+      { mode: "labels", qualifying: true, active: true },
+      { mode: "labels", qualifying: false, active: true },
+      { mode: "legacy", qualifying: true, active: true },
+      { mode: "legacy", qualifying: false, active: false },
+      { mode: "invalid", qualifying: false, active: true },
+    ].map((scenario) => ({ provider, ...scenario })),
   ),
 )(
-  "$provider reconciles moved tasks in the destination project (qualifying=$qualifying)",
-  async ({ provider, qualifying }) => {
+  "$provider reconciles moved tasks (mode=$mode, qualifying=$qualifying, active=$active)",
+  async ({ provider, mode, qualifying, active }) => {
     const { workspace, user } = await createWorkspaceMember();
     const source = await createProjectFixture({ workspaceId: workspace.id });
     const destination = await createProjectFixture({
@@ -79,7 +86,7 @@ it.each(
       .values({
         projectId: destination.project.id,
         type: provider,
-        isActive: true,
+        isActive: active,
         config: JSON.stringify({
           repositoryOwner: "team",
           repositoryName: "repo",
@@ -93,13 +100,25 @@ it.each(
           commentTaskLinkOnGitHubIssue: false,
           commentTaskLinkOnGiteaIssue: false,
           commentTaskLinkOnGitlabIssue: false,
-          syncRules: {
-            outgoing: { mode: "labels", match: "any", labels: [label!.id] },
-            incoming: { mode: "all" },
-          },
+          ...(mode === "labels"
+            ? {
+                syncRules: {
+                  outgoing: {
+                    mode: "labels",
+                    match: "any",
+                    labels: [label!.id],
+                  },
+                  incoming: { mode: "all" },
+                },
+              }
+            : mode === "invalid"
+              ? { syncRules: null }
+              : {}),
         }),
       })
       .returning();
+    if (mode === "legacy")
+      expect(await getSyncIntegrations(destination.project.id)).toEqual([]);
     const [task] = await db
       .insert(schema.taskTable)
       .values({
@@ -110,7 +129,7 @@ it.each(
         columnId: source.columns.todo.id,
       })
       .returning();
-    if (qualifying)
+    if (mode === "labels" && qualifying)
       await db.insert(schema.labelTable).values({
         workspaceId: workspace.id,
         taskId: task!.id,
@@ -137,7 +156,12 @@ it.each(
       currentUserId: user.id,
     });
     await reconciled;
-    expect(handler).toHaveBeenCalledWith(destination.project.id, task!.id);
+    expect(handler).toHaveBeenCalledWith(
+      destination.project.id,
+      task!.id,
+      undefined,
+      { includeLegacy: true },
+    );
     expect(mocks.create).toHaveBeenCalledTimes(qualifying ? 1 : 0);
     const links = await db.query.externalLinkTable.findMany();
     expect(links).toHaveLength(qualifying ? 1 : 0);
@@ -148,5 +172,15 @@ it.each(
         resourceType: "issue",
         externalId: "12",
       });
+    await reconciliation.reconcileTaskSync(
+      destination.project.id,
+      task!.id,
+      undefined,
+      { includeLegacy: true },
+    );
+    expect(mocks.create).toHaveBeenCalledTimes(qualifying ? 1 : 0);
+    expect(await db.query.externalLinkTable.findMany()).toHaveLength(
+      qualifying ? 1 : 0,
+    );
   },
 );
