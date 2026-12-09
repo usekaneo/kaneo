@@ -27,13 +27,13 @@ it("uses the primary reset only when quota is exhausted", () => {
   });
   expect(githubRestoreRateLimitDelay(error, 0, now)).toBe(90_000);
 });
-it("prioritizes Retry-After over the primary reset", () => {
+it("waits for exhausted primary quota when Retry-After is shorter", () => {
   const error = http(429, "rate limited", {
     "retry-after": "3",
     "x-ratelimit-remaining": "0",
     "x-ratelimit-reset": String((now + 90_000) / 1000),
   });
-  expect(githubRestoreRateLimitDelay(error, 0, now)).toBe(3000);
+  expect(githubRestoreRateLimitDelay(error, 0, now)).toBe(90_000);
 });
 it("does not retry normal permission errors or ordinary server errors as rate limits", () => {
   expect(
@@ -48,4 +48,21 @@ it("recognizes secondary-limit messages in the provider response body", () => {
       response: { data: { message: "secondary rate limit" } },
     }),
   ).toBe(60_000);
+});
+
+it("honors a longer Retry-After when primary quota is exhausted", () => {
+  const error = http(429, "rate limited", {
+    "retry-after": "120",
+    "x-ratelimit-remaining": "0",
+    "x-ratelimit-reset": String((now + 90_000) / 1000),
+  });
+  expect(githubRestoreRateLimitDelay(error, 0, now)).toBe(120_000);
+});
+it("honors Retry-After but ignores reset when primary quota remains", () => {
+  const error = http(429, "rate limited", {
+    "retry-after": "3",
+    "x-ratelimit-remaining": "5",
+    "x-ratelimit-reset": String((now + 90_000) / 1000),
+  });
+  expect(githubRestoreRateLimitDelay(error, 0, now)).toBe(3000);
 });

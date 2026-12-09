@@ -24,19 +24,22 @@ export function githubRestoreRateLimitDelay(
   if (status === 403 && !exhausted && retryAfter === undefined && !secondary)
     return undefined;
 
+  const delays: number[] = [];
   if (typeof retryAfter === "string" || typeof retryAfter === "number") {
     const raw = String(retryAfter).trim();
     if (raw) {
       const delay = /^\d+$/.test(raw)
         ? Number(raw) * 1000
         : Date.parse(raw) - now;
-      if (Number.isFinite(delay)) return Math.max(0, delay);
+      if (Number.isFinite(delay)) delays.push(Math.max(0, delay));
     }
   }
   if (exhausted) {
     const reset = Number(headers["x-ratelimit-reset"]) * 1000;
-    if (reset > 0 && Number.isFinite(reset)) return Math.max(0, reset - now);
+    if (reset > 0 && Number.isFinite(reset))
+      delays.push(Math.max(0, reset - now));
   }
+  if (delays.length > 0) return Math.max(...delays);
   // GitHub recommends at least one minute for secondary limits without a
   // Retry-After header, increasing the wait on subsequent failures.
   return 60_000 * 2 ** attempt;

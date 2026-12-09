@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
+import { githubTaskIssueHistoryTable } from "../../apps/api/src/database/schema";
 import type { publishEvent } from "../../apps/api/src/events";
 import { importIssues } from "../../apps/api/src/github-integration/controllers/import-issues";
 import { withGithubImportLock } from "../../apps/api/src/github-integration/import-lock";
@@ -1503,7 +1504,7 @@ it("serializes a same-repository import behind the destination counter of a movi
   expect(
     await db
       .select()
-      .from(schema.githubTaskIssueHistoryTable)
-      .where(eq(schema.githubTaskIssueHistoryTable.taskId, task!.id)),
+      .from(githubTaskIssueHistoryTable)
+      .where(eq(githubTaskIssueHistoryTable.taskId, task!.id)),
   ).toMatchObject([{ repositoryId: "2", issueNumber: "1" }]);
 }, 20_000);
