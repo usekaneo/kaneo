@@ -6,6 +6,7 @@ import Markdown, {
   renderRules,
 } from "react-native-markdown-display";
 
+import { imageSource } from "@/lib/authed-image";
 import { toDisplayMarkdown } from "@/lib/markdown";
 import { useSession } from "@/lib/session";
 import { stripTaskMarker, taskItemState } from "@/lib/task-item";
@@ -61,7 +62,7 @@ export function MarkdownText({
         image: (node) => (
           <Image
             key={node.key}
-            source={{ uri: String(node.attributes.src) }}
+            source={imageSource(String(node.attributes.src), session)}
             style={{
               width: "100%",
               aspectRatio: 16 / 10,

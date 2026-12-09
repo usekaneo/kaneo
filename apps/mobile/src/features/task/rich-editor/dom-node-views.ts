@@ -18,7 +18,11 @@ function chip(label: string): HTMLSpanElement {
   return dom;
 }
 
-export function domNodeViews(serverUrl: string, attachmentLabel: string) {
+export function domNodeViews(
+  serverUrl: string,
+  attachmentLabel: string,
+  loadImage: (uri: string) => Promise<string | null>,
+) {
   return {
     attachmentCard: AttachmentCard.extend({
       addNodeView() {
@@ -80,7 +84,11 @@ export function domNodeViews(serverUrl: string, attachmentLabel: string) {
       addNodeView() {
         return ({ node }) => {
           const dom = document.createElement("img");
-          dom.src = resolve(serverUrl, String(node.attrs.src ?? ""));
+          const src = resolve(serverUrl, String(node.attrs.src ?? ""));
+          loadImage(src).then(
+            (data) => (dom.src = data ?? src),
+            () => (dom.src = src),
+          );
           dom.alt = String(node.attrs.alt ?? "");
           dom.loading = "lazy";
           return { dom };
