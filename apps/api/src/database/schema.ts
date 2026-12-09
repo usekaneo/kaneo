@@ -1383,6 +1383,31 @@ export const githubTaskIssueHistoryTable = pgTable(
   ],
 );
 
+export const githubRestoreRetryTable = pgTable(
+  "github_restore_retry",
+  {
+    taskId: text("task_id")
+      .notNull()
+      .references(() => taskTable.id, { onDelete: "cascade" }),
+    integrationId: text("integration_id")
+      .notNull()
+      .references(() => integrationTable.id, { onDelete: "cascade" }),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projectTable.id, { onDelete: "cascade" }),
+    repositoryId: text("repository_id").notNull(),
+    dueAt: timestamp("due_at", { mode: "date" }).notNull(),
+    attempt: integer("attempt").notNull(),
+    revision: text("revision").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.taskId, table.integrationId] }),
+    index("github_restore_retry_due_idx").on(table.dueAt),
+    index("github_restore_retry_integration_idx").on(table.integrationId),
+    index("github_restore_retry_project_idx").on(table.projectId),
+  ],
+);
+
 export const externalLinkTable = pgTable(
   "external_link",
   {

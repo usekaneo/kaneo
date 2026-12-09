@@ -1,7 +1,11 @@
 import { and, eq } from "drizzle-orm";
 import { beforeAll, beforeEach, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
-import { githubTaskIssueHistoryTable } from "../../apps/api/src/database/schema";
+import { replayGithubRestoreRetries } from "../../apps/api/src/scheduler/github-restore-retries";
+import {
+  githubRestoreRetryTable,
+  githubTaskIssueHistoryTable,
+} from "../../apps/api/src/database/schema";
 import { githubPlugin } from "../../apps/api/src/plugins/github";
 import { giteaPlugin } from "../../apps/api/src/plugins/gitea";
 import { gitlabPlugin } from "../../apps/api/src/plugins/gitlab";
@@ -19,6 +23,7 @@ import {
 } from "./helpers/fixtures";
 
 const mocks = vi.hoisted(() => ({
+  verify: vi.fn(),
   create: vi.fn(),
   get: vi.fn(),
   update: vi.fn(),
@@ -26,11 +31,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("../../apps/api/src/plugins/github/utils/github-app", () => ({
   getGithubApp: () => ({}),
-  getVerifiedInstallationOctokit: async () => ({
-    rest: {
-      issues: { create: mocks.create, get: mocks.get, update: mocks.update },
-    },
-  }),
+  getVerifiedInstallationOctokit: mocks.verify,
 }));
 vi.mock("../../apps/api/src/plugins/gitea/utils/gitea-api", () => ({
   createGiteaClient: () => ({ createIssue: mocks.create }),
@@ -64,6 +65,11 @@ beforeEach(async () => {
     title: "Moved task",
     state: "open",
   };
+  mocks.verify.mockResolvedValue({
+    rest: {
+      issues: { create: mocks.create, get: mocks.get, update: mocks.update },
+    },
+  });
   mocks.create.mockResolvedValue({ ...issue, data: issue });
   mocks.get.mockResolvedValue({ data: issue });
   mocks.update.mockResolvedValue({
@@ -465,49 +471,65 @@ it("uses the latest task status when it changes during historical lookup", async
   });
 });
 
-it.each(["lookup", "state write"] as const)(
-  "honors Retry-After for a restored issue %s without holding the task lease",
+it.each(["verification", "lookup", "state write"] as const)(
+  "schedules a rate-limited restored issue %s without blocking reconciliation",
   async (phase) => {
     const f = await githubMoveFixture();
     await moveAndWait(f.taskId, f.destination, f.userId);
     await moveAndWait(f.taskId, f.source, f.userId);
+    mocks.verify.mockClear();
     mocks.get.mockClear();
     mocks.update.mockClear();
-    const mock = phase === "lookup" ? mocks.get : mocks.update;
-    let limitedAt = 0;
-    let retriedAt = 0;
-    const original = mock.getMockImplementation()!;
-    mock.mockImplementationOnce(async () => {
-      limitedAt = performance.now();
-      throw Object.assign(new Error("rate limited"), {
+    const mock =
+      phase === "verification"
+        ? mocks.verify
+        : phase === "lookup"
+          ? mocks.get
+          : mocks.update;
+    const before = Date.now();
+    mock.mockRejectedValueOnce(
+      Object.assign(new Error("rate limited"), {
         status: 429,
-        response: { headers: { "retry-after": "2" } },
-      });
+        response: { headers: { "retry-after": "1200" } },
+      }),
+    );
+    await moveAndWait(f.taskId, f.destination, f.userId, "done");
+    const [job] = await db.select().from(githubRestoreRetryTable);
+    expect(job).toMatchObject({
+      taskId: f.taskId,
+      integrationId: f.integration.id,
+      repositoryId: "1",
     });
-    mock.mockImplementationOnce(async (...args) => {
-      retriedAt = performance.now();
-      return original(...args);
-    });
-    const moving = moveAndWait(f.taskId, f.destination, f.userId, "done");
-    try {
-      await vi.waitFor(
-        async () => {
-          expect(limitedAt).toBeGreaterThan(0);
-          expect(mock).toHaveBeenCalledTimes(1);
-          expect(
-            await db.query.jobLeaseTable.findFirst({
-              where: eq(schema.jobLeaseTable.name, `sync-task:${f.taskId}`),
-            }),
-          ).toBeUndefined();
-        },
-        { timeout: 1500 },
-      );
-    } finally {
-      await moving;
-    }
-    expect(retriedAt - limitedAt).toBeGreaterThanOrEqual(1900);
+    expect(job!.dueAt.getTime()).toBeGreaterThanOrEqual(before + 1200_000);
+    expect(mock).toHaveBeenCalledTimes(1);
+    if (phase === "verification") expect(mocks.get).not.toHaveBeenCalled();
+    expect(
+      await db.query.jobLeaseTable.findFirst({
+        where: eq(schema.jobLeaseTable.name, `sync-task:${f.taskId}`),
+      }),
+    ).toBeUndefined();
+
+    // Ordinary reconciliation and an early scheduler tick cannot bypass the deadline.
+    await reconciliation.reconcileTaskSync(
+      f.destination,
+      f.taskId,
+      f.integration.id,
+      { includeLegacyGithub: true },
+    );
+    await replayGithubRestoreRetries();
+    expect(mock).toHaveBeenCalledTimes(1);
+    expect(await db.select().from(githubRestoreRetryTable)).toHaveLength(1);
+
+    // Advance the persisted due time, not the wall clock or provider delay.
+    await db
+      .update(githubRestoreRetryTable)
+      .set({ dueAt: new Date(0) })
+      .where(eq(githubRestoreRetryTable.taskId, f.taskId));
+    await replayGithubRestoreRetries();
+    expect(mock.mock.calls.length).toBeGreaterThan(1);
     expect(mocks.create).toHaveBeenCalledTimes(1);
     expect(await f.history()).toEqual([]);
+    expect(await db.select().from(githubRestoreRetryTable)).toEqual([]);
     const [link] = await f.links();
     expect(JSON.parse(link!.metadata!)).toMatchObject({
       state: "closed",
@@ -516,3 +538,104 @@ it.each(["lookup", "state write"] as const)(
   },
   15_000,
 );
+
+it("allows another task in the same project to sync while a restore is delayed", async () => {
+  const f = await githubMoveFixture();
+  await moveAndWait(f.taskId, f.destination, f.userId);
+  await moveAndWait(f.taskId, f.source, f.userId);
+  mocks.verify.mockRejectedValueOnce(
+    Object.assign(new Error("rate limited"), {
+      status: 429,
+      response: { headers: { "retry-after": "1200" } },
+    }),
+  );
+  await moveAndWait(f.taskId, f.destination, f.userId);
+  const column = await db.query.columnTable.findFirst({
+    where: and(
+      eq(schema.columnTable.projectId, f.destination),
+      eq(schema.columnTable.slug, "to-do"),
+    ),
+  });
+  expect(column).toBeDefined();
+  const [other] = await db
+    .insert(schema.taskTable)
+    .values({
+      projectId: f.destination,
+      title: "Another task",
+      number: 99,
+      status: "to-do",
+      columnId: column!.id,
+    })
+    .returning();
+  const issue = {
+    number: 13,
+    html_url: "https://git.example/team/repo/issues/13",
+    title: "Another task",
+    state: "open",
+  };
+  mocks.create.mockResolvedValueOnce({ data: issue });
+  mocks.get.mockResolvedValue({ data: issue });
+  await reconciliation.reconcileTaskSync(
+    f.destination,
+    other!.id,
+    f.integration.id,
+    { includeLegacyGithub: true },
+  );
+  expect(mocks.create).toHaveBeenCalledTimes(2);
+  expect(
+    await db.query.externalLinkTable.findFirst({
+      where: eq(schema.externalLinkTable.taskId, other!.id),
+    }),
+  ).toMatchObject({ externalId: "13", integrationId: f.integration.id });
+  expect(await db.select().from(githubRestoreRetryTable)).toMatchObject([
+    { taskId: f.taskId },
+  ]);
+  expect(await f.links()).toEqual([]);
+});
+
+it("discards a due restore after the task leaves its destination", async () => {
+  const f = await githubMoveFixture();
+  await moveAndWait(f.taskId, f.destination, f.userId);
+  await moveAndWait(f.taskId, f.source, f.userId);
+  mocks.verify.mockRejectedValueOnce(
+    Object.assign(new Error("rate limited"), { status: 429 }),
+  );
+  await moveAndWait(f.taskId, f.destination, f.userId);
+  await moveAndWait(f.taskId, f.source, f.userId);
+  await db
+    .update(githubRestoreRetryTable)
+    .set({ dueAt: new Date(0) })
+    .where(eq(githubRestoreRetryTable.taskId, f.taskId));
+  mocks.verify.mockClear();
+  await replayGithubRestoreRetries();
+  expect(mocks.verify).not.toHaveBeenCalled();
+  expect(await db.select().from(githubRestoreRetryTable)).toEqual([]);
+  expect(await f.history()).toHaveLength(1);
+});
+
+it("keeps one durable retry when verification is rate-limited again", async () => {
+  const f = await githubMoveFixture();
+  await moveAndWait(f.taskId, f.destination, f.userId);
+  await moveAndWait(f.taskId, f.source, f.userId);
+  const limited = Object.assign(new Error("secondary rate limit"), {
+    status: 403,
+  });
+  mocks.verify.mockRejectedValueOnce(limited);
+  await moveAndWait(f.taskId, f.destination, f.userId);
+  const [first] = await db.select().from(githubRestoreRetryTable);
+  expect(first!.attempt).toBe(1);
+  await db
+    .update(githubRestoreRetryTable)
+    .set({ dueAt: new Date(0) })
+    .where(eq(githubRestoreRetryTable.taskId, f.taskId));
+  mocks.verify.mockRejectedValueOnce(limited);
+  const before = Date.now();
+  await replayGithubRestoreRetries();
+  const rows = await db.select().from(githubRestoreRetryTable);
+  expect(rows).toHaveLength(1);
+  expect(rows[0]!.revision).not.toBe(first!.revision);
+  expect(rows[0]!.attempt).toBe(2);
+  expect(rows[0]!.dueAt.getTime()).toBeGreaterThanOrEqual(before + 120_000);
+  expect(mocks.create).toHaveBeenCalledTimes(1);
+  expect(await f.links()).toEqual([]);
+});

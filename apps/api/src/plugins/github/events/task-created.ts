@@ -24,7 +24,16 @@ import { syncLatestTaskValue } from "../services/sync-latest-task-value";
 import { isTaskInFinalState } from "../services/task-service";
 import { parseLinkMetadata } from "../utils/parse-link-metadata";
 import { setTimeout as delay } from "node:timers/promises";
-import { restoreMovedGithubIssue } from "../services/moved-issue-history";
+import {
+  hasMovedGithubIssue,
+  restoreMovedGithubIssue,
+} from "../services/moved-issue-history";
+import {
+  findGithubRestoreRetry,
+  saveGithubRestoreRetry,
+  deleteGithubRestoreRetry,
+  type GithubRestoreRetry,
+} from "../services/restore-retry-store";
 import {
   getGithubApp,
   getVerifiedInstallationOctokit,
@@ -34,6 +43,7 @@ import { addLabelsToIssue, removeLabel } from "../utils/labels";
 async function createTaskIssue(
   event: TaskCreatedEvent,
   context: PluginContext,
+  retryOnly: boolean,
 ): Promise<void> {
   const githubApp = getGithubApp();
   if (!githubApp) {
@@ -52,7 +62,16 @@ async function createTaskIssue(
 
   if (existingLink && !isIssueInitializationPending(existingLink)) return;
 
-  let restoring = false;
+  let restoring = existingLink
+    ? parseLinkMetadata<{ syncRestoredStateOnly?: boolean }>(
+        existingLink.metadata,
+        {
+          externalLinkId: existingLink.id,
+          source: "sync_initialization",
+        },
+      ).syncRestoredStateOnly === true
+    : await hasMovedGithubIssue(event, context, config);
+  if (retryOnly && !restoring) return;
   try {
     const octokit = await getVerifiedInstallationOctokit(config, true);
 
@@ -69,9 +88,9 @@ async function createTaskIssue(
     let createdLink: { id: string; metadata?: string | null } | undefined =
       existingLink;
     let issueNumber = existingLink ? Number(existingLink.externalId) : 0;
-    restoring = !existingLink;
     if (
       !existingLink &&
+      restoring &&
       (await restoreMovedGithubIssue(event, context, config, octokit))
     ) {
       const restoredLink = await findExternalLinkByTaskAndType(
@@ -83,8 +102,9 @@ async function createTaskIssue(
       createdLink = restoredLink;
       issueNumber = Number(restoredLink.externalId);
     }
-    restoring = false;
     if (!createdLink) {
+      if (retryOnly) return;
+      restoring = false;
       const createdIssue = await octokit.rest.issues.create({
         owner: repositoryOwner,
         repo: repositoryName,
@@ -316,29 +336,43 @@ async function createTaskIssue(
 export async function handleTaskCreated(
   event: TaskCreatedEvent,
   context: PluginContext,
+  retry?: GithubRestoreRetry,
 ): Promise<void> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      await withTaskSyncCreation(event, context, (current) =>
-        createTaskIssue(current, context),
-      );
+  const config = context.config as GitHubConfig;
+  if (!hasVerifiedGitHubBinding(config)) return;
+  await withTaskSyncCreation(event, context, async (current) => {
+    const pending = await findGithubRestoreRetry(
+      current.taskId,
+      context.integrationId,
+    );
+    const matches =
+      pending &&
+      pending.projectId === context.projectId &&
+      pending.repositoryId === String(config.repositoryId);
+    if (retry) {
+      if (!pending || !matches || pending.revision !== retry.revision) return;
+    } else if (matches) {
+      // The durable worker owns delayed restoration; ordinary callbacks must
+      // not bypass the provider's deadline.
       return;
-    } catch (error) {
-      const retry = githubRestoreRateLimitDelay(error, attempt);
-      if (retry === undefined) throw error;
-      // Keep history/pending state intact if the server requests a longer wait.
-      const wait = Math.max(250, retry);
-      if (attempt >= 2 || wait > 15 * 60_000) {
-        console.warn(
-          "GitHub task sync rate limit requires later reconciliation",
-          {
-            taskId: event.taskId,
-            integrationId: context.integrationId,
-          },
-        );
-        return;
-      }
-      await delay(wait);
+    } else if (pending) {
+      await deleteGithubRestoreRetry(pending);
     }
-  }
+    try {
+      await createTaskIssue(current, context, Boolean(retry));
+    } catch (error) {
+      const attempt = Math.min(retry?.attempt ?? 0, 6);
+      const wait = githubRestoreRateLimitDelay(error, attempt);
+      if (wait === undefined) throw error;
+      // Persist before releasing the short creation lease to prevent a second
+      // callback racing past the deadline. No rate-limit sleep holds a lease.
+      await saveGithubRestoreRetry(
+        current,
+        context,
+        Math.max(250, wait),
+        attempt + 1,
+      );
+    }
+  });
+  if (retry) await deleteGithubRestoreRetry(retry);
 }

@@ -96,17 +96,16 @@ export async function rememberGithubIssues(
   }
 }
 
-export async function restoreMovedGithubIssue(
+async function movedIssueHistory(
   event: TaskCreatedEvent,
   context: PluginContext,
   config: GitHubConfig,
-  octokit: Awaited<ReturnType<typeof getVerifiedInstallationOctokit>>,
-): Promise<boolean> {
+) {
   const project = await db.query.projectTable.findFirst({
     where: eq(projectTable.id, context.projectId),
     columns: { workspaceId: true },
   });
-  if (!project) return true;
+  if (!project) return;
   const scope = and(
     eq(githubTaskIssueHistoryTable.taskId, event.taskId),
     eq(githubTaskIssueHistoryTable.workspaceId, project.workspaceId),
@@ -116,6 +115,28 @@ export async function restoreMovedGithubIssue(
     .select()
     .from(githubTaskIssueHistoryTable)
     .where(scope);
+  return { project, scope, prior };
+}
+
+export async function hasMovedGithubIssue(
+  event: TaskCreatedEvent,
+  context: PluginContext,
+  config: GitHubConfig,
+) {
+  return Boolean(
+    (await movedIssueHistory(event, context, config))?.prior.length,
+  );
+}
+
+export async function restoreMovedGithubIssue(
+  event: TaskCreatedEvent,
+  context: PluginContext,
+  config: GitHubConfig,
+  octokit: Awaited<ReturnType<typeof getVerifiedInstallationOctokit>>,
+): Promise<boolean> {
+  const historyScope = await movedIssueHistory(event, context, config);
+  if (!historyScope) return true;
+  const { project, scope, prior } = historyScope;
   if (!prior.length) return false;
   // Ambiguous or unavailable history must not cause a new remote issue.
   if (prior.length !== 1) return true;
