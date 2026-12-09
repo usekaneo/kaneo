@@ -59,21 +59,25 @@ export function MarkdownText({
         return false;
       }}
       rules={{
-        image: (node) => (
-          <Image
-            key={node.key}
-            source={imageSource(String(node.attributes.src), session)}
-            style={{
-              width: "100%",
-              aspectRatio: 16 / 10,
-              borderRadius: radius.md,
-              marginVertical: 6,
-              backgroundColor: c.fill,
-            }}
-            contentFit="contain"
-            accessibilityLabel={String(node.attributes.alt ?? "")}
-          />
-        ),
+        image: (node) => {
+          const source = imageSource(String(node.attributes.src), session);
+          return (
+            <Image
+              key={node.key}
+              source={source}
+              cachePolicy={source.headers ? "none" : "disk"}
+              style={{
+                width: "100%",
+                aspectRatio: 16 / 10,
+                borderRadius: radius.md,
+                marginVertical: 6,
+                backgroundColor: c.fill,
+              }}
+              contentFit="contain"
+              accessibilityLabel={String(node.attributes.alt ?? "")}
+            />
+          );
+        },
         list_item: (node, children, parent, styles, inheritedStyles) => {
           const state = taskItemState(node);
           if (!state && hasParents(parent, "bullet_list"))

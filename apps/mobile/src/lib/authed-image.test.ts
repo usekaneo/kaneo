@@ -36,6 +36,12 @@ describe("imageSource", () => {
     });
   });
 
+  it("sends no credentials to other routes on the instance", () => {
+    expect(
+      imageSource("https://kaneo.example.com/api/device/page", bearer),
+    ).toEqual({ uri: "https://kaneo.example.com/api/device/page" });
+  });
+
   it("sends no credentials to a host that only starts with the instance name", () => {
     expect(
       imageSource("https://kaneo.example.com.evil.test/a.png", bearer),

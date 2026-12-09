@@ -85,13 +85,25 @@ export function domNodeViews(
         return ({ node }) => {
           const dom = document.createElement("img");
           const src = resolve(serverUrl, String(node.attrs.src ?? ""));
-          loadImage(src).then(
-            (data) => (dom.src = data ?? src),
-            () => (dom.src = src),
-          );
           dom.alt = String(node.attrs.alt ?? "");
-          dom.loading = "lazy";
-          return { dom };
+          dom.style.minHeight = "120px";
+          const done = (url: string) => {
+            dom.src = url;
+            dom.style.minHeight = "";
+          };
+          const observer = new IntersectionObserver(
+            ([entry], self) => {
+              if (!entry?.isIntersecting) return;
+              self.disconnect();
+              loadImage(src).then(
+                (data) => done(data ?? src),
+                () => done(src),
+              );
+            },
+            { rootMargin: "300px" },
+          );
+          observer.observe(dom);
+          return { dom, destroy: () => observer.disconnect() };
         };
       },
     }),

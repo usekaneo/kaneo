@@ -3,11 +3,11 @@ import type { Session } from "./session";
 
 type ImageSession = Pick<Session, "serverUrl" | "credentialType" | "token">;
 
-/** Credentials go only to the user's own instance, never to an image hosted elsewhere. */
+/** Credentials go only to the instance's asset route, never to other routes or hosts. */
 export function imageSource(uri: string, session: ImageSession | null) {
   if (!session) return { uri };
   const base = session.serverUrl.replace(/\/+$/, "");
-  if (!uri.startsWith(`${base}/`)) return { uri };
+  if (!uri.startsWith(`${base}/api/asset/`)) return { uri };
   return { uri, headers: credentialHeaders(session) };
 }
 
