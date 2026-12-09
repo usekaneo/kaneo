@@ -2,6 +2,8 @@ import type { IntegrationPlugin } from "../types";
 import { validateGitlabConfig } from "./config";
 import { handleTaskCommentCreated } from "./events/task-comment-created";
 import { handleTaskCreated } from "./events/task-created";
+import { handleMilestoneChanged } from "./events/milestone-changed";
+import { handleTaskMilestoneChanged } from "./events/task-milestone-changed";
 import { handleTaskDescriptionChanged } from "./events/task-description-changed";
 import { handleTaskPriorityChanged } from "./events/task-priority-changed";
 import { handleTaskStatusChanged } from "./events/task-status-changed";
@@ -16,5 +18,7 @@ export const gitlabPlugin: IntegrationPlugin = {
   onTaskTitleChanged: handleTaskTitleChanged,
   onTaskDescriptionChanged: handleTaskDescriptionChanged,
   onTaskCommentCreated: handleTaskCommentCreated,
+  onTaskMilestoneChanged: handleTaskMilestoneChanged,
+  onMilestoneChanged: handleMilestoneChanged,
   validateConfig: validateGitlabConfig,
 };

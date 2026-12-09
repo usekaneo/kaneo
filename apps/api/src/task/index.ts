@@ -62,6 +62,7 @@ import updateTask from "./controllers/update-task";
 import updateTaskAssignee from "./controllers/update-task-assignee";
 import updateTaskDescription from "./controllers/update-task-description";
 import updateTaskDueDate from "./controllers/update-task-due-date";
+import updateTaskMilestone from "./controllers/update-task-milestone";
 import updateTaskPriority from "./controllers/update-task-priority";
 import updateTaskRecurrence from "./controllers/update-task-recurrence";
 import updateTaskStatus from "./controllers/update-task-status";
@@ -115,6 +116,7 @@ import {
   updateTaskBody,
   updateTitleBody,
 } from "./schema";
+import { updateTaskMilestoneBody } from "../milestone/schema";
 
 const listAssignedTasksRoute = createRoute({
   method: "get",
@@ -609,6 +611,36 @@ const updateTaskPriorityRoute = createRoute({
   responses: {
     200: jsonResponse("The updated task", taskSchema),
     400: errorResponse("Invalid priority"),
+    403: errorResponse(
+      "No access to the project, or missing task:update permission",
+    ),
+    404: errorResponse("Task not found"),
+  },
+});
+
+const updateTaskMilestoneRoute = createRoute({
+  method: "put",
+  operationId: "updateTaskMilestone",
+  path: "/milestone/{id}",
+  tags: ["Tasks"],
+  summary: "Update task milestone",
+  description:
+    "Put a task in one of its project's milestones, or send null to remove it from its milestone.",
+  middleware: [
+    workspaceAccess.fromTask(),
+    requireWorkspacePermission({ task: ["update"] }),
+    requireEntitlement,
+  ] as const,
+  request: {
+    params: taskParam,
+    body: {
+      required: true,
+      content: { "application/json": { schema: updateTaskMilestoneBody } },
+    },
+  },
+  responses: {
+    200: jsonResponse("The updated task", taskSchema),
+    400: errorResponse("The milestone belongs to another project"),
     403: errorResponse(
       "No access to the project, or missing task:update permission",
     ),
@@ -1159,6 +1191,15 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
     const currentUserId = c.get("userId");
 
     const task = await updateTaskPriority({ id, priority, currentUserId });
+
+    return c.json(task, 200);
+  })
+  .openapi(updateTaskMilestoneRoute, async (c) => {
+    const { id } = c.req.valid("param");
+    const { milestoneId } = c.req.valid("json");
+    const currentUserId = c.get("userId");
+
+    const task = await updateTaskMilestone({ id, milestoneId, currentUserId });
 
     return c.json(task, 200);
   })

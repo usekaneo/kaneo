@@ -144,6 +144,7 @@ describe("saved label filters", () => {
             options: {
               labels: [label],
               members: [],
+              milestones: [],
               customFields: [],
               usedCustomFieldValues: {},
             },

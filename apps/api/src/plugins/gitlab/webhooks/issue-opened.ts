@@ -25,6 +25,11 @@ import type { GitlabConfig } from "../config";
 import { findAllIntegrationsByGitlabProject } from "../services/integration-lookup";
 import { createGitlabClient } from "../utils/gitlab-api";
 import { taskDescriptionFromIssue } from "../utils/issue-description";
+import {
+  fetchIssueMilestone,
+  findOrCreateMilestone,
+  publishResolvedMilestone,
+} from "../utils/issue-milestone";
 import { addLabelsToIssueGitlab } from "../utils/labels";
 import type {
   GitlabWebhookLabel,
@@ -46,6 +51,7 @@ type IssueOpenedPayload = {
     url: string;
     action?: string;
     confidential?: boolean;
+    milestone_id?: number | null;
   };
   labels?: GitlabWebhookLabel[];
   project: GitlabWebhookProject;
@@ -101,6 +107,10 @@ export async function handleGitlabIssueOpened(
 
     const priority = extractIssuePriority(existingLabels);
     const status = extractIssueStatus(existingLabels);
+    const gitlabMilestone = await fetchIssueMilestone(
+      config,
+      issue.milestone_id,
+    );
 
     const result = await db.transaction(async (tx) => {
       const [current] = await tx
@@ -139,6 +149,14 @@ export async function handleGitlabIssueOpened(
           orderBy: (column, { asc }) => [asc(column.position)],
         });
       const nextTaskNumber = await claimTaskNumber(projectId, tx);
+      const milestone = gitlabMilestone
+        ? await findOrCreateMilestone(
+            tx,
+            projectId,
+            gitlabMilestone,
+            integration.id,
+          )
+        : null;
       const [task] = await tx
         .insert(taskTable)
         .values({
@@ -149,6 +167,7 @@ export async function handleGitlabIssueOpened(
           status: closed ? (targetColumn?.slug ?? "done") : resolvedStatus,
           columnId: targetColumn?.id ?? null,
           priority: priority ?? "low",
+          milestoneId: milestone?.milestone.id ?? null,
           number: nextTaskNumber,
         })
         .returning();
@@ -182,7 +201,7 @@ export async function handleGitlabIssueOpened(
         tx,
         integration.config,
       );
-      return { task, link, linkMetadata, eligible };
+      return { task, link, linkMetadata, eligible, milestone };
     });
     if (!result) continue;
     const {
@@ -190,7 +209,10 @@ export async function handleGitlabIssueOpened(
       link: issueLink,
       linkMetadata,
       eligible,
+      milestone,
     } = result;
+
+    if (milestone) await publishResolvedMilestone(milestone, integration.id);
 
     await publishEvent("task.created", {
       workspaceId: integration.project?.workspaceId,

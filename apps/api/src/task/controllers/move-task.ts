@@ -153,6 +153,8 @@ async function moveTask({
         columnId: resolvedColumn.id,
         number: nextTaskNumber,
         position: nextPosition,
+        // Milestones belong to a project, so a moved task leaves its own.
+        milestoneId: null,
       })
       .where(
         and(

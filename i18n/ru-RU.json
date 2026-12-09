@@ -3033,6 +3033,28 @@
 			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
 			"webhookUrl": "Webhook URL",
 			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
+		},
+		"projectMilestones": {
+			"closeAria": "Close {{name}} milestone",
+			"closedHeader": "Closed",
+			"createError": "Failed to create milestone",
+			"deleteAria": "Delete {{name}} milestone",
+			"deleteConfirm": "Delete milestone",
+			"deleteDescription": "Its tasks are kept and no longer belong to a milestone.",
+			"deleteError": "Failed to delete milestone",
+			"deleteTitle": "Delete “{{name}}”?",
+			"dueDateAria": "Due date of {{name}}",
+			"dueDateHeader": "Due date",
+			"empty": "No milestones yet.",
+			"listDescription": "Closed milestones stay on their tasks but are no longer offered when you pick one. A project connected to GitLab keeps its milestones in sync with the GitLab project's.",
+			"listTitle": "Milestones",
+			"newPlaceholder": "New milestone title",
+			"pageTitle": "Milestones",
+			"renameAria": "Rename {{name}} milestone",
+			"subtitle": "Group this project's tasks into releases or goals with an optional due date.",
+			"title": "Milestones",
+			"titleHeader": "Milestone",
+			"updateError": "Failed to update milestone"
 		}
 	},
 	"navigation": {
@@ -3795,7 +3817,8 @@
 				"priority": "Приоритет",
 				"assignee": "Исполнитель",
 				"dueDate": "Срок выполнения",
-				"labels": "Метки"
+				"labels": "Метки",
+				"milestone": "Milestone"
 			},
 			"operators": {
 				"isAnyOf": "любой из",
@@ -4146,6 +4169,15 @@
 			"durationSeconds": "{{seconds, number}} с",
 			"durationMinutes": "{{minutes, number}} мин",
 			"durationHoursMinutes": "{{hours, number}} ч {{minutes, number}} мин"
+		},
+		"milestone": {
+			"closed": "Closed",
+			"create": "Create \"{{title}}\"",
+			"createError": "Failed to create milestone",
+			"label": "Milestone",
+			"none": "No milestone",
+			"placeholder": "Set milestone...",
+			"updateError": "Failed to update task milestone"
 		}
 	},
 	"invitations": {

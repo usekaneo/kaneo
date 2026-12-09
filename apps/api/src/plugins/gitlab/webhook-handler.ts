@@ -7,6 +7,7 @@ import { handleGitlabIssueClosed } from "./webhooks/issue-closed";
 import { handleGitlabIssueOpened } from "./webhooks/issue-opened";
 import { handleGitlabIssueReopened } from "./webhooks/issue-reopened";
 import { handleGitlabIssueUpdated } from "./webhooks/issue-updated";
+import { handleGitlabMilestone } from "./webhooks/milestone";
 import { handleGitlabMergeRequestClosed } from "./webhooks/merge-request-closed";
 import { handleGitlabMergeRequestOpened } from "./webhooks/merge-request-opened";
 import { handleGitlabNoteCreated } from "./webhooks/note-created";
@@ -26,6 +27,7 @@ type GitlabMergeRequestClosedPayload = Parameters<
   typeof handleGitlabMergeRequestClosed
 >[0];
 type GitlabNotePayload = Parameters<typeof handleGitlabNoteCreated>[0];
+type GitlabMilestonePayload = Parameters<typeof handleGitlabMilestone>[0];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -207,6 +209,15 @@ async function dispatchGitlabEvent(
       if (action === "merge" || action === "close") {
         await handleGitlabMergeRequestClosed(
           payload as unknown as GitlabMergeRequestClosedPayload,
+          integrationId,
+        );
+      }
+      return;
+    }
+    case "milestone": {
+      if (hasProject(payload) && hasObjectAttributes(payload)) {
+        await handleGitlabMilestone(
+          payload as unknown as GitlabMilestonePayload,
           integrationId,
         );
       }

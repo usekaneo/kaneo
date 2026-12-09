@@ -52,6 +52,30 @@ export type TaskDescriptionChangedEvent = {
   newDescription: string | null;
 };
 
+export type TaskMilestoneChangedEvent = {
+  sourceIntegrationId?: string;
+  taskId: string;
+  projectId: string;
+  userId: string | null;
+  oldMilestoneId: string | null;
+  newMilestoneId: string | null;
+};
+
+export type MilestoneChangedEvent = {
+  sourceIntegrationId?: string;
+  projectId: string;
+  action: "created" | "updated" | "deleted";
+  milestone: {
+    id: string;
+    title: string;
+    description: string | null;
+    dueDate: Date | string | null;
+    state: "active" | "closed";
+  };
+  previousTitle?: string;
+  externalIds?: Record<string, string>;
+};
+
 export type TaskCommentCreatedEvent = {
   taskId: string;
   projectId: string;
@@ -110,6 +134,8 @@ export type TaskEvent =
   | TaskPriorityChangedEvent
   | TaskTitleChangedEvent
   | TaskDescriptionChangedEvent
+  | TaskMilestoneChangedEvent
+  | MilestoneChangedEvent
   | TaskCommentCreatedEvent
   | TaskDeletedEvent
   | TaskMovedEvent
@@ -156,6 +182,8 @@ export type IntegrationPlugin = {
   onTaskTitleChanged?: TaskEventHandler<TaskTitleChangedEvent>;
   onTaskDescriptionChanged?: TaskEventHandler<TaskDescriptionChangedEvent>;
   onTaskCommentCreated?: TaskEventHandler<TaskCommentCreatedEvent>;
+  onTaskMilestoneChanged?: TaskEventHandler<TaskMilestoneChangedEvent>;
+  onMilestoneChanged?: TaskEventHandler<MilestoneChangedEvent>;
   onTaskDeleted?: TaskEventHandler<TaskDeletedEvent>;
   onTaskMoved?: TaskEventHandler<TaskMovedEvent>;
   onTaskDueDateChanged?: TaskEventHandler<TaskDueDateChangedEvent>;

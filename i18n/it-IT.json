@@ -2976,6 +2976,28 @@
 			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
 			"webhookUrl": "Webhook URL",
 			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
+		},
+		"projectMilestones": {
+			"pageTitle": "Milestone",
+			"title": "Milestone",
+			"subtitle": "Raggruppa le attività di questo progetto in release o obiettivi, con una scadenza facoltativa.",
+			"listTitle": "Milestone",
+			"listDescription": "Le milestone chiuse restano sulle loro attività ma non vengono più proposte quando ne scegli una. Un progetto collegato a GitLab tiene le sue milestone allineate a quelle del progetto GitLab.",
+			"titleHeader": "Milestone",
+			"dueDateHeader": "Scadenza",
+			"closedHeader": "Chiusa",
+			"newPlaceholder": "Titolo della nuova milestone",
+			"renameAria": "Rinomina la milestone {{name}}",
+			"dueDateAria": "Scadenza di {{name}}",
+			"closeAria": "Chiudi la milestone {{name}}",
+			"deleteAria": "Elimina la milestone {{name}}",
+			"deleteTitle": "Eliminare “{{name}}”?",
+			"deleteDescription": "Le sue attività restano e non appartengono più a una milestone.",
+			"deleteConfirm": "Elimina milestone",
+			"createError": "Impossibile creare la milestone",
+			"updateError": "Impossibile aggiornare la milestone",
+			"deleteError": "Impossibile eliminare la milestone",
+			"empty": "Ancora nessuna milestone."
 		}
 	},
 	"navigation": {
@@ -3722,7 +3744,8 @@
 				"priority": "Priorità",
 				"assignee": "Assegnatario",
 				"dueDate": "Data scadenza",
-				"labels": "Etichette"
+				"labels": "Etichette",
+				"milestone": "Milestone"
 			},
 			"operators": {
 				"isAnyOf": "è uno di",
@@ -4022,6 +4045,15 @@
 			"durationSeconds": "{{seconds, number}} s",
 			"durationMinutes": "{{minutes, number}} min",
 			"durationHoursMinutes": "{{hours, number}} h {{minutes, number}} min"
+		},
+		"milestone": {
+			"label": "Milestone",
+			"none": "Nessuna milestone",
+			"placeholder": "Imposta milestone...",
+			"create": "Crea \"{{title}}\"",
+			"closed": "Chiusa",
+			"updateError": "Impossibile aggiornare la milestone dell'attività",
+			"createError": "Impossibile creare la milestone"
 		}
 	},
 	"invitations": {
