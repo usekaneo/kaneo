@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { activityTable, taskReminderSentTable } from "../../database/schema";
 import { recordTaskMutation, type TaskBefore } from "./task-mutation-effects";
 
@@ -67,28 +67,28 @@ describe("recordTaskMutation", () => {
     expect(inserted).toHaveLength(1);
     expect(inserted[0]?.table).toBe(activityTable);
     expect(inserted[0]?.values).toEqual([
-      {
+      expect.objectContaining({
         taskId: "task-1",
         type: "title_changed",
         userId: "user-1",
         content: null,
         eventData: { oldTitle: "Initial title", newTitle: "Updated title" },
-      },
-      {
+      }),
+      expect.objectContaining({
         taskId: "task-1",
         type: "status_changed",
         userId: "user-1",
         content: null,
         eventData: { oldStatus: "to-do", newStatus: "in-progress" },
-      },
-      {
+      }),
+      expect.objectContaining({
         taskId: "task-1",
         type: "priority_changed",
         userId: "user-1",
         content: null,
         eventData: { oldPriority: "low", newPriority: "high" },
-      },
-      {
+      }),
+      expect.objectContaining({
         taskId: "task-1",
         type: "assignee_changed",
         userId: "user-1",
@@ -98,8 +98,8 @@ describe("recordTaskMutation", () => {
           newAssignee: "Grace Hopper",
           isSelfAssigned: false,
         },
-      },
-      {
+      }),
+      expect.objectContaining({
         taskId: "task-1",
         type: "due_date_changed",
         userId: "user-1",
@@ -108,7 +108,7 @@ describe("recordTaskMutation", () => {
           oldDueDate: null,
           newDueDate: "2026-12-20T00:00:00.000Z",
         },
-      },
+      }),
     ]);
   });
 
@@ -121,13 +121,13 @@ describe("recordTaskMutation", () => {
       "user-1",
     );
     expect(unassignInserted[0]?.values).toEqual([
-      {
+      expect.objectContaining({
         taskId: "task-1",
         type: "unassigned",
         userId: "user-1",
         content: null,
         eventData: {},
-      },
+      }),
     ]);
 
     const { tx: txSelf, inserted: selfInserted } = createMockTx();
@@ -139,7 +139,7 @@ describe("recordTaskMutation", () => {
       { assigneeName: "Self User" },
     );
     expect(selfInserted[0]?.values).toEqual([
-      {
+      expect.objectContaining({
         taskId: "task-1",
         type: "assignee_changed",
         userId: "user-1",
@@ -149,7 +149,7 @@ describe("recordTaskMutation", () => {
           newAssignee: "Self User",
           isSelfAssigned: true,
         },
-      },
+      }),
     ]);
   });
 

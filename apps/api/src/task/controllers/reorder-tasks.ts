@@ -1,7 +1,8 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
-import { activityTable, projectTable, taskTable } from "../../database/schema";
+import { projectTable, taskTable } from "../../database/schema";
+import createActivities from "../../activity/controllers/create-activities";
 import { publishEvent } from "../../events";
 import { resolveTaskStatusColumn } from "./resolve-task-status-column";
 import { assertTaskPosition } from "./next-task-position";
@@ -140,7 +141,7 @@ export default async function reorderTasks(
         : [];
     });
     if (statusActivities.length > 0) {
-      await tx.insert(activityTable).values(statusActivities);
+      await createActivities(statusActivities, tx);
     }
     return { before, after, workspaceId: project.workspaceId };
   });

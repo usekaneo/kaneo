@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import createActivities from "../../activity/controllers/create-activities";
 import db from "../../database";
 import {
   activityTable,
@@ -128,7 +129,7 @@ export async function recordTaskMutation(
   }
 
   if (activities.length > 0) {
-    await tx.insert(activityTable).values(activities);
+    await createActivities(activities, tx);
   }
 }
 

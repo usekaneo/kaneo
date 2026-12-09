@@ -4,7 +4,6 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import {
-  activityTable,
   assetTable,
   labelTable,
   projectTable,
@@ -13,6 +12,7 @@ import {
   taskReminderSentTable,
   workspaceUserTable,
 } from "../../database/schema";
+import createActivities from "../../activity/controllers/create-activities";
 import {
   validateAndParseDate,
   validateDateRange,
@@ -178,7 +178,7 @@ async function bulkUpdateTasks({
               : [];
           });
           if (statusActivities.length > 0) {
-            await tx.insert(activityTable).values(statusActivities);
+            await createActivities(statusActivities, tx);
           }
           result.push(...changed);
         }
@@ -262,7 +262,7 @@ async function bulkUpdateTasks({
             : [],
         );
         if (priorityActivities.length > 0) {
-          await tx.insert(activityTable).values(priorityActivities);
+          await createActivities(priorityActivities, tx);
         }
         return locked;
       });
@@ -350,7 +350,7 @@ async function bulkUpdateTasks({
           ];
         });
         if (assigneeActivities.length > 0) {
-          await tx.insert(activityTable).values(assigneeActivities);
+          await createActivities(assigneeActivities, tx);
         }
         return locked;
       });
@@ -613,7 +613,7 @@ async function bulkUpdateTasks({
           ];
         });
         if (dueDateActivities.length > 0) {
-          await tx.insert(activityTable).values(dueDateActivities);
+          await createActivities(dueDateActivities, tx);
         }
         return { updatedTasks, beforeById };
       });

@@ -3,7 +3,6 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import {
-  activityTable,
   assetTable,
   columnTable,
   customFieldDefinitionTable,
@@ -11,6 +10,7 @@ import {
   taskTable,
   userTable,
 } from "../../database/schema";
+import createActivities from "../../activity/controllers/create-activities";
 import {
   findNewHiddenPicks,
   isChoiceType,
@@ -230,13 +230,18 @@ async function createTask({
     }
 
     if (task && currentUserId) {
-      await tx.insert(activityTable).values({
-        taskId: task.id,
-        type: "created",
-        userId: currentUserId,
-        content: null,
-        eventData: {},
-      });
+      await createActivities(
+        [
+          {
+            taskId: task.id,
+            type: "created",
+            userId: currentUserId,
+            content: null,
+            eventData: {},
+          },
+        ],
+        tx,
+      );
     }
 
     return { createdTask: task, workspaceId };
