@@ -4133,7 +4133,8 @@
 			"pageTitle": "Tasks",
 			"retry": "Retry",
 			"showCompleted": "Show completed tasks",
-			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
+			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest.",
+			"allWorkspaces": "All workspaces"
 		}
 	},
 	"team": {

@@ -22,8 +22,6 @@ export type WorkspaceBoard = WorkspaceBoardResponse["data"] & {
   total: number;
 };
 
-const WORKSPACE_BOARD_ID_PREFIX = "workspace-board:";
-
 // Keep the merged board bounded; the toolbar tells the user to narrow filters.
 export const WORKSPACE_BOARD_MAX_PAGES = 10;
 

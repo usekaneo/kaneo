@@ -22,13 +22,13 @@ function groupByTask<Row extends { taskId: string | null }, Item>(
 export async function loadTaskDecorations(
   db: TaskReadDatabase,
   taskIds: string[],
-  workspaceId: string,
+  workspaceIds: readonly string[],
   userId: string,
 ) {
   const subtaskCounts = await getSubtaskCounts(
     db,
     taskIds,
-    workspaceId,
+    workspaceIds,
     false,
     userId,
   );

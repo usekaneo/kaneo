@@ -158,6 +158,22 @@ describe("patchWorkspaceBoardTask", () => {
     });
   });
 
+  it("gives a joining task the workspace of its project", () => {
+    const source = {
+      ...board(),
+      workspaceId: "w",
+      projects: [{ id: "p1", name: "One", slug: "ONE", workspaceId: "other" }],
+    };
+    const next = patchWorkspaceBoardTask(source, "c", {
+      id: "c",
+      projectId: "p1",
+      status: "doing",
+      title: "fresh",
+      createdAt: "2026-02-01",
+    });
+    expect(next?.columns[1].tasks[0]).toMatchObject({ workspaceId: "other" });
+  });
+
   it("adds a full task that was not on the board yet", () => {
     const next = patchWorkspaceBoardTask(board(), "c", {
       id: "c",

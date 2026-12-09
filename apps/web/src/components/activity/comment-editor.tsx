@@ -69,6 +69,8 @@ type CommentEditorProps = {
   onCancelShortcut?: () => void;
   taskId?: string;
   projectId?: string;
+  /** The task's workspace, when it may differ from the open one. */
+  workspaceId?: string;
   uploadSurface?: "description" | "comment";
   ensureTaskId?: () => Promise<string | null>;
   uploadAsset?: (
@@ -145,6 +147,7 @@ export default function CommentEditor({
   onCancelShortcut,
   taskId,
   projectId,
+  workspaceId,
   uploadSurface = "comment",
   ensureTaskId,
   uploadAsset,
@@ -157,6 +160,7 @@ export default function CommentEditor({
   const mentionExtensions = useMentionExtensions(
     projectId,
     !readOnly && !disabled,
+    workspaceId,
   );
   const editorShellRef = useRef<HTMLDivElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);

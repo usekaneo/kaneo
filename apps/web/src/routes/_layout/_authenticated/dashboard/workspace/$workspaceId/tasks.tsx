@@ -12,6 +12,7 @@ import { findBoardTask } from "@/lib/board-task";
 import { TaskCount } from "@/components/project/toolbar/task-count";
 import useAuth from "@/components/providers/auth-provider/hooks/use-auth";
 import TaskDetailsSheet from "@/components/task/task-details-sheet";
+import AllWorkspacesToggle from "@/components/workspace-tasks/all-workspaces-toggle";
 import AssigneeQuickFilter from "@/components/workspace-tasks/assignee-quick-filter";
 import ShowCompletedToggle from "@/components/workspace-tasks/show-completed-toggle";
 import {
@@ -124,10 +125,18 @@ function RouteComponent() {
               <WorkspaceDisplayOptions sort={sort} onSortChange={setSort} />
             }
             actions={
-              <ShowCompletedToggle
-                checked={view.includeCompleted}
-                onChange={view.setIncludeCompleted}
-              />
+              <>
+                {view.hasOtherWorkspaces && (
+                  <AllWorkspacesToggle
+                    scope={view.scope}
+                    onChange={view.setScope}
+                  />
+                )}
+                <ShowCompletedToggle
+                  checked={view.includeCompleted}
+                  onChange={view.setIncludeCompleted}
+                />
+              </>
             }
           />
         }
@@ -188,7 +197,9 @@ function RouteComponent() {
           <TaskDetailsSheet
             taskId={taskId}
             projectId={selectedTask?.projectId ?? openTask?.projectId ?? ""}
-            workspaceId={selectedTask?.workspaceId ?? workspaceId}
+            workspaceId={
+              selectedTask?.workspaceId ?? openTask?.workspaceId ?? workspaceId
+            }
             onClose={handleCloseTaskSheet}
           />
         </div>

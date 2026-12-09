@@ -11,11 +11,16 @@ import { validateAndParseDate } from "../../utils/validate-dates";
 import { boundedTaskRead, type TaskReadDatabase } from "../bounded-read";
 import { boardDescription, descriptionDeferred } from "../description-pages";
 import { priorityRank } from "../priority-rank";
+import {
+  boardWorkspaces,
+  type WorkspaceBoardScope,
+} from "../workspace-board/board-workspaces";
 import { loadTaskDecorations } from "../workspace-board/load-task-decorations";
 import { mergeColumns } from "../workspace-board/merge-columns";
 import { workspaceBoardTaskConditions } from "../workspace-board/task-conditions";
 
 export type WorkspaceBoardOptions = {
+  scope?: WorkspaceBoardScope;
   projectIds?: string[];
   assigneeIds?: string[];
   status?: string[];
@@ -43,22 +48,33 @@ async function getWorkspaceBoardPage(
     ? validateAndParseDate(options.dueAfter, "dueAfter")
     : undefined;
 
-  const projects = await db
-    .select({
-      id: projectTable.id,
-      name: projectTable.name,
-      slug: projectTable.slug,
-      icon: projectTable.icon,
-    })
-    .from(projectTable)
-    .where(
-      and(
-        eq(projectTable.workspaceId, workspaceId),
-        isNull(projectTable.archivedAt),
-        projectAccessCondition(userId, projectTable.id),
-      ),
-    )
-    .orderBy(asc(projectTable.name), asc(projectTable.id));
+  const workspaces = await boardWorkspaces(
+    db,
+    userId,
+    workspaceId,
+    options.scope ?? "workspace",
+  );
+  const workspaceIds = workspaces.map((workspace) => workspace.id);
+
+  const projects = workspaceIds.length
+    ? await db
+        .select({
+          id: projectTable.id,
+          name: projectTable.name,
+          slug: projectTable.slug,
+          icon: projectTable.icon,
+          workspaceId: projectTable.workspaceId,
+        })
+        .from(projectTable)
+        .where(
+          and(
+            inArray(projectTable.workspaceId, workspaceIds),
+            isNull(projectTable.archivedAt),
+            projectAccessCondition(userId, projectTable.id),
+          ),
+        )
+        .orderBy(asc(projectTable.name), asc(projectTable.id))
+    : [];
 
   const accessibleProjectIds = projects.map((project) => project.id);
   // Requested projects outside the accessible set are silently dropped so the
@@ -102,7 +118,7 @@ async function getWorkspaceBoardPage(
       return { total: 0, tasks: [] };
     }
     const whereClause = workspaceBoardTaskConditions(
-      workspaceId,
+      workspaceIds,
       scopedProjectIds,
       { ...options, dueBefore, dueAfter },
     );
@@ -157,7 +173,7 @@ async function getWorkspaceBoardPage(
   const decorations = await loadTaskDecorations(
     db,
     tasks.map((task) => task.id),
-    workspaceId,
+    workspaceIds,
     userId,
   );
   const decorate = (task: (typeof tasks)[number]) => ({
@@ -196,6 +212,7 @@ async function getWorkspaceBoardPage(
       })),
       archivedTasks: [],
       plannedTasks: [],
+      workspaces,
       projects: projects.map((project) => ({
         ...project,
         columnSlugs: [...(columnSlugsByProject.get(project.id) ?? [])],

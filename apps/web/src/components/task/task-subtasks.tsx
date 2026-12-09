@@ -20,7 +20,7 @@ import { useDeleteTask } from "@/hooks/mutations/task/use-delete-task";
 import useCreateTaskRelation from "@/hooks/mutations/task-relation/use-create-task-relation";
 import { useGetColumns } from "@/hooks/queries/column/use-get-columns";
 import useGetTaskRelations from "@/hooks/queries/task-relation/use-get-task-relations";
-import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
+import useWorkspaceById from "@/hooks/queries/workspace/use-workspace-by-id";
 import { useGetActiveWorkspaceUsers } from "@/hooks/queries/workspace-users/use-get-active-workspace-users";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { toast } from "@/lib/toast";
@@ -56,7 +56,7 @@ export default function TaskSubtasks({
 
   const { data: relations = [], isSuccess: relationsLoaded } =
     useGetTaskRelations(taskId);
-  const { data: workspace } = useActiveWorkspace();
+  const workspace = useWorkspaceById(workspaceId);
   const { data: workspaceUsers } = useGetActiveWorkspaceUsers(
     workspace?.id ?? "",
   );
@@ -346,7 +346,7 @@ export default function TaskSubtasks({
                     subtask.task.number,
                   )}
                   projectId={subtask.task.projectId}
-                  workspaceId={workspace?.id ?? workspaceId}
+                  workspaceId={workspaceId}
                   workspaceSlug={workspace?.slug}
                   isSelected={isSelected}
                   isFocused={focusedIndex === index}

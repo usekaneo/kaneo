@@ -11,6 +11,7 @@ type WorkspaceBoardLike = ProjectWithTasks & {
     name?: string;
     slug?: string;
     icon?: string | null;
+    workspaceId?: string;
     finalColumnSlugs?: string[];
   }>;
   /** Matching tasks on the server; follows tasks that join or leave. */
@@ -97,7 +98,7 @@ export function patchWorkspaceBoardTask<T extends WorkspaceBoardLike>(
     projectSlug: project?.slug,
     projectName: project?.name,
     projectIcon: project?.icon,
-    workspaceId: board.workspaceId,
+    workspaceId: project?.workspaceId ?? board.workspaceId,
     ...existing,
     ...patch,
     assigneeId:
