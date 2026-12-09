@@ -1261,6 +1261,13 @@
               "$ref": "#/components/schemas/WorkspaceBoardTask"
             }
           },
+          "workspaces": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceBoardWorkspace"
+            },
+            "description": "The workspaces the board covers, ordered by name: one unless scope=all."
+          },
           "projects": {
             "type": "array",
             "items": {
@@ -1280,6 +1287,7 @@
           "columns",
           "archivedTasks",
           "plannedTasks",
+          "workspaces",
           "projects"
         ]
       },
@@ -1334,6 +1342,21 @@
           }
         ]
       },
+      "WorkspaceBoardWorkspace": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
       "WorkspaceBoardProject": {
         "type": "object",
         "properties": {
@@ -1351,6 +1374,9 @@
               "string",
               "null"
             ]
+          },
+          "workspaceId": {
+            "type": "string"
           },
           "columnSlugs": {
             "type": "array",
@@ -1372,6 +1398,7 @@
           "name",
           "slug",
           "icon",
+          "workspaceId",
           "columnSlugs",
           "finalColumnSlugs"
         ]
@@ -12308,7 +12335,7 @@
           "Tasks"
         ],
         "summary": "Workspace board",
-        "description": "Get one board of the tasks across every active project the caller can access in a workspace. Columns from different projects are merged by slug. Open tasks only, unless includeCompleted=true; archived and planned tasks are never included. Filters apply before pagination. Ordered by due date (undated last), then priority, then position. Responses contain at most 100 tasks (50 by default); continue through pagination.totalPages for the whole board. Large descriptions are omitted with descriptionDeferred=true.",
+        "description": "Get one board of the tasks across every active project the caller can access in a workspace, or with scope=all in every active workspace the caller is a member of and may read projects and tasks in. Columns from different projects are merged by slug. Open tasks only, unless includeCompleted=true; archived and planned tasks are never included. Filters apply before pagination. Ordered by due date (undated last), then priority, then position. Responses contain at most 100 tasks (50 by default); continue through pagination.totalPages for the whole board. Large descriptions are omitted with descriptionDeferred=true.",
         "parameters": [
           {
             "schema": {
@@ -12317,6 +12344,20 @@
             },
             "required": true,
             "name": "workspaceId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "workspace",
+                "all"
+              ],
+              "description": "workspace (default): only workspaceId. all: every active workspace the caller is a member of and may read projects and tasks in."
+            },
+            "required": false,
+            "description": "workspace (default): only workspaceId. all: every active workspace the caller is a member of and may read projects and tasks in.",
+            "name": "scope",
             "in": "query"
           },
           {
@@ -12362,10 +12403,10 @@
           {
             "schema": {
               "type": "string",
-              "description": "Comma-separated label ids; a task matches when it carries a label of this workspace with the same name and color as any of them."
+              "description": "Comma-separated label ids; a task matches when it carries a label from a workspace on the board with the same name and color as any of them."
             },
             "required": false,
-            "description": "Comma-separated label ids; a task matches when it carries a label of this workspace with the same name and color as any of them.",
+            "description": "Comma-separated label ids; a task matches when it carries a label from a workspace on the board with the same name and color as any of them.",
             "name": "labelIds",
             "in": "query"
           },

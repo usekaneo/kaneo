@@ -9,12 +9,14 @@ import { cn } from "@/lib/cn";
 type TaskActivityProps = {
   taskId: string;
   projectId: string;
+  workspaceId?: string;
   className?: string;
 };
 
 export function TaskActivity({
   taskId,
   projectId,
+  workspaceId,
   className,
 }: TaskActivityProps) {
   const { t } = useTranslation();
@@ -45,7 +47,11 @@ export function TaskActivity({
 
       {user?.id && (
         <div className="pt-2">
-          <CommentInput taskId={taskId} projectId={projectId} />
+          <CommentInput
+            taskId={taskId}
+            projectId={projectId}
+            workspaceId={workspaceId}
+          />
         </div>
       )}
     </section>

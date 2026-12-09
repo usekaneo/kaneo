@@ -25,7 +25,7 @@ import { SubtasksChip } from "@/components/task-chips/subtasks-chip";
 import { taskChipClass } from "@/components/task-chips/task-chip-class";
 import { useTaskCardFields } from "@/components/custom-fields/use-task-card-fields";
 import { useDeleteTask } from "@/hooks/mutations/task/use-delete-task";
-import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
+import useWorkspaceById from "@/hooks/queries/workspace/use-workspace-by-id";
 import { useGetActiveWorkspaceUsers } from "@/hooks/queries/workspace-users/use-get-active-workspace-users";
 import { cn } from "@/lib/cn";
 import { isOwnDomEvent } from "@/lib/is-own-dom-event";
@@ -63,7 +63,7 @@ function TaskCardContent({
   const taskIsCompleted =
     isFinalColumn ?? isTaskCompleted(task.status, columns);
   const hasPriority = Boolean(task.priority) && task.priority !== "no-priority";
-  const { data: workspace } = useActiveWorkspace();
+  const workspace = useWorkspaceById(task.workspaceId);
   const workspaceId = workspace?.id ?? "";
   const { mutateAsync: deleteTask } = useDeleteTask();
   const {

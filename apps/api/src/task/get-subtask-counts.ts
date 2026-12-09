@@ -8,7 +8,7 @@ import { taskIsCompleted } from "./task-is-completed";
 export async function getSubtaskCounts(
   db: TaskReadDatabase,
   taskIds: string[],
-  workspaceId: string,
+  workspaceId: string | readonly string[],
   publicOnly: boolean,
   userId?: string,
 ) {
@@ -32,7 +32,9 @@ export async function getSubtaskCounts(
       and(
         inArray(taskRelationTable.sourceTaskId, taskIds),
         eq(taskRelationTable.relationType, "subtask"),
-        eq(projectTable.workspaceId, workspaceId),
+        typeof workspaceId === "string"
+          ? eq(projectTable.workspaceId, workspaceId)
+          : inArray(projectTable.workspaceId, [...workspaceId]),
         publicOnly ? eq(projectTable.isPublic, true) : undefined,
         userId ? projectAccessCondition(userId, projectTable.id) : undefined,
       ),

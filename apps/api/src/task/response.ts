@@ -352,6 +352,16 @@ export const workspaceBoardSchema = z
         ),
         archivedTasks: z.array(workspaceBoardTaskSchema),
         plannedTasks: z.array(workspaceBoardTaskSchema),
+        workspaces: z
+          .array(
+            z
+              .object({ id: z.string(), name: z.string() })
+              .openapi("WorkspaceBoardWorkspace"),
+          )
+          .openapi({
+            description:
+              "The workspaces the board covers, ordered by name: one unless scope=all.",
+          }),
         projects: z.array(
           z
             .object({
@@ -359,6 +369,7 @@ export const workspaceBoardSchema = z
               name: z.string(),
               slug: z.string(),
               icon: z.string().nullable(),
+              workspaceId: z.string(),
               columnSlugs: z.array(z.string()).openapi({
                 description:
                   "Column slugs this project defines; a task can only be moved into one of them.",

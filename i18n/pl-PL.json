@@ -1005,6 +1005,7 @@
 			"pageTitle": "Tasks",
 			"retry": "Retry",
 			"showCompleted": "Show completed tasks",
+			"allWorkspaces": "All workspaces",
 			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
 		}
 	},

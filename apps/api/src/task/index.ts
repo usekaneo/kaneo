@@ -145,7 +145,7 @@ const workspaceBoardRoute = createRoute({
   tags: ["Tasks"],
   summary: "Workspace board",
   description:
-    "Get one board of the tasks across every active project the caller can access in a workspace. Columns from different projects are merged by slug. Open tasks only, unless includeCompleted=true; archived and planned tasks are never included. Filters apply before pagination. Ordered by due date (undated last), then priority, then position. Responses contain at most 100 tasks (50 by default); continue through pagination.totalPages for the whole board. Large descriptions are omitted with descriptionDeferred=true.",
+    "Get one board of the tasks across every active project the caller can access in a workspace, or with scope=all in every active workspace the caller is a member of and may read projects and tasks in. Columns from different projects are merged by slug. Open tasks only, unless includeCompleted=true; archived and planned tasks are never included. Filters apply before pagination. Ordered by due date (undated last), then priority, then position. Responses contain at most 100 tasks (50 by default); continue through pagination.totalPages for the whole board. Large descriptions are omitted with descriptionDeferred=true.",
   middleware: [
     workspaceAccess.fromQuery(),
     requireWorkspacePermission({ project: ["read"], task: ["read"] }),

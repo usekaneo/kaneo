@@ -4011,6 +4011,7 @@
 		"tasks": {
 			"pageTitle": "Aufgaben",
 			"showCompleted": "Erledigte Aufgaben anzeigen",
+			"allWorkspaces": "Alle Workspaces",
 			"empty": "Keine offenen Aufgaben",
 			"emptyDescription": "Hier erscheinen die Aufgaben aller Projekte, die du in diesem Workspace sehen kannst.",
 			"emptyFiltered": "Keine Aufgaben passen zu den aktuellen Filtern.",

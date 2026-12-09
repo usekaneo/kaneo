@@ -14464,6 +14464,9 @@
 						"showCompleted": {
 							"type": "string"
 						},
+						"allWorkspaces": {
+							"type": "string"
+						},
 						"empty": {
 							"type": "string"
 						},
@@ -14492,6 +14495,7 @@
 					"required": [
 						"pageTitle",
 						"showCompleted",
+						"allWorkspaces",
 						"empty",
 						"emptyDescription",
 						"emptyFiltered",

@@ -35,9 +35,11 @@ type BoardResponse = {
     }>;
     archivedTasks: BoardTask[];
     plannedTasks: BoardTask[];
+    workspaces: Array<{ id: string; name: string }>;
     projects: Array<{
       id: string;
       slug: string;
+      workspaceId: string;
       columnSlugs: string[];
       finalColumnSlugs: string[];
     }>;
@@ -390,6 +392,105 @@ describe("API integration: workspace board", () => {
     );
   });
 
+  it("covers every workspace the caller may read with scope=all", async () => {
+    const member = await createWorkspaceMember({ workspaceName: "Zeta" });
+    const joined = await createWorkspaceMember({ workspaceName: "Alpha" });
+    const limited = await createWorkspaceMember({ workspaceName: "Limited" });
+    const archived = await createWorkspaceMember({ workspaceName: "Old" });
+    const foreign = await createWorkspaceMember({ workspaceName: "Foreign" });
+    const join = (workspaceId: string, role: string) => ({
+      workspaceId,
+      userId: member.user.id,
+      role,
+      joinedAt: new Date(),
+    });
+    await db
+      .insert(schema.workspaceUserTable)
+      .values([
+        join(joined.workspace.id, "member"),
+        join(limited.workspace.id, "limited"),
+        join(archived.workspace.id, "member"),
+      ]);
+    await db.insert(schema.workspaceRoleTable).values({
+      workspaceId: limited.workspace.id,
+      role: "limited",
+      permission: JSON.stringify({ workspace: ["read"], project: ["read"] }),
+    });
+    await db
+      .update(schema.workspaceTable)
+      .set({ archivedAt: new Date() })
+      .where(eq(schema.workspaceTable.id, archived.workspace.id));
+
+    const insertTask = async (workspaceId: string, title: string) => {
+      const { project, columns } = await createProjectFixture({ workspaceId });
+      const [task] = await db
+        .insert(schema.taskTable)
+        .values({
+          projectId: project.id,
+          title,
+          status: "to-do",
+          columnId: columns.todo.id,
+          number: 1,
+          priority: "medium",
+          position: 1,
+        })
+        .returning();
+      return { project, task };
+    };
+    const own = await insertTask(member.workspace.id, "Own");
+    const other = await insertTask(joined.workspace.id, "Joined");
+    await insertTask(limited.workspace.id, "No task read");
+    await insertTask(archived.workspace.id, "Archived workspace");
+    await insertTask(foreign.workspace.id, "Not a member");
+    await db.insert(schema.labelTable).values({
+      name: "Bug",
+      color: "red",
+      taskId: other.task.id,
+      workspaceId: joined.workspace.id,
+    });
+    const [ownBug] = await db
+      .insert(schema.labelTable)
+      .values({ name: "Bug", color: "red", workspaceId: member.workspace.id })
+      .returning();
+
+    mockAuthenticatedSession(member.user);
+    const single = await board(`?workspaceId=${member.workspace.id}`);
+    expect(flatten(single).map((task) => task.id)).toEqual([own.task.id]);
+    expect(single.data.workspaces).toEqual([
+      { id: member.workspace.id, name: "Zeta" },
+    ]);
+
+    const all = await board(`?workspaceId=${member.workspace.id}&scope=all`);
+    expect(all.data.workspaces).toEqual([
+      { id: joined.workspace.id, name: "Alpha" },
+      { id: member.workspace.id, name: "Zeta" },
+    ]);
+    expect(
+      flatten(all)
+        .map((task) => task.title)
+        .sort(),
+    ).toEqual(["Joined", "Own"]);
+    expect(
+      all.data.projects.map((project) => [project.id, project.workspaceId]),
+    ).toEqual(
+      expect.arrayContaining([
+        [own.project.id, member.workspace.id],
+        [other.project.id, joined.workspace.id],
+      ]),
+    );
+    expect(all.data.projects).toHaveLength(2);
+
+    // A label stands for its name and color in every workspace on the board.
+    const labelled = await board(
+      `?workspaceId=${member.workspace.id}&scope=all&labelIds=${ownBug.id}`,
+    );
+    expect(flatten(labelled).map((task) => task.id)).toEqual([other.task.id]);
+    const singleLabelled = await board(
+      `?workspaceId=${member.workspace.id}&labelIds=${ownBug.id}`,
+    );
+    expect(singleLabelled.pagination.total).toBe(0);
+  });
+
   it("rejects malformed query parameters", async () => {
     const member = await createWorkspaceMember();
     mockAuthenticatedSession(member.user);
@@ -398,6 +499,7 @@ describe("API integration: workspace board", () => {
       "&limit=abc",
       "&page=0",
       "&dueBefore=nope",
+      "&scope=everything",
     ]) {
       const response = await request(
         `?workspaceId=${member.workspace.id}${query}`,

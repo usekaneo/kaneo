@@ -13,7 +13,7 @@ import useGetGitlabIntegration from "@/hooks/queries/gitlab-integration/use-get-
 import useGetProject from "@/hooks/queries/project/use-get-project";
 import useGetProjects from "@/hooks/queries/project/use-get-projects";
 import useGetTask from "@/hooks/queries/task/use-get-task";
-import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
+import useWorkspaceById from "@/hooks/queries/workspace/use-workspace-by-id";
 import { generateLink } from "@/lib/generate-link";
 import { getTaskPath } from "@/lib/task-link";
 import { toast } from "@/lib/toast";
@@ -33,7 +33,7 @@ export function useTaskCopyActions({
   const { t } = useTranslation();
   const { data: task } = useGetTask(taskId);
   const { data: project } = useGetProject({ id: projectId, workspaceId });
-  const { data: workspace } = useActiveWorkspace();
+  const workspace = useWorkspaceById(workspaceId);
   const { data: workspaceProjects = [] } = useGetProjects({ workspaceId });
   const { data: github } = useGetGithubIntegration(projectId);
   const { data: gitea } = useGetGiteaIntegration(projectId);

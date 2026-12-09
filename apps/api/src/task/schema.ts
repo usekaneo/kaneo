@@ -231,8 +231,14 @@ const idList = z
 
 export const UNASSIGNED_FILTER = "unassigned";
 
+export const WORKSPACE_BOARD_SCOPES = ["workspace", "all"] as const;
+
 export const workspaceBoardQuery = z.object({
   workspaceId: z.string().min(1),
+  scope: z.enum(WORKSPACE_BOARD_SCOPES).optional().openapi({
+    description:
+      "workspace (default): only workspaceId. all: every active workspace the caller is a member of and may read projects and tasks in.",
+  }),
   projectIds: idList.optional().openapi({
     description:
       "Comma-separated project ids. Omit for every accessible project.",
@@ -248,7 +254,7 @@ export const workspaceBoardQuery = z.object({
   }),
   labelIds: idList.optional().openapi({
     description:
-      "Comma-separated label ids; a task matches when it carries a label of this workspace with the same name and color as any of them.",
+      "Comma-separated label ids; a task matches when it carries a label from a workspace on the board with the same name and color as any of them.",
   }),
   dueBefore: z.string().optional(),
   dueAfter: z.string().optional(),

@@ -4029,6 +4029,7 @@
 		"tasks": {
 			"pageTitle": "Tasks",
 			"showCompleted": "Show completed tasks",
+			"allWorkspaces": "All workspaces",
 			"empty": "No open tasks",
 			"emptyDescription": "Tasks from every project you can see in this workspace show up here.",
 			"emptyFiltered": "No tasks match the current filters.",

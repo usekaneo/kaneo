@@ -112,6 +112,7 @@ export default function TaskDetailsContent({
       <TaskActivity
         taskId={taskId}
         projectId={projectId}
+        workspaceId={workspaceId}
         className="mt-8 border-border border-t pt-6"
       />
     </div>
