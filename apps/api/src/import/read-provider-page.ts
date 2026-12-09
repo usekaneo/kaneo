@@ -13,7 +13,7 @@ export class ProviderImportRateLimitError extends Error {
   }
 }
 
-function rateLimitDelay(error: unknown): number | null | undefined {
+export function rateLimitDelay(error: unknown): number | null | undefined {
   if (!error || typeof error !== "object") return undefined;
   const { status, response } = error as {
     status?: unknown;

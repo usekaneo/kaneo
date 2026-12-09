@@ -554,6 +554,20 @@
       "when": 1795887239165,
       "tag": "0078_tangled_integration",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1796815174343,
+      "tag": "0079_github_task_issue_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1796842630541,
+      "tag": "0080_github_restore_retry",
+      "breakpoints": true
     }
   ]
 }

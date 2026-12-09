@@ -1,3 +1,4 @@
+import { replayGithubRestoreRetries } from "./github-restore-retries";
 import { retryStorageCleanup } from "../storage/cleanup-queue";
 import { cleanupDraftUploads } from "./draft-upload-cleanup";
 import { replayDeferredIssueEdits } from "../plugins/github/services/deferred-issue-edits";
@@ -50,6 +51,13 @@ function withCheckIn<T>(name: string, fn: () => Promise<T>) {
 }
 
 export function initializeScheduler(): void {
+  jobs.push(
+    new Cron(
+      "* * * * *",
+      { protect: true },
+      withCheckIn("github-restore-retries", replayGithubRestoreRetries),
+    ),
+  );
   jobs.push(
     new Cron(
       "* * * * *",

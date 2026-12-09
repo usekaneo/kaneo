@@ -8,6 +8,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -1347,6 +1348,63 @@ export const importRunTable = pgTable(
       table.workspaceId,
       table.createdAt,
     ),
+  ],
+);
+
+export const githubTaskIssueHistoryTable = pgTable(
+  "github_task_issue_history",
+  {
+    taskId: text("task_id")
+      .notNull()
+      .references(() => taskTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaceTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    repositoryId: text("repository_id").notNull(),
+    issueNumber: text("issue_number").notNull(),
+    createdFrom: text("created_from"),
+  },
+  (table) => [
+    primaryKey({
+      columns: [
+        table.taskId,
+        table.workspaceId,
+        table.repositoryId,
+        table.issueNumber,
+      ],
+    }),
+    index("github_task_issue_history_workspace_idx").on(table.workspaceId),
+  ],
+);
+
+export const githubRestoreRetryTable = pgTable(
+  "github_restore_retry",
+  {
+    taskId: text("task_id")
+      .notNull()
+      .references(() => taskTable.id, { onDelete: "cascade" }),
+    integrationId: text("integration_id")
+      .notNull()
+      .references(() => integrationTable.id, { onDelete: "cascade" }),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projectTable.id, { onDelete: "cascade" }),
+    repositoryId: text("repository_id").notNull(),
+    dueAt: timestamp("due_at", { mode: "date" }).notNull(),
+    attempt: integer("attempt").notNull(),
+    revision: text("revision").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.taskId, table.integrationId] }),
+    index("github_restore_retry_due_idx").on(table.dueAt),
+    index("github_restore_retry_integration_idx").on(table.integrationId),
+    index("github_restore_retry_project_idx").on(table.projectId),
   ],
 );
 

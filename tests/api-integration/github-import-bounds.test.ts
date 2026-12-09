@@ -1,12 +1,14 @@
 import { and, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
+import { githubTaskIssueHistoryTable } from "../../apps/api/src/database/schema";
 import type { publishEvent } from "../../apps/api/src/events";
 import { importIssues } from "../../apps/api/src/github-integration/controllers/import-issues";
 import { withGithubImportLock } from "../../apps/api/src/github-integration/import-lock";
 import { IMPORT_PAGES_PER_REQUEST } from "../../apps/api/src/github-integration/import-pages";
 import { createApp } from "../../apps/api/src/index";
 import moveTask from "../../apps/api/src/task/controllers/move-task";
+import * as issueHistory from "../../apps/api/src/plugins/github/services/moved-issue-history";
 import { handleIssueOpened } from "../../apps/api/src/plugins/github/webhooks/issue-opened";
 import {
   initializeWebSocketAdapter,
@@ -1423,3 +1425,86 @@ it.each(["labels", "comments"])(
     );
   },
 );
+
+it("serializes a same-repository import behind the destination counter of a moving task", async () => {
+  const { project, member, config } = await setup();
+  const source = await createProjectFixture({
+    workspaceId: project.workspaceId,
+  });
+  const [sourceIntegration] = await db
+    .insert(schema.integrationTable)
+    .values({
+      projectId: source.project.id,
+      type: "github",
+      isActive: true,
+      config: JSON.stringify(config),
+    })
+    .returning();
+  const [task] = await db
+    .insert(schema.taskTable)
+    .values({
+      projectId: source.project.id,
+      title: "Moving issue",
+      status: "to-do",
+      columnId: source.columns.todo.id,
+      number: 1,
+    })
+    .returning();
+  await db.insert(schema.externalLinkTable).values({
+    taskId: task!.id,
+    integrationId: sourceIntegration!.id,
+    resourceType: "issue",
+    externalId: "1",
+    url: "https://github.com/example/repo/issues/1",
+    metadata: JSON.stringify({ state: "open", createdFrom: "kaneo" }),
+  });
+  const gate = deferred();
+  const original = issueHistory.rememberGithubIssues;
+  const remembering = vi
+    .spyOn(issueHistory, "rememberGithubIssues")
+    .mockImplementationOnce(async (...args) => {
+      await gate.promise;
+      return original(...args);
+    });
+  serveIssues(1);
+  const moving = moveTask({
+    taskId: task!.id,
+    destinationProjectId: project.id,
+    currentUserId: member.user.id,
+  });
+  void moving.catch(() => {});
+  let importing: ReturnType<typeof importIssues> | undefined;
+  try {
+    await vi.waitFor(() => expect(remembering).toHaveBeenCalledTimes(1), {
+      timeout: 5000,
+    });
+    importing = importIssues(project.id);
+    void importing.catch(() => {});
+    await vi.waitFor(
+      async () => {
+        const waiting = await db.execute(sql`select 1 from pg_stat_activity
+        where datname = current_database() and wait_event_type = 'Lock'
+          and query like '%"project"%'`);
+        expect(waiting.rows.length).toBeGreaterThan(0);
+      },
+      { timeout: 5000 },
+    );
+  } finally {
+    gate.resolve();
+    await Promise.allSettled([moving, importing]);
+    remembering.mockRestore();
+  }
+  await moving;
+  expect(await importing).toMatchObject({ imported: 0, skipped: 1 });
+  expect(
+    await db.query.taskTable.findMany({
+      where: eq(schema.taskTable.projectId, project.id),
+    }),
+  ).toMatchObject([{ id: task!.id }]);
+  expect(
+    await db
+      .select()
+      .from(githubTaskIssueHistoryTable)
+      .where(eq(githubTaskIssueHistoryTable.taskId, task!.id)),
+  ).toMatchObject([{ repositoryId: "2", issueNumber: "1" }]);
+}, 20_000);
