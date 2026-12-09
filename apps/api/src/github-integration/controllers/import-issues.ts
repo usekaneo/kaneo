@@ -591,6 +591,19 @@ async function importIssue(
       .returning({ id: taskTable.id });
     return updated ? { id: updated.id, result: "updated" } : null;
   }
+  // Task moves allocate their destination number before locking issue history.
+  // Match that order without consuming a number for a detached issue.
+  const [lockedProject] = await tx
+    .select({ id: projectTable.id })
+    .from(projectTable)
+    .where(
+      and(
+        eq(projectTable.id, projectId),
+        eq(projectTable.workspaceId, workspaceId),
+      ),
+    )
+    .for("no key update");
+  if (!lockedProject) return null;
   await lockGithubIssueHistory(
     tx,
     workspaceId,

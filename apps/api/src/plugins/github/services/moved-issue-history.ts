@@ -8,6 +8,7 @@ import {
 } from "../../../database/schema";
 import { activeIntegrationCondition } from "../../active-integration-condition";
 import { setTimeout as delay } from "node:timers/promises";
+import { rateLimitDelay } from "../../../import/read-provider-page";
 import { isTransientProviderError } from "../../sync/transient-provider-error";
 import { canSyncTask } from "../../sync/eligibility";
 import { confirmedFieldLabels } from "../../sync/field-labels";
@@ -140,7 +141,12 @@ export async function restoreMovedGithubIssue(
           })
         ).data;
       } catch (error) {
-        if (!isTransientProviderError(error) || attempt >= 2) throw error;
+        if (
+          !isTransientProviderError(error) ||
+          rateLimitDelay(error) !== undefined ||
+          attempt >= 2
+        )
+          throw error;
         await delay(250 * 2 ** attempt);
       }
     }

@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { beforeAll, beforeEach, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { githubTaskIssueHistoryTable } from "../../apps/api/src/database/schema";
@@ -319,7 +319,9 @@ it("does not reuse an issue number from a different GitHub repository", async ()
   const other = await f.connect(f.source, 2);
   await moveAndWait(f.taskId, f.source, f.userId);
   expect(mocks.create).toHaveBeenCalledTimes(2);
-  expect(mocks.get).not.toHaveBeenCalled();
+  expect(await f.history()).toMatchObject([
+    { repositoryId: "1", issueNumber: "12" },
+  ]);
   expect(await f.links()).toMatchObject([
     { integrationId: other.id, externalId: "12" },
   ]);
@@ -388,11 +390,129 @@ it("retries a transient historical issue lookup without creating another issue",
   const f = await githubMoveFixture();
   await moveAndWait(f.taskId, f.destination, f.userId);
   await moveAndWait(f.taskId, f.source, f.userId);
+  mocks.get.mockClear();
   mocks.get.mockRejectedValueOnce(
     Object.assign(new Error("timeout"), { name: "TimeoutError" }),
   );
   await moveAndWait(f.taskId, f.destination, f.userId);
-  expect(mocks.get).toHaveBeenCalledTimes(2);
+  // The retry and subsequent guarded state read may share the same API method.
+  expect(mocks.get).toHaveBeenCalledWith(
+    expect.objectContaining({ issue_number: 12 }),
+  );
+  expect(mocks.get.mock.calls.length).toBeGreaterThanOrEqual(2);
+  expect(await f.history()).toEqual([]);
   expect(mocks.create).toHaveBeenCalledTimes(1);
   expect(await f.links()).toHaveLength(1);
 });
+
+it("preserves the close reason of an already closed historical issue", async () => {
+  const f = await githubMoveFixture();
+  await moveAndWait(f.taskId, f.destination, f.userId);
+  await f.connect(f.source);
+  mocks.update.mockClear();
+  mocks.get.mockResolvedValue({
+    data: {
+      number: 12,
+      html_url: "https://git.example/team/repo/issues/12",
+      title: "Moved task",
+      state: "closed",
+      state_reason: "not_planned",
+    },
+  });
+  await moveAndWait(f.taskId, f.source, f.userId, "done");
+  expect(mocks.create).toHaveBeenCalledTimes(1);
+  expect(mocks.update).not.toHaveBeenCalled();
+  const [link] = await f.links();
+  expect(link?.externalId).toBe("12");
+  expect(JSON.parse(link!.metadata!)).toMatchObject({
+    state: "closed",
+    syncInitializationPending: false,
+  });
+});
+
+it("uses the latest task status when it changes during historical lookup", async () => {
+  const f = await githubMoveFixture();
+  await moveAndWait(f.taskId, f.destination, f.userId);
+  await f.connect(f.source);
+  const original = mocks.get.getMockImplementation()!;
+  mocks.get.mockImplementationOnce(async (...args) => {
+    const column = await db.query.columnTable.findFirst({
+      where: and(
+        eq(schema.columnTable.projectId, f.source),
+        eq(schema.columnTable.slug, "done"),
+      ),
+    });
+    expect(column).toBeDefined();
+    await db
+      .update(schema.taskTable)
+      .set({ status: "done", columnId: column!.id })
+      .where(eq(schema.taskTable.id, f.taskId));
+    return original(...args);
+  });
+  mocks.update.mockClear();
+  await moveAndWait(f.taskId, f.source, f.userId);
+  expect(mocks.create).toHaveBeenCalledTimes(1);
+  expect(mocks.update).toHaveBeenCalledWith(
+    expect.objectContaining({
+      issue_number: 12,
+      state: "closed",
+    }),
+  );
+  const [link] = await f.links();
+  expect(JSON.parse(link!.metadata!)).toMatchObject({
+    state: "closed",
+    syncInitializationPending: false,
+  });
+});
+
+it.each(["lookup", "state write"] as const)(
+  "honors Retry-After for a restored issue %s without holding the task lease",
+  async (phase) => {
+    const f = await githubMoveFixture();
+    await moveAndWait(f.taskId, f.destination, f.userId);
+    await moveAndWait(f.taskId, f.source, f.userId);
+    mocks.get.mockClear();
+    mocks.update.mockClear();
+    const mock = phase === "lookup" ? mocks.get : mocks.update;
+    let limitedAt = 0;
+    let retriedAt = 0;
+    const original = mock.getMockImplementation()!;
+    mock.mockImplementationOnce(async () => {
+      limitedAt = performance.now();
+      throw Object.assign(new Error("rate limited"), {
+        status: 429,
+        response: { headers: { "retry-after": "2" } },
+      });
+    });
+    mock.mockImplementationOnce(async (...args) => {
+      retriedAt = performance.now();
+      return original(...args);
+    });
+    const moving = moveAndWait(f.taskId, f.destination, f.userId, "done");
+    try {
+      await vi.waitFor(
+        async () => {
+          expect(limitedAt).toBeGreaterThan(0);
+          expect(mock).toHaveBeenCalledTimes(1);
+          expect(
+            await db.query.jobLeaseTable.findFirst({
+              where: eq(schema.jobLeaseTable.name, `sync-task:${f.taskId}`),
+            }),
+          ).toBeUndefined();
+        },
+        { timeout: 1500 },
+      );
+    } finally {
+      await moving;
+    }
+    expect(retriedAt - limitedAt).toBeGreaterThanOrEqual(1900);
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    expect(await f.history()).toEqual([]);
+    const [link] = await f.links();
+    expect(JSON.parse(link!.metadata!)).toMatchObject({
+      state: "closed",
+      syncInitializationPending: false,
+    });
+  },
+  15_000,
+);

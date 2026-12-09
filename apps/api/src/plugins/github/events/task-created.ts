@@ -5,9 +5,9 @@ import {
 import { canSyncTask } from "../../sync/eligibility";
 import { withTaskSyncCreation } from "../../sync/create-task-issue";
 import { syncTaskFieldLabels } from "../../sync/sync-task-field-labels";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import db from "../../../database";
-import { projectTable } from "../../../database/schema";
+import { projectTable, taskTable } from "../../../database/schema";
 import type { PluginContext, TaskCreatedEvent } from "../../types";
 import { type GitHubConfig, hasVerifiedGitHubBinding } from "../config";
 import {
@@ -17,7 +17,11 @@ import {
 } from "../services/link-manager";
 import { formatIssueBody, formatIssueTitle } from "../utils/format";
 import { taskLinkCommentExists } from "../services/task-link-comment-exists";
-import { initializeTaskState } from "../../sync/initialize-task-state";
+import { rateLimitDelay } from "../../../import/read-provider-page";
+import { isTransientProviderError } from "../../sync/transient-provider-error";
+import { isStateSyncPaused } from "../../sync/state-sync-paused";
+import { syncLatestTaskValue } from "../services/sync-latest-task-value";
+import { isTaskInFinalState } from "../services/task-service";
 import { parseLinkMetadata } from "../utils/parse-link-metadata";
 import { setTimeout as delay } from "node:timers/promises";
 import { restoreMovedGithubIssue } from "../services/moved-issue-history";
@@ -48,6 +52,7 @@ async function createTaskIssue(
 
   if (existingLink && !isIssueInitializationPending(existingLink)) return;
 
+  let restoring = false;
   try {
     const octokit = await getVerifiedInstallationOctokit(config, true);
 
@@ -64,6 +69,7 @@ async function createTaskIssue(
     let createdLink: { id: string; metadata?: string | null } | undefined =
       existingLink;
     let issueNumber = existingLink ? Number(existingLink.externalId) : 0;
+    restoring = !existingLink;
     if (
       !existingLink &&
       (await restoreMovedGithubIssue(event, context, config, octokit))
@@ -77,6 +83,7 @@ async function createTaskIssue(
       createdLink = restoredLink;
       issueNumber = Number(restoredLink.externalId);
     }
+    restoring = false;
     if (!createdLink) {
       const createdIssue = await octokit.rest.issues.create({
         owner: repositoryOwner,
@@ -130,6 +137,7 @@ async function createTaskIssue(
         },
       ).syncRestoredStateOnly
     ) {
+      restoring = true;
       const linkId = createdLink.id;
       for (let attempt = 0; ; attempt++) {
         if (
@@ -148,20 +156,51 @@ async function createTaskIssue(
         );
         if (!current || current.id !== linkId) return;
         try {
-          await initializeTaskState(
-            event,
-            context,
-            current,
-            async (value) =>
-              (
-                await octokit.rest.issues.update({
-                  owner: repositoryOwner,
-                  repo: repositoryName,
-                  issue_number: issueNumber,
-                  state: value === "closed" ? "closed" : "open",
-                })
-              )?.data?.updated_at,
-          );
+          const readState = async () =>
+            (
+              await octokit.rest.issues.get({
+                owner: repositoryOwner,
+                repo: repositoryName,
+                issue_number: issueNumber,
+                request: { timeout: 10_000 },
+              })
+            ).data.state;
+          const task = await db.query.taskTable.findFirst({
+            where: and(
+              eq(taskTable.id, event.taskId),
+              eq(taskTable.projectId, context.projectId),
+            ),
+          });
+          if (!task) return;
+          const expected = { type: "github", config: JSON.stringify(config) };
+          if (!isStateSyncPaused(task.status)) {
+            const target = (await isTaskInFinalState(task)) ? "closed" : "open";
+            const synchronized = await syncLatestTaskValue(
+              task.id,
+              task.projectId,
+              { id: linkId, integrationId: context.integrationId },
+              "state",
+              target,
+              async (value) =>
+                (
+                  await octokit.rest.issues.update({
+                    owner: repositoryOwner,
+                    repo: repositoryName,
+                    issue_number: issueNumber,
+                    state: value === "closed" ? "closed" : "open",
+                    request: { timeout: 10_000 },
+                  })
+                ).data.updated_at,
+              readState,
+              expected,
+              false,
+              true,
+            );
+            if (!synchronized) {
+              if (attempt >= 2) return;
+              continue;
+            }
+          }
           await updateExternalLink(linkId, {
             metadata: {
               syncInitializationPending: false,
@@ -170,7 +209,12 @@ async function createTaskIssue(
           });
           return;
         } catch (error) {
-          if (attempt >= 2) throw error;
+          if (
+            !isTransientProviderError(error) ||
+            rateLimitDelay(error) !== undefined ||
+            attempt >= 2
+          )
+            throw error;
           await delay(250 * 2 ** attempt);
         }
       }
@@ -262,6 +306,13 @@ async function createTaskIssue(
         : {}),
     });
   } catch (error) {
+    // Rate-limit waits must happen after both creation leases are released.
+    if (
+      restoring &&
+      isTransientProviderError(error) &&
+      rateLimitDelay(error) !== undefined
+    )
+      throw error;
     console.error("Failed to create GitHub issue:", error);
   }
 }
@@ -270,7 +321,28 @@ export async function handleTaskCreated(
   event: TaskCreatedEvent,
   context: PluginContext,
 ): Promise<void> {
-  await withTaskSyncCreation(event, context, (current) =>
-    createTaskIssue(current, context),
-  );
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await withTaskSyncCreation(event, context, (current) =>
+        createTaskIssue(current, context),
+      );
+      return;
+    } catch (error) {
+      const retry = rateLimitDelay(error);
+      if (!isTransientProviderError(error) || retry === undefined) throw error;
+      // Keep history/pending state intact if the server requests a longer wait.
+      const wait = Math.max(250, retry ?? 60_000);
+      if (attempt >= 2 || wait > 15 * 60_000) {
+        console.warn(
+          "GitHub task sync rate limit requires later reconciliation",
+          {
+            taskId: event.taskId,
+            integrationId: context.integrationId,
+          },
+        );
+        return;
+      }
+      await delay(wait);
+    }
+  }
 }
