@@ -17,6 +17,7 @@ import {
 } from "../services/link-manager";
 import { formatIssueBody, formatIssueTitle } from "../utils/format";
 import { taskLinkCommentExists } from "../services/task-link-comment-exists";
+import { restoreMovedGithubIssue } from "../services/moved-issue-history";
 import {
   getGithubApp,
   getVerifiedInstallationOctokit,
@@ -61,6 +62,8 @@ async function createTaskIssue(
       existingLink;
     let issueNumber = existingLink ? Number(existingLink.externalId) : 0;
     if (!existingLink) {
+      if (await restoreMovedGithubIssue(event, context, config, octokit))
+        return;
       const createdIssue = await octokit.rest.issues.create({
         owner: repositoryOwner,
         repo: repositoryName,

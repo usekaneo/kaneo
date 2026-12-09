@@ -1,0 +1,162 @@
+import { and, eq } from "drizzle-orm";
+import db from "../../../database";
+import {
+  externalLinkTable,
+  githubTaskIssueHistoryTable,
+  integrationTable,
+  projectTable,
+} from "../../../database/schema";
+import { activeIntegrationCondition } from "../../active-integration-condition";
+import { canSyncTask } from "../../sync/eligibility";
+import { confirmedFieldLabels } from "../../sync/field-labels";
+import { sameConfig } from "../../sync/same-config";
+import type { PluginContext, TaskCreatedEvent } from "../../types";
+import { type GitHubConfig, hasVerifiedGitHubBinding } from "../config";
+import type { getVerifiedInstallationOctokit } from "../utils/github-app";
+import { parseLinkMetadata } from "../utils/parse-link-metadata";
+import type { IntegrationDatabase } from "./integration-task-scope";
+import { createExternalLink, findExternalLink } from "./link-manager";
+
+export async function rememberGithubIssues(
+  tx: IntegrationDatabase,
+  taskId: string,
+  source: { id: string; workspaceId: string },
+) {
+  const links = await tx
+    .select({ link: externalLinkTable, config: integrationTable.config })
+    .from(externalLinkTable)
+    .innerJoin(
+      integrationTable,
+      eq(integrationTable.id, externalLinkTable.integrationId),
+    )
+    .where(
+      and(
+        eq(externalLinkTable.taskId, taskId),
+        eq(externalLinkTable.resourceType, "issue"),
+        eq(integrationTable.projectId, source.id),
+        eq(integrationTable.type, "github"),
+      ),
+    );
+  for (const { link, config: raw } of links) {
+    let config: GitHubConfig;
+    try {
+      config = JSON.parse(raw) as GitHubConfig;
+      if (!config || !hasVerifiedGitHubBinding(config)) continue;
+    } catch {
+      continue;
+    }
+    if (
+      !/^[1-9][0-9]*$/.test(link.externalId) ||
+      !Number.isSafeInteger(Number(link.externalId))
+    )
+      continue;
+    const { createdFrom } = parseLinkMetadata<{ createdFrom: string }>(
+      link.metadata,
+      { externalLinkId: link.id, source: "task_move" },
+    );
+    await tx
+      .insert(githubTaskIssueHistoryTable)
+      .values({
+        taskId,
+        workspaceId: source.workspaceId,
+        repositoryId: String(config.repositoryId),
+        issueNumber: link.externalId,
+        createdFrom:
+          createdFrom === "github" || createdFrom === "kaneo"
+            ? createdFrom
+            : null,
+      })
+      .onConflictDoNothing();
+  }
+}
+
+export async function restoreMovedGithubIssue(
+  event: TaskCreatedEvent,
+  context: PluginContext,
+  config: GitHubConfig,
+  octokit: Awaited<ReturnType<typeof getVerifiedInstallationOctokit>>,
+): Promise<boolean> {
+  const project = await db.query.projectTable.findFirst({
+    where: eq(projectTable.id, context.projectId),
+    columns: { workspaceId: true },
+  });
+  if (!project) return true;
+  const scope = and(
+    eq(githubTaskIssueHistoryTable.taskId, event.taskId),
+    eq(githubTaskIssueHistoryTable.workspaceId, project.workspaceId),
+    eq(githubTaskIssueHistoryTable.repositoryId, String(config.repositoryId)),
+  );
+  const prior = await db
+    .select()
+    .from(githubTaskIssueHistoryTable)
+    .where(scope);
+  if (!prior.length) return false;
+  // Ambiguous or unavailable history must not cause a new remote issue.
+  if (prior.length !== 1) return true;
+  const history = prior[0]!;
+  const { data: issue } = await octokit.rest.issues.get({
+    owner: config.repositoryOwner,
+    repo: config.repositoryName,
+    issue_number: Number(history.issueNumber),
+    request: { timeout: 10_000 },
+  });
+  if (issue.pull_request || String(issue.number) !== history.issueNumber)
+    return true;
+
+  await db.transaction(async (tx) => {
+    const [binding] = await tx
+      .select()
+      .from(integrationTable)
+      .where(
+        and(
+          eq(integrationTable.id, context.integrationId),
+          eq(integrationTable.projectId, context.projectId),
+          eq(integrationTable.type, "github"),
+          activeIntegrationCondition(),
+        ),
+      )
+      .for("update");
+    if (!binding || !sameConfig(binding.config, JSON.stringify(config))) return;
+    const [currentProject] = await tx
+      .select({ id: projectTable.id })
+      .from(projectTable)
+      .where(
+        and(
+          eq(projectTable.id, context.projectId),
+          eq(projectTable.workspaceId, project.workspaceId),
+        ),
+      )
+      .for("key share");
+    if (!currentProject || !(await canSyncTask(event.taskId, binding.id, tx)))
+      return;
+    const occupied = await findExternalLink(
+      binding.id,
+      "issue",
+      history.issueNumber,
+      tx,
+    );
+    if (occupied && occupied.taskId !== event.taskId) return;
+    if (!occupied) {
+      await createExternalLink(
+        {
+          taskId: event.taskId,
+          integrationId: binding.id,
+          resourceType: "issue",
+          externalId: history.issueNumber,
+          url: issue.html_url,
+          title: issue.title,
+          metadata: {
+            state: issue.state,
+            ...(history.createdFrom
+              ? { createdFrom: history.createdFrom }
+              : {}),
+            ...confirmedFieldLabels(issue.labels),
+          },
+        },
+        tx,
+      );
+    }
+    await tx.delete(githubTaskIssueHistoryTable).where(scope);
+  });
+  return true;
+}

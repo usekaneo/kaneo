@@ -17,7 +17,7 @@ export async function reconcileTaskSync(
   projectId: string,
   taskId: string,
   onlyIntegrationId?: string,
-  options?: { includeLegacy?: boolean },
+  options?: { includeLegacyGithub?: boolean },
 ) {
   const integrations = await getSyncIntegrations(
     projectId,

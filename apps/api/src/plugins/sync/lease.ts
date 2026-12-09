@@ -6,6 +6,8 @@ import { SyncLeaseBusyError } from "./lease-busy-error";
 
 const LEASE_MS = 15 * 60 * 1000;
 
+export const taskSyncLeaseKey = (taskId: string) => `sync-task:${taskId}`;
+
 export async function withSyncLease<T>(
   key: string,
   run: () => Promise<T>,

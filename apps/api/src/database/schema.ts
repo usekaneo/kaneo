@@ -8,6 +8,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -1347,6 +1348,38 @@ export const importRunTable = pgTable(
       table.workspaceId,
       table.createdAt,
     ),
+  ],
+);
+
+export const githubTaskIssueHistoryTable = pgTable(
+  "github_task_issue_history",
+  {
+    taskId: text("task_id")
+      .notNull()
+      .references(() => taskTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaceTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    repositoryId: text("repository_id").notNull(),
+    issueNumber: text("issue_number").notNull(),
+    createdFrom: text("created_from"),
+  },
+  (table) => [
+    primaryKey({
+      columns: [
+        table.taskId,
+        table.workspaceId,
+        table.repositoryId,
+        table.issueNumber,
+      ],
+    }),
+    index("github_task_issue_history_workspace_idx").on(table.workspaceId),
   ],
 );
 

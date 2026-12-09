@@ -245,7 +245,7 @@ export function initializeEventSubscriptions(): void {
     "task.moved",
     async (data) => {
       await reconcileTaskSync(data.toProjectId, data.taskId, undefined, {
-        includeLegacy: true,
+        includeLegacyGithub: true,
       });
     },
   );

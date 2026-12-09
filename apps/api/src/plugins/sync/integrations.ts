@@ -7,7 +7,7 @@ import { activeIntegrationCondition } from "../active-integration-condition";
 export async function getSyncIntegrations(
   projectId: string,
   integrationId?: string,
-  { includeLegacy = false }: { includeLegacy?: boolean } = {},
+  { includeLegacyGithub = false }: { includeLegacyGithub?: boolean } = {},
 ) {
   const rows = await db.query.integrationTable.findMany({
     where: and(
@@ -22,7 +22,8 @@ export async function getSyncIntegrations(
       const config = JSON.parse(integration.config) as Record<string, unknown>;
       if (!config || typeof config !== "object" || Array.isArray(config))
         return [];
-      return (includeLegacy || config.syncRules !== undefined) &&
+      return ((includeLegacyGithub && integration.type === "github") ||
+        config.syncRules !== undefined) &&
         readSyncRules(config)
         ? [{ ...integration, parsedConfig: config }]
         : [];

@@ -1,5 +1,7 @@
+import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
+import { githubTaskIssueHistoryTable } from "../../apps/api/src/database/schema";
 import { githubPlugin } from "../../apps/api/src/plugins/github";
 import { giteaPlugin } from "../../apps/api/src/plugins/gitea";
 import { gitlabPlugin } from "../../apps/api/src/plugins/gitlab";
@@ -16,11 +18,15 @@ import {
   createWorkspaceMember,
 } from "./helpers/fixtures";
 
-const mocks = vi.hoisted(() => ({ create: vi.fn(), labels: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  create: vi.fn(),
+  get: vi.fn(),
+  labels: vi.fn(),
+}));
 vi.mock("../../apps/api/src/plugins/github/utils/github-app", () => ({
   getGithubApp: () => ({}),
   getVerifiedInstallationOctokit: async () => ({
-    rest: { issues: { create: mocks.create } },
+    rest: { issues: { create: mocks.create, get: mocks.get } },
   }),
 }));
 vi.mock("../../apps/api/src/plugins/gitea/utils/gitea-api", () => ({
@@ -56,6 +62,7 @@ beforeEach(async () => {
     state: "open",
   };
   mocks.create.mockResolvedValue({ ...issue, data: issue });
+  mocks.get.mockResolvedValue({ data: issue });
   mocks.labels.mockResolvedValue(undefined);
 });
 
@@ -64,7 +71,7 @@ it.each(
     [
       { mode: "labels", qualifying: true, active: true },
       { mode: "labels", qualifying: false, active: true },
-      { mode: "legacy", qualifying: true, active: true },
+      { mode: "legacy", qualifying: provider === "github", active: true },
       { mode: "legacy", qualifying: false, active: false },
       { mode: "invalid", qualifying: false, active: true },
     ].map((scenario) => ({ provider, ...scenario })),
@@ -160,7 +167,7 @@ it.each(
       destination.project.id,
       task!.id,
       undefined,
-      { includeLegacy: true },
+      { includeLegacyGithub: true },
     );
     expect(mocks.create).toHaveBeenCalledTimes(qualifying ? 1 : 0);
     const links = await db.query.externalLinkTable.findMany();
@@ -176,7 +183,7 @@ it.each(
       destination.project.id,
       task!.id,
       undefined,
-      { includeLegacy: true },
+      { includeLegacyGithub: true },
     );
     expect(mocks.create).toHaveBeenCalledTimes(qualifying ? 1 : 0);
     expect(await db.query.externalLinkTable.findMany()).toHaveLength(
@@ -184,3 +191,171 @@ it.each(
     );
   },
 );
+
+const originalReconcile = reconciliation.reconcileTaskSync;
+
+async function moveAndWait(
+  taskId: string,
+  destinationProjectId: string,
+  currentUserId: string,
+) {
+  let complete!: () => void;
+  const reconciled = new Promise<void>((resolve) => {
+    complete = resolve;
+  });
+  vi.spyOn(reconciliation, "reconcileTaskSync").mockImplementationOnce(
+    async (...args) => {
+      try {
+        await originalReconcile(...args);
+      } finally {
+        complete();
+      }
+    },
+  );
+  await moveTask({ taskId, destinationProjectId, currentUserId });
+  await reconciled;
+}
+
+async function githubMoveFixture() {
+  const { workspace, user } = await createWorkspaceMember();
+  const source = await createProjectFixture({ workspaceId: workspace.id });
+  const destination = await createProjectFixture({ workspaceId: workspace.id });
+  const config = {
+    repositoryOwner: "team",
+    repositoryName: "repo",
+    repositoryId: 1,
+    installationId: 2,
+    verifiedGithubAccountId: "3",
+    verifiedByUserId: user.id,
+    commentTaskLinkOnGitHubIssue: false,
+  };
+  async function connect(projectId: string, repositoryId = 1) {
+    const [integration] = await db
+      .insert(schema.integrationTable)
+      .values({
+        projectId,
+        type: "github",
+        isActive: true,
+        config: JSON.stringify({ ...config, repositoryId }),
+      })
+      .returning();
+    return integration!;
+  }
+  const integration = await connect(destination.project.id);
+  const [task] = await db
+    .insert(schema.taskTable)
+    .values({
+      projectId: source.project.id,
+      title: "Moved task",
+      number: 1,
+      status: "to-do",
+      columnId: source.columns.todo.id,
+    })
+    .returning();
+  return {
+    source: source.project.id,
+    destination: destination.project.id,
+    taskId: task!.id,
+    userId: user.id,
+    integration,
+    connect,
+    links: () =>
+      db.query.externalLinkTable.findMany({
+        where: eq(schema.externalLinkTable.taskId, task!.id),
+      }),
+    history: () =>
+      db
+        .select()
+        .from(githubTaskIssueHistoryTable)
+        .where(eq(githubTaskIssueHistoryTable.taskId, task!.id)),
+  };
+}
+
+it("restores a GitHub issue when a task moves out and back", async () => {
+  const f = await githubMoveFixture();
+  await moveAndWait(f.taskId, f.destination, f.userId);
+  await moveAndWait(f.taskId, f.source, f.userId);
+  expect(await f.links()).toEqual([]);
+  expect(await f.history()).toMatchObject([
+    { repositoryId: "1", issueNumber: "12" },
+  ]);
+  await moveAndWait(f.taskId, f.destination, f.userId);
+  expect(mocks.create).toHaveBeenCalledTimes(1);
+  expect(mocks.get).toHaveBeenCalledWith(
+    expect.objectContaining({ issue_number: 12 }),
+  );
+  expect(await f.links()).toMatchObject([
+    { integrationId: f.integration.id, externalId: "12" },
+  ]);
+  expect(await f.history()).toEqual([]);
+});
+
+it("reuses the issue in another project connected to the same GitHub repository", async () => {
+  const f = await githubMoveFixture();
+  await moveAndWait(f.taskId, f.destination, f.userId);
+  const other = await f.connect(f.source);
+  await moveAndWait(f.taskId, f.source, f.userId);
+  expect(mocks.create).toHaveBeenCalledTimes(1);
+  expect(await f.links()).toMatchObject([
+    { integrationId: other.id, externalId: "12" },
+  ]);
+});
+
+it("does not reuse an issue number from a different GitHub repository", async () => {
+  const f = await githubMoveFixture();
+  await moveAndWait(f.taskId, f.destination, f.userId);
+  const other = await f.connect(f.source, 2);
+  await moveAndWait(f.taskId, f.source, f.userId);
+  expect(mocks.create).toHaveBeenCalledTimes(2);
+  expect(mocks.get).not.toHaveBeenCalled();
+  expect(await f.links()).toMatchObject([
+    { integrationId: other.id, externalId: "12" },
+  ]);
+});
+
+it("does not create a replacement issue if the historical issue cannot be read", async () => {
+  const f = await githubMoveFixture();
+  await moveAndWait(f.taskId, f.destination, f.userId);
+  await moveAndWait(f.taskId, f.source, f.userId);
+  mocks.get.mockRejectedValueOnce(new Error("Provider unavailable"));
+  await moveAndWait(f.taskId, f.destination, f.userId);
+  expect(mocks.create).toHaveBeenCalledTimes(1);
+  expect(await f.links()).toEqual([]);
+  expect(await f.history()).toHaveLength(1);
+});
+
+it("waits for in-flight issue creation before committing another task move", async () => {
+  const f = await githubMoveFixture();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const create = mocks.create.getMockImplementation()!;
+  mocks.create.mockImplementationOnce(async (...args) => {
+    await gate;
+    return create(...args);
+  });
+  const first = moveAndWait(f.taskId, f.destination, f.userId);
+  let second: Promise<void> | undefined;
+  try {
+    await vi.waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
+    second = moveAndWait(f.taskId, f.source, f.userId);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    const current = await db.query.taskTable.findFirst({
+      where: eq(schema.taskTable.id, f.taskId),
+    });
+    expect(current?.projectId).toBe(f.destination);
+  } finally {
+    release();
+    await Promise.all([first, second]);
+  }
+  expect(await f.links()).toEqual([]);
+  expect(await f.history()).toMatchObject([
+    { repositoryId: "1", issueNumber: "12" },
+  ]);
+  await moveAndWait(f.taskId, f.destination, f.userId);
+  expect(mocks.create).toHaveBeenCalledTimes(1);
+  expect(await f.links()).toMatchObject([
+    { integrationId: f.integration.id, externalId: "12" },
+  ]);
+});
