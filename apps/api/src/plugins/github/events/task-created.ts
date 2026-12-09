@@ -17,6 +17,9 @@ import {
 } from "../services/link-manager";
 import { formatIssueBody, formatIssueTitle } from "../utils/format";
 import { taskLinkCommentExists } from "../services/task-link-comment-exists";
+import { initializeTaskState } from "../../sync/initialize-task-state";
+import { parseLinkMetadata } from "../utils/parse-link-metadata";
+import { setTimeout as delay } from "node:timers/promises";
 import { restoreMovedGithubIssue } from "../services/moved-issue-history";
 import {
   getGithubApp,
@@ -61,9 +64,20 @@ async function createTaskIssue(
     let createdLink: { id: string; metadata?: string | null } | undefined =
       existingLink;
     let issueNumber = existingLink ? Number(existingLink.externalId) : 0;
-    if (!existingLink) {
-      if (await restoreMovedGithubIssue(event, context, config, octokit))
-        return;
+    if (
+      !existingLink &&
+      (await restoreMovedGithubIssue(event, context, config, octokit))
+    ) {
+      const restoredLink = await findExternalLinkByTaskAndType(
+        event.taskId,
+        context.integrationId,
+        "issue",
+      );
+      if (!restoredLink) return;
+      createdLink = restoredLink;
+      issueNumber = Number(restoredLink.externalId);
+    }
+    if (!createdLink) {
       const createdIssue = await octokit.rest.issues.create({
         owner: repositoryOwner,
         repo: repositoryName,
@@ -105,6 +119,61 @@ async function createTaskIssue(
         metadata: { syncFilterPaused: true },
       });
       return;
+    }
+
+    if (
+      parseLinkMetadata<{ syncRestoredStateOnly?: boolean }>(
+        createdLink.metadata,
+        {
+          externalLinkId: createdLink.id,
+          source: "sync_initialization",
+        },
+      ).syncRestoredStateOnly
+    ) {
+      const linkId = createdLink.id;
+      for (let attempt = 0; ; attempt++) {
+        if (
+          !(await canSyncTask(
+            event.taskId,
+            context.integrationId,
+            undefined,
+            JSON.stringify(config),
+          ))
+        )
+          return;
+        const current = await findExternalLinkByTaskAndType(
+          event.taskId,
+          context.integrationId,
+          "issue",
+        );
+        if (!current || current.id !== linkId) return;
+        try {
+          await initializeTaskState(
+            event,
+            context,
+            current,
+            async (value) =>
+              (
+                await octokit.rest.issues.update({
+                  owner: repositoryOwner,
+                  repo: repositoryName,
+                  issue_number: issueNumber,
+                  state: value === "closed" ? "closed" : "open",
+                })
+              )?.data?.updated_at,
+          );
+          await updateExternalLink(linkId, {
+            metadata: {
+              syncInitializationPending: false,
+              syncRestoredStateOnly: false,
+            },
+          });
+          return;
+        } catch (error) {
+          if (attempt >= 2) throw error;
+          await delay(250 * 2 ** attempt);
+        }
+      }
     }
 
     let comment: string | undefined;

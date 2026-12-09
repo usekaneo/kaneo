@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import db from "../../../database";
 import {
   externalLinkTable,
@@ -7,6 +7,8 @@ import {
   projectTable,
 } from "../../../database/schema";
 import { activeIntegrationCondition } from "../../active-integration-condition";
+import { setTimeout as delay } from "node:timers/promises";
+import { isTransientProviderError } from "../../sync/transient-provider-error";
 import { canSyncTask } from "../../sync/eligibility";
 import { confirmedFieldLabels } from "../../sync/field-labels";
 import { sameConfig } from "../../sync/same-config";
@@ -16,6 +18,23 @@ import type { getVerifiedInstallationOctokit } from "../utils/github-app";
 import { parseLinkMetadata } from "../utils/parse-link-metadata";
 import type { IntegrationDatabase } from "./integration-task-scope";
 import { createExternalLink, findExternalLink } from "./link-manager";
+
+export async function lockGithubIssueHistory(
+  tx: IntegrationDatabase,
+  workspaceId: string,
+  repositoryId: string,
+  issueNumber: string,
+) {
+  const key = JSON.stringify([
+    "github-issue-history",
+    workspaceId,
+    repositoryId,
+    issueNumber,
+  ]);
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`,
+  );
+}
 
 export async function rememberGithubIssues(
   tx: IntegrationDatabase,
@@ -53,6 +72,12 @@ export async function rememberGithubIssues(
     const { createdFrom } = parseLinkMetadata<{ createdFrom: string }>(
       link.metadata,
       { externalLinkId: link.id, source: "task_move" },
+    );
+    await lockGithubIssueHistory(
+      tx,
+      source.workspaceId,
+      String(config.repositoryId),
+      link.externalId,
     );
     await tx
       .insert(githubTaskIssueHistoryTable)
@@ -94,12 +119,34 @@ export async function restoreMovedGithubIssue(
   // Ambiguous or unavailable history must not cause a new remote issue.
   if (prior.length !== 1) return true;
   const history = prior[0]!;
-  const { data: issue } = await octokit.rest.issues.get({
-    owner: config.repositoryOwner,
-    repo: config.repositoryName,
-    issue_number: Number(history.issueNumber),
-    request: { timeout: 10_000 },
-  });
+  const readIssue = async () => {
+    for (let attempt = 0; ; attempt++) {
+      if (
+        !(await canSyncTask(
+          event.taskId,
+          context.integrationId,
+          undefined,
+          JSON.stringify(config),
+        ))
+      )
+        return;
+      try {
+        return (
+          await octokit.rest.issues.get({
+            owner: config.repositoryOwner,
+            repo: config.repositoryName,
+            issue_number: Number(history.issueNumber),
+            request: { timeout: 10_000 },
+          })
+        ).data;
+      } catch (error) {
+        if (!isTransientProviderError(error) || attempt >= 2) throw error;
+        await delay(250 * 2 ** attempt);
+      }
+    }
+  };
+  const issue = await readIssue();
+  if (!issue) return true;
   if (issue.pull_request || String(issue.number) !== history.issueNumber)
     return true;
 
@@ -129,13 +176,26 @@ export async function restoreMovedGithubIssue(
       .for("key share");
     if (!currentProject || !(await canSyncTask(event.taskId, binding.id, tx)))
       return;
+    await lockGithubIssueHistory(
+      tx,
+      project.workspaceId,
+      String(config.repositoryId),
+      history.issueNumber,
+    );
     const occupied = await findExternalLink(
       binding.id,
       "issue",
       history.issueNumber,
       tx,
     );
-    if (occupied && occupied.taskId !== event.taskId) return;
+    if (occupied && occupied.taskId !== event.taskId) {
+      console.warn("GitHub issue history conflicts with an existing link", {
+        taskId: event.taskId,
+        integrationId: binding.id,
+        issueNumber: history.issueNumber,
+      });
+      return;
+    }
     if (!occupied) {
       await createExternalLink(
         {
@@ -147,6 +207,8 @@ export async function restoreMovedGithubIssue(
           title: issue.title,
           metadata: {
             state: issue.state,
+            syncInitializationPending: true,
+            syncRestoredStateOnly: true,
             ...(history.createdFrom
               ? { createdFrom: history.createdFrom }
               : {}),

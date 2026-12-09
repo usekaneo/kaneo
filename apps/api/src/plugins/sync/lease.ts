@@ -47,8 +47,14 @@ export async function withSyncLease<T>(
     return await run();
   } finally {
     clearInterval(renewal);
-    await db.execute(
-      sql`delete from job_lease where name = ${key} and owner = ${owner}`,
-    );
+    try {
+      await db.execute(
+        sql`delete from job_lease where name = ${key} and owner = ${owner}`,
+      );
+    } catch (error) {
+      // A committed operation must not fail because its lease cleanup failed.
+      // The owner-scoped lease expires even if the database is unavailable.
+      console.error("Sync lease release failed", { key, error });
+    }
   }
 }

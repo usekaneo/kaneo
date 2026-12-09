@@ -21,12 +21,15 @@ import {
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   get: vi.fn(),
+  update: vi.fn(),
   labels: vi.fn(),
 }));
 vi.mock("../../apps/api/src/plugins/github/utils/github-app", () => ({
   getGithubApp: () => ({}),
   getVerifiedInstallationOctokit: async () => ({
-    rest: { issues: { create: mocks.create, get: mocks.get } },
+    rest: {
+      issues: { create: mocks.create, get: mocks.get, update: mocks.update },
+    },
   }),
 }));
 vi.mock("../../apps/api/src/plugins/gitea/utils/gitea-api", () => ({
@@ -63,6 +66,9 @@ beforeEach(async () => {
   };
   mocks.create.mockResolvedValue({ ...issue, data: issue });
   mocks.get.mockResolvedValue({ data: issue });
+  mocks.update.mockResolvedValue({
+    data: { ...issue, state: "closed", updated_at: new Date().toISOString() },
+  });
   mocks.labels.mockResolvedValue(undefined);
 });
 
@@ -198,6 +204,7 @@ async function moveAndWait(
   taskId: string,
   destinationProjectId: string,
   currentUserId: string,
+  destinationStatus?: string,
 ) {
   let complete!: () => void;
   const reconciled = new Promise<void>((resolve) => {
@@ -212,7 +219,12 @@ async function moveAndWait(
       }
     },
   );
-  await moveTask({ taskId, destinationProjectId, currentUserId });
+  await moveTask({
+    taskId,
+    destinationProjectId,
+    currentUserId,
+    destinationStatus,
+  });
   await reconciled;
 }
 
@@ -358,4 +370,29 @@ it("waits for in-flight issue creation before committing another task move", asy
   expect(await f.links()).toMatchObject([
     { integrationId: f.integration.id, externalId: "12" },
   ]);
+});
+
+it("synchronizes a restored issue into a final column without creating another", async () => {
+  const f = await githubMoveFixture();
+  await moveAndWait(f.taskId, f.destination, f.userId);
+  await f.connect(f.source);
+  await moveAndWait(f.taskId, f.source, f.userId, "done");
+  expect(mocks.create).toHaveBeenCalledTimes(1);
+  expect(mocks.update).toHaveBeenCalledWith(
+    expect.objectContaining({ issue_number: 12, state: "closed" }),
+  );
+  expect(await f.links()).toHaveLength(1);
+});
+
+it("retries a transient historical issue lookup without creating another issue", async () => {
+  const f = await githubMoveFixture();
+  await moveAndWait(f.taskId, f.destination, f.userId);
+  await moveAndWait(f.taskId, f.source, f.userId);
+  mocks.get.mockRejectedValueOnce(
+    Object.assign(new Error("timeout"), { name: "TimeoutError" }),
+  );
+  await moveAndWait(f.taskId, f.destination, f.userId);
+  expect(mocks.get).toHaveBeenCalledTimes(2);
+  expect(mocks.create).toHaveBeenCalledTimes(1);
+  expect(await f.links()).toHaveLength(1);
 });
