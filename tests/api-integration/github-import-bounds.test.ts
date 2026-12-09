@@ -1501,8 +1501,9 @@ it("serializes a same-repository import behind the destination counter of a movi
     }),
   ).toMatchObject([{ id: task!.id }]);
   expect(
-    await db.query.githubTaskIssueHistoryTable.findMany({
-      where: eq(schema.githubTaskIssueHistoryTable.taskId, task!.id),
-    }),
+    await db
+      .select()
+      .from(schema.githubTaskIssueHistoryTable)
+      .where(eq(schema.githubTaskIssueHistoryTable.taskId, task!.id)),
   ).toMatchObject([{ repositoryId: "2", issueNumber: "1" }]);
 }, 20_000);

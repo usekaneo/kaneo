@@ -17,7 +17,7 @@ import {
 } from "../services/link-manager";
 import { formatIssueBody, formatIssueTitle } from "../utils/format";
 import { taskLinkCommentExists } from "../services/task-link-comment-exists";
-import { rateLimitDelay } from "../../../import/read-provider-page";
+import { githubRestoreRateLimitDelay } from "../utils/restore-rate-limit";
 import { isTransientProviderError } from "../../sync/transient-provider-error";
 import { isStateSyncPaused } from "../../sync/state-sync-paused";
 import { syncLatestTaskValue } from "../services/sync-latest-task-value";
@@ -211,7 +211,7 @@ async function createTaskIssue(
         } catch (error) {
           if (
             !isTransientProviderError(error) ||
-            rateLimitDelay(error) !== undefined ||
+            githubRestoreRateLimitDelay(error) !== undefined ||
             attempt >= 2
           )
             throw error;
@@ -307,11 +307,7 @@ async function createTaskIssue(
     });
   } catch (error) {
     // Rate-limit waits must happen after both creation leases are released.
-    if (
-      restoring &&
-      isTransientProviderError(error) &&
-      rateLimitDelay(error) !== undefined
-    )
+    if (restoring && githubRestoreRateLimitDelay(error) !== undefined)
       throw error;
     console.error("Failed to create GitHub issue:", error);
   }
@@ -328,10 +324,10 @@ export async function handleTaskCreated(
       );
       return;
     } catch (error) {
-      const retry = rateLimitDelay(error);
-      if (!isTransientProviderError(error) || retry === undefined) throw error;
+      const retry = githubRestoreRateLimitDelay(error, attempt);
+      if (retry === undefined) throw error;
       // Keep history/pending state intact if the server requests a longer wait.
-      const wait = Math.max(250, retry ?? 60_000);
+      const wait = Math.max(250, retry);
       if (attempt >= 2 || wait > 15 * 60_000) {
         console.warn(
           "GitHub task sync rate limit requires later reconciliation",

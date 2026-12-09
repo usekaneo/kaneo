@@ -8,7 +8,7 @@ import {
 } from "../../../database/schema";
 import { activeIntegrationCondition } from "../../active-integration-condition";
 import { setTimeout as delay } from "node:timers/promises";
-import { rateLimitDelay } from "../../../import/read-provider-page";
+import { githubRestoreRateLimitDelay } from "../utils/restore-rate-limit";
 import { isTransientProviderError } from "../../sync/transient-provider-error";
 import { canSyncTask } from "../../sync/eligibility";
 import { confirmedFieldLabels } from "../../sync/field-labels";
@@ -143,7 +143,7 @@ export async function restoreMovedGithubIssue(
       } catch (error) {
         if (
           !isTransientProviderError(error) ||
-          rateLimitDelay(error) !== undefined ||
+          githubRestoreRateLimitDelay(error) !== undefined ||
           attempt >= 2
         )
           throw error;
