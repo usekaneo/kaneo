@@ -3,6 +3,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import {
+  activityTable,
   assetTable,
   columnTable,
   customFieldDefinitionTable,
@@ -226,6 +227,16 @@ async function createTask({
           value: value.trim(),
         })),
       );
+    }
+
+    if (task && currentUserId) {
+      await tx.insert(activityTable).values({
+        taskId: task.id,
+        type: "created",
+        userId: currentUserId,
+        content: null,
+        eventData: {},
+      });
     }
 
     return { createdTask: task, workspaceId };

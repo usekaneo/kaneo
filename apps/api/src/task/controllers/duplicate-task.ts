@@ -9,6 +9,7 @@ import {
 } from "../../custom-field/choice-options";
 import db from "../../database";
 import {
+  activityTable,
   assetTable,
   columnTable,
   customFieldDefinitionTable,
@@ -454,6 +455,16 @@ async function duplicateTask({
               )
               .returning()
           : [];
+
+      if (currentUserId) {
+        await tx.insert(activityTable).values({
+          taskId: task.id,
+          type: "created",
+          userId: currentUserId,
+          content: null,
+          eventData: {},
+        });
+      }
 
       return { task, relations };
     });
