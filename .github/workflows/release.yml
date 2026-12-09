@@ -38,10 +38,16 @@ jobs:
     outputs:
       version: ${{ steps.plan.outputs.version }}
     steps:
-      - name: Enforce dispatch from main
+      - name: Enforce maintenance dispatch
+        env:
+          RELEASE_TYPE: ${{ inputs.release_type }}
         run: |
-          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
-            echo "::error::Release must be dispatched from main (current ref: $GITHUB_REF)."
+          if [ "$GITHUB_REF" != "refs/heads/maintenance/2.50" ]; then
+            echo "::error::Run this workflow from maintenance/2.50."
+            exit 1
+          fi
+          if [ "$RELEASE_TYPE" != auto ] && [ "$RELEASE_TYPE" != patch ]; then
+            echo "::error::The maintenance branch publishes 2.50 patch releases only."
             exit 1
           fi
 
@@ -49,6 +55,17 @@ jobs:
         uses: useblacksmith/checkout@2b9fe87d796feea153b455ec2f3125b471a7b0e7 # v1
         with:
           fetch-depth: 0
+
+      - name: Verify the current stable release is on the maintenance branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [[ ! "$latest" =~ ^v2\.50\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::The current stable release is outside the 2.50 line."
+            exit 1
+          fi
+          git merge-base --is-ancestor "refs/tags/$latest" "$GITHUB_SHA"
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -72,6 +89,12 @@ jobs:
         run: |
           set -o pipefail
           pnpm exec semantic-release --dry-run 2>&1 | tee /tmp/release-plan.log
+
+      - name: Verify the planned version and source
+        if: steps.plan.outputs.version != ''
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: node scripts/security/verify-release-source.mjs planned "$VERSION"
 
       - name: Summarise the plan
         env:
@@ -112,7 +135,7 @@ jobs:
         with:
           node-version: 24.22.2
           package-manager-cache: false
-      - name: Wait for successful main CI on this exact commit
+      - name: Wait for successful maintenance CI on this exact commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/ci/require-ci.mjs
@@ -221,8 +244,8 @@ jobs:
           password: ${{ secrets.GH_PACKAGE_TOKEN }}
 
       # Copies the published manifest, so the floating tags are the exact bytes
-      # released. Releases only come from main, so the newest version always
-      # owns its :major and :major.minor tags.
+      # released. Planning verifies that 2.50 is still the current stable line,
+      # and Release runs share the same concurrency group across branches.
       - name: Tag images as latest, major and major.minor
         env:
           OWNER: ${{ github.repository_owner }}

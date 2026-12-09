@@ -45,9 +45,9 @@ function fixture(run) {
       `name: kaneo\nversion: ${chart}\nappVersion: "${pkg}"\n`,
     );
   };
-  const commit = () => {
+  const commit = (message = "fixture") => {
     git("add", ".");
-    git("commit", "--allow-empty", "-m", "fixture");
+    git("commit", "--allow-empty", "-m", message);
     return git("rev-parse", "HEAD");
   };
   try {
@@ -205,4 +205,36 @@ test("semantic-release rejects version drift at verifyRelease before emitting ou
         assert.equal(existsSync(output), false);
       }
     }
+  }));
+
+test("maintenance publishes only 2.50 patches from its exact tip and excludes unreleased main commits", () =>
+  fixture(({ git, commit, first, verify }) => {
+    const branch = "maintenance/2.50";
+    const env = { GITHUB_REF: `refs/heads/${branch}` };
+    const remoteRef = `refs/remotes/origin/${branch}`;
+    git("tag", "v2.50.0", first);
+    const main = commit("unreleased main work");
+    git("update-ref", "refs/remotes/origin/main", main);
+    git("checkout", "-b", branch, first);
+    const patch = commit("production patch");
+    git("update-ref", remoteRef, patch);
+
+    const result = verify("planned", "2.50.1", env);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.output, `source_sha=${patch}\n`);
+    assert.notEqual(verify("planned", "2.51.0", env).status, 0);
+    assert.notEqual(verify("nightly", "", env).status, 0);
+
+    const advanced = commit();
+    git("update-ref", remoteRef, advanced);
+    git("checkout", "--detach", patch);
+    assert.notEqual(verify("planned", "2.50.1", env).status, 0);
+
+    git("checkout", branch);
+    git("merge", "--no-edit", main);
+    git("update-ref", remoteRef, git("rev-parse", "HEAD"));
+    assert.match(
+      verify("planned", "2.50.1", env).stderr,
+      /Maintenance cannot include main commits after v2.50.0/,
+    );
   }));

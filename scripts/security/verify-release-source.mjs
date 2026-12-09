@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 
-// Run from the workflow's main-branch checkout BEFORE checking out a release
+// Run from the workflow's release branch checkout BEFORE checking out a release
 // tag. Never execute verification code taken from an unverified tag.
 const [mode, version = ""] = process.argv.slice(2);
 const git = (...args) =>
@@ -10,17 +10,35 @@ const git = (...args) =>
     stdio: ["ignore", "pipe", "pipe"],
   }).trim();
 const source = process.env.GITHUB_SHA;
+const ref = process.env.GITHUB_REF;
+const maintenance = ref === "refs/heads/maintenance/2.50";
 if (
-  process.env.GITHUB_REF !== "refs/heads/main" ||
+  (ref !== "refs/heads/main" && !maintenance) ||
   !/^[0-9a-f]{40}$/.test(source ?? "")
 ) {
   throw new Error(
-    "Publication must use a main-branch workflow with a full source SHA",
+    "Publication must use an approved release branch and a full source SHA",
   );
+}
+const branch = maintenance ? "maintenance/2.50" : "main";
+const remoteRef = `refs/remotes/origin/${branch}`;
+if (maintenance) {
+  if (mode === "nightly" || !/^2\.50\.(0|[1-9][0-9]*)$/.test(version)) {
+    throw new Error(
+      "The 2.50 maintenance branch can only publish 2.50 patches",
+    );
+  }
+  const baseline = git("rev-parse", "refs/tags/v2.50.0^{commit}");
+  git("merge-base", "--is-ancestor", baseline, source);
+  if (
+    git("merge-base", "--all", source, "refs/remotes/origin/main") !== baseline
+  ) {
+    throw new Error("Maintenance cannot include main commits after v2.50.0");
+  }
 }
 if (git("rev-parse", "HEAD") !== source)
   throw new Error("Checkout does not match the workflow source");
-git("merge-base", "--is-ancestor", source, "refs/remotes/origin/main");
+git("merge-base", "--is-ancestor", source, remoteRef);
 
 let approved = source;
 if (mode === "nightly") {
@@ -34,9 +52,9 @@ if (mode === "nightly") {
   );
   const tag = `refs/tags/v${version}`;
   if (mode === "planned") {
-    if (git("rev-parse", "refs/remotes/origin/main") !== source) {
+    if (git("rev-parse", remoteRef) !== source) {
       throw new Error(
-        "Main advanced since release planning; start a new release run",
+        `Release branch ${branch} advanced since planning; start a new release run`,
       );
     }
     let exists = false;
@@ -47,7 +65,7 @@ if (mode === "nightly") {
     if (exists) throw new Error("The planned release tag already exists");
   } else {
     approved = git("rev-parse", "--verify", `${tag}^{commit}`);
-    git("merge-base", "--is-ancestor", approved, "refs/remotes/origin/main");
+    git("merge-base", "--is-ancestor", approved, remoteRef);
     const pkg = JSON.parse(git("show", `${approved}:package.json`));
     const chart = git("show", `${approved}:charts/kaneo/Chart.yaml`);
     const field = (name) =>
