@@ -111,6 +111,7 @@ export default function TaskSubtasks({
     number: subtask.task.number,
     description: null,
     status: subtask.task.status,
+    isCompleted: subtask.task.isCompleted,
     priority: subtask.task.priority,
     startDate: null,
     dueDate: null,

@@ -9,6 +9,7 @@ import { getPublicProject } from "../../apps/api/src/project/controllers/get-pub
 import deleteTask from "../../apps/api/src/task/controllers/delete-task";
 import getTasks from "../../apps/api/src/task/controllers/get-tasks";
 import moveTask from "../../apps/api/src/task/controllers/move-task";
+import bulkUpdateTasks from "../../apps/api/src/task/controllers/bulk-update-tasks";
 import updateTaskStatus from "../../apps/api/src/task/controllers/update-task-status";
 import * as subtaskParents from "../../apps/api/src/task/get-subtask-parent-projects";
 import getTaskRelations from "../../apps/api/src/task-relation/controllers/get-task-relations";
@@ -147,6 +148,63 @@ describe("API integration: subtask counters", () => {
     expect(await countsFor(project.id, parent.id)).toEqual({
       completed: 1,
       total: 4,
+    });
+  });
+
+  it("preserves completion for subtasks archived from final columns without affecting non-final archives or other relations", async () => {
+    const member = await createWorkspaceMember();
+    const { project } = await createProjectFixture({
+      workspaceId: member.workspace.id,
+    });
+    const parent = await addTask(project.id);
+    const doneChild = await addTask(project.id, "done");
+    const openChild = await addTask(project.id, "to-do");
+    await relate(parent.id, doneChild.id, "subtask");
+    await relate(parent.id, openChild.id, "subtask");
+    await relate(parent.id, doneChild.id, "blocks");
+
+    await updateTaskStatus({
+      id: doneChild.id,
+      status: "archived",
+      currentUserId: member.user.id,
+    });
+    await updateTaskStatus({
+      id: openChild.id,
+      status: "archived",
+      currentUserId: member.user.id,
+    });
+
+    expect(await countsFor(project.id, parent.id)).toEqual({
+      completed: 1,
+      total: 2,
+    });
+
+    const relations = await getTaskRelations(
+      parent.id,
+      member.workspace.id,
+      member.user.id,
+    );
+    const doneSubtaskRel = relations.find(
+      (r) => r.relationType === "subtask" && r.targetTaskId === doneChild.id,
+    );
+    const openSubtaskRel = relations.find(
+      (r) => r.relationType === "subtask" && r.targetTaskId === openChild.id,
+    );
+    const blocksRel = relations.find(
+      (r) => r.relationType === "blocks" && r.targetTaskId === doneChild.id,
+    );
+    expect(doneSubtaskRel?.targetTask?.isCompleted).toBe(true);
+    expect(openSubtaskRel?.targetTask?.isCompleted).toBe(false);
+    expect(blocksRel?.targetTask?.isCompleted).toBe(false);
+
+    await updateTaskStatus({
+      id: doneChild.id,
+      status: "to-do",
+      currentUserId: member.user.id,
+    });
+    expect(await countsFor(project.id, parent.id)).toEqual({
+      completed: 0,
+      total: 2,
     });
   });
 
@@ -555,4 +613,76 @@ it("returns bounded board refresh descriptions and current parent progress", asy
     parentSubtaskCounts: [{ taskId: parent.id, completed: 1, total: 1 }],
   });
   expect(body).not.toHaveProperty("workspaceId");
+});
+
+it("preserves completion only for subtasks archived from a final column and scopes it to subtask targets", async () => {
+  await resetTestDatabase();
+  const member = await createWorkspaceMember();
+  const { project } = await createProjectFixture({
+    workspaceId: member.workspace.id,
+  });
+  const parent = await addTask(project.id);
+  const doneChild = await addTask(project.id, "done");
+  const openChild = await addTask(project.id, "to-do");
+  const blockedDoneTask = await addTask(project.id, "done");
+  await relate(parent.id, doneChild.id, "subtask");
+  await relate(parent.id, openChild.id, "subtask");
+  await relate(parent.id, blockedDoneTask.id, "blocks");
+
+  // Archive both subtasks and the blocked task from their respective columns.
+  await updateTaskStatus({
+    id: doneChild.id,
+    status: "archived",
+    currentUserId: member.user.id,
+  });
+  await updateTaskStatus({
+    id: openChild.id,
+    status: "archived",
+    currentUserId: member.user.id,
+  });
+  await bulkUpdateTasks({
+    taskIds: [blockedDoneTask.id],
+    operation: "updateStatus",
+    value: "archived",
+    workspaceId: member.workspace.id,
+    userId: member.user.id,
+  });
+
+  // Only the subtask archived from "done" counts as completed.
+  const [parentOnBoard] = (
+    await getTasks(project.id)
+  ).data.archivedTasks.filter((t) => t.id === parent.id);
+  expect(parentOnBoard).toBeUndefined();
+  const { data: board } = await getTasks(project.id);
+  const parentRow = board.columns
+    .flatMap((c) => c.tasks)
+    .find((t) => t.id === parent.id);
+  expect(parentRow?.subtaskCounts).toEqual({ completed: 1, total: 2 });
+
+  // Relation endpoint: archived-aware completion applies only to subtask targets.
+  const relations = await getTaskRelations(
+    parent.id,
+    member.workspace.id,
+    member.user.id,
+  );
+  const doneSubtaskRel = relations.find((r) => r.targetTaskId === doneChild.id);
+  const openSubtaskRel = relations.find((r) => r.targetTaskId === openChild.id);
+  const blocksRel = relations.find(
+    (r) => r.targetTaskId === blockedDoneTask.id,
+  );
+  expect(doneSubtaskRel?.targetTask?.isCompleted).toBe(true);
+  expect(openSubtaskRel?.targetTask?.isCompleted).toBe(false);
+  expect(blocksRel?.targetTask?.isCompleted).toBe(false);
+
+  // Reopening the checked archived subtask clears its archived-completion flag.
+  await updateTaskStatus({
+    id: doneChild.id,
+    status: "to-do",
+    currentUserId: member.user.id,
+  });
+  const afterReopen = await getTasks(project.id);
+  const parentAfterReopen = afterReopen.data.columns
+    .flatMap((c) => c.tasks)
+    .find((t) => t.id === parent.id);
+  expect(parentAfterReopen?.subtaskCounts).toEqual({ completed: 0, total: 2 });
 });

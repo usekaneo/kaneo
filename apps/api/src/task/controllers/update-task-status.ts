@@ -4,7 +4,10 @@ import { withLockedTask } from "./with-locked-task";
 import { taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
 import { publishTaskMutation } from "./task-mutation-effects";
-import { resolveTaskStatusColumn } from "./resolve-task-status-column";
+import {
+  resolveCompletedBeforeArchive,
+  resolveTaskStatusColumn,
+} from "./resolve-task-status-column";
 
 async function updateTaskStatus({
   id,
@@ -25,10 +28,22 @@ async function updateTaskStatus({
       existingTask.projectId,
       status,
     );
+    const completedBeforeArchive = await resolveCompletedBeforeArchive(
+      tx,
+      existingTask.projectId,
+      existingTask.status,
+      status,
+    );
 
     const [updatedTask] = await tx
       .update(taskTable)
-      .set({ status, columnId })
+      .set({
+        status,
+        columnId,
+        ...(completedBeforeArchive !== undefined
+          ? { completedBeforeArchive }
+          : {}),
+      })
       .where(eq(taskTable.id, id))
       .returning();
 

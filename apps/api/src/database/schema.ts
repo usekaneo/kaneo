@@ -706,6 +706,9 @@ export const taskTable = pgTable(
     description: text("description"),
     status: text("status").notNull().default("to-do"),
     statusRevision: integer("status_revision").notNull().default(0),
+    completedBeforeArchive: boolean("completed_before_archive")
+      .notNull()
+      .default(false),
     columnId: text("column_id").references(() => columnTable.id, {
       onDelete: "set null",
       onUpdate: "cascade",

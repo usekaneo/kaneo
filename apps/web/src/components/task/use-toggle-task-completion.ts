@@ -16,9 +16,9 @@ export function useToggleTaskCompletion() {
         queryFn: () => getColumns(task.projectId),
         staleTime: 0,
       });
-      const completed = columns.some(
-        (column) => column.slug === task.status && column.isFinal,
-      );
+      const completed =
+        task.isCompleted ??
+        columns.some((column) => column.slug === task.status && column.isFinal);
       const nextColumn = columns.find((column) => column.isFinal !== completed);
       if (!nextColumn) {
         toast.error(t("tasks:subtasks.noCompletionColumn"));

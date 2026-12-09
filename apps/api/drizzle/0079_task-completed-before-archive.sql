@@ -1,0 +1,1 @@
+ALTER TABLE "task" ADD COLUMN "completed_before_archive" boolean DEFAULT false NOT NULL;

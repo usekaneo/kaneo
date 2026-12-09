@@ -43,6 +43,7 @@ async function getTaskRelations(
       title: string;
       status: string;
       isCompleted: boolean;
+      completedBeforeArchive: boolean;
       priority: string | null;
       number: number | null;
       projectId: string;
@@ -58,6 +59,7 @@ async function getTaskRelations(
         title: taskTable.title,
         status: taskTable.status,
         isCompleted: taskIsCompleted,
+        completedBeforeArchive: taskTable.completedBeforeArchive,
         priority: taskTable.priority,
         number: taskTable.number,
         projectId: taskTable.projectId,
@@ -82,11 +84,30 @@ async function getTaskRelations(
 
   return relations
     .filter((rel) => tasks.has(rel.sourceTaskId) && tasks.has(rel.targetTaskId))
-    .map((rel) => ({
-      ...rel,
-      sourceTask: tasks.get(rel.sourceTaskId) ?? null,
-      targetTask: tasks.get(rel.targetTaskId) ?? null,
-    }));
+    .map((rel) => {
+      const { completedBeforeArchive: _srcArchived, ...sourceTask } = tasks.get(
+        rel.sourceTaskId,
+      )!;
+      const {
+        completedBeforeArchive: targetCompletedBeforeArchive,
+        ...target
+      } = tasks.get(rel.targetTaskId)!;
+      const targetTask =
+        rel.relationType === "subtask"
+          ? {
+              ...target,
+              isCompleted:
+                target.isCompleted ||
+                (target.status === "archived" && targetCompletedBeforeArchive),
+            }
+          : target;
+
+      return {
+        ...rel,
+        sourceTask,
+        targetTask,
+      };
+    });
 }
 
 export default getTaskRelations;

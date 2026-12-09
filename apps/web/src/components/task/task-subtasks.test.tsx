@@ -322,4 +322,45 @@ describe("cross-project subtask progress", () => {
       }),
     );
   });
+  it("reopens a checked archived child into the first non-final column", async () => {
+    mocks.fetchColumns.mockResolvedValue([
+      { slug: "queued", isFinal: false },
+      { slug: "shipped", isFinal: true },
+    ]);
+    mocks.getRelations.mockReturnValue({
+      data: [
+        {
+          id: "relation",
+          relationType: "subtask",
+          sourceTaskId: "parent",
+          targetTaskId: "child",
+          targetTask: {
+            id: "child",
+            projectId: "child-project",
+            title: "Archived child",
+            status: "archived",
+            isCompleted: true,
+          },
+        },
+      ],
+    });
+    render(
+      <TaskSubtasks
+        taskId="parent"
+        projectId="parent-project"
+        workspaceId="workspace-1"
+        parentStatus="to-do"
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Toggle child" }));
+    await waitFor(() =>
+      expect(mocks.updateStatus).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: "child",
+          projectId: "child-project",
+          status: "queued",
+        }),
+      ),
+    );
+  });
 });

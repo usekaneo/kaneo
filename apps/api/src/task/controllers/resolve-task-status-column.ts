@@ -31,3 +31,27 @@ export async function resolveTaskStatusColumn(
     message: `Invalid status "${status}". Valid statuses for this project: ${validStatuses.join(", ")}`,
   });
 }
+
+export async function resolveCompletedBeforeArchive(
+  tx: Transaction,
+  projectId: string,
+  previousStatus: string,
+  nextStatus: string,
+): Promise<boolean | undefined> {
+  if (nextStatus !== "archived") return false;
+  if (previousStatus === "archived") return undefined;
+
+  const [finalColumn] = await tx
+    .select({ id: columnTable.id })
+    .from(columnTable)
+    .where(
+      and(
+        eq(columnTable.projectId, projectId),
+        eq(columnTable.slug, previousStatus),
+        eq(columnTable.isFinal, true),
+      ),
+    )
+    .limit(1);
+
+  return Boolean(finalColumn);
+}
