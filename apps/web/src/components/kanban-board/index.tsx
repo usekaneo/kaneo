@@ -36,14 +36,17 @@ import { useBackgroundStore } from "@/store/background";
 import useBulkSelectionStore from "@/store/bulk-selection";
 import useProjectStore from "@/store/project";
 import type { ProjectWithTasks } from "@/types/project";
+import type Task from "@/types/task";
 import BulkToolbar from "../bulk-selection/bulk-toolbar";
 import Column from "./column";
 import TaskCardContent from "./task-card/task-card-content";
-import { useBoardMoveQueue } from "./use-board-move-queue";
+import { type BoardMove, useBoardMoveQueue } from "./use-board-move-queue";
 import { previewBoardMoves } from "./preview-board-moves";
 
 type KanbanBoardProps = {
   project: ProjectWithTasks;
+  completeProject?: ProjectWithTasks;
+  projectTasks?: (tasks: Task[]) => Task[];
   disableDragDrop?: boolean;
   disableCollectionActions?: boolean;
   sortedByNumber?: boolean;
@@ -52,6 +55,8 @@ type KanbanBoardProps = {
 
 function KanbanBoard({
   project,
+  completeProject = project,
+  projectTasks,
   disableDragDrop = false,
   disableCollectionActions = false,
   sortedByNumber = false,
@@ -71,6 +76,11 @@ function KanbanBoard({
   const [activeIsFinal, setActiveIsFinal] = useState<boolean | undefined>();
   const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
   const [sortHintColumnId, setSortHintColumnId] = useState<string | null>(null);
+  const [disableDropAnimation, setDisableDropAnimation] = useState(false);
+  const [optimisticMove, setOptimisticMove] = useState<{
+    base: ProjectWithTasks;
+    move: BoardMove;
+  } | null>(null);
   const { t } = useTranslation();
   const { mutate: reorder, isPending: isReordering } = useMutation({
     mutationFn: ({
@@ -169,6 +179,7 @@ function KanbanBoard({
 
   const handleDragStart = (event: DragStartEvent) => {
     setActiveId(event.active.id);
+    setDisableDropAnimation(false);
     const isFinal = event.active.data?.current?.isFinalColumn;
     setActiveIsFinal(typeof isFinal === "boolean" ? isFinal : undefined);
   };
@@ -223,6 +234,10 @@ function KanbanBoard({
       onSettled();
       return;
     }
+    setOptimisticMove({
+      base: completeProject,
+      move: { activeId, overId, insertAfterTarget },
+    });
     for (const task of moved.tasks)
       markBoardCacheChanged(queryClient, project.id, task.id);
     setProject(moved.project);
@@ -234,7 +249,12 @@ function KanbanBoard({
         expectedTasks: moved.expectedTasks,
         previousBoard: canonical,
       },
-      { onSettled: (_result, error) => onSettled(Boolean(error)) },
+      {
+        onSettled: (_result, error) => {
+          if (error) setOptimisticMove(null);
+          onSettled(Boolean(error));
+        },
+      },
     );
   };
 
@@ -246,10 +266,28 @@ function KanbanBoard({
       commitMove(activeId, overId, onSettled, insertAfterTarget),
     onCancel: () => toast.error(t("tasks:board.reorderFailed")),
   });
-  const queuedProject = useMemo(
-    () => previewBoardMoves(project, pendingMoves, isAutomaticallySorted),
-    [project, pendingMoves, isAutomaticallySorted],
-  );
+  const queuedProject = useMemo(() => {
+    const moves =
+      optimisticMove?.base === completeProject
+        ? [optimisticMove.move, ...pendingMoves]
+        : pendingMoves;
+    const preview = previewBoardMoves(project, moves, isAutomaticallySorted);
+    if (!moves.length || !projectTasks) return preview;
+    return {
+      ...preview,
+      columns: preview.columns.map((column) => ({
+        ...column,
+        tasks: projectTasks(column.tasks),
+      })),
+    };
+  }, [
+    project,
+    completeProject,
+    optimisticMove,
+    pendingMoves,
+    isAutomaticallySorted,
+    projectTasks,
+  ]);
   const dragPreview = useDragPreview(queuedProject);
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
@@ -258,6 +296,7 @@ function KanbanBoard({
     const placement = overId
       ? dragPreview.getDropPlacement(activeId, overId)
       : null;
+    setDisableDropAnimation(Boolean(overId));
     resetDrag();
     if (!overId) return;
     queueMove({
@@ -391,7 +430,11 @@ function KanbanBoard({
           </div>
         </div>
       </div>
-      <DragOverlay dropAnimation={reduceMotion ? null : dropAnimation}>
+      <DragOverlay
+        dropAnimation={
+          reduceMotion || disableDropAnimation ? null : dropAnimation
+        }
+      >
         {activeTask ? (
           <div className="rotate-1 scale-[1.03] shadow-lg transition-[rotate,scale] duration-150 ease-out starting:rotate-0 starting:scale-100 motion-reduce:transition-none">
             <div className="ring-2 ring-ring/35 rounded-lg">

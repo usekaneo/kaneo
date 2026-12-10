@@ -131,6 +131,13 @@ const task: Task = {
   labels: [{ id: "label", name: "Regression label", color: "red" }],
 };
 
+it("does not add a transform transition when sortable disables it", () => {
+  const view = render(<TaskCard task={task} />, { wrapper });
+  const card = view.container.querySelector<HTMLElement>("[data-task-id]");
+  expect(card).not.toBeNull();
+  expect(card?.style.transition).toBe("");
+});
+
 it("starts a drag when the card body is held", async () => {
   render(<TaskCard task={task} isFinalColumn={false} />, { wrapper });
   const title = screen.getByText("Open work");
