@@ -1,4 +1,10 @@
-import { forwardRef, useEffect, useImperativeHandle, useState } from "react";
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { getInitials } from "@/lib/get-initials";
 
@@ -20,24 +26,38 @@ type MentionListProps = {
 const MentionList = forwardRef<MentionListRef, MentionListProps>(
   ({ items, command }, ref) => {
     const [selected, setSelected] = useState(0);
+    const listRef = useRef<HTMLDivElement>(null);
 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset on items change
-    useEffect(() => setSelected(0), [items]);
+    useEffect(() => {
+      setSelected(0);
+      if (listRef.current) listRef.current.scrollTop = 0;
+    }, [items]);
 
     const select = (index: number) => {
       const item = items[index];
       if (item) command(item);
     };
 
+    // A full list is taller than its max height, so keep the keyboard selection
+    // in view. Hover selection must not scroll the list.
+    const moveSelection = (offset: number) => {
+      const next = (selected + offset + items.length) % items.length;
+      setSelected(next);
+      listRef.current?.children
+        .item(next)
+        ?.scrollIntoView({ block: "nearest" });
+    };
+
     useImperativeHandle(ref, () => ({
       onKeyDown: ({ event }) => {
         if (items.length === 0) return false;
         if (event.key === "ArrowUp") {
-          setSelected((s) => (s + items.length - 1) % items.length);
+          moveSelection(-1);
           return true;
         }
         if (event.key === "ArrowDown") {
-          setSelected((s) => (s + 1) % items.length);
+          moveSelection(1);
           return true;
         }
         if (event.key === "Enter") {
@@ -51,7 +71,7 @@ const MentionList = forwardRef<MentionListRef, MentionListProps>(
     if (items.length === 0) return null;
 
     return (
-      <div className="kaneo-mention-list">
+      <div ref={listRef} className="kaneo-mention-list">
         {items.map((item, index) => (
           <button
             type="button"
