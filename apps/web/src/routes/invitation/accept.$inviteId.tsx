@@ -232,21 +232,32 @@ function AcceptInvitation() {
               </AlertDescription>
             </Alert>
           )}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
               size="lg"
+              className="flex-1"
               disabled={isAccepting || isSwitching}
               render={<Link to="/dashboard" />}
             >
               {t("auth:invitation.notNow")}
             </Button>
             {isRecipient ? (
-              <Button size="lg" loading={isAccepting} onClick={accept}>
+              <Button
+                size="lg"
+                className="flex-1"
+                loading={isAccepting}
+                onClick={accept}
+              >
                 {t("auth:invitation.join")}
               </Button>
             ) : (
-              <Button size="lg" loading={isSwitching} onClick={switchAccount}>
+              <Button
+                size="lg"
+                className="flex-1"
+                loading={isSwitching}
+                onClick={switchAccount}
+              >
                 {t("auth:invitation.switchAccount")}
               </Button>
             )}
