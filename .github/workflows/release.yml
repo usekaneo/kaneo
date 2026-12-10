@@ -9,12 +9,10 @@ on:
       release_type:
         description: "Version bump"
         required: true
-        default: auto
+        default: patch
         type: choice
         options:
-          - auto
           - patch
-          - minor
       dry_run:
         description: "Preview the version and notes without releasing anything"
         required: false
@@ -36,11 +34,16 @@ jobs:
       contents: write # semantic-release verifies push permission even on a dry run
     outputs:
       version: ${{ steps.plan.outputs.version }}
+      latest: ${{ steps.targets.outputs.latest }}
+      major: ${{ steps.targets.outputs.major }}
+      minor: ${{ steps.targets.outputs.minor }}
     steps:
-      - name: Enforce maintenance dispatch
+      - name: Enforce maintenance branch and patch bump
+        env:
+          RELEASE_TYPE: ${{ inputs.release_type }}
         run: |
-          if [ "$GITHUB_REF" != "refs/heads/maintenance/2.51" ]; then
-            echo "::error::Run this workflow from maintenance/2.51."
+          if [[ "$GITHUB_REF" != "refs/heads/maintenance/2.51" || "$RELEASE_TYPE" != "patch" ]]; then
+            echo "::error::Select the patch bump on maintenance/2.51."
             exit 1
           fi
 
@@ -48,21 +51,6 @@ jobs:
         uses: useblacksmith/checkout@2b9fe87d796feea153b455ec2f3125b471a7b0e7 # v1
         with:
           fetch-depth: 0
-
-      - name: Verify the current stable release is on the maintenance branch
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TYPE: ${{ inputs.release_type }}
-        run: |
-          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
-          case "$latest:$RELEASE_TYPE" in
-            v2.50.*:minor | v2.51.*:auto | v2.51.*:patch) ;;
-            *)
-              echo "::error::Choose minor to promote 2.50 to 2.51, or auto or patch for an existing 2.51 release."
-              exit 1
-              ;;
-          esac
-          git merge-base --is-ancestor "refs/tags/$latest" "$GITHUB_SHA"
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -87,11 +75,15 @@ jobs:
           set -o pipefail
           pnpm exec semantic-release --dry-run 2>&1 | tee /tmp/release-plan.log
 
-      - name: Verify the planned version and source
+      - name: Verify the planned version and resolve publication tags
+        id: targets
         if: steps.plan.outputs.version != ''
         env:
+          GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.plan.outputs.version }}
-        run: node scripts/security/verify-release-source.mjs planned "$VERSION"
+        run: |
+          node scripts/security/verify-release-source.mjs planned "$VERSION"
+          node scripts/release/release-targets.mjs "$VERSION"
 
       - name: Summarise the plan
         env:
@@ -206,6 +198,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
           RELEASE_TYPE: ${{ inputs.release_type }}
           PLANNED_VERSION: ${{ needs.plan.outputs.version }}
+          PROMOTE_LATEST: ${{ needs.plan.outputs.latest }}
           GIT_AUTHOR_NAME: github-actions[bot]
           GIT_AUTHOR_EMAIL: github-actions[bot]@users.noreply.github.com
           GIT_COMMITTER_NAME: github-actions[bot]
@@ -240,27 +233,25 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GH_PACKAGE_TOKEN }}
 
-      # Copies the published manifest, so the floating tags are the exact bytes
-      # released. Planning verifies the current stable release is in this branch’s history,
-      # and Release runs share the same concurrency group across branches.
-      - name: Tag images as latest, major and major.minor
+      # Copy the published manifest so all aliases refer to the tested image.
+      - name: Promote eligible image tags
         env:
           OWNER: ${{ github.repository_owner }}
           VERSION: ${{ needs.plan.outputs.version }}
+          PROMOTE_LATEST: ${{ needs.plan.outputs.latest }}
+          MAJOR: ${{ needs.plan.outputs.major }}
+          MINOR: ${{ needs.plan.outputs.minor }}
         run: |
-          if [[ ! "$VERSION" =~ ^([0-9]+)\.([0-9]+)\.[0-9]+$ ]]; then
-            echo "::error::Expected a major.minor.patch version, got '$VERSION'."
-            exit 1
-          fi
-          major="${BASH_REMATCH[1]}"
-          minor="${major}.${BASH_REMATCH[2]}"
           for image in kaneo web api; do
             ref="ghcr.io/${OWNER,,}/${image}"
-            docker buildx imagetools create \
-              --tag "${ref}:latest" \
-              --tag "${ref}:${major}" \
-              --tag "${ref}:${minor}" \
-              "${ref}:${VERSION}"
+            tags=(--tag "${ref}:${MINOR}")
+            if [[ -n "$MAJOR" ]]; then
+              tags+=(--tag "${ref}:${MAJOR}")
+            fi
+            if [[ "$PROMOTE_LATEST" == "true" ]]; then
+              tags+=(--tag "${ref}:latest")
+            fi
+            docker buildx imagetools create "${tags[@]}" "${ref}:${VERSION}"
           done
 
   chart-publish:

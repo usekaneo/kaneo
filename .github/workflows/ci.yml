@@ -199,7 +199,7 @@ jobs:
       - name: Test release security controls
         run: |
           docker pull nginx:1.30.6-alpine
-          node --test scripts/security/*.test.mjs scripts/ci/*.test.mjs scripts/contribution-eligibility/*.test.mjs
+          node --test scripts/security/*.test.mjs scripts/ci/*.test.mjs scripts/release/*.test.mjs scripts/contribution-eligibility/*.test.mjs
 
       - name: Run unit tests
         env:
@@ -335,7 +335,7 @@ jobs:
         run: docker compose --env-file /dev/null -p kaneo-ci -f scripts/ci/compose.yml --profile realtime up -d --wait --wait-timeout 120 app second redis
       - name: Verify Redis fan-out
         run: node scripts/ci/realtime.mjs "$KANEO_CI_APP_ORIGIN" "$KANEO_CI_SECOND_ORIGIN"
-      - name: Upgrade from the latest stable release
+      - name: Upgrade from the latest release for this branch
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/ci/upgrade.sh
