@@ -1,3 +1,7 @@
+### Features
+
+- **integration:** add Tangled support from #2171: [82d0c6b](https://github.com/usekaneo/kaneo/commit/82d0c6bf28f93b94da03d5b11d4f4fad85a10370)
+
 ### Bug Fixes
 
 - **web:** keep kanban cards in place after drop: [b168625](https://github.com/usekaneo/kaneo/commit/b168625531b5dcf2bdad77fed77923e77c469669)
