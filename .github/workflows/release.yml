@@ -39,8 +39,8 @@ jobs:
     steps:
       - name: Enforce maintenance dispatch
         run: |
-          if [ "$GITHUB_REF" != "refs/heads/maintenance/2.51" ]; then
-            echo "::error::Run this workflow from maintenance/2.51."
+          if [ "$GITHUB_REF" != "refs/heads/maintenance/2.52" ]; then
+            echo "::error::Run this workflow from maintenance/2.52."
             exit 1
           fi
 
@@ -56,9 +56,9 @@ jobs:
         run: |
           latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
           case "$latest:$RELEASE_TYPE" in
-            v2.50.*:minor | v2.51.*:auto | v2.51.*:patch) ;;
+            v2.51.*:minor | v2.52.*:auto | v2.52.*:patch) ;;
             *)
-              echo "::error::Choose minor to promote 2.50 to 2.51, or auto or patch for an existing 2.51 release."
+              echo "::error::Choose minor to promote 2.51 to 2.52, or auto or patch for an existing 2.52 release."
               exit 1
               ;;
           esac

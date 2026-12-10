@@ -24,7 +24,7 @@ async function main() {
   if (
     !/^[\w.-]+\/[\w.-]+$/.test(repo ?? "") ||
     !/^[a-f0-9]{40}$/.test(sha ?? "") ||
-    !["main", "maintenance/2.51"].includes(branch) ||
+    !["main", "maintenance/2.52"].includes(branch) ||
     process.env.GITHUB_REF !== `refs/heads/${branch}`
   ) {
     throw new Error(

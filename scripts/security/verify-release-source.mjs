@@ -11,7 +11,7 @@ const git = (...args) =>
   }).trim();
 const source = process.env.GITHUB_SHA;
 const ref = process.env.GITHUB_REF;
-const maintenance = ref === "refs/heads/maintenance/2.51";
+const maintenance = ref === "refs/heads/maintenance/2.52";
 if (
   (ref !== "refs/heads/main" && !maintenance) ||
   !/^[0-9a-f]{40}$/.test(source ?? "")
@@ -20,20 +20,22 @@ if (
     "Publication must use an approved release branch and a full source SHA",
   );
 }
-const branch = maintenance ? "maintenance/2.51" : "main";
+const branch = maintenance ? "maintenance/2.52" : "main";
 const remoteRef = `refs/remotes/origin/${branch}`;
 if (maintenance) {
-  if (mode === "nightly" || !/^2\.51\.(0|[1-9][0-9]*)$/.test(version)) {
+  if (mode === "nightly" || !/^2\.52\.(0|[1-9][0-9]*)$/.test(version)) {
     throw new Error(
-      "The maintenance branch can only publish the 2.51 release line",
+      "The maintenance branch can only publish the 2.52 release line",
     );
   }
-  const baseline = git("rev-parse", "refs/tags/v2.50.0^{commit}");
+  const baseline = git("rev-parse", "refs/tags/v2.51.0^{commit}");
+  const mainRef = "refs/remotes/origin/main";
+  const sharedBaseline = git("merge-base", "--all", baseline, mainRef);
   git("merge-base", "--is-ancestor", baseline, source);
-  if (
-    git("merge-base", "--all", source, "refs/remotes/origin/main") !== baseline
-  ) {
-    throw new Error("Maintenance cannot include main commits after v2.50.0");
+  if (git("merge-base", "--all", source, mainRef) !== sharedBaseline) {
+    throw new Error(
+      "Maintenance cannot include main commits outside the v2.51.0 baseline",
+    );
   }
 }
 if (git("rev-parse", "HEAD") !== source)

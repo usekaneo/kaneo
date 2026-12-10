@@ -15,7 +15,7 @@ on:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/maintenance/2.51' && !inputs.latest
+    if: github.ref == 'refs/heads/maintenance/2.52' && !inputs.latest
     permissions:
       contents: read
       packages: write
