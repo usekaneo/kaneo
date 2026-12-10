@@ -1,6 +1,6 @@
 {
-  "id": "74923554-7e45-4cdb-9d1a-5c0f2a52a41c",
-  "prevId": "93e98529-79e1-40cb-800b-5f6f4927135b",
+  "id": "93e98529-79e1-40cb-800b-5f6f4927135b",
+  "prevId": "b7387a1c-6184-472a-a40c-1743ebfbae64",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3520,17 +3520,23 @@
         }
       },
       "indexes": {
-        "workspace_role_workspaceId_idx": {
-          "name": "workspace_role_workspaceId_idx",
+        "workspace_role_workspace_id_role_uidx": {
+          "name": "workspace_role_workspace_id_role_uidx",
           "columns": [
             {
               "expression": "workspace_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
+            },
+            {
+              "expression": "role",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
             }
           ],
-          "isUnique": false,
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -8054,12 +8060,6 @@
           "notNull": true,
           "default": "(now() AT TIME ZONE 'utc')"
         },
-        "dispatch_attempted_at": {
-          "name": "dispatch_attempted_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
         "dispatched_at": {
           "name": "dispatched_at",
           "type": "timestamp",
@@ -8481,13 +8481,6 @@
           "notNull": true,
           "default": "'held'"
         },
-        "next_reconcile_at": {
-          "name": "next_reconcile_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "((now() AT TIME ZONE 'utc') + interval '10 minutes')"
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp",
@@ -8508,27 +8501,6 @@
             },
             {
               "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "ai_reservation_retry_idx": {
-          "name": "ai_reservation_retry_idx",
-          "columns": [
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "next_reconcile_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

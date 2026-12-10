@@ -558,71 +558,78 @@
     {
       "idx": 79,
       "version": "7",
-      "when": 1795887239166,
-      "tag": "0079_agent_assistant",
+      "when": 1796904338036,
+      "tag": "0079_unique_workspace_roles",
       "breakpoints": true
     },
     {
       "idx": 80,
       "version": "7",
-      "when": 1795887239167,
-      "tag": "0080_agent_attachments",
+      "when": 1796904338037,
+      "tag": "0080_agent_assistant",
       "breakpoints": true
     },
     {
       "idx": 81,
       "version": "7",
-      "when": 1795887239168,
-      "tag": "0081_agent_conversation_sharing",
+      "when": 1796904338038,
+      "tag": "0081_agent_attachments",
       "breakpoints": true
     },
     {
       "idx": 82,
       "version": "7",
-      "when": 1795887239169,
-      "tag": "0082_agent_run_touched_projects",
+      "when": 1796904338039,
+      "tag": "0082_agent_conversation_sharing",
       "breakpoints": true
     },
     {
       "idx": 83,
       "version": "7",
-      "when": 1795887239170,
-      "tag": "0083_agent_automations",
+      "when": 1796904338040,
+      "tag": "0083_agent_run_touched_projects",
       "breakpoints": true
     },
     {
       "idx": 84,
       "version": "7",
-      "when": 1795887239171,
-      "tag": "0084_agent_coding_jobs",
+      "when": 1796904338041,
+      "tag": "0084_agent_automations",
       "breakpoints": true
     },
     {
       "idx": 85,
       "version": "7",
-      "when": 1795887239172,
-      "tag": "0085_purple_madrox",
+      "when": 1796904338042,
+      "tag": "0085_agent_coding_jobs",
       "breakpoints": true
     },
     {
       "idx": 86,
       "version": "7",
-      "when": 1795887239173,
-      "tag": "0086_tricky_magik",
+      "when": 1796904338043,
+      "tag": "0086_purple_madrox",
       "breakpoints": true
     },
     {
       "idx": 87,
       "version": "7",
-      "when": 1795887239174,
-      "tag": "0087_real_scarecrow",
+      "when": 1796904338044,
+      "tag": "0087_tricky_magik",
       "breakpoints": true
     },
     {
       "idx": 88,
       "version": "7",
-      "when": 1795887239175,
-      "tag": "0088_agent_admin_code_permission",
+      "when": 1796904338045,
+      "tag": "0088_real_scarecrow",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1796904338046,
+      "tag": "0089_agent_admin_code_permission",
       "breakpoints": true
     }
   ]

@@ -40,6 +40,7 @@ import type { DeviceCodeResponse, InstanceConfig } from "@/lib/api/types";
 import * as auth from "@/lib/auth";
 import { SelfHostedUnlock } from "@/features/sign-in/self-hosted-unlock";
 import { reachableDeviceLink } from "@/lib/device-link";
+import { isSecureServerUrl } from "@/lib/secure-server-url";
 import { i18n } from "@/lib/i18n";
 import { hasSelfHostedUnlock } from "@/lib/purchases";
 import { usePrefs } from "@/lib/session";
@@ -753,6 +754,10 @@ function DeviceStep({
     : undefined;
 
   const openBrowser = async (link: string) => {
+    if (!isSecureServerUrl(link)) {
+      toast.show(t("mobile:errors.httpsRequired"), "error");
+      return;
+    }
     // Tells the approval page to send the user back here when they're done.
     const url = `${link}${link.includes("?") ? "&" : "?"}from=app`;
     try {

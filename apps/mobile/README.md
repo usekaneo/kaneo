@@ -28,7 +28,7 @@ These are admin or desktop tasks that don't fit a phone: integration setup (GitH
 ## Connecting
 
 - **Kaneo Cloud**: tap _Kaneo Cloud_.
-- **Self-hosted**: enter the address you open Kaneo at, e.g. `kaneo.example.com` or `http://192.168.1.20:1337`. If your web app and API are on different hosts, enter the **API** address. `http://` is allowed for LAN/VPN servers on both platforms.
+- **Self-hosted**: enter the address you open Kaneo at, such as `https://kaneo.example.com`. Both Android and iOS require HTTPS. If your web app and API are on different hosts, enter the **API** address. If you previously signed in over HTTP, reconnect over HTTPS and sign in again.
 
 _Continue in browser_ uses the device-authorization client `kaneo-cli`, which Kaneo accepts by default. If an instance sets `DEVICE_AUTH_CLIENT_IDS`, it must include `kaneo-cli` for this option to work. Password, email code and API key sign-in work regardless.
 

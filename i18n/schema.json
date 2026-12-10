@@ -18792,6 +18792,9 @@
 						"unreachable": {
 							"type": "string"
 						},
+						"httpsRequired": {
+							"type": "string"
+						},
 						"sessionExpired": {
 							"type": "string"
 						},
@@ -18835,6 +18838,7 @@
 					"required": [
 						"notSignedIn",
 						"unreachable",
+						"httpsRequired",
 						"sessionExpired",
 						"forbidden",
 						"notFound",

@@ -4699,6 +4699,7 @@
 			"signInRejected": "Giriş server tərəfindən qəbul edilmədi.",
 			"tooManyRequests": "Həddindən artıq sorğu. Bir az gözləyin.",
 			"unreachable": "Serverə qoşulmaq olmur. Bağlantınızı və server ünvanını yoxlayın.",
+			"httpsRequired": "Təhlükəsiz qoşulmaq üçün HTTPS ünvanından istifadə edin.",
 			"uploadFailed": "Yükləmə alınmadı ({{status}})"
 		},
 		"home": {
@@ -5132,7 +5133,7 @@
 			"selfHosted": "Öz serverinizdə",
 			"sendTo": "{{email}} ünvanına göndər",
 			"serverAddress": "Server ünvanı",
-			"serverAddressHint": "Kaneo-nu açdığınız ünvan. TLS olmayan serverlər üçün http:// istifadə edin. API başqa hostda işləyirsə, API ünvanını daxil edin.",
+			"serverAddressHint": "Kaneo-nun HTTPS ünvanını yazın. API başqa serverdədirsə, onun HTTPS ünvanını yazın.",
 			"signIn": "Daxil ol",
 			"signUp": {
 				"name": "Ad",

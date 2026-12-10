@@ -611,7 +611,10 @@ export const workspaceRoleTable = pgTable(
       .notNull(),
   },
   (table) => [
-    index("workspace_role_workspaceId_idx").on(table.workspaceId),
+    uniqueIndex("workspace_role_workspace_id_role_uidx").on(
+      table.workspaceId,
+      table.role,
+    ),
     index("workspace_role_role_idx").on(table.role),
   ],
 );

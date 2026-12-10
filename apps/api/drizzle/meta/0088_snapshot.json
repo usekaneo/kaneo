@@ -1,6 +1,6 @@
 {
-  "id": "cadd1b39-750b-4a86-a2b5-2d2a4c403db5",
-  "prevId": "74923554-7e45-4cdb-9d1a-5c0f2a52a41c",
+  "id": "74923554-7e45-4cdb-9d1a-5c0f2a52a41c",
+  "prevId": "93e98529-79e1-40cb-800b-5f6f4927135b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3520,17 +3520,23 @@
         }
       },
       "indexes": {
-        "workspace_role_workspaceId_idx": {
-          "name": "workspace_role_workspaceId_idx",
+        "workspace_role_workspace_id_role_uidx": {
+          "name": "workspace_role_workspace_id_role_uidx",
           "columns": [
             {
               "expression": "workspace_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
+            },
+            {
+              "expression": "role",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
             }
           ],
-          "isUnique": false,
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}

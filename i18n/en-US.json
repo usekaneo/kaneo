@@ -4532,6 +4532,7 @@
 		"errors": {
 			"notSignedIn": "Not signed in",
 			"unreachable": "Can't reach the server. Check your connection and the server address.",
+			"httpsRequired": "Connect with an HTTPS address to keep your sign-in secure.",
 			"sessionExpired": "Your session has expired. Please sign in again.",
 			"forbidden": "You don't have permission to do that.",
 			"notFound": "Not found.",
@@ -4553,7 +4554,7 @@
 			"captcha": "This server requires a browser check for this step. Use “Continue in browser” instead.",
 			"invalidClient": "This server doesn’t allow device sign-in. Ask its admin to add “kaneo-cli” to DEVICE_AUTH_CLIENT_IDS, or sign in with a password or API key.",
 			"serverAddress": "Server address",
-			"serverAddressHint": "The address you open Kaneo at. Use http:// for servers without TLS. If the API runs on another host, enter the API address.",
+			"serverAddressHint": "Enter the HTTPS address you open Kaneo at. If the API runs on another host, enter its HTTPS address.",
 			"connect": "Connect",
 			"recent": "Recent",
 			"change": "Change",

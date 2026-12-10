@@ -1,6 +1,6 @@
 {
-  "id": "630cf8c6-12f6-4c6e-b7b9-d8308d7b9afd",
-  "prevId": "8e05093f-7bee-40a1-a0e6-97362643b035",
+  "id": "8e05093f-7bee-40a1-a0e6-97362643b035",
+  "prevId": "ddaf66af-00ff-42bd-824c-df79068f7f1d",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3514,17 +3514,23 @@
         }
       },
       "indexes": {
-        "workspace_role_workspaceId_idx": {
-          "name": "workspace_role_workspaceId_idx",
+        "workspace_role_workspace_id_role_uidx": {
+          "name": "workspace_role_workspace_id_role_uidx",
           "columns": [
             {
               "expression": "workspace_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
+            },
+            {
+              "expression": "role",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
             }
           ],
-          "isUnique": false,
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -6910,13 +6916,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "touched_project_ids": {
-          "name": "touched_project_ids",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
         },
         "lease_owner": {
           "name": "lease_owner",

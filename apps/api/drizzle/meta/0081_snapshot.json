@@ -1,6 +1,6 @@
 {
-  "id": "8e05093f-7bee-40a1-a0e6-97362643b035",
-  "prevId": "ddaf66af-00ff-42bd-824c-df79068f7f1d",
+  "id": "ddaf66af-00ff-42bd-824c-df79068f7f1d",
+  "prevId": "710b0ddc-59fd-4f94-bbac-fb256bd33c54",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3514,17 +3514,23 @@
         }
       },
       "indexes": {
-        "workspace_role_workspaceId_idx": {
-          "name": "workspace_role_workspaceId_idx",
+        "workspace_role_workspace_id_role_uidx": {
+          "name": "workspace_role_workspace_id_role_uidx",
           "columns": [
             {
               "expression": "workspace_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
+            },
+            {
+              "expression": "role",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
             }
           ],
-          "isUnique": false,
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -6481,12 +6487,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "shared_at": {
-          "name": "shared_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp",
@@ -6526,22 +6526,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "agent_conversation_shared_idx": {
-          "name": "agent_conversation_shared_idx",
-          "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"agent_conversation\".\"shared_at\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}

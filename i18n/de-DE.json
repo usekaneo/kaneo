@@ -4532,6 +4532,7 @@
 		"errors": {
 			"notSignedIn": "Nicht angemeldet",
 			"unreachable": "Server nicht erreichbar. Prüfe deine Verbindung und die Serveradresse.",
+			"httpsRequired": "Verwende eine HTTPS-Adresse, um dich sicher anzumelden.",
 			"sessionExpired": "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.",
 			"forbidden": "Dazu hast du keine Berechtigung.",
 			"notFound": "Nicht gefunden.",
@@ -4553,7 +4554,7 @@
 			"captcha": "Dieser Server verlangt für diesen Schritt eine Browserprüfung. Nutze stattdessen „Im Browser fortfahren“.",
 			"invalidClient": "Dieser Server erlaubt keine Geräteanmeldung. Bitte die Administration, „kaneo-cli“ zu DEVICE_AUTH_CLIENT_IDS hinzuzufügen, oder melde dich mit Passwort oder API-Schlüssel an.",
 			"serverAddress": "Serveradresse",
-			"serverAddressHint": "Die Adresse, unter der du Kaneo öffnest. Nutze http:// für Server ohne TLS. Läuft die API auf einem anderen Host, gib die API-Adresse ein.",
+			"serverAddressHint": "Gib die HTTPS-Adresse deiner Kaneo-Instanz ein. Wenn die API auf einem anderen Server läuft, gib deren HTTPS-Adresse ein.",
 			"connect": "Verbinden",
 			"recent": "Zuletzt verwendet",
 			"change": "Ändern",

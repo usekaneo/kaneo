@@ -4779,6 +4779,7 @@
 			"signInRejected": "O servidor não aceitou o login.",
 			"tooManyRequests": "Muitas solicitações. Aguarde um momento.",
 			"unreachable": "Não foi possível acessar o servidor. Verifique sua conexão e o endereço do servidor.",
+			"httpsRequired": "Use um endereço HTTPS para entrar com segurança.",
 			"uploadFailed": "Falha no envio ({{status}})"
 		},
 		"home": {
@@ -5216,7 +5217,7 @@
 			"selfHosted": "Auto-hospedado",
 			"sendTo": "Enviar para {{email}}",
 			"serverAddress": "Endereço do servidor",
-			"serverAddressHint": "O endereço onde você abre o Kaneo. Use http:// para servidores sem TLS. Se a API estiver em outro host, digite o endereço da API.",
+			"serverAddressHint": "Digite o endereço HTTPS do Kaneo. Se a API estiver em outro servidor, use o endereço HTTPS dela.",
 			"signIn": "Entrar",
 			"signUp": {
 				"name": "Nome",

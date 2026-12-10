@@ -27,7 +27,7 @@ const updateUserRoute = createRoute({
   tags: ["Admin"],
   summary: "Update a user",
   description:
-    "Change a user's name, email, or instance role. A new email must be verified again. You can't change your own role or remove the last administrator. Requires the `users:update` instance permission; API keys are rejected.",
+    "Change a user's name, email, or instance role. Only instance administrators can change a login email, and the new address must be verified again. You can't change your own role or remove the last administrator. Requires the `users:update` instance permission; API keys are rejected.",
   middleware: [
     requireUserSession,
     requireInstancePermission("users:update"),

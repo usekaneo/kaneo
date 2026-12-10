@@ -9,7 +9,7 @@ import { resetTestDatabase } from "./helpers/database";
 
 const migration = readFileSync(
   new URL(
-    "../../apps/api/drizzle/0088_agent_admin_code_permission.sql",
+    "../../apps/api/drizzle/0089_agent_admin_code_permission.sql",
     import.meta.url,
   ),
   "utf8",
