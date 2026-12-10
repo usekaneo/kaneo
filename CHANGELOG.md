@@ -1,3 +1,45 @@
+### Bug Fixes
+
+- **web:** keep kanban cards in place after drop: [b168625](https://github.com/usekaneo/kaneo/commit/b168625531b5dcf2bdad77fed77923e77c469669)
+- **web:** only size bulk bar to content from sm up: [9122abb](https://github.com/usekaneo/kaneo/commit/9122abb8d125d8e3a4ea84e0cae704109339d6d1)
+- **web:** size bulk selection bar to content so actions don't overflow: [01dbf0c](https://github.com/usekaneo/kaneo/commit/01dbf0c5211dd13c63ae3125bfc8416555cf45a4)
+- **web:** fix test formatting flagged by quality check: [cbe91d6](https://github.com/usekaneo/kaneo/commit/cbe91d6ca2ce01df06efa6a920e0f7f10e4e4312)
+- **web:** prevent text selection on shift-click in list view: [4815969](https://github.com/usekaneo/kaneo/commit/4815969e069effa43d61203636fdc68373ee70ad)
+- **web:** keep long translations inside the inbox header and task properties: [e72765c](https://github.com/usekaneo/kaneo/commit/e72765c74fdb5b4715fa67f530cd373d917a33ff)
+- **web:** refresh workspace list after accepting an invitation: [d02183a](https://github.com/usekaneo/kaneo/commit/d02183ac5719b121cb73412c3f12b73d8f5bad70)
+- **integrations:** send the task creator as actor on task.created: [12f40b1](https://github.com/usekaneo/kaneo/commit/12f40b184801c6ef9254285f29036ff33a792a54)
+- **web:** reset mention list scrolling when results change: [de283b6](https://github.com/usekaneo/kaneo/commit/de283b613c13737487669d747fbfb0b64b1c8ee3)
+- **web:** position the mention popup with tiptap's managed mount: [7d7fa44](https://github.com/usekaneo/kaneo/commit/7d7fa442c2d9d2f6a259d9f6c7375706084faa86)
+- **web:** keep the mention dropdown inside the viewport: [5cf8ef6](https://github.com/usekaneo/kaneo/commit/5cf8ef66bae22552a53533c30deb6cf9f3861cc3)
+- **web:** keep the confirmed targets for bulk deletion: [b6ea0bd](https://github.com/usekaneo/kaneo/commit/b6ea0bd4e6088bca39636b21f67941c29b9ddda3)
+- **web:** align task creation and reorder feedback with API limits: [4a8f17f](https://github.com/usekaneo/kaneo/commit/4a8f17fb2ae194274f45046feace7ce2a04953e1)
+- **security:** harden authorization and release boundaries: [60d2b18](https://github.com/usekaneo/kaneo/commit/60d2b1824a72eda1591e8bcfe755a7c0b69d3664)
+- **roles:** validate stored names and register error messages: [0d497e9](https://github.com/usekaneo/kaneo/commit/0d497e9a6f04198eec918d7b870ffac281685f28)
+- **roles:** avoid control-char regex to satisfy no-control-regex lint: [1030cdc](https://github.com/usekaneo/kaneo/commit/1030cdc014898fe13b3648037f14706d7a442b25)
+- **roles:** reject commas and overly long names in custom workspace roles: [508fd68](https://github.com/usekaneo/kaneo/commit/508fd68e6ab3917571fd96713b4b6957acb54765)
+- **web:** style blockquotes in comment editor and create-task dialog: [23eae2b](https://github.com/usekaneo/kaneo/commit/23eae2b60e525b0a69b7c0760e890a9d886b7cc9)
+- **editor:** preserve literal backticks when pressing Enter: [9436c66](https://github.com/usekaneo/kaneo/commit/9436c6633176a5f881acc8bc160c7d82026f8f19)
+- **editor:** keep caret after inline code whitespace: [4a21281](https://github.com/usekaneo/kaneo/commit/4a212819b3fcdc8c1247ccbd2cdd9a0eda2ca82b)
+- **editor:** preserve literal backticks inside active inline code: [9ec2e20](https://github.com/usekaneo/kaneo/commit/9ec2e2074ed6d1c51df37c35690ac2471707a6df)
+- **editor:** format inline code when whitespace follows backticks: [93a59a0](https://github.com/usekaneo/kaneo/commit/93a59a00c0e550f361104525065ac5910089cdb8)
+- **web:** refresh task title when a prior editor save fails: [35b0e27](https://github.com/usekaneo/kaneo/commit/35b0e274a45fdbc0c2252cd88d482a1a814372f1)
+- **web:** refresh reopened titles after a failed save: [bbed8c1](https://github.com/usekaneo/kaneo/commit/bbed8c17e195679c27923bc3e2286f426c58aaed)
+- **web:** preserve title drafts across task refetches: [63658c0](https://github.com/usekaneo/kaneo/commit/63658c0efd092c3681e815604af8fd4d9d6f3b15)
+- **web:** keep failed title saves scoped to their task: [a971490](https://github.com/usekaneo/kaneo/commit/a97149046dafe17032e622ae8a67a885645a84c4)
+- **web:** queue title saves and warn before leaving with unsaved title: [c4555a1](https://github.com/usekaneo/kaneo/commit/c4555a13e190000794d6cbb05ca84dac809127d1)
+- **web:** save task title on enter or blur instead of while typing: [f8a61ed](https://github.com/usekaneo/kaneo/commit/f8a61edbb958c541cf1f8ea221f89e56d5384ae4)
+- **web:** ignore a column create that finishes after the add row closes: [ab82d61](https://github.com/usekaneo/kaneo/commit/ab82d617fffc301902eb5c31d894d0b3925d3afc)
+- **web:** save a new workflow column when focus leaves the add row: [16d1573](https://github.com/usekaneo/kaneo/commit/16d1573dc1e36a45b32682553809c9bf85de72d0)
+- **web:** remove duplicate close button in public task dialog: [1aa0f7e](https://github.com/usekaneo/kaneo/commit/1aa0f7e994d477e0dc46d868af468d3c6f17412c)
+- **auth:** fold legacy credential emails independently of database locale: [274d8e4](https://github.com/usekaneo/kaneo/commit/274d8e49507a806e8caa44d8e8298c4cf2564920)
+- **api:** preserve exact locale matches for colliding legacy emails: [7bd1771](https://github.com/usekaneo/kaneo/commit/7bd177124f0e8faa9be99de6480cb41c67227d49)
+- **api:** preserve legacy passwords on null rows and normalize locale lookup: [e6af65e](https://github.com/usekaneo/kaneo/commit/e6af65e412b63a8ab5f493e5613dbffeef6ec5e4)
+- **api:** fix login failure from legacy 0003 credential migration: [e3dfa06](https://github.com/usekaneo/kaneo/commit/e3dfa06a52830aea2b616591cc0fa4faf73992ed)
+
+### Documentation
+
+- explain recovery for colliding legacy email addresses: [c41fa62](https://github.com/usekaneo/kaneo/commit/c41fa628b9efebe4decfbb4e826017d5efa1772e)
+
 ### Features
 
 - **web:** track time from task details: #2218
