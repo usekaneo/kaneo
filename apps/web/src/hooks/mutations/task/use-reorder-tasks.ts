@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import reorderTasks, { type TaskReorder } from "@/fetchers/task/reorder-tasks";
 import { rollbackBoardReorder } from "@/components/kanban-board/apply-reorder";
+import { HttpError } from "@/lib/http-error";
 import { invalidateMyWork } from "@/lib/invalidate-my-work";
 import { toast } from "@/lib/toast";
 import type { ProjectWithTasks } from "@/types/project";
@@ -27,14 +28,18 @@ export function useReorderTasks() {
         queryKey: ["tasks", variables.projectId],
       });
     },
-    onError: (_error, { projectId, previousBoard, tasks }) => {
+    onError: (error, { projectId, previousBoard, tasks }) => {
       const queryKey = ["tasks", projectId];
       const current = queryClient.getQueryData<ProjectWithTasks>(queryKey);
       const restored = current
         ? rollbackBoardReorder(current, previousBoard, tasks)
         : null;
       if (restored) queryClient.setQueryData(queryKey, restored);
-      toast.error(t("tasks:board.reorderFailed"));
+      const detail =
+        error instanceof HttpError && [400, 413].includes(error.status)
+          ? (error.issues?.[0]?.message ?? error.message)
+          : undefined;
+      toast.error(t("tasks:board.reorderFailed"), { description: detail });
       void queryClient.invalidateQueries({ queryKey });
     },
   });

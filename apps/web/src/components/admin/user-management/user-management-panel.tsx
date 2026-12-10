@@ -210,6 +210,7 @@ function UserManagementPanel({ initialRole }: UserManagementPanelProps) {
       <EditUserDialog
         user={editingUser}
         currentUserId={currentUser?.id}
+        canChangeEmail={permissions.includes("roles:manage")}
         onClose={() => setEditingUser(null)}
       />
 
