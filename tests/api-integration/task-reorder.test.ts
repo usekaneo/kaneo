@@ -183,19 +183,15 @@ it("rejects a legacy full update superseded by an atomic reorder", async () => {
     });
   try {
     await expect(
-      updateTask(
-        task.id,
-        task.title,
-        task.status,
-        undefined,
-        undefined,
-        project.id,
-        undefined,
-        task.priority,
-        1,
-        undefined,
-        user.id,
-      ),
+      updateTask({
+        id: task.id,
+        title: task.title,
+        status: task.status,
+        projectId: project.id,
+        priority: task.priority,
+        position: 1,
+        currentUserId: user.id,
+      }),
     ).rejects.toMatchObject({ status: 409 });
     expect(
       (

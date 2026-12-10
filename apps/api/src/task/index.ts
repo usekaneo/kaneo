@@ -1087,19 +1087,19 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
 
     validateDateRange(parsedStartDate, parsedDueDate);
 
-    const task = await updateTask(
+    const task = await updateTask({
       id,
       title,
       status,
-      parsedStartDate,
-      parsedDueDate,
+      startDate: parsedStartDate,
+      dueDate: parsedDueDate,
       projectId,
       description,
       priority,
       position,
       userId,
       currentUserId,
-    );
+    });
 
     return c.json(task, 200);
   })

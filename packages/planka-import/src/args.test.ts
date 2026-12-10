@@ -46,20 +46,59 @@ describe("parseArgs", () => {
     expect(parsed.yes).toBe(true);
   });
 
-  it("keeps a value that looks like a flag when given inline", () => {
-    const parsed = parseArgs(["--planka-password=--weird--"]);
+  it("keeps flag-like and empty values when given inline", () => {
+    const parsed = parseArgs([
+      "--planka-password=--weird--",
+      "--project=--dry-run",
+      "--report=",
+      "--dry-run",
+    ]);
 
     expect(parsed.plankaPassword).toBe("--weird--");
+    expect(parsed.projects).toEqual(["--dry-run"]);
+    expect(parsed.report).toBe("");
+    expect(parsed.dryRun).toBe(true);
+  });
+
+  it("accepts a lone hyphen as a value", () => {
+    expect(parseArgs(["--project", "-"]).projects).toEqual(["-"]);
   });
 
   it("rejects unknown options", () => {
     expect(() => parseArgs(["--nope"])).toThrow("Unknown option: --nope");
   });
 
+  it("rejects unexpected positional arguments", () => {
+    expect(() => parseArgs(["--dry-run", "Marketing"])).toThrow(
+      "Unknown option: Marketing",
+    );
+  });
+
   it("rejects a flag that is missing its value", () => {
     expect(() => parseArgs(["--workspace"])).toThrow(
       "--workspace requires a value",
     );
+  });
+
+  it.each([
+    ["--icon", "--dry-run"],
+    ["--project", "--dry-run"],
+    ["--workspace", "-y"],
+    ["--project", "--project"],
+    ["--icon", "--report=plan.json"],
+  ])("rejects %s without a value before %s", (option, nextFlag) => {
+    expect(() => parseArgs([option, nextFlag])).toThrow(
+      `${option} requires a value`,
+    );
+  });
+
+  it("accepts hyphen-prefixed values that are not recognized options", () => {
+    expect(
+      parseArgs(["--planka-password", "-secret", "--project", "--legacy"]),
+    ).toMatchObject({
+      plankaPassword: "-secret",
+      projects: ["--legacy"],
+    });
   });
 });
 
