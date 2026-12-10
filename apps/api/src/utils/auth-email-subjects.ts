@@ -41,10 +41,10 @@ const subjects = {
 type SubjectLocale = keyof typeof subjects;
 
 function getSubjectLocale(locale?: string | null): SubjectLocale {
-  const normalized = locale?.toLowerCase() ?? "";
+  const normalized = locale?.toLowerCase().replaceAll("_", "-") ?? "";
   if (normalized === "zh-tw") return "zh-tw";
-  const language = normalized.split(/[-_]/)[0] ?? "";
-  return language in subjects ? (language as SubjectLocale) : "en";
+  const language = normalized.split("-")[0] ?? "";
+  return Object.hasOwn(subjects, language) ? (language as SubjectLocale) : "en";
 }
 
 export function getAuthEmailSubjects(

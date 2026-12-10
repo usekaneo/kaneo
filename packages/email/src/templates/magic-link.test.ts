@@ -29,6 +29,17 @@ describe("MagicLinkEmail", () => {
     expect(html).toContain("Hjælp");
   });
 
+  it("renders Danish copy for an underscore-form locale", async () => {
+    const html = await render(
+      createElement(MagicLinkEmail, {
+        magicLink: "https://kaneo.example/auth",
+        locale: "da_DK",
+      }),
+    );
+    expect(html).toContain('lang="da"');
+    expect(html).toContain("Log ind på Kaneo");
+  });
+
   it("renders Traditional Chinese copy for a zh-TW locale", async () => {
     const html = await render(
       createElement(MagicLinkEmail, {

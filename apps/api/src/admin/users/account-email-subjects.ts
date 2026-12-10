@@ -40,10 +40,10 @@ export function accountEmailSubject(
   locale: string | null,
   instanceName = "Kaneo",
 ) {
-  const normalized = locale?.toLowerCase() ?? "";
+  const normalized = locale?.toLowerCase().replaceAll("_", "-") ?? "";
   const key = normalized === "zh-tw" ? normalized : normalized.split("-")[0];
   const copy: Subjects =
-    key && key in subjects
+    key && Object.hasOwn(subjects, key)
       ? subjects[key as keyof typeof subjects]
       : subjects.en;
   return copy[kind].replace("{{instanceName}}", () => instanceName);

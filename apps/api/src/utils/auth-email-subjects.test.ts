@@ -24,6 +24,15 @@ describe("getAuthEmailSubjects", () => {
     );
   });
 
+  it("falls back to English for inherited property names", () => {
+    const subjects = getAuthEmailSubjects("constructor", "Acme");
+    expect(subjects.magicLinkSubject).toBe("Login for Acme");
+    expect(subjects.otpSubject("123456")).toBe(
+      "123456 is your Acme sign-in code",
+    );
+    expect(subjects.passwordResetSubject).toBe("Reset your Acme password");
+  });
+
   it("falls back to English", () => {
     expect(getAuthEmailSubjects(null).passwordResetSubject).toBe(
       "Reset your Kaneo password",

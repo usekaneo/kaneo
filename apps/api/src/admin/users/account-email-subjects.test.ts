@@ -11,6 +11,18 @@ describe("accountEmailSubject", () => {
     );
   });
 
+  it("accepts underscore-form tags", () => {
+    expect(accountEmailSubject("reset", "da_DK", "Acme")).toBe(
+      "Vælg en ny Acme-adgangskode",
+    );
+  });
+
+  it("falls back to English for inherited property names", () => {
+    expect(accountEmailSubject("setup", "constructor", "Acme")).toBe(
+      "Set up your Acme account",
+    );
+  });
+
   it("falls back to English for a locale without email copy", () => {
     expect(accountEmailSubject("reset", "xx-XX", "Acme")).toBe(
       "Choose a new Acme password",

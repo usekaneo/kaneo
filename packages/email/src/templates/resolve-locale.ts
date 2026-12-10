@@ -16,7 +16,7 @@ const htmlLangs: Record<EmailLocale, string> = {
 export function resolveEmailLocale(locale?: string | null): EmailLocale {
   if (!locale) return defaultLocale;
 
-  const normalized = locale.toLowerCase();
+  const normalized = locale.toLowerCase().replaceAll("_", "-");
 
   const exact = supportedLocales.find((l) => l === normalized);
   if (exact) return exact;

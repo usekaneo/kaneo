@@ -8,5 +8,13 @@ describe("workspace invitation email copy", () => {
       "Mette har inviteret dig til Design på Acme",
     );
     expect(getInvitationRoleLabel("da-DK", "member")).toBe("Medlem");
+    expect(getInvitationRoleLabel("da_DK", "member")).toBe("Medlem");
+  });
+
+  it("matches the whole language subtag", () => {
+    expect(getInvitationRoleLabel("dav-KE", "member")).toBe("Member");
+    expect(getInvitationRoleLabel("zh_TW", "member")).toBe(
+      getInvitationRoleLabel("zh-TW", "member"),
+    );
   });
 });
