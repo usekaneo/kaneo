@@ -61,3 +61,17 @@ it("does not scroll the list when the pointer selects an item", () => {
   expect(option("Carol Chen")).toHaveClass("is-active");
   expect(scrollIntoView).not.toHaveBeenCalled();
 });
+
+it("returns the selected result into view when the item list changes", () => {
+  const command = vi.fn();
+  const { rerender } = render(
+    <MentionList items={members} command={command} />,
+  );
+  const list = option("Alice Anders").parentElement!;
+  list.scrollTop = 100;
+
+  rerender(<MentionList items={members.slice(0, 2)} command={command} />);
+
+  expect(option("Alice Anders")).toHaveClass("is-active");
+  expect(list.scrollTop).toBe(0);
+});
