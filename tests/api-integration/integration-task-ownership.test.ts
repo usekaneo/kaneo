@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import * as eligibility from "../../apps/api/src/plugins/sync/eligibility";
 import {
   afterEach,
@@ -159,7 +159,10 @@ async function expectPrivateTask(taskId: string) {
   ).toEqual([]);
   expect(
     await db.query.activityTable.findMany({
-      where: eq(schema.activityTable.taskId, taskId),
+      where: and(
+        eq(schema.activityTable.taskId, taskId),
+        ne(schema.activityTable.type, "moved"),
+      ),
     }),
   ).toEqual([]);
 }

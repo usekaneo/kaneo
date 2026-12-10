@@ -119,6 +119,21 @@ describe("Tangled webhook delivery", () => {
     expect(statuses).toMatchObject([
       { taskId: context.task.id, oldStatus: "done", newStatus: "in-progress" },
     ]);
+    expect(
+      await db.query.activityTable.findMany({
+        where: and(
+          eq(schema.activityTable.taskId, context.task.id),
+          eq(schema.activityTable.type, "status_changed"),
+        ),
+      }),
+    ).toEqual([
+      expect.objectContaining({
+        taskId: context.task.id,
+        type: "status_changed",
+        userId: null,
+        eventData: { oldStatus: "done", newStatus: "in-progress" },
+      }),
+    ]);
     expect(relationRefreshes).toMatchObject([
       { projectId: context.project.id },
     ]);
@@ -128,6 +143,14 @@ describe("Tangled webhook delivery", () => {
     ).toBe(200);
     expect(statuses).toHaveLength(1);
     expect(relationRefreshes).toHaveLength(1);
+    expect(
+      await db.query.activityTable.findMany({
+        where: and(
+          eq(schema.activityTable.taskId, context.task.id),
+          eq(schema.activityTable.type, "status_changed"),
+        ),
+      }),
+    ).toHaveLength(1);
   });
 
   it("publishes updates when a workflow changes only the column of a linked task", async () => {

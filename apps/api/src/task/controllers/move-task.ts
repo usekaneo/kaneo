@@ -225,6 +225,26 @@ async function moveTask({
       .set({ projectId: destinationProjectId })
       .where(eq(assetTable.taskId, taskId));
 
+    await createActivities(
+      [
+        {
+          taskId,
+          type: "moved",
+          userId: currentUserId,
+          content: null,
+          eventData: {
+            fromProjectId: sourceProject.id,
+            fromProjectName: sourceProject.name,
+            toProjectId: destinationProject.id,
+            toProjectName: destinationProject.name,
+            oldStatus: existingTask.status,
+            newStatus: resolvedColumn.slug,
+          },
+        },
+      ],
+      tx,
+    );
+
     return movedTask;
   });
 

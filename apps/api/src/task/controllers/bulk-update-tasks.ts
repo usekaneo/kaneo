@@ -12,6 +12,7 @@ import {
   taskReminderSentTable,
   workspaceUserTable,
 } from "../../database/schema";
+import createActivities from "../../activity/controllers/create-activities";
 import {
   validateAndParseDate,
   validateDateRange,
@@ -159,6 +160,26 @@ async function bulkUpdateTasks({
             throw new HTTPException(409, {
               message: "Tasks changed projects; retry the operation",
             });
+          const statusActivities = changed.flatMap((updatedTask) => {
+            const prior = beforeById.get(updatedTask.id)!;
+            return prior.status !== updatedTask.status
+              ? [
+                  {
+                    taskId: updatedTask.id,
+                    type: "status_changed",
+                    userId,
+                    content: null,
+                    eventData: {
+                      oldStatus: prior.status,
+                      newStatus: updatedTask.status,
+                    },
+                  },
+                ]
+              : [];
+          });
+          if (statusActivities.length > 0) {
+            await createActivities(statusActivities, tx);
+          }
           result.push(...changed);
         }
         return { updatedTasks: result, beforeById };
@@ -224,6 +245,25 @@ async function bulkUpdateTasks({
           .update(taskTable)
           .set({ priority: value })
           .where(inArray(taskTable.id, foundIds));
+        const priorityActivities = locked.flatMap((task) =>
+          task.priority !== value
+            ? [
+                {
+                  taskId: task.id,
+                  type: "priority_changed",
+                  userId,
+                  content: null,
+                  eventData: {
+                    oldPriority: task.priority,
+                    newPriority: value,
+                  },
+                },
+              ]
+            : [],
+        );
+        if (priorityActivities.length > 0) {
+          await createActivities(priorityActivities, tx);
+        }
         return locked;
       });
       updatedCount = before.length;
@@ -285,6 +325,33 @@ async function bulkUpdateTasks({
           .update(taskTable)
           .set({ userId: assigneeId })
           .where(inArray(taskTable.id, foundIds));
+        const assigneeActivities = locked.flatMap((task) => {
+          if (task.userId === assigneeId) return [];
+          return [
+            assigneeId
+              ? {
+                  taskId: task.id,
+                  type: "assignee_changed",
+                  userId,
+                  content: null,
+                  eventData: {
+                    newAssigneeId: assigneeId,
+                    newAssignee: assignee?.name ?? undefined,
+                    isSelfAssigned: userId === assigneeId,
+                  },
+                }
+              : {
+                  taskId: task.id,
+                  type: "unassigned",
+                  userId,
+                  content: null,
+                  eventData: {},
+                },
+          ];
+        });
+        if (assigneeActivities.length > 0) {
+          await createActivities(assigneeActivities, tx);
+        }
         return locked;
       });
       updatedCount = before.length;
@@ -521,6 +588,33 @@ async function bulkUpdateTasks({
             title: taskTable.title,
             dueDate: taskTable.dueDate,
           });
+        const dueDateActivities = updatedTasks.flatMap((updatedTask) => {
+          const prior = beforeById.get(updatedTask.id)!;
+          if (prior.dueDate?.getTime() === updatedTask.dueDate?.getTime()) {
+            return [];
+          }
+          return [
+            {
+              taskId: updatedTask.id,
+              type: "due_date_changed",
+              userId,
+              content: null,
+              eventData: {
+                oldDueDate:
+                  prior.dueDate instanceof Date
+                    ? prior.dueDate.toISOString()
+                    : (prior.dueDate ?? null),
+                newDueDate:
+                  updatedTask.dueDate instanceof Date
+                    ? updatedTask.dueDate.toISOString()
+                    : (updatedTask.dueDate ?? null),
+              },
+            },
+          ];
+        });
+        if (dueDateActivities.length > 0) {
+          await createActivities(dueDateActivities, tx);
+        }
         return { updatedTasks, beforeById };
       });
       updatedCount = updatedTasks.length;

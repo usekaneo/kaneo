@@ -2,6 +2,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { columnTable, projectTable, taskTable } from "../../database/schema";
+import createActivities from "../../activity/controllers/create-activities";
 import { publishEvent } from "../../events";
 import { filterUsersWithProjectAccess } from "../../project-access/filter-users-with-project-access";
 import {
@@ -135,6 +136,21 @@ async function importTasks(
             position,
           })
           .returning();
+
+        if (task && currentUserId) {
+          await createActivities(
+            [
+              {
+                taskId: task.id,
+                type: "create",
+                userId: currentUserId,
+                content: "imported the task",
+                eventData: {},
+              },
+            ],
+            tx,
+          );
+        }
 
         return task;
       });

@@ -11,6 +11,7 @@ import { extractTaskLinks } from "../utils/task-references";
 
 import type { IntegrationDatabase } from "./integration-task-scope";
 import { activeIntegrationCondition } from "../../active-integration-condition";
+import { recordTaskMutation } from "../../../task/controllers/task-mutation-effects";
 
 export type TaskRow = InferSelectModel<typeof taskTable>;
 
@@ -90,19 +91,31 @@ export async function updateTaskStatus(
     return { applied: false };
   }
 
-  const [after] = await database
-    .update(taskTable)
-    .set({ status: newStatus, columnId })
-    .where(
-      and(eq(taskTable.id, taskId), eq(taskTable.projectId, task.projectId)),
-    )
-    .returning();
+  const applyUpdate = async (
+    executor: Parameters<typeof recordTaskMutation>[0],
+  ): Promise<UpdateTaskStatusResult> => {
+    const [after] = await executor
+      .update(taskTable)
+      .set({ status: newStatus, columnId })
+      .where(
+        and(eq(taskTable.id, taskId), eq(taskTable.projectId, task.projectId)),
+      )
+      .returning();
 
-  if (!after) {
-    return { applied: false };
+    if (!after) {
+      return { applied: false };
+    }
+
+    await recordTaskMutation(executor, task, { status: newStatus });
+
+    return { applied: true, before: task, after };
+  };
+
+  if (database === db) {
+    return db.transaction(applyUpdate);
   }
 
-  return { applied: true, before: task, after };
+  return applyUpdate(database as Parameters<typeof recordTaskMutation>[0]);
 }
 
 export async function isTaskInFinalState(
