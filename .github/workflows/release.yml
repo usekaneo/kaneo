@@ -15,7 +15,6 @@ on:
           - auto
           - patch
           - minor
-          - major
       dry_run:
         description: "Preview the version and notes without releasing anything"
         required: false
@@ -39,15 +38,9 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
     steps:
       - name: Enforce maintenance dispatch
-        env:
-          RELEASE_TYPE: ${{ inputs.release_type }}
         run: |
-          if [ "$GITHUB_REF" != "refs/heads/maintenance/2.50" ]; then
-            echo "::error::Run this workflow from maintenance/2.50."
-            exit 1
-          fi
-          if [ "$RELEASE_TYPE" != auto ] && [ "$RELEASE_TYPE" != patch ]; then
-            echo "::error::The maintenance branch publishes 2.50 patch releases only."
+          if [ "$GITHUB_REF" != "refs/heads/maintenance/2.51" ]; then
+            echo "::error::Run this workflow from maintenance/2.51."
             exit 1
           fi
 
@@ -59,12 +52,16 @@ jobs:
       - name: Verify the current stable release is on the maintenance branch
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TYPE: ${{ inputs.release_type }}
         run: |
           latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
-          if [[ ! "$latest" =~ ^v2\.50\.(0|[1-9][0-9]*)$ ]]; then
-            echo "::error::The current stable release is outside the 2.50 line."
-            exit 1
-          fi
+          case "$latest:$RELEASE_TYPE" in
+            v2.50.*:minor | v2.51.*:auto | v2.51.*:patch) ;;
+            *)
+              echo "::error::Choose minor to promote 2.50 to 2.51, or auto or patch for an existing 2.51 release."
+              exit 1
+              ;;
+          esac
           git merge-base --is-ancestor "refs/tags/$latest" "$GITHUB_SHA"
 
       - name: Setup pnpm
@@ -244,7 +241,7 @@ jobs:
           password: ${{ secrets.GH_PACKAGE_TOKEN }}
 
       # Copies the published manifest, so the floating tags are the exact bytes
-      # released. Planning verifies that 2.50 is still the current stable line,
+      # released. Planning verifies the current stable release is in this branch’s history,
       # and Release runs share the same concurrency group across branches.
       - name: Tag images as latest, major and major.minor
         env:

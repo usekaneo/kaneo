@@ -31,7 +31,7 @@ on:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/maintenance/2.50'
+    if: github.ref == 'refs/heads/maintenance/2.51'
     name: ${{ matrix.name }}
     timeout-minutes: 45
     runs-on: blacksmith-4vcpu-ubuntu-2404

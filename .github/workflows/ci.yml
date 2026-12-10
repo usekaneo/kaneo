@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [maintenance/2.50]
+    branches: [maintenance/2.51]
   pull_request:
   workflow_dispatch:
   workflow_call:

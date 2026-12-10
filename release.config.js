@@ -3,7 +3,7 @@ const forced = process.env.RELEASE_TYPE;
 const forcedBump = forced && forced !== "auto" ? forced : null;
 
 export default {
-  branches: ["maintenance/2.50"],
+  branches: ["maintenance/2.51"],
   plugins: [
     forcedBump
       ? { analyzeCommits: () => forcedBump }

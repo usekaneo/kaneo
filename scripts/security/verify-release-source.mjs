@@ -11,7 +11,7 @@ const git = (...args) =>
   }).trim();
 const source = process.env.GITHUB_SHA;
 const ref = process.env.GITHUB_REF;
-const maintenance = ref === "refs/heads/maintenance/2.50";
+const maintenance = ref === "refs/heads/maintenance/2.51";
 if (
   (ref !== "refs/heads/main" && !maintenance) ||
   !/^[0-9a-f]{40}$/.test(source ?? "")
@@ -20,12 +20,12 @@ if (
     "Publication must use an approved release branch and a full source SHA",
   );
 }
-const branch = maintenance ? "maintenance/2.50" : "main";
+const branch = maintenance ? "maintenance/2.51" : "main";
 const remoteRef = `refs/remotes/origin/${branch}`;
 if (maintenance) {
-  if (mode === "nightly" || !/^2\.50\.(0|[1-9][0-9]*)$/.test(version)) {
+  if (mode === "nightly" || !/^2\.51\.(0|[1-9][0-9]*)$/.test(version)) {
     throw new Error(
-      "The 2.50 maintenance branch can only publish 2.50 patches",
+      "The maintenance branch can only publish the 2.51 release line",
     );
   }
   const baseline = git("rev-parse", "refs/tags/v2.50.0^{commit}");
