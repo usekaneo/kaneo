@@ -88,7 +88,16 @@ if (mode === "nightly") {
       git("rev-parse", "--verify", tag);
       exists = true;
     } catch {}
-    if (exists) throw new Error("The planned release tag already exists");
+    if (exists) {
+      if (
+        branch.name === "main" &&
+        !git("tag", "--merged", source, "--list", `v${version}`)
+      )
+        throw new Error(
+          `v${version} already exists outside main's history. Release patches from its maintenance branch or select minor or major on main.`,
+        );
+      throw new Error("The planned release tag already exists");
+    }
   } else {
     approved = git("rev-parse", "--verify", `${tag}^{commit}`);
     git("merge-base", "--is-ancestor", approved, remoteRef);

@@ -31,7 +31,7 @@ on:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main' || (startsWith(github.ref, 'refs/heads/maintenance/') && inputs.source_mode == 'planned')
+    if: github.ref == 'refs/heads/main' || (startsWith(github.ref, 'refs/heads/maintenance/') && (inputs.source_mode == 'planned' || inputs.source_mode == 'released'))
     name: ${{ matrix.name }}
     timeout-minutes: 45
     runs-on: blacksmith-4vcpu-ubuntu-2404

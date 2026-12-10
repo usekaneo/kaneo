@@ -24,5 +24,7 @@ export function devEnvironment(
     KANEO_API_URL: apiUrl,
     KANEO_API_KEY: "",
     KANEO_WEB_URL: "",
+    KANEO_WORKSPACE: "",
+    KANEO_PROJECT: "",
   };
 }

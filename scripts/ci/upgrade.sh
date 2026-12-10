@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-branch=${GITHUB_BASE_REF:-${GITHUB_REF#refs/heads/}}
+ref=${GITHUB_REF:-}
+branch=${GITHUB_BASE_REF:-${ref#refs/heads/}}
 if [[ "$branch" =~ ^maintenance/([0-9]+\.[0-9]+)$ ]]; then
   line=${BASH_REMATCH[1]}
   version=$(node -p "require('./package.json').version")

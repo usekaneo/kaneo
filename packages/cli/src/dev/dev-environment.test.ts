@@ -21,6 +21,8 @@ const shell = {
   KANEO_WEB_URL: "https://app.example.com",
   KANEO_CONFIG: "/home/me/.config/kaneo/config.json",
   KANEO_JSON: "true",
+  KANEO_WORKSPACE: "ws_real",
+  KANEO_PROJECT: "real-project",
 };
 
 const noFlags = {
@@ -68,5 +70,21 @@ describe("devEnvironment", () => {
     expect(session.webUrl).toBe(DEFAULT_DEV_API_URL);
     expect(Option.isNone(session.credentials)).toBe(true);
     expect(Option.isNone(session.workspace)).toBe(true);
+  });
+
+  it("uses local workspace and project defaults with installed defaults in the shell", () => {
+    const session = resolveSession({
+      flags: noFlags,
+      env: devEnvironment(shell, "/dev/config.json", DEFAULT_DEV_API_URL),
+      config: emptyConfig,
+      configProblem: Option.none(),
+      repo: {
+        path: "/dev/.kaneo.json",
+        workspace: "ws_local",
+        project: "local-project",
+      },
+    });
+    expect(Option.getOrUndefined(session.workspace)?.id).toBe("ws_local");
+    expect(Option.getOrUndefined(session.project)?.ref).toBe("local-project");
   });
 });

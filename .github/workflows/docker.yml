@@ -21,7 +21,7 @@ permissions: {}
 
 jobs:
   verify-latest:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/maintenance/')
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 5
     permissions:
@@ -41,7 +41,7 @@ jobs:
 
   build:
     needs: verify-latest
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/maintenance/')
     permissions:
       contents: read
       packages: write

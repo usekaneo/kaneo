@@ -155,16 +155,30 @@ Run **Release** manually from `main` when the next version is ready. Set
 `dry_run` to preview the version and release notes.
 
 Create a maintenance branch from the latest published tag in its release line
-when users need a patch. For example, start `maintenance/2.51` from `v2.51.0`
-if it is the latest 2.51 release. Keep changes focused on fixes. Land fixes on
-`main` first when possible, then cherry-pick them into a patch PR against the
-maintenance branch. When a fix starts on a maintenance branch, carry it forward
-to `main` if it applies there.
+when users need a patch. For tags that predate this workflow, first backport
+the release and image rebuild workflows, their reusable image and Helm workflows,
+`release.config.js`, the release scripts and source checks, and the CI branch
+trigger. Use the existing `maintenance/2.50` and
+`maintenance/2.51` branches for those series. They have branch-specific tooling
+that matches the packages they ship.
+
+Keep maintenance changes focused on fixes. Land fixes on `main` first when
+possible, then cherry-pick them into a patch PR against the maintenance branch.
+When a fix starts on a maintenance branch, carry it forward to `main` if it
+applies there. Link the backport PR to the original issue in GitHub's
+**Development** sidebar.
 
 After CI passes on the maintenance branch, run **Release** from that branch
 with the `patch` bump. Preview with `dry_run` first. The workflow publishes
 within that release line. It updates `latest` only if the line is still the
-current stable line.
+current stable line. If a patch in that series has already shipped from
+maintenance and its tag is outside `main`'s history, continue patching on the
+maintenance branch and select `minor` or `major` for the next release from
+`main`.
+
+To rebuild released images, run **Build & publish images to GHCR** from the
+branch that contains the release tag. The `latest` option requires the version
+currently marked latest on GitHub.
 
 ## Development Guidelines
 
@@ -200,9 +214,10 @@ Press Ctrl-C once to stop both. To run one service per terminal instead:
 | `pnpm dev:site` | Public site and docs on http://localhost:3001 |
 | `pnpm dev:email` | Email template previews on http://localhost:3002 |
 
-`dev:api` and `dev:web` build the workspace packages first. Don't start the
-CLI's `dev` script for local work: it runs against whichever Kaneo instance the
-CLI is signed into.
+`dev:api` and `dev:web` build the workspace packages first. The
+[CLI development runner](packages/cli/README.md#develop) keeps a separate
+login and takes its API URL from the root `.env`. Start the local API, then
+sign in with `pnpm --filter @kaneo/cli dev login`.
 
 `pnpm exec vp run --filter @kaneo/api test` runs API unit tests with dependency
 builds. `pnpm exec vp test run` runs the unit-test projects directly; PostgreSQL

@@ -247,3 +247,30 @@ test("maintenance keeps releasing patches after main merges the published tag", 
       /unreleased main commits/,
     );
   }));
+
+test("a separately released maintenance patch does not reuse the version on main", () =>
+  fixture(({ git, commit, versions, verify }) => {
+    git("tag", "v1.2.3");
+    git("checkout", "-b", "maintenance/1.2");
+    versions("1.2.4");
+    const patch = commit("Publish maintenance patch");
+    git("tag", "v1.2.4");
+    git("update-ref", "refs/remotes/origin/maintenance/1.2", patch);
+
+    git("checkout", "main");
+    const main = commit("Unreleased main work");
+    git("update-ref", "refs/remotes/origin/main", main);
+    assert.match(
+      verify("planned", "1.2.4").stderr,
+      /already exists outside main's history.+select minor or major/,
+    );
+    assert.equal(verify("planned", "1.3.0").status, 0);
+    assert.notEqual(verify("released", "1.2.4").status, 0);
+
+    git("checkout", "maintenance/1.2");
+    const rebuild = verify("released", "1.2.4", {
+      GITHUB_REF: "refs/heads/maintenance/1.2",
+    });
+    assert.equal(rebuild.status, 0, rebuild.stderr);
+    assert.equal(rebuild.output, `source_sha=${patch}\n`);
+  }));
