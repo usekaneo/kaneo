@@ -1,8 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# The standard GitHub latest release excludes prereleases and package-only releases.
-tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+branch=${GITHUB_BASE_REF:-${GITHUB_REF#refs/heads/}}
+if [[ "$branch" =~ ^maintenance/([0-9]+\.[0-9]+)$ ]]; then
+  line=${BASH_REMATCH[1]}
+  version=$(node -p "require('./package.json').version")
+  if [[ "${version%.*}" != "$line" ]]; then
+    echo "Expected a package version in the $line release line" >&2
+    exit 1
+  fi
+  tag="v$version"
+else
+  # The latest GitHub release excludes prereleases and package-only releases.
+  tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+fi
 version=${tag#v}
 node scripts/security/validate-release-version.mjs "$version" --new-version
 if [[ "$tag" != "v$version" ]]; then

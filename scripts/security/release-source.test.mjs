@@ -58,6 +58,7 @@ function fixture(run) {
       "scripts/security/verify-release-source.mjs",
       "scripts/security/validate-release-version.mjs",
       "scripts/release/emit-version.mjs",
+      "scripts/release/release-branch.mjs",
     ])
       copyFileSync(resolve(root, file), resolve(dir, file));
     versions();
@@ -235,6 +236,6 @@ test("maintenance publishes only 2.50 patches from its exact tip and excludes un
     git("update-ref", remoteRef, git("rev-parse", "HEAD"));
     assert.match(
       verify("planned", "2.50.1", env).stderr,
-      /Maintenance cannot include main commits after v2.50.0/,
+      /Maintenance patches cannot include unreleased main commits/,
     );
   }));
