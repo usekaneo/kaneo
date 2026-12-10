@@ -1,6 +1,6 @@
 {
-  "id": "b7387a1c-6184-472a-a40c-1743ebfbae64",
-  "prevId": "4faf2298-aae4-4752-9ad0-d749fb02bf3c",
+  "id": "4faf2298-aae4-4752-9ad0-d749fb02bf3c",
+  "prevId": "20a9b633-0eb7-47f8-b6ef-b7a9aa0bcf31",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2350,12 +2350,6 @@
           "primaryKey": true,
           "notNull": true,
           "default": "'instance'"
-        },
-        "agent_models": {
-          "name": "agent_models",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
         },
         "instance_name": {
           "name": "instance_name",
