@@ -29,7 +29,10 @@ const MentionList = forwardRef<MentionListRef, MentionListProps>(
     const listRef = useRef<HTMLDivElement>(null);
 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset on items change
-    useEffect(() => setSelected(0), [items]);
+    useEffect(() => {
+      setSelected(0);
+      if (listRef.current) listRef.current.scrollTop = 0;
+    }, [items]);
 
     const select = (index: number) => {
       const item = items[index];
