@@ -6,7 +6,7 @@ export function validatePolicy(policy) {
     throw new Error("Missing contribution policy.");
   }
   const ids = new Set();
-  for (const key of ["vouchedContributors", "exemptBots"]) {
+  for (const key of ["maintainers", "vouchedContributors", "exemptBots"]) {
     if (!Array.isArray(policy[key])) {
       throw new Error(`Contribution policy must define ${key}.`);
     }
@@ -28,6 +28,15 @@ export function validatePolicy(policy) {
   return policy;
 }
 
+export function isMaintainer(account, permission, policy) {
+  return (
+    policy.maintainers.some((maintainer) => maintainer.id === account.id) ||
+    permission?.permission === "admin" ||
+    permission?.permission === "maintain" ||
+    permission?.role_name === "maintain"
+  );
+}
+
 export function authorExemption(author, permission, policy) {
   if (!Number.isSafeInteger(author?.id) || author.id <= 0) {
     throw new Error("Missing pull request author identity.");
@@ -40,11 +49,7 @@ export function authorExemption(author, permission, policy) {
   if (policy.vouchedContributors.some((account) => account.id === author.id)) {
     return "Vouched contributor; an issue is optional.";
   }
-  if (
-    permission?.permission === "admin" ||
-    permission?.permission === "maintain" ||
-    permission?.role_name === "maintain"
-  ) {
+  if (isMaintainer(author, permission, policy)) {
     return "Repository maintainer; an issue is optional.";
   }
   return null;
@@ -64,6 +69,6 @@ export function assessIssues(issues) {
       }
     : {
         state: "failure",
-        description: `Link an open issue labeled ${approvalLabel}, or ask a maintainer to vouch for you.`,
+        description: `Link an open issue labeled ${approvalLabel}, or ask a maintainer to mark this PR ready for review.`,
       };
 }
