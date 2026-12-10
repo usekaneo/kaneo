@@ -164,6 +164,10 @@ describe("createComment", () => {
 
     expect(result).toEqual(mocks.state.activity);
     expect(mocks.createNotification).toHaveBeenCalledTimes(2);
-    expect(errorSpy).toHaveBeenCalledTimes(3);
+    expect(errorSpy.mock.calls).toEqual([
+      ["Failed to publish comment.created event"],
+      ["Failed to create mention notification"],
+      ["Failed to create assignee notification"],
+    ]);
   });
 });

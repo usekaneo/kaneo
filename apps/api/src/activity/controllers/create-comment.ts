@@ -82,8 +82,8 @@ async function createComment(
       projectId: task.projectId,
       workspaceId: task.workspaceId,
     });
-  } catch (error) {
-    console.error("Failed to publish comment.created event:", error);
+  } catch {
+    console.error("Failed to publish comment.created event");
   }
 
   // Notify any workspace members @mentioned in the comment (not the author).
@@ -102,8 +102,8 @@ async function createComment(
         resourceId: taskId,
         resourceType: "task",
       });
-    } catch (error) {
-      console.error("Failed to create mention notification:", error);
+    } catch {
+      console.error("Failed to create mention notification");
     }
   }
 
@@ -126,8 +126,8 @@ async function createComment(
         resourceId: taskId,
         resourceType: "task",
       });
-    } catch (error) {
-      console.error("Failed to create assignee notification:", error);
+    } catch {
+      console.error("Failed to create assignee notification");
     }
   }
 
