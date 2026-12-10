@@ -22,6 +22,7 @@ import {
   assertAssignableUser,
   getProjectWorkspaceId,
 } from "../../utils/assert-assignable-user";
+import { notifyDescriptionMentions } from "../notify-description-mentions";
 import type { TaskRecurrence } from "../recurrence/schema";
 import {
   assertRequiredCustomFields,
@@ -261,6 +262,13 @@ async function createTask({
     currentUserId: currentUserId,
     type: "created",
     content: null,
+  });
+
+  await notifyDescriptionMentions({
+    task: createdTask,
+    previousDescription: null,
+    description: createdTask.description,
+    mentionerId: currentUserId,
   });
 
   return {
