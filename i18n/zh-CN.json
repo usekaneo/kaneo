@@ -4546,6 +4546,7 @@
 			"signInRejected": "服务器拒绝了登录。",
 			"tooManyRequests": "请求过多，请稍候。",
 			"unreachable": "无法连接服务器。请检查网络连接和服务器地址。",
+			"httpsRequired": "请使用 HTTPS 地址安全登录。",
 			"uploadFailed": "上传失败（{{status}}）"
 		},
 		"home": {
@@ -4975,7 +4976,7 @@
 			"selfHosted": "自托管",
 			"sendTo": "发送至 {{email}}",
 			"serverAddress": "服务器地址",
-			"serverAddressHint": "打开 Kaneo 时使用的地址。未启用 TLS 的服务器请使用 http://。如果 API 运行在其他主机上，请输入 API 地址。",
+			"serverAddressHint": "请输入 Kaneo 的 HTTPS 地址。如果 API 在其他主机上运行，请输入 API 的 HTTPS 地址。",
 			"signIn": "登录",
 			"signUp": {
 				"name": "姓名",

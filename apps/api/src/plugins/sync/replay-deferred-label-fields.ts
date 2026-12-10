@@ -5,7 +5,7 @@ import { externalLinkTable } from "../../database/schema";
 import { withJobLease } from "../../scheduler/leader-lock";
 import { updateExternalLink } from "../github/services/link-manager";
 import { canSyncTask } from "./eligibility";
-import { syncLabelFieldsFromIssue } from "./sync-label-fields-from-issue";
+import { readAndApplyLabelFields } from "./sync-label-fields-from-issue";
 
 const BATCH = 20;
 let cursor: string | undefined;
@@ -57,7 +57,9 @@ async function replayClaimedLabelFields() {
         });
         continue;
       }
-      await syncLabelFieldsFromIssue(integration, link);
+      // Replay can wait for the provider timeout. Replacing the queued marker
+      // on the webhook's shorter deadline prevents a slow read from clearing it.
+      await readAndApplyLabelFields(integration, link);
     } catch {
       degraded = true;
       console.error("Deferred issue label replay failed", { linkId: link.id });

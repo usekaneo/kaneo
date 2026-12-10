@@ -59,6 +59,7 @@ async function fixture(
     project,
     field: definition,
     task,
+    duplicate: () => json("POST", `/api/task/duplicate/${task.id}`, {}),
     update: (body: Record<string, unknown>) =>
       json("PUT", `/api/custom-field/${definition.id}`, body),
     setValue: (value: string) =>
@@ -87,6 +88,25 @@ async function storedValue(taskId: string) {
 }
 
 describe("hidden custom field options", () => {
+  it("copies visible choices without copying hidden choices to a new task", async () => {
+    const { task, field, duplicate } = await fixture({
+      type: "multiselect",
+      options: ["Web", "iOS"],
+      hiddenOptions: ["iOS"],
+    });
+    await db.insert(schema.customFieldValueTable).values({
+      taskId: task.id,
+      fieldId: field.id,
+      value: JSON.stringify(["Web", "iOS"]),
+    });
+
+    const response = await duplicate();
+    expect(response.status).toBe(200);
+    const { id } = (await response.json()) as { id: string };
+    expect(await storedValue(id)).toBe(JSON.stringify(["Web"]));
+    expect(await storedValue(task.id)).toBe(JSON.stringify(["Web", "iOS"]));
+  });
+
   it("hides an option and returns it with the field", async () => {
     const { update } = await fixture({
       type: "dropdown",

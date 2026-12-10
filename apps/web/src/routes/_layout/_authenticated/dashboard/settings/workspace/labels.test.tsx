@@ -38,6 +38,7 @@ const m = vi.hoisted(() => ({
   canCreate: true,
   canUpdate: true,
   canDelete: true,
+  projectAccess: "all",
 }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => ({ options }),
@@ -60,6 +61,9 @@ vi.mock("@/hooks/queries/label/use-get-labels-by-workspace", () => ({
     isPending: m.isPending,
     isError: false,
   }),
+}));
+vi.mock("@/hooks/queries/workspace-users/use-get-my-project-access", () => ({
+  default: () => ({ data: { projectAccess: m.projectAccess } }),
 }));
 vi.mock("@/hooks/mutations/label/use-create-label", () => ({
   default: () => ({ mutateAsync: m.create, isPending: false }),
@@ -99,6 +103,7 @@ beforeEach(() => {
   m.canCreate = true;
   m.canUpdate = true;
   m.canDelete = true;
+  m.projectAccess = "all";
   Object.defineProperty(Element.prototype, "getAnimations", {
     configurable: true,
     value: () => [],
@@ -148,6 +153,17 @@ describe("workspace labels list", () => {
     expect(
       screen.queryByRole("button", {
         name: "settings:workspaceLabels.newLabel",
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows shared labels without edit or delete actions to restricted members", () => {
+    m.projectAccess = "selected";
+    render(<Component />);
+    expect(screen.getByText("Bug")).toBeVisible();
+    expect(
+      screen.queryByRole("button", {
+        name: "settings:workspaceLabels.rowActions",
       }),
     ).not.toBeInTheDocument();
   });
