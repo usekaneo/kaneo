@@ -4459,6 +4459,7 @@
 		"errors": {
 			"notSignedIn": "Ikke logget ind",
 			"unreachable": "Kan ikke nå serveren. Tjek din forbindelse og serveradressen.",
+			"httpsRequired": "Brug en HTTPS-adresse, så dit login forbliver sikkert.",
 			"sessionExpired": "Din session er udløbet. Log ind igen.",
 			"forbidden": "Du har ikke tilladelse til at gøre det.",
 			"notFound": "Ikke fundet.",
