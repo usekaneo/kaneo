@@ -55,3 +55,12 @@ test("a rerun or newer run supersedes an older successful result", () => {
     );
   }
 });
+
+test("maintenance requires successful CI from its own branch", () => {
+  const branch = "maintenance/1.2";
+  assert.equal(assessRuns([passed], sha, branch), "pending");
+  assert.equal(
+    assessRuns([{ ...passed, head_branch: branch }], sha, branch),
+    "success",
+  );
+});

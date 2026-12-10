@@ -45,9 +45,9 @@ function fixture(run) {
       `name: kaneo\nversion: ${chart}\nappVersion: "${pkg}"\n`,
     );
   };
-  const commit = () => {
+  const commit = (message = "fixture") => {
     git("add", ".");
-    git("commit", "--allow-empty", "-m", "fixture");
+    git("commit", "--allow-empty", "-m", message);
     return git("rev-parse", "HEAD");
   };
   try {
@@ -58,6 +58,7 @@ function fixture(run) {
       "scripts/security/verify-release-source.mjs",
       "scripts/security/validate-release-version.mjs",
       "scripts/release/emit-version.mjs",
+      "scripts/release/release-branch.mjs",
     ])
       copyFileSync(resolve(root, file), resolve(dir, file));
     versions();
@@ -205,4 +206,44 @@ test("semantic-release rejects version drift at verifyRelease before emitting ou
         assert.equal(existsSync(output), false);
       }
     }
+  }));
+
+test("maintenance keeps releasing patches after main merges the published tag", () =>
+  fixture(({ git, commit, verify }) => {
+    git("checkout", "-b", "maintenance/1.2");
+    const baseline = commit("Published stable release");
+    git("tag", "v1.2.3");
+    git("checkout", "main");
+    commit("Unreleased main work");
+    git("merge", "--no-ff", baseline, "-m", "Adopt release history");
+    const main = git("rev-parse", "HEAD");
+    git("update-ref", "refs/remotes/origin/main", main);
+    git("checkout", "maintenance/1.2");
+    const head = commit("Backported fix");
+    git("update-ref", "refs/remotes/origin/maintenance/1.2", head);
+
+    const env = { GITHUB_REF: "refs/heads/maintenance/1.2" };
+    const patch = verify("planned", "1.2.4", env);
+    assert.equal(patch.status, 0, patch.stderr);
+    assert.equal(verify("released", "1.2.3", env).status, 0);
+    for (const version of ["1.2.5", "1.3.0", "1.2.4-rc.1"]) {
+      assert.notEqual(verify("planned", version, env).status, 0);
+    }
+    assert.notEqual(verify("nightly", "", env).status, 0);
+    assert.notEqual(
+      verify("planned", "1.2.4", { GITHUB_REF: "refs/heads/maintenance/01.2" })
+        .status,
+      0,
+    );
+
+    git("merge", "--no-ff", main, "-m", "Merge unreleased main");
+    git(
+      "update-ref",
+      "refs/remotes/origin/maintenance/1.2",
+      git("rev-parse", "HEAD"),
+    );
+    assert.match(
+      verify("planned", "1.2.4", env).stderr,
+      /unreleased main commits/,
+    );
   }));
