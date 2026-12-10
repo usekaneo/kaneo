@@ -36,6 +36,17 @@ const messages = {
     note: "You can ignore this email. Nothing changes unless someone opens this link.",
     footer: "Kaneo account email",
   },
+  da: {
+    preview: "Bekræft, at denne e-mailadresse tilhører dig.",
+    title: "Bekræft din e-mailadresse",
+    subtitle: (name?: string) =>
+      `${name ? `Hej ${name}, bekræft` : "Bekræft"}, at denne adresse tilhører dig, så den kan bruges med din Kaneo-konto. Linket udløber om 24 timer.`,
+    cta: "Bekræft e-mail",
+    fallback: "Virker knappen ikke? Indsæt dette link i din browser:",
+    noteTitle: "Ikke din konto?",
+    note: "Du kan ignorere denne e-mail. Intet ændres, medmindre nogen åbner linket.",
+    footer: "E-mail om din Kaneo-konto",
+  },
   de: {
     preview: "Bestätige, dass diese E-Mail-Adresse dir gehört.",
     title: "Bestätige deine E-Mail-Adresse",
