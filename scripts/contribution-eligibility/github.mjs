@@ -63,6 +63,59 @@ export class GitHub {
     }
   }
 
+  async collaboratorPermission(login) {
+    return this.request(
+      `repos/${this.repository}/collaborators/${encodeURIComponent(login)}/permission`,
+      { allowNotFound: true },
+    );
+  }
+
+  async readyForReviewActors(number) {
+    const [owner, name] = this.repository.split("/");
+    const actors = new Map();
+    let after = null;
+    do {
+      const result = await this.request("graphql", {
+        method: "POST",
+        body: {
+          query: `query($owner: String!, $name: String!, $number: Int!, $after: String) {
+            repository(owner: $owner, name: $name) {
+              pullRequest(number: $number) {
+                timelineItems(first: 100, after: $after, itemTypes: [READY_FOR_REVIEW_EVENT]) {
+                  nodes {
+                    ... on ReadyForReviewEvent {
+                      actor { ... on User { login id: databaseId } }
+                    }
+                  }
+                  pageInfo { hasNextPage endCursor }
+                }
+              }
+            }
+          }`,
+          variables: { owner, name, number, after },
+        },
+      });
+      const timeline = result.data?.repository?.pullRequest?.timelineItems;
+      if (!timeline) throw new Error("GitHub did not return the PR timeline.");
+      for (const event of timeline.nodes) {
+        const actor = event?.actor;
+        if (actor?.login && Number.isSafeInteger(actor.id) && actor.id > 0) {
+          actors.set(actor.id, actor);
+        }
+      }
+      if (!timeline.pageInfo.hasNextPage) return [...actors.values()];
+      if (
+        !timeline.pageInfo.endCursor ||
+        timeline.pageInfo.endCursor === after
+      ) {
+        throw new Error(
+          "GitHub returned an invalid timeline pagination cursor.",
+        );
+      }
+      after = timeline.pageInfo.endCursor;
+    } while (after);
+  }
+
   async convertToDraft(pullRequestId) {
     if (typeof pullRequestId !== "string" || !pullRequestId.trim()) {
       throw new Error("Missing pull request node ID.");

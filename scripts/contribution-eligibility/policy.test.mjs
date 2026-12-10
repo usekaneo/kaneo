@@ -9,6 +9,7 @@ const account = {
   reason: "Reviewed contributions.",
 };
 const policy = {
+  maintainers: [],
   vouchedContributors: [account],
   exemptBots: [{ ...account, id: 456 }],
 };
@@ -48,8 +49,15 @@ test("checked-in policy grants only the approved dependency-bot identities", asy
   );
   assert.deepEqual(
     current.vouchedContributors.map((entry) => entry.id),
-    [44305048, 127273550, 176929823, 115077240, 651050],
+    [115077240, 651050],
   );
+  assert.deepEqual(
+    current.maintainers.map((entry) => entry.id),
+    [44305048, 127273550, 176929823],
+  );
+  for (const maintainer of current.maintainers) {
+    assert.ok(authorExemption(maintainer, null, current));
+  }
 });
 
 test("vouchers follow account IDs through renames, never reused usernames", () => {
@@ -96,7 +104,8 @@ test("policy rejects missing lists, ambiguous identities and undocumented grants
   for (const invalid of [
     null,
     {},
-    { exemptBots: [] },
+    { maintainers: [], exemptBots: [] },
+    { ...policy, maintainers: null },
     { ...policy, vouchedContributors: null },
   ]) {
     assert.throws(() => validatePolicy(invalid));
@@ -118,6 +127,7 @@ test("policy rejects missing lists, ambiguous identities and undocumented grants
     );
   }
   assert.throws(() => validatePolicy({ ...policy, exemptBots: [account] }));
+  assert.throws(() => validatePolicy({ ...policy, maintainers: [account] }));
   assert.throws(() => authorExemption({}, null, policy));
 });
 

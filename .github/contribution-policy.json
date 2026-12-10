@@ -1,5 +1,5 @@
 {
-	"vouchedContributors": [
+	"maintainers": [
 		{
 			"id": 44305048,
 			"login": "andrejsshell",
@@ -14,7 +14,9 @@
 			"id": 176929823,
 			"login": "tinsever",
 			"reason": "Core team (usekaneo/developers)."
-		},
+		}
+	],
+	"vouchedContributors": [
 		{
 			"id": 115077240,
 			"login": "MonsPropre",

@@ -55,18 +55,21 @@ GitHub only picks those up for PRs against the default branch, so for other
 branches a maintainer can link the issue from the PR's Development sidebar.
 Just mentioning it (`See #123`) isn't enough.
 
-You can skip the issue if you're a repo admin, have the **maintain** role, have
-been vouched for, or are an approved bot. A voucher is tied to one GitHub
-account, can't be handed to someone else, and only skips the issue step.
+You can skip the issue if you're on the core team, are a repo admin, have the
+**maintain** role, have been vouched for, or are an approved bot. A voucher is
+tied to one GitHub account, can't be handed to someone else, and only skips the
+issue step.
 Everyone still goes through code review, CI, and the [AI policy](AI_POLICY.md).
 Past contributions or org membership don't earn a voucher automatically.
 
 The **Contribution eligibility** check on your PR tells you where you stand.
 If you're ineligible, the automation converts your PR to a draft. Link an
 approved issue or ask a maintainer to vouch for you, then mark the PR ready
-for review once the check passes. Eligible drafts stay drafts until you mark
-them ready. If eligibility cannot be checked because of an API or policy
-error, the check fails without changing the PR's draft status.
+for review once the check passes. A maintainer can also approve your PR by
+marking it ready for review. The check remembers that approval for this PR
+across new commits, as long as the approver still qualifies as a maintainer.
+Eligible drafts stay drafts until someone marks them ready. An API or policy
+error fails the check and leaves the PR's draft status as it was.
 
 The check reruns when you edit the PR description or push commits, when an
 issue gains or loses the label, and when the voucher list changes. It can't
@@ -99,6 +102,9 @@ it is and why. That way a renamed account keeps its voucher, and whoever grabs
 an old username doesn't inherit it.
 
 Bots go in `exemptBots`. Approved automation includes Renovate and Dependabot. The policy matches each bot's GitHub-verified numeric ID and Bot account type, not a reusable login alone.
+
+The `maintainers` list names core team members who can approve individual PRs
+alongside anyone with the repository's Admin or Maintain role.
 
 To turn on enforcement once this workflow is on `main`:
 

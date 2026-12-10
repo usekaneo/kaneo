@@ -37,6 +37,21 @@ const messages = {
       "You can ignore this email. Your password stays the same until someone opens this link and sets a new one.",
     footer: "Kaneo security email",
   },
+  da: {
+    preview:
+      "Brug linket i e-mailen til at vælge en ny adgangskode. Det udløber om 1 time.",
+    title: "Nulstil din adgangskode",
+    subtitleWithName: (name: string) =>
+      `Hej ${name}, brug knappen nedenfor til at vælge en ny adgangskode. Linket virker én gang og udløber om 1 time.`,
+    subtitleDefault:
+      "Brug knappen nedenfor til at vælge en ny adgangskode. Linket virker én gang og udløber om 1 time.",
+    cta: "Nulstil adgangskode",
+    fallback: "Virker knappen ikke? Indsæt dette link i din browser:",
+    ignoreTitle: "Har du ikke bedt om dette?",
+    ignore:
+      "Du kan ignorere denne e-mail. Din adgangskode forbliver den samme, indtil nogen åbner linket og vælger en ny.",
+    footer: "Sikkerhedsmail fra Kaneo",
+  },
   de: {
     preview:
       "Über den Link darin wählst du ein neues Passwort. Er läuft in 1 Stunde ab.",

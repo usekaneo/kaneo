@@ -3,6 +3,7 @@ export const SUPPORTED_LOCALES = [
   "az-AZ",
   "mk-MK",
   "nl-NL",
+  "da-DK",
   "de-DE",
   "el-GR",
   "en-US",

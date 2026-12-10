@@ -3,16 +3,33 @@ import { pathToFileURL } from "node:url";
 import { GitHub } from "./github.mjs";
 import { checkPublisher } from "./check-runs.mjs";
 import { draftComment } from "./draft-comment.mjs";
-import { assessIssues, authorExemption, validatePolicy } from "./policy.mjs";
+import {
+  assessIssues,
+  authorExemption,
+  isMaintainer,
+  validatePolicy,
+} from "./policy.mjs";
+
+async function maintainerMarkedReady(github, pull, policy) {
+  for (const actor of await github.readyForReviewActors(pull.number)) {
+    if (actor.id === pull.user.id) continue;
+    if (isMaintainer(actor, null, policy)) return true;
+    const permission = await github.collaboratorPermission(actor.login);
+    if (
+      permission?.user?.id === actor.id &&
+      isMaintainer(actor, permission, policy)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
 
 async function checkPullRequest(github, pull, policy, policyError) {
   if (policyError) throw policyError;
   let exemption = authorExemption(pull.user, null, policy);
   if (!exemption && pull.user.type !== "Bot") {
-    const permission = await github.request(
-      `repos/${github.repository}/collaborators/${encodeURIComponent(pull.user.login)}/permission`,
-      { allowNotFound: true },
-    );
+    const permission = await github.collaboratorPermission(pull.user.login);
     exemption = authorExemption(pull.user, permission, policy);
   }
   let result;
@@ -35,7 +52,15 @@ async function checkPullRequest(github, pull, policy, policyError) {
       description: "Pull request changed; waiting for a fresh check.",
     };
   }
-  if (result.state === "failure" && !current.draft) {
+  if (result.state !== "failure") return result;
+  // The PR timeline survives replaced workflow runs and future pushes.
+  if (await maintainerMarkedReady(github, pull, policy)) {
+    return {
+      state: "success",
+      description: "A maintainer marked this pull request ready for review.",
+    };
+  }
+  if (!current.draft) {
     await github.convertToDraft(current.node_id);
     await github.request(
       `repos/${github.repository}/issues/${current.number}/comments`,

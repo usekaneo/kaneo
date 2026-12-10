@@ -49,12 +49,33 @@ it("full updates store title history, assignment events and reset reminders toge
     user.id,
     user.id,
   );
-  expect(await db.query.activityTable.findMany()).toEqual([
-    expect.objectContaining({
-      type: "title_changed",
-      eventData: { oldTitle: "old", newTitle: "new" },
-    }),
-  ]);
+  const activities = await db.query.activityTable.findMany({
+    where: eq(schema.activityTable.taskId, task.id),
+  });
+  expect(activities).toHaveLength(3);
+  expect(activities).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        type: "title_changed",
+        eventData: { oldTitle: "old", newTitle: "new" },
+      }),
+      expect.objectContaining({
+        type: "assignee_changed",
+        eventData: {
+          newAssigneeId: user.id,
+          newAssignee: user.name,
+          isSelfAssigned: true,
+        },
+      }),
+      expect.objectContaining({
+        type: "due_date_changed",
+        eventData: {
+          oldDueDate: due.toISOString(),
+          newDueDate: new Date("2030-02-01").toISOString(),
+        },
+      }),
+    ]),
+  );
   expect(await db.query.taskReminderSentTable.findMany()).toHaveLength(0);
   expect(publish).toHaveBeenCalledWith(
     "task.assignee_changed",

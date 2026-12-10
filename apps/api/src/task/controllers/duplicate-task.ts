@@ -19,6 +19,7 @@ import {
   taskTable,
   userTable,
 } from "../../database/schema";
+import createActivities from "../../activity/controllers/create-activities";
 import { publishEvent } from "../../events";
 import { projectAccessCondition } from "../../project-access/project-access-condition";
 import { contentReferencesAsset } from "../../storage/cleanup-assets";
@@ -454,6 +455,21 @@ async function duplicateTask({
               )
               .returning()
           : [];
+
+      if (currentUserId) {
+        await createActivities(
+          [
+            {
+              taskId: task.id,
+              type: "created",
+              userId: currentUserId,
+              content: null,
+              eventData: {},
+            },
+          ],
+          tx,
+        );
+      }
 
       return { task, relations };
     });

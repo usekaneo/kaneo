@@ -8,7 +8,7 @@ import {
   userTable,
 } from "../../database/schema";
 import { publishEvent } from "../../events";
-import {
+import createNotification, {
   dispatchNotification,
   persistNotification,
 } from "../../notification/controllers/create-notification";
@@ -29,15 +29,13 @@ export type RecordedComment = {
   notifications: Array<{ id: string; userId: string }>;
 };
 
-// Writes the comment and its notifications. Pair with publishCommentCreated
-// after the surrounding transaction commits.
-export async function recordComment(
+async function writeComment(
   database: Database,
   taskId: string,
   userId: string,
   content: string,
   options?: CommentOptions,
-): Promise<RecordedComment> {
+) {
   const { external, workspaceId } = options ?? {};
   // Match project and task moves so the write and event use the same scope.
   const [task] = await database
@@ -88,20 +86,13 @@ export async function recordComment(
     .from(userTable)
     .where(eq(userTable.id, userId));
 
-  const notifications: RecordedComment["notifications"] = [];
-  const notify = async (data: Parameters<typeof persistNotification>[0]) => {
-    const notification = await persistNotification(data, database);
-    if (notification)
-      notifications.push({
-        id: notification.id,
-        userId: notification.userId,
-      });
-  };
+  const notificationInputs: Array<Parameters<typeof persistNotification>[0]> =
+    [];
 
   // Notify any workspace members @mentioned in the comment (not the author).
   const mentionedIds = parseMentionIds(content).filter((id) => id !== userId);
   for (const mentionedId of mentionedIds) {
-    await notify({
+    notificationInputs.push({
       userId: mentionedId,
       type: "task_mention",
       eventData: {
@@ -120,7 +111,7 @@ export async function recordComment(
     task.assigneeId !== userId &&
     !mentionedIds.includes(task.assigneeId)
   ) {
-    await notify({
+    notificationInputs.push({
       userId: task.assigneeId,
       type: "task_comment",
       eventData: {
@@ -140,11 +131,38 @@ export async function recordComment(
     projectId: task.projectId,
     workspaceId: task.workspaceId,
     summary: `**${user?.name}** commented:\n> ${content}`,
-    notifications,
+    notificationInputs,
   };
 }
 
-export async function publishCommentCreated(recorded: RecordedComment) {
+// Writes the comment and its notifications for the Assistant's durable effect.
+export async function recordComment(
+  database: Database,
+  taskId: string,
+  userId: string,
+  content: string,
+  options?: CommentOptions,
+): Promise<RecordedComment> {
+  const { notificationInputs, ...recorded } = await writeComment(
+    database,
+    taskId,
+    userId,
+    content,
+    options,
+  );
+  const notifications: RecordedComment["notifications"] = [];
+  for (const input of notificationInputs) {
+    const notification = await persistNotification(input, database);
+    if (notification) {
+      notifications.push({ id: notification.id, userId: notification.userId });
+    }
+  }
+  return { ...recorded, notifications };
+}
+
+async function publishCommentEvent(
+  recorded: Omit<RecordedComment, "notifications">,
+) {
   if (recorded.projectId) {
     await publishEvent("comment.created", {
       ...recorded.activity,
@@ -153,6 +171,10 @@ export async function publishCommentCreated(recorded: RecordedComment) {
       workspaceId: recorded.workspaceId,
     });
   }
+}
+
+export async function publishCommentCreated(recorded: RecordedComment) {
+  await publishCommentEvent(recorded);
   for (const notification of recorded.notifications)
     await dispatchNotification(notification);
 }
@@ -164,9 +186,24 @@ async function createComment(
   options?: CommentOptions,
 ) {
   const recorded = await db.transaction((tx) =>
-    recordComment(tx, taskId, userId, content, options),
+    writeComment(tx, taskId, userId, content, options),
   );
-  await publishCommentCreated(recorded);
+  try {
+    await publishCommentEvent(recorded);
+  } catch {
+    console.error("Failed to publish comment.created event");
+  }
+  for (const input of recorded.notificationInputs) {
+    try {
+      await createNotification(input);
+    } catch {
+      console.error(
+        input.type === "task_mention"
+          ? "Failed to create mention notification"
+          : "Failed to create assignee notification",
+      );
+    }
+  }
   return recorded.activity;
 }
 

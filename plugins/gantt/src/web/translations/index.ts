@@ -1,5 +1,6 @@
 import type { Translations } from "@kaneo/plugin-sdk/web";
 import { azAZ } from "./az-AZ.js";
+import { daDK } from "./da-DK.js";
 import { deDE } from "./de-DE.js";
 import { elGR } from "./el-GR.js";
 import { enUS } from "./en-US.js";
@@ -23,6 +24,7 @@ import { zhTW } from "./zh-TW.js";
 
 export const translations = {
   "az-AZ": azAZ,
+  "da-DK": daDK,
   "de-DE": deDE,
   "el-GR": elGR,
   "en-US": enUS,

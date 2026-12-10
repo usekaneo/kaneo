@@ -5,6 +5,7 @@ import {
   taskTable,
   workflowRuleTable,
 } from "../../database/schema";
+import { recordTaskMutation } from "../../task/controllers/task-mutation-effects";
 import type { TangledTransaction, TangledConnection } from "./connection";
 
 type StatusChange = {
@@ -95,6 +96,7 @@ export async function applyTangledWorkflow(
   const columnChanged = task.columnId !== updated.columnId;
   if (task.status === updated.status)
     return columnChanged ? { statusChange: null, columnChanged } : null;
+  await recordTaskMutation(tx, task, { status: updated.status });
   return {
     columnChanged,
     statusChange: {
