@@ -20,6 +20,9 @@ import { authClient } from "@/lib/auth-client";
 import { formatDateMedium } from "@/lib/format";
 import { toast } from "@/lib/toast";
 
+const invitationButtonClassName =
+  "h-auto min-h-10 max-w-full min-w-fit flex-1 wrap-anywhere whitespace-normal text-center sm:h-auto sm:min-h-9";
+
 export const Route = createFileRoute("/invitation/accept/$inviteId")({
   component: AcceptInvitation,
 });
@@ -236,7 +239,7 @@ function AcceptInvitation() {
             <Button
               variant="outline"
               size="lg"
-              className="flex-1"
+              className={invitationButtonClassName}
               disabled={isAccepting || isSwitching}
               render={<Link to="/dashboard" />}
             >
@@ -245,7 +248,7 @@ function AcceptInvitation() {
             {isRecipient ? (
               <Button
                 size="lg"
-                className="flex-1"
+                className={invitationButtonClassName}
                 loading={isAccepting}
                 onClick={accept}
               >
@@ -254,7 +257,7 @@ function AcceptInvitation() {
             ) : (
               <Button
                 size="lg"
-                className="flex-1"
+                className={invitationButtonClassName}
                 loading={isSwitching}
                 onClick={switchAccount}
               >
