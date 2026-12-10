@@ -9,6 +9,7 @@ import { uploadAvatarBody } from "../user/schema";
 import { boundedRequestBody } from "../utils/bounded-request-body";
 import { requireInstancePermission } from "./roles/require-instance-permission";
 import { requireManageableUser } from "./roles/require-manageable-user";
+import { requireTrustedAdminOrigin } from "./roles/require-trusted-admin-origin";
 import { requireUserSession } from "../utils/require-user-session";
 import { adminAuditRequest } from "./audit/admin-audit-request";
 import createUser from "./controllers/create-user";
@@ -71,9 +72,10 @@ const sendPasswordResetRoute = createRoute({
   tags: ["Admin"],
   summary: "Email a password reset link",
   description:
-    "Email the user a single-use link to choose a new password, using the regular reset lifetime. The link is never returned to the administrator. Requires the `users:credentials` instance permission; API keys are rejected.",
+    "Email the user a single-use link to choose a new password, using the regular reset lifetime. The link is never returned to the administrator. Requires the `users:credentials` instance permission. Cookie-authenticated requests require a trusted origin. API keys are rejected.",
   middleware: [
     requireUserSession,
+    requireTrustedAdminOrigin,
     requireInstancePermission("users:credentials"),
     requireManageableUser,
   ] as const,
@@ -93,9 +95,10 @@ const sendVerificationRoute = createRoute({
   tags: ["Admin"],
   summary: "Email a verification link",
   description:
-    "Email the user a link, valid for 24 hours, that confirms their email address. The link is never returned to the administrator. Requires the `users:credentials` instance permission; API keys are rejected.",
+    "Email the user a link, valid for 24 hours, that confirms their email address. The link is never returned to the administrator. Requires the `users:credentials` instance permission. Cookie-authenticated requests require a trusted origin. API keys are rejected.",
   middleware: [
     requireUserSession,
+    requireTrustedAdminOrigin,
     requireInstancePermission("users:credentials"),
     requireManageableUser,
   ] as const,

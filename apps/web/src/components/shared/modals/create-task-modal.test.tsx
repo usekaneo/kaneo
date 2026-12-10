@@ -43,6 +43,7 @@ const useLocation = vi.fn();
 const deleteTask = vi.fn(async () => {});
 const updateTask = vi.fn(async (input: Record<string, unknown>) => input);
 let workspaceId = "workspace-1";
+let canUpdateTasks = true;
 let projects: { id: string; name: string; slug: string }[] | undefined;
 let columnsError = false;
 let columnsFetching = false;
@@ -62,6 +63,7 @@ vi.mock("@/lib/upload-draft-asset", () => ({
 
 beforeEach(() => {
   workspaceId = "workspace-1";
+  canUpdateTasks = true;
   projects = [
     { id: "project-1", name: "Alpha", slug: "alp" },
     { id: "project-2", name: "Beta", slug: "bet" },
@@ -160,6 +162,7 @@ vi.mock("@/hooks/queries/workspace-users/use-get-project-members", () => ({
 vi.mock("@/hooks/use-workspace-permission", () => ({
   useWorkspacePermission: () => ({
     canCreateTasks: () => true,
+    canUpdateTasks: () => canUpdateTasks,
     canCreateLabels: () => true,
   }),
 }));
@@ -208,6 +211,22 @@ vi.mock("react-i18next", () => ({
 }));
 
 describe("CreateTaskModal", () => {
+  it("allows creating a task without offering labels when task updates are denied", async () => {
+    canUpdateTasks = false;
+    render(<CreateTaskModal open onClose={vi.fn()} />, {
+      wrapper: createWrapper(),
+    });
+    expect(
+      screen.getByRole("button", {
+        name: "common:modals.createTask.labels",
+      }),
+    ).toBeDisabled();
+    await chooseBeta();
+    enterTitle();
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledOnce());
+  });
+
   it("stops offering recurrence when the target changes to a final column", async () => {
     projectColumns = [
       { id: "todo", slug: "to-do", name: "To Do", isFinal: false },

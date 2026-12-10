@@ -80,6 +80,10 @@ export const api = {
         return get<Workspace[]>("api/auth/organization/list");
       throw e;
     }),
+  myProjectAccess: (workspaceId: string) =>
+    get<{ projectAccess: "all" | "selected" }>(
+      `api/workspace/${workspaceId}/project-access/me`,
+    ),
   workspaceCapabilities: (workspaceId: string) =>
     get<WorkspaceCapabilities>(`api/workspace/${workspaceId}/capabilities`),
   workspacePermission: (

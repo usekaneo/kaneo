@@ -33,6 +33,7 @@ import type { CustomFieldDefinition, Json } from "@/lib/api/types";
 import { formatDate, toApiDate, toIsoDay, type Day } from "@/lib/format";
 import { useMembers, useWorkspaceLabels } from "@/lib/hooks";
 import { qk, useAction } from "@/lib/query";
+import { useWorkspaceCapabilities } from "@/lib/use-workspace-capabilities";
 import { useRequiredSession } from "@/lib/session";
 import { PRIORITIES, priorityLabel, STATUS_PLANNED } from "@/lib/style";
 import { font, useColors } from "@/theme";
@@ -93,6 +94,9 @@ export default function NewTaskScreen() {
   });
   const members = useMembers(workspaceId, projectId);
   const labels = useWorkspaceLabels(workspaceId);
+  const { data: capabilities } = useWorkspaceCapabilities(workspaceId);
+  const canAddTaskLabels =
+    capabilities?.updateLabels && capabilities.updateTasks;
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -144,7 +148,11 @@ export default function NewTaskScreen() {
         customFields: customFieldsPayload(sortedFields, fieldValues),
       });
       const [labelResults, linked] = await Promise.all([
-        Promise.allSettled(labelIds.map((id) => api.attachLabel(id, task.id))),
+        Promise.allSettled(
+          (canAddTaskLabels ? labelIds : []).map((id) =>
+            api.attachLabel(id, task.id),
+          ),
+        ),
         params.parentTaskId
           ? api.createRelation(params.parentTaskId, task.id, "subtask").then(
               () => true,
@@ -152,7 +160,9 @@ export default function NewTaskScreen() {
             )
           : true,
       ]);
-      const labelsFailed = labelResults.some((r) => r.status === "rejected");
+      const labelsFailed =
+        (!canAddTaskLabels && labelIds.length > 0) ||
+        labelResults.some((r) => r.status === "rejected");
       return { task, labelsFailed, linked };
     });
     if (!result) return;
@@ -397,62 +407,63 @@ export default function NewTaskScreen() {
               ),
               () => setPicker("due"),
             )}
-            {row(
-              t("mobile:taskFields.labels"),
-              labelIds.length ? (
-                <View
-                  style={{
-                    flexDirection: "row",
-                    flexWrap: "wrap",
-                    gap: 6,
-                    paddingVertical: 10,
-                    flex: 1,
-                  }}
-                >
-                  {labelIds.map((id) => {
-                    const l = labels.data?.find((x) => x.id === id);
-                    if (!l) return null;
-                    return (
-                      <View
-                        key={id}
-                        style={{
-                          flexDirection: "row",
-                          alignItems: "center",
-                          gap: 5,
-                          height: 26,
-                          paddingHorizontal: 8,
-                          borderRadius: 6,
-                          borderWidth: 1,
-                          borderColor: c.hairline,
-                        }}
-                      >
-                        <LabelDot color={l.color} />
-                        <Txt variant="caption" weight="medium">
-                          {l.name}
-                        </Txt>
-                      </View>
-                    );
-                  })}
-                </View>
-              ) : (
-                <View
-                  style={{
-                    width: 26,
-                    height: 26,
-                    borderRadius: 6,
-                    borderWidth: 1,
-                    borderStyle: "dashed",
-                    borderColor: c.fillStrong,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Plus size={12} color={c.muted} />
-                </View>
-              ),
-              () => setPicker("labels"),
-              sortedFields.length === 0,
-            )}
+            {canAddTaskLabels &&
+              row(
+                t("mobile:taskFields.labels"),
+                labelIds.length ? (
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      flexWrap: "wrap",
+                      gap: 6,
+                      paddingVertical: 10,
+                      flex: 1,
+                    }}
+                  >
+                    {labelIds.map((id) => {
+                      const l = labels.data?.find((x) => x.id === id);
+                      if (!l) return null;
+                      return (
+                        <View
+                          key={id}
+                          style={{
+                            flexDirection: "row",
+                            alignItems: "center",
+                            gap: 5,
+                            height: 26,
+                            paddingHorizontal: 8,
+                            borderRadius: 6,
+                            borderWidth: 1,
+                            borderColor: c.hairline,
+                          }}
+                        >
+                          <LabelDot color={l.color} />
+                          <Txt variant="caption" weight="medium">
+                            {l.name}
+                          </Txt>
+                        </View>
+                      );
+                    })}
+                  </View>
+                ) : (
+                  <View
+                    style={{
+                      width: 26,
+                      height: 26,
+                      borderRadius: 6,
+                      borderWidth: 1,
+                      borderStyle: "dashed",
+                      borderColor: c.fillStrong,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Plus size={12} color={c.muted} />
+                  </View>
+                ),
+                () => setPicker("labels"),
+                sortedFields.length === 0,
+              )}
             {sortedFields.map((f, i) => {
               const value = fieldValues[f.id];
               const last = i === sortedFields.length - 1;
@@ -598,7 +609,7 @@ export default function NewTaskScreen() {
         onPick={setDue}
       />
       <Sheet
-        visible={picker === "labels"}
+        visible={Boolean(canAddTaskLabels) && picker === "labels"}
         onClose={() => setPicker(null)}
         title={t("mobile:taskFields.labels")}
       >

@@ -80,12 +80,18 @@ describe("buildSettingsNav", () => {
     ).toEqual(["/dashboard/settings/admin/audit-log"]);
   });
 
-  it("shows webhooks alongside instance settings", () => {
+  it("also requires audit access to show webhooks", () => {
     expect(
       build({ adminPermissions: ["instance:settings"] }).admin?.links.map(
         (link) => link.to,
       ),
+    ).toEqual(["/dashboard/settings/admin/settings"]);
+    expect(
+      build({
+        adminPermissions: ["instance:settings", "audit:read"],
+      }).admin?.links.map((link) => link.to),
     ).toEqual([
+      "/dashboard/settings/admin/audit-log",
       "/dashboard/settings/admin/settings",
       "/dashboard/settings/admin/webhooks",
     ]);

@@ -46,6 +46,22 @@ async function targetVerified() {
 }
 
 describe("POST /api/admin/users/{userId}/password-reset-email", () => {
+  it("rejects a cookie-authenticated request from an untrusted origin", async () => {
+    const response = await setup.app.request(
+      `/api/admin/users/${setup.target.userId}/password-reset-email`,
+      {
+        method: "POST",
+        headers: {
+          cookie: setup.admin.cookies,
+          origin: "https://other.example.com",
+        },
+      },
+    );
+    expect(response.status).toBe(403);
+    expect(email.sendAccountPasswordEmail).not.toHaveBeenCalled();
+    expect(await db.select().from(schema.verificationTable)).toHaveLength(0);
+  });
+
   it("emails a one-hour reset link without returning it", async () => {
     const response = await post("/password-reset-email");
     const text = await response.text();
