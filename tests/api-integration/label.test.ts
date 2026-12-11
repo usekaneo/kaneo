@@ -218,6 +218,121 @@ describe("API integration: labels", () => {
     expect(persisted).toBeUndefined();
   });
 
+  describe("creating a label for a task", () => {
+    async function createTask(workspaceId: string) {
+      const { project, columns } = await createProjectFixture({ workspaceId });
+      const [task] = await db
+        .insert(schema.taskTable)
+        .values({
+          projectId: project.id,
+          columnId: columns.todo.id,
+          status: "to-do",
+          title: "Task",
+          number: 1,
+        })
+        .returning();
+      return task;
+    }
+
+    async function fixture() {
+      const member = await createWorkspaceMember();
+      const task = await createTask(member.workspace.id);
+      mockAuthenticatedSession(member.user);
+      const { app } = createApp();
+      const createLabel = (body: {
+        name: string;
+        color: string;
+        taskId: string;
+      }) =>
+        app.request("/api/label", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ ...body, workspaceId: member.workspace.id }),
+        });
+      const workspaceLabels = () =>
+        db.query.labelTable.findMany({
+          where: eq(schema.labelTable.workspaceId, member.workspace.id),
+        });
+      return { member, task, createLabel, workspaceLabels };
+    }
+
+    it("also adds the label to the workspace labels", async () => {
+      const { task, createLabel, workspaceLabels } = await fixture();
+
+      const response = await createLabel({
+        name: "Bug",
+        color: "#ef4444",
+        taskId: task.id,
+      });
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        name: "Bug",
+        color: "#ef4444",
+        taskId: task.id,
+      });
+      const labels = await workspaceLabels();
+      expect(labels).toHaveLength(2);
+      expect(labels).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            name: "Bug",
+            color: "#ef4444",
+            taskId: null,
+          }),
+          expect.objectContaining({
+            name: "Bug",
+            color: "#ef4444",
+            taskId: task.id,
+          }),
+        ]),
+      );
+    });
+
+    it("gives the task the color of an existing workspace label", async () => {
+      const { member, task, createLabel, workspaceLabels } = await fixture();
+      const [workspaceLabel] = await db
+        .insert(schema.labelTable)
+        .values({
+          workspaceId: member.workspace.id,
+          name: "Bug",
+          color: "#123456",
+        })
+        .returning();
+
+      const response = await createLabel({
+        name: "Bug",
+        color: "#ef4444",
+        taskId: task.id,
+      });
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        name: "Bug",
+        color: "#123456",
+        taskId: task.id,
+      });
+      const labels = await workspaceLabels();
+      expect(labels).toHaveLength(2);
+      expect(labels).toContainEqual(workspaceLabel);
+    });
+
+    it("adds no workspace label when the task is in another workspace", async () => {
+      const { createLabel, workspaceLabels } = await fixture();
+      const otherMember = await createWorkspaceMember();
+      const otherTask = await createTask(otherMember.workspace.id);
+
+      const response = await createLabel({
+        name: "Bug",
+        color: "#ef4444",
+        taskId: otherTask.id,
+      });
+
+      expect(response.status).toBe(404);
+      expect(await workspaceLabels()).toEqual([]);
+    });
+  });
+
   describe("deletion cascade", () => {
     it("deletes task-level copies when a workspace label is deleted", async () => {
       const member = await createWorkspaceMember();

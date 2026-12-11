@@ -17139,7 +17139,7 @@
           "Labels"
         ],
         "summary": "Create label",
-        "description": "Create a new label in a workspace. Adding it to a task also requires task:update permission.",
+        "description": "Create a new label in a workspace, or return the existing one with the same name. With taskId, the workspace label is also added to the task and the task's copy is returned, in the workspace label's color. Adding it to a task also requires task:update permission.",
         "requestBody": {
           "required": true,
           "content": {
@@ -17221,7 +17221,7 @@
             }
           },
           "409": {
-            "description": "The label or its task assignment is being deleted",
+            "description": "The label or its task assignment is being deleted, or labels changed concurrently; retry the request",
             "content": {
               "application/json": {
                 "schema": {
