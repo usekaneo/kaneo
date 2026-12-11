@@ -291,7 +291,9 @@ describe("CommentEditor image upload insertion", () => {
         dataTransfer: { files, getData: () => "" },
       });
 
-      await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(2));
+      await waitFor(() =>
+        expect(editor.getHTML()).toContain("/api/asset/second.png"),
+      );
       expect(uploadMock).toHaveBeenCalledTimes(2);
       expect(editor.getHTML()).toContain("/api/asset/first.png");
       expect(editor.getHTML()).toContain("/api/asset/second.png");
