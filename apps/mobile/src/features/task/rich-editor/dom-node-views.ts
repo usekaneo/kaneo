@@ -18,7 +18,11 @@ function chip(label: string): HTMLSpanElement {
   return dom;
 }
 
-export function domNodeViews(serverUrl: string, attachmentLabel: string) {
+export function domNodeViews(
+  serverUrl: string,
+  attachmentLabel: string,
+  loadImage: (uri: string) => Promise<string | null>,
+) {
   return {
     attachmentCard: AttachmentCard.extend({
       addNodeView() {
@@ -80,10 +84,26 @@ export function domNodeViews(serverUrl: string, attachmentLabel: string) {
       addNodeView() {
         return ({ node }) => {
           const dom = document.createElement("img");
-          dom.src = resolve(serverUrl, String(node.attrs.src ?? ""));
+          const src = resolve(serverUrl, String(node.attrs.src ?? ""));
           dom.alt = String(node.attrs.alt ?? "");
-          dom.loading = "lazy";
-          return { dom };
+          dom.style.minHeight = "120px";
+          const done = (url: string) => {
+            dom.src = url;
+            dom.style.minHeight = "";
+          };
+          const observer = new IntersectionObserver(
+            ([entry], self) => {
+              if (!entry?.isIntersecting) return;
+              self.disconnect();
+              loadImage(src).then(
+                (data) => done(data ?? src),
+                () => done(src),
+              );
+            },
+            { rootMargin: "300px" },
+          );
+          observer.observe(dom);
+          return { dom, destroy: () => observer.disconnect() };
         };
       },
     }),

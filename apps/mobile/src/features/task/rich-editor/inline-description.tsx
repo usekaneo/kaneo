@@ -1,7 +1,8 @@
-import { memo, useMemo } from "react";
+import { memo, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { LogBox, View, type LayoutChangeEvent } from "react-native";
 
+import { loadImageDataUri } from "@/lib/authed-image";
 import { useSession } from "@/lib/session";
 import { useColors } from "@/theme";
 
@@ -43,6 +44,11 @@ export const InlineDescription = memo(function InlineDescription({
     [c],
   );
 
+  const loadImage = useCallback(
+    async (uri: string) => loadImageDataUri(uri, session),
+    [session],
+  );
+
   return (
     <View onLayout={onLayout} style={{ minHeight: 24 }}>
       <RichEditorDom
@@ -52,6 +58,7 @@ export const InlineDescription = memo(function InlineDescription({
         theme={theme}
         placeholder={t("mobile:taskDetail.screen.addDescription")}
         attachmentLabel={t("mobile:editor.attachment")}
+        loadImage={loadImage}
         onChange={editor.onChange}
         onFormatChange={editor.onFormatChange}
         onFocusChange={editor.onFocusChange}

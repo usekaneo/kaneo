@@ -100,6 +100,7 @@ export default function RichEditorDom({
   theme,
   placeholder,
   attachmentLabel,
+  loadImage,
   onChange,
   onFormatChange,
   onFocusChange,
@@ -110,6 +111,7 @@ export default function RichEditorDom({
   theme: EditorTheme;
   placeholder: string;
   attachmentLabel: string;
+  loadImage: (uri: string) => Promise<string | null>;
   onChange: (markdown: string) => Promise<void>;
   onFormatChange: (state: EditorFormatState) => Promise<void>;
   onFocusChange: (focused: boolean) => Promise<void>;
@@ -120,7 +122,7 @@ export default function RichEditorDom({
     extensions: createBaseExtensions({
       placeholder,
       tableResizable: false,
-      nodes: domNodeViews(serverUrl, attachmentLabel),
+      nodes: domNodeViews(serverUrl, attachmentLabel, loadImage),
     }),
     content: markdown,
     contentType: isLegacyHtml(markdown) ? "html" : "markdown",
