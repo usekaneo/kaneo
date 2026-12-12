@@ -4033,7 +4033,15 @@
 		},
 		"kanban": {
 			"addTask": "Dodaj zadanie",
-			"automaticallySortedHint": "Automatyczne sortowanie: {{sort}}"
+			"automaticallySortedHint": "Automatyczne sortowanie: {{sort}}",
+			"groupByAssignee": "Group by assignee",
+			"quickFilterByAssignee": "Filter by assignee",
+			"allAssignees": "All",
+			"collapseLane": "Collapse {{name}}",
+			"expandLane": "Expand {{name}}",
+			"expandAllLanes": "Expand all",
+			"collapseAllLanes": "Collapse all",
+			"noTasksInLane": "No tasks"
 		},
 		"labels": {
 			"empty": "Brak dostępnych etykiet"
@@ -4317,7 +4325,12 @@
 			"projectBackground": "Tło projektu",
 			"layout": "Układ",
 			"includeSubtasks": "Uwzględnij podzadania",
-			"useProjectDefault": "Użyj domyślnego ustawienia projektu"
+			"useProjectDefault": "Użyj domyślnego ustawienia projektu",
+			"groupBy": "Group by",
+			"groupByOptions": {
+				"none": "None",
+				"assignee": "Assignee"
+			}
 		},
 		"filterBar": {
 			"label": "Aktywne filtry",
@@ -4927,7 +4940,11 @@
 			"sendToTopOfColumn": "Na górę kolumny",
 			"sendToBottomOfColumn": "Na dół kolumny",
 			"openTask": "Otwórz zadanie",
-			"searchPeople": "Szukaj osób"
+			"searchPeople": "Szukaj osób",
+			"groupByAssignee": "Group by assignee",
+			"groupByStatus": "Group by status",
+			"allMembers": "All",
+			"noTasksInStatus": "No tasks"
 		},
 		"projectSettings": {
 			"deleteNamedTitle": "Usunąć „{{name}}”?",

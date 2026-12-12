@@ -75,6 +75,9 @@ vi.mock("./column", () => ({
     />
   ),
 }));
+vi.mock("./swimlanes/swimlane-kanban-board", () => ({
+  SwimlaneKanbanBoard: () => null,
+}));
 vi.mock("./task-card/task-card-content", () => ({ default: () => null }));
 vi.mock("@dnd-kit/core", () => ({
   DndContext: ({

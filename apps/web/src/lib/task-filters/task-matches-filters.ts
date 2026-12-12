@@ -10,6 +10,7 @@ import type { BoardFilters } from "./board-filters";
 import { matchesDateCondition, parseDateCondition } from "./date-condition";
 import { DUE_DATE_FILTER_VALUES } from "./due-date-filter-values";
 import { customFieldSubjectId } from "./filter-subject-id";
+import { UNASSIGNED_ASSIGNEE_ID } from "./unassigned-assignee";
 
 export type TaskFilterContext = {
   query?: string;
@@ -100,7 +101,9 @@ export function taskMatchesFilters(
     [
       "assignee",
       filters.assignee,
-      () => filters.assignee?.includes(task.userId ?? "") ?? false,
+      () =>
+        filters.assignee?.includes(task.userId || UNASSIGNED_ASSIGNEE_ID) ??
+        false,
     ],
     [
       "dueDate",

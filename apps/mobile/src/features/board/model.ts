@@ -1,5 +1,5 @@
 import { i18n } from "@/lib/i18n";
-import type { BoardData, BoardTask } from "@/lib/api/types";
+import type { BoardData, BoardTask, WorkspaceMember } from "@/lib/api/types";
 import { isOverdue } from "@/lib/format";
 import { STATUS_ARCHIVED, STATUS_PLANNED } from "@/lib/style";
 
@@ -107,6 +107,116 @@ export function lanes(
       total: data.archivedTasks.length,
     });
   return out;
+}
+
+export type AssigneeLane = {
+  id: string;
+  name: string;
+  image?: string | null;
+  isUnassigned: boolean;
+  total: number;
+  statuses: Lane[];
+};
+
+export function assigneeTaskCounts(lanes: Lane[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const lane of lanes) {
+    for (const task of lane.tasks) {
+      const key = task.assigneeId ?? task.userId ?? UNASSIGNED;
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+  }
+  return counts;
+}
+
+/** Group visible status lanes by assignee (and Unassigned), keeping the same status columns in each lane. */
+export function assigneeLanes(
+  statusLanes: Lane[],
+  members: WorkspaceMember[],
+  selectedAssignees: string[] = [],
+): AssigneeLane[] {
+  const memberById = new Map<string, { name: string; image?: string | null }>();
+  for (const m of members) {
+    memberById.set(m.id, { name: m.name, image: m.image });
+  }
+
+  const bucket = new Map<string, Map<string, BoardTask[]>>();
+  const ensure = (id: string) => {
+    let map = bucket.get(id);
+    if (!map) {
+      map = new Map();
+      bucket.set(id, map);
+    }
+    return map;
+  };
+
+  for (const m of members) ensure(m.id);
+  ensure(UNASSIGNED);
+
+  for (const lane of statusLanes) {
+    for (const task of lane.tasks) {
+      const key = task.assigneeId ?? task.userId ?? UNASSIGNED;
+      if (key !== UNASSIGNED && !memberById.has(key)) {
+        memberById.set(key, {
+          name: task.assigneeName ?? i18n.t("mobile:board.assignee"),
+          image: task.assigneeImage,
+        });
+      }
+      const statusMap = ensure(key);
+      const list = statusMap.get(lane.status) ?? [];
+      list.push(task);
+      statusMap.set(lane.status, list);
+    }
+  }
+
+  const filterSet =
+    selectedAssignees.length > 0 ? new Set(selectedAssignees) : null;
+
+  const build = (id: string): AssigneeLane => {
+    const statusMap = bucket.get(id);
+    let total = 0;
+    const statuses = statusLanes.map((lane) => {
+      const tasks = statusMap?.get(lane.status) ?? [];
+      total += tasks.length;
+      return { ...lane, tasks };
+    });
+    if (id === UNASSIGNED) {
+      return {
+        id,
+        name: i18n.t("mobile:board.unassigned"),
+        image: null,
+        isUnassigned: true,
+        total,
+        statuses,
+      };
+    }
+    const info = memberById.get(id);
+    return {
+      id,
+      name: info?.name ?? i18n.t("mobile:board.assignee"),
+      image: info?.image,
+      isUnassigned: false,
+      total,
+      statuses,
+    };
+  };
+
+  const memberLanes = [...memberById.keys()]
+    .map(build)
+    .filter((lane) => !filterSet || filterSet.has(lane.id))
+    .sort((a, b) => {
+      const aHas = a.total > 0 ? 0 : 1;
+      const bHas = b.total > 0 ? 0 : 1;
+      if (aHas !== bHas) return aHas - bHas;
+      return a.name.localeCompare(b.name);
+    });
+
+  const unassigned = build(UNASSIGNED);
+  if (!filterSet || filterSet.has(UNASSIGNED)) {
+    memberLanes.push(unassigned);
+  }
+
+  return memberLanes;
 }
 
 /**

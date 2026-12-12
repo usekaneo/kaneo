@@ -2,38 +2,30 @@ import { markBoardCacheChanged } from "@/lib/board-cache-version";
 import {
   DndContext,
   type DragEndEvent,
-  DragOverlay,
   type DragOverEvent,
   type DragStartEvent,
-  type DropAnimation,
-  defaultDropAnimationSideEffects,
-  MouseSensor,
-  TouchSensor,
   type UniqueIdentifier,
-  useSensor,
-  useSensors,
 } from "@dnd-kit/core";
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
 import { useTranslation } from "react-i18next";
 import { boardCollisionDetection } from "./board-collision-detection";
+import { BoardDragOverlay, useBoardShell } from "./board-shell";
 import { findTaskColumn } from "./drag-preview/find-task-column";
 import { moveBoardTask } from "./move-task";
 import { useDragPreview } from "./drag-preview/use-drag-preview";
-import { useReducedMotion } from "motion/react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useReorderTasks } from "@/hooks/mutations/task/use-reorder-tasks";
+import type { QuickAssigneeMember } from "@/components/project/task-filters/quick-assignee-bar";
 import { useTaskViewShortcuts } from "@/components/project/task-view-keys/use-task-view-shortcuts";
-import { useProjectBackground } from "@/hooks/use-project-background";
 import { cn } from "@/lib/cn";
-import { EASE_OUT_CSS } from "@/lib/motion";
-import { useBackgroundStore } from "@/store/background";
 import useBulkSelectionStore from "@/store/bulk-selection";
+import type { BoardGroupBy } from "@/store/user-preferences";
 import type { ProjectWithTasks } from "@/types/project";
 import type Task from "@/types/task";
 import BulkToolbar from "../bulk-selection/bulk-toolbar";
 import Column from "./column";
-import TaskCardContent from "./task-card/task-card-content";
+import { SwimlaneKanbanBoard } from "./swimlanes/swimlane-kanban-board";
 import { type BoardMove, useBoardMoveQueue } from "./use-board-move-queue";
 import { previewBoardMoves } from "./preview-board-moves";
 
@@ -45,9 +37,13 @@ type KanbanBoardProps = {
   disableCollectionActions?: boolean;
   sortedByNumber?: boolean;
   sortedByPriority?: boolean;
+  groupBy?: BoardGroupBy;
+  members?: QuickAssigneeMember[];
+  selectedAssignees?: string[] | null;
+  isAssigneeNegated?: boolean;
 };
 
-function KanbanBoard({
+function StandardKanbanBoard({
   project,
   completeProject = project,
   projectTasks,
@@ -62,10 +58,6 @@ function KanbanBoard({
     useIsFetching({ queryKey: ["tasks", project.id], exact: true }) > 0;
   const isLoadingPages =
     isFetching && queryClient.getQueryData(["tasks", project.id]) === undefined;
-  const setAvailableTasks = useBulkSelectionStore(
-    (state) => state.setAvailableTasks,
-  );
-  const clearFocus = useBulkSelectionStore((state) => state.clearFocus);
   const [activeIsFinal, setActiveIsFinal] = useState<boolean | undefined>();
   const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
   const [sortHintColumnId, setSortHintColumnId] = useState<string | null>(null);
@@ -76,58 +68,11 @@ function KanbanBoard({
   } | null>(null);
   const { t } = useTranslation();
   const { mutate: reorder, isPending: isReordering } = useReorderTasks();
-  const background = useProjectBackground({
-    backgroundVersion: project.backgroundVersion,
-    projectId: project.id,
-    viewMode: "board",
+  const { background, sensors, activeTask } = useBoardShell({
+    project,
+    disableDragDrop,
+    activeId,
   });
-  const { setBackground } = useBackgroundStore();
-
-  useEffect(() => {
-    setBackground(background);
-  }, [background, setBackground]);
-
-  useEffect(() => {
-    return () => setBackground(null);
-  }, [setBackground]);
-
-  useEffect(() => {
-    if (project?.columns) {
-      const allTaskIds = project.columns.flatMap((column) =>
-        column.tasks.map((task) => task.id),
-      );
-      setAvailableTasks(allTaskIds);
-    }
-  }, [project, setAvailableTasks]);
-
-  useEffect(() => {
-    clearFocus();
-  }, [clearFocus]);
-
-  const sensors = useSensors(
-    useSensor(MouseSensor, {
-      activationConstraint: { distance: disableDragDrop ? 999999 : 8 },
-    }),
-    useSensor(TouchSensor, {
-      activationConstraint: {
-        delay: disableDragDrop ? 999999 : 250,
-        tolerance: 10,
-      },
-    }),
-  );
-
-  const reduceMotion = useReducedMotion();
-  const dropAnimation: DropAnimation = {
-    sideEffects: defaultDropAnimationSideEffects({
-      styles: {
-        active: {
-          opacity: "0.8",
-        },
-      },
-    }),
-    duration: 250,
-    easing: EASE_OUT_CSS,
-  };
 
   const handleDragStart = (event: DragStartEvent) => {
     setActiveId(event.active.id);
@@ -316,12 +261,6 @@ function KanbanBoard({
     );
   }
 
-  const activeTask = activeId
-    ? queuedProject.columns
-        .flatMap((col) => col.tasks)
-        .find((task) => task.id === activeId)
-    : null;
-
   return (
     <DndContext
       sensors={sensors}
@@ -388,28 +327,34 @@ function KanbanBoard({
           </div>
         </div>
       </div>
-      <DragOverlay
-        dropAnimation={
-          reduceMotion || disableDropAnimation ? null : dropAnimation
-        }
-      >
-        {activeTask ? (
-          <div className="rotate-1 scale-[1.03] shadow-lg transition-[rotate,scale] duration-150 ease-out starting:rotate-0 starting:scale-100 motion-reduce:transition-none">
-            <div className="ring-2 ring-ring/35 rounded-lg">
-              <TaskCardContent
-                task={activeTask}
-                isFinalColumn={activeIsFinal}
-                disableDragDrop
-                isDragging
-              />
-            </div>
-          </div>
-        ) : null}
-      </DragOverlay>
+      <BoardDragOverlay
+        activeTask={activeTask}
+        activeIsFinal={activeIsFinal}
+        disableDropAnimation={disableDropAnimation}
+      />
 
       <BulkToolbar />
     </DndContext>
   );
+}
+
+function KanbanBoard(props: KanbanBoardProps) {
+  if (props.groupBy === "assignee" && props.project?.columns) {
+    return (
+      <SwimlaneKanbanBoard
+        project={props.project}
+        completeProject={props.completeProject}
+        disableDragDrop={props.disableDragDrop}
+        disableCollectionActions={props.disableCollectionActions}
+        sortedByNumber={props.sortedByNumber}
+        sortedByPriority={props.sortedByPriority}
+        members={props.members}
+        selectedAssignees={props.selectedAssignees}
+        isAssigneeNegated={props.isAssigneeNegated}
+      />
+    );
+  }
+  return <StandardKanbanBoard {...props} />;
 }
 
 export default KanbanBoard;

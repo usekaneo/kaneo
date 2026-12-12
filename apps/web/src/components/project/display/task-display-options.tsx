@@ -5,6 +5,7 @@ import { useUserPreferencesStore } from "@/store/user-preferences";
 import { CardFieldToggles } from "./card-field-toggles";
 import { CustomFieldToggles } from "./custom-field-toggles";
 import { DisplaySection } from "./display-section";
+import { GroupByControl } from "./group-by-control";
 import { ProjectBackgroundSwitch } from "./project-background-switch";
 import { MANUAL_SORT } from "./sort-fields";
 import { SortOrderControl } from "./sort-order-control";
@@ -33,6 +34,7 @@ export function TaskDisplayOptions({
     <>
       <DisplaySection>
         <SortOrderControl sort={sort} onSortChange={onSortChange} />
+        {layout === "cards" && <GroupByControl />}
       </DisplaySection>
       <DisplaySection
         title={

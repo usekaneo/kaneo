@@ -3685,7 +3685,15 @@
 		},
 		"kanban": {
 			"addTask": "작업 추가",
-			"automaticallySortedHint": "{{sort}} 기준으로 자동 정렬됨"
+			"automaticallySortedHint": "{{sort}} 기준으로 자동 정렬됨",
+			"groupByAssignee": "Group by assignee",
+			"quickFilterByAssignee": "Filter by assignee",
+			"allAssignees": "All",
+			"collapseLane": "Collapse {{name}}",
+			"expandLane": "Expand {{name}}",
+			"expandAllLanes": "Expand all",
+			"collapseAllLanes": "Collapse all",
+			"noTasksInLane": "No tasks"
 		},
 		"pr": {
 			"merged": "병합됨",
@@ -3822,7 +3830,12 @@
 			"projectBackground": "프로젝트 배경",
 			"layout": "레이아웃",
 			"includeSubtasks": "하위 작업 포함",
-			"useProjectDefault": "프로젝트 기본값 사용"
+			"useProjectDefault": "프로젝트 기본값 사용",
+			"groupBy": "Group by",
+			"groupByOptions": {
+				"none": "None",
+				"assignee": "Assignee"
+			}
 		},
 		"filterBar": {
 			"label": "적용된 필터",
@@ -4494,7 +4507,11 @@
 			"showTasks_other": "작업 {{count}}개 표시",
 			"switchProject": "프로젝트 전환",
 			"tasksNotOnTheBoardYet": "아직 보드에 없는 작업",
-			"unassigned": "미할당"
+			"unassigned": "미할당",
+			"groupByAssignee": "Group by assignee",
+			"groupByStatus": "Group by status",
+			"allMembers": "All",
+			"noTasksInStatus": "No tasks"
 		},
 		"common": {
 			"cancel": "취소",
