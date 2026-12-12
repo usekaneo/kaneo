@@ -117,6 +117,39 @@ describe("notification recipient boundaries", () => {
     ).toEqual([member.user.id]);
   });
 
+  it("notifies people mentioned in a new task's description", async () => {
+    const { actor, outsider, member, project } = await fixture();
+    await db
+      .update(schema.projectTable)
+      .set({ lastTaskNumber: 1 })
+      .where(eq(schema.projectTable.id, project.id));
+    const description = [
+      member.user.id,
+      outsider.user.id,
+      actor.user.id,
+      "nonexistent",
+    ]
+      .map((id) => `<kaneo-mention id="${id}">name</kaneo-mention>`)
+      .join(" ");
+    const task = await createTask({
+      projectId: project.id,
+      currentUserId: actor.user.id,
+      title: "Mentions",
+      status: "to-do",
+      description,
+    });
+    const notifications = await db.select().from(schema.notificationTable);
+    expect(
+      notifications.map(({ userId, type, resourceId }) => ({
+        userId,
+        type,
+        resourceId,
+      })),
+    ).toEqual([
+      { userId: member.user.id, type: "task_mention", resourceId: task.id },
+    ]);
+  });
+
   it("does not notify a stale assignee about comments or due dates", async () => {
     const { actor, member, task } = await fixture();
     await db
