@@ -3728,7 +3728,15 @@
 		},
 		"kanban": {
 			"addTask": "Talep ekle",
-			"automaticallySortedHint": "{{sort}} ölçütüne göre otomatik olarak sıralandı"
+			"automaticallySortedHint": "{{sort}} ölçütüne göre otomatik olarak sıralandı",
+			"groupByAssignee": "Group by assignee",
+			"quickFilterByAssignee": "Filter by assignee",
+			"allAssignees": "All",
+			"collapseLane": "Collapse {{name}}",
+			"expandLane": "Expand {{name}}",
+			"expandAllLanes": "Expand all",
+			"collapseAllLanes": "Collapse all",
+			"noTasksInLane": "No tasks"
 		},
 		"pr": {
 			"merged": "Birleştirildi",
@@ -3891,7 +3899,12 @@
 			"projectBackground": "Proje arka planı",
 			"layout": "Düzen",
 			"includeSubtasks": "Alt görevleri dahil et",
-			"useProjectDefault": "Proje varsayılanını kullan"
+			"useProjectDefault": "Proje varsayılanını kullan",
+			"groupBy": "Group by",
+			"groupByOptions": {
+				"none": "None",
+				"assignee": "Assignee"
+			}
 		},
 		"filterBar": {
 			"label": "Etkin filtreler",
@@ -4574,7 +4587,11 @@
 			"showTasks_other": "{{count}} talebi göster",
 			"switchProject": "Proje değiştir",
 			"tasksNotOnTheBoardYet": "Henüz panoda olmayan talepler",
-			"unassigned": "Atanmamış"
+			"unassigned": "Atanmamış",
+			"groupByAssignee": "Group by assignee",
+			"groupByStatus": "Group by status",
+			"allMembers": "All",
+			"noTasksInStatus": "No tasks"
 		},
 		"common": {
 			"cancel": "İptal",

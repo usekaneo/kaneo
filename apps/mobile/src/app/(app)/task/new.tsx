@@ -72,6 +72,7 @@ export default function NewTaskScreen() {
     workspaceId: string;
     status?: string;
     parentTaskId?: string;
+    assigneeId?: string;
   }>();
   const c = useColors();
   const session = useRequiredSession();
@@ -102,7 +103,9 @@ export default function NewTaskScreen() {
   const [description, setDescription] = useState("");
   const [status, setStatus] = useState<string | null>(params.status ?? null);
   const [priority, setPriority] = useState("no-priority");
-  const [assignee, setAssignee] = useState<string | null>(null);
+  const [assignee, setAssignee] = useState<string | null>(
+    params.assigneeId || null,
+  );
   const [start, setStart] = useState<Day | null>(null);
   const [due, setDue] = useState<Day | null>(null);
   const [labelIds, setLabelIds] = useState<string[]>([]);

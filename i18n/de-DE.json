@@ -3728,7 +3728,15 @@
 		},
 		"kanban": {
 			"addTask": "Aufgabe hinzufügen",
-			"automaticallySortedHint": "Automatisch nach {{sort}} sortiert"
+			"automaticallySortedHint": "Automatisch nach {{sort}} sortiert",
+			"groupByAssignee": "Group by assignee",
+			"quickFilterByAssignee": "Filter by assignee",
+			"allAssignees": "All",
+			"collapseLane": "Collapse {{name}}",
+			"expandLane": "Expand {{name}}",
+			"expandAllLanes": "Expand all",
+			"collapseAllLanes": "Collapse all",
+			"noTasksInLane": "No tasks"
 		},
 		"pr": {
 			"merged": "Zusammengeführt",
@@ -3891,7 +3899,12 @@
 			"projectBackground": "Projekthintergrund",
 			"layout": "Layout",
 			"includeSubtasks": "Unteraufgaben einbeziehen",
-			"useProjectDefault": "Projektstandard verwenden"
+			"useProjectDefault": "Projektstandard verwenden",
+			"groupBy": "Group by",
+			"groupByOptions": {
+				"none": "None",
+				"assignee": "Assignee"
+			}
 		},
 		"filterBar": {
 			"label": "Aktive Filter",
@@ -4767,7 +4780,11 @@
 			"sendToTopOfColumn": "An den Anfang der Spalte",
 			"sendToBottomOfColumn": "An das Ende der Spalte",
 			"openTask": "Aufgabe öffnen",
-			"searchPeople": "Personen suchen"
+			"searchPeople": "Personen suchen",
+			"groupByAssignee": "Group by assignee",
+			"groupByStatus": "Group by status",
+			"allMembers": "All",
+			"noTasksInStatus": "No tasks"
 		},
 		"projectSettings": {
 			"deleteNamedTitle": "„{{name}}“ löschen?",

@@ -14,6 +14,8 @@ export type TaskLayout = "board" | "list" | "calendar" | PluginLayoutId;
 
 export type PriorityIconStyle = "marks" | "classic";
 
+export type BoardGroupBy = "none" | "assignee";
+
 type UserPreferencesStore = {
   theme: "light" | "dark" | "system";
   setTheme: (
@@ -23,6 +25,9 @@ type UserPreferencesStore = {
 
   viewMode: "board" | "list";
   setViewMode: (mode: "board" | "list") => void;
+
+  boardGroupBy: BoardGroupBy;
+  setBoardGroupBy: (groupBy: BoardGroupBy) => void;
 
   taskLayout: TaskLayout;
   setTaskLayout: (layout: TaskLayout) => void;
@@ -105,6 +110,9 @@ export const useUserPreferencesStore = create<UserPreferencesStore>()(
       viewMode: "board",
       setViewMode: (mode) => set({ viewMode: mode }),
 
+      boardGroupBy: "none",
+      setBoardGroupBy: (boardGroupBy) => set({ boardGroupBy }),
+
       taskLayout: "board",
       setTaskLayout: (layout) => set({ taskLayout: layout }),
 
@@ -149,6 +157,7 @@ export const useUserPreferencesStore = create<UserPreferencesStore>()(
         })),
       resetDisplayPreferences: () =>
         set({
+          boardGroupBy: "none",
           hiddenCardFieldIds: [],
           showAssignees: true,
           showDueDates: true,

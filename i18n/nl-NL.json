@@ -3717,7 +3717,15 @@
 		},
 		"kanban": {
 			"addTask": "Taak toevoegen",
-			"automaticallySortedHint": "Automatisch gesorteerd op {{sort}}"
+			"automaticallySortedHint": "Automatisch gesorteerd op {{sort}}",
+			"groupByAssignee": "Group by assignee",
+			"quickFilterByAssignee": "Filter by assignee",
+			"allAssignees": "All",
+			"collapseLane": "Collapse {{name}}",
+			"expandLane": "Expand {{name}}",
+			"expandAllLanes": "Expand all",
+			"collapseAllLanes": "Collapse all",
+			"noTasksInLane": "No tasks"
 		},
 		"pr": {
 			"merged": "Samengevoegd",
@@ -3891,7 +3899,12 @@
 			"projectBackground": "Projectachtergrond",
 			"layout": "Indeling",
 			"includeSubtasks": "Subtaken opnemen",
-			"useProjectDefault": "Projectstandaard gebruiken"
+			"useProjectDefault": "Projectstandaard gebruiken",
+			"groupBy": "Group by",
+			"groupByOptions": {
+				"none": "None",
+				"assignee": "Assignee"
+			}
 		},
 		"filterBar": {
 			"label": "Actieve filters",
@@ -4574,7 +4587,11 @@
 			"showTasks_other": "{{count}} taken tonen",
 			"switchProject": "Project wisselen",
 			"tasksNotOnTheBoardYet": "Taken die nog niet op het bord staan",
-			"unassigned": "Niet toegewezen"
+			"unassigned": "Niet toegewezen",
+			"groupByAssignee": "Group by assignee",
+			"groupByStatus": "Group by status",
+			"allMembers": "All",
+			"noTasksInStatus": "No tasks"
 		},
 		"common": {
 			"cancel": "Annuleren",

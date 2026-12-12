@@ -8,6 +8,7 @@ import { getPriorityIcon } from "@/lib/priority";
 import { countValues } from "@/lib/task-filters/count-values";
 import { DUE_DATE_OPTIONS } from "@/lib/task-filters/due-date-options";
 import { customFieldSubjectId } from "@/lib/task-filters/filter-subject-id";
+import { UNASSIGNED_ASSIGNEE_ID } from "@/lib/task-filters/unassigned-assignee";
 import {
   groupLabels,
   isLabelGroupSelected,
@@ -112,7 +113,9 @@ export function useFilterSubjects({
   );
   const counts = {
     status: countValues(tasks, (task) => [task.status]),
-    assignee: countValues(tasks, (task) => [task.userId]),
+    assignee: countValues(tasks, (task) => [
+      task.userId || UNASSIGNED_ASSIGNEE_ID,
+    ]),
     priority: countValues(tasks, (task) => [task.priority]),
     labels: countValues(tasks, (task) =>
       (task.labels ?? []).map((label) =>
@@ -139,17 +142,25 @@ export function useFilterSubjects({
     listSubject("assignee", {
       label: t("tasks:boardFilters.subjects.assignee"),
       icon: <UserRound />,
-      options: options.members.map((member) => ({
-        value: member.userId,
-        label: member.user?.name || t("common:people.unknown"),
-        count: counts.assignee[member.userId],
-        icon: (
-          <MemberFilterAvatar
-            name={member.user?.name}
-            image={member.user?.image}
-          />
-        ),
-      })),
+      options: [
+        ...options.members.map((member) => ({
+          value: member.userId,
+          label: member.user?.name || t("common:people.unknown"),
+          count: counts.assignee[member.userId],
+          icon: (
+            <MemberFilterAvatar
+              name={member.user?.name}
+              image={member.user?.image}
+            />
+          ),
+        })),
+        {
+          value: UNASSIGNED_ASSIGNEE_ID,
+          label: t("tasks:assignee.unassigned"),
+          count: counts.assignee[UNASSIGNED_ASSIGNEE_ID],
+          icon: <UserRound className="size-4 text-muted-foreground" />,
+        },
+      ],
     }),
     listSubject("priority", {
       label: t("tasks:boardFilters.subjects.priority"),

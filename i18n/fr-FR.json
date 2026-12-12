@@ -3787,7 +3787,15 @@
 		},
 		"kanban": {
 			"addTask": "Ajouter une tâche",
-			"automaticallySortedHint": "Tri automatique par {{sort}}"
+			"automaticallySortedHint": "Tri automatique par {{sort}}",
+			"groupByAssignee": "Group by assignee",
+			"quickFilterByAssignee": "Filter by assignee",
+			"allAssignees": "All",
+			"collapseLane": "Collapse {{name}}",
+			"expandLane": "Expand {{name}}",
+			"expandAllLanes": "Expand all",
+			"collapseAllLanes": "Collapse all",
+			"noTasksInLane": "No tasks"
 		},
 		"pr": {
 			"merged": "Fusionné",
@@ -3960,7 +3968,12 @@
 			"projectBackground": "Arrière-plan du projet",
 			"layout": "Disposition",
 			"includeSubtasks": "Inclure les sous-tâches",
-			"useProjectDefault": "Utiliser le réglage par défaut du projet"
+			"useProjectDefault": "Utiliser le réglage par défaut du projet",
+			"groupBy": "Group by",
+			"groupByOptions": {
+				"none": "None",
+				"assignee": "Assignee"
+			}
 		},
 		"filterBar": {
 			"label": "Filtres actifs",
@@ -4847,7 +4860,11 @@
 			"openTask": "Ouvrir la tâche",
 			"searchPeople": "Rechercher des personnes",
 			"dueDateOverdue_many": "{{date}}, {{count}} j de retard",
-			"showTasks_many": "Afficher {{count}} tâches"
+			"showTasks_many": "Afficher {{count}} tâches",
+			"groupByAssignee": "Group by assignee",
+			"groupByStatus": "Group by status",
+			"allMembers": "All",
+			"noTasksInStatus": "No tasks"
 		},
 		"projectSettings": {
 			"deleteNamedTitle": "Supprimer « {{name}} » ?",

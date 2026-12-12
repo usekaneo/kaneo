@@ -3669,7 +3669,15 @@
 		},
 		"kanban": {
 			"addTask": "Thêm công việc",
-			"automaticallySortedHint": "Tự động sắp xếp theo {{sort}}"
+			"automaticallySortedHint": "Tự động sắp xếp theo {{sort}}",
+			"groupByAssignee": "Group by assignee",
+			"quickFilterByAssignee": "Filter by assignee",
+			"allAssignees": "All",
+			"collapseLane": "Collapse {{name}}",
+			"expandLane": "Expand {{name}}",
+			"expandAllLanes": "Expand all",
+			"collapseAllLanes": "Collapse all",
+			"noTasksInLane": "No tasks"
 		},
 		"pr": {
 			"merged": "Đã gộp",
@@ -3822,7 +3830,12 @@
 			"projectBackground": "Hình nền dự án",
 			"layout": "Bố cục",
 			"includeSubtasks": "Bao gồm nhiệm vụ phụ",
-			"useProjectDefault": "Dùng thiết lập mặc định của dự án"
+			"useProjectDefault": "Dùng thiết lập mặc định của dự án",
+			"groupBy": "Group by",
+			"groupByOptions": {
+				"none": "None",
+				"assignee": "Assignee"
+			}
 		},
 		"filterBar": {
 			"label": "Bộ lọc đang áp dụng",
@@ -4687,7 +4700,11 @@
 			"sendToTopOfColumn": "Đưa lên đầu cột",
 			"sendToBottomOfColumn": "Đưa xuống cuối cột",
 			"openTask": "Mở công việc",
-			"searchPeople": "Tìm người"
+			"searchPeople": "Tìm người",
+			"groupByAssignee": "Group by assignee",
+			"groupByStatus": "Group by status",
+			"allMembers": "All",
+			"noTasksInStatus": "No tasks"
 		},
 		"projectSettings": {
 			"deleteNamedTitle": "Xóa “{{name}}”?",
