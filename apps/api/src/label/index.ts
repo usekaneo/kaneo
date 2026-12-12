@@ -78,7 +78,7 @@ const createLabelRoute = createRoute({
   tags: ["Labels"],
   summary: "Create label",
   description:
-    "Create a new label in a workspace. Adding it to a task also requires task:update permission.",
+    "Create a new label in a workspace, or return the existing one with the same name. With taskId, the workspace label is also added to the task and the task's copy is returned, in the workspace label's color. Adding it to a task also requires task:update permission.",
   middleware: [
     workspaceAccess.fromBody(),
     requireWorkspacePermission({ label: ["create"] }),
@@ -94,7 +94,9 @@ const createLabelRoute = createRoute({
     400: errorResponse("Invalid body, or workspace ID could not be determined"),
     403: errorResponse("Missing label:create or task:update permission"),
     404: errorResponse("Workspace or task not found"),
-    409: errorResponse("The label or its task assignment is being deleted"),
+    409: errorResponse(
+      "The label or its task assignment is being deleted, or labels changed concurrently; retry the request",
+    ),
   },
 });
 
