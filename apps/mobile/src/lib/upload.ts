@@ -53,6 +53,7 @@ export async function uploadTaskImageAsset(
   // Presigned storage URLs must not receive Kaneo credentials, so this is a bare request.
   const put = await fetch(resolveUrl(serverUrl, upload.uploadUrl)!, {
     method: "PUT",
+    credentials: "omit",
     headers: { "Content-Type": contentType, ...upload.headers },
     body: blob,
   });
