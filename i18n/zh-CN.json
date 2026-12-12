@@ -1061,8 +1061,8 @@
 				"nameRequired": "角色名称不能为空",
 				"nameExists": "已存在同名角色",
 				"permissionRequired": "至少需要选择一项权限",
-				"nameTooLong": "Role name must be 64 characters or fewer",
-				"noCommas": "Role name may not contain commas"
+				"nameTooLong": "角色名称不能超过 64 个字符",
+				"noCommas": "角色名称不能包含逗号"
 			},
 			"toast": {
 				"created": "角色已创建",
@@ -1198,7 +1198,7 @@
 			"configure": "配置",
 			"done": "完成",
 			"turnedOffByAdmin": "已被管理员关闭",
-			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status."
+			"tangledSectionSubtitle": "将 Tangled 分支关联到任务，并自动更新任务状态。"
 		},
 		"projectVisibility": {
 			"pageTitle": "项目可见性",
@@ -1428,8 +1428,8 @@
 				"botTokenInvalid": "请输入有效的 Telegram Bot 令牌",
 				"chatIdRequired": "聊天 ID 不能为空",
 				"threadIdInvalid": "请输入有效的话题 ID",
-				"botTokenRequiredForServer": "Enter the bot token again to use a different server",
-				"serverUrlInvalid": "Enter a valid server URL, for example https://tg.example.com"
+				"botTokenRequiredForServer": "更换服务器需要重新输入 Bot 令牌",
+				"serverUrlInvalid": "请输入有效的服务器 URL，例如 https://tg.example.com"
 			},
 			"toast": {
 				"saved": "Telegram 集成保存成功",
@@ -1444,8 +1444,8 @@
 			"botTokenPlaceholder": "123456789:AAExampleBotToken",
 			"botTokenHint": "使用 BotFather 创建机器人，然后粘贴其令牌。",
 			"botTokenHintConfigured": "当前令牌：{{token}}",
-			"serverUrlHint": "Optional. Set this if you run your own Bot API server. Leave empty to use api.telegram.org.",
-			"serverUrlLabel": "Bot API server URL",
+			"serverUrlHint": "可选。如果你自建了 Bot API 服务器，请在此填写；留空则使用 api.telegram.org。",
+			"serverUrlLabel": "Bot API 服务器 URL",
 			"serverUrlPlaceholder": "https://api.telegram.org",
 			"chatIdLabel": "聊天 ID",
 			"chatIdPlaceholder": "-1001234567890 或 @team_updates",
@@ -2843,41 +2843,41 @@
 			"save": "保存"
 		},
 		"tangledIntegration": {
-			"active": "Enable this connection",
-			"baseUrl": "Tangled read API origin",
-			"branchPattern": "Branch naming pattern",
-			"connect": "Connect Tangled",
-			"disconnectDescription": "This removes the connection and its managed links. Manual links and tasks remain.",
-			"disconnectTitle": "Disconnect Tangled?",
-			"instructions": "Choose a spindle in Tangled, then create a signed webhook using the URL below. The Kaneo API must be publicly reachable without redirects. Pull request events are not linked automatically.",
-			"loadError": "Could not load the Tangled connection.",
-			"outcomeEmpty": "No Tangled deliveries have been processed yet.",
-			"outcomeError": "Could not load the latest delivery result.",
-			"outcomeLoading": "Loading the latest delivery result…",
+			"active": "启用此连接",
+			"baseUrl": "Tangled 读取 API 地址",
+			"branchPattern": "分支命名规则",
+			"connect": "连接 Tangled",
+			"disconnectDescription": "这会移除该连接及其自动维护的关联。手动添加的关联和任务会保留。",
+			"disconnectTitle": "断开 Tangled 连接？",
+			"instructions": "先在 Tangled 中选择一个 spindle，再用下方 URL 创建带签名的 Webhook。Kaneo API 必须可公开访问，且不能有重定向。PR 事件不会自动关联。",
+			"loadError": "无法加载 Tangled 连接。",
+			"outcomeEmpty": "尚未处理过任何 Tangled 投递。",
+			"outcomeError": "无法加载最近一次投递结果。",
+			"outcomeLoading": "正在加载最近一次投递结果…",
 			"outcomes": {
-				"branchConflict": "The branch is linked to a different task. Review the existing link.",
-				"branchLinked": "A branch was linked to a task.",
-				"branchUnchanged": "The branch link is up to date.",
-				"branchUnmatched": "The branch name does not match this project's pattern.",
-				"prUnsupported": "Pull request events cannot be linked automatically yet.",
-				"repositoryChanged": "The repository identity changed. Verify and update the connection.",
-				"tagIgnored": "Tag updates are not linked to tasks.",
-				"taskNotFound": "No task matches the branch name.",
-				"upstreamFailed": "Could not read the current branch from Tangled. Check the read API and retry.",
-				"branchMissing": "The branch no longer exists. Scheduled reconciliation removes its link."
+				"branchConflict": "该分支已关联到其他任务，请检查现有关联。",
+				"branchLinked": "已将分支关联到任务。",
+				"branchUnchanged": "分支关联已是最新。",
+				"branchUnmatched": "分支名称不符合此项目的命名规则。",
+				"prUnsupported": "暂不支持自动关联 PR 事件。",
+				"repositoryChanged": "仓库标识已变更，请核实并更新连接。",
+				"tagIgnored": "Git tag 的更新不会关联到任务。",
+				"taskNotFound": "没有与该分支名称匹配的任务。",
+				"upstreamFailed": "无法从 Tangled 读取当前分支。请检查读取 API 后重试。",
+				"branchMissing": "该分支已不存在，定时核对时会移除其关联。"
 			},
-			"removed": "Tangled connection removed",
-			"removeError": "Could not disconnect Tangled. Try again.",
-			"repositoryDid": "Repository DID",
-			"repositoryId": "Webhook repository identity (owner DID/name)",
-			"repositoryUrl": "Repository URL",
-			"retry": "Retry",
-			"saved": "Tangled connection saved",
-			"saveError": "Could not save the Tangled connection. Check the repository identity and read API, then retry.",
-			"secret": "Webhook secret",
-			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
-			"webhookUrl": "Webhook URL",
-			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
+			"removed": "Tangled 连接已移除",
+			"removeError": "无法断开 Tangled 连接，请重试。",
+			"repositoryDid": "仓库 DID",
+			"repositoryId": "Webhook 仓库标识（所有者 DID/名称）",
+			"repositoryUrl": "仓库地址",
+			"retry": "重试",
+			"saved": "Tangled 连接已保存",
+			"saveError": "无法保存 Tangled 连接。请检查仓库标识和读取 API 后重试。",
+			"secret": "Webhook 密钥",
+			"secretHint": "留空则保留当前密钥。Tangled 中需填写相同的密钥。",
+			"webhookUrl": "Webhook 地址",
+			"repositoryDidHint": "如需更改仓库 DID，请断开并重新连接 Tangled。"
 		}
 	},
 	"navigation": {
@@ -3622,8 +3622,8 @@
 			"noValuesUsedYet": "还没有使用过任何值"
 		},
 		"calendar": {
-			"wrapTaskTitles": "Wrap task titles",
-			"showAllTasks": "Show all tasks per day",
+			"wrapTaskTitles": "任务标题换行显示",
+			"showAllTasks": "每天显示全部任务",
 			"pageTitle": "{{name}} / 日历",
 			"title": "日历",
 			"previousMonth": "上个月",
