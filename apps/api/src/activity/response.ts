@@ -17,12 +17,13 @@ export const activitySchema = z
         "Type-specific payload, e.g. { oldStatus, newStatus } for status_changed. Null for plain comments.",
     }),
     externalUserName: z.string().nullable().openapi({
-      description: "Set when the activity was imported from another tool.",
+      description:
+        "Name of the person outside Kaneo behind the activity: the author of an imported or synced comment, or the forge user whose push, pull request, or issue change moved the task.",
     }),
     externalUserAvatar: z.string().nullable(),
     externalSource: z.string().nullable().openapi({
       description:
-        "The tool it was imported from: planka, trello, jira, plane, linear, kaneo, or a connected forge such as github.",
+        "The tool it came from: planka, trello, jira, plane, linear, kaneo, or a connected forge such as github, gitea, or gitlab.",
     }),
     externalUrl: z.string().nullable(),
   })

@@ -12,6 +12,7 @@ import {
   repoOwnerLogin,
 } from "../services/integration-lookup";
 import { resolveTargetStatus } from "../utils/resolve-column";
+import { type GiteaWebhookSender, giteaActor } from "../utils/webhook-actor";
 import { baseUrlFromRepositoryHtmlUrl } from "../utils/webhook-repo";
 
 type PROpenedPayload = {
@@ -29,6 +30,7 @@ type PROpenedPayload = {
     };
     user: { login?: string; username?: string } | null;
   };
+  sender?: GiteaWebhookSender;
   repository: {
     owner: { login?: string; username?: string };
     name: string;
@@ -165,6 +167,7 @@ export async function handleGiteaPullRequestOpened(
               taskId: statusResult.after.id,
               projectId: statusResult.after.projectId,
               userId: null,
+              externalActor: giteaActor(payload.sender),
               oldStatus: statusResult.before.status,
               newStatus: statusResult.after.status,
               title: statusResult.after.title,
