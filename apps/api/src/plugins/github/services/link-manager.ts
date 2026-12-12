@@ -125,8 +125,9 @@ export async function findExternalLinkByTaskAndType(
   taskId: string,
   integrationId: string,
   resourceType: string,
+  database: DbOrTx = db,
 ) {
-  return db.query.externalLinkTable.findFirst({
+  return database.query.externalLinkTable.findFirst({
     where: and(
       eq(externalLinkTable.taskId, taskId),
       eq(externalLinkTable.integrationId, integrationId),

@@ -1,3 +1,5 @@
+import { PgDialect } from "drizzle-orm/pg-core";
+import type { SQL } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { handleGiteaIssueCommentCreated } from "../../../../../apps/api/src/plugins/gitea/webhooks/issue-comment-created";
 import { handleGiteaIssueOpened } from "../../../../../apps/api/src/plugins/gitea/webhooks/issue-opened";
@@ -9,6 +11,8 @@ const mocks = vi.hoisted(() => {
     insertedValues,
     findAllIntegrationsByGiteaRepo: vi.fn(),
     findExternalLink: vi.fn(),
+    findExternalLinkByTaskAndType: vi.fn(),
+    taskFindFirst: vi.fn(),
     createExternalLink: vi.fn(),
     claimTaskNumber: vi.fn(),
     resolveTargetStatus: vi.fn(),
@@ -33,6 +37,9 @@ const mocks = vi.hoisted(() => {
       query: {
         columnTable: {
           findFirst: (...args: unknown[]) => mocks.columnFindFirst(...args),
+        },
+        taskTable: {
+          findFirst: (...args: unknown[]) => mocks.taskFindFirst(...args),
         },
         projectTable: {
           findFirst: (...args: unknown[]) => mocks.projectFindFirst(...args),
@@ -72,6 +79,8 @@ vi.mock(
     createExternalLink: (...args: unknown[]) =>
       mocks.createExternalLink(...args),
     findExternalLink: (...args: unknown[]) => mocks.findExternalLink(...args),
+    findExternalLinkByTaskAndType: (...args: unknown[]) =>
+      mocks.findExternalLinkByTaskAndType(...args),
   }),
 );
 
@@ -116,13 +125,16 @@ const integration = {
   }),
 };
 
-function issueOpenedPayload(labels: Array<string | { name?: string }>) {
+function issueOpenedPayload(
+  labels: Array<string | { name?: string }>,
+  body = "Steps to reproduce",
+) {
   return {
     action: "opened",
     issue: {
       number: 42,
       title: "Fix the login bug",
-      body: "Steps to reproduce",
+      body,
       html_url: "https://gitea.example.com/usekaneo/kaneo/issues/42",
       labels,
       user: { login: "octocat" },
@@ -141,6 +153,8 @@ beforeEach(() => {
   mocks.insertedValues.length = 0;
   mocks.findAllIntegrationsByGiteaRepo.mockResolvedValue([integration]);
   mocks.findExternalLink.mockResolvedValue(null);
+  mocks.findExternalLinkByTaskAndType.mockResolvedValue(null);
+  mocks.taskFindFirst.mockResolvedValue(null);
   mocks.claimTaskNumber.mockResolvedValue(7);
   mocks.resolveTargetStatus.mockResolvedValue("to-do");
   mocks.columnFindFirst.mockResolvedValue(null);
@@ -188,6 +202,93 @@ describe("handleGiteaIssueOpened", () => {
     expect(mocks.insertedValues).toHaveLength(1);
     expect(mocks.insertedValues[0].priority).not.toBeNull();
     expect(mocks.insertedValues[0].priority).toBe("low");
+  });
+
+  it("skips the import when the body footer names a task that has no issue link yet", async () => {
+    mocks.taskFindFirst.mockResolvedValue({ id: "task-original" });
+
+    await handleGiteaIssueOpened(
+      issueOpenedPayload([], "Steps\n\n---\n<sub>Task: task-original</sub>"),
+    );
+
+    expect(mocks.findExternalLinkByTaskAndType).toHaveBeenCalledWith(
+      "task-original",
+      "integration-1",
+      "issue",
+      expect.anything(),
+    );
+    expect(mocks.insertedValues).toHaveLength(0);
+    expect(mocks.createExternalLink).not.toHaveBeenCalled();
+    expect(mocks.publishEvent).not.toHaveBeenCalled();
+  });
+
+  it("skips the import when the body is only the footer", async () => {
+    mocks.taskFindFirst.mockResolvedValue({ id: "task-original" });
+
+    await handleGiteaIssueOpened(
+      issueOpenedPayload([], "<sub>Task: task-original</sub>"),
+    );
+
+    expect(mocks.insertedValues).toHaveLength(0);
+  });
+
+  it("still imports the issue when the footer names a task that already has an issue link", async () => {
+    mocks.taskFindFirst.mockResolvedValue({ id: "task-original" });
+    mocks.findExternalLinkByTaskAndType.mockResolvedValue({ id: "link-0" });
+
+    await handleGiteaIssueOpened(
+      issueOpenedPayload([], "Copied\n\n---\n<sub>Task: task-original</sub>"),
+    );
+
+    expect(mocks.insertedValues).toHaveLength(1);
+  });
+
+  it("still imports the issue when the footer names an unknown task", async () => {
+    await handleGiteaIssueOpened(
+      issueOpenedPayload([], "Steps\n\n---\n<sub>Task: task-gone</sub>"),
+    );
+
+    expect(mocks.findExternalLinkByTaskAndType).not.toHaveBeenCalled();
+    expect(mocks.insertedValues).toHaveLength(1);
+  });
+
+  it("still imports the issue when the body mentions a task footer before the end", async () => {
+    mocks.taskFindFirst.mockResolvedValue({ id: "task-original" });
+
+    await handleGiteaIssueOpened(
+      issueOpenedPayload(
+        [],
+        "Quoted: <sub>Task: task-original</sub>\n\nand then more text",
+      ),
+    );
+
+    expect(mocks.taskFindFirst).not.toHaveBeenCalled();
+    expect(mocks.insertedValues).toHaveLength(1);
+  });
+
+  it("skips the import when the issue link is saved right after the first lookup", async () => {
+    let lookups = 0;
+    const savedLink = async () => (lookups++ > 0 ? { id: "link-1" } : null);
+    mocks.taskFindFirst.mockResolvedValue({ id: "task-original" });
+    mocks.findExternalLink.mockImplementation(savedLink);
+    mocks.findExternalLinkByTaskAndType.mockImplementation(savedLink);
+
+    await handleGiteaIssueOpened(
+      issueOpenedPayload([], "Steps\n\n---\n<sub>Task: task-original</sub>"),
+    );
+
+    expect(mocks.insertedValues).toHaveLength(0);
+  });
+
+  it("looks the announced task up only inside the project of the integration", async () => {
+    await handleGiteaIssueOpened(
+      issueOpenedPayload([], "Steps\n\n---\n<sub>Task: task-original</sub>"),
+    );
+
+    const [{ where }] = mocks.taskFindFirst.mock.calls[0] as [{ where: SQL }];
+    const query = new PgDialect().sqlToQuery(where);
+    expect(query.sql).toMatch(/"id" = \$1 and .*"project_id" = \$2/);
+    expect(query.params).toEqual(["task-original", "project-1"]);
   });
 
   it("persists the extracted priority label when present", async () => {
