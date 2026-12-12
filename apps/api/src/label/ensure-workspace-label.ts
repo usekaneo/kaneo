@@ -21,13 +21,17 @@ export async function ensureWorkspaceLabel(
       where: sql`${labelTable.taskId} is null`,
     });
 
-  const label = await database.query.labelTable.findFirst({
-    where: and(
-      eq(labelTable.workspaceId, workspaceId),
-      eq(labelTable.name, name),
-      isNull(labelTable.taskId),
-    ),
-  });
+  const [label] = await database
+    .select()
+    .from(labelTable)
+    .where(
+      and(
+        eq(labelTable.workspaceId, workspaceId),
+        eq(labelTable.name, name),
+        isNull(labelTable.taskId),
+      ),
+    )
+    .for("share");
 
   if (!label)
     throw new HTTPException(409, {

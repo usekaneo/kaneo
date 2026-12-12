@@ -1,5 +1,6 @@
-import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { eq, sql } from "drizzle-orm";
+import { Client } from "pg";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
@@ -234,8 +235,8 @@ describe("API integration: labels", () => {
       return task;
     }
 
-    async function fixture() {
-      const member = await createWorkspaceMember();
+    async function fixture(role?: string) {
+      const member = await createWorkspaceMember({ role });
       const task = await createTask(member.workspace.id);
       mockAuthenticatedSession(member.user);
       const { app } = createApp();
@@ -253,7 +254,7 @@ describe("API integration: labels", () => {
         db.query.labelTable.findMany({
           where: eq(schema.labelTable.workspaceId, member.workspace.id),
         });
-      return { member, task, createLabel, workspaceLabels };
+      return { member, task, app, createLabel, workspaceLabels };
     }
 
     it("also adds the label to the workspace labels", async () => {
@@ -330,6 +331,88 @@ describe("API integration: labels", () => {
 
       expect(response.status).toBe(404);
       expect(await workspaceLabels()).toEqual([]);
+    });
+
+    it("keeps the task label in step with a workspace label edited at the same time", async () => {
+      const { member, task, app, createLabel, workspaceLabels } =
+        await fixture("admin");
+      const [workspaceLabel] = await db
+        .insert(schema.labelTable)
+        .values({
+          workspaceId: member.workspace.id,
+          name: "Bug",
+          color: "#123456",
+        })
+        .returning();
+      const control = new Client({
+        connectionString: process.env.DATABASE_URL,
+      });
+      await control.connect();
+      await control.query("BEGIN");
+      await control.query("SELECT pg_advisory_xact_lock(2342, 1)");
+      let gateHeld = true;
+      let creating: Promise<Response> | undefined;
+      let updating: Promise<Response> | undefined;
+      await db.execute(sql`CREATE FUNCTION pause_task_label_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN PERFORM pg_advisory_xact_lock(2342, 1); RETURN NEW; END $$`);
+      await db.execute(sql`CREATE TRIGGER aaa_pause_task_label_insert BEFORE INSERT ON label
+        FOR EACH ROW WHEN (NEW.task_id IS NOT NULL) EXECUTE FUNCTION pause_task_label_insert()`);
+      try {
+        creating = createLabel({
+          name: "Bug",
+          color: "#ef4444",
+          taskId: task.id,
+        });
+        await vi.waitFor(async () => {
+          await control.query("SELECT pg_stat_clear_snapshot()");
+          const waiting = await control.query(
+            "SELECT 1 FROM pg_stat_activity WHERE wait_event = 'advisory' AND query LIKE 'insert into \"label\"%'",
+          );
+          expect(waiting.rowCount).toBe(1);
+        });
+        let updated = false;
+        updating = app
+          .request(`/api/label/${workspaceLabel.id}`, {
+            method: "PUT",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ name: "Bug", color: "#22c55e" }),
+          })
+          .finally(() => {
+            updated = true;
+          });
+        await vi.waitFor(async () => {
+          if (updated) return;
+          await control.query("SELECT pg_stat_clear_snapshot()");
+          const waiting = await control.query(
+            "SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE 'update \"label\"%'",
+          );
+          expect(waiting.rowCount).toBe(1);
+        });
+        await control.query("COMMIT");
+        gateHeld = false;
+
+        const [created, edited] = await Promise.all([creating, updating]);
+        expect(created.status).toBe(200);
+        expect(edited.status).toBe(200);
+        const labels = await workspaceLabels();
+        expect(
+          labels.map(({ taskId, name, color }) => ({ taskId, name, color })),
+        ).toEqual(
+          expect.arrayContaining([
+            { taskId: null, name: "Bug", color: "#22c55e" },
+            { taskId: task.id, name: "Bug", color: "#22c55e" },
+          ]),
+        );
+        expect(labels).toHaveLength(2);
+      } finally {
+        if (gateHeld) await control.query("ROLLBACK");
+        await Promise.allSettled([creating, updating]);
+        await db.execute(
+          sql`DROP TRIGGER aaa_pause_task_label_insert ON label`,
+        );
+        await db.execute(sql`DROP FUNCTION pause_task_label_insert()`);
+        await control.end();
+      }
     });
   });
 
