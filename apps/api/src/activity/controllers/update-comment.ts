@@ -28,41 +28,47 @@ async function updateComment(userId: string, id: string, content: string) {
     });
   }
 
-  const [updated] = await db
-    .update(activityTable)
-    .set({ content })
-    .where(
-      and(
-        eq(activityTable.id, id),
-        eq(activityTable.userId, userId),
-        eq(activityTable.type, "comment"),
-      ),
-    )
-    .returning();
+  const { updated, projectId } = await db.transaction(async (tx) => {
+    // Hold the task row while the old content is compared and the asset rows
+    // are dropped, so a parallel edit cannot bring the same asset back.
+    const [task] = await tx
+      .select({ projectId: taskTable.projectId })
+      .from(taskTable)
+      .where(eq(taskTable.id, existing.taskId))
+      .for("update");
 
-  if (!updated) {
-    throw new HTTPException(404, {
-      message: "Comment not found or you are not the author",
+    const [row] = await tx
+      .update(activityTable)
+      .set({ content })
+      .where(
+        and(
+          eq(activityTable.id, id),
+          eq(activityTable.userId, userId),
+          eq(activityTable.type, "comment"),
+        ),
+      )
+      .returning();
+
+    if (!row) {
+      throw new HTTPException(404, {
+        message: "Comment not found or you are not the author",
+      });
+    }
+
+    await deleteOrphanedAssets(tx, existing.content, content, {
+      taskId: existing.taskId,
     });
-  }
 
-  const [task] = await db
-    .select({ projectId: taskTable.projectId })
-    .from(taskTable)
-    .where(eq(taskTable.id, updated.taskId))
-    .limit(1);
+    return { updated: row, projectId: task?.projectId };
+  });
 
-  if (task) {
+  if (projectId) {
     await publishEvent("comment.updated", {
       ...updated,
-      projectId: task.projectId,
+      projectId,
       userId,
     });
   }
-
-  deleteOrphanedAssets(existing.content, content, {
-    taskId: existing.taskId,
-  }).catch(() => {});
 
   return updated;
 }

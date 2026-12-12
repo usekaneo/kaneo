@@ -9,7 +9,7 @@ import {
 } from "../../database/schema";
 import { publishEvent } from "../../events";
 import createNotification from "../../notification/controllers/create-notification";
-import { deleteOrphanedAssets } from "../../storage/cleanup-assets";
+import { runOrphanedAssetCleanup } from "../../storage/cleanup-assets";
 import { getSubtaskParentProjects } from "../get-subtask-parent-projects";
 import { parseMentionIds } from "../../utils/parse-mentions";
 
@@ -244,9 +244,11 @@ export async function publishTaskMutation(
       newDescription: after.description,
       type: "description_changed",
     });
-    deleteOrphanedAssets(before.description, after.description, {
+    await runOrphanedAssetCleanup(before.description, after.description, {
       taskId: after.id,
-    }).catch(() => {});
+    }).catch((error) => {
+      console.error("Failed to queue orphaned asset cleanup", error);
+    });
     const oldMentions = new Set(parseMentionIds(before.description));
     const newlyMentioned = parseMentionIds(after.description).filter(
       (id) => id !== userId && !oldMentions.has(id),

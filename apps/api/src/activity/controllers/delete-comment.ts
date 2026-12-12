@@ -28,40 +28,46 @@ async function deleteComment(userId: string, id: string) {
     });
   }
 
-  const [deletedComment] = await db
-    .delete(activityTable)
-    .where(
-      and(
-        eq(activityTable.id, id),
-        eq(activityTable.userId, userId),
-        eq(activityTable.type, "comment"),
-      ),
-    )
-    .returning();
+  const { deletedComment, projectId } = await db.transaction(async (tx) => {
+    // Same lock as the description edits: the comment row goes away and the
+    // assets it held are queued in one step.
+    const [task] = await tx
+      .select({ projectId: taskTable.projectId })
+      .from(taskTable)
+      .where(eq(taskTable.id, existing.taskId))
+      .for("update");
 
-  if (!deletedComment) {
-    throw new HTTPException(404, {
-      message: "Comment not found or you are not the author",
+    const [row] = await tx
+      .delete(activityTable)
+      .where(
+        and(
+          eq(activityTable.id, id),
+          eq(activityTable.userId, userId),
+          eq(activityTable.type, "comment"),
+        ),
+      )
+      .returning();
+
+    if (!row) {
+      throw new HTTPException(404, {
+        message: "Comment not found or you are not the author",
+      });
+    }
+
+    await deleteOrphanedAssets(tx, existing.content, null, {
+      taskId: existing.taskId,
     });
-  }
 
-  const [task] = await db
-    .select({ projectId: taskTable.projectId })
-    .from(taskTable)
-    .where(eq(taskTable.id, deletedComment.taskId))
-    .limit(1);
+    return { deletedComment: row, projectId: task?.projectId };
+  });
 
-  if (task) {
+  if (projectId) {
     await publishEvent("comment.deleted", {
       ...deletedComment,
-      projectId: task.projectId,
+      projectId,
       userId,
     });
   }
-
-  deleteOrphanedAssets(existing.content, null, {
-    taskId: existing.taskId,
-  }).catch(() => {});
 
   return deletedComment;
 }

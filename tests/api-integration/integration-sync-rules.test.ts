@@ -1690,7 +1690,7 @@ describe("reviewed sync resume", () => {
   it("runs mention notifications and asset cleanup when adopting repository text", async () => {
     vi.spyOn(events, "publishEvent").mockResolvedValue(undefined);
     const cleanup = vi
-      .spyOn(assets, "deleteOrphanedAssets")
+      .spyOn(assets, "runOrphanedAssetCleanup")
       .mockResolvedValue(undefined);
     const f = await paused();
     provider.read.mockResolvedValue({
