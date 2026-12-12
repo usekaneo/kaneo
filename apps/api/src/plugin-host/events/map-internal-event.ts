@@ -47,6 +47,46 @@ function change(
   return from === null || to === null ? null : { from, to };
 }
 
+function relation(data: Data) {
+  const relationId = text(data, "id");
+  const relatedTaskId = text(data, "targetTaskId");
+  const relationType = text(data, "relationType");
+  return relationId && relatedTaskId && relationType
+    ? { relationId, relatedTaskId, relationType }
+    : null;
+}
+
+function label(data: Data) {
+  const value = data.label;
+  if (typeof value !== "object" || value === null) return null;
+  const labelId = text(value as Data, "id");
+  const name = text(value as Data, "name");
+  return labelId && name
+    ? { labelId, name, color: text(value as Data, "color") ?? "" }
+    : null;
+}
+
+// Deleting a task also publishes task-relation.deleted for each of its
+// relations, without the relation's id: plugins learn of those through
+// task.deleted, so only a relation removed on its own maps.
+function relationEvent(
+  type: "task.relation_created" | "task.relation_deleted",
+) {
+  return (data: Data): MappedPluginEvent | null => {
+    const common = base(data);
+    const values = relation(data);
+    return common && values ? { type, ...common, ...values } : null;
+  };
+}
+
+function labelEvent(type: "task.label_added" | "task.label_removed") {
+  return (data: Data): MappedPluginEvent | null => {
+    const common = base(data);
+    const values = label(data);
+    return common && values ? { type, ...common, ...values } : null;
+  };
+}
+
 const mappers: Record<string, (data: Data) => MappedPluginEvent | null> = {
   "task.created": (data) => {
     const taskId = text(data, "taskId") ?? text(data, "id");
@@ -143,6 +183,12 @@ const mappers: Record<string, (data: Data) => MappedPluginEvent | null> = {
       ? { type: "task.deleted", ...common, title: text(data, "title") ?? "" }
       : null;
   },
+  "task-relation.created": relationEvent("task.relation_created"),
+  "task-relation.deleted": relationEvent("task.relation_deleted"),
+  "task.label_created": labelEvent("task.label_added"),
+  "task.label_assigned": labelEvent("task.label_added"),
+  "task.label_unassigned": labelEvent("task.label_removed"),
+  "task.label_deleted": labelEvent("task.label_removed"),
   "comment.created": (data) => {
     const common = base(data);
     const commentId = text(data, "id");

@@ -444,7 +444,10 @@ async function bulkUpdateTasks({
               });
             }
 
-            const insertedTasks: typeof tasks = [];
+            const insertedLabels: Array<{
+              task: (typeof tasks)[number];
+              label: typeof labelTable.$inferSelect;
+            }> = [];
             for (const task of [...tasks].sort((a, b) =>
               a.id.localeCompare(b.id),
             )) {
@@ -459,10 +462,10 @@ async function bulkUpdateTasks({
                 .onConflictDoNothing({
                   target: [labelTable.taskId, labelTable.name],
                 })
-                .returning({ id: labelTable.id });
-              if (inserted) insertedTasks.push(task);
+                .returning();
+              if (inserted) insertedLabels.push({ task, label: inserted });
             }
-            return insertedTasks;
+            return insertedLabels;
           }),
         () =>
           new HTTPException(409, {
@@ -470,9 +473,11 @@ async function bulkUpdateTasks({
           }),
       );
       updatedCount = assigned.length;
-      for (const task of assigned) {
+      for (const { task, label } of assigned) {
         await publishEvent("task.label_assigned", {
+          label,
           projectId: task.projectId,
+          workspaceId,
           taskId: task.id,
           userId,
           type: "label_assigned",
@@ -533,6 +538,7 @@ async function bulkUpdateTasks({
           label: deletedLabel,
           task,
           projectId: task.projectId,
+          workspaceId,
           taskId: deletedLabel.taskId,
           userId,
           type: "label_unassigned",
