@@ -1,4 +1,7 @@
-import type { ExternalActor } from "../../../activity/external-actor";
+import {
+  type ExternalActor,
+  externalActor,
+} from "../../../activity/external-actor";
 
 export type GiteaWebhookSender = {
   login?: string;
@@ -9,7 +12,9 @@ export type GiteaWebhookSender = {
 export function giteaActor(
   sender: GiteaWebhookSender | undefined,
 ): ExternalActor | undefined {
-  const name = sender?.login || sender?.username;
-  if (!name) return undefined;
-  return { name, avatar: sender?.avatar_url || null, source: "gitea" };
+  return externalActor(
+    sender?.login || sender?.username,
+    sender?.avatar_url,
+    "gitea",
+  );
 }

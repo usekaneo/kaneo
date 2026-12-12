@@ -423,6 +423,28 @@ describe("status changes from forge webhooks", () => {
     ]);
   });
 
+  it("still records the status change when the sender's name can't be stored", async () => {
+    const { integration, task } = await createLinkedTask("gitlab");
+
+    await handleGitlabPush(
+      {
+        ref: "refs/heads/KAN-1-fix",
+        after: "abc",
+        project: gitlabProject,
+        user_username: "push\u0000er",
+        user_avatar: avatar("pusher"),
+      },
+      integration.id,
+    );
+
+    const [row] = await statusActivities(task.id, 1);
+    expect(row).toMatchObject({
+      eventData: { oldStatus: "to-do", newStatus: "in-progress" },
+      externalUserName: null,
+      externalSource: null,
+    });
+  });
+
   it("leaves the actor empty when the webhook names no sender", async () => {
     const { task } = await createLinkedTask("github");
 
