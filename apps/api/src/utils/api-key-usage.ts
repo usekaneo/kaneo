@@ -19,6 +19,7 @@ export type ApiKeyAllowance = {
   status: "valid";
   remaining: number | null;
   lastRefillAt: Date | null;
+  lastRequest: Date | null;
   requestCount: number;
   rateLimit: ApiKeyRateLimit | null;
 };
@@ -88,13 +89,13 @@ export function evaluateApiKeyUsage(
     };
 
   const used =
-    window && consume
-      ? { ...window, count: window.count + 1, anchor: now }
-      : window;
+    window && consume ? { ...window, count: window.count + 1 } : window;
+  const lastRequest = used ? used.anchor : consume ? now : apiKey.lastRequest;
   return {
     status: "valid",
     remaining: consume && remaining !== null ? remaining - 1 : remaining,
     lastRefillAt,
+    lastRequest,
     requestCount: used ? used.count : (apiKey.requestCount ?? 0),
     rateLimit: used && windowRateLimit(used),
   };
