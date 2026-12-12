@@ -29,9 +29,11 @@ import {
 import type {
   GitlabWebhookLabel,
   GitlabWebhookProject,
+  GitlabWebhookUser,
 } from "../utils/payload";
 import { labelColor, labelTitles } from "../utils/payload";
 import { isSystemLabelName } from "../utils/system-labels";
+import { gitlabActor } from "../utils/webhook-actor";
 import { baseUrlFromProjectWebUrl } from "../utils/webhook-project";
 
 // Edits and label changes arrive together as one "update" action.
@@ -53,6 +55,7 @@ type IssueUpdatedPayload = {
       current?: GitlabWebhookLabel[];
     };
   };
+  user?: GitlabWebhookUser | null;
   project: GitlabWebhookProject;
 };
 
@@ -314,6 +317,7 @@ export async function handleGitlabIssueUpdated(
                   taskId: statusResult.after.id,
                   projectId: statusResult.after.projectId,
                   userId: null,
+                  externalActor: gitlabActor(payload.user),
                   oldStatus: statusResult.before.status,
                   newStatus: statusResult.after.status,
                   title: statusResult.after.title,
