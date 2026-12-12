@@ -33,7 +33,7 @@ jobs:
     uses: ./.github/workflows/helm-validate.yml # zizmor: ignore[self-repository] $/-syntax not parsed by pinned actionlint v1.7.12; revisit when supported
 
   publish:
-    if: github.ref == 'refs/heads/main' && inputs.version != ''
+    if: inputs.version != '' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/maintenance/'))
     runs-on: blacksmith-4vcpu-ubuntu-2404
     needs: validate
     permissions:

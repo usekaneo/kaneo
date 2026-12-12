@@ -157,7 +157,7 @@ export async function handleTaskCreated(
   const data = await getMattermostEventData(
     event.taskId,
     event.projectId,
-    event.userId,
+    event.currentUserId ?? null,
   );
   if (!data) return;
 

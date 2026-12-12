@@ -13,9 +13,35 @@ on:
         type: boolean
         default: false
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions: {}
+
 jobs:
+  verify-latest:
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/maintenance/')
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Confirm the requested version is the current stable release
+        if: inputs.latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [[ "v$VERSION" != "$latest" ]]; then
+            echo "::error::Only the current stable version can be rebuilt as latest."
+            exit 1
+          fi
+
   build:
-    if: github.ref == 'refs/heads/main'
+    needs: verify-latest
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/maintenance/')
     permissions:
       contents: read
       packages: write

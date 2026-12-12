@@ -110,7 +110,7 @@ To turn on enforcement once this workflow is on `main`:
 
 1. Create the `ready-for-contribution` label and only put it on work you've agreed to.
 2. Run the **Contribution eligibility** workflow once so it checks PRs that are already open.
-3. In the branch rules for `develop`, require the **Contribution eligibility**
+3. In the branch rules for `main`, require the **Contribution eligibility**
    status check with GitHub Actions as the source. Do the same for any other
    protected branches people contribute to. Don't pick the workflow's
    `reconcile` job: the script publishes its own check on each PR's head
@@ -127,13 +127,13 @@ removing the label, or closing the issue all trigger a recheck of open PRs.
 
 ### The Process
 
-1. **Create a branch** for your work from `develop`:
+1. **Create a branch** for your work from `main`:
 
 ```bash
-git fetch origin develop
-git switch -c fix/whatever-youre-fixing origin/develop
+git fetch origin main
+git switch -c fix/whatever-youre-fixing origin/main
 # or
-git switch -c feat/cool-new-feature origin/develop
+git switch -c feat/cool-new-feature origin/main
 ```
 
 2. **Make your changes** and test them locally (`pnpm test` for unit tests; `pnpm test:integration` for API integration tests with PostgreSQL)
@@ -152,31 +152,39 @@ git commit -m "docs: update deployment guide"
 git push origin your-branch-name
 ```
 
-Then open a pull request targeting `develop` that explains what you changed and
+Then open a pull request targeting `main` that explains what you changed and
 why. Link the approved issue too, unless you're exempt.
 
 ### Releases and production fixes
 
-When the next version is ready, merge `develop` into `main` with a merge commit
-and run **Release** from `main`. After publication, merge `main` back into
-`develop` to carry over the release commit and tag history.
+Run **Release** manually from `main` when the next version is ready. Set
+`dry_run` to preview the version and release notes.
 
-For an urgent production fix, branch from `main` once it is aligned with the
-current release. Merge the fix into `main`, run **Release** with the patch bump,
-and merge `main` back into `develop`.
+Create a maintenance branch from the latest published tag in its release line
+when users need a patch. For tags that predate this workflow, first backport
+the release and image rebuild workflows, their reusable image and Helm workflows,
+`release.config.js`, the release scripts and source checks, and the CI branch
+trigger. Use the existing `maintenance/2.50` and
+`maintenance/2.51` branches for those series. They have branch-specific tooling
+that matches the packages they ship.
 
-During the cutover, `main` still has unreleased work. Base fixes for `v2.50.0`
-on `maintenance/2.50` and open patch PRs against that branch. When a fix lands,
-preview the patch using the **Release** workflow on `maintenance/2.50` with
-`dry_run` enabled. Run the same workflow with the patch bump and `dry_run`
-disabled when the patch is ready to publish. Cherry-pick urgent fixes into
-`develop` if they are needed there before the maintenance branch is retired.
+Keep maintenance changes focused on fixes. Land fixes on `main` first when
+possible, then cherry-pick them into a patch PR against the maintenance branch.
+When a fix starts on a maintenance branch, carry it forward to `main` if it
+applies there. Link the backport PR to the original issue in GitHub's
+**Development** sidebar.
 
-Before promoting `develop` to `main` for the first time, make a branch from
-`maintenance/2.50` and revert its `ci: enable 2.50 maintenance releases` commit.
-Merge that branch into `develop` with a merge commit to preserve any published
-patch tags and carry the fixes forward. Resolve any version and changelog
-conflicts before promotion.
+After CI passes on the maintenance branch, run **Release** from that branch
+with the `patch` bump. Preview with `dry_run` first. The workflow publishes
+within that release line. It updates `latest` only if the line is still the
+current stable line. If a patch in that series has already shipped from
+maintenance and its tag is outside `main`'s history, continue patching on the
+maintenance branch and select `minor` or `major` for the next release from
+`main`.
+
+To rebuild released images, run **Build & publish images to GHCR** from the
+branch that contains the release tag. The `latest` option requires the version
+currently marked latest on GitHub.
 
 ## Development Guidelines
 
@@ -201,8 +209,23 @@ workspace dependencies before compiling, testing, or checking types. Build and
 typecheck results are cached; tests and development servers always run. Web builds
 always run too, so a cached build cannot skip a Sentry source-map upload.
 
-Use `pnpm --filter @kaneo/web dev` to start just the web app, or
-`pnpm exec vp run --filter @kaneo/api test` to run API unit tests with dependency
+`pnpm dev` builds the workspace packages, then starts the API and the web app.
+Press Ctrl-C once to stop both. To run one service per terminal instead:
+
+| Command | Starts |
+| --- | --- |
+| `pnpm dev:api` | API on http://localhost:1337 |
+| `pnpm dev:web` | Web app on http://localhost:5173 |
+| `pnpm dev:mcp` | MCP package in watch mode; in a terminal it opens the client installer |
+| `pnpm dev:site` | Public site and docs on http://localhost:3001 |
+| `pnpm dev:email` | Email template previews on http://localhost:3002 |
+
+`dev:api` and `dev:web` build the workspace packages first. The
+[CLI development runner](packages/cli/README.md#develop) keeps a separate
+login and takes its API URL from the root `.env`. Start the local API, then
+sign in with `pnpm --filter @kaneo/cli dev login`.
+
+`pnpm exec vp run --filter @kaneo/api test` runs API unit tests with dependency
 builds. `pnpm exec vp test run` runs the unit-test projects directly; PostgreSQL
 integration tests remain behind `pnpm test:integration`.
 
