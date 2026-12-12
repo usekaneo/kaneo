@@ -1,8 +1,8 @@
+import { landing } from "@/lib/landing";
+import { SitePage } from "@/components/landing/site-page";
 import type { Metadata } from "next";
 import { BlogIndex } from "@/components/landing/blog-index";
-import { Footer } from "@/components/landing/footer";
 import { breadcrumbJsonLd, JsonLd } from "@/components/landing/json-ld";
-import { Navbar } from "@/components/landing/navbar";
 import {
   blogPath,
   getFeaturedPost,
@@ -27,7 +27,7 @@ export default function Page() {
   const rest = posts.filter((post) => post.slug !== featured?.slug);
 
   return (
-    <>
+    <SitePage>
       <JsonLd
         data={breadcrumbJsonLd([
           { name: "Kaneo", path: "/" },
@@ -52,18 +52,14 @@ export default function Page() {
           })),
         }}
       />
-      <Navbar />
-      <main className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
-        <BlogIndex
-          categories={getUsedCategories()}
-          description="Round-ups and comparisons of the tools teams actually choose between, with pricing, licensing, and an honest case for each one. Written by the team behind one of them."
-          eyebrow="Blog"
-          featured={featured}
-          posts={rest}
-          title="Straight comparisons, no marketing maths"
-        />
-      </main>
-      <Footer />
-    </>
+      <BlogIndex
+        categories={getUsedCategories()}
+        description={landing.interior.blogLead}
+        eyebrow="Blog"
+        featured={featured}
+        posts={rest}
+        title={landing.interior.blogTitle}
+      />
+    </SitePage>
   );
 }

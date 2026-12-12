@@ -3,7 +3,7 @@ import { pluginLinks } from "@/lib/plugins";
 
 export function PluginCatalogEmpty() {
   return (
-    <div className="rounded-xl border bg-sidebar p-6 md:p-8">
+    <div className="rounded-3xl border bg-sidebar p-6 md:p-8">
       <h3 className="text-balance font-medium text-xl leading-snug md:text-2xl">
         No community plugins are listed yet
       </h3>

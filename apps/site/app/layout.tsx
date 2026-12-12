@@ -10,7 +10,7 @@ const siteDescription = landing.seo.description;
 export const viewport: Viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#141414" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b1327" },
   ],
 };
 

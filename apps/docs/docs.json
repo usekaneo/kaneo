@@ -3,12 +3,18 @@
 	"theme": "almond",
 	"name": "Kaneo",
 	"colors": {
-		"primary": "#111111",
-		"light": "#fafafa",
-		"dark": "#1f1f1f"
+		"primary": "#0e1c44",
+		"light": "#c6d9ff",
+		"dark": "#1b2d5e"
 	},
 	"appearance": {
-		"default": "dark"
+		"default": "light"
+	},
+	"background": {
+		"color": {
+			"light": "#ffffff",
+			"dark": "#0b1327"
+		}
 	},
 	"icons": {
 		"library": "lucide"
@@ -23,7 +29,7 @@
 	},
 	"fonts": {
 		"family": "Geist Variable",
-		"source": "https://kaneo.app/docs/fonts/geist.woff2",
+		"source": "/fonts/geist.woff2",
 		"format": "woff2"
 	},
 	"favicon": "/favicon.svg",
