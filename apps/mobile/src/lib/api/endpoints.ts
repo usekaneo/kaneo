@@ -1,3 +1,10 @@
+import type {
+  AgentConfig,
+  AgentConversation,
+  AgentRun,
+  AgentRunDetail,
+  RecentAgentRun,
+} from "./agent-types";
 import { ApiError, request } from "./client";
 import type {
   Activity,
@@ -51,6 +58,53 @@ const del = <T>(
 
 /** Kaneo REST API. Every route lives under `/api`; Better Auth routes are under `/api/auth`. */
 export const api = {
+  // --- Agent ---
+  agentConfig: (workspaceId: string) =>
+    get<AgentConfig>(`api/agent/${workspaceId}/config`),
+  recentAgentRuns: (workspaceId: string, offset = 0) =>
+    get<RecentAgentRun[]>(`api/agent/${workspaceId}/runs`, {
+      limit: 20,
+      offset,
+    }),
+  agentConversation: (workspaceId: string, id: string) =>
+    get<AgentConversation>(`api/agent/${workspaceId}/conversations/${id}`),
+  createAgentConversation: (workspaceId: string, title: string) =>
+    post<AgentConversation>(`api/agent/${workspaceId}/conversations`, {
+      title,
+    }),
+  setAgentSharing: (workspaceId: string, id: string, shared: boolean) =>
+    post<AgentConversation>(
+      `api/agent/${workspaceId}/conversations/${id}/${shared ? "share" : "unshare"}`,
+    ),
+  agentRuns: (workspaceId: string, id: string, offset = 0) =>
+    get<AgentRun[]>(`api/agent/${workspaceId}/conversations/${id}/runs`, {
+      limit: 20,
+      offset,
+    }),
+  sendAgentPrompt: (
+    workspaceId: string,
+    id: string,
+    body: { prompt: string; requestId: string; model?: string },
+  ) =>
+    post<AgentRun>(`api/agent/${workspaceId}/conversations/${id}/runs`, body),
+  agentRun: (workspaceId: string, runId: string) =>
+    get<AgentRunDetail>(`api/agent/${workspaceId}/runs/${runId}`),
+  cancelAgentRun: (workspaceId: string, runId: string) =>
+    post<unknown>(`api/agent/${workspaceId}/runs/${runId}/cancel`),
+  reviewAgentProposal: (
+    workspaceId: string,
+    runId: string,
+    id: string,
+    action: "apply" | "discard",
+  ) =>
+    post<{
+      results?: { status: "applied" | "failed"; error: string | null }[];
+    }>(`api/agent/${workspaceId}/runs/${runId}/${action}`, {
+      proposalIds: [id],
+    }),
+  undoAgentProposal: (workspaceId: string, id: string) =>
+    post<unknown>(`api/agent/${workspaceId}/proposals/${id}/undo`),
+
   // --- User ---
   me: () => get<CurrentUser>("api/user/me"),
   updateUser: (body: { name?: string; image?: string | null }) =>

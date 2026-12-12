@@ -54,9 +54,9 @@ jobs:
         name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - &build_editor
-        name: Build the shared editor
-        run: pnpm --filter @kaneo/editor build
+      - &build_mobile_dependencies
+        name: Build mobile workspace dependencies
+        run: pnpm --filter '@kaneo/mobile^...' build
 
       - &prebuild
         name: Generate the Android project
@@ -124,7 +124,7 @@ jobs:
       - *setup_pnpm
       - *setup_node
       - *install
-      - *build_editor
+      - *build_mobile_dependencies
       - *prebuild
       - *setup_java
       - *setup_android

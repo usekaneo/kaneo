@@ -1,5 +1,12 @@
 import type React from "react";
-import { type ReactNode, useEffect, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
 import { AppSidebar } from "@/components/app-sidebar";
 import { DemoAlert } from "@/components/demo-alert";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -16,6 +23,8 @@ type LayoutProps = {
   children: ReactNode;
   className?: string;
 };
+
+const LayoutAsideContext = createContext<HTMLDivElement | null>(null);
 
 type HeaderProps = {
   children: ReactNode;
@@ -48,10 +57,16 @@ function LayoutContent({ children, className }: ContentProps) {
   );
 }
 
+function LayoutAside({ children }: { children: ReactNode }) {
+  const target = useContext(LayoutAsideContext);
+  return target ? createPortal(children, target) : null;
+}
+
 function Layout({ children, className }: LayoutProps) {
   const { sidebarDefaultOpen } = useUserPreferencesStore();
   const { background } = useBackgroundStore();
   const [isEntering] = useState(() => !hasShellEntered());
+  const [asideTarget, setAsideTarget] = useState<HTMLDivElement | null>(null);
   const { data: workspace } = useActiveWorkspace();
   const isRevealed = useShellReveal(isEntering, !!workspace);
 
@@ -91,8 +106,11 @@ function Layout({ children, className }: LayoutProps) {
           }}
         >
           {isDemoMode && <DemoAlert />}
-          {children}
+          <LayoutAsideContext.Provider value={asideTarget}>
+            {children}
+          </LayoutAsideContext.Provider>
         </SidebarInset>
+        <div ref={setAsideTarget} className="contents" />
       </SidebarProvider>
     </div>
   );
@@ -100,5 +118,6 @@ function Layout({ children, className }: LayoutProps) {
 
 Layout.Header = LayoutHeader;
 Layout.Content = LayoutContent;
+Layout.Aside = LayoutAside;
 
 export default Layout;

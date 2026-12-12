@@ -13,6 +13,10 @@ import { Hono } from "hono";
 import { compress } from "hono/compress";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
+import agent from "./agent";
+import { initializeAutomationEvents } from "./agent/automation/subscribe";
+import jobCallbacks from "./agent/code/routes/job-callbacks";
+import { initializeAgentWorker, shutdownAgentWorker } from "./agent/worker";
 import { auth } from "./auth";
 import { forwardAuthRequest } from "./utils/forward-auth-request";
 import { organizationRoutes } from "./auth-openapi";
@@ -191,6 +195,7 @@ export function createApp() {
 
   const { publicProjectApi, invitationPublicApi, tangledWebhookApi } =
     registerPublicRoutes(api);
+  api.route("/agent-jobs", jobCallbacks);
 
   api.use("/auth/*", async (c, next) => {
     const apiKeyHeader = c.req.header("x-api-key")?.trim();
@@ -372,6 +377,7 @@ export function createApp() {
   api.use("*", authenticatedApiMiddleware);
 
   const authenticatedRoutes = registerAuthenticatedRoutes(api);
+  const agentApi = api.route("/agent", agent);
 
   app.route(
     "/",
@@ -396,6 +402,7 @@ export function createApp() {
     publicProjectApi,
     tangledWebhookApi,
     ...authenticatedRoutes,
+    agentApi,
   };
 }
 
@@ -431,11 +438,13 @@ export async function runStartupTasks() {
   await migrateColumns();
   await seedDefaultWorkspaceRoles();
 
+  await initializeAutomationEvents();
   initializePlugins();
   await loadConfiguredPlugins();
   startPluginEventBridge();
   initializeScheduler();
   await initializeWebSocketAdapter();
+  initializeAgentWorker();
 }
 
 export async function startServer(
@@ -479,6 +488,7 @@ export async function startServer(
     const requestLeasesStopped = stopActiveRequestLeases();
     shutdownScheduler();
     stopPluginJobs();
+    await shutdownAgentWorker();
     await stopWebhookWorker();
     await shutdownWebSocketAdapter();
     const [, signInEmailsDrained, , requestLeasesReleased] = await Promise.all([
