@@ -4625,6 +4625,7 @@
 			"list": "Daftar",
 			"code": "Kode",
 			"link": "Tautan",
+			"openLink": "Buka tautan",
 			"insertImage": "Sisipkan gambar",
 			"attachment": "Lampiran",
 			"applyLink": "Apply",

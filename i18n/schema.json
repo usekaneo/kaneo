@@ -19508,6 +19508,9 @@
 						"link": {
 							"type": "string"
 						},
+						"openLink": {
+							"type": "string"
+						},
 						"insertImage": {
 							"type": "string"
 						},
@@ -19544,6 +19547,7 @@
 						"list",
 						"code",
 						"link",
+						"openLink",
 						"insertImage",
 						"attachment",
 						"checklist",

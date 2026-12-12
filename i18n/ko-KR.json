@@ -4521,6 +4521,7 @@
 			"insertImage": "이미지 삽입",
 			"italic": "기울임꼴",
 			"link": "링크",
+			"openLink": "링크 열기",
 			"list": "목록",
 			"placeholder": "설명 추가… Markdown을 사용할 수 있습니다.",
 			"applyLink": "Apply",
