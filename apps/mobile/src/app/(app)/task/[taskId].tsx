@@ -44,8 +44,9 @@ import { useMembers } from "@/lib/hooks";
 import { loadAssetImage } from "@/lib/load-asset-image";
 import { useAction } from "@/lib/query";
 import { useRealtime } from "@/lib/realtime";
-import { useRequiredSession } from "@/lib/session";
+import { sessionStore, useRequiredSession } from "@/lib/session";
 import { createTaskImageCache } from "@/lib/task-image-cache";
+import { useImageOwner } from "@/lib/use-image-owner";
 import { font, useColors } from "@/theme";
 
 export default function TaskScreen() {
@@ -67,12 +68,18 @@ export default function TaskScreen() {
   const [movePicker, setMovePicker] = useState(false);
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const [viewport] = useState(createImageViewport);
+  const owner = useImageOwner();
   const images = useMemo(
     () => ({
       ...viewport,
-      cache: createTaskImageCache(taskId, session, loadAssetImage),
+      cache: createTaskImageCache(
+        taskId,
+        owner,
+        loadAssetImage,
+        () => sessionStore.get().session,
+      ),
     }),
-    [viewport, taskId, session],
+    [viewport, taskId, owner],
   );
   useEffect(() => () => images.cache.clear(), [images]);
   const description = useRichDescription(

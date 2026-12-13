@@ -117,3 +117,28 @@ it("uses the trusted instance origin for an equivalent asset address", async () 
     expect.objectContaining({ redirect: "error" }),
   );
 });
+
+it("stops a pending data URL conversion when the image leaves view", async () => {
+  const controller = new AbortController();
+  const abort = vi.fn();
+  vi.stubGlobal(
+    "fetch",
+    async () =>
+      new Response("abc", { headers: { "content-type": "image/png" } }),
+  );
+  vi.stubGlobal(
+    "FileReader",
+    class {
+      onabort?: () => void;
+      readAsDataURL() {
+        controller.abort();
+      }
+      abort() {
+        abort();
+        this.onabort?.();
+      }
+    },
+  );
+  expect(await loadAssetImage(uri, session, controller.signal)).toBeNull();
+  expect(abort).toHaveBeenCalledOnce();
+});

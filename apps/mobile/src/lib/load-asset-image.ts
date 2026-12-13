@@ -11,7 +11,7 @@ export async function loadAssetImage(
   signal?: AbortSignal,
 ): Promise<string | null> {
   // Validate again here because the WebView can supply arbitrary input.
-  if (!session) return null;
+  if (!session || signal?.aborted) return null;
   const url = instanceAssetUrl(uri, session.serverUrl);
   if (!url) return null;
   try {
@@ -24,7 +24,7 @@ export async function loadAssetImage(
       redirect: "error",
       signal,
     });
-    if (!response.ok || response.redirected) return null;
+    if (signal?.aborted || !response.ok || response.redirected) return null;
     const type = response.headers.get("content-type")?.split(";")[0].trim();
     if (
       !type ||
@@ -32,12 +32,16 @@ export async function loadAssetImage(
     )
       return null;
     const blob = await response.blob();
+    if (signal?.aborted) return null;
+    const reader = new FileReader();
+    const cancel = () => reader.abort();
+    signal?.addEventListener("abort", cancel);
     return await new Promise<string | null>((resolve) => {
-      const reader = new FileReader();
+      reader.onabort = () => resolve(null);
       reader.onload = () => resolve(String(reader.result));
       reader.onerror = () => resolve(null);
       reader.readAsDataURL(blob);
-    });
+    }).finally(() => signal?.removeEventListener("abort", cancel));
   } catch {
     return null;
   }
