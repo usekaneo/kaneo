@@ -391,6 +391,12 @@ async function duplicateTask({
           title: title?.trim() || sourceTask.title,
           status,
           columnId: column?.id ?? null,
+          // Inserts do not run the archive-transition trigger. A new
+          // recurrence starts fresh even if the source has been archived.
+          completedBeforeArchive:
+            !occurrence &&
+            status === "archived" &&
+            sourceTask.completedBeforeArchive,
           ...dates,
           recurrence,
           description,

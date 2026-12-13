@@ -23,6 +23,7 @@ vi.mock("../../apps/api/src/events", async (original) => ({
 }));
 
 import db, { schema } from "../../apps/api/src/database";
+import { getSubtaskCounts } from "../../apps/api/src/task/get-subtask-counts";
 import { createApp } from "../../apps/api/src/index";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
@@ -311,6 +312,50 @@ describe("API integration: task duplication", () => {
       position: 1,
     });
   });
+
+  it.each([true, false])(
+    "retains prior completion (%s) when duplicating an archived subtask",
+    async (completed) => {
+      const { user, workspace } = await createWorkspaceMember();
+      const { project, columns } = await createProjectFixture({
+        workspaceId: workspace.id,
+      });
+      const parent = await seedTask({
+        projectId: project.id,
+        columnId: columns.todo.id,
+      });
+      const column = completed ? columns.done : columns.todo;
+      const child = await seedTask({
+        projectId: project.id,
+        columnId: column.id,
+        overrides: { number: 2, status: column.slug },
+      });
+      await db.insert(schema.taskRelationTable).values({
+        sourceTaskId: parent.id,
+        targetTaskId: child.id,
+        relationType: "subtask",
+      });
+      await db
+        .update(schema.taskTable)
+        .set({ status: "archived", columnId: null })
+        .where(eq(schema.taskTable.id, child.id));
+      const progress = async () =>
+        (
+          await getSubtaskCounts(db, [parent.id], workspace.id, false, user.id)
+        ).get(parent.id);
+      expect(await progress()).toEqual({
+        completed: completed ? 1 : 0,
+        total: 1,
+      });
+      mockAuthenticatedSession(user);
+      const response = await requestDuplicate(createApp().app, child.id);
+      expect(response.status).toBe(200);
+      expect(await progress()).toEqual({
+        completed: completed ? 2 : 0,
+        total: 2,
+      });
+    },
+  );
 
   it("keeps a duplicated subtask under the same parent without copying its own subtasks", async () => {
     const member = await createWorkspaceMember();
