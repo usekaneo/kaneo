@@ -57,7 +57,22 @@ type ResourceScope = { workspaceId: string; projectId: string | null };
 async function readJsonObjectBody(
   c: Context,
 ): Promise<Record<string, unknown>> {
-  const raw = (await c.req.json().catch(() => ({}))) || {};
+  let raw: unknown;
+  try {
+    raw = await c.req.json();
+  } catch (error) {
+    if (error instanceof HTTPException) throw error;
+    // Hono caches the text used by json(). Empty bodies still report a missing ID.
+    if (
+      error instanceof SyntaxError &&
+      (await c.req.text().catch(() => "")).trim()
+    ) {
+      throw new HTTPException(400, {
+        message: "Request body must be valid JSON",
+      });
+    }
+    return {};
+  }
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     return {};
   }
@@ -88,15 +103,14 @@ export function workspaceAccessMiddleware(
       } else if (source.type === "param") {
         workspaceId = c.req.param(source.key) || null;
       } else if (source.type === "lookup") {
-        const body = await readJsonObjectBody(c);
-        const bodyId = body[source.idKey];
-        const idFromBody = typeof bodyId === "string" ? bodyId : null;
         // Only accept the id from the same place the handler will read it
         // (path param or JSON body). Accepting it from the query string let a
         // caller authorize against one resource (`?taskId=<mine>`) while the
         // handler acted on another (`{"taskId": "<someone else's>"}`).
-        const id = c.req.param(source.idKey) || idFromBody;
-        if (id) {
+        const id =
+          c.req.param(source.idKey) ||
+          (await readJsonObjectBody(c))[source.idKey];
+        if (typeof id === "string" && id) {
           notFoundMessage = RESOURCE_NOT_FOUND[source.resource];
           const scope = await lookupScope(source.resource, id);
           if (!scope) {
