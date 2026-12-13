@@ -7,7 +7,7 @@ import {
   userTable,
 } from "../../database/schema";
 import { publishEvent } from "../../events";
-import { deleteOrphanedAssets } from "../../storage/cleanup-assets";
+import { scheduleOrphanedAssetCleanup } from "../../storage/cleanup-assets";
 import { getSubtaskParentProjects } from "../get-subtask-parent-projects";
 import { notifyDescriptionMentions } from "../notify-description-mentions";
 
@@ -30,6 +30,17 @@ export async function recordTaskMutation(
   changes: Changes,
   userId?: string,
 ) {
+  if (
+    changes.description !== undefined &&
+    before.description !== changes.description
+  ) {
+    await scheduleOrphanedAssetCleanup(
+      tx,
+      before.id,
+      before.description,
+      changes.description,
+    );
+  }
   if (changes.title !== undefined && before.title !== changes.title) {
     await tx.insert(activityTable).values({
       taskId: before.id,
@@ -158,9 +169,6 @@ export async function publishTaskMutation(
       newDescription: after.description,
       type: "description_changed",
     });
-    deleteOrphanedAssets(before.description, after.description, {
-      taskId: after.id,
-    }).catch(() => {});
     await notifyDescriptionMentions({
       task: after,
       previousDescription: before.description,

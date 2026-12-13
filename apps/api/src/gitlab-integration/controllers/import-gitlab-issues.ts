@@ -1,3 +1,8 @@
+import {
+  assertAssetsAvailable,
+  extractAssetIds,
+  scheduleOrphanedAssetCleanup,
+} from "../../storage/cleanup-assets";
 import { acceptsIssue } from "../../plugins/sync/rules";
 import { canSyncTask } from "../../plugins/sync/eligibility";
 import { sameConfig } from "../../plugins/sync/same-config";
@@ -45,6 +50,7 @@ type GitlabClient = ReturnType<typeof createGitlabClient>;
 const PER_PAGE = 100;
 import {
   type IntegrationDatabase,
+  type IntegrationTransaction,
   linkedTaskScope,
   withIntegrationTask,
 } from "../../plugins/github/services/integration-task-scope";
@@ -206,8 +212,12 @@ async function importSingleIssue(
       { id: integrationId, projectId, project: { workspaceId } },
       async (database, afterCommit) => {
         const [linked] = await database
-          .select({ id: externalLinkTable.id })
+          .select({
+            id: externalLinkTable.id,
+            description: taskTable.description,
+          })
           .from(externalLinkTable)
+          .innerJoin(taskTable, eq(taskTable.id, externalLinkTable.taskId))
           .where(
             and(
               eq(externalLinkTable.id, existingLink.id),
@@ -215,16 +225,23 @@ async function importSingleIssue(
               eq(externalLinkTable.integrationId, integrationId),
             ),
           )
-          .for("update");
+          .for("update", { of: externalLinkTable });
         if (
           !linked ||
           !(await canSyncTask(existingLink.taskId, integrationId, database))
         )
           return "skipped" as const;
 
+        const description = taskDescriptionFromIssue(issue.description);
+        await scheduleOrphanedAssetCleanup(
+          database,
+          existingLink.taskId,
+          linked.description,
+          description,
+        );
         const updateData: Record<string, unknown> = {
           title: issue.title,
-          description: taskDescriptionFromIssue(issue.description),
+          description,
         };
 
         if (priority) updateData.priority = priority;
@@ -404,7 +421,7 @@ async function importNotesForTask(
   issue: GitlabIssue,
   notes: GitlabNote[],
   taskId: string,
-  database: IntegrationDatabase,
+  database: IntegrationTransaction,
 ): Promise<void> {
   for (const note of notes) {
     // Skip system notes (label/state changes) and internal notes.
@@ -414,6 +431,9 @@ async function importNotesForTask(
 
     const username = note.author?.username ?? note.author?.name ?? "";
 
+    await assertAssetsAvailable(database, taskId, [
+      ...extractAssetIds(note.body),
+    ]);
     await database
       .insert(activityTable)
       .values({

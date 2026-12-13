@@ -1,3 +1,7 @@
+import {
+  assertAssetsAvailable,
+  extractAssetIds,
+} from "../../../storage/cleanup-assets";
 import { withIntegrationLink } from "../../github/services/with-integration-link";
 import { activityTable } from "../../../database/schema";
 import { findExternalLink } from "../../github/services/link-manager";
@@ -75,6 +79,9 @@ export async function handleGitlabNoteCreated(
           return;
         }
 
+        await assertAssetsAvailable(db, externalLink.taskId, [
+          ...extractAssetIds(note.note),
+        ]);
         await db
           .insert(activityTable)
           .values({

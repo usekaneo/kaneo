@@ -5,14 +5,14 @@ import { externalLinkTable } from "../../../database/schema";
 import { canSyncTask } from "../../sync/eligibility";
 import {
   withIntegrationTask,
-  type IntegrationDatabase,
+  type IntegrationTransaction,
 } from "./integration-task-scope";
 
 export function withIntegrationLink<T>(
   link: { id: string; taskId: string },
   integration: Parameters<typeof withIntegrationTask>[1],
   apply: (
-    database: IntegrationDatabase,
+    database: IntegrationTransaction,
     afterCommit: (effect: () => Promise<void>) => void,
     lockedLink: typeof externalLinkTable.$inferSelect,
   ) => Promise<T>,
