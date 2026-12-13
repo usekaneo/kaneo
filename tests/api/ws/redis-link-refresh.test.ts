@@ -43,3 +43,45 @@ it("retains the link-refresh flag when receiving a Redis project broadcast", asy
   );
   await adapter.shutdown();
 });
+
+it("waits for inbound project and user deliveries before closing Redis", async () => {
+  const adapter = new RedisBroadcastAdapter();
+  const project = Promise.withResolvers<void>();
+  const user = Promise.withResolvers<void>();
+  const finished: string[] = [];
+  await adapter.subscribe(async () => {
+    await project.promise;
+    finished.push("project");
+  });
+  await adapter.subscribeToUser(async () => {
+    await user.promise;
+    finished.push("user");
+  });
+  const [projectMessage, userMessage] = mocks.on.mock.calls
+    .filter(([event]) => event === "pmessage")
+    .slice(-2)
+    .map(([, handle]) => handle);
+  projectMessage(
+    "kaneo:ws:*:broadcast",
+    "kaneo:ws:project:broadcast",
+    JSON.stringify({
+      projectId: "project",
+      message: { type: "PROJECT_UPDATED", projectId: "project" },
+    }),
+  );
+  userMessage(
+    "kaneo:ws-user:*:broadcast",
+    "kaneo:ws-user:user:broadcast",
+    JSON.stringify({
+      userId: "user",
+      message: { type: "NOTIFICATION_CREATED" },
+    }),
+  );
+  const shutdown = adapter.shutdown().then(() => finished.push("shutdown"));
+  await new Promise((resolve) => setImmediate(resolve));
+  project.resolve();
+  await new Promise((resolve) => setImmediate(resolve));
+  user.resolve();
+  await shutdown;
+  expect(finished).toEqual(["project", "user", "shutdown"]);
+});

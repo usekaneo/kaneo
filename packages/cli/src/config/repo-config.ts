@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { Effect } from "effect";
 import { InvalidArgument } from "../errors/errors.js";
@@ -169,7 +169,10 @@ export const readRepoConfigObject = Effect.fnUntraced(function* (path: string) {
 
 export const writeRepoConfig = (path: string, value: RepoConfigObject) =>
   Effect.tryPromise({
-    try: () => writeFile(path, serializeRepoConfig(value), "utf8"),
+    try: async () => {
+      await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+      await writeFile(path, serializeRepoConfig(value), "utf8");
+    },
     catch: () =>
       new InvalidArgument({
         message: `Could not write ${path}.`,
