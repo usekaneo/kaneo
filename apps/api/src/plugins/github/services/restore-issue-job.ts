@@ -162,11 +162,11 @@ export async function prepareIssueRestore(
   });
 }
 
-export async function finishIssueRestore(
-  { link, binding, jobId }: RestoreAttempt,
-  failure?: { unavailable: boolean; retryAt?: number },
+export async function updateIssueRestore(
+  { link, binding, jobId, repositoryId }: RestoreAttempt,
+  result: "verified" | "finished" | { unavailable: boolean; retryAt?: number },
 ) {
-  await withIntegrationLink(
+  return withIntegrationLink(
     link,
     binding,
     async (tx, _afterCommit, locked) => {
@@ -180,25 +180,33 @@ export async function finishIssueRestore(
         source: "issue_restoration",
       });
       const job = parseDeferredIssueEdit(metadata.deferredIssueEdit);
+      const scope = issueEditScope(binding);
       if (
         !job ||
         !isRestoreRetry(job) ||
+        job.scope !== scope ||
+        metadata.syncRestored !== true ||
+        metadata.syncRestoreRepositoryId !== String(repositoryId) ||
         metadata.syncInitializationPending !== true
       )
         return;
       // A failed state PATCH may have requeued this repair under a new ID.
       // Count that failure without letting an old success clear newer work.
-      if (
-        job.id !== jobId &&
-        (!failure || job.scope !== issueEditScope(binding))
-      )
-        return;
-      if (!failure) {
+      if (typeof result === "string" && job.id !== jobId) return;
+      if (result === "verified")
+        return updateExternalLink(
+          link.id,
+          { metadata: { syncRestoreVerifiedScope: scope } },
+          tx,
+        );
+      if (result === "finished") {
+        if (metadata.syncRestoreVerifiedScope !== scope) return;
         await updateExternalLink(
           link.id,
           {
             metadata: {
               syncInitializationPending: false,
+              syncRestoreVerifiedScope: null,
               syncRestoreAfter: null,
               syncRestoreAttempts: 0,
             },
@@ -215,19 +223,20 @@ export async function finishIssueRestore(
         previous > 0
           ? previous + 1
           : 1;
-      const terminal = failure.unavailable || attempts >= 6;
+      const terminal = result.unavailable || attempts >= 6;
       const delay = Math.min(60_000 * 2 ** (attempts - 1), 15 * 60_000);
       await updateExternalLink(
         link.id,
         {
           metadata: {
             syncRestoreAttempts: attempts,
+            syncRestoreVerifiedScope: null,
             ...(terminal
-              ? stopped(failure.unavailable ? "unavailable" : "attempt_limit")
+              ? stopped(result.unavailable ? "unavailable" : "attempt_limit")
               : {
                   syncRestoreAfter: Math.max(
                     Date.now() + delay,
-                    failure.retryAt ?? 0,
+                    result.retryAt ?? 0,
                   ),
                 }),
           },
@@ -237,5 +246,6 @@ export async function finishIssueRestore(
       );
     },
     binding,
+    "restore-reservation",
   );
 }

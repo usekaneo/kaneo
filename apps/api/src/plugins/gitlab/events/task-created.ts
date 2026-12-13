@@ -4,7 +4,10 @@ import {
 } from "../../sync/initialize-task-issue";
 import { canSyncTask } from "../../sync/eligibility";
 import { withTaskSyncCreation } from "../../sync/create-task-issue";
-import { createIssueOnce } from "../../sync/create-issue-once";
+import {
+  createIssueOnce,
+  issueCreationText,
+} from "../../sync/create-issue-once";
 import { issueSyncFailure } from "../../sync/issue-sync-failure";
 import { syncTaskFieldLabels } from "../../sync/sync-task-field-labels";
 import {
@@ -53,7 +56,7 @@ async function createTaskIssue(
     let issueNumber = existingLink ? Number(existingLink.externalId) : 0;
     if (!existingLink) {
       stage = "issue_creation";
-      const createdIssue = await createIssueOnce(
+      const creation = await createIssueOnce(
         context,
         event.taskId,
         () =>
@@ -72,6 +75,7 @@ async function createTaskIssue(
       );
 
       stage = "issue_link";
+      const createdIssue = creation.issue;
       createdLink = await createExternalLink({
         taskId: event.taskId,
         integrationId: context.integrationId,
@@ -83,10 +87,7 @@ async function createTaskIssue(
           state: createdIssue.state,
           createdFrom: "kaneo",
           syncInitializationPending: true,
-          syncCreatedText: {
-            title: event.title,
-            description: event.description ?? "",
-          },
+          syncCreatedText: issueCreationText(event, creation),
           lastOutboundStateSyncAt: Date.now(),
         },
       });
@@ -143,6 +144,8 @@ async function createTaskIssue(
       integrationId: context.integrationId,
       taskId: event.taskId,
     });
+    if (context.expectedIssueReceipt)
+      throw new Error("Issue receipt recovery failed");
   }
 }
 

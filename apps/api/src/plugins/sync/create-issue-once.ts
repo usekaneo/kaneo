@@ -11,7 +11,8 @@ import { activeIntegrationCondition } from "../active-integration-condition";
 import { IssuePreparationError } from "./issue-preparation-error";
 import { sameConfig } from "./same-config";
 import { githubRetryAt } from "../github/utils/restore-retry";
-import type { PluginContext } from "../types";
+import { formatTaskDescriptionFromIssue } from "../github/utils/format";
+import type { PluginContext, TaskCreatedEvent } from "../types";
 import { exportIntentKey, issueCreationScope } from "./issue-creation-scope";
 
 function definitelyRejected(error: unknown) {
@@ -40,6 +41,29 @@ function definitelyRejected(error: unknown) {
   );
 }
 
+type IssueCreation<T> = { issue: T; recovered: boolean };
+
+// A GET confirms the original issue, not that the current task text was sent.
+// Compare the provider's text without the footer for this specific task.
+export function issueCreationText(
+  event: TaskCreatedEvent,
+  {
+    issue,
+    recovered,
+  }: IssueCreation<
+    | { title: string; body?: string | null }
+    | { title: string; description: string | null }
+  >,
+) {
+  if (!recovered)
+    return { title: event.title, description: event.description ?? "" };
+  const body = "description" in issue ? issue.description : issue.body;
+  return {
+    title: issue.title,
+    description: formatTaskDescriptionFromIssue(body ?? null, event.taskId),
+  };
+}
+
 // The creation lease prevents concurrent sends. This separate receipt survives
 // process loss between the provider accepting a request and our link commit.
 export async function createIssueOnce<T>(
@@ -48,7 +72,7 @@ export async function createIssueOnce<T>(
   send: () => Promise<T>,
   getNumber: (value: T) => number,
   read: (number: number) => Promise<T>,
-): Promise<T> {
+): Promise<IssueCreation<T>> {
   const owner = `pending:${randomUUID()}`;
   const { name, claimed } = await db.transaction(async (tx) => {
     const [binding] = await tx
@@ -137,7 +161,7 @@ export async function createIssueOnce<T>(
     const result = await read(number);
     if (getNumber(result) !== number)
       throw new Error("Issue creation response no longer matches");
-    return result;
+    return { issue: result, recovered: true };
   }
 
   const owned = and(
@@ -180,5 +204,5 @@ export async function createIssueOnce<T>(
     .where(owned)
     .returning({ name: jobLeaseTable.name });
   if (!saved) throw new Error("Issue creation receipt changed");
-  return created;
+  return { issue: created, recovered: false };
 }

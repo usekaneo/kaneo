@@ -48,6 +48,7 @@ async function createWithLease(
       context.integrationId,
       undefined,
       JSON.stringify(context.config),
+      "restore-reservation",
     ))
   )
     return;
