@@ -1124,7 +1124,7 @@
 			"webhookSecretHintOptional": "Kaneo firma el cuerpo de la petición cuando hay un secreto configurado.",
 			"connectWebhook": "Conectar webhook",
 			"eventPreferencesTitle": "Notificarme sobre",
-			"eventPreferencesDescription": "Nunca recibirás notificaciones de tus propios comentarios, menciones y cambios de estado.",
+			"eventPreferencesDescription": "No recibirás notificaciones de las asignaciones, los comentarios, las menciones ni los cambios de estado que hagas tú.",
 			"eventTaskAssignments": "Asignaciones",
 			"eventComments": "Comentarios y menciones",
 			"eventCommentsHint": "Comentarios nuevos en tus tareas y cuando alguien te @menciona.",
@@ -1159,7 +1159,7 @@
 			"toastRuleRemovedGeneric": "Regla de notificación del espacio de trabajo eliminada",
 			"channelNotConnected": "Sin conectar",
 			"channelOff": "Desactivado",
-			"channelsDescription": "Las notificaciones siempre aparecen en Kaneo. Conecta un canal para recibirlas también en otro sitio.",
+			"channelsDescription": "Para recibir notificaciones fuera de Kaneo, conecta un canal y configura tus espacios de trabajo a continuación.",
 			"channelsTitle": "Canales",
 			"configure": "Configurar",
 			"configureChannel": "Configurar {{channel}}",
@@ -1206,7 +1206,7 @@
 			"stopSending": "Dejar de enviar",
 			"stopSendingDescription": "Las notificaciones de este espacio de trabajo solo se mostrarán en Kaneo.",
 			"stopSendingTitle": "¿Dejar de enviar desde {{workspaceName}}?",
-			"workspacesDescription": "Elige qué espacios de trabajo y proyectos pueden usar tus canales.",
+			"workspacesDescription": "Para recibir notificaciones fuera de Kaneo, elige los canales y guarda una regla para cada espacio de trabajo.",
 			"workspacesTitle": "Espacios de trabajo"
 		},
 		"workspaceRoles": {

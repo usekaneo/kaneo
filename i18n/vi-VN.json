@@ -642,7 +642,7 @@
 			"webhookSecretHintOptional": "Kaneo sẽ ký nội dung yêu cầu khi có khóa bí mật.",
 			"connectWebhook": "Kết nối webhook",
 			"eventPreferencesTitle": "Thông báo cho tôi về",
-			"eventPreferencesDescription": "Bình luận, lượt nhắc đến và thay đổi trạng thái của chính bạn sẽ không gửi thông báo cho bạn.",
+			"eventPreferencesDescription": "Bạn sẽ không nhận được thông báo về các lượt phân công, bình luận, lượt nhắc đến hoặc thay đổi trạng thái do chính bạn thực hiện.",
 			"eventTaskAssignments": "Giao việc",
 			"eventComments": "Bình luận và nhắc đến",
 			"eventCommentsHint": "Bình luận mới trên công việc của bạn và khi có người @nhắc đến bạn.",
@@ -677,7 +677,7 @@
 			"toastRuleRemovedGeneric": "Đã gỡ quy tắc thông báo không gian làm việc",
 			"channelNotConnected": "Chưa kết nối",
 			"channelOff": "Tắt",
-			"channelsDescription": "Thông báo luôn hiển thị trong Kaneo. Kết nối một kênh để nhận thông báo ở nơi khác nữa.",
+			"channelsDescription": "Để nhận thông báo bên ngoài Kaneo, hãy kết nối một kênh và thiết lập các không gian làm việc bên dưới.",
 			"channelsTitle": "Kênh",
 			"configure": "Cấu hình",
 			"configureChannel": "Cấu hình {{channel}}",
@@ -718,7 +718,7 @@
 			"stopSending": "Ngừng gửi",
 			"stopSendingDescription": "Thông báo từ không gian làm việc này sẽ chỉ hiển thị trong Kaneo.",
 			"stopSendingTitle": "Ngừng gửi từ {{workspaceName}}?",
-			"workspacesDescription": "Chọn không gian làm việc và dự án nào có thể dùng các kênh của bạn.",
+			"workspacesDescription": "Để nhận thông báo bên ngoài Kaneo, hãy chọn các kênh và lưu một quy tắc cho mỗi không gian làm việc.",
 			"workspacesTitle": "Không gian làm việc"
 		},
 		"preferencesPage": {
