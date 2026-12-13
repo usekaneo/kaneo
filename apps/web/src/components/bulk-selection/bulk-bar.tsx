@@ -191,9 +191,9 @@ export function BulkBar({
         toolbarPresenceClass(hidden),
       )}
     >
-      <Toolbar className="min-h-10 flex-wrap items-center justify-evenly gap-x-2 gap-y-1 rounded-xl border-border/80 bg-popover px-1.5 py-1 shadow-lg/8 max-sm:min-h-12 max-sm:gap-x-0.5 max-sm:px-1">
+      <Toolbar className="min-h-10 max-w-full flex-wrap items-center justify-evenly gap-x-2 gap-y-1 rounded-xl border-border/80 bg-popover px-1.5 py-1 shadow-lg/8 max-sm:min-h-12 max-sm:gap-x-0.5 max-sm:px-1">
         <BulkCountChip count={displayCount} onClear={clearSelection} />
-        <div className="flex flex-wrap items-center justify-center gap-0.5">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center justify-center gap-0.5">
           {variant === "board" && can.edit && (
             <BulkOptionPopover
               icon={<CircleDot />}
