@@ -1959,7 +1959,7 @@
 				"active": "Activo",
 				"canceled": "Cancelado",
 				"expired": "Caducado",
-				"past_due": "Pago pendiente",
+				"past_due": "Pago vencido",
 				"paused": "En pausa",
 				"scheduled_cancel": "Se cancela pronto",
 				"trialing": "Prueba"
@@ -1982,7 +1982,7 @@
 				"daysLeft_other": "Quedan {{count}} días de prueba",
 				"dismiss": "Descartar",
 				"ended": "La prueba terminó",
-				"endingDescription": "Elige un plan ahora para que tu equipo no se quede sin acceso.",
+				"endingDescription": "Elige un plan ahora para que tu equipo pueda seguir creando y editando sin interrupciones.",
 				"expiredDescription": "Suscríbete para seguir creando y editando.",
 				"viewPlans": "Ver los planes"
 			},
@@ -2367,9 +2367,9 @@
 			},
 			"units": {
 				"board": {
-					"allImported_many": "Los {{count}} tableros importados.",
-					"allImported_one": "{{count}} tablero importado.",
-					"allImported_other": "Los {{count}} tableros importados.",
+					"allImported_many": "Se importaron los {{count}} tableros.",
+					"allImported_one": "Se importó {{count}} tablero.",
+					"allImported_other": "Se importaron los {{count}} tableros.",
 					"empty": "No se encontraron tableros. Comprueba que esta clave vea los tableros que quieres importar.",
 					"found_many": "{{count}} tableros encontrados. Cada uno que elijas se convierte en un proyecto nuevo en {{workspace}}.",
 					"found_one": "{{count}} tablero encontrado. Si lo eliges, se convierte en un proyecto nuevo en {{workspace}}.",
@@ -2392,9 +2392,9 @@
 					"step": "Elige tableros"
 				},
 				"project": {
-					"allImported_many": "Los {{count}} proyectos importados.",
-					"allImported_one": "{{count}} proyecto importado.",
-					"allImported_other": "Los {{count}} proyectos importados.",
+					"allImported_many": "Se importaron los {{count}} proyectos.",
+					"allImported_one": "Se importó {{count}} proyecto.",
+					"allImported_other": "Se importaron los {{count}} proyectos.",
 					"empty": "No se encontraron proyectos. Comprueba que esta clave vea los proyectos que quieres importar.",
 					"found_many": "{{count}} proyectos encontrados. Cada uno que elijas se convierte en un proyecto nuevo en {{workspace}}.",
 					"found_one": "{{count}} proyecto encontrado. Si lo eliges, se convierte en un proyecto nuevo en {{workspace}}.",
@@ -2417,9 +2417,9 @@
 					"step": "Elige proyectos"
 				},
 				"team": {
-					"allImported_many": "Los {{count}} equipos importados.",
-					"allImported_one": "{{count}} equipo importado.",
-					"allImported_other": "Los {{count}} equipos importados.",
+					"allImported_many": "Se importaron los {{count}} equipos.",
+					"allImported_one": "Se importó {{count}} equipo.",
+					"allImported_other": "Se importaron los {{count}} equipos.",
 					"empty": "No se encontraron equipos. Comprueba que esta clave vea los equipos que quieres importar.",
 					"found_many": "{{count}} equipos encontrados. Cada uno que elijas se convierte en un proyecto nuevo en {{workspace}}.",
 					"found_one": "{{count}} equipo encontrado. Si lo eliges, se convierte en un proyecto nuevo en {{workspace}}.",
