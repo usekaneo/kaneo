@@ -277,3 +277,32 @@ it("combines both date fields with assignee, priority and labels", () => {
     ),
   ).toBe(false);
 });
+
+it.each([
+  ["multiselect", '["A","B"]', "B", true],
+  ["multiselect", "A, B", "B", true],
+  ["multiselect", '["A, B","ABC"]', "B", false],
+  ["multiselect", '["A, B","ABC"]', "A, B", true],
+  ["multiselect", "[]", "B", false],
+  ["multiselect", null, "B", false],
+  ["text", '["A","B"]', "B", false],
+  ["text", '["A","B"]', '["A","B"]', true],
+  ["dropdown", "A, B", "B", false],
+] as const)(
+  "matches %s value %s against %s",
+  (fieldType, value, choice, expected) => {
+    expect(
+      taskMatchesFilters(
+        task({}),
+        {
+          ...noFilters,
+          customFields: { size: [choice] },
+        },
+        {
+          ...context,
+          getCustomFieldValues: () => [{ fieldId: "size", fieldType, value }],
+        },
+      ),
+    ).toBe(expected);
+  },
+);

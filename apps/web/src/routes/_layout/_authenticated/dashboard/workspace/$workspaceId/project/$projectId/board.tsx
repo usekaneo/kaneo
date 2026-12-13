@@ -30,6 +30,7 @@ import { useBoardSort } from "@/hooks/use-board-sort";
 import { cn } from "@/lib/cn";
 import { sortTasks } from "@/lib/sort-tasks";
 import { countColumnTasks } from "@/lib/task-filters/count-tasks";
+import type Task from "@/types/task";
 import { useBackgroundStore } from "@/store/background";
 import { useUserPreferencesStore } from "@/store/user-preferences";
 
@@ -114,6 +115,7 @@ function RouteComponent() {
     scope: "board",
   });
   const { descriptionSearch, filters } = view;
+  const { filterTasks } = filters;
 
   const handleCloseTaskSheet = useCallback(() => {
     navigate({
@@ -123,6 +125,10 @@ function RouteComponent() {
     });
   }, [navigate]);
 
+  const projectTasks = useCallback(
+    (tasks: Task[]) => sortTasks(filterTasks(tasks), sort),
+    [filterTasks, sort],
+  );
   const sortedProject = useMemo(() => {
     const filteredProject = filters.filteredProject;
     if (!filteredProject || sort.field === "position") return filteredProject;
@@ -224,6 +230,7 @@ function RouteComponent() {
                 key={projectId}
                 project={sortedProject}
                 completeProject={project}
+                projectTasks={projectTasks}
                 disableCollectionActions={boardFetching || boardError}
                 disableDragDrop={
                   (boardFetching && !boardLoaded) ||

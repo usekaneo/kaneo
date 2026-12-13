@@ -259,3 +259,57 @@ it("keeps progress cloning linear across large task and related-page loads", asy
   expect(snapshots.at(-1)?.columns[0].tasks).toHaveLength(pages);
   expect(result.columns[0].tasks.at(-1)?.labels).toHaveLength(relatedPages);
 });
+
+it("retains distinct columns that share a slug across metadata pages", async () => {
+  const first = page(1, 1);
+  first.data.columns[0].columnId = "first";
+  const second = page(1, 1);
+  second.data.columns[0].columnId = "second";
+  const loaded = await loadBoardPages(async (_, related) =>
+    related
+      ? second
+      : {
+          ...first,
+          pagination: { ...first.pagination, relatedTotalPages: 2 },
+        },
+  );
+  expect(loaded.columns.map((column) => column.columnId)).toEqual([
+    "first",
+    "second",
+  ]);
+});
+
+it("separates identical public columns and rejoins repeats using their page keys", async () => {
+  const result = await loadBoardPages(async (_, related = 1) => {
+    const next = page(1, 1);
+    const key = related === 2 ? "two" : "one";
+    const column = next.data.columns[0];
+    Object.assign(column, { pageKey: key });
+    column.tasks = [task(key)];
+    next.data.isPublic = true;
+    return {
+      data: next.data,
+      pagination: { ...next.pagination, relatedTotalPages: 3 },
+    };
+  });
+  expect(
+    result.columns.map((column) => column.tasks.map((item) => item.id)),
+  ).toEqual([["one"], ["two"]]);
+});
+
+it("keeps same-slug public columns separate across metadata pages without private IDs", async () => {
+  const loaded = await loadBoardPages(async (_, related = 1) => {
+    const next = page(1, 1);
+    const column = next.data.columns[0];
+    column.name = related === 1 ? "First" : "Second";
+    column.tasks = [task(column.name)];
+    next.data.isPublic = true;
+    return {
+      data: next.data,
+      pagination: { ...next.pagination, relatedTotalPages: 2 },
+    };
+  });
+  expect(
+    loaded.columns.map((column) => column.tasks.map(({ id }) => id)),
+  ).toEqual([["First"], ["Second"]]);
+});

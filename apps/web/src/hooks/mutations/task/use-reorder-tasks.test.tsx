@@ -73,3 +73,37 @@ it("keeps the move pending until the refreshed board is available", async () => 
   act(() => finish(board));
   await waitFor(() => expect(onSettled).toHaveBeenCalledOnce());
 });
+
+it("refreshes cached activity variants only for rows that changed status", async () => {
+  const client = new QueryClient();
+  const full = vi.fn(async () => ["old"]);
+  const limited = vi.fn(async () => ["old"]);
+  const positionOnly = vi.fn(async () => ["unchanged"]);
+  await client.fetchQuery({ queryKey: ["activities", "moved"], queryFn: full });
+  await client.fetchQuery({
+    queryKey: ["activities", "moved", { limit: 5 }],
+    queryFn: limited,
+  });
+  await client.fetchQuery({
+    queryKey: ["activities", "sibling"],
+    queryFn: positionOnly,
+  });
+  const { result } = renderHook(useReorderTasks, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+  await act(async () => {
+    await result.current.mutateAsync({
+      projectId: "project",
+      previousBoard: { id: "project" } as ProjectWithTasks,
+      tasks: [
+        { id: "moved", position: 2, status: "doing" },
+        { id: "sibling", position: 1 },
+      ],
+    });
+  });
+  expect(full).toHaveBeenCalledTimes(2);
+  expect(limited).toHaveBeenCalledTimes(2);
+  expect(positionOnly).toHaveBeenCalledOnce();
+});

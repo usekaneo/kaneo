@@ -28,7 +28,7 @@ type TaskViewShortcutsOptions = {
   project: { id: string; workspaceId: string } | null | undefined;
   enabled?: boolean;
   canMove?: boolean;
-  onMove?: (taskId: string, overId: string) => void;
+  onMove?: (taskId: string, overId: string, expectedGroupId?: string) => void;
   onToggleGroup?: (groupId: string) => void;
   onToggleAllGroups?: () => void;
 };
@@ -99,9 +99,16 @@ export function useTaskViewShortcuts({
     const taskId = focused();
     const rowId = selection.getState().focusedTaskRowId;
     if (!taskId || !onMove) return;
-    const overId = moveTarget(getMoveGroups(), layout, taskId, direction);
+    const groups = getMoveGroups();
+    const overId = moveTarget(groups, layout, taskId, direction);
     if (!overId) return;
-    onMove(taskId, overId);
+    if (direction === "left" || direction === "right") {
+      onMove(taskId, overId);
+    } else {
+      const current = findTaskGroup(groups, taskId);
+      if (!current) return;
+      onMove(taskId, overId, current.group.id);
+    }
     requestAnimationFrame(() =>
       focusTaskElement(taskId, !peekedTaskId(), rowId),
     );

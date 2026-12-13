@@ -712,6 +712,9 @@ importers:
       '@kaneo/plugin-sdk':
         specifier: workspace:*
         version: link:../../packages/plugin-sdk
+      '@noble/hashes':
+        specifier: 2.2.0
+        version: 2.2.0
       '@radix-ui/react-accordion':
         specifier: ^1.3.1
         version: 1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

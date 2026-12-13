@@ -275,3 +275,15 @@ it("keeps hidden subtasks in the optimistic project after moving a visible row",
   ).toBeVisible();
   await waitFor(() => expect(mocks.reorder).toHaveBeenCalledTimes(1));
 });
+
+it("skips nested-only children when moving a top-level row by keyboard", () => {
+  const { queryClient, originalProject } = mount({ hideSubtasks: true });
+  press("k", "KeyK");
+  expect(useBulkSelectionStore.getState().focusedTaskId).toBe("last");
+  // This is the only top-level row in Doing. Its hidden sibling is under a parent in To do.
+  press("ArrowUp", "ArrowUp", true);
+  expect(queryClient.getQueryData(["tasks", originalProject.id])).toBe(
+    originalProject,
+  );
+  expect(mocks.reorder).not.toHaveBeenCalled();
+});
