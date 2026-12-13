@@ -3227,7 +3227,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Tarefa vence em breve",
-				"content": "{{taskTitle}} vence em {{leadTime}}"
+				"content": "{{taskTitle}} vence em {{leadTime}}",
+				"contentSoon": "O prazo de {{taskTitle}} está próximo"
 			},
 			"task_overdue": {
 				"title": "Tarefa atrasada",

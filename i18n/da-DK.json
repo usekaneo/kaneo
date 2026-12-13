@@ -3174,7 +3174,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Opgave forfalder snart",
-				"content": "{{taskTitle}} forfalder om {{leadTime}}"
+				"content": "{{taskTitle}} forfalder om {{leadTime}}",
+				"contentSoon": "{{taskTitle}} forfalder snart"
 			},
 			"task_overdue": {
 				"title": "Opgave overskredet",
