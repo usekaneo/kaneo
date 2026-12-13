@@ -30,32 +30,20 @@ export const columnVariants = cva(
         false: "",
       },
       backgroundImage: {
-        true: "before:content-[''] before:absolute before:inset-0 before:rounded-[calc(var(--radius-xl)-1px)] before:pointer-events-none",
-        false: "",
+        true: "border border-border/70 bg-background/75 shadow-md",
+        false: "bg-board-lane",
       },
     },
     compoundVariants: [
       {
-        isDropzoneOver: false,
-        backgroundImage: false,
-        class: "bg-board-lane",
-      },
-      {
         isDropzoneOver: true,
         backgroundImage: false,
-        class: "bg-board-lane ring-2 ring-board-card-ring",
-      },
-      {
-        isDropzoneOver: false,
-        backgroundImage: true,
-        class:
-          "border border-border/70 bg-background shadow-md before:bg-muted before:dark:bg-card",
+        class: "ring-2 ring-board-card-ring",
       },
       {
         isDropzoneOver: true,
         backgroundImage: true,
-        class:
-          "border border-border/70 bg-background ring-2 ring-focus/60 before:bg-accent/60",
+        class: "ring-2 ring-focus/60",
       },
     ],
   },
