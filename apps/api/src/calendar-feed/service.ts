@@ -20,7 +20,11 @@ import {
   taskTable,
 } from "../database/schema";
 import { boundedTaskRead } from "../task/bounded-read";
-import { calendarAssignmentFilter, resolveCalendarLabels } from "./labels";
+import {
+  calendarAssignmentFilter,
+  calendarLabelId,
+  resolveCalendarLabels,
+} from "./labels";
 import { workspaceIsActive } from "../workspace/archive/active-workspace-sql";
 import { type CalendarTask, streamCalendar } from "./ical";
 
@@ -33,6 +37,10 @@ function excerpt(column: SQLWrapper, characters: number) {
   return sql<string>`case when char_length(${column}) > ${characters}
     then left(${column}, ${characters}) || '…'
     else ${column} end`;
+}
+
+function feedResponse(feed: typeof calendarFeedTable.$inferSelect) {
+  return { ...feed, labelIds: feed.labelIds.map(calendarLabelId) };
 }
 
 export async function createCalendarFeed(
@@ -59,16 +67,18 @@ export async function createCalendarFeed(
         token: randomBytes(32).toString("hex"),
       })
       .returning();
-    return feed;
+    if (!feed) throw new Error("Calendar feed was not created");
+    return feedResponse(feed);
   });
 }
 
-export function listCalendarFeeds(projectId: string) {
-  return db
+export async function listCalendarFeeds(projectId: string) {
+  const feeds = await db
     .select()
     .from(calendarFeedTable)
     .where(eq(calendarFeedTable.projectId, projectId))
     .orderBy(asc(calendarFeedTable.createdAt), asc(calendarFeedTable.id));
+  return feeds.map(feedResponse);
 }
 
 export async function revokeCalendarFeed(projectId: string, id: string) {

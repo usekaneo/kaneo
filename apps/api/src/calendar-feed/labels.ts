@@ -8,6 +8,15 @@ import { visibleWorkspaceLabel } from "../label/visible-workspace-label";
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 const projectPrefix = "project:";
+// Bare IDs in existing subscriptions mean "match this definition's name".
+// Mark only new catalog selections, keeping the public picker IDs unchanged.
+const workspacePrefix = "workspace:";
+
+export function calendarLabelId(selector: string) {
+  return selector.startsWith(workspacePrefix)
+    ? selector.slice(workspacePrefix.length)
+    : selector;
+}
 
 // Project-only labels have no persistent definition. Identify the exact name
 // within this project and workspace, independently of any one assignment.
@@ -118,7 +127,9 @@ export async function resolveCalendarLabels(
       message: "Select labels available in this project",
     });
   }
-  return available.map((label) => label.id);
+  return available.map(({ id, scope }) =>
+    scope === "workspace" ? workspacePrefix + id : id,
+  );
 }
 
 export function calendarAssignmentFilter(
@@ -126,24 +137,40 @@ export function calendarAssignmentFilter(
   projectId: string,
   workspaceId: string,
 ) {
-  const workspaceIds = labelIds.filter((id) => !id.startsWith(projectPrefix));
+  const workspaceIds = labelIds
+    .filter((id) => id.startsWith(workspacePrefix))
+    .map(calendarLabelId);
+  const legacyIds = labelIds.filter(
+    (id) => !id.startsWith(projectPrefix) && !id.startsWith(workspacePrefix),
+  );
   const projectIds = labelIds.filter((id) => id.startsWith(projectPrefix));
   const definition = alias(labelTable, "calendar_definition");
-  const active = db
-    .select({ id: definition.id })
-    .from(definition)
-    .where(
-      and(
-        eq(definition.workspaceId, workspaceId),
-        inArray(definition.id, workspaceIds),
-        isNull(definition.taskId),
-        isNull(definition.deletionStartedAt),
-      ),
+  const active = (ids: string[]) =>
+    and(
+      eq(definition.workspaceId, workspaceId),
+      inArray(definition.id, ids),
+      isNull(definition.taskId),
+      isNull(definition.deletionStartedAt),
     );
   return (
     or(
       workspaceIds.length
-        ? inArray(labelTable.workspaceLabelId, active)
+        ? inArray(
+            labelTable.workspaceLabelId,
+            db
+              .select({ id: definition.id })
+              .from(definition)
+              .where(active(workspaceIds)),
+          )
+        : undefined,
+      legacyIds.length
+        ? inArray(
+            labelTable.name,
+            db
+              .select({ name: definition.name })
+              .from(definition)
+              .where(active(legacyIds)),
+          )
         : undefined,
       projectIds.length
         ? and(
