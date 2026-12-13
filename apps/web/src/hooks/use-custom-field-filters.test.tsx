@@ -384,9 +384,11 @@ it.each([
   { literal: '["A"]', otherOptions: ["B"] },
   { literal: "[]", otherOptions: ["B"] },
   { literal: '["A"]', otherOptions: ["A"] },
+  { literal: '["A","B"]', otherOptions: ["A"] },
+  { literal: '["A"]', otherOptions: ["A"], retry: true },
 ])(
-  "keeps a converted dropdown filter $literal when only the literal matches and other options are $otherOptions",
-  async ({ literal, otherOptions }) => {
+  "keeps a converted dropdown filter $literal when only the literal matches and other options are $otherOptions (retry=$retry)",
+  async ({ literal, otherOptions, retry }) => {
     const { client, wrapper } = setup();
     const projectId = task.projectId;
     const workspaceId = "workspace";
@@ -405,6 +407,11 @@ it.each([
       [{ id: "size", name: "Size", type: "multiselect", options }],
     );
     const converted = JSON.stringify([literal]);
+    if (retry) {
+      vi.mocked(getCustomFieldFilterValues).mockRejectedValueOnce(
+        new Error("temporary lookup failure"),
+      );
+    }
     vi.mocked(getCustomFieldFilterValues).mockResolvedValue([
       {
         fieldId: "size",
@@ -427,6 +434,16 @@ it.each([
         }),
       { wrapper },
     );
+    if (retry) {
+      const queryKey = ["custom-field-filter-values", projectId];
+      await waitFor(() =>
+        expect(client.getQueryState(queryKey)?.status).toBe("error"),
+      );
+      const saved = JSON.parse(window.localStorage.getItem(storageKey)!);
+      expect(saved.multiselectVersion).toBeUndefined();
+      expect(saved.customFields.size).toEqual([literal]);
+      await act(() => client.refetchQueries({ queryKey }));
+    }
     await waitFor(() =>
       expect(result.current.filters.filters.multiselectVersion).toBe(2),
     );
