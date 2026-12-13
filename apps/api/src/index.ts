@@ -472,6 +472,7 @@ export async function startServer(
     },
   );
 
+  requests.trackUpgrades(server, webSocketServer);
   injectWebSocket(server);
   const stopWebhookWorker = startWebhookWorker();
 

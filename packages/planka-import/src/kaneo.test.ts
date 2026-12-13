@@ -58,7 +58,7 @@ describe("KaneoClient rate limiting", () => {
 
     await expect(result).resolves.toEqual([]);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(onRateLimit).toHaveBeenCalledWith(30_000);
+    expect(onRateLimit).toHaveBeenCalledWith(30_000, "rate");
   });
 
   it("fails fast when Retry-After is a long usage quota", async () => {
@@ -116,6 +116,53 @@ describe("KaneoClient rate limiting", () => {
     await expect(client.listWorkspaces()).rejects.toThrow(
       /usage limit reached.*60 min/,
     );
+  });
+
+  it("reports a permanent quota without suggesting a retry", async () => {
+    fetchMock.mockResolvedValueOnce(
+      limited(
+        undefined,
+        { "X-RateLimit-Remaining": "4" },
+        "API key usage limit exceeded",
+      ),
+    );
+    const client = new KaneoClient({
+      baseUrl: "https://kaneo.test",
+      apiKey: "key",
+    });
+
+    const error = await client
+      .listWorkspaces()
+      .catch((cause: unknown) => cause);
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toMatch(
+      /usage limit reached.*raise the key's limits/,
+    );
+    expect((error as Error).message).not.toMatch(/retry|later|throttled|wait/i);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("identifies short quota refills through the final retry", async () => {
+    fetchMock.mockImplementation(
+      async () =>
+        new Response("API key usage limit exceeded", {
+          status: 429,
+          headers: { "Retry-After": "2", "X-RateLimit-Limit": "10" },
+        }),
+    );
+    const onRateLimit = vi.fn();
+    const client = new KaneoClient({
+      baseUrl: "https://kaneo.test",
+      apiKey: "key",
+      onRateLimit,
+    });
+    const assertion = expect(client.listWorkspaces()).rejects.toThrow(
+      /usage limit reached.*retry in about 2s/,
+    );
+    await Promise.all([assertion, vi.advanceTimersByTimeAsync(6000)]);
+    expect(onRateLimit).toHaveBeenCalledTimes(3);
+    expect(onRateLimit).toHaveBeenCalledWith(2000, "quota");
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 
   it("explains the wait even on the last allowed retry", async () => {

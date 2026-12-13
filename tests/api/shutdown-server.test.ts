@@ -59,7 +59,13 @@ it("closes upgraded sockets and drains requests, handlers and deliveries in orde
     await publishEvent("test.created", {});
     return c.text("saved");
   });
-  const server = serve({ fetch: app.fetch, hostname: "127.0.0.1", port: 0 });
+  const requests = serverRequests(app.fetch);
+  const server = serve({
+    fetch: requests.fetch,
+    hostname: "127.0.0.1",
+    port: 0,
+  });
+  requests.trackUpgrades(server, ws.wss);
   ws.injectWebSocket(server);
   await once(server, "listening");
   const host = `127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -70,16 +76,18 @@ it("closes upgraded sockets and drains requests, handlers and deliveries in orde
     const request = fetch(`http://${host}/task`, { method: "POST" });
     await entered.promise;
     // Keep-alive after this response must not consume the shutdown budget.
+    requests.stop();
     const stopping = shutdownServer(server, ws.wss, async () => {}, 2_000);
     expect(server.listening).toBe(false);
     expect(shutdownScheduler).toHaveBeenCalledOnce();
     expect(stopPluginJobs).toHaveBeenCalledOnce();
     expect(stopActiveRequestLeases).toHaveBeenCalledOnce();
-    expect((await closed)[0].code).toBe(1001);
     commit.resolve();
     expect(await (await request).text()).toBe("saved");
     expect(calls).toEqual(["handler"]);
+    expect(socket.readyState).toBe(WebSocket.OPEN);
     delivery.resolve();
+    expect((await closed)[0].code).toBe(1001);
     expect(await stopping).toBe(true);
     expect(calls).toEqual(["handler", "delivered", "adapter closed"]);
   } finally {
@@ -87,6 +95,49 @@ it("closes upgraded sockets and drains requests, handlers and deliveries in orde
     commit.resolve();
     socket.close();
     for (const client of ws.wss.clients) client.terminate();
+    if (server.listening) server.close();
+  }
+});
+
+it("closes raw upgrade sockets even while authorization is pending", async () => {
+  const authorizing = Promise.withResolvers<void>();
+  const authorize = Promise.withResolvers<void>();
+  const app = new Hono();
+  const ws = createNodeWebSocket({ app });
+  app.get("/ws", async (c) => {
+    authorizing.resolve();
+    await authorize.promise;
+    return c.text("Forbidden", 403);
+  });
+  const requests = serverRequests(app.fetch);
+  const server = serve({
+    fetch: requests.fetch,
+    hostname: "127.0.0.1",
+    port: 0,
+  });
+  requests.trackUpgrades(server, ws.wss);
+  ws.injectWebSocket(server);
+  await once(server, "listening");
+  const client = createConnection(
+    (server.address() as AddressInfo).port,
+    "127.0.0.1",
+  );
+  try {
+    const closed = once(client, "close");
+    client.write(
+      "GET /ws HTTP/1.1\r\nHost: localhost\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n",
+    );
+    await authorizing.promise;
+    expect(ws.wss.clients.size).toBe(0);
+    requests.stop();
+    expect(await shutdownServer(server, ws.wss, async () => {}, 500)).toBe(
+      true,
+    );
+    await closed;
+    expect(shutdownWebSocketAdapter).toHaveBeenCalledOnce();
+  } finally {
+    authorize.resolve();
+    client.destroy();
     if (server.listening) server.close();
   }
 });
