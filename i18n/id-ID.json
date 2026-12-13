@@ -673,7 +673,7 @@
 			"toastRuleSavedGeneric": "Aturan notifikasi ruang kerja disimpan",
 			"toastRuleRemovedGeneric": "Aturan notifikasi ruang kerja dihapus",
 			"eventPreferencesTitle": "Beri tahu saya tentang",
-			"eventPreferencesDescription": "Komentar, sebutan, dan perubahan status yang Anda buat sendiri tidak akan memicu notifikasi untuk Anda.",
+			"eventPreferencesDescription": "Anda tidak akan menerima notifikasi untuk penugasan, komentar, sebutan, atau perubahan status yang Anda buat sendiri.",
 			"eventTaskAssignments": "Penugasan",
 			"eventComments": "Komentar dan sebutan",
 			"eventCommentsHint": "Komentar baru di tugas Anda, dan siapa pun yang menyebut Anda dengan @mention.",
@@ -684,7 +684,7 @@
 			"saveEventPreferences": "Simpan jenis notifikasi",
 			"channelNotConnected": "Tidak terhubung",
 			"channelOff": "Nonaktif",
-			"channelsDescription": "Notifikasi selalu muncul di Kaneo. Hubungkan kanal untuk menerimanya juga di tempat lain.",
+			"channelsDescription": "Untuk menerima notifikasi di luar Kaneo, hubungkan satu kanal dan atur ruang kerja Anda di bawah ini.",
 			"channelsTitle": "Kanal",
 			"configure": "Atur",
 			"configureChannel": "Atur {{channel}}",
@@ -725,7 +725,7 @@
 			"stopSending": "Berhenti mengirim",
 			"stopSendingDescription": "Notifikasi dari ruang kerja ini hanya akan muncul di Kaneo.",
 			"stopSendingTitle": "Berhenti mengirim dari {{workspaceName}}?",
-			"workspacesDescription": "Pilih ruang kerja dan proyek mana yang dapat menggunakan kanal Anda.",
+			"workspacesDescription": "Untuk menerima notifikasi di luar Kaneo, pilih kanal dan simpan satu aturan untuk setiap ruang kerja.",
 			"workspacesTitle": "Ruang kerja"
 		},
 		"preferencesPage": {
@@ -4395,6 +4395,7 @@
 			"deviceFailed": "Gagal masuk dengan perangkat (HTTP {{status}}).",
 			"apiKeyRejected": "API key tersebut ditolak.",
 			"signInRejected": "Server tidak menerima permintaan masuk.",
+			"unsupportedImage": "Format gambar ini tidak didukung. Pilih gambar lain.",
 			"uploadFailed": "Unggahan gagal ({{status}})"
 		},
 		"signIn": {

@@ -82,8 +82,8 @@ export function InboxList({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-border/60 border-b px-3">
-        <fieldset className="inline-flex items-center gap-0.5 rounded-lg bg-muted/70 p-0.5">
+      <div className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-border/60 border-b px-3 py-1">
+        <fieldset className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-0.5 rounded-lg bg-muted/70 p-0.5">
           <legend className="sr-only">
             {t("notifications:inbox.filters.label")}
           </legend>
@@ -91,10 +91,13 @@ export function InboxList({
             <button
               key={option.value}
               type="button"
+              aria-label={
+                option.count ? `${option.label} ${option.count}` : undefined
+              }
               aria-pressed={filter === option.value}
               onClick={() => setFilter(option.value)}
               className={cn(
-                "flex h-6.5 cursor-pointer items-center gap-1.5 rounded-md px-2.5 font-medium text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                "flex min-h-6.5 max-w-full cursor-pointer items-center justify-center gap-1.5 rounded-md px-2.5 font-medium text-[13px] wrap-anywhere outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring any-pointer-coarse:min-h-11 any-pointer-coarse:min-w-11 any-pointer-coarse:px-1.5",
                 filter === option.value
                   ? "bg-background text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground",
@@ -102,30 +105,31 @@ export function InboxList({
             >
               {option.label}
               {option.count ? (
-                <span className="font-normal text-muted-foreground text-xs tabular-nums">
+                <span className="shrink-0 font-normal text-muted-foreground text-xs tabular-nums">
                   {option.count}
                 </span>
               ) : null}
             </button>
           ))}
         </fieldset>
-        <div className="flex items-center gap-0.5">
+        <div className="ms-auto flex items-center gap-0.5">
           <Button
             variant="ghost"
-            size="xs"
+            size="icon-xs"
             disabled={unreadCount === 0}
             onClick={() => markAllAsRead()}
-            className="text-muted-foreground"
+            className="text-muted-foreground any-pointer-coarse:size-11"
+            title={t("common:actions.markAllRead")}
           >
             <CheckCheck />
-            {t("common:actions.markAllRead")}
+            <span className="sr-only">{t("common:actions.markAllRead")}</span>
           </Button>
           <Button
             variant="ghost"
             size="icon-xs"
             disabled={notifications.length === 0}
             onClick={() => setShowClearDialog(true)}
-            className="text-muted-foreground"
+            className="text-muted-foreground any-pointer-coarse:size-11"
             title={t("notifications:clearAll")}
           >
             <Trash2 />
