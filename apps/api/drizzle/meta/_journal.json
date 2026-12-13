@@ -540,6 +540,13 @@
       "when": 1795887239165,
       "tag": "0076_tangled_integration",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1795887239166,
+      "tag": "0077_auth_lifetimes",
+      "breakpoints": true
     }
   ]
 }

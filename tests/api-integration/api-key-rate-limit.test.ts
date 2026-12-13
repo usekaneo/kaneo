@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import listUserApiKeys from "../../apps/api/src/admin/controllers/list-user-api-keys";
 import { auth } from "../../apps/api/src/auth";
 import db, { getDatabase, schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
@@ -71,6 +72,229 @@ function epochSeconds(date: Date) {
 }
 
 describe("API key rate limits", () => {
+  it.each(["http", "provider"])(
+    "retries a lost final slot at the fixed boundary without changing management reads via %s",
+    async (path) => {
+      const now = Date.now();
+      const start = new Date(now - WINDOW + 1000);
+      const { key, row } = await seedKey({
+        rateLimitWindowStart: start,
+        lastRequest: new Date(now - 5_000),
+        requestCount: LIMIT - 1,
+      });
+      const { app } = createApp();
+      const { adapter } = await auth.$context;
+      const increment = adapter.incrementOne.bind(adapter);
+      const managementRead = () =>
+        adapter.findOne<{ lastRequest: Date }>({
+          model: "apikey",
+          where: [{ field: "id", value: row.id }],
+        });
+      const race = vi
+        .spyOn(adapter, "incrementOne")
+        .mockImplementationOnce(async (data) => {
+          // Another replica takes the last slot while the guarded update waits.
+          await fillWindow(row.id, new Date(now));
+          const missed = await increment(data);
+          vi.setSystemTime(start.getTime() + WINDOW);
+          return missed;
+        });
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(now);
+      try {
+        expect((await managementRead())?.lastRequest).toEqual(row.lastRequest);
+        const headers = new Headers({ "x-api-key": key });
+        const response =
+          path === "http"
+            ? await app.request("/api/auth/get-session", { headers })
+            : await auth.api.getSession({ headers, asResponse: true });
+        expect(race).toHaveBeenCalled();
+        expect(response.status).toBe(200);
+        if (path === "http")
+          expect(limitHeaders(response)).toMatchObject({
+            remaining: "2",
+            reset: epochSeconds(new Date(start.getTime() + 2 * WINDOW)),
+          });
+        const boundary = new Date(start.getTime() + WINDOW);
+        expect(await savedKey(row.id)).toMatchObject({
+          requestCount: 1,
+          lastRequest: boundary,
+          rateLimitWindowStart: boundary,
+        });
+        expect((await managementRead())?.lastRequest).toEqual(boundary);
+      } finally {
+        race.mockRestore();
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it.each([0, 1])(
+    "retries if an old replica records a use after lookup (previous count %s)",
+    async (count) => {
+      const now = Date.now();
+      const lastUse = new Date(now - 5_000);
+      const { key, row } = await seedKey({
+        requestCount: count,
+        lastRequest: count ? new Date(now - 20_000) : null,
+        rateLimitWindowStart: null,
+      });
+      const { adapter } = await auth.$context;
+      const increment = adapter.incrementOne.bind(adapter);
+      const race = vi
+        .spyOn(adapter, "incrementOne")
+        .mockImplementationOnce(async (data) => {
+          await db
+            .update(schema.apikeyTable)
+            .set({ requestCount: count + 1, lastRequest: lastUse })
+            .where(eq(schema.apikeyTable.id, row.id));
+          return increment(data);
+        });
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(now);
+      try {
+        const verified = await auth.api.verifyApiKey({ body: { key } });
+        expect(verified.valid).toBe(true);
+        expect(race).toHaveBeenCalledTimes(2);
+        expect(await savedKey(row.id)).toMatchObject({
+          requestCount: count + 2,
+          lastRequest: new Date(now),
+          rateLimitWindowStart: lastUse,
+        });
+      } finally {
+        race.mockRestore();
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it.each([null, 8])(
+    "keeps a legacy window and its spent slots during a rolling upgrade (quota %s)",
+    async (remaining) => {
+      const now = Date.now();
+      const start = new Date(now - 30_000);
+      const { key, row } = await seedKey({
+        lastRequest: start,
+        rateLimitWindowStart: null,
+        requestCount: 1,
+        remaining,
+      });
+      const { app } = createApp();
+      const request = (path: string) =>
+        app.request(path, { headers: { "x-api-key": key } });
+      const reset = epochSeconds(new Date(start.getTime() + WINDOW));
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(now);
+      try {
+        const native = await request("/api/auth/get-session");
+        expect(native.status).toBe(200);
+        expect(limitHeaders(native)).toMatchObject({ remaining: "1", reset });
+        expect(await savedKey(row.id)).toMatchObject({
+          requestCount: 2,
+          lastRequest: new Date(now),
+          rateLimitWindowStart: start,
+        });
+        vi.setSystemTime(now + 10_000);
+        const regular = await request("/api/user/me");
+        expect(regular.status).toBe(200);
+        expect(limitHeaders(regular)).toMatchObject({ remaining: "0", reset });
+        expect((await request("/api/auth/organization/list")).status).toBe(429);
+        expect(
+          (await listUserApiKeys(row.referenceId)).apiKeys[0]?.lastUsedAt,
+        ).toBe(new Date(now + 10_000).toISOString());
+        vi.setSystemTime(start.getTime() + WINDOW);
+        expect((await request("/api/auth/get-session")).status).toBe(200);
+        expect(await savedKey(row.id)).toMatchObject({
+          requestCount: 1,
+          remaining: remaining === null ? null : remaining - 3,
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it("limits simultaneous native and regular requests when the window rolls over", async () => {
+    const now = new Date();
+    const { key, row } = await seedKey({
+      rateLimitWindowStart: new Date(now.getTime() - WINDOW),
+      lastRequest: new Date(now.getTime() - 1_000),
+      requestCount: LIMIT,
+    });
+    const { app } = createApp();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(now);
+    try {
+      const responses = await Promise.all(
+        Array.from({ length: LIMIT * 2 }, (_, index) =>
+          app.request(index % 2 ? "/api/auth/get-session" : "/api/user/me", {
+            headers: { "x-api-key": key },
+          }),
+        ),
+      );
+      expect(responses.filter((response) => response.ok)).toHaveLength(LIMIT);
+      expect(
+        responses.filter((response) => response.status === 429),
+      ).toHaveLength(LIMIT);
+      expect(await savedKey(row.id)).toMatchObject({
+        requestCount: LIMIT,
+        rateLimitWindowStart: now,
+        lastRequest: now,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ["/api/user/me", "/api/auth/get-session"],
+    ["/api/auth/get-session", "/api/user/me"],
+    ["/api/auth/organization/list", "/api/auth/get-session"],
+  ])(
+    "shares a fixed window between %s and %s while recording the latest use",
+    async (firstPath, nextPath) => {
+      const { key, row } = await seedKey({ remaining: 6 });
+      const { app } = createApp();
+      const start = Date.now();
+      const request = (path: string, elapsed: number) => {
+        vi.setSystemTime(start + elapsed);
+        return app.request(path, { headers: { "x-api-key": key } });
+      };
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        const first = await request(firstPath, 0);
+        expect(first.status).toBe(200);
+        const reset = epochSeconds(new Date(start + WINDOW));
+        expect(limitHeaders(first).reset).toBe(reset);
+        const second = await request(nextPath, 20_000);
+        expect(second.status).toBe(200);
+        expect(limitHeaders(second)).toMatchObject({ remaining: "1", reset });
+        expect((await request(nextPath, 40_000)).status).toBe(200);
+        const denied = await request(firstPath, WINDOW - 1000);
+        expect(denied.status).toBe(429);
+        expect(limitHeaders(denied)).toMatchObject({ reset, retryAfter: "1" });
+        expect(await savedKey(row.id)).toMatchObject({
+          requestCount: LIMIT,
+          remaining: 3,
+          lastRequest: new Date(start + 40_000),
+          rateLimitWindowStart: new Date(start),
+        });
+        expect(
+          (await listUserApiKeys(row.referenceId)).apiKeys[0]?.lastUsedAt,
+        ).toBe(new Date(start + 40_000).toISOString());
+        const renewed = await request(nextPath, WINDOW);
+        expect(renewed.status).toBe(200);
+        expect(limitHeaders(renewed)).toMatchObject({
+          remaining: "2",
+          reset: epochSeconds(new Date(start + 2 * WINDOW)),
+        });
+        expect((await savedKey(row.id)).remaining).toBe(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
   it("reports the window on every successful key request", async () => {
     const { key } = await seedKey();
     const { app } = createApp();

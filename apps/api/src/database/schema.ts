@@ -1447,6 +1447,9 @@ export const apikeyTable = pgTable(
     requestCount: integer("request_count").default(0),
     remaining: integer("remaining"),
     lastRequest: timestamp("last_request", { mode: "date" }),
+    rateLimitWindowStart: timestamp("rate_limit_window_start", {
+      mode: "date",
+    }),
     expiresAt: timestamp("expires_at", { mode: "date" }),
     createdAt: timestamp("created_at", { mode: "date" }).notNull(),
     updatedAt: timestamp("updated_at", { mode: "date" }).notNull(),
