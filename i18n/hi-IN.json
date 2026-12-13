@@ -3576,10 +3576,12 @@
 		"backlog": {
 			"pageTitle": "{{name}} का बैकलॉग",
 			"noTasksToMove": "ले जाने के लिए कोई नियोजित कार्य नहीं",
-			"moveAllConfirm": "सभी {{count}} नियोजित कार्य To Do में ले जाएँ?",
-			"moveAllSuccess": "{{count}} कार्य To Do में ले जाए गए",
+			"moveAllToColumnConfirm": "क्या सभी {{count}} नियोजित कार्यों को «{{column}}» में ले जाएँ?",
+			"moveAllToColumnSuccess": "«{{column}}» में ले जाए गए कार्यों की संख्या {{count}} है",
 			"plan": "योजना",
-			"moveAllTooltip": "सभी नियोजित को To Do में ले जाएँ",
+			"moveAllToBoardTooltip": "सभी नियोजित कार्यों को बोर्ड पर ले जाएँ",
+			"noOpenColumn": "कार्य ले जाने से पहले बोर्ड पर एक खुला कॉलम जोड़ें जिसकी स्थिति किसी दूसरे कॉलम की स्थिति से मेल न खाती हो।",
+			"moveAllChanged": "बैकलॉग या गंतव्य कॉलम बदल गया है। बैकलॉग की समीक्षा करें और फिर से कोशिश करें।",
 			"moveAll": "सभी ले जाएँ",
 			"addTask": "कार्य जोड़ें",
 			"sections": {

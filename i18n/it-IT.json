@@ -3634,10 +3634,12 @@
 		"backlog": {
 			"pageTitle": "Backlog di {{name}}",
 			"noTasksToMove": "Nessuna attività pianificata da spostare",
-			"moveAllConfirm": "Spostare tutte le {{count}} attività pianificate in Da Fare?",
-			"moveAllSuccess": "{{count}} attività spostate in Da Fare",
+			"moveAllToColumnConfirm": "Spostare tutte le attività pianificate ({{count}}) in «{{column}}»?",
+			"moveAllToColumnSuccess": "Attività spostate in «{{column}}» ({{count}})",
 			"plan": "Pianifica",
-			"moveAllTooltip": "Sposta Tutte le Pianificate in Da Fare",
+			"moveAllToBoardTooltip": "Sposta tutte le attività pianificate sulla board",
+			"noOpenColumn": "Prima di spostare le attività, aggiungi alla board una colonna aperta con uno stato univoco.",
+			"moveAllChanged": "È cambiato il backlog o la colonna di destinazione. Controlla il backlog e riprova.",
 			"moveAll": "Sposta Tutte",
 			"addTask": "Aggiungi attività",
 			"sections": {

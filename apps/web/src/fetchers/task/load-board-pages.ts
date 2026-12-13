@@ -20,7 +20,9 @@ export async function loadBoardPages<T extends ProjectWithTasks>(
   signal?.throwIfAborted();
   const first = await load(1);
   const result = first.data;
-  const columns = new Map(result.columns.map((column) => [column.id, column]));
+  const columns = new Map(
+    result.columns.map((column) => [column.columnId ?? column.id, column]),
+  );
   const seen = new Map(
     [
       ...result.columns.flatMap((column) => column.tasks),
@@ -91,10 +93,12 @@ export async function loadBoardPages<T extends ProjectWithTasks>(
   };
   const merge = (next: BoardPage<T>) => {
     for (const column of next.data.columns) {
-      let target = columns.get(column.id);
+      // Two legacy workflow columns may share a slug across metadata pages.
+      const key = column.columnId ?? column.id;
+      let target = columns.get(key);
       if (!target) {
         target = { ...column, tasks: [] };
-        columns.set(column.id, target);
+        columns.set(key, target);
         result.columns.push(target);
         progressWeight++;
       }

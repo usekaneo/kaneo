@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import db from "../database";
 import { taskRelationTable, taskTable } from "../database/schema";
@@ -12,7 +12,7 @@ export async function getSubtaskParentProjects(taskIds: string[]) {
     .innerJoin(taskTable, eq(taskRelationTable.sourceTaskId, taskTable.id))
     .where(
       and(
-        inArray(taskRelationTable.targetTaskId, taskIds),
+        sql`${taskRelationTable.targetTaskId} = ANY(${sql.param(taskIds)}::text[])`,
         eq(taskRelationTable.relationType, "subtask"),
       ),
     );

@@ -1,6 +1,4 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { produce } from "immer";
-import { SquareKanbanIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import BacklogListView from "@/components/backlog-list-view";
@@ -13,15 +11,12 @@ import { ActiveFiltersBar } from "@/components/project/task-filters/active-filte
 import { ProjectToolbar } from "@/components/project/toolbar/project-toolbar";
 import { TaskCount } from "@/components/project/toolbar/task-count";
 import { useProjectTaskView } from "@/components/project/toolbar/use-project-task-view";
-import { ConfirmDialog } from "@/components/settings/confirm-dialog";
 import CreateTaskModal from "@/components/shared/modals/create-task-modal";
 import TaskDetailsSheet from "@/components/task/task-details-sheet";
-import { useUpdateTask } from "@/hooks/mutations/task/use-update-task";
 import { useGetTasks } from "@/hooks/queries/task/use-get-tasks";
 import { useBoardSort } from "@/hooks/use-board-sort";
 import { sortTasks } from "@/lib/sort-tasks";
 import { countBacklogTasks } from "@/lib/task-filters/count-tasks";
-import { toast } from "@/lib/toast";
 import useProjectStore from "@/store/project";
 import type { ProjectWithTasks } from "@/types/project";
 
@@ -54,9 +49,6 @@ function RouteComponent() {
   const project: ProjectWithTasks | undefined =
     storedProject?.id === projectId ? storedProject : data;
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
-  const [isMoveAllOpen, setIsMoveAllOpen] = useState(false);
-  const [moveAllCount, setMoveAllCount] = useState(0);
-  const { mutate: updateTask } = useUpdateTask();
   const { sort, setSort } = useBoardSort(projectId, "backlog");
   const view = useProjectTaskView({
     project,
@@ -90,55 +82,6 @@ function RouteComponent() {
     };
   }, [filters.filteredProject, sort]);
 
-  const handleMoveAllPlannedToTodo = () => {
-    if (!project) return;
-
-    const plannedTasks = project.plannedTasks || [];
-
-    if (plannedTasks.length === 0) {
-      toast.info(t("tasks:backlog.noTasksToMove"));
-      return;
-    }
-
-    setMoveAllCount(plannedTasks.length);
-    setIsMoveAllOpen(true);
-  };
-
-  const confirmMoveAllPlannedToTodo = () => {
-    setIsMoveAllOpen(false);
-    if (!project) return;
-
-    const plannedTasks = project.plannedTasks || [];
-
-    for (const task of plannedTasks) {
-      updateTask({
-        ...task,
-        status: "to-do",
-      });
-    }
-
-    const updatedProject = produce(project, (draft) => {
-      // "to-do" is a column slug, so it can only be matched against slug.
-      const todoColumn = draft.columns?.find((col) => col.slug === "to-do");
-      if (todoColumn && draft.plannedTasks) {
-        todoColumn.tasks.push(
-          ...draft.plannedTasks.map((task) => ({
-            ...task,
-            status: "to-do",
-          })),
-        );
-
-        draft.plannedTasks = [];
-      }
-    });
-
-    setProject(updatedProject);
-    toast.success(
-      t("tasks:backlog.moveAllSuccess", { count: plannedTasks.length }),
-      { icon: SquareKanbanIcon },
-    );
-  };
-
   return (
     <ProjectLayout
       projectId={projectId}
@@ -149,8 +92,10 @@ function RouteComponent() {
           view={view}
           actions={
             <BacklogToolbarActions
+              key={projectId}
               onPlan={() => setIsTaskModalOpen(true)}
-              onMoveAll={handleMoveAllPlannedToTodo}
+              project={project}
+              refetch={retryBacklog}
             />
           }
           display={
@@ -215,15 +160,6 @@ function RouteComponent() {
           projectId={projectId}
           onClose={() => setIsTaskModalOpen(false)}
           status="planned"
-        />
-
-        <ConfirmDialog
-          open={isMoveAllOpen}
-          onOpenChange={setIsMoveAllOpen}
-          title={t("tasks:backlog.moveAllConfirm", { count: moveAllCount })}
-          confirmLabel={t("tasks:backlog.moveAll")}
-          destructive={false}
-          onConfirm={confirmMoveAllPlannedToTodo}
         />
 
         <TaskDetailsSheet

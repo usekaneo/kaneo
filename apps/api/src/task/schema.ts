@@ -68,6 +68,14 @@ const dueDateTimeZone = z
       "For calendar-day due date edits, send the picker's time zone alongside its timestamp. A same-day selection before the start time uses the start time. Omit for exact instants.",
   });
 
+export const expectedColumnSchema = z.object({
+  workspaceId: z.string().min(1),
+  name: z.string(),
+  slug: z.string().min(1),
+  projectId: z.string().min(1),
+  columnId: z.string().min(1),
+});
+
 export const bulkUpdateBody = z.object({
   dueDateTimeZone,
   taskIds: z.array(z.string()).min(1),
@@ -83,6 +91,10 @@ export const bulkUpdateBody = z.object({
   value: z.string().nullable().optional().openapi({
     description:
       "The new value for the chosen operation. Unused by `delete`; null clears an assignee or due date.",
+  }),
+  expectedColumn: expectedColumnSchema.optional().openapi({
+    description:
+      "For updateStatus, require planned tasks and the first open column with a unique status slug, or archive tasks from the confirmed final column. Return 409 on a stale selection or workflow. Repeated IDs count once.",
   }),
 });
 

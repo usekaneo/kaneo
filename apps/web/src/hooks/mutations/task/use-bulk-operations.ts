@@ -1,6 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { invalidateMyWork } from "@/lib/invalidate-my-work";
-import bulkOperation from "@/fetchers/task/bulk-operation";
+import bulkOperation, {
+  type ExpectedColumn,
+} from "@/fetchers/task/bulk-operation";
 import deleteTask from "@/fetchers/task/delete-task";
 import { removeTasksFromRelations } from "./remove-task-from-relations";
 
@@ -35,17 +37,22 @@ export function useBulkOperations() {
   });
 
   const bulkChangeStatus = useMutation({
-    mutationFn: async ({
+    // Status changes must fail offline instead of running a stale confirmation when connectivity returns.
+    networkMode: "always",
+    mutationFn: ({
       taskIds,
       status,
+      expectedColumn,
     }: {
       taskIds: string[];
       status: string;
+      expectedColumn?: ExpectedColumn;
     }) => {
-      await bulkOperation({
+      return bulkOperation({
         taskIds,
         operation: "updateStatus",
         value: status,
+        ...(expectedColumn && { expectedColumn }),
       });
     },
     onSuccess: invalidateCommon,

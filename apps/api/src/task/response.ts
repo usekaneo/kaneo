@@ -135,6 +135,10 @@ export const boardTaskSchema = z
 export const boardColumnSchema = z
   .object({
     id: z.string().openapi({ description: "The column slug, same as `slug`." }),
+    columnId: z.string().optional().openapi({
+      description:
+        "Persistent column ID for board updates. Omitted on public boards.",
+    }),
     slug: z.string(),
     name: z.string(),
     icon: z.string().nullable(),
