@@ -1,17 +1,19 @@
 type ImageRequest = {
   dom: HTMLImageElement;
-  load: (id: number) => Promise<string | null>;
+  load: (id: string) => Promise<string | null>;
   attempted: boolean;
-  requestId?: number;
+  requestId?: string;
 };
 
-export function createEditorImages(cancelImage: (id: number) => Promise<void>) {
+export function createEditorImages(
+  cancelImages: (ids: string[]) => Promise<void>,
+) {
   const images = new Set<ImageRequest>();
+  const retired: string[] = [];
   let top = 0;
   let bottom = 0;
   let scheduled = false;
   let loading = 0;
-  let nextId = 0;
 
   function retire(image: ImageRequest) {
     image.attempted = false;
@@ -19,11 +21,11 @@ export function createEditorImages(cancelImage: (id: number) => Promise<void>) {
     if (id === undefined) return;
     image.requestId = undefined;
     loading--;
-    void cancelImage(id).catch(() => {});
+    retired.push(id);
   }
 
   function refresh() {
-    if (scheduled || !images.size) return;
+    if (scheduled || (!images.size && !retired.length)) return;
     scheduled = true;
     requestAnimationFrame(() => {
       scheduled = false;
@@ -51,11 +53,14 @@ export function createEditorImages(cancelImage: (id: number) => Promise<void>) {
         }
       }
 
-      // Retire old requests first, even when scrolling back up. Also bound
-      // transfers of cached data URLs across the bridge.
+      // Separate bridge calls can refill a native slot between cancellations.
+      if (retired.length) void cancelImages(retired.splice(0)).catch(() => {});
+
+      // Also bound transfers of cached data URLs across the bridge.
       for (const image of visible) {
         if (loading >= 2) break;
-        const id = ++nextId;
+        // A reloaded WebView shares the native map with pending requests.
+        const id = crypto.getRandomValues(new Uint32Array(4)).join("-");
         image.requestId = id;
         image.attempted = true;
         loading++;

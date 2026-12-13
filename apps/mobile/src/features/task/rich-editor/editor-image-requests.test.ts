@@ -28,15 +28,15 @@ it("shares two native slots with comments and skips cancelled work", async () =>
   );
   const cache = createTaskImageCache("task", owner, fetchImage, () => owner);
   const editor = createEditorImageRequests(cache);
-  const first = editor.loadImage("description", 1);
+  const first = editor.loadImage("description", "1");
   const comment = cache.load("comment");
-  const queued = editor.loadImage("removed", 2);
+  const queued = editor.loadImage("removed", "2");
   const controller = new AbortController();
   const offscreen = cache.load("offscreen", controller.signal);
   const next = cache.load("visible");
-  const last = editor.loadImage("last", 3);
+  const last = editor.loadImage("last", "3");
   expect([...active.keys()]).toEqual(["description", "comment"]);
-  await editor.cancelImage(2);
+  await editor.cancelImages(["2"]);
   controller.abort();
   expect(await queued).toBeNull();
   expect(await offscreen).toBeNull();
@@ -45,7 +45,7 @@ it("shares two native slots with comments and skips cancelled work", async () =>
   expect(await comment).toBe("comment");
   expect([...active.keys()]).toEqual(["description", "visible"]);
   expect(await cache.load("comment")).toBe("comment");
-  await editor.cancelImage(1);
+  await editor.cancelImages(["1"]);
   expect(await first).toBeNull();
   expect([...active.keys()]).toEqual(["visible", "last"]);
   editor.clear();
@@ -66,8 +66,8 @@ it("rechecks the owner before sending a cache hit to the WebView", async () => {
     () => current,
   );
   const editor = createEditorImageRequests(cache);
-  expect(await editor.loadImage("description", 1)).toBe("image");
-  const pending = editor.loadImage("description", 2);
+  expect(await editor.loadImage("description", "1")).toBe("image");
+  const pending = editor.loadImage("description", "2");
   current = null;
   expect(await pending).toBeNull();
 });
