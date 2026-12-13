@@ -145,3 +145,19 @@ it("deletes only the tasks confirmed before selecting all with the keyboard", as
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 });
+
+it("keeps toolbar actions constrained within borders without wrapping button text", () => {
+  canEdit.mockReturnValue(true);
+  useBulkSelectionStore.getState().toggleSelection("task-1");
+  render(
+    <TooltipProvider>
+      <BoardBulkBar />
+    </TooltipProvider>,
+  );
+  const toolbar = document.querySelector('[data-slot="toolbar"]');
+  expect(toolbar?.className).toContain("max-w-full");
+  const moveBtn = screen.getByRole("button", {
+    name: "tasks:bulk.moveToBacklog",
+  });
+  expect(moveBtn.className).toContain("whitespace-nowrap");
+});
