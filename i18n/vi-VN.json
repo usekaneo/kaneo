@@ -1877,7 +1877,8 @@
 			"revokeConfirm": "Thu hồi nguồn cấp",
 			"revokeConfirmDescription": "Các ứng dụng lịch dùng liên kết này sẽ ngừng nhận cập nhật. Thao tác này không thể hoàn tác.",
 			"revokeConfirmTitle": "Thu hồi nguồn cấp này?",
-			"revoking": "Đang thu hồi…"
+			"revoking": "Đang thu hồi…",
+			"projectLabel": "{{name}} (chỉ trong dự án này)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {

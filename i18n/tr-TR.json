@@ -1887,7 +1887,8 @@
 			"revokeConfirm": "Beslemeyi iptal et",
 			"revokeConfirmDescription": "Bu bağlantıyı kullanan takvim uygulamaları artık güncelleme almaz. Bu işlem geri alınamaz.",
 			"revokeConfirmTitle": "Bu besleme iptal edilsin mi?",
-			"revoking": "İptal ediliyor…"
+			"revoking": "İptal ediliyor…",
+			"projectLabel": "{{name}} (yalnızca bu projede)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {

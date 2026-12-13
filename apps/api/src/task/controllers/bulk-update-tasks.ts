@@ -5,7 +5,6 @@ import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import {
   assetTable,
-  labelTable,
   projectTable,
   taskTable,
   userTable,
@@ -18,7 +17,7 @@ import {
   validateDateRange,
 } from "../../utils/validate-dates";
 import { publishEvent } from "../../events";
-import { retryLabelTransaction } from "../../label/retry-label-transaction";
+import { bulkTaskLabels } from "../../label/controllers/bulk-task-labels";
 import { removeLabelFromGitea } from "../../plugins/gitea/utils/sync-label-to-gitea";
 import { removeLabelFromGitHub } from "../../plugins/github/utils/sync-label-to-github";
 import { removeLabelFromGitlab } from "../../plugins/gitlab/utils/sync-label-to-gitlab";
@@ -422,118 +421,64 @@ async function bulkUpdateTasks({
       break;
     }
 
-    case "addLabel": {
-      if (!value) {
-        throw new HTTPException(400, { message: "Label ID is required" });
-      }
-
-      const assigned = await retryLabelTransaction(
-        () =>
-          db.transaction(async (tx) => {
-            const label = await tx.query.labelTable.findFirst({
-              where: eq(labelTable.id, value),
-            });
-
-            if (!label) {
-              throw new HTTPException(404, { message: "Label not found" });
-            }
-
-            if (label.workspaceId && label.workspaceId !== workspaceId) {
-              throw new HTTPException(400, {
-                message: "Label and tasks must belong to the same workspace",
-              });
-            }
-
-            const insertedTasks: typeof tasks = [];
-            for (const task of [...tasks].sort((a, b) =>
-              a.id.localeCompare(b.id),
-            )) {
-              const [inserted] = await tx
-                .insert(labelTable)
-                .values({
-                  name: label.name,
-                  color: label.color,
-                  workspaceId: workspaceId,
-                  taskId: task.id,
-                })
-                .onConflictDoNothing({
-                  target: [labelTable.taskId, labelTable.name],
-                })
-                .returning({ id: labelTable.id });
-              if (inserted) insertedTasks.push(task);
-            }
-            return insertedTasks;
-          }),
-        () =>
-          new HTTPException(409, {
-            message: "Labels changed concurrently; retry the bulk assignment",
-          }),
-      );
-      updatedCount = assigned.length;
-      for (const task of assigned) {
-        await publishEvent("task.label_assigned", {
-          projectId: task.projectId,
-          taskId: task.id,
-          userId,
-          type: "label_assigned",
-        });
-      }
-      break;
-    }
-
+    case "addLabel":
     case "removeLabel": {
       if (!value) {
         throw new HTTPException(400, { message: "Label ID is required" });
       }
 
-      const label = await db.query.labelTable.findFirst({
-        where: eq(labelTable.id, value),
-      });
-
-      if (!label) {
-        throw new HTTPException(404, { message: "Label not found" });
+      const { assignments, refreshed } = await bulkTaskLabels(
+        tasks,
+        operation,
+        value,
+        workspaceId,
+        userId,
+      );
+      updatedCount = assignments.length + refreshed.length;
+      const taskById = new Map(tasks.map((task) => [task.id, task]));
+      for (const { taskId } of refreshed) {
+        const task = taskId && taskById.get(taskId);
+        if (task)
+          await publishEvent("task.labels_updated", {
+            projectId: task.projectId,
+            taskId: task.id,
+          });
       }
+      for (const assignment of assignments) {
+        if (!assignment.taskId) continue;
+        const task = taskById.get(assignment.taskId);
+        if (!task) continue;
+        if (operation === "addLabel") {
+          await publishEvent("task.label_assigned", {
+            projectId: task.projectId,
+            taskId: task.id,
+            userId,
+            type: "label_assigned",
+          });
+          continue;
+        }
 
-      const deletedLabels = await db
-        .delete(labelTable)
-        .where(
-          and(
-            eq(labelTable.workspaceId, workspaceId),
-            eq(labelTable.name, label.name),
-            inArray(labelTable.taskId, foundIds),
-          ),
-        )
-        .returning();
-
-      updatedCount = deletedLabels.length;
-
-      for (const deletedLabel of deletedLabels) {
-        if (!deletedLabel.taskId) continue;
-
-        removeLabelFromGitHub(deletedLabel.taskId, deletedLabel.name).catch(
+        removeLabelFromGitHub(assignment.taskId, assignment.name).catch(
           (error) => {
             console.error("Failed to remove label from GitHub:", error);
           },
         );
-        removeLabelFromGitea(deletedLabel.taskId, deletedLabel.name).catch(
+        removeLabelFromGitea(assignment.taskId, assignment.name).catch(
           (error) => {
             console.error("Failed to remove label from Gitea:", error);
           },
         );
-        removeLabelFromGitlab(deletedLabel.taskId, deletedLabel.name).catch(
+        removeLabelFromGitlab(assignment.taskId, assignment.name).catch(
           (error) => {
             console.error("Failed to remove label from GitLab:", error);
           },
         );
 
-        const task = tasks.find((t) => t.id === deletedLabel.taskId);
-        if (!task) continue;
-
         await publishEvent("task.label_unassigned", {
-          label: deletedLabel,
+          label: assignment,
           task,
           projectId: task.projectId,
-          taskId: deletedLabel.taskId,
+          taskId: assignment.taskId,
           userId,
           type: "label_unassigned",
         });

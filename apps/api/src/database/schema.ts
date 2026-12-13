@@ -8,6 +8,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -709,6 +710,9 @@ export const taskTable = pgTable(
     description: text("description"),
     status: text("status").notNull().default("to-do"),
     statusRevision: integer("status_revision").notNull().default(0),
+    completedBeforeArchive: boolean("completed_before_archive")
+      .notNull()
+      .default(false),
     columnId: text("column_id").references(() => columnTable.id, {
       onDelete: "set null",
       onUpdate: "cascade",
@@ -964,6 +968,8 @@ export const labelTable = pgTable(
       .$onUpdate(() => new Date())
       .notNull(),
     deletionStartedAt: timestamp("deletion_started_at", { mode: "date" }),
+    // Task-only labels from providers have no workspace definition.
+    workspaceLabelId: text("workspace_label_id"),
     taskId: text("task_id").references(() => taskTable.id, {
       onDelete: "cascade",
       onUpdate: "cascade",
@@ -974,6 +980,13 @@ export const labelTable = pgTable(
     }),
   },
   (table) => [
+    foreignKey({
+      columns: [table.workspaceLabelId],
+      foreignColumns: [table.id],
+    }).onDelete("set null"),
+    index("label_workspace_label_id_idx")
+      .on(table.workspaceLabelId, table.createdAt, table.id)
+      .where(sql`${table.workspaceLabelId} is not null`),
     index("label_task_id_idx").on(table.taskId),
     index("label_workspace_id_idx").on(table.workspaceId),
     index("label_workspace_cascade_idx")
@@ -1353,6 +1366,33 @@ export const importRunTable = pgTable(
   ],
 );
 
+// Keep detached identities out of task responses. The task's current project
+// determines its workspace, including after a project transfer.
+export const detachedGithubIssueTable = pgTable(
+  "detached_github_issue",
+  {
+    taskId: text("task_id")
+      .notNull()
+      .references(() => taskTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    repositoryId: text("repository_id").notNull(),
+    issueNumber: text("issue_number").notNull(),
+    createdFrom: text("created_from"),
+    paused: boolean("paused").notNull().default(false),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.taskId, table.repositoryId, table.issueNumber],
+    }),
+    index("detached_github_issue_repository_idx").on(
+      table.repositoryId,
+      table.issueNumber,
+    ),
+  ],
+);
+
 export const externalLinkTable = pgTable(
   "external_link",
   {
@@ -1487,6 +1527,9 @@ export const apikeyTable = pgTable(
     requestCount: integer("request_count").default(0),
     remaining: integer("remaining"),
     lastRequest: timestamp("last_request", { mode: "date" }),
+    rateLimitWindowStart: timestamp("rate_limit_window_start", {
+      mode: "date",
+    }),
     expiresAt: timestamp("expires_at", { mode: "date" }),
     createdAt: timestamp("created_at", { mode: "date" }).notNull(),
     updatedAt: timestamp("updated_at", { mode: "date" }).notNull(),

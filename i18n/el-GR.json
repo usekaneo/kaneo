@@ -1887,7 +1887,8 @@
 			"revokeConfirm": "Ανάκληση ροής",
 			"revokeConfirmDescription": "Οι εφαρμογές ημερολογίου που χρησιμοποιούν αυτόν τον σύνδεσμο σταματούν να λαμβάνουν ενημερώσεις. Αυτή η ενέργεια δεν μπορεί να αναιρεθεί.",
 			"revokeConfirmTitle": "Ανάκληση αυτής της ροής;",
-			"revoking": "Γίνεται ανάκληση…"
+			"revoking": "Γίνεται ανάκληση…",
+			"projectLabel": "{{name}} (μόνο σε αυτό το έργο)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {

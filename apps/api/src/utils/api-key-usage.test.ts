@@ -9,6 +9,7 @@ function row(overrides: Partial<ApiKeyUsageRow> = {}): ApiKeyUsageRow {
     createdAt: at(-86_400_000),
     lastRefillAt: null,
     lastRequest: at(-10_000),
+    rateLimitWindowStart: at(-10_000),
     rateLimitEnabled: true,
     rateLimitMax: 5,
     rateLimitTimeWindow: 60_000,
@@ -26,25 +27,31 @@ describe("evaluateApiKeyUsage", () => {
       status: "valid",
       remaining: null,
       lastRefillAt: null,
+      rateLimitWindowStart: at(-10_000),
       requestCount: 2,
       rateLimit: { limit: 5, remaining: 3, resetAt: at(50_000) },
     });
   });
 
-  it("spends one request and restarts the window when consuming", () => {
+  it("spends one request without moving the active window", () => {
     expect(evaluateApiKeyUsage(row({ remaining: 4 }), now, true)).toEqual({
       status: "valid",
       remaining: 3,
       lastRefillAt: null,
+      rateLimitWindowStart: at(-10_000),
       requestCount: 3,
-      rateLimit: { limit: 5, remaining: 2, resetAt: at(60_000) },
+      rateLimit: { limit: 5, remaining: 2, resetAt: at(50_000) },
     });
   });
 
-  it("starts a fresh window after a full idle window", () => {
+  it("rolls the window over even if a request just succeeded", () => {
     expect(
       evaluateApiKeyUsage(
-        row({ lastRequest: at(-60_000), requestCount: 5 }),
+        row({
+          lastRequest: at(-1),
+          rateLimitWindowStart: at(-60_000),
+          requestCount: 5,
+        }),
         now,
         false,
       ),
@@ -53,6 +60,25 @@ describe("evaluateApiKeyUsage", () => {
       requestCount: 0,
       rateLimit: { limit: 5, remaining: 5, resetAt: at(60_000) },
     });
+  });
+
+  it("allows steady traffic below the limit for multiple windows", () => {
+    let state = row({
+      lastRequest: null,
+      rateLimitWindowStart: null,
+      requestCount: 0,
+      rateLimitTimeWindow: 3000,
+    });
+    for (let second = 0; second < 9; second++) {
+      const lastRequest = at(second * 1000);
+      const usage = evaluateApiKeyUsage(state, lastRequest, true);
+      expect(usage).toMatchObject({
+        status: "valid",
+        requestCount: (second % 3) + 1,
+        rateLimit: { resetAt: at((Math.floor(second / 3) + 1) * 3000) },
+      });
+      if (usage.status === "valid") state = { ...state, ...usage, lastRequest };
+    }
   });
 
   it("denies a full window", () => {
@@ -117,6 +143,7 @@ describe("evaluateApiKeyUsage", () => {
       status: "valid",
       remaining: null,
       lastRefillAt: null,
+      rateLimitWindowStart: null,
       requestCount: 7,
       rateLimit: null,
     });

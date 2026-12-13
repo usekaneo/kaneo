@@ -59,12 +59,16 @@ async function fixture(taskIds?: [string, string]) {
       })),
     )
     .returning();
-  const [root, copy, other] = await db
+  const [root] = await db
+    .insert(schema.labelTable)
+    .values({ workspaceId: member.workspace.id, name: "bug", color: "red" })
+    .returning();
+  const [copy, other] = await db
     .insert(schema.labelTable)
     .values([
-      { workspaceId: member.workspace.id, name: "bug", color: "red" },
       {
         workspaceId: member.workspace.id,
+        workspaceLabelId: root.id,
         taskId: tasks[0].id,
         name: "bug",
         color: "red",
@@ -117,7 +121,7 @@ describe("pending label deletion reserves the assignment", () => {
       await vi.waitFor(async () => {
         await control.query("SELECT pg_stat_clear_snapshot()");
         const waiting = await control.query(
-          "SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE 'insert into \"label\"%'",
+          "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE 'insert into \"label\"%'",
         );
         expect(waiting.rowCount).toBe(1);
       });
@@ -204,7 +208,7 @@ describe("pending label deletion reserves the assignment", () => {
         await vi.waitFor(async () => {
           await control.query("SELECT pg_stat_clear_snapshot()");
           const result = await control.query(
-            "SELECT 1 FROM pg_stat_activity WHERE wait_event = 'advisory' AND query LIKE 'update \"label\"%'",
+            "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event = 'advisory' AND query LIKE 'update \"label\"%'",
           );
           expect(result.rowCount).toBe(1);
         });
@@ -212,7 +216,7 @@ describe("pending label deletion reserves the assignment", () => {
         await vi.waitFor(async () => {
           await control.query("SELECT pg_stat_clear_snapshot()");
           const result = await control.query(
-            "SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE 'delete from \"label\"%'",
+            "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE 'delete from \"label\"%'",
           );
           expect(result.rowCount).toBe(1);
         });
@@ -266,15 +270,24 @@ describe("pending label deletion reserves the assignment", () => {
     await control.query("SELECT pg_advisory_xact_lock(2167, 77)");
     let assigning: Promise<Response> | undefined;
     let updating: Promise<Response> | undefined;
-    await db.execute(sql`CREATE FUNCTION pause_bulk_assignment() RETURNS trigger LANGUAGE plpgsql AS $$
-      BEGIN
-        PERFORM id FROM task WHERE id = NEW.task_id FOR NO KEY UPDATE;
-        PERFORM pg_advisory_xact_lock(2167, 77);
-        RETURN NEW;
-      END $$`);
-    await db.execute(sql`CREATE TRIGGER aaa_pause_bulk_assignment BEFORE INSERT ON label
-      FOR EACH ROW WHEN (NEW.task_id IS NOT NULL) EXECUTE FUNCTION pause_bulk_assignment()`);
+    // Hold the catalog row before its cascade takes the task lock. Bulk
+    // assignment locks the tasks first, then waits to read the catalog row.
+    await db.execute(sql`CREATE FUNCTION pause_workspace_recolor() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN PERFORM pg_advisory_xact_lock(2167, 77); RETURN NEW; END $$`);
+    await db.execute(sql`CREATE TRIGGER pause_workspace_recolor BEFORE UPDATE ON label
+      FOR EACH ROW WHEN (OLD.task_id IS NULL) EXECUTE FUNCTION pause_workspace_recolor()`);
     try {
+      updating = request(`/api/label/${root.id}`, "PUT", {
+        name: "bug",
+        color: "green",
+      });
+      await vi.waitFor(async () => {
+        await control.query("SELECT pg_stat_clear_snapshot()");
+        const waiting = await control.query(
+          "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event = 'advisory' AND query LIKE 'update \"label\"%'",
+        );
+        expect(waiting.rowCount).toBe(1);
+      });
       assigning = request("/api/task/bulk", "PATCH", {
         taskIds: tasks.map((task) => task.id),
         operation: "addLabel",
@@ -283,29 +296,12 @@ describe("pending label deletion reserves the assignment", () => {
       await vi.waitFor(async () => {
         await control.query("SELECT pg_stat_clear_snapshot()");
         const waiting = await control.query(
-          "SELECT 1 FROM pg_stat_activity WHERE wait_event = 'advisory' AND query LIKE 'insert into \"label\"%'",
+          "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE 'select %from \"label\"%for share%'",
         );
         expect(waiting.rowCount).toBe(1);
       });
-      updating = request(`/api/label/${root.id}`, "PUT", {
-        name: "bug",
-        color: "green",
-      });
-      await vi.waitFor(async () => {
-        await control.query("SELECT pg_stat_clear_snapshot()");
-        const waiting = await control.query(
-          "SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE 'update \"label\"%'",
-        );
-        expect(waiting.rowCount).toBe(1);
-      });
-      // Let UPDATE's deadlock check run before the cycle exists. On release,
-      // bulk INSERT waits for the root, detects the cycle, and is rolled back.
-      const timeout = await control.query(
-        "SELECT setting::int AS milliseconds FROM pg_settings WHERE name = 'deadlock_timeout'",
-      );
-      await new Promise((resolve) =>
-        setTimeout(resolve, timeout.rows[0].milliseconds + 100),
-      );
+      // Releasing the update creates the cycle. Bulk is already waiting,
+      // so its deadlock check runs first and its retry sees the new color.
       await control.query("COMMIT");
       const [assigned, updated] = await Promise.all([assigning, updating]);
       expect(assigned.status).toBe(200);
@@ -323,8 +319,8 @@ describe("pending label deletion reserves the assignment", () => {
     } finally {
       await control.query("ROLLBACK");
       await Promise.allSettled([assigning, updating]);
-      await db.execute(sql`DROP TRIGGER aaa_pause_bulk_assignment ON label`);
-      await db.execute(sql`DROP FUNCTION pause_bulk_assignment()`);
+      await db.execute(sql`DROP TRIGGER pause_workspace_recolor ON label`);
+      await db.execute(sql`DROP FUNCTION pause_workspace_recolor()`);
       await control.end();
     }
   });
@@ -592,13 +588,14 @@ describe("pending label deletion reserves the assignment", () => {
       FOR EACH ROW EXECUTE FUNCTION pause_pending_label_deletion()`);
     try {
       deletion = request(`/api/label/${copy.id}`, "DELETE");
-      await vi.waitFor(async () => {
+      const deletingPid = await vi.waitFor(async () => {
         // Statistics snapshots are cached within the control transaction.
         await control.query("SELECT pg_stat_clear_snapshot()");
-        const result = await control.query(
-          "SELECT 1 FROM pg_stat_activity WHERE wait_event = 'advisory' AND query LIKE 'insert into \"label_deletion\"%'",
+        const result = await control.query<{ pid: number }>(
+          "SELECT pid FROM pg_stat_activity WHERE datname = current_database() AND wait_event = 'advisory' AND query LIKE 'insert into \"label_deletion\"%'",
         );
         expect(result.rowCount).toBe(1);
+        return result.rows[0].pid;
       });
       assignment = request(`/api/label/${root.id}/task`, "PUT", {
         taskId: tasks[0].id,
@@ -606,7 +603,8 @@ describe("pending label deletion reserves the assignment", () => {
       await vi.waitFor(async () => {
         await control.query("SELECT pg_stat_clear_snapshot()");
         const result = await control.query(
-          "SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE 'insert into \"label\"%'",
+          "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND $1 = ANY(pg_blocking_pids(pid))",
+          [deletingPid],
         );
         expect(result.rowCount).toBe(1);
       });
