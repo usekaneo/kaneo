@@ -13,7 +13,13 @@ export async function shutdownServer(
   server: ServerType,
   sockets: NodeWebSocket["wss"],
   stopWebhookWorker: () => Promise<void>,
-  timeoutMs = 9_000,
+  {
+    timeoutMs = 9_000,
+    drainUpgrades,
+  }: {
+    timeoutMs?: number;
+    drainUpgrades?: (graceMs: number) => Promise<void>;
+  } = {},
 ) {
   const closed = new Promise<void>((resolve, reject) => {
     server.close((error) => (error ? reject(error) : resolve()));
@@ -28,9 +34,6 @@ export async function shutdownServer(
   // Stop upgrades on existing HTTP connections. Keep accepted WebSockets
   // open until local event work and pending broadcasts have reached them.
   server.removeAllListeners("upgrade");
-  const socketsClosed = new Promise<void>((resolve, reject) => {
-    sockets.close((error) => (error ? reject(error) : resolve()));
-  });
   const terminateSockets = () => {
     for (const socket of sockets.clients) socket.terminate();
   };
@@ -60,9 +63,21 @@ export async function shutdownServer(
     // The HTTP close callback also waits for upgraded sockets. The request
     // tracker lets the event bus drain accepted writes independently.
     const http = phase("HTTP server", () => closed);
-    const clients = phase("WebSocket server", () => socketsClosed);
     const worker = phase("webhook worker", stopWebhookWorker);
-    await phase("imports", stopActiveImports);
+    await Promise.all([
+      phase("imports", stopActiveImports),
+      drainUpgrades &&
+        phase("WebSocket handshakes", () =>
+          drainUpgrades(Math.min(250, timeoutMs / 2)),
+        ),
+    ]);
+    const clients = phase(
+      "WebSocket server",
+      () =>
+        new Promise<void>((resolve, reject) => {
+          sockets.close((error) => (error ? reject(error) : resolve()));
+        }),
+    );
     await phase("event handlers", shutdownEventBus);
     await phase("WebSocket adapter", shutdownWebSocketAdapter);
     for (const socket of sockets.clients)

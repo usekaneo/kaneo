@@ -15,14 +15,19 @@ export const DEFAULT_DEV_API_URL = "http://localhost:1337";
 export function devApiUrl(
   dotenv: string | undefined,
   defaults?: string,
+  env: Environment = {},
 ): string {
   const parsed = parse(dotenv ?? "");
   const fallback = parse(defaults ?? "");
   if (!(parsed.KANEO_API_URL ?? fallback.KANEO_API_URL)?.trim())
     return DEFAULT_DEV_API_URL;
 
-  // Match the API's two expansion passes without reading or updating process.env.
-  let processEnv = { ...parsed };
+  // Match the API's interpolation precedence on a copy. Source runs must
+  // never select an installed CLI endpoint, credential or profile.
+  let processEnv: Record<string, string> = { ...parsed };
+  for (const [key, value] of Object.entries(devEnvironment(env, "", ""))) {
+    if (value) processEnv[key] = value;
+  }
   expand({ parsed, processEnv });
   if (processEnv.KANEO_API_URL === undefined) {
     processEnv = { ...fallback, ...processEnv };
@@ -51,6 +56,7 @@ export function devSettings(moduleUrl: string) {
   const apiUrl = devApiUrl(
     file ? readFileSync(file, "utf8") : undefined,
     defaults ? readFileSync(defaults, "utf8") : undefined,
+    process.env,
   );
   const key = createHash("sha256").update(apiUrl).digest("hex");
   const directory = join(fileURLToPath(cli), ".kaneo-dev", key);

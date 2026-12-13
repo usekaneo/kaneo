@@ -1014,6 +1014,9 @@ importers:
       dotenv-expand:
         specifier: 12.0.3
         version: 12.0.3
+      dotenv-mono:
+        specifier: 1.5.1
+        version: 1.5.1
       effect:
         specifier: 4.0.6
         version: 4.0.6

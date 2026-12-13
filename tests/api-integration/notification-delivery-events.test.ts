@@ -99,11 +99,12 @@ async function fixture(separateAssignee = false) {
   return { actor, recipient, assignee, task, send };
 }
 it.each([
-  [{ taskTitle: "Launch" }, "Launch is due in 1 hour, 59 minutes"],
-  [{}, "A task is due in 1 hour, 59 minutes."],
+  [{ taskTitle: "Launch" }, 119, "Launch is due in 1 hour, 59 minutes"],
+  [{}, 119, "A task is due in 1 hour, 59 minutes."],
+  [{}, 0, "A task is due soon."],
 ] as const)(
   "keeps exact reminder minutes in the webhook when formatting %j",
-  async (fields, message) => {
+  async (fields, leadTimeMinutes, message) => {
     const { recipient, task, send } = await fixture();
     const webhookUrl = "https://hooks.example/notification";
     await db
@@ -112,7 +113,7 @@ it.each([
     await db
       .update(schema.userNotificationWorkspaceRuleTable)
       .set({ webhookEnabled: true });
-    const eventData = { ...fields, leadTimeMinutes: 119 };
+    const eventData = { ...fields, leadTimeMinutes };
     const [notification] = await db
       .insert(schema.notificationTable)
       .values({
