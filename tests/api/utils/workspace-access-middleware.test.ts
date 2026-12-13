@@ -222,7 +222,7 @@ describe("workspaceAccess lookup sources", () => {
     });
   });
 
-  it.each(["", "  ", "null", "[]", "{}"])(
+  it.each(["", "  ", "\t \r\n", "null", "[]", "{}"])(
     "keeps the missing ID error for %s",
     async (body) => {
       const res = await buildApp().request("/comment", {
@@ -236,19 +236,22 @@ describe("workspaceAccess lookup sources", () => {
     },
   );
 
-  it("says the body must be JSON when it cannot be parsed", async () => {
-    const res = await buildApp().request("/comment", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: "taskId=task-in-my-workspace",
-    });
+  it.each(["taskId=task-in-my-workspace", "\u00a0", "\v"])(
+    "says the non-JSON body %j must be JSON",
+    async (body) => {
+      const res = await buildApp().request("/comment", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body,
+      });
 
-    expect(await snapshot(res)).toEqual({
-      status: 400,
-      body: "Request body must be valid JSON",
-    });
-    expect(state.lookedUpIds).toEqual([]);
-  });
+      expect(await snapshot(res)).toEqual({
+        status: 400,
+        body: "Request body must be valid JSON",
+      });
+      expect(state.lookedUpIds).toEqual([]);
+    },
+  );
 
   it("keeps the workspace message for a non-JSON body on a query-only route", async () => {
     const res = await buildApp().request("/projects", {

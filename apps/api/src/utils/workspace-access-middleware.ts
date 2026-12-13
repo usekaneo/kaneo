@@ -62,10 +62,10 @@ async function readJsonObjectBody(
     raw = await c.req.json();
   } catch (error) {
     if (error instanceof HTTPException) throw error;
-    // Hono caches the text used by json(). Empty bodies still report a missing ID.
+    // Hono caches the text used by json(). Only JSON whitespace counts as empty.
     if (
       error instanceof SyntaxError &&
-      (await c.req.text().catch(() => "")).trim()
+      /[^ \t\r\n]/.test(await c.req.text().catch(() => ""))
     ) {
       throw new HTTPException(400, {
         message: "Request body must be valid JSON",
