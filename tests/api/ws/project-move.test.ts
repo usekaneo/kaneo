@@ -491,6 +491,30 @@ it("coalesces authorization checks across a bulk broadcast burst", async () => {
   expect(m.projectAccess).toHaveBeenCalledTimes(1);
 });
 
+it("keeps the final project batch in order while the first access check is pending", async () => {
+  vi.useFakeTimers();
+  await initializeWebSocketAdapter();
+  const connection = connect();
+  const members = Promise.withResolvers<Array<{ userId: string }>>();
+  m.members.mockReturnValueOnce(members.promise);
+  broadcastToProject("project", { ...update, taskId: "queued" });
+  broadcastToProject("project", { ...update, taskId: "last" });
+
+  const stopping = shutdownWebSocketAdapter();
+  try {
+    await vi.advanceTimersByTimeAsync(0);
+    expect(connection.send).not.toHaveBeenCalled();
+  } finally {
+    members.resolve([{ userId: "user" }]);
+    await stopping;
+  }
+  expect(m.members).toHaveBeenCalledOnce();
+  expect(m.projectAccess).toHaveBeenCalledOnce();
+  expect(
+    connection.send.mock.calls.map(([payload]) => JSON.parse(payload).taskId),
+  ).toEqual(["queued", "last"]);
+});
+
 it("does not reuse an older flush's membership snapshot for a later Redis broadcast", async () => {
   m.redis = true;
   await initializeWebSocketAdapter();
