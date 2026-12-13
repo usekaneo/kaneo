@@ -835,7 +835,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Termin zadania wkrótce",
-				"content": "Termin zadania {{taskTitle}} upływa za {{leadTime}}"
+				"content": "Termin zadania {{taskTitle}} upływa za {{leadTime}}",
+				"contentSoon": "Zbliża się termin zadania „{{taskTitle}}”"
 			},
 			"task_overdue": {
 				"title": "Zadanie po terminie",

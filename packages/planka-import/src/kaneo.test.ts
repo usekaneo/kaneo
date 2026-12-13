@@ -92,7 +92,36 @@ describe("KaneoClient rate limiting", () => {
       await vi.advanceTimersByTimeAsync(1);
       expect(fetchMock).toHaveBeenCalledTimes(2);
       await expect(result).resolves.toEqual([]);
-      expect(onRateLimit).toHaveBeenCalledWith(1000, "rate");
+      expect(onRateLimit).toHaveBeenCalledWith(1000, "unknown");
+    },
+  );
+
+  it.each(["API key usage limit exceeded", "Rate limit exceeded"])(
+    "discards the unfinished prefix %s even when cancellation looks like EOF",
+    async (prefix) => {
+      const cancel = vi.fn();
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(prefix));
+        },
+        cancel,
+      });
+      fetchMock.mockResolvedValueOnce(
+        new Response(body, {
+          status: 429,
+          headers: { "X-RateLimit-Remaining": "4" },
+        }),
+      );
+      const client = new KaneoClient({
+        baseUrl: "https://kaneo.test",
+        apiKey: "key",
+      });
+      const assertion = expect(client.listWorkspaces()).rejects.toThrow(
+        /HTTP 429.*check.*usage quota.*rate limit/i,
+      );
+      await Promise.all([assertion, vi.advanceTimersByTimeAsync(250)]);
+      expect(cancel).toHaveBeenCalledOnce();
+      expect(fetchMock).toHaveBeenCalledOnce();
     },
   );
 
@@ -109,6 +138,61 @@ describe("KaneoClient rate limiting", () => {
       /usage limit reached.*retry in about 6 h/,
     );
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps delayed quota responses ambiguous through the last short retry", async () => {
+    fetchMock.mockImplementation(async () => {
+      let timer: ReturnType<typeof setTimeout>;
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          timer = setTimeout(() => {
+            controller.enqueue(
+              new TextEncoder().encode("API key usage limit exceeded"),
+            );
+            controller.close();
+          }, 300);
+        },
+        cancel() {
+          clearTimeout(timer);
+        },
+      });
+      return new Response(body, {
+        status: 429,
+        headers: { "Retry-After": "1", "X-RateLimit-Remaining": "4" },
+      });
+    });
+    const onRateLimit = vi.fn();
+    const client = new KaneoClient({
+      baseUrl: "https://kaneo.test",
+      apiKey: "key",
+      onRateLimit,
+    });
+    const assertion = expect(client.listWorkspaces()).rejects.toThrow(
+      /HTTP 429.*1s.*check.*usage quota.*rate limit/i,
+    );
+    await Promise.all([assertion, vi.advanceTimersByTimeAsync(3250)]);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(onRateLimit.mock.calls).toEqual([
+      [1000, "unknown"],
+      [1000, "unknown"],
+      [1000, "unknown"],
+    ]);
+  });
+
+  it("recognizes Better Auth throttling without blaming the key", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(null, {
+        status: 429,
+        headers: { "Retry-After": "301", "X-Retry-After": "301" },
+      }),
+    );
+    const client = new KaneoClient({
+      baseUrl: "https://kaneo.test",
+      apiKey: "key",
+    });
+    const result = client.listWorkspaces();
+    await expect(result).rejects.toThrow(/rate limited.*6 min/);
+    await expect(result).rejects.not.toThrow(/API key/);
   });
 
   it("reports a max-wait refusal instead of an exhausted quota for long rate-limit windows", async () => {
@@ -218,7 +302,7 @@ describe("KaneoClient rate limiting", () => {
     expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 
-  it("keeps the window headers as a fallback for non-JSON responses", async () => {
+  it("does not infer the cause from a long wait or rate-window metadata", async () => {
     fetchMock.mockResolvedValueOnce(
       new Response("Slow down", {
         status: 429,
@@ -230,7 +314,7 @@ describe("KaneoClient rate limiting", () => {
       apiKey: "key",
     });
     await expect(client.listWorkspaces()).rejects.toThrow(
-      /rate limited.*6 min/,
+      /HTTP 429.*6 min.*5 min max wait.*check.*usage quota.*rate limit/i,
     );
   });
 

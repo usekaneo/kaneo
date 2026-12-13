@@ -41,9 +41,9 @@ stop_gracefully() {
   trap '' INT TERM
   trap - EXIT
   if [ -n "$nginx_pid" ] && kill -QUIT "$nginx_pid" 2>/dev/null; then
-    # Give accepted requests time to reach the local API. Waiting for nginx
-    # to exit here would deadlock on open WebSockets and active responses.
-    sleep 0.25
+    # Let nginx finish buffering and forward accepted uploads. Waiting for
+    # nginx to exit would block the API drain on open WebSockets.
+    sleep 0.5
   fi
   if [ -n "$api_pid" ]; then
     kill -TERM "$api_pid" 2>/dev/null || true
@@ -115,8 +115,8 @@ until wget -Y off --spider --quiet http://127.0.0.1:1337/api/health 2>/dev/null;
 done
 echo "API is ready"
 
-# Allow 250ms for forwarding, 9s for the API, then 250ms for final responses.
-nginx -e /dev/stderr -g "daemon off; worker_shutdown_timeout 9500ms;" &
+# Allow 500ms for uploads, 9s for the API and 250ms for final responses.
+nginx -e /dev/stderr -g "daemon off; worker_shutdown_timeout 9750ms;" &
 nginx_pid=$!
 
 while kill -0 "$api_pid" 2>/dev/null && kill -0 "$nginx_pid" 2>/dev/null; do

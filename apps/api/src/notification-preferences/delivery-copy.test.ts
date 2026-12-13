@@ -64,6 +64,7 @@ describe("getLocalizedDeliveryContent", () => {
         { taskTitle: "A", leadTimeMinutes: minutes },
         "ru-RU",
       )?.body;
+    expect(body(0)).toBe("Скоро истекает срок выполнения задачи «A»");
     expect(body(60)).toMatch(/ 1 час$/);
     expect(body(120)).toMatch(/ 2 часа$/);
     expect(body(300)).toMatch(/ 5 часов$/);

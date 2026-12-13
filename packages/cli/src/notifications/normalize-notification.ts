@@ -36,7 +36,7 @@ function statusLabel(slug: string | null): string {
 
 function leadTime(data: EventData): string {
   const minutes = Number(data.leadTimeMinutes ?? 1440);
-  if (!Number.isSafeInteger(minutes) || minutes < 0) return "soon";
+  if (!Number.isSafeInteger(minutes) || minutes <= 0) return "soon";
   const plural = (count: number, unit: string) =>
     `${count} ${unit}${count === 1 ? "" : "s"}`;
   const days = Math.floor(minutes / 1440);

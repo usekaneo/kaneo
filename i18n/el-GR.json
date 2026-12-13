@@ -3171,7 +3171,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Η εργασία λήγει σύντομα",
-				"content": "Η εργασία {{taskTitle}} λήγει σε {{leadTime}}"
+				"content": "Η εργασία {{taskTitle}} λήγει σε {{leadTime}}",
+				"contentSoon": "Η προθεσμία για την εργασία «{{taskTitle}}» πλησιάζει"
 			},
 			"task_overdue": {
 				"title": "Εκπρόθεσμη εργασία",

@@ -53,6 +53,17 @@ describe("devApiUrl", () => {
     expect(devApiUrl("AUTH_SECRET=x\n")).toBe(DEFAULT_DEV_API_URL);
     expect(devApiUrl("KANEO_API_URL=\n")).toBe(DEFAULT_DEV_API_URL);
   });
+
+  it("preserves empty shell paths while excluding installed CLI settings", () => {
+    const file = [
+      "DEV_PATH=/old",
+      "KANEO_WEB_URL=http://localhost:4110",
+      "KANEO_API_URL=$KANEO_WEB_URL$DEV_PATH$KANEO_API_KEY/api",
+    ].join("\n");
+    const env = { ...shell, DEV_PATH: "" };
+    expect(devApiUrl(file, undefined, env)).toBe("http://localhost:4110");
+    expect(devApiUrl(undefined, file, env)).toBe("http://localhost:4110");
+  });
 });
 
 describe("devEnvironment", () => {
