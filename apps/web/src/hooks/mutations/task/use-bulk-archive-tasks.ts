@@ -2,50 +2,36 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import bulkOperation, {
   type ExpectedColumn,
 } from "@/fetchers/task/bulk-operation";
-import { invalidateMyWork } from "@/lib/invalidate-my-work";
-import { isPerTaskRelationQuery } from "@/lib/relation-query-keys";
+import { invalidateBulkTaskStatus } from "./invalidate-bulk-task-status";
 
-type ArchiveTasks = {
-  expectedColumn: NonNullable<ExpectedColumn>;
-  taskIds: string[];
-};
+type ArchiveSelection =
+  | string[]
+  | { taskIds: string[]; expectedColumn: NonNullable<ExpectedColumn> };
 
 export function useBulkArchiveTasks() {
   const queryClient = useQueryClient();
   return useMutation({
     networkMode: "always",
-    mutationFn: async ({ taskIds, expectedColumn }: ArchiveTasks) => {
-      // The server checks every selected row and the original column in one transaction.
+    mutationFn: async (selection: ArchiveSelection) => {
+      const request = Array.isArray(selection)
+        ? { taskIds: selection }
+        : selection;
       const result = await bulkOperation({
-        taskIds,
+        ...request,
         operation: "updateStatus",
         value: "archived",
-        expectedColumn,
       });
-      if (!result.success || result.updatedCount !== taskIds.length)
+      if (!result.success || result.updatedCount !== request.taskIds.length)
         throw new Error("Not all requested tasks were archived");
+      return result;
     },
-    onSettled: (
-      _result,
-      _error,
-      { expectedColumn: { projectId }, taskIds },
-    ) => {
-      const ids = new Set(taskIds);
-      void queryClient.invalidateQueries({
-        predicate: (query) => {
-          const [name, id] = query.queryKey;
-          return (
-            isPerTaskRelationQuery(query) ||
-            ((name === "task" || name === "activities") &&
-              typeof id === "string" &&
-              ids.has(id))
-          );
-        },
-      });
-      void queryClient.invalidateQueries({ queryKey: ["projects"] });
-      void queryClient.invalidateQueries({ queryKey: ["notifications"] });
-      invalidateMyWork(queryClient);
-      return queryClient.invalidateQueries({ queryKey: ["tasks", projectId] });
-    },
+    onSettled: (_result, _error, selection) =>
+      Array.isArray(selection)
+        ? invalidateBulkTaskStatus(queryClient, selection)
+        : invalidateBulkTaskStatus(
+            queryClient,
+            selection.taskIds,
+            selection.expectedColumn,
+          ),
   });
 }

@@ -68,6 +68,7 @@ function toPriorityLabels(labels: GiteaLabel[]): LabelLike[] {
 
 export async function importGiteaIssues(
   projectId: string,
+  currentUserId?: string,
 ): Promise<ImportResult> {
   const errors: string[] = [];
   let imported = 0;
@@ -150,6 +151,7 @@ export async function importGiteaIssues(
         project.workspaceId,
         config,
         client,
+        currentUserId,
       );
 
       if (result === "imported") {
@@ -221,6 +223,7 @@ async function importSingleIssue(
   workspaceId: string,
   config: GiteaConfig,
   client: ReturnType<typeof createGiteaClient>,
+  currentUserId?: string,
 ): Promise<"imported" | "updated" | "skipped"> {
   const existingLink = await findExternalLink(
     integrationId,
@@ -393,6 +396,7 @@ async function importSingleIssue(
     ...createdTask,
     taskId: createdTask.id,
     userId: createdTask.userId ?? "",
+    currentUserId,
     type: "task",
     content: null,
     source: "gitea-import",

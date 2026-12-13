@@ -147,7 +147,12 @@ it.each(["short count", "failed request"])(
       ["task-relations", "project", "p"],
     ];
     for (const key of [...changed, ...unaffected])
-      queryClient.setQueryData(key, {});
+      queryClient.setQueryData(
+        key,
+        key[0] === "task-relations" && key[1] === "other"
+          ? [{ sourceTaskId: "other", targetTaskId: "0" }]
+          : {},
+      );
     if (failure === "short count") {
       bulkOperation.mockResolvedValueOnce({ success: true, updatedCount: 0 });
     } else {

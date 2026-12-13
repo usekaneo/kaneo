@@ -1,6 +1,7 @@
 import { queueStorageCleanup } from "../../storage/cleanup-queue";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
+import createActivities from "../../activity/controllers/create-activities";
 import db from "../../database";
 import {
   assetTable,
@@ -216,6 +217,26 @@ async function bulkUpdateTasks({
             throw new HTTPException(409, {
               message: "Tasks changed projects; retry the operation",
             });
+          const statusActivities = changed.flatMap((updatedTask) => {
+            const prior = beforeById.get(updatedTask.id)!;
+            return prior.status !== updatedTask.status
+              ? [
+                  {
+                    taskId: updatedTask.id,
+                    type: "status_changed",
+                    userId,
+                    content: null,
+                    eventData: {
+                      oldStatus: prior.status,
+                      newStatus: updatedTask.status,
+                    },
+                  },
+                ]
+              : [];
+          });
+          if (statusActivities.length > 0) {
+            await createActivities(statusActivities, tx);
+          }
           for (const task of changed) result.push(task);
         }
         return { updatedTasks: result, beforeById };
@@ -229,8 +250,8 @@ async function bulkUpdateTasks({
         const before = beforeById.get(updatedTask.id)!;
         await publishTaskMutation(before, updatedTask, userId, {
           fields: ["status"],
+          statusActivityRecorded: true,
           skipRelationRefresh: true,
-
           skipSubtaskParentRefresh: true,
         });
         if (before.status === updatedTask.status)

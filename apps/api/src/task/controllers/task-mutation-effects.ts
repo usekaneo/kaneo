@@ -65,6 +65,7 @@ export async function publishTaskMutation(
   after: Pick<TaskBefore, "id" | "projectId" | "title"> & Partial<TaskBefore>,
   userId?: string,
   options: {
+    statusActivityRecorded?: boolean;
     skipSubtaskParentRefresh?: boolean;
     skipRelationRefresh?: boolean;
     fields?: Array<keyof Changes>;
@@ -91,6 +92,9 @@ export async function publishTaskMutation(
       newStatus: after.status,
       assigneeId: after.userId,
       type: "status_changed",
+      ...(options.statusActivityRecorded
+        ? { statusActivityRecorded: true }
+        : {}),
       ...(options.skipSubtaskParentRefresh
         ? { skipSubtaskParentRefresh: true }
         : {}),
