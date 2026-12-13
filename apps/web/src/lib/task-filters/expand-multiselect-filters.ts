@@ -34,9 +34,7 @@ function expandFieldChoices(
     if (!options.has(value)) return choices;
 
     // A former dropdown can have a literal label like '["A"]' or '[]'.
-    const known = choices.filter((choice) => options.has(choice));
-    if (!known.length) return [value];
-    if (known.length < choices.length) return choices; // Keep deleted choices.
+    if (!choices.some((choice) => options.has(choice))) return [value];
 
     // Wait for task values only when both interpretations are possible.
     // Prefer the old combination unless only the literal matches tasks.

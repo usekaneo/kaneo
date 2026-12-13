@@ -12,7 +12,7 @@ import {
 import type { z } from "../../openapi";
 import type { patchTaskBody } from "../schema";
 import { lockTaskUpdateAccess } from "./lock-task-update-access";
-import { resolveTaskStatusColumn } from "./resolve-task-status-column";
+import { resolveTaskEditColumn } from "./resolve-task-edit-column";
 import {
   publishTaskMutation,
   recordTaskMutation,
@@ -74,9 +74,9 @@ export async function patchTask(
       );
     }
     if (changes.status !== undefined) {
-      changes.columnId = await resolveTaskStatusColumn(
+      changes.columnId = await resolveTaskEditColumn(
         tx,
-        project.id,
+        before,
         changes.status,
       );
     }

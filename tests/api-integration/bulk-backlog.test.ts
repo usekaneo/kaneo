@@ -53,6 +53,17 @@ async function fixture() {
         ...changes,
       }),
     });
+  const archive = (columnId: string, taskIds = tasks.map(({ id }) => id)) =>
+    submit({
+      value: "archived",
+      taskIds,
+      expectedColumn: {
+        ...expectedColumn,
+        columnId,
+        name: columns.done.name,
+        slug: columns.done.slug,
+      },
+    });
   const read = (index: number) =>
     db.query.taskTable.findFirst({
       where: eq(schema.taskTable.id, tasks[index].id),
@@ -61,6 +72,7 @@ async function fixture() {
     app,
     expectedColumn,
     submit,
+    archive,
     read,
     tasks,
     user,
@@ -390,8 +402,7 @@ it("preserves instance admin access without workspace membership", async () => {
 it.each(["unchanged", "moved", "reopened", "not final"])(
   "checks a confirmed archive under lock when tasks are %s",
   async (change) => {
-    const { submit, read, columns, workspace, expectedColumn, tasks } =
-      await fixture();
+    const { archive, read, columns, workspace, tasks } = await fixture();
     const done = columns.done;
     await db
       .update(schema.taskTable)
@@ -413,18 +424,92 @@ it.each(["unchanged", "moved", "reopened", "not final"])(
         .update(schema.columnTable)
         .set({ isFinal: false })
         .where(eq(schema.columnTable.id, done.id));
-    const response = await submit({
-      value: "archived",
-      expectedColumn: {
-        ...expectedColumn,
-        columnId: done.id,
-        name: done.name,
-        slug: done.slug,
-      },
-    });
+    const response = await archive(done.id);
     expect(response.status).toBe(change === "unchanged" ? 200 : 409);
     expect((await read(0))?.status).toBe(
       change === "unchanged" ? "archived" : done.slug,
     );
+  },
+);
+
+it.each([true, false])(
+  "archives only the confirmed physical column when its duplicate is final=%s",
+  async (isFinal) => {
+    const { archive, read, columns, tasks, project } = await fixture();
+    const done = columns.done;
+    const [sibling] = await db
+      .insert(schema.columnTable)
+      .values({
+        projectId: project.id,
+        name: done.name,
+        slug: done.slug,
+        position: done.position - 1,
+        isFinal,
+      })
+      .returning();
+    await db
+      .update(schema.taskTable)
+      .set({ status: done.slug, columnId: done.id });
+    await db
+      .update(schema.taskTable)
+      .set({ columnId: sibling.id })
+      .where(eq(schema.taskTable.id, tasks[1].id));
+
+    expect((await archive(sibling.id, [tasks[0].id])).status).toBe(409);
+    expect((await archive(done.id)).status).toBe(409);
+    expect(await read(0)).toMatchObject({
+      status: done.slug,
+      columnId: done.id,
+    });
+
+    const response = await archive(done.id, [tasks[0].id]);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ updatedCount: 1 });
+    expect(await read(0)).toMatchObject({ status: "archived", columnId: null });
+    expect(await read(1)).toMatchObject({
+      status: done.slug,
+      columnId: sibling.id,
+    });
+  },
+);
+
+it.each([
+  { position: 1, isFinal: true, fallback: "a" },
+  { position: 2, isFinal: true, fallback: "z" },
+  { position: 2, isFinal: false, fallback: "a" },
+])(
+  "uses board fallback for null and stale links with duplicate position=$position final=$isFinal",
+  async ({ position, isFinal, fallback }) => {
+    const { archive, read, columns, tasks, project } = await fixture();
+    const done = columns.done;
+    await db
+      .update(schema.columnTable)
+      .set({ id: "z", position: 1 })
+      .where(eq(schema.columnTable.id, done.id));
+    await db.insert(schema.columnTable).values({
+      id: "a",
+      projectId: project.id,
+      name: done.name,
+      slug: done.slug,
+      position,
+      isFinal,
+    });
+    await db.update(schema.taskTable).set({ status: done.slug });
+    await db
+      .update(schema.taskTable)
+      .set({ columnId: columns.todo.id })
+      .where(eq(schema.taskTable.id, tasks[1].id));
+
+    expect((await archive(fallback === "a" ? "z" : "a")).status).toBe(409);
+    expect(await read(0)).toMatchObject({ status: done.slug, columnId: null });
+    expect(await read(1)).toMatchObject({
+      status: done.slug,
+      columnId: columns.todo.id,
+    });
+    expect((await archive(fallback)).status).toBe(isFinal ? 200 : 409);
+    for (const index of [0, 1])
+      expect((await read(index))?.status).toBe(
+        isFinal ? "archived" : done.slug,
+      );
   },
 );

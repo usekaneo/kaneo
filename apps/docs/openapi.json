@@ -14102,6 +14102,16 @@
               }
             }
           },
+          "409": {
+            "description": "Task moved or changed order, or the status matches multiple destinations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "429": {
             "$ref": "#/components/responses/ApiKeyRateLimited"
           }
@@ -14228,7 +14238,7 @@
             }
           },
           "409": {
-            "description": "Task changed projects; retry the update",
+            "description": "Task changed projects or the status matches multiple destinations",
             "content": {
               "application/json": {
                 "schema": {
@@ -14701,6 +14711,16 @@
           },
           "404": {
             "description": "Task not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The status matches multiple destinations",
             "content": {
               "application/json": {
                 "schema": {

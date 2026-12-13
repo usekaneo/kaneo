@@ -138,12 +138,15 @@ async function bulkUpdateTasks({
       const projectIds = [...new Set(tasks.map((t) => t.projectId))];
 
       const { updatedTasks, beforeById } = await db.transaction(async (tx) => {
+        const confirmation = expectedColumn
+          ? await lockConfirmedColumn(tx, expectedColumn, value, userId)
+          : null;
         const destinations = new Map<string, string | null>();
         for (const projectId of projectIds) {
           destinations.set(
             projectId,
-            expectedColumn
-              ? await lockConfirmedColumn(tx, expectedColumn, value, userId)
+            confirmation
+              ? confirmation.destinationId
               : await resolveTaskStatusColumn(tx, projectId, value),
           );
         }
@@ -164,15 +167,9 @@ async function bulkUpdateTasks({
           .orderBy(asc(taskTable.id))
           .for("update");
         if (
-          expectedColumn &&
+          confirmation &&
           (before.length !== taskIds.length ||
-            before.some((task) =>
-              value === "archived"
-                ? task.status !== expectedColumn.slug ||
-                  (task.columnId !== null &&
-                    task.columnId !== expectedColumn.columnId)
-                : task.status !== "planned",
-            ))
+            !before.every(confirmation.matchesTask))
         )
           throw selectionChanged();
         const beforeById = new Map(before.map((task) => [task.id, task]));

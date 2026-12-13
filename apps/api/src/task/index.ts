@@ -454,6 +454,9 @@ const updateTaskRoute = createRoute({
       "No access to the project, or missing task:update or task:assign permission",
     ),
     404: errorResponse("Task not found"),
+    409: errorResponse(
+      "Task moved or changed order, or the status matches multiple destinations",
+    ),
   },
 });
 
@@ -484,7 +487,9 @@ const patchTaskRoute = createRoute({
       "No project access or missing task:update or task:assign permission",
     ),
     404: errorResponse("Task not found"),
-    409: errorResponse("Task changed projects; retry the update"),
+    409: errorResponse(
+      "Task changed projects or the status matches multiple destinations",
+    ),
   },
 });
 
@@ -587,6 +592,7 @@ const updateTaskStatusRoute = createRoute({
       "No access to the project, or missing task:update permission",
     ),
     404: errorResponse("Task not found"),
+    409: errorResponse("The status matches multiple destinations"),
   },
 });
 

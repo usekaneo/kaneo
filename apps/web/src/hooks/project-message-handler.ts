@@ -387,31 +387,33 @@ export function createProjectMessageHandler({
               if (task.projectId === projectId)
                 patchSyncTaskTitles(queryClient, projectId, taskId, task.title);
               const { subtaskCounts, ...taskFields } = task;
+              const queryKey = ["tasks", projectId];
+              const board =
+                queryClient.getQueryData<ProjectWithTasks>(queryKey);
+              if (!board) return;
+              const updated = patchBoardTask(board, taskId, {
+                ...taskFields,
+                ...(!staleOwnCounts ? { subtaskCounts } : {}),
+                labels,
+                externalLinks: externalLinks.map((link) => ({
+                  ...link,
+                  metadata:
+                    link.metadata &&
+                    typeof link.metadata === "object" &&
+                    !Array.isArray(link.metadata)
+                      ? link.metadata
+                      : null,
+                })),
+              });
+              if (!updated) {
+                markBoardCacheChanged(queryClient, projectId);
+                void queryClient.invalidateQueries({ queryKey });
+                return;
+              }
+              queryClient.setQueryData(queryKey, updated);
               if (staleOwnCounts)
-                void queryClient.invalidateQueries({
-                  queryKey: ["tasks", projectId],
-                });
+                void queryClient.invalidateQueries({ queryKey });
               else parentCountVersions.set(taskId, sequence);
-              queryClient.setQueryData<ProjectWithTasks>(
-                ["tasks", projectId],
-                (board) =>
-                  board
-                    ? (patchBoardTask(board, taskId, {
-                        ...taskFields,
-                        ...(!staleOwnCounts ? { subtaskCounts } : {}),
-                        labels,
-                        externalLinks: externalLinks.map((link) => ({
-                          ...link,
-                          metadata:
-                            link.metadata &&
-                            typeof link.metadata === "object" &&
-                            !Array.isArray(link.metadata)
-                              ? link.metadata
-                              : null,
-                        })),
-                      }) ?? board)
-                    : board,
-              );
               for (const progress of task.parentSubtaskCounts ?? []) {
                 if (
                   (parentCountVersions.get(progress.taskId) ?? 0) > sequence

@@ -66,6 +66,28 @@ export async function lockConfirmedColumn(
     .select()
     .from(locked)
     .orderBy(locked.position, locked.id);
+
+  if (status === "archived") {
+    const matching = columns.filter((column) => column.slug === slug);
+    const source = matching.find((column) => column.id === columnId);
+    if (!source?.isFinal || source.name !== name) throw selectionChanged();
+
+    // Match getTasks: a valid saved link wins, then the first open column,
+    // then the first final column in position and ID order.
+    const ids = new Set(matching.map((column) => column.id));
+    const fallback = matching.find((column) => !column.isFinal) ?? matching[0];
+    return {
+      projectId,
+      destinationId: null,
+      matchesTask(task: { status: string; columnId: string | null }) {
+        const saved = task.columnId;
+        const resolved =
+          saved !== null && ids.has(saved) ? saved : fallback?.id;
+        return task.status === slug && resolved === columnId;
+      },
+    };
+  }
+
   const counts = new Map<string, number>();
   for (const column of columns)
     counts.set(column.slug, (counts.get(column.slug) ?? 0) + 1);
@@ -74,17 +96,19 @@ export async function lockConfirmedColumn(
       column.slug.trim() &&
       !VIRTUAL_STATUSES.some((value) => value === column.slug) &&
       counts.get(column.slug) === 1 &&
-      (status === "archived"
-        ? column.isFinal && column.slug === slug
-        : !column.isFinal),
+      !column.isFinal,
   );
   if (
     !target ||
     target.id !== columnId ||
     target.name !== name ||
     target.slug !== slug ||
-    (status !== "archived" && status !== slug)
+    status !== slug
   )
     throw selectionChanged();
-  return status === "archived" ? null : columnId;
+  return {
+    projectId,
+    destinationId: columnId,
+    matchesTask: (task: { status: string }) => task.status === "planned",
+  };
 }

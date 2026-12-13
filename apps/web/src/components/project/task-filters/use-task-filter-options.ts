@@ -17,7 +17,7 @@ export function useTaskFilterOptions(projectId: string, workspaceId: string) {
   const {
     data: filterValues = [],
     isFetching,
-    isError,
+    isSuccess,
   } = useGetCustomFieldFilterValues(projectId);
 
   const customFields = useMemo<CustomFieldDefinition[]>(
@@ -43,10 +43,8 @@ export function useTaskFilterOptions(projectId: string, workspaceId: string) {
     labels,
     customFields,
     usedCustomFieldValues,
-    filterValuesForMigration: isFetching
-      ? null
-      : isError
-        ? {}
-        : usedCustomFieldValues,
+    // A failed lookup cannot disambiguate a saved literal from a combination.
+    filterValuesForMigration:
+      isSuccess && !isFetching ? usedCustomFieldValues : null,
   };
 }
