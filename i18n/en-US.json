@@ -4703,6 +4703,7 @@
 			"list": "List",
 			"code": "Code",
 			"link": "Link",
+			"openLink": "Open link",
 			"insertImage": "Insert image",
 			"attachment": "Attachment",
 			"checklist": "Checklist",

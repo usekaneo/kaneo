@@ -46,6 +46,11 @@ function caretBottom(editor: Editor): number {
   }
 }
 
+function linkHref(target: EventTarget | null) {
+  if (!(target instanceof Element)) return null;
+  return target.closest("a[href]")?.getAttribute("href") || null;
+}
+
 function runCommand(editor: Editor, command: EditorCommand) {
   const chain = editor.chain().focus();
   switch (command.type) {
@@ -103,6 +108,7 @@ export default function RichEditorDom({
   onChange,
   onFormatChange,
   onFocusChange,
+  onOpenLink,
 }: {
   ref: Ref<RichEditorHandle>;
   markdown: string;
@@ -113,6 +119,7 @@ export default function RichEditorDom({
   onChange: (markdown: string) => Promise<void>;
   onFormatChange: (state: EditorFormatState) => Promise<void>;
   onFocusChange: (focused: boolean) => Promise<void>;
+  onOpenLink: (href: string) => Promise<void>;
   dom?: import("expo/dom").DOMProps;
 }) {
   const emitted = useRef(markdown);
@@ -124,6 +131,20 @@ export default function RichEditorDom({
     }),
     content: markdown,
     contentType: isLegacyHtml(markdown) ? "html" : "markdown",
+    editorProps: {
+      handleDOMEvents: {
+        // A tap on a link while not editing shows its actions instead of the keyboard.
+        mousedown: (view, event) => {
+          const href = linkHref(event.target);
+          if (!href || event.button !== 0 || view.hasFocus()) return false;
+          event.preventDefault();
+          void onOpenLink(href);
+          return true;
+        },
+      },
+      // The link extension's window.open can't leave the WebView, so links never reach it.
+      handleClick: (_view, _pos, event) => linkHref(event.target) !== null,
+    },
     onUpdate: ({ editor: e }) => {
       emitted.current = e.getMarkdown().replace(/\r\n/g, "\n");
       void onChange(emitted.current);

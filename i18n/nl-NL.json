@@ -4601,6 +4601,7 @@
 			"insertImage": "Afbeelding invoegen",
 			"italic": "Cursief",
 			"link": "Link",
+			"openLink": "Link openen",
 			"list": "Lijst",
 			"placeholder": "Beschrijving toevoegen… Markdown wordt ondersteund.",
 			"applyLink": "Apply",

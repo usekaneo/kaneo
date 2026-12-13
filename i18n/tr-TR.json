@@ -4601,6 +4601,7 @@
 			"insertImage": "Görsel ekle",
 			"italic": "İtalik",
 			"link": "Bağlantı",
+			"openLink": "Bağlantıyı aç",
 			"list": "Liste",
 			"placeholder": "Açıklama ekleyin… Markdown desteklenir.",
 			"applyLink": "Apply",
