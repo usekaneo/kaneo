@@ -15,19 +15,33 @@ import { boardDescription, descriptionDeferred } from "../description-pages";
 import { resolveTaskStatusColumn } from "./resolve-task-status-column";
 import { assertTaskPosition } from "./next-task-position";
 
-async function updateTask(
-  id: string,
-  title: string,
-  status: string,
-  startDate: Date | undefined,
-  dueDate: Date | undefined,
-  projectId: string,
-  description: string | undefined,
-  priority: string,
-  position: number,
-  userId?: string,
-  currentUserId?: string,
-) {
+type UpdateTaskInput = {
+  id: string;
+  title: string;
+  status: string;
+  startDate?: Date;
+  dueDate?: Date;
+  projectId: string;
+  description?: string;
+  priority: string;
+  position: number;
+  userId?: string;
+  currentUserId?: string;
+};
+
+async function updateTask({
+  id,
+  title,
+  status,
+  startDate,
+  dueDate,
+  projectId,
+  description,
+  priority,
+  position,
+  userId,
+  currentUserId,
+}: UpdateTaskInput) {
   assertTaskPosition(position);
 
   let [existingTask] = await db
@@ -131,7 +145,13 @@ async function updateTask(
       await recordTaskMutation(
         tx,
         existingTask,
-        { title, dueDate: dueDate ?? null },
+        {
+          title,
+          status,
+          priority,
+          userId: normalizedUserId ?? null,
+          dueDate: dueDate ?? null,
+        },
         currentUserId,
       );
     return { updatedTask: task, workspaceId: project.workspaceId };

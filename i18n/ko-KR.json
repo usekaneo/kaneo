@@ -4546,6 +4546,7 @@
 			"signInRejected": "서버에서 로그인을 거부했습니다.",
 			"tooManyRequests": "요청이 너무 많습니다. 잠시 기다려 주세요.",
 			"unreachable": "서버에 연결할 수 없습니다. 연결 상태와 서버 주소를 확인하세요.",
+			"httpsRequired": "안전하게 로그인하려면 HTTPS 주소로 연결하세요.",
 			"uploadFailed": "업로드에 실패했습니다({{status}})"
 		},
 		"home": {
@@ -4975,7 +4976,7 @@
 			"selfHosted": "셀프 호스팅",
 			"sendTo": "{{email}}(으)로 보내기",
 			"serverAddress": "서버 주소",
-			"serverAddressHint": "Kaneo에 접속할 때 사용하는 주소입니다. TLS가 없는 서버는 http://를 사용하세요. API가 다른 호스트에서 실행 중이면 API 주소를 입력하세요.",
+			"serverAddressHint": "Kaneo의 HTTPS 주소를 입력하세요. API가 다른 호스트에 있다면 해당 API의 HTTPS 주소를 사용하세요.",
 			"signIn": "로그인",
 			"signUp": {
 				"name": "이름",

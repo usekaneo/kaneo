@@ -155,9 +155,13 @@ function BacklogListView({
   const moveTask = (activeId: string, overId: string) =>
     queueMove({ activeId, overId });
 
-  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+  const resetDrag = () => {
     setActiveId(null);
     setOverColumnId(null);
+  };
+
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    resetDrag();
     if (over) moveTask(active.id.toString(), over.id.toString());
   };
 
@@ -212,6 +216,7 @@ function BacklogListView({
       onDragStart={handleDragStart}
       onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
+      onDragCancel={resetDrag}
       modifiers={[snapCenterToCursor]}
     >
       <div className="w-full h-full overflow-auto bg-muted/20">

@@ -4382,6 +4382,7 @@
 		"errors": {
 			"notSignedIn": "Chưa đăng nhập",
 			"unreachable": "Không thể kết nối tới máy chủ. Hãy kiểm tra kết nối mạng và địa chỉ máy chủ.",
+			"httpsRequired": "Kết nối qua địa chỉ HTTPS để đăng nhập an toàn.",
 			"sessionExpired": "Phiên của bạn đã hết hạn. Vui lòng đăng nhập lại.",
 			"forbidden": "Bạn không có quyền thực hiện thao tác này.",
 			"notFound": "Không tìm thấy.",
@@ -4403,7 +4404,7 @@
 			"captcha": "Máy chủ này yêu cầu kiểm tra qua trình duyệt ở bước này. Hãy dùng “Tiếp tục trong trình duyệt”.",
 			"invalidClient": "Máy chủ này không cho phép đăng nhập bằng thiết bị. Hãy nhờ quản trị viên thêm “kaneo-cli” vào DEVICE_AUTH_CLIENT_IDS, hoặc đăng nhập bằng mật khẩu hay khóa API.",
 			"serverAddress": "Địa chỉ máy chủ",
-			"serverAddressHint": "Địa chỉ bạn dùng để mở Kaneo. Dùng http:// cho máy chủ không có TLS. Nếu API chạy trên máy chủ khác, hãy nhập địa chỉ API.",
+			"serverAddressHint": "Nhập địa chỉ HTTPS của Kaneo. Nếu API chạy trên máy chủ khác, hãy nhập địa chỉ HTTPS của API.",
 			"connect": "Kết nối",
 			"recent": "Gần đây",
 			"change": "Thay đổi",

@@ -8,10 +8,16 @@ import {
 } from "vite-plus/test";
 import { KaneoClient } from "./kaneo.js";
 
-function limited(retryAfter?: string): Response {
+function limited(
+  retryAfter?: string,
+  extraHeaders?: Record<string, string>,
+): Response {
   return new Response(JSON.stringify({ message: "Rate limit exceeded" }), {
     status: 429,
-    headers: retryAfter ? { "Retry-After": retryAfter } : {},
+    headers: {
+      ...(retryAfter ? { "Retry-After": retryAfter } : {}),
+      ...extraHeaders,
+    },
   });
 }
 
@@ -64,6 +70,31 @@ describe("KaneoClient rate limiting", () => {
     await expect(client.listWorkspaces()).rejects.toThrow(
       /usage limit reached.*retry in about 6 h/,
     );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports a max-wait refusal instead of an exhausted quota for long rate-limit windows", async () => {
+    fetchMock.mockResolvedValueOnce(
+      limited("301", {
+        "X-RateLimit-Limit": "10",
+        "X-RateLimit-Remaining": "0",
+        "X-RateLimit-Reset": String(Math.ceil(Date.now() / 1000) + 301),
+      }),
+    );
+    const onRateLimit = vi.fn();
+    const client = new KaneoClient({
+      baseUrl: "https://kaneo.test",
+      apiKey: "key",
+      onRateLimit,
+    });
+
+    const err = await client.listWorkspaces().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).toMatch(
+      /rate limited \(HTTP 429\) for about 6 min, which exceeds the 5 min max wait/,
+    );
+    expect((err as Error).message).not.toMatch(/usage limit reached/);
+    expect(onRateLimit).not.toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 

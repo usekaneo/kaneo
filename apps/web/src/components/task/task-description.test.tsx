@@ -54,6 +54,18 @@ vi.mock("react-i18next", () => ({
 vi.mock("@/hooks/queries/task/use-get-task", () => ({
   default: (taskId: string) => ({ data: mocks.tasks.get(taskId) }),
 }));
+vi.mock("@/hooks/queries/workspace/use-active-workspace", () => ({
+  default: () => ({ data: undefined }),
+}));
+vi.mock(
+  "@/hooks/queries/workspace-users/use-get-active-workspace-users",
+  () => ({
+    useGetActiveWorkspaceUsers: () => ({ data: undefined }),
+  }),
+);
+vi.mock("@/hooks/queries/workspace-users/use-get-project-members", () => ({
+  default: () => ({ data: undefined }),
+}));
 vi.mock("@/hooks/mutations/task/use-update-task-description", () => ({
   useUpdateTaskDescription: () => ({ mutateAsync: mocks.save }),
 }));
@@ -352,5 +364,58 @@ describe("TaskDescription", () => {
     });
     expect(popup.className).toContain("w-auto");
     expect(popup.className).not.toContain("w-full");
+  });
+
+  it("preserves @mentions when hydrating, editing and saving (#2322)", async () => {
+    const taskId = "mention-task";
+    const description =
+      'Ping <kaneo-mention id="user-1" label="Ada"></kaneo-mention> about this.';
+    mocks.save.mockClear();
+    mocks.save.mockResolvedValue(undefined);
+    mocks.tasks.set(taskId, { id: taskId, description });
+    const { container, unmount } = render(<TaskDescription taskId={taskId} />);
+    await waitFor(() =>
+      expect(
+        container.querySelector('[contenteditable="true"]'),
+      ).not.toBeNull(),
+    );
+    await new Promise(requestAnimationFrame);
+    // Hydration keeps the mention instead of dropping the tag (#2322).
+    expect(container.querySelector(".kaneo-mention")?.textContent).toBe("@Ada");
+    // A real edit triggers autosave; the saved Markdown must keep the tag,
+    // otherwise the next hydration would erase the mention for good.
+    mocks.editor!.commands.insertContent("!");
+    await waitFor(() => expect(mocks.save).toHaveBeenCalled());
+    const saved = mocks.save.mock.calls.at(-1)![0].description as string;
+    expect(saved).toContain('<kaneo-mention id="user-1" label="Ada">');
+    unmount();
+  });
+
+  it("recovers the name of an id-only mention stored with inner text (#2322)", async () => {
+    const taskId = "mention-no-label-task";
+    // Integration-adopted descriptions store mentions as id-only tags with
+    // the display name as inner text; the label attribute is absent.
+    const description =
+      'Ping <kaneo-mention id="user-1">Team member</kaneo-mention> about this.';
+    mocks.save.mockClear();
+    mocks.save.mockResolvedValue(undefined);
+    mocks.tasks.set(taskId, { id: taskId, description });
+    const { container, unmount } = render(<TaskDescription taskId={taskId} />);
+    await waitFor(() =>
+      expect(
+        container.querySelector('[contenteditable="true"]'),
+      ).not.toBeNull(),
+    );
+    await new Promise(requestAnimationFrame);
+    // Hydration recovers the name from the tag's inner text instead of
+    // rendering a bare "@".
+    expect(container.querySelector(".kaneo-mention")?.textContent).toBe(
+      "@Team member",
+    );
+    mocks.editor!.commands.insertContent("!");
+    await waitFor(() => expect(mocks.save).toHaveBeenCalled());
+    const saved = mocks.save.mock.calls.at(-1)![0].description as string;
+    expect(saved).toContain('<kaneo-mention id="user-1" label="Team member">');
+    unmount();
   });
 });

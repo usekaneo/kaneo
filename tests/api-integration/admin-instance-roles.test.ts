@@ -38,6 +38,37 @@ function authAdmin(path: string, body: unknown, cookie: string) {
 }
 
 describe("custom instance roles", () => {
+  it("allows delegated profile edits and reserves login email changes for instance admins", async () => {
+    const { app } = createApp();
+    await insertInstanceRole("support", ["users:update"]);
+    const support = await signInWithRole(app, "support");
+    const admin = await signInWithRole(app, "admin");
+    const target = await insertUser();
+    const path = `/users/${target.id}`;
+    const email = "corrected-address@example.com";
+
+    const denied = await support.api(path, {
+      method: "PATCH",
+      body: { email },
+    });
+    expect(denied.status).toBe(403);
+    expect(
+      await db.query.userTable.findFirst({
+        where: eq(schema.userTable.id, target.id),
+      }),
+    ).toMatchObject({ email: target.email });
+
+    const edited = await support.api(path, {
+      method: "PATCH",
+      body: { name: "Corrected name", email: target.email },
+    });
+    expect(edited.status).toBe(200);
+
+    const updated = await admin.api(path, { method: "PATCH", body: { email } });
+    expect(updated.status).toBe(200);
+    expect(await updated.json()).toMatchObject({ email, emailVerified: false });
+  });
+
   it("are created, renamed with their users, and deleted once unassigned, with audit entries", async () => {
     const { app } = createApp();
     const admin = await signInWithRole(app, "admin");

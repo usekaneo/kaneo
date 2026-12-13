@@ -1,3 +1,4 @@
+import { createHash, randomUUID } from "node:crypto";
 import {
   afterAll,
   beforeAll,
@@ -8,7 +9,7 @@ import {
 } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
-import { mockAuthenticatedSession } from "./helpers/auth";
+import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
   createProjectFixture,
@@ -68,6 +69,35 @@ describe("API integration: billing enforcement", () => {
 
   beforeEach(async () => {
     await resetTestDatabase();
+  });
+
+  it("allows workspace billing reads with a session and rejects API keys", async () => {
+    const member = await createWorkspaceMember({ role: "owner" });
+    const key = `kaneo_test_${randomUUID()}`;
+    await db.insert(schema.apikeyTable).values({
+      referenceId: member.user.id,
+      userId: member.user.id,
+      key: createHash("sha256").update(key).digest("base64url"),
+      name: "Billing test key",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      permissions: JSON.stringify({ task: ["read"] }),
+      enabled: true,
+    });
+    const { app } = createApp();
+    const path = `/api/billing/${member.workspace.id}`;
+    mockAnonymousSession();
+
+    expect(
+      (
+        await app.request(path, {
+          headers: { authorization: `Bearer ${key}` },
+        })
+      ).status,
+    ).toBe(403);
+
+    mockAuthenticatedSession(member.user);
+    expect((await app.request(path)).status).toBe(200);
   });
 
   it("blocks task creation with 402 when the trial has expired", async () => {

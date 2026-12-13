@@ -22,7 +22,7 @@ async function createComment(
   },
 ) {
   const { external, workspaceId } = options ?? {};
-  const { task, activity } = await db.transaction(async (tx) => {
+  const { task, activity, user } = await db.transaction(async (tx) => {
     // Lock the project first, as project and task moves do. The comment and
     // its event must use the same scope even when a move is waiting.
     const [task] = await tx
@@ -66,36 +66,45 @@ async function createComment(
     if (!activity) {
       throw new HTTPException(500, { message: "Failed to create activity" });
     }
-    return { task, activity };
+
+    const [user] = await tx
+      .select({ name: userTable.name })
+      .from(userTable)
+      .where(eq(userTable.id, userId));
+
+    return { task, activity, user };
   });
 
-  const [user] = await db
-    .select({ name: userTable.name })
-    .from(userTable)
-    .where(eq(userTable.id, userId));
-
-  await publishEvent("comment.created", {
-    ...activity,
-    comment: `**${user?.name}** commented:\n> ${content}`,
-    projectId: task.projectId,
-    workspaceId: task.workspaceId,
-  });
+  try {
+    await publishEvent("comment.created", {
+      ...activity,
+      comment: `**${user?.name}** commented:\n> ${content}`,
+      projectId: task.projectId,
+      workspaceId: task.workspaceId,
+    });
+  } catch {
+    console.error("Failed to publish comment.created event");
+  }
 
   // Notify any workspace members @mentioned in the comment (not the author).
   const mentionedIds = parseMentionIds(content).filter((id) => id !== userId);
   for (const mentionedId of mentionedIds) {
-    await createNotification({
-      userId: mentionedId,
-      type: "task_mention",
-      eventData: {
-        taskTitle: task.title,
-        mentionerName: user?.name ?? null,
-        projectId: task.projectId,
-        workspaceId: task.workspaceId,
-      },
-      resourceId: taskId,
-      resourceType: "task",
-    });
+    try {
+      await createNotification({
+        userId: mentionedId,
+        type: "task_mention",
+        eventData: {
+          taskTitle: task.title,
+          mentionerName: user?.name ?? null,
+          projectId: task.projectId,
+          workspaceId: task.workspaceId,
+        },
+        resourceId: taskId,
+        resourceType: "task",
+      });
+    } catch {
+      console.error("Failed to create mention notification");
+    }
   }
 
   if (
@@ -103,19 +112,23 @@ async function createComment(
     task.assigneeId !== userId &&
     !mentionedIds.includes(task.assigneeId)
   ) {
-    await createNotification({
-      userId: task.assigneeId,
-      type: "task_comment",
-      eventData: {
-        taskTitle: task.title,
-        commenterName: user?.name ?? null,
-        commentPreview: content.slice(0, 160),
-        projectId: task.projectId,
-        workspaceId: task.workspaceId,
-      },
-      resourceId: taskId,
-      resourceType: "task",
-    });
+    try {
+      await createNotification({
+        userId: task.assigneeId,
+        type: "task_comment",
+        eventData: {
+          taskTitle: task.title,
+          commenterName: user?.name ?? null,
+          commentPreview: content.slice(0, 160),
+          projectId: task.projectId,
+          workspaceId: task.workspaceId,
+        },
+        resourceId: taskId,
+        resourceType: "task",
+      });
+    } catch {
+      console.error("Failed to create assignee notification");
+    }
   }
 
   return activity;

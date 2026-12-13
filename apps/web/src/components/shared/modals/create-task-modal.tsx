@@ -233,7 +233,9 @@ function CreateTaskModalContent({
   const { data: workspaceLabels = [] } = useGetLabelsByWorkspace(
     workspace?.id || "",
   );
-  const { canCreateTasks, canCreateLabels } = useWorkspacePermission();
+  const { canCreateTasks, canCreateLabels, canUpdateTasks } =
+    useWorkspacePermission();
+  const canAddTaskLabels = canCreateLabels() && canUpdateTasks();
   const canCreateTaskCapability = canCreateTasks();
   const canCreateLabelCapability = canCreateLabels();
 
@@ -593,7 +595,8 @@ function CreateTaskModalContent({
         }),
       );
 
-      for (const label of labels) {
+      let labelAssignmentFailed = !canAddTaskLabels && labels.length > 0;
+      for (const label of canAddTaskLabels ? labels : []) {
         try {
           await createLabel({
             name: label.name,
@@ -601,8 +604,8 @@ function CreateTaskModalContent({
             taskId: savedTask.id,
             workspaceId: workspace.id,
           });
-        } catch (error) {
-          console.error("Failed to create label:", error);
+        } catch {
+          labelAssignmentFailed = true;
         }
       }
 
@@ -612,6 +615,10 @@ function CreateTaskModalContent({
       toast.success(t("common:modals.createTask.successCreated"), {
         icon: SquarePlusIcon,
       });
+
+      if (labelAssignmentFailed) {
+        toast.error(t("common:modals.createTask.labelCreateError"));
+      }
 
       if (createMore) {
         setTitle("");
@@ -1129,10 +1136,14 @@ function CreateTaskModalContent({
                 </PopoverContent>
               </Popover>
 
-              <Popover open={labelsOpen} onOpenChange={setLabelsOpen}>
+              <Popover
+                open={canAddTaskLabels && labelsOpen}
+                onOpenChange={setLabelsOpen}
+              >
                 <PopoverTrigger asChild>
                   <button
                     type="button"
+                    disabled={!canAddTaskLabels}
                     className={cn(
                       "flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors border border-border hover:bg-accent/50",
                       labels.length > 0

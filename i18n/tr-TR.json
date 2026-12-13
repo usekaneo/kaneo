@@ -4626,6 +4626,7 @@
 			"signInRejected": "Giriş sunucu tarafından kabul edilmedi.",
 			"tooManyRequests": "Çok fazla istek. Lütfen biraz bekleyin.",
 			"unreachable": "Sunucuya ulaşılamıyor. Bağlantınızı ve sunucu adresini kontrol edin.",
+			"httpsRequired": "Güvenli oturum açmak için bir HTTPS adresiyle bağlanın.",
 			"uploadFailed": "Yükleme başarısız ({{status}})"
 		},
 		"home": {
@@ -5059,7 +5060,7 @@
 			"selfHosted": "Kendi sunucunuzda",
 			"sendTo": "{{email}} adresine gönder",
 			"serverAddress": "Sunucu adresi",
-			"serverAddressHint": "Kaneo'yu açtığınız adres. TLS olmayan sunucular için http:// kullanın. API başka bir sunucuda çalışıyorsa API adresini girin.",
+			"serverAddressHint": "Kaneo’nun HTTPS adresini girin. API başka bir sunucudaysa API’nin HTTPS adresini kullanın.",
 			"signIn": "Giriş yap",
 			"signUp": {
 				"name": "Ad Soyad",

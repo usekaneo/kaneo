@@ -1,5 +1,5 @@
 {
-  "id": "27af8d7e-5946-4a91-afdd-6855535644bc",
+  "id": "239cd84c-07a4-45d2-8792-3f5c32e0d81b",
   "prevId": "7faaa9af-6deb-4d16-88cb-d439e3423332",
   "version": "7",
   "dialect": "postgresql",
@@ -2148,102 +2148,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.github_task_issue_history": {
-      "name": "github_task_issue_history",
-      "schema": "",
-      "columns": {
-        "task_id": {
-          "name": "task_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "repository_id": {
-          "name": "repository_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "issue_number": {
-          "name": "issue_number",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_from": {
-          "name": "created_from",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "github_task_issue_history_workspace_idx": {
-          "name": "github_task_issue_history_workspace_idx",
-          "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "github_task_issue_history_task_id_task_id_fk": {
-          "name": "github_task_issue_history_task_id_task_id_fk",
-          "tableFrom": "github_task_issue_history",
-          "tableTo": "task",
-          "columnsFrom": [
-            "task_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "cascade"
-        },
-        "github_task_issue_history_workspace_id_workspace_id_fk": {
-          "name": "github_task_issue_history_workspace_id_workspace_id_fk",
-          "tableFrom": "github_task_issue_history",
-          "tableTo": "workspace",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "cascade"
-        }
-      },
-      "compositePrimaryKeys": {
-        "github_task_issue_history_task_id_workspace_id_repository_id_issue_number_pk": {
-          "name": "github_task_issue_history_task_id_workspace_id_repository_id_issue_number_pk",
-          "columns": [
-            "task_id",
-            "workspace_id",
-            "repository_id",
-            "issue_number"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.import_run": {
       "name": "import_run",
       "schema": "",
@@ -3610,17 +3514,23 @@
         }
       },
       "indexes": {
-        "workspace_role_workspaceId_idx": {
-          "name": "workspace_role_workspaceId_idx",
+        "workspace_role_workspace_id_role_uidx": {
+          "name": "workspace_role_workspace_id_role_uidx",
           "columns": [
             {
               "expression": "workspace_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
+            },
+            {
+              "expression": "role",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
             }
           ],
-          "isUnique": false,
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}

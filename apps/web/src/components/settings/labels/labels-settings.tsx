@@ -12,6 +12,7 @@ import { SettingsRowsSkeleton } from "@/components/settings/settings-rows-skelet
 import { SettingsSection } from "@/components/settings/settings-section";
 import { Button } from "@/components/ui/button";
 import useGetLabelsByWorkspace from "@/hooks/queries/label/use-get-labels-by-workspace";
+import useGetMyProjectAccess from "@/hooks/queries/workspace-users/use-get-my-project-access";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 
 export function LabelsSettings() {
@@ -19,9 +20,11 @@ export function LabelsSettings() {
   const { workspace, canCreateLabels, canUpdateLabels, canDeleteLabels } =
     useWorkspacePermission();
   const canCreate = canCreateLabels();
-  const canUpdate = canUpdateLabels();
-  const canDelete = canDeleteLabels();
   const workspaceId = workspace?.id ?? "";
+  const { data: projectAccess } = useGetMyProjectAccess(workspaceId);
+  const hasFullProjectAccess = projectAccess?.projectAccess === "all";
+  const canUpdate = hasFullProjectAccess && canUpdateLabels();
+  const canDelete = hasFullProjectAccess && canDeleteLabels();
   const labelsQuery = useGetLabelsByWorkspace(workspaceId);
   const workspaceLabels = (labelsQuery.data ?? []).filter(
     (label) => !label.taskId,

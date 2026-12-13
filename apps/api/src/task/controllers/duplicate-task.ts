@@ -1,6 +1,12 @@
 import { createId } from "@paralleldrive/cuid2";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
+import {
+  isChoiceType,
+  omitHiddenChoices,
+  readHiddenOptions,
+  readOptions,
+} from "../../custom-field/choice-options";
 import db from "../../database";
 import {
   assetTable,
@@ -13,6 +19,7 @@ import {
   taskTable,
   userTable,
 } from "../../database/schema";
+import createActivities from "../../activity/controllers/create-activities";
 import { publishEvent } from "../../events";
 import { projectAccessCondition } from "../../project-access/project-access-condition";
 import { contentReferencesAsset } from "../../storage/cleanup-assets";
@@ -235,10 +242,24 @@ async function duplicateTask({
         eq(customFieldDefinitionTable.projectId, sourceTask.projectId),
       ),
     );
-  const customFields = sourceCustomFields.map(({ fieldId, value }) => ({
-    fieldId,
-    value: value ?? "",
-  }));
+  const definitionsById = new Map(
+    fieldDefinitions.map((definition) => [definition.id, definition]),
+  );
+  const customFields = sourceCustomFields.map(({ fieldId, value }) => {
+    const definition = definitionsById.get(fieldId);
+    const existing = value ?? "";
+    if (!definition || !isChoiceType(definition.type)) {
+      return { fieldId, value: existing };
+    }
+    const hidden = readHiddenOptions(
+      definition.hiddenOptions,
+      readOptions(definition.options),
+    );
+    return {
+      fieldId,
+      value: omitHiddenChoices(existing, definition.type, hidden),
+    };
+  });
   // Older tasks may predate a required field. Apply its current default, then
   // fail validation as creation does before copying anything in storage. An
   // occurrence leaves the field empty instead, so the series keeps going.
@@ -434,6 +455,21 @@ async function duplicateTask({
               )
               .returning()
           : [];
+
+      if (currentUserId) {
+        await createActivities(
+          [
+            {
+              taskId: task.id,
+              type: "created",
+              userId: currentUserId,
+              content: null,
+              eventData: {},
+            },
+          ],
+          tx,
+        );
+      }
 
       return { task, relations };
     });

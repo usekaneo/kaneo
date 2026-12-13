@@ -1,4 +1,5 @@
 import azAZ from "../../../../i18n/az-AZ.json";
+import daDK from "../../../../i18n/da-DK.json";
 import deDE from "../../../../i18n/de-DE.json";
 import elGR from "../../../../i18n/el-GR.json";
 import enUS from "../../../../i18n/en-US.json";
@@ -35,6 +36,7 @@ type Bundle = {
 
 const bundles: Record<SupportedLocale, Bundle> = {
   "az-AZ": azAZ,
+  "da-DK": daDK,
   "de-DE": deDE,
   "el-GR": elGR,
   "en-US": enUS,

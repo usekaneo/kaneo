@@ -4536,6 +4536,7 @@
 		"errors": {
 			"notSignedIn": "No has iniciado sesión",
 			"unreachable": "No se puede conectar con el servidor. Comprueba tu conexión y la dirección del servidor.",
+			"httpsRequired": "Conéctate con una dirección HTTPS para iniciar sesión de forma segura.",
 			"sessionExpired": "Tu sesión ha caducado. Vuelve a iniciar sesión.",
 			"forbidden": "No tienes permiso para hacer eso.",
 			"notFound": "No encontrado.",
@@ -4557,7 +4558,7 @@
 			"captcha": "Este servidor requiere una verificación en el navegador para este paso. Usa «Continuar en el navegador».",
 			"invalidClient": "Este servidor no permite iniciar sesión con dispositivos. Pide a su administrador que añada «kaneo-cli» a DEVICE_AUTH_CLIENT_IDS, o inicia sesión con contraseña o clave de API.",
 			"serverAddress": "Dirección del servidor",
-			"serverAddressHint": "La dirección en la que abres Kaneo. Usa http:// para servidores sin TLS. Si la API está en otro host, introduce la dirección de la API.",
+			"serverAddressHint": "Introduce la dirección HTTPS de Kaneo. Si la API está en otro servidor, introduce la dirección HTTPS de la API.",
 			"connect": "Conectar",
 			"recent": "Recientes",
 			"change": "Cambiar",

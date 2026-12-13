@@ -126,12 +126,14 @@ async function waitForWebhookLock() {
 }
 
 describe("instance webhook administration", () => {
-  it("gates every endpoint by session and instance:settings, rejecting API keys", async () => {
+  it("requires both instance settings and audit read access for every endpoint", async () => {
     const { webhook } = await create();
     const plain = await signInWithRole(app, "user");
     const { key } = await auth.api.createApiKey({
       body: { userId: admin.userId },
     });
+    await insertInstanceRole("settings-manager", ["instance:settings"]);
+    const settingsManager = await signInWithRole(app, "settings-manager");
     const routes = [
       ["GET", "/webhooks"],
       ["POST", "/webhooks"],
@@ -145,6 +147,7 @@ describe("instance webhook administration", () => {
       for (const [api, expected] of [
         [adminApi(app, {}), 401],
         [plain.api, 403],
+        [settingsManager.api, 403],
         [adminApi(app, { "x-api-key": key }), 403],
         [adminApi(app, { authorization: `Bearer ${key}` }), 403],
       ] as const) {
@@ -161,7 +164,10 @@ describe("instance webhook administration", () => {
         ).toBe(expected);
       }
     }
-    await insertInstanceRole("webhooks-manager", ["instance:settings"]);
+    await insertInstanceRole("webhooks-manager", [
+      "instance:settings",
+      "audit:read",
+    ]);
     const manager = await signInWithRole(app, "webhooks-manager");
     expect((await manager.api("/webhooks")).status).toBe(200);
     expect(

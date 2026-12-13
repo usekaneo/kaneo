@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { Ellipsis, Plus } from "lucide-react-native";
 import { useState } from "react";
@@ -38,8 +39,18 @@ export default function LabelsScreen() {
   const { run, busy } = useAction();
   const capabilities = useWorkspaceCapabilities(workspaceId);
   const canCreate = capabilities.data?.createLabels === true;
-  const canUpdate = capabilities.data?.updateLabels === true;
-  const canDelete = capabilities.data?.deleteLabels === true;
+  const projectAccess = useQuery({
+    queryKey: ["my-project-access", workspaceId],
+    queryFn: () => api.myProjectAccess(workspaceId),
+    enabled: Boolean(workspaceId),
+  });
+  const canChangeTaskLabels =
+    projectAccess.data?.projectAccess === "all" &&
+    capabilities.data?.updateTasks === true;
+  const canUpdate =
+    canChangeTaskLabels && capabilities.data?.updateLabels === true;
+  const canDelete =
+    canChangeTaskLabels && capabilities.data?.deleteLabels === true;
   const labels = useWorkspaceLabels(workspaceId);
   const [editing, setEditing] = useState<Label | "new" | null>(null);
   const [menu, setMenu] = useState<Label | null>(null);
@@ -50,10 +61,15 @@ export default function LabelsScreen() {
     <Screen>
       <Scroll
         bottomPadding={40}
-        refreshing={labels.isRefetching || capabilities.isRefetching}
+        refreshing={
+          labels.isRefetching ||
+          capabilities.isRefetching ||
+          projectAccess.isRefetching
+        }
         onRefresh={() => {
           void labels.refetch();
           void capabilities.refetch();
+          void projectAccess.refetch();
         }}
       >
         <PageHeader

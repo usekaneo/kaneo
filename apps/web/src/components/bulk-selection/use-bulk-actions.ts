@@ -36,7 +36,7 @@ export function useBulkActions(
   );
   const { canUpdateTasks, canDeleteTasks, canAssignTasks, canUpdateLabels } =
     useWorkspacePermission();
-  const [deleteCount, setDeleteCount] = useState<number | null>(null);
+  const [deleteTaskIds, setDeleteTaskIds] = useState<string[] | null>(null);
   const [lastDeleteCount, setLastDeleteCount] = useState(0);
 
   const labels = useMemo(() => {
@@ -141,24 +141,27 @@ export function useBulkActions(
         t("tasks:bulk.archiveError"),
       ),
     deleteConfirm: {
-      open: deleteCount !== null,
-      count: deleteCount ?? lastDeleteCount,
+      open: deleteTaskIds !== null,
+      count: deleteTaskIds?.length ?? lastDeleteCount,
       pending: operations.isDeleting,
       request: () => {
-        setDeleteCount(count);
-        setLastDeleteCount(count);
+        if (deleteTaskIds || count === 0) return;
+        const targets = taskIds();
+        setDeleteTaskIds(targets);
+        setLastDeleteCount(targets.length);
       },
       onOpenChange: (open: boolean) => {
-        if (!open) setDeleteCount(null);
+        if (!open) setDeleteTaskIds(null);
       },
       confirm: async () => {
-        const deleted = deleteCount ?? count;
+        if (!deleteTaskIds) return;
         try {
-          await operations.bulkDelete(taskIds());
-          toast.success(t("tasks:bulk.deleteSuccess", { count: deleted }), {
-            icon: Trash2Icon,
-          });
-          setDeleteCount(null);
+          await operations.bulkDelete(deleteTaskIds);
+          toast.success(
+            t("tasks:bulk.deleteSuccess", { count: deleteTaskIds.length }),
+            { icon: Trash2Icon },
+          );
+          setDeleteTaskIds(null);
           clearSelection();
         } catch (_error) {
           toast.error(t("tasks:bulk.deleteError"));

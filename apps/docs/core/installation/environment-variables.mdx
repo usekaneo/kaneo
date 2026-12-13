@@ -159,7 +159,7 @@ Name | Description |
 
 ### GitHub integration
 
-Repository sync and webhooks use a [GitHub App](https://docs.github.com/en/apps/creating-github-apps/about-creating-github-apps). These variables do not enable GitHub sign-in; configure [GitHub SSO](#github-sso) separately if you want both.
+Repository sync and webhooks use a [GitHub App](https://docs.github.com/en/apps/creating-github-apps/about-creating-github-apps). Also configure [GitHub SSO](#github-sso) so users can link their GitHub account before connecting a repository. The account link is required even if they sign in to Kaneo another way.
 
 Name | Description |
 --- | --- |
@@ -256,7 +256,7 @@ When upgrading, remove `SMTP_IGNORE_TLS=true` and verify delivery with the corre
 ## Key points
 
 - If you enable GitHub SSO, create a GitHub OAuth App in [GitHub Developer Settings](https://github.com/settings/developers) and set `GITHUB_OAUTH_CLIENT_ID` / `GITHUB_OAUTH_CLIENT_SECRET` (or the legacy `GITHUB_CLIENT_*` variables). See the [GitHub SSO guide](/core/social-providers/github).
-- If you use the GitHub repository integration, configure a GitHub App and set the integration variables in [GitHub integration](#github-integration). See the [GitHub integration configuration](/core/integrations/github/configuration) guide.
+- If you use the GitHub repository integration, configure the [GitHub App variables](#github-integration) for sync and the [GitHub OAuth variables](#github-sso) for account linking. See the [GitHub integration configuration](/core/integrations/github/configuration) guide.
 - If you enable Google SSO, you need to set up the Google app which is used to authenticate users in the [Google Cloud Console](https://console.cloud.google.com/). See the [Google SSO guide](/core/social-providers/google).
 - If you enable Discord SSO, you need to set up the Discord application which is used to authenticate users in the [Discord Developer Portal](https://discord.com/developers/applications). See the [Discord SSO guide](/core/social-providers/discord).
 - If you enable Custom OAuth/OIDC, you need to configure your identity provider with the appropriate redirect URI. See the [Custom OAuth/OIDC guide](/core/social-providers/custom-oauth).

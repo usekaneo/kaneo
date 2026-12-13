@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import type { BoardFilters } from "./board-filters";
 import type Task from "@/types/task";
 import {
@@ -100,6 +100,44 @@ describe("taskMatchesFilters", () => {
           context,
         ),
       ).toBe(expected);
+    },
+  );
+
+  it.each([
+    ["2026-10-19", "2026-10-19", false, true],
+    ["2026-10-19T00:00:00.000Z", "2026-10-18", true, false],
+  ])(
+    "matches %s on its local calendar day and week in Los Angeles",
+    (dueDate, localDay, dueThisWeek, dueNextWeek) => {
+      vi.stubEnv("TZ", "America/Los_Angeles");
+      try {
+        const dueTask = task({ dueDate });
+        const localContext = { ...context, today: new Date(2026, 9, 14) };
+
+        expect(
+          taskMatchesFilters(
+            dueTask,
+            { ...noFilters, dueDate: [`exact:${localDay}`] },
+            localContext,
+          ),
+        ).toBe(true);
+        expect(
+          taskMatchesFilters(
+            dueTask,
+            { ...noFilters, dueDate: ["dueThisWeek"] },
+            localContext,
+          ),
+        ).toBe(dueThisWeek);
+        expect(
+          taskMatchesFilters(
+            dueTask,
+            { ...noFilters, dueDate: ["dueNextWeek"] },
+            localContext,
+          ),
+        ).toBe(dueNextWeek);
+      } finally {
+        vi.unstubAllEnvs();
+      }
     },
   );
 

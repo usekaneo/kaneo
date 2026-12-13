@@ -10856,7 +10856,7 @@
           "Authentication"
         ],
         "summary": "Get OAuth id token",
-        "description": "Get the id_token for the current user's custom OAuth account. Returns null when the user signed in another way.",
+        "description": "Get the ID token for the current user's custom OAuth logout. Requires a browser cookie session. Returns null when no custom OAuth account exists.",
         "responses": {
           "200": {
             "description": "The id_token if available",
@@ -10870,6 +10870,16 @@
           },
           "401": {
             "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A browser cookie session is required",
             "content": {
               "application/json": {
                 "schema": {
@@ -13160,7 +13170,7 @@
           "Tasks"
         ],
         "summary": "Reorder or move cards",
-        "description": "Atomically update positions and optional column status for cards in one project. Other task fields are preserved.",
+        "description": "Atomically update positions and optional column status for cards in one project. Other task fields are preserved. Each array is limited to 10,000 entries.",
         "requestBody": {
           "required": true,
           "content": {
@@ -13197,6 +13207,7 @@
                         "status"
                       ]
                     },
+                    "maxItems": 10000,
                     "description": "Previous complete contents of the affected columns; stale snapshots return 409"
                   },
                   "tasks": {
@@ -13221,7 +13232,8 @@
                         "position"
                       ]
                     },
-                    "minItems": 1
+                    "minItems": 1,
+                    "maxItems": 10000
                   }
                 },
                 "required": [
@@ -13304,6 +13316,16 @@
           },
           "409": {
             "description": "Board changed or task moved; refresh before reordering",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 2 MiB",
             "content": {
               "application/json": {
                 "schema": {
@@ -17117,7 +17139,7 @@
           "Labels"
         ],
         "summary": "Create label",
-        "description": "Create a new label in a workspace",
+        "description": "Create a new label in a workspace. Adding it to a task also requires task:update permission.",
         "requestBody": {
           "required": true,
           "content": {
@@ -17179,7 +17201,7 @@
             }
           },
           "403": {
-            "description": "Missing label:create permission",
+            "description": "Missing label:create or task:update permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -17284,7 +17306,7 @@
           "Labels"
         ],
         "summary": "Update label",
-        "description": "Update an existing label",
+        "description": "Update an existing label. Requires task:update permission. Editing a workspace-wide label also requires access to all projects.",
         "parameters": [
           {
             "schema": {
@@ -17349,7 +17371,7 @@
             }
           },
           "403": {
-            "description": "No access to the project, or missing label:update permission",
+            "description": "No access to the project, or missing label:update or task:update permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -17389,7 +17411,7 @@
           "Labels"
         ],
         "summary": "Delete label",
-        "description": "Delete a label by ID. Large workspace cascades remove at most 25 task copies per request. Repeat DELETE with the same ID after HTTP 202 until HTTP 200 completes the operation. The persisted start boundary allows safe resumption after a disconnect. HTTP 429 asks the caller to retry later.",
+        "description": "Delete a label by ID. Requires task:update permission. Deleting a workspace-wide label also requires access to all projects. Large workspace cascades remove at most 25 task copies per request. Repeat DELETE with the same ID after HTTP 202 until HTTP 200 completes the operation. The persisted start boundary allows safe resumption after a disconnect. HTTP 429 asks the caller to retry later.",
         "parameters": [
           {
             "schema": {
@@ -17432,7 +17454,7 @@
             }
           },
           "403": {
-            "description": "No access to the project, or missing label:delete permission",
+            "description": "No access to the project, or missing label:delete or task:update permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -17471,7 +17493,7 @@
           "Labels"
         ],
         "summary": "Attach label to task",
-        "description": "Attach an existing label to a task",
+        "description": "Attach an existing label to a task. Requires task:update permission.",
         "parameters": [
           {
             "schema": {
@@ -17532,7 +17554,7 @@
             }
           },
           "403": {
-            "description": "No access to the project, or missing label:update permission",
+            "description": "No access to the project, or missing label:update or task:update permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -17572,7 +17594,7 @@
           "Labels"
         ],
         "summary": "Detach label from task",
-        "description": "Detach a label from its current task",
+        "description": "Detach a label from its current task. Requires task:update permission.",
         "parameters": [
           {
             "schema": {
@@ -17615,7 +17637,7 @@
             }
           },
           "403": {
-            "description": "No access to the project, or missing label:update permission",
+            "description": "No access to the project, or missing label:update or task:update permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -28441,7 +28463,7 @@
           "Admin"
         ],
         "summary": "Email a password reset link",
-        "description": "Email the user a single-use link to choose a new password, using the regular reset lifetime. The link is never returned to the administrator. Requires the `users:credentials` instance permission; API keys are rejected.",
+        "description": "Email the user a single-use link to choose a new password, using the regular reset lifetime. The link is never returned to the administrator. Requires the `users:credentials` instance permission. Cookie-authenticated requests require a trusted origin. API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -28537,7 +28559,7 @@
           "Admin"
         ],
         "summary": "Email a verification link",
-        "description": "Email the user a link, valid for 24 hours, that confirms their email address. The link is never returned to the administrator. Requires the `users:credentials` instance permission; API keys are rejected.",
+        "description": "Email the user a link, valid for 24 hours, that confirms their email address. The link is never returned to the administrator. Requires the `users:credentials` instance permission. Cookie-authenticated requests require a trusted origin. API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -28886,7 +28908,7 @@
           "Admin"
         ],
         "summary": "Update a user",
-        "description": "Change a user's name, email, or instance role. A new email must be verified again. You can't change your own role or remove the last administrator. Requires the `users:update` instance permission; API keys are rejected.",
+        "description": "Change a user's name, email, or instance role. Only instance administrators can change a login email, and the new address must be verified again. You can't change your own role or remove the last administrator. Requires the `users:update` instance permission; API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -29757,7 +29779,7 @@
         ],
         "operationId": "listInstanceWebhooks",
         "summary": "List instance webhooks",
-        "description": "Returns configuration without signing secrets. Requires the instance:settings instance permission and a user session. API keys are rejected.",
+        "description": "Returns configuration without signing secrets. Requires both the instance:settings and audit:read instance permissions and a user session. API keys are rejected.",
         "responses": {
           "200": {
             "description": "Instance webhooks",
@@ -29780,7 +29802,7 @@
             }
           },
           "403": {
-            "description": "The caller lacks instance:settings or used an API key",
+            "description": "The caller lacks instance:settings or audit:read, or used an API key",
             "content": {
               "application/json": {
                 "schema": {
@@ -29810,7 +29832,7 @@
         ],
         "operationId": "createInstanceWebhook",
         "summary": "Create an instance webhook",
-        "description": "The signing secret is returned once. URLs must resolve to public addresses (HTTPS in production). Requires the instance:settings instance permission and a user session. API keys are rejected.",
+        "description": "The signing secret is returned once. URLs must resolve to public addresses (HTTPS in production). Requires both the instance:settings and audit:read instance permissions and a user session. API keys are rejected.",
         "requestBody": {
           "required": true,
           "content": {
@@ -29886,7 +29908,7 @@
             }
           },
           "403": {
-            "description": "The caller lacks instance:settings or used an API key",
+            "description": "The caller lacks instance:settings or audit:read, or used an API key",
             "content": {
               "application/json": {
                 "schema": {
@@ -29928,7 +29950,7 @@
         ],
         "operationId": "updateInstanceWebhook",
         "summary": "Update an instance webhook",
-        "description": "Requires the instance:settings instance permission and a user session. API keys are rejected.",
+        "description": "Requires both the instance:settings and audit:read instance permissions and a user session. API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -30015,7 +30037,7 @@
             }
           },
           "403": {
-            "description": "The caller lacks instance:settings or used an API key",
+            "description": "The caller lacks instance:settings or audit:read, or used an API key",
             "content": {
               "application/json": {
                 "schema": {
@@ -30045,7 +30067,7 @@
         ],
         "operationId": "deleteInstanceWebhook",
         "summary": "Delete an instance webhook",
-        "description": "Requires the instance:settings instance permission and a user session. API keys are rejected.",
+        "description": "Requires both the instance:settings and audit:read instance permissions and a user session. API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -30079,7 +30101,7 @@
             }
           },
           "403": {
-            "description": "The caller lacks instance:settings or used an API key",
+            "description": "The caller lacks instance:settings or audit:read, or used an API key",
             "content": {
               "application/json": {
                 "schema": {
@@ -30111,7 +30133,7 @@
         ],
         "operationId": "rotateInstanceWebhookSecret",
         "summary": "Rotate a webhook signing secret",
-        "description": "Returns the new secret once. Queued deliveries use the new secret. Requires the instance:settings instance permission and a user session. API keys are rejected.",
+        "description": "Returns the new secret once. Queued deliveries use the new secret. Requires both the instance:settings and audit:read instance permissions and a user session. API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -30145,7 +30167,7 @@
             }
           },
           "403": {
-            "description": "The caller lacks instance:settings or used an API key",
+            "description": "The caller lacks instance:settings or audit:read, or used an API key",
             "content": {
               "application/json": {
                 "schema": {
@@ -30187,7 +30209,7 @@
         ],
         "operationId": "testInstanceWebhook",
         "summary": "Queue a test webhook delivery",
-        "description": "Queues a webhook.test event regardless of selected categories. Requires the instance:settings instance permission and a user session. API keys are rejected.",
+        "description": "Queues a webhook.test event regardless of selected categories. Requires both the instance:settings and audit:read instance permissions and a user session. API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -30221,7 +30243,7 @@
             }
           },
           "403": {
-            "description": "The caller lacks instance:settings or used an API key",
+            "description": "The caller lacks instance:settings or audit:read, or used an API key",
             "content": {
               "application/json": {
                 "schema": {
@@ -30263,7 +30285,7 @@
         ],
         "operationId": "listInstanceWebhookDeliveries",
         "summary": "List recent webhook deliveries",
-        "description": "The latest 20 deliveries, without payloads, URLs, secrets or response bodies. Requires the instance:settings instance permission and a user session. API keys are rejected.",
+        "description": "The latest 20 deliveries, without payloads, URLs, secrets or response bodies. Requires both the instance:settings and audit:read instance permissions and a user session. API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -30300,7 +30322,7 @@
             }
           },
           "403": {
-            "description": "The caller lacks instance:settings or used an API key",
+            "description": "The caller lacks instance:settings or audit:read, or used an API key",
             "content": {
               "application/json": {
                 "schema": {

@@ -74,6 +74,7 @@ const webhookRoute = createRoute({
 });
 
 const getWorkspaceBillingRoute = createRoute({
+  middleware: [requireUserSession] as const,
   ...cloudOnly,
   method: "get",
   operationId: "getWorkspaceBilling",
@@ -88,6 +89,7 @@ const getWorkspaceBillingRoute = createRoute({
       "Billing state for the workspace",
       workspaceBillingSchema,
     ),
+    403: errorResponse("A user session is required"),
     404: errorResponse("Workspace not found"),
   },
 });

@@ -4546,6 +4546,7 @@
 			"signInRejected": "伺服器拒絕登入。",
 			"tooManyRequests": "請求過多，請稍候。",
 			"unreachable": "無法連線至伺服器。請檢查網路連線和伺服器位址。",
+			"httpsRequired": "請使用 HTTPS 位址安全登入。",
 			"uploadFailed": "上傳失敗（{{status}}）"
 		},
 		"home": {
@@ -4975,7 +4976,7 @@
 			"selfHosted": "自行架設",
 			"sendTo": "寄送至 {{email}}",
 			"serverAddress": "伺服器位址",
-			"serverAddressHint": "開啟 Kaneo 時使用的位址。未啟用 TLS 的伺服器請使用 http://。如果 API 在其他主機上執行，請輸入 API 位址。",
+			"serverAddressHint": "請輸入 Kaneo 的 HTTPS 位址。如果 API 在其他主機上執行，請輸入 API 的 HTTPS 位址。",
 			"signIn": "登入",
 			"signUp": {
 				"name": "姓名",

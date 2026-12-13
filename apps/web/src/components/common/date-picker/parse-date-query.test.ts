@@ -35,6 +35,14 @@ describe("parseDateQuery", () => {
     expect(parseDateQuery("sat", now, 1, day(9, 17))).toEqual(day(9, 17));
   });
 
+  it("finds the chosen weekday near a distant minimum date", () => {
+    const earliest = day(0, 1, 2400);
+    const result = parseDateQuery("fri", now, 1, earliest);
+    expect(result?.getDay()).toBe(5);
+    expect(result?.getTime()).toBeGreaterThanOrEqual(earliest.getTime());
+    expect(result?.getTime()).toBeLessThan(day(0, 8, 2400).getTime());
+  });
+
   it.each(["", "t", "soon", "feb 30", "2026-02-31", "ju 4"])(
     "ignores %s",
     (query) => {

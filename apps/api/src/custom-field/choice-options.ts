@@ -81,3 +81,16 @@ export function findNewHiddenPicks(
     (option) => hidden.includes(option) && !kept.has(option),
   );
 }
+
+export function omitHiddenChoices(
+  value: string,
+  type: ChoiceType,
+  hidden: string[],
+): string {
+  if (hidden.length === 0) return value;
+  const choices = parseChoiceValue(value, type);
+  const visible = choices.filter((choice) => !hidden.includes(choice));
+  if (visible.length === choices.length) return value;
+  if (type === "dropdown") return visible[0] ?? "";
+  return visible.length > 0 ? JSON.stringify(visible) : "";
+}

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { DndContextProps } from "@dnd-kit/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
@@ -40,6 +41,23 @@ const { mountRow, unmountRow, renderRow, navigate } = vi.hoisted(() => ({
   navigate: vi.fn(),
 }));
 
+const { captureDragHandlers, reorder } = vi.hoisted(() => ({
+  captureDragHandlers: vi.fn<(props: DndContextProps) => void>(),
+  reorder: vi.fn(),
+}));
+
+vi.mock("@dnd-kit/core", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@dnd-kit/core")>();
+  return {
+    ...original,
+    DndContext: (props: DndContextProps) => {
+      captureDragHandlers(props);
+      return <original.DndContext {...props} />;
+    },
+    DragOverlay: ({ children }: { children?: ReactNode }) => children,
+  };
+});
+
 vi.mock("./backlog-task-row", async () => {
   const { useEffect } = await import("react");
   return {
@@ -59,7 +77,7 @@ vi.mock("@tanstack/react-router", () => ({
   useRouter: () => ({ preloadRoute: () => Promise.resolve() }),
 }));
 vi.mock("@/hooks/mutations/task/use-reorder-tasks", () => ({
-  useReorderTasks: () => ({ mutate: vi.fn(), isPending: false }),
+  useReorderTasks: () => ({ mutate: reorder, isPending: false }),
 }));
 vi.mock("../shared/modals/create-task-modal", () => ({
   default: ({ open, status }: { open: boolean; status: string }) =>
@@ -237,6 +255,40 @@ describe("backlog row lifecycle", () => {
     expect(mountRow).not.toHaveBeenCalled();
     expect(unmountRow).not.toHaveBeenCalled();
   });
+});
+
+it("clears the drag state and restores task shortcuts when a drag is cancelled", () => {
+  render(<BacklogListView project={project} />, { wrapper: Providers });
+
+  const dragStart = {
+    active: {
+      id: "planned-0",
+      data: { current: undefined },
+      rect: { current: { initial: null, translated: null } },
+    },
+    activatorEvent: new MouseEvent("mousedown"),
+  };
+  act(() => {
+    captureDragHandlers.mock.lastCall?.[0].onDragStart?.(dragStart);
+  });
+  expect(screen.getByText("planned task 0")).toBeInTheDocument();
+
+  fireEvent.keyDown(document.body, { key: "j", code: "KeyJ" });
+  const selection = useBacklogBulkSelectionStore.getState;
+  expect(selection().focusedTaskId).toBeNull();
+
+  act(() => {
+    captureDragHandlers.mock.lastCall?.[0].onDragCancel?.({
+      ...dragStart,
+      collisions: null,
+      delta: { x: 0, y: 0 },
+      over: null,
+    });
+  });
+  expect(screen.queryByText("planned task 0")).not.toBeInTheDocument();
+  fireEvent.keyDown(document.body, { key: "j", code: "KeyJ" });
+  expect(selection().focusedTaskId).toBe("planned-0");
+  expect(reorder).not.toHaveBeenCalled();
 });
 
 it("sends only position changes when reordering around a hidden backlog task", () => {

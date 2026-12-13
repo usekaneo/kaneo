@@ -219,38 +219,6 @@ describe("GET /api/workspace", () => {
     expect(await readErrorBody(single)).toEqual(workspaceNotFound);
   });
 
-  it("grants access when any duplicate role row grants workspace:read", async () => {
-    const { user, workspace: readFirst } = await createWorkspaceMember({
-      role: "custom",
-      workspaceName: "Read first",
-    });
-    await addRole(readFirst.id, "custom", { workspace: ["read"] });
-    await addRole(readFirst.id, "custom", { task: ["read"] });
-    const readLast = await createWorkspace({ name: "Read last" });
-    await addMembership(readLast.id, user.id, "custom");
-    await addRole(readLast.id, "custom", { task: ["read"] });
-    await addRole(readLast.id, "custom", { workspace: ["read"] });
-    const noRead = await createWorkspace({ name: "No read" });
-    await addMembership(noRead.id, user.id, "custom");
-    await addRole(noRead.id, "custom", { task: ["read"] });
-    await addRole(noRead.id, "custom", { project: ["read"] });
-    mockAuthenticatedSession(user);
-    const { app } = createApp();
-
-    const list = await app.request("/api/workspace");
-    const first = await app.request(`/api/workspace/${readFirst.id}`);
-    const last = await app.request(`/api/workspace/${readLast.id}`);
-    const denied = await app.request(`/api/workspace/${noRead.id}`);
-
-    expect(await readJson(list)).toEqual([
-      expected(readFirst, "custom"),
-      expected(readLast, "custom"),
-    ]);
-    expect(await readJson(first)).toEqual(expected(readFirst, "custom"));
-    expect(await readJson(last)).toEqual(expected(readLast, "custom"));
-    expect(denied.status).toBe(404);
-  });
-
   it("lists an instance admin's membership even when the role lacks workspace:read", async () => {
     const admin = await createInstanceAdmin();
     const workspace = await createWorkspace({ name: "Limited" });

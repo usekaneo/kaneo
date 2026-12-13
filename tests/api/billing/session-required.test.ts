@@ -77,6 +77,14 @@ function request(app: ReturnType<typeof appFor>, url: string, method: string) {
 
 describe("sensitive account routes require a session", () => {
   beforeEach(() => vi.clearAllMocks());
+  it("restricts the OAuth logout hint to cookie sessions", async () => {
+    const response = await appFor(null).request("/oauth/id-token", {
+      headers: { authorization: "Bearer interactive-session-token" },
+    });
+    expect(response.status).toBe(403);
+    expect(mocks.token).not.toHaveBeenCalled();
+  });
+
   for (const [url, method, effect] of endpoints) {
     it.each([
       { id: "readonly-key", permissions: { task: ["read"] } },

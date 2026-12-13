@@ -5,7 +5,7 @@ description: Sync GitHub issues, comments, and pull requests with Kaneo projects
 
 A self-hosted Kaneo instance uses a GitHub App for repository sync. Create the app once, install it on the repositories you need, then [connect each Kaneo project](/core/integrations/github/configuration).
 
-GitHub sign-in is a separate feature. Use the [GitHub sign-in guide](/core/social-providers/github) for that setup.
+GitHub App credentials authenticate repository sync. Connecting a repository also requires the Kaneo user to link their GitHub account, which uses a separate OAuth App. Configure the [GitHub OAuth settings](/core/social-providers/github) even when users sign in to Kaneo with another method; otherwise the account-linking action is unavailable.
 
 ## 1. Register the app
 
@@ -39,7 +39,7 @@ Create the app. GitHub’s [app registration guide](https://docs.github.com/en/a
 
 On the app’s settings page, record its **App ID** and app slug. Generate and download a private key from **Private keys**. Keep the webhook secret you chose earlier.
 
-Kaneo’s repository integration needs the App ID, private key, and webhook secret. It does not use the app’s OAuth Client ID or Client Secret for repository access.
+Kaneo’s repository sync needs the App ID, private key, and webhook secret. These App credentials are different from the OAuth Client ID and Client Secret used to link a user’s GitHub account. Both pieces are required to connect a project: the App credentials authenticate sync, and the OAuth settings enable the account link checked during repository verification.
 
 ## 4. Install on your repositories
 

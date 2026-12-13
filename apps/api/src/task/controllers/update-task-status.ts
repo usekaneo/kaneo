@@ -3,7 +3,10 @@ import { HTTPException } from "hono/http-exception";
 import { withLockedTask } from "./with-locked-task";
 import { taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
-import { publishTaskMutation } from "./task-mutation-effects";
+import {
+  publishTaskMutation,
+  recordTaskMutation,
+} from "./task-mutation-effects";
 import { resolveTaskStatusColumn } from "./resolve-task-status-column";
 
 async function updateTaskStatus({
@@ -37,6 +40,8 @@ async function updateTaskStatus({
         message: "Failed to update task status",
       });
     }
+
+    await recordTaskMutation(tx, existingTask, { status }, currentUserId);
 
     return updatedTask;
   });
