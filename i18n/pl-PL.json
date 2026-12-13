@@ -2599,7 +2599,8 @@
 			"revokeConfirm": "Unieważnij kanał",
 			"revokeConfirmDescription": "Aplikacje kalendarza korzystające z tego linku przestaną otrzymywać aktualizacje. Tej operacji nie można cofnąć.",
 			"revokeConfirmTitle": "Unieważnić ten kanał?",
-			"revoking": "Unieważnianie…"
+			"revoking": "Unieważnianie…",
+			"projectLabel": "{{name}} (tylko w tym projekcie)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {

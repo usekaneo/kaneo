@@ -1103,6 +1103,18 @@ subscribeToEvent<{ notificationId: string; userId: string }>(
   },
 );
 
+// The workspace catalog is shared, but its assignments can be private.
+subscribeToEvent<{ workspaceId: string }>(
+  "workspace.labels_updated",
+  async ({ workspaceId }) => {
+    for (const userId of await listWorkspaceRecipientIds(workspaceId))
+      broadcastToUser(userId, {
+        type: "WORKSPACE_LABELS_UPDATED",
+        workspaceId,
+      });
+  },
+);
+
 subscribeToEvent<{ workspaceId: string; pluginId: string; enabled: boolean }>(
   "workspace_plugin.updated",
   async ({ workspaceId, pluginId, enabled }) => {

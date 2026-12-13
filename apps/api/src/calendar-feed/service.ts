@@ -6,9 +6,7 @@ import {
   eq,
   exists,
   gt,
-  inArray,
   isNotNull,
-  isNull,
   or,
   type SQLWrapper,
   sql,
@@ -22,6 +20,7 @@ import {
   taskTable,
 } from "../database/schema";
 import { boundedTaskRead } from "../task/bounded-read";
+import { calendarAssignmentFilter, resolveCalendarLabels } from "./labels";
 import { workspaceIsActive } from "../workspace/archive/active-workspace-sql";
 import { type CalendarTask, streamCalendar } from "./ical";
 
@@ -41,81 +40,21 @@ export async function createCalendarFeed(
   workspaceId: string,
   labelIds: string[],
   timeZone: string,
-  canCreateLabels: boolean,
+  userId: string,
 ) {
   return db.transaction(async (tx) => {
-    const ids = [...new Set(labelIds)];
-    const labels = await tx
-      .select({
-        id: labelTable.id,
-        name: labelTable.name,
-        color: labelTable.color,
-      })
-      .from(labelTable)
-      .where(
-        and(
-          eq(labelTable.workspaceId, workspaceId),
-          inArray(labelTable.id, ids),
-          isNull(labelTable.deletionStartedAt),
-        ),
-      );
-    if (labels.length !== ids.length) {
-      throw new HTTPException(400, {
-        message: "Select labels from this workspace",
-      });
-    }
-    // Task assignments are disposable. Older workspaces may have no definition,
-    // so materialize one and keep subscriptions tied to that persistent row.
-    const definitions = [
-      ...new Map(labels.map((label) => [label.name, label])).values(),
-    ].sort((a, b) => a.name.localeCompare(b.name));
-    if (canCreateLabels && definitions.length) {
-      await tx
-        .insert(labelTable)
-        .values(
-          definitions.map(({ name, color }) => ({
-            name,
-            color,
-            workspaceId,
-            taskId: null,
-          })),
-        )
-        .onConflictDoNothing({
-          target: [labelTable.workspaceId, labelTable.name],
-          where: isNull(labelTable.taskId),
-        });
-    }
-    const roots = await tx
-      .select({ id: labelTable.id })
-      .from(labelTable)
-      .where(
-        and(
-          eq(labelTable.workspaceId, workspaceId),
-          inArray(
-            labelTable.name,
-            definitions.map((label) => label.name),
-          ),
-          isNull(labelTable.taskId),
-          isNull(labelTable.deletionStartedAt),
-        ),
-      )
-      .orderBy(asc(labelTable.name));
-    if (roots.length !== definitions.length) {
-      if (!canCreateLabels) {
-        throw new HTTPException(403, {
-          message:
-            "Creating a workspace label definition requires label:create permission",
-        });
-      }
-      throw new HTTPException(400, {
-        message: "Select labels that are not being deleted",
-      });
-    }
+    const selectors = await resolveCalendarLabels(
+      tx,
+      projectId,
+      workspaceId,
+      userId,
+      labelIds,
+    );
     const [feed] = await tx
       .insert(calendarFeedTable)
       .values({
         projectId,
-        labelIds: roots.map((label) => label.id),
+        labelIds: selectors,
         timeZone,
         token: randomBytes(32).toString("hex"),
       })
@@ -169,21 +108,10 @@ export async function getCalendarFeed(token: string) {
   if (!record)
     throw new HTTPException(404, { message: "Calendar feed not found" });
   const { feed, project } = record;
-  // Resolve IDs on every refresh so renaming a label preserves subscriptions.
-  // Missing/deleted labels must never broaden a feed to all project tasks.
-  const labels = feed.labelIds.length
-    ? await db
-        .select({ name: labelTable.name })
-        .from(labelTable)
-        .where(
-          and(
-            eq(labelTable.workspaceId, project.workspaceId),
-            inArray(labelTable.id, feed.labelIds),
-          ),
-        )
-    : [];
+  const assignmentFilter = feed.labelIds.length
+    ? calendarAssignmentFilter(feed.labelIds, project.id, project.workspaceId)
+    : undefined;
   async function* tasks(): AsyncGenerator<CalendarTask> {
-    if (feed.labelIds.length && !labels.length) return;
     let after: string | undefined;
     while (true) {
       const page: CalendarTask[] = await boundedTaskRead((tx) =>
@@ -215,10 +143,7 @@ export async function getCalendarFeed(token: string) {
                         and(
                           eq(labelTable.taskId, taskTable.id),
                           eq(labelTable.workspaceId, project.workspaceId),
-                          inArray(
-                            labelTable.name,
-                            labels.map((label) => label.name),
-                          ),
+                          assignmentFilter,
                         ),
                       ),
                   )

@@ -37,7 +37,6 @@ import type {
   Activity,
   CustomFieldDefinition,
   Json,
-  RelatedTask,
   SearchResult,
   TaskRelation,
   TimeEntry,
@@ -63,6 +62,7 @@ import {
   type LinkKind,
 } from "./relation-link";
 import { isWebUrl, normalizeLinkUrl } from "./link-url";
+import { toggleSubtaskCompletion } from "./toggle-subtask-completion";
 import { entrySeconds, type TaskExtras } from "./use-task";
 
 export function SectionTitle({
@@ -286,18 +286,6 @@ export function Subtasks({
   const [removingParent, setRemovingParent] = useState(false);
   const done = subtasks.filter((s) => s.isCompleted).length;
 
-  const setDone = (sub: RelatedTask, isDone: boolean) =>
-    run(async () => {
-      const columns = [...(await api.columns(sub.projectId))].sort(
-        (a, b) => (a.position ?? 0) - (b.position ?? 0),
-      );
-      const target = isDone
-        ? ([...columns].reverse().find((col) => col.isFinal) ??
-          columns[columns.length - 1])
-        : columns.find((col) => !col.isFinal);
-      if (target) await api.updateStatus(sub.id, target.slug);
-    });
-
   return (
     <View>
       <SectionTitle
@@ -348,7 +336,12 @@ export function Subtasks({
         >
           <Checkbox
             checked={!!s.isCompleted}
-            onPress={() => setDone(s, !s.isCompleted)}
+            disabled={s.status === "archived"}
+            onPress={
+              s.status === "archived"
+                ? undefined
+                : () => run(() => toggleSubtaskCompletion(s))
+            }
           />
           <Txt
             variant="bodySm"
@@ -359,6 +352,11 @@ export function Subtasks({
           >
             {s.title}
           </Txt>
+          {s.status === "archived" ? (
+            <Txt variant="micro" tone="faint">
+              {t("mobile:taskDetail.status.archived")}
+            </Txt>
+          ) : null}
           {s.assigneeName ? <Avatar name={s.assigneeName} size={20} /> : null}
         </Touch>
       ))}

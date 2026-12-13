@@ -269,6 +269,7 @@ describe("API integration: labels", () => {
       const [_taskLabelA] = await db
         .insert(schema.labelTable)
         .values({
+          workspaceLabelId: workspaceLabel.id,
           name: "Bug",
           color: "#ef4444",
           workspaceId: member.workspace.id,
@@ -279,6 +280,7 @@ describe("API integration: labels", () => {
       const [_taskLabelB] = await db
         .insert(schema.labelTable)
         .values({
+          workspaceLabelId: workspaceLabel.id,
           name: "Bug",
           color: "#ef4444",
           workspaceId: member.workspace.id,
@@ -352,6 +354,7 @@ describe("API integration: labels", () => {
 
       // Create task-level copies for both
       await db.insert(schema.labelTable).values({
+        workspaceLabelId: labelBug.id,
         name: "Bug",
         color: "#ef4444",
         workspaceId: member.workspace.id,
@@ -361,6 +364,7 @@ describe("API integration: labels", () => {
       const [featureCopy] = await db
         .insert(schema.labelTable)
         .values({
+          workspaceLabelId: labelFeature.id,
           name: "Feature",
           color: "#3b82f6",
           workspaceId: member.workspace.id,

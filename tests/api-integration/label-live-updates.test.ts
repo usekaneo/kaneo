@@ -46,6 +46,7 @@ it("announces committed workspace label edits once per affected board", async ()
   await db.insert(schema.labelTable).values(
     [a, b, c].map((row) => ({
       taskId: row.id,
+      workspaceLabelId: root.id,
       workspaceId: workspace.id,
       name: "Old",
       color: "#000000",
@@ -89,6 +90,7 @@ it("announces committed workspace label edits once per affected board", async ()
   await updateLabel(root.id, "Renamed", "#123456");
   expect(publish.mock.calls.map((call) => call)).toEqual(
     expect.arrayContaining([
+      ["workspace.labels_updated", { workspaceId: workspace.id }],
       ["project.updated", { projectId: first.id }],
       ["project.updated", { projectId: second.id }],
       [
@@ -97,7 +99,7 @@ it("announces committed workspace label edits once per affected board", async ()
       ],
     ]),
   );
-  expect(publish).toHaveBeenCalledTimes(3);
+  expect(publish).toHaveBeenCalledTimes(4);
   const labels = await db.query.labelTable.findMany();
   expect(
     labels
@@ -156,11 +158,12 @@ it("announces an unassigned workspace label edit to every local board's choices"
   await updateLabel(label.id, "Renamed", "blue");
   expect(publish.mock.calls).toEqual(
     expect.arrayContaining([
+      ["workspace.labels_updated", { workspaceId: workspace.id }],
       ["project.updated", { projectId: first.id }],
       ["project.updated", { projectId: second.id }],
     ]),
   );
-  expect(publish).toHaveBeenCalledTimes(2);
+  expect(publish).toHaveBeenCalledTimes(3);
 });
 
 it("refreshes sync label choices on deletion without requiring changed task links", async () => {
@@ -206,6 +209,7 @@ it("refreshes sync label choices on deletion without requiring changed task link
 
   expect(publish.mock.calls).toEqual(
     expect.arrayContaining([
+      ["workspace.labels_updated", { workspaceId: workspace.id }],
       [
         "integration.sync_labels_changed",
         { projectId: first.id, integrationId: integration.id },
@@ -214,7 +218,7 @@ it("refreshes sync label choices on deletion without requiring changed task link
       ["project.updated", { projectId: second.id }],
     ]),
   );
-  expect(publish).toHaveBeenCalledTimes(3);
+  expect(publish).toHaveBeenCalledTimes(4);
   expect(
     await db.query.labelTable.findFirst({
       where: eq(schema.labelTable.id, label.id),

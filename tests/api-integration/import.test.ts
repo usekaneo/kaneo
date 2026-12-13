@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type {
   ImportedProject,
@@ -8,6 +8,7 @@ import type {
 } from "../../packages/importers/dist/index.js";
 import db, { schema } from "../../apps/api/src/database";
 import { waitForActiveImports } from "../../apps/api/src/import/active-imports";
+import { writeImportLabels } from "../../apps/api/src/import/writer/write-import-labels";
 import { writeImportRelations } from "../../apps/api/src/import/writer/write-import-relations";
 import { createApp } from "../../apps/api/src/index";
 import { mockAuthenticatedSession } from "./helpers/auth";
@@ -508,7 +509,11 @@ describe("API integration: import from other tools", () => {
     expect(first?.dueDate?.toISOString()).toBe("2024-02-01T00:00:00.000Z");
 
     const definitions = await db
-      .select({ name: schema.labelTable.name, color: schema.labelTable.color })
+      .select({
+        id: schema.labelTable.id,
+        name: schema.labelTable.name,
+        color: schema.labelTable.color,
+      })
       .from(schema.labelTable)
       .where(
         and(
@@ -517,13 +522,14 @@ describe("API integration: import from other tools", () => {
         ),
       )
       .orderBy(asc(schema.labelTable.name));
-    expect(definitions).toEqual([
+    expect(definitions.map(({ name, color }) => ({ name, color }))).toEqual([
       { name: "Bug", color: "#123456" },
       { name: "Design", color: "purple" },
     ]);
     const taskLabels = await db
       .select({
         taskId: schema.labelTable.taskId,
+        workspaceLabelId: schema.labelTable.workspaceLabelId,
         name: schema.labelTable.name,
         color: schema.labelTable.color,
       })
@@ -537,9 +543,24 @@ describe("API integration: import from other tools", () => {
       .orderBy(asc(schema.labelTable.name));
     expect(taskLabels).toEqual(
       expect.arrayContaining([
-        { taskId: first?.id, name: "Bug", color: "#123456" },
-        { taskId: first?.id, name: "Design", color: "purple" },
-        { taskId: shipIt?.id, name: "Bug", color: "#123456" },
+        {
+          taskId: first?.id,
+          workspaceLabelId: definitions[0].id,
+          name: "Bug",
+          color: "#123456",
+        },
+        {
+          taskId: first?.id,
+          workspaceLabelId: definitions[1].id,
+          name: "Design",
+          color: "purple",
+        },
+        {
+          taskId: shipIt?.id,
+          workspaceLabelId: definitions[0].id,
+          name: "Bug",
+          color: "#123456",
+        },
       ]),
     );
     expect(taskLabels).toHaveLength(3);
@@ -638,6 +659,91 @@ describe("API integration: import from other tools", () => {
     const listedText = await listed.text();
     expect(listedText).not.toContain(SECRET);
     expect(JSON.parse(listedText).runs).toHaveLength(1);
+  });
+
+  it("imports a project without assigning or counting a label pending deletion", async () => {
+    const admin = await createAdmin();
+    const workspaceId = admin.workspace.id;
+    const [pending] = await db
+      .insert(schema.labelTable)
+      .values({
+        workspaceId,
+        name: "Bug",
+        color: "red",
+        deletionStartedAt: new Date(),
+      })
+      .returning();
+    importers.connectSource.mockResolvedValue(
+      fakeSource(async () => plankaProject(admin.user.email)),
+    );
+    mockAuthenticatedSession(admin.user);
+
+    const imported = await importProject(workspaceId);
+    expect(imported).toMatchObject({ counts: { tasks: 5, labels: 1 } });
+    const labels = await db.query.labelTable.findMany({
+      where: eq(schema.labelTable.workspaceId, workspaceId),
+    });
+    expect(labels.filter(({ name }) => name === "Bug")).toEqual([pending]);
+    const design = labels.find(
+      (label) => label.name === "Design" && !label.taskId,
+    );
+    expect(design).toBeDefined();
+    expect(labels.filter((label) => label.taskId)).toMatchObject([
+      { name: "Design", workspaceLabelId: design!.id },
+    ]);
+  });
+
+  async function labelFixture() {
+    const { workspace } = await createAdmin();
+    const { project } = await createProjectFixture({
+      workspaceId: workspace.id,
+    });
+    const [task] = await db
+      .insert(schema.taskTable)
+      .values({ projectId: project.id, title: "Imported", status: "to-do" })
+      .returning();
+    return {
+      workspaceId: workspace.id,
+      labels: [{ key: "l1", name: "Bug", color: "red" }],
+      tasks: [{ id: task.id, labelKeys: ["l1"] }],
+    };
+  }
+
+  it("does not wait for a final deletion and then recreate the label", async () => {
+    const { workspaceId, labels, tasks } = await labelFixture();
+    const [pending] = await db
+      .insert(schema.labelTable)
+      .values({
+        workspaceId,
+        name: "Bug",
+        color: "red",
+        deletionStartedAt: new Date(),
+      })
+      .returning();
+
+    await db.transaction(async (deleting) => {
+      await deleting
+        .delete(schema.labelTable)
+        .where(eq(schema.labelTable.id, pending.id));
+      const count = await db.transaction(async (writer) => {
+        await writer.execute(sql`set local lock_timeout = '1s'`);
+        return writeImportLabels(writer, workspaceId, labels, tasks);
+      });
+      expect(count).toBe(0);
+    });
+    expect(await db.query.labelTable.findMany()).toEqual([]);
+  });
+
+  it("reports genuine assignment conflicts without adopting task-only labels", async () => {
+    const { workspaceId, labels, tasks } = await labelFixture();
+    const [independent] = await db
+      .insert(schema.labelTable)
+      .values({ workspaceId, taskId: tasks[0].id, name: "Bug", color: "blue" })
+      .returning();
+    await expect(
+      db.transaction((tx) => writeImportLabels(tx, workspaceId, labels, tasks)),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(await db.query.labelTable.findMany()).toEqual([independent]);
   });
 
   it("leaves no project behind when saving its content fails", async () => {

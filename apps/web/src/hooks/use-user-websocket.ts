@@ -195,6 +195,18 @@ export function useUserWebSocket() {
               void queryClient.invalidateQueries({ queryKey });
             reconcileProjectAccess(queryClient, workspaceId, () => !disposed);
           }
+          if (
+            message.type === "WORKSPACE_LABELS_UPDATED" &&
+            typeof message.workspaceId === "string" &&
+            message.workspaceId
+          ) {
+            const queryKey = ["labels", message.workspaceId];
+            const state = queryClient.getQueryState(queryKey);
+            // Invalidation alone reuses an in-flight initial request.
+            if (state?.fetchStatus === "fetching" && state.data === undefined)
+              void queryClient.resetQueries({ queryKey, exact: true });
+            else void queryClient.invalidateQueries({ queryKey, exact: true });
+          }
           if (message.type === "NOTIFICATION_CREATED") {
             queryClient.invalidateQueries({ queryKey: ["notifications"] });
           }

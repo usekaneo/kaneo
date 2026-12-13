@@ -1,11 +1,11 @@
 import db from "../../database";
 
-async function getLabelsByTaskId(taskId: string) {
-  const labels = await db.query.labelTable.findMany({
-    where: (label, { eq }) => eq(label.taskId, taskId),
+function getLabelsByTaskId(taskId: string, workspaceId: string) {
+  return db.query.labelTable.findMany({
+    columns: { workspaceLabelId: false },
+    where: (label, { and, eq }) =>
+      and(eq(label.taskId, taskId), eq(label.workspaceId, workspaceId)),
   });
-
-  return labels;
 }
 
 export default getLabelsByTaskId;

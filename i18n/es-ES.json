@@ -1897,7 +1897,8 @@
 			"revokeConfirm": "Revocar feed",
 			"revokeConfirmDescription": "Las aplicaciones de calendario que usan este enlace dejarán de recibir cambios. No se puede deshacer.",
 			"revokeConfirmTitle": "¿Revocar este feed?",
-			"revoking": "Revocando…"
+			"revoking": "Revocando…",
+			"projectLabel": "{{name}} (solo en este proyecto)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {

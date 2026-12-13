@@ -1,5 +1,6 @@
 import type { ImportedLabel } from "@kaneo/importers";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import { labelConflict } from "../../label/with-label-transaction";
 import type db from "../../database";
 import { labelTable } from "../../database/schema";
 import { chunk } from "./chunk";
@@ -43,56 +44,74 @@ export async function writeImportLabels(
   const names = [...colors.keys()];
   if (names.length === 0) return 0;
 
+  const definitionsByName = new Map<string, { id: string; color: string }>();
   for (const batch of chunk(names)) {
-    await tx
-      .insert(labelTable)
-      .values(
-        batch.map((name) => ({
-          name,
-          color: colors.get(name) ?? DEFAULT_LABEL_COLOR,
-          taskId: null,
-          workspaceId,
-        })),
-      )
-      .onConflictDoNothing({
-        target: [labelTable.workspaceId, labelTable.name],
-        where: sql`${labelTable.taskId} is null`,
-      });
-  }
-
-  const definitionColors = new Map<string, string>();
-  for (const batch of chunk(names)) {
-    const definitions = await tx
-      .select({ name: labelTable.name, color: labelTable.color })
+    const scope = and(
+      eq(labelTable.workspaceId, workspaceId),
+      isNull(labelTable.taskId),
+      inArray(labelTable.name, batch),
+    );
+    // Include pending definitions in this snapshot. An INSERT racing the
+    // final DELETE could otherwise wait for it and recreate the label.
+    const existing = await tx
+      .select({ name: labelTable.name, id: labelTable.id })
       .from(labelTable)
-      .where(
-        and(
-          eq(labelTable.workspaceId, workspaceId),
-          isNull(labelTable.taskId),
-          inArray(labelTable.name, batch),
-        ),
-      );
+      .where(scope);
+    const reserved = new Map(existing.map(({ name, id }) => [name, id]));
+    const missing = batch.filter((name) => !reserved.has(name));
+    if (missing.length) {
+      await tx
+        .insert(labelTable)
+        .values(
+          missing.map((name) => ({
+            name,
+            color: colors.get(name) ?? DEFAULT_LABEL_COLOR,
+            workspaceId,
+          })),
+        )
+        .onConflictDoNothing({
+          target: [labelTable.workspaceId, labelTable.name],
+          where: isNull(labelTable.taskId),
+        });
+    }
+
+    const definitions = await tx
+      .select({
+        id: labelTable.id,
+        name: labelTable.name,
+        color: labelTable.color,
+      })
+      .from(labelTable)
+      .where(and(scope, isNull(labelTable.deletionStartedAt)))
+      .for("share");
     for (const definition of definitions) {
-      definitionColors.set(definition.name, definition.color);
+      const originalId = reserved.get(definition.name);
+      if (originalId !== undefined && originalId !== definition.id) continue;
+      definitionsByName.set(definition.name, definition);
     }
   }
 
   for (const batch of chunk(taskLabels)) {
-    await tx
-      .insert(labelTable)
-      .values(
-        batch.map(({ taskId, name }) => ({
+    const assignments = batch.flatMap(({ taskId, name }) => {
+      const definition = definitionsByName.get(name);
+      if (!definition) return [];
+      return [
+        {
           name,
-          color:
-            definitionColors.get(name) ??
-            colors.get(name) ??
-            DEFAULT_LABEL_COLOR,
+          color: definition.color,
           taskId,
           workspaceId,
-        })),
-      )
+          workspaceLabelId: definition.id,
+        },
+      ];
+    });
+    if (!assignments.length) continue;
+    const inserted = await tx
+      .insert(labelTable)
+      .values(assignments)
       .onConflictDoNothing({ target: [labelTable.taskId, labelTable.name] });
+    if (inserted.rowCount !== assignments.length) throw labelConflict();
   }
 
-  return names.length;
+  return definitionsByName.size;
 }
