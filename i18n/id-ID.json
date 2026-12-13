@@ -3193,7 +3193,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Tenggat tugas segera tiba",
-				"content": "{{taskTitle}} jatuh tempo dalam {{leadTime}}"
+				"content": "{{taskTitle}} jatuh tempo dalam {{leadTime}}",
+				"contentSoon": "Tenggat {{taskTitle}} sudah dekat"
 			},
 			"task_overdue": {
 				"title": "Tugas terlambat",

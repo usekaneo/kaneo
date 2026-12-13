@@ -3294,7 +3294,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Tarea próxima a vencer",
-				"content": "{{taskTitle}} vence en {{leadTime}}"
+				"content": "{{taskTitle}} vence en {{leadTime}}",
+				"contentSoon": "{{taskTitle}} vence pronto"
 			},
 			"task_overdue": {
 				"title": "Tarea vencida",

@@ -141,9 +141,8 @@ function buildDeliveryContent(
     }
     case "due_date_reminder": {
       const taskTitle = getStringValue(notification.eventData, "taskTitle");
-      const duration = formatReminderLeadTime(
-        getNumberValue(notification.eventData, "leadTimeMinutes"),
-      );
+      const minutes = getNumberValue(notification.eventData, "leadTimeMinutes");
+      const duration = minutes ? formatReminderLeadTime(minutes) : "";
       const label = duration ? `in ${duration}` : "soon";
       return {
         title: "Task due soon",

@@ -3247,7 +3247,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Aufgabe bald fällig",
-				"content": "„{{taskTitle}}“ ist in {{leadTime}} fällig"
+				"content": "„{{taskTitle}}“ ist in {{leadTime}} fällig",
+				"contentSoon": "{{taskTitle}} ist bald fällig"
 			},
 			"task_overdue": {
 				"title": "Aufgabe überfällig",

@@ -3354,7 +3354,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Скоро срок выполнения задачи",
-				"content": "Срок задачи «{{taskTitle}}» наступит через {{leadTime}}"
+				"content": "Срок задачи «{{taskTitle}}» наступит через {{leadTime}}",
+				"contentSoon": "Скоро истекает срок выполнения задачи «{{taskTitle}}»"
 			},
 			"task_overdue": {
 				"title": "Задача просрочена",

@@ -493,8 +493,10 @@ export async function startServer(
       server,
       webSocketServer,
       stopWebhookWorker,
-      undefined,
-      shutdownAgentWorker,
+      {
+        drainUpgrades: requests.drainUpgrades,
+        stopAgentWorker: shutdownAgentWorker,
+      },
     ).catch((error: unknown) => {
       console.warn("Server shutdown could not start", {
         error: error instanceof Error ? error.constructor.name : typeof error,

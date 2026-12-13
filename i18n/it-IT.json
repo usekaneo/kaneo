@@ -3300,7 +3300,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Attività in scadenza",
-				"content": "{{taskTitle}} scade tra {{leadTime}}"
+				"content": "{{taskTitle}} scade tra {{leadTime}}",
+				"contentSoon": "{{taskTitle}} sta per scadere"
 			},
 			"task_overdue": {
 				"title": "Attività scaduta",

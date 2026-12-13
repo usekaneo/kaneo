@@ -3193,7 +3193,8 @@
 			},
 			"due_date_reminder": {
 				"title": "任務即將到期",
-				"content": "{{taskTitle}} 將在 {{leadTime}}後到期"
+				"content": "{{taskTitle}} 將在 {{leadTime}}後到期",
+				"contentSoon": "{{taskTitle}} 即將到期"
 			},
 			"task_overdue": {
 				"title": "任務已逾期",

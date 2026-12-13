@@ -3247,7 +3247,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Tapşırığın son tarixi yaxınlaşır",
-				"content": "{{taskTitle}} tapşırığının son tarixinə {{leadTime}} qalıb"
+				"content": "{{taskTitle}} tapşırığının son tarixinə {{leadTime}} qalıb",
+				"contentSoon": "{{taskTitle}} tapşırığının son tarixi yaxınlaşır"
 			},
 			"task_overdue": {
 				"title": "Tapşırığın vaxtı keçib",
