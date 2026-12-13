@@ -30,9 +30,11 @@ function capturingConsole(lines: string[]): Console.Console {
   });
 }
 
-export function main(argv: ReadonlyArray<string>): void {
+export function main(
+  argv: ReadonlyArray<string>,
+  environment = processEnvironment(),
+): void {
   exitOnClosedPipe([process.stdout, process.stderr]);
-  const environment = processEnvironment();
   const mode = resolveOutputMode(
     argv,
     environment.env,
@@ -64,7 +66,10 @@ export function main(argv: ReadonlyArray<string>): void {
     Effect.matchCauseEffect({
       onSuccess: () => output.out(flush()),
       onFailure: (cause) =>
-        reportOutcome(output, classifyFailure(cause, flush())),
+        reportOutcome(
+          output,
+          classifyFailure(cause, flush(), environment.loginCommand),
+        ),
     }),
     Effect.provide(services),
   );

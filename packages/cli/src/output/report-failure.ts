@@ -13,6 +13,7 @@ export type Outcome =
 export function classifyFailure(
   cause: Cause.Cause<unknown>,
   captured: string,
+  loginCommand?: string,
 ): Outcome {
   if (Cause.hasInterruptsOnly(cause)) return { kind: "interrupted" };
   const error = Cause.squash(cause);
@@ -30,8 +31,15 @@ export function classifyFailure(
     }
     return { kind: "failure", failure: { message: error.message, hint: null } };
   }
-  if (isAppError(error))
-    return { kind: "failure", failure: describeError(error) };
+  if (isAppError(error)) {
+    const failure = describeError(error);
+    if (!loginCommand || !failure.hint) return { kind: "failure", failure };
+    const hint =
+      error._tag === "NotSignedIn"
+        ? `Run ${loginCommand}.`
+        : failure.hint.replace("kaneo login", loginCommand);
+    return { kind: "failure", failure: { ...failure, hint } };
+  }
   const message = error instanceof Error ? error.message : String(error);
   return {
     kind: "failure",
