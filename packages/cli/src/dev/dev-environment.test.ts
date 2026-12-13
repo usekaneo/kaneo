@@ -21,6 +21,9 @@ const shell = {
   KANEO_WEB_URL: "https://app.example.com",
   KANEO_CONFIG: "/home/me/.config/kaneo/config.json",
   KANEO_JSON: "true",
+  KANEO_WORKSPACE: "other-workspace",
+  KANEO_PROJECT: "other-project",
+  KANEO_PROFILE: "other-profile",
 };
 
 const noFlags = {
@@ -67,6 +70,8 @@ describe("devEnvironment", () => {
     expect(session.apiUrl).toBe(DEFAULT_DEV_API_URL);
     expect(session.webUrl).toBe(DEFAULT_DEV_API_URL);
     expect(Option.isNone(session.credentials)).toBe(true);
+    expect(session.profileName).toBe("default");
     expect(Option.isNone(session.workspace)).toBe(true);
+    expect(Option.isNone(session.project)).toBe(true);
   });
 });

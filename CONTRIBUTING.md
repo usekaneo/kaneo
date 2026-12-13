@@ -169,19 +169,20 @@ typecheck results are cached; tests and development servers always run. Web buil
 always run too, so a cached build cannot skip a Sentry source-map upload.
 
 `pnpm dev` builds the workspace packages, then starts the API and the web app.
-Press Ctrl-C once to stop both. To run one service per terminal instead:
+Press Ctrl-C once to stop both. You can also run each service in its own terminal.
 
 | Command | Starts |
 | --- | --- |
 | `pnpm dev:api` | API on http://localhost:1337 |
 | `pnpm dev:web` | Web app on http://localhost:5173 |
-| `pnpm dev:mcp` | MCP package in watch mode; in a terminal it opens the client installer |
+| `pnpm dev:mcp` | MCP watcher. In an interactive terminal, exit the installer before stopping the watcher. |
 | `pnpm dev:site` | Public site and docs on http://localhost:3001 |
 | `pnpm dev:email` | Email template previews on http://localhost:3002 |
 
-`dev:api` and `dev:web` build the workspace packages first. Don't start the
-CLI's `dev` script for local work: it runs against whichever Kaneo instance the
-CLI is signed into.
+`dev:api` and `dev:web` build the workspace packages first. To try the CLI,
+start the API and run `pnpm --filter @kaneo/cli dev login`. The development CLI
+keeps a separate login and reads `KANEO_API_URL` from the root `.env`.
+It defaults to `http://localhost:1337`.
 
 `pnpm exec vp run --filter @kaneo/api test` runs API unit tests with dependency
 builds. `pnpm exec vp test run` runs the unit-test projects directly; PostgreSQL
