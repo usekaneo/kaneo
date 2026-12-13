@@ -4,6 +4,7 @@ import { externalLinkTable } from "../../database/schema";
 import { linkedTaskScope } from "../github/services/integration-task-scope";
 import { updateExternalLink } from "../github/services/link-manager";
 import { parseLinkMetadata } from "../github/utils/parse-link-metadata";
+import { GitHubRetryError, githubRetryAt } from "../github/utils/restore-retry";
 import type { PluginContext } from "../types";
 import { createIssueWrite } from "./dispatch-issue-write";
 import { canSyncTask } from "./eligibility";
@@ -127,12 +128,14 @@ export async function syncTaskFieldLabels(
           : (current[field] ?? "no-priority");
       if (currentValue === value) return value;
     }
-  }).catch(() => {
+  }).catch((error: unknown) => {
     console.error("Issue field label synchronization failed", {
       integrationId: context.integrationId,
       linkId: link.id,
       field,
     });
+    const retryAt = provider === "github" && githubRetryAt(error);
+    if (retryAt) throw new GitHubRetryError(retryAt);
     throw new Error("Issue field label synchronization failed");
   });
 }

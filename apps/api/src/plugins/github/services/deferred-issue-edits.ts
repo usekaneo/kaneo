@@ -22,6 +22,7 @@ import { getVerifiedInstallationOctokit } from "../utils/github-app";
 import { inboundEcho, PendingEcho } from "../utils/inbound-echo";
 import { parseLinkMetadata } from "../utils/parse-link-metadata";
 import { isRestoreRetry } from "../utils/restore-retry";
+import { prepareIssueRestore } from "./restore-issue-job";
 import {
   inboundStamp,
   inboundOccurredAfterIntent,
@@ -150,14 +151,8 @@ async function replayClaimedIssueEdits() {
         ) {
           // Keep the job until both status and labels succeed. The creation
           // lease serializes with a return move, and a stale retry cannot export.
-          if (
-            integration.isActive &&
-            issueEditScope(integration) === job.scope &&
-            !(
-              typeof metadata.syncRestoreAfter === "number" &&
-              metadata.syncRestoreAfter > Date.now()
-            )
-          )
+          const restore = await prepareIssueRestore(link, integration);
+          if (restore)
             await reconcileTaskSync(
               integration.projectId,
               link.taskId,
@@ -165,6 +160,7 @@ async function replayClaimedIssueEdits() {
               {
                 includeLegacyGithub: true,
                 restoreOnly: true,
+                expectedGithubRepositoryId: restore.repositoryId,
               },
             );
           continue;

@@ -9,6 +9,7 @@ import { publishEvent } from "../../events";
 import { detachedGithubTask } from "../github/services/detached-issue";
 import { getPlugin } from "../registry";
 import { canSyncTask } from "./eligibility";
+import { issueSyncFailure } from "./issue-sync-failure";
 import { getSyncIntegrations } from "./integrations";
 import { readSyncRules } from "./rules";
 import { outgoingPredicate } from "./task-predicate";
@@ -18,13 +19,25 @@ export async function reconcileTaskSync(
   projectId: string,
   taskId: string,
   onlyIntegrationId?: string,
-  options?: { includeLegacyGithub?: boolean; restoreOnly?: boolean },
+  options?: {
+    includeLegacyGithub?: boolean;
+    restoreOnly?: boolean;
+    expectedGithubRepositoryId?: number;
+  },
 ) {
   const integrations = await getSyncIntegrations(
     projectId,
     onlyIntegrationId,
     options,
   );
+  if (
+    options?.expectedGithubRepositoryId !== undefined &&
+    (integrations.length !== 1 ||
+      integrations[0]?.type !== "github" ||
+      integrations[0].parsedConfig.repositoryId !==
+        options.expectedGithubRepositoryId)
+  )
+    return;
   if (
     await reconcileTaskWithIntegrations(
       projectId,
@@ -92,8 +105,9 @@ async function reconcileTaskWithIntegrations(
           ...(restoreOnly ? { restoreOnly: true } : {}),
         },
       );
-    } catch {
+    } catch (error) {
       console.error("Task sync reconciliation failed", {
+        ...issueSyncFailure(error, "task_reconciliation"),
         projectId,
         taskId,
         integrationId: integration.id,
@@ -164,8 +178,9 @@ export async function reconcileProjectSync(
               )
             )
               changed = true;
-          } catch {
+          } catch (error) {
             console.error("Task sync reconciliation failed", {
+              ...issueSyncFailure(error, "project_reconciliation"),
               projectId,
               taskId: task.id,
               integrationId: integration.id,

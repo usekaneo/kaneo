@@ -16,6 +16,7 @@ import {
   lockIssueCreationForMove,
   withSyncLease,
 } from "../../apps/api/src/plugins/sync/lease";
+import { reviewSyncResume } from "../../apps/api/src/integration-sync/controllers/review-resume";
 import moveTask from "../../apps/api/src/task/controllers/move-task";
 import { resetTestDatabase } from "./helpers/database";
 import {
@@ -72,7 +73,13 @@ beforeEach(async () => {
     state: "open",
   };
   mocks.create.mockResolvedValue({ ...issue, data: issue });
-  mocks.get.mockResolvedValue({ data: { ...issue, labels: [] } });
+  mocks.get.mockImplementation(async ({ owner, repo }) => ({
+    data: {
+      ...issue,
+      html_url: `https://github.com/${owner}/${repo}/issues/12`,
+      labels: [],
+    },
+  }));
   mocks.update.mockResolvedValue({ data: issue });
   mocks.labels.mockResolvedValue(undefined);
 });
@@ -305,6 +312,9 @@ it("keeps the original link and retries after a rate limit and a later outage", 
   expect(mocks.get).toHaveBeenCalledTimes(1);
   expect(mocks.update).not.toHaveBeenCalled();
   await replayDeferredIssueEdits();
+  expect(mocks.get).toHaveBeenCalledTimes(1);
+  await expireRestoreDelay();
+  await replayDeferredIssueEdits();
   const restored = await db.query.externalLinkTable.findFirst();
   expect(restored?.id).toBe(pending!.id);
   expect(JSON.parse(restored!.metadata!).syncInitializationPending).toBe(false);
@@ -322,6 +332,7 @@ it("preserves newer queued title edits when a restored status finishes", async (
   await move(destination.id, "done");
   const pending = await db.query.externalLinkTable.findFirst();
   await deferIssueEdit(pending!, integration, ["title"]);
+  await expireRestoreDelay();
   await replayDeferredIssueEdits();
   const restored = await db.query.externalLinkTable.findFirst();
   const metadata = JSON.parse(restored!.metadata!);
@@ -543,3 +554,337 @@ it.each(
       });
   },
 );
+
+it("respects a status-label cooldown when restoring an existing issue", async () => {
+  const { source, destination, move } = await githubMove();
+  await move(destination.id);
+  await move(source.id);
+  const retryAt = Math.floor(Date.now() / 1000) + 360;
+  mocks.labels.mockRejectedValueOnce({
+    status: 403,
+    response: {
+      headers: {
+        "x-ratelimit-remaining": "0",
+        "x-ratelimit-reset": String(retryAt),
+        "retry-after": "120",
+      },
+    },
+  });
+  await move(destination.id);
+  const pending = await db.query.externalLinkTable.findFirst();
+  const metadata = JSON.parse(pending!.metadata!);
+  expect(metadata.syncInitializationPending).toBe(true);
+  expect(metadata.syncRestoreAfter).toBe(retryAt * 1000);
+
+  vi.clearAllMocks();
+  await replayDeferredIssueEdits();
+  expect(mocks.get).not.toHaveBeenCalled();
+  expect(mocks.labels).not.toHaveBeenCalled();
+  await db.update(schema.externalLinkTable).set({
+    metadata: JSON.stringify({ ...metadata, syncRestoreAfter: Date.now() - 1 }),
+  });
+  await replayDeferredIssueEdits();
+  expect(mocks.labels).toHaveBeenCalledTimes(1);
+  expect(mocks.create).not.toHaveBeenCalled();
+  const restored = await db.query.externalLinkTable.findFirst();
+  expect(restored?.id).toBe(pending!.id);
+  expect(JSON.parse(restored!.metadata!).syncInitializationPending).toBe(false);
+});
+
+async function restoreMetadata() {
+  const link = await db.query.externalLinkTable.findFirst();
+  expect(link?.externalId).toBe("12");
+  return JSON.parse(link!.metadata!);
+}
+
+async function expireRestoreDelay() {
+  const metadata = await restoreMetadata();
+  expect(metadata.syncRestoreAfter).toBeGreaterThan(Date.now());
+  await db.update(schema.externalLinkTable).set({
+    metadata: JSON.stringify({ ...metadata, syncRestoreAfter: Date.now() - 1 }),
+  });
+}
+
+async function returningIssue() {
+  const fixture = await githubMove();
+  await fixture.move(fixture.destination.id);
+  await fixture.move(fixture.source.id);
+  vi.clearAllMocks();
+  return fixture;
+}
+
+it("rebinds a pending restore to the same repository after reinstallation, even in backoff", async () => {
+  const { config, move, destination, integration } = await returningIssue();
+  mocks.get.mockRejectedValueOnce({ status: 503 });
+  await move(destination.id, "done");
+  const pending = await restoreMetadata();
+  await db.update(schema.integrationTable).set({
+    config: JSON.stringify({ ...config, installationId: 99 }),
+  });
+  await reconciliation.reconcileProjectSync(destination.id, integration.id);
+  expect(mocks.get).toHaveBeenCalledTimes(1);
+  const rebound = await restoreMetadata();
+  expect(rebound.deferredIssueEdit.scope).not.toBe(
+    pending.deferredIssueEdit.scope,
+  );
+  expect(rebound.syncRestoreAfter).toBe(pending.syncRestoreAfter);
+  await expireRestoreDelay();
+  mocks.get.mockRejectedValueOnce({ status: 503 });
+  await reconciliation.reconcileProjectSync(destination.id, integration.id);
+  expect(mocks.get).toHaveBeenCalledTimes(2);
+  await expireRestoreDelay();
+  await replayDeferredIssueEdits();
+  expect(mocks.update).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      owner: "team",
+      repo: "repo",
+      issue_number: 12,
+      state: "closed",
+    }),
+  );
+  expect(mocks.create).not.toHaveBeenCalled();
+  expect((await restoreMetadata()).deferredIssueEdit).toBeUndefined();
+});
+
+it.each(["inactive", "paused", "another repository", "unverified"])(
+  "retires an obsolete restore when the binding is %s without writing",
+  async (change) => {
+    const { config, move, destination, integration } = await returningIssue();
+    mocks.get.mockRejectedValueOnce({ status: 503 });
+    await move(destination.id, "done");
+    const metadata = await restoreMetadata();
+    if (change === "paused") {
+      await db.update(schema.externalLinkTable).set({
+        metadata: JSON.stringify({ ...metadata, syncFilterPaused: true }),
+      });
+    } else {
+      await db.update(schema.integrationTable).set({
+        isActive: change !== "inactive",
+        config: JSON.stringify({
+          ...config,
+          ...(change === "another repository" ? { repositoryId: 99 } : {}),
+          ...(change === "unverified" ? { verifiedByUserId: "" } : {}),
+        }),
+      });
+    }
+    vi.clearAllMocks();
+    await replayDeferredIssueEdits();
+    await reconciliation.reconcileProjectSync(destination.id, integration.id);
+    expect((await restoreMetadata()).deferredIssueEdit).toBeUndefined();
+    expect(mocks.get).not.toHaveBeenCalled();
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.update).not.toHaveBeenCalled();
+    if (change === "inactive") {
+      await db.update(schema.integrationTable).set({ isActive: true });
+      await expireRestoreDelay();
+      await reconciliation.reconcileProjectSync(destination.id, integration.id);
+      expect(mocks.update).toHaveBeenCalledTimes(1);
+    }
+  },
+);
+
+it.each([
+  { error: 404 },
+  { error: 410 },
+  { data: { number: 42 } },
+  { data: { pull_request: {} } },
+  { data: { repository_url: "https://api.github.com/repos/team/other" } },
+  { data: { html_url: "https://github.com/team/other/issues/12" } },
+  { data: { repository: { id: 2 } } },
+])(
+  "retires unavailable or mismatched issues without creating replacements, %j",
+  async (failure) => {
+    const { move, destination, integration } = await returningIssue();
+    if ("error" in failure)
+      mocks.get.mockRejectedValueOnce({ status: failure.error });
+    else
+      mocks.get.mockResolvedValueOnce({
+        data: { state: "open", number: 12, ...failure.data },
+      });
+    await move(destination.id, "done");
+    const metadata = await restoreMetadata();
+    expect(metadata).toMatchObject({
+      syncFilterPaused: true,
+      syncInitializationPending: false,
+      syncRestoreFailure: "unavailable",
+    });
+    expect(metadata.deferredIssueEdit).toBeUndefined();
+    await replayDeferredIssueEdits();
+    await reconciliation.reconcileProjectSync(destination.id, integration.id);
+    expect(mocks.get).toHaveBeenCalledTimes(1);
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.labels).not.toHaveBeenCalled();
+    expect(mocks.create).not.toHaveBeenCalled();
+  },
+);
+
+it("backs off transient restore failures and stops retrying after six attempts", async () => {
+  const { move, destination } = await returningIssue();
+  for (let i = 0; i < 6; i++) mocks.get.mockRejectedValueOnce({ status: 503 });
+  await move(destination.id, "done");
+  for (let attempt = 1; attempt < 6; attempt++) {
+    const metadata = await restoreMetadata();
+    expect(metadata.syncRestoreAttempts).toBe(attempt);
+    const delay = Math.min(60_000 * 2 ** (attempt - 1), 900_000);
+    expect(metadata.syncRestoreAfter - Date.now()).toBeGreaterThan(
+      delay - 10_000,
+    );
+    expect(metadata.syncRestoreAfter - Date.now()).toBeLessThanOrEqual(delay);
+    await replayDeferredIssueEdits();
+    expect(mocks.get).toHaveBeenCalledTimes(attempt);
+    await expireRestoreDelay();
+    await replayDeferredIssueEdits();
+  }
+  const metadata = await restoreMetadata();
+  expect(metadata).toMatchObject({
+    syncRestoreAttempts: 6,
+    syncRestoreFailure: "attempt_limit",
+    syncInitializationPending: false,
+    syncFilterPaused: true,
+  });
+  expect(metadata.deferredIssueEdit).toBeUndefined();
+  await replayDeferredIssueEdits();
+  expect(mocks.get).toHaveBeenCalledTimes(6);
+  expect(mocks.create).not.toHaveBeenCalled();
+});
+
+it("keeps the cooldown when a failed state write queues its own repair", async () => {
+  const { move, destination } = await returningIssue();
+  mocks.update.mockRejectedValueOnce({ status: 503 });
+  await move(destination.id, "done");
+  expect((await restoreMetadata()).syncRestoreAttempts).toBe(1);
+  await replayDeferredIssueEdits();
+  expect(mocks.update).toHaveBeenCalledTimes(1);
+  await expireRestoreDelay();
+  await replayDeferredIssueEdits();
+  expect(mocks.update).toHaveBeenCalledTimes(2);
+  expect((await restoreMetadata()).syncInitializationPending).toBe(false);
+  expect(mocks.create).not.toHaveBeenCalled();
+});
+
+it("ignores a stale 404 after reinstallation and lets the scheduler retry with the new binding", async () => {
+  const { config, move, destination } = await returningIssue();
+  mocks.get.mockImplementationOnce(async () => {
+    await db.update(schema.integrationTable).set({
+      config: JSON.stringify({ ...config, installationId: 99 }),
+    });
+    throw { status: 404 };
+  });
+  await move(destination.id, "done");
+  const pending = await restoreMetadata();
+  expect(pending.syncInitializationPending).toBe(true);
+  expect(pending.syncRestoreFailure).toBeUndefined();
+  expect(mocks.update).not.toHaveBeenCalled();
+  await replayDeferredIssueEdits();
+  expect(mocks.update).toHaveBeenCalledTimes(1);
+  expect((await restoreMetadata()).syncInitializationPending).toBe(false);
+  expect(mocks.create).not.toHaveBeenCalled();
+});
+
+it("never writes to a different repository selected during the issue read", async () => {
+  const { config, move, destination } = await returningIssue();
+  mocks.get.mockImplementationOnce(async () => {
+    await db.update(schema.integrationTable).set({
+      config: JSON.stringify({ ...config, repositoryId: 99 }),
+    });
+    return { data: { number: 12, state: "open" } };
+  });
+  await move(destination.id, "done");
+  await replayDeferredIssueEdits();
+  expect((await restoreMetadata()).syncRestoreFailure).toBe(
+    "repository_changed",
+  );
+  expect(mocks.get).toHaveBeenCalledTimes(1);
+  expect(mocks.update).not.toHaveBeenCalled();
+  expect(mocks.labels).not.toHaveBeenCalled();
+  expect(mocks.create).not.toHaveBeenCalled();
+});
+
+it("does not dispatch a scheduled GitHub repair to a replacement provider", async () => {
+  const { move, destination } = await returningIssue();
+  mocks.get.mockRejectedValueOnce({ status: 503 });
+  await move(destination.id, "done");
+  await expireRestoreDelay();
+  const create = vi
+    .spyOn(giteaPlugin, "onTaskCreated")
+    .mockResolvedValue(undefined);
+  const original = reconciliation.reconcileTaskSync;
+  const reconcile = vi
+    .spyOn(reconciliation, "reconcileTaskSync")
+    .mockImplementationOnce(async (...args) => {
+      await db.update(schema.integrationTable).set({
+        type: "gitea",
+        config: JSON.stringify({
+          syncRules: { outgoing: { mode: "all" }, incoming: { mode: "all" } },
+        }),
+      });
+      await original(...args);
+    });
+  try {
+    await replayDeferredIssueEdits();
+    expect(reconcile).toHaveBeenCalledTimes(1);
+    expect(create).not.toHaveBeenCalled();
+  } finally {
+    reconcile.mockRestore();
+    create.mockRestore();
+  }
+});
+
+it.each(["resume", "move"])(
+  "keeps the original repository pinned on manual %s after a binding change",
+  async (action) => {
+    const { config, move, destination, source } = await returningIssue();
+    mocks.get.mockRejectedValueOnce({ status: 404 });
+    await move(destination.id, "done");
+    const link = await db.query.externalLinkTable.findFirst();
+    expect((await restoreMetadata()).syncFilterPaused).toBe(true);
+    await db
+      .update(schema.integrationTable)
+      .set({ config: JSON.stringify({ ...config, repositoryId: 99 }) });
+    vi.clearAllMocks();
+    if (action === "resume") {
+      await expect(
+        reviewSyncResume(
+          destination.id,
+          "github",
+          link!.id,
+          destination.workspaceId,
+        ),
+      ).rejects.toMatchObject({ status: 409 });
+    } else {
+      await move(source.id);
+      const detached = await db.query.detachedGithubIssueTable.findMany();
+      expect(detached).toMatchObject([
+        { repositoryId: "1", issueNumber: "12", paused: true },
+      ]);
+    }
+    expect(mocks.get).not.toHaveBeenCalled();
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.create).not.toHaveBeenCalled();
+  },
+);
+
+it("rejects manual resume of a restored issue redirected to another repository", async () => {
+  const { move, destination } = await returningIssue();
+  mocks.get.mockRejectedValueOnce({ status: 404 });
+  await move(destination.id, "done");
+  const link = await db.query.externalLinkTable.findFirst();
+  mocks.get.mockResolvedValueOnce({
+    data: {
+      number: 12,
+      state: "closed",
+      title: "Transferred",
+      html_url: "https://github.com/team/other/issues/12",
+    },
+  });
+  await expect(
+    reviewSyncResume(
+      destination.id,
+      "github",
+      link!.id,
+      destination.workspaceId,
+    ),
+  ).rejects.toMatchObject({ status: 502 });
+  expect(mocks.update).not.toHaveBeenCalled();
+  expect(mocks.create).not.toHaveBeenCalled();
+});

@@ -1,3 +1,8 @@
+import {
+  creationHint,
+  issueCreationPending,
+} from "../../plugins/sync/wait-for-issue-creation";
+import { issueCreationScope } from "../../plugins/sync/issue-creation-scope";
 import { confirmedFieldLabels } from "../../plugins/sync/field-labels";
 import { acceptsIssue, readSyncRules } from "../../plugins/sync/rules";
 import { canSyncTask } from "../../plugins/sync/eligibility";
@@ -32,7 +37,7 @@ import { getVerifiedInstallationOctokit } from "../../plugins/github/utils/githu
 import { claimTaskNumber } from "../../task/controllers/claim-task-numbers";
 import { isDetachedGithubIssue } from "../../plugins/github/services/detached-issue";
 import { VIRTUAL_STATUSES } from "../../task/validate-task-fields";
-import { withGithubImportLock } from "../import-lock";
+import { githubImportBusy, withGithubImportLock } from "../import-lock";
 import {
   commentsPageSchema,
   fetchImportPage,
@@ -584,6 +589,17 @@ async function importIssue(
     )
   )
     return null;
+  const taskId = creationHint(issue.body);
+  if (
+    await issueCreationPending(
+      tx,
+      integrationId,
+      taskId,
+      issueCreationScope(projectId, { repositoryId }, "github"),
+      issue.number,
+    )
+  )
+    throw githubImportBusy();
   const number = await claimTaskNumber(projectId, tx);
   const [created] = await tx
     .insert(taskTable)

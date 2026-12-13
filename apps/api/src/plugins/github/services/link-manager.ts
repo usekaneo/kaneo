@@ -1,3 +1,4 @@
+import { claimConfirmedIssue } from "../../sync/claim-confirmed-issue";
 import { randomUUID } from "node:crypto";
 import {
   parseDeferredIssueEdit,
@@ -66,7 +67,14 @@ export async function createExternalLink(
   database: DbOrTx = db,
 ): Promise<{ id: string }> {
   if (database === db) {
-    return db.transaction((tx) => createExternalLink(params, tx));
+    return db.transaction(async (tx) => {
+      if (
+        params.resourceType === "issue" &&
+        params.metadata?.createdFrom === "kaneo"
+      )
+        await claimConfirmedIssue(tx, params);
+      return createExternalLink(params, tx);
+    });
   }
   const [task] = await database
     .select({ id: taskTable.id })

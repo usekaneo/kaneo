@@ -8,6 +8,44 @@ import { reconcileIssueState } from "./reconcile-issue-state";
 import { syncLatestTaskValue } from "./sync-latest-task-value";
 import { isTaskInFinalState } from "./task-service";
 
+export class UnavailableGithubIssue extends Error {
+  constructor() {
+    super("Cannot verify the original GitHub issue");
+  }
+}
+
+export async function getOriginalGithubIssue(
+  octokit: Octokit,
+  config: GitHubConfig,
+  number: number,
+) {
+  if (!Number.isSafeInteger(number) || number <= 0)
+    throw new UnavailableGithubIssue();
+  const { data } = await octokit.rest.issues.get({
+    owner: config.repositoryOwner,
+    repo: config.repositoryName,
+    issue_number: number,
+    request: { timeout: 10_000 },
+  });
+  const repository =
+    `${config.repositoryOwner}/${config.repositoryName}`.toLowerCase();
+  if (
+    data.pull_request ||
+    data.number !== number ||
+    (data.repository?.id !== undefined &&
+      data.repository.id !== config.repositoryId) ||
+    (data.repository_url &&
+      data.repository_url.toLowerCase() !==
+        `https://api.github.com/repos/${repository}`) ||
+    (data.html_url &&
+      data.html_url.toLowerCase() !==
+        `https://github.com/${repository}/issues/${number}`) ||
+    (data.state !== "open" && data.state !== "closed")
+  )
+    throw new UnavailableGithubIssue();
+  return data;
+}
+
 // Returning to a repository must not overwrite edits made to the issue while
 // the task was away. Only the destination workflow's state and status follow it.
 export async function syncRestoredIssue(
@@ -23,16 +61,8 @@ export async function syncRestoredIssue(
     issue_number: Number(link.externalId),
     request: { timeout: 10_000 },
   };
-  const readState = async () => {
-    const { data } = await octokit.rest.issues.get(params);
-    if (
-      data.pull_request ||
-      data.number !== params.issue_number ||
-      (data.state !== "open" && data.state !== "closed")
-    )
-      throw new Error("Cannot verify the original GitHub issue");
-    return data.state;
-  };
+  const readState = async () =>
+    (await getOriginalGithubIssue(octokit, config, params.issue_number)).state;
   const state = await readState();
   const task = await db.query.taskTable.findFirst({
     where: linkedTaskScope(taskId, context.projectId),

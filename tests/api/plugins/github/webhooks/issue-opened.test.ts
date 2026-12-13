@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => {
   const insertedValues: Array<Record<string, unknown>> = [];
 
   const mockDb = {
+    execute: async () => ({ rowCount: 0 }),
     transaction: async (run: (tx: unknown) => Promise<unknown>) => run(mockDb),
     select: () => ({
       from: () => ({ where: () => ({ for: mockLockedIntegration }) }),

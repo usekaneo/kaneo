@@ -9,7 +9,19 @@ export function isRestoreRetry(job: DeferredIssueEdit) {
   );
 }
 
+// Do not pass an Octokit error through the shared sync layer. Its request
+// and response can include private issue content and credentials.
+export class GitHubRetryError extends Error {
+  readonly retryAt: number;
+  constructor(retryAt: number) {
+    super("GitHub requested a pause before retrying");
+    this.retryAt = retryAt;
+  }
+}
+
 export function githubRetryAt(error: unknown, now = Date.now()) {
+  if (error instanceof GitHubRetryError)
+    return error.retryAt > now ? error.retryAt : undefined;
   const headers = (
     error as { response?: { headers?: Record<string, string> } } | null
   )?.response?.headers;

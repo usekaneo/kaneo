@@ -85,3 +85,24 @@ describe("github labels helpers", () => {
     ).rejects.toThrow("gone");
   });
 });
+
+it("does not create or assign labels after a rate-limited lookup", async () => {
+  const octokit = createOctokitMock();
+  const error = {
+    status: 429,
+    response: { headers: { "retry-after": "120" } },
+  };
+  octokit.rest.issues.getLabel.mockRejectedValueOnce(error);
+  await expect(
+    addLabelsToIssue(
+      octokit as never,
+      "org",
+      "repo",
+      12,
+      ["status:done"],
+      true,
+    ),
+  ).rejects.toBe(error);
+  expect(octokit.rest.issues.createLabel).not.toHaveBeenCalled();
+  expect(octokit.rest.issues.addLabels).not.toHaveBeenCalled();
+});

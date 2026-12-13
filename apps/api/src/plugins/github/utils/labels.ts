@@ -1,5 +1,6 @@
 import type { IssueWrite } from "../../sync/issue-write";
 import type { Octokit } from "octokit";
+import { githubRetryAt } from "./restore-retry";
 
 const labelColors: Record<string, string> = {
   "priority:low": "0EA5E9",
@@ -33,7 +34,14 @@ export async function ensureLabelsExist(
         repo,
         name: labelName,
       });
-    } catch {
+    } catch (error) {
+      // A throttled label lookup is not evidence that the label is missing.
+      if (
+        githubRetryAt(error) ||
+        (requireSuccess &&
+          (error as { status?: number } | null)?.status !== 404)
+      )
+        throw error;
       try {
         const color = getLabelColor(labelName);
         await write(() =>
@@ -46,7 +54,7 @@ export async function ensureLabelsExist(
         );
       } catch (createError) {
         if (requireSuccess) throw createError;
-        console.error(`Failed to create label "${labelName}":`, createError);
+        console.error("Failed to create GitHub label");
       }
     }
   }
@@ -81,7 +89,7 @@ export async function addLabelsToIssue(
     );
   } catch (error) {
     if (requireSuccess) throw error;
-    console.error("Failed to add labels to issue:", error);
+    console.error("Failed to add labels to GitHub issue");
   }
 }
 
@@ -112,7 +120,6 @@ export async function removeLabel(
       return;
     }
 
-    console.error(`Failed to remove label "${labelName}" from issue:`, error);
     throw error;
   }
 }

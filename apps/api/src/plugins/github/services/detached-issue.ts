@@ -18,6 +18,7 @@ import type { PluginContext } from "../../types";
 import { type GitHubConfig, hasVerifiedGitHubBinding } from "../config";
 import { parseLinkMetadata } from "../utils/parse-link-metadata";
 import { issueEditScope } from "../utils/deferred-issue-edit";
+import { queueGithubMove } from "./queue-github-move";
 import { createExternalLink, findExternalLink } from "./link-manager";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -41,6 +42,8 @@ export async function prepareGithubMove(
     )
     .orderBy(integrationTable.id)
     .for("update");
+  const destination = bindings.find((row) => row.projectId === destinationId);
+  await queueGithubMove(tx, taskId, destinationId, destination?.id);
   const source = bindings.find((row) => row.projectId === sourceId);
   if (!source) return;
   if (!(await lockIssueCreationForMove(tx, source.id, taskId)))
@@ -71,27 +74,42 @@ export async function prepareGithubMove(
       !Number.isSafeInteger(Number(link.externalId))
     )
       continue;
-    const { createdFrom } = parseLinkMetadata<{ createdFrom: string }>(
-      link.metadata,
-      {
+    const { createdFrom, syncRestoreRepositoryId, syncRestored } =
+      parseLinkMetadata<{
+        createdFrom: string;
+        syncRestoreRepositoryId: unknown;
+        syncRestored: boolean;
+      }>(link.metadata, {
         externalLinkId: link.id,
         source: "task_move",
-      },
-    );
+      });
+    // A reconfigured integration cannot prove the identity of a restored link.
+    const repositoryId =
+      syncRestored === true
+        ? syncRestoreRepositoryId
+        : String(config.repositoryId);
+    if (
+      typeof repositoryId !== "string" ||
+      !/^[1-9]\d*$/.test(repositoryId) ||
+      !Number.isSafeInteger(Number(repositoryId))
+    )
+      continue;
     // Keep only the identity and pause state. A previous project's issue text,
     // comments, tokens and outbound jobs must never travel with the task.
     await tx
       .insert(detachedGithubIssueTable)
       .values({
         taskId,
-        repositoryId: String(config.repositoryId),
+        repositoryId,
         issueNumber: link.externalId,
         createdFrom:
           createdFrom &&
           ["kaneo", "github", "github-import"].includes(createdFrom)
             ? createdFrom
             : null,
-        paused: isSyncPaused(link.metadata),
+        paused:
+          repositoryId !== String(config.repositoryId) ||
+          isSyncPaused(link.metadata),
       })
       .onConflictDoNothing();
   }
@@ -173,6 +191,7 @@ export async function restoreGithubIssue(
       syncFilterPaused: issue.paused,
       syncInitializationPending: !issue.paused,
       syncRestored: true,
+      syncRestoreRepositoryId: String(config.repositoryId),
       // Commit the retry with the link before the first provider call. The
       // existing bounded worker can then finish even if this process exits.
       ...(issue.paused

@@ -1,3 +1,9 @@
+import {
+  creationHint,
+  issueCreationPending,
+} from "../../plugins/sync/wait-for-issue-creation";
+import { issueCreationScope } from "../../plugins/sync/issue-creation-scope";
+import { SyncLeaseBusyError } from "../../plugins/sync/lease-busy-error";
 import { confirmedFieldLabels } from "../../plugins/sync/field-labels";
 import { acceptsIssue } from "../../plugins/sync/rules";
 import { canSyncTask } from "../../plugins/sync/eligibility";
@@ -306,6 +312,17 @@ async function importSingleIssue(
         ))
       )
         return null;
+      const pendingTask = creationHint(issue.body);
+      if (
+        await issueCreationPending(
+          tx,
+          integrationId,
+          pendingTask,
+          issueCreationScope(projectId, config, "gitea"),
+          issue.number,
+        )
+      )
+        throw new SyncLeaseBusyError();
       const nextNumber = await claimTaskNumber(projectId, tx);
 
       const taskValues: typeof taskTable.$inferInsert = {

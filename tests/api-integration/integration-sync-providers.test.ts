@@ -1,3 +1,12 @@
+import {
+  issueCreationScope,
+  exportIntentKey,
+} from "../../apps/api/src/plugins/sync/issue-creation-scope";
+import {
+  issueCreationKey,
+  withSyncLease,
+} from "../../apps/api/src/plugins/sync/lease";
+import { replayDeferredIssueOpens } from "../../apps/api/src/plugins/sync/replay-deferred-issue-opens";
 import { eq, sql } from "drizzle-orm";
 import {
   beforeAll,
@@ -46,6 +55,7 @@ import {
 } from "./helpers/fixtures";
 
 const mocks = vi.hoisted(() => ({
+  fetchIssue: vi.fn(),
   githubCreate: vi.fn(),
   giteaCreate: vi.fn(),
   gitlabCreate: vi.fn(),
@@ -68,6 +78,7 @@ vi.mock("../../apps/api/src/plugins/github/utils/github-app", () => ({
   getVerifiedInstallationOctokit: async () => ({
     rest: {
       issues: {
+        get: mocks.fetchIssue,
         create: mocks.githubCreate,
         update: mocks.update,
         createComment: mocks.comment,
@@ -78,6 +89,7 @@ vi.mock("../../apps/api/src/plugins/github/utils/github-app", () => ({
 }));
 vi.mock("../../apps/api/src/plugins/gitea/utils/gitea-api", () => ({
   createGiteaClient: () => ({
+    getIssue: mocks.fetchIssue,
     createIssue: mocks.giteaCreate,
     updateIssue: mocks.update,
     createIssueComment: mocks.comment,
@@ -85,6 +97,7 @@ vi.mock("../../apps/api/src/plugins/gitea/utils/gitea-api", () => ({
 }));
 vi.mock("../../apps/api/src/plugins/gitlab/utils/gitlab-api", () => ({
   createGitlabClient: () => ({
+    getIssue: mocks.fetchIssue,
     createIssue: mocks.gitlabCreate,
     updateIssue: mocks.update,
     createIssueNote: mocks.comment,
@@ -1762,7 +1775,7 @@ describe.each(["github", "gitea", "gitlab"] as const)(
       );
     }
 
-    it("waits for the outgoing link when the issue webhook beats the create response", async () => {
+    it("acknowledges and queues an issue webhook before the create response", async () => {
       const f = await setup(type);
       await f.assign();
       const gate = Promise.withResolvers<void>();
@@ -1783,13 +1796,22 @@ describe.each(["github", "gitea", "gitlab"] as const)(
       });
       const exporting = reconcileTaskSync(f.project.id, f.task.id);
       const body = await started.promise;
-      const webhook = receive(f, ["export"], body, 12);
       try {
-        await new Promise((resolve) => setTimeout(resolve, 150));
+        await receive(f, ["export"], body, 12);
+        expect(
+          await db.query.jobLeaseTable.findFirst({
+            where: eq(
+              schema.jobLeaseTable.name,
+              `sync-open:${f.integration.id}:12`,
+            ),
+          }),
+        ).toBeDefined();
+        expect(await db.query.taskTable.findMany()).toHaveLength(1);
       } finally {
         gate.resolve();
-        await Promise.all([webhook, exporting]);
+        await exporting;
       }
+      expect(await db.query.jobLeaseTable.findMany()).toHaveLength(0);
       expect(await db.query.taskTable.findMany()).toHaveLength(1);
       expect(await db.query.externalLinkTable.findMany()).toMatchObject([
         {
@@ -1800,6 +1822,218 @@ describe.each(["github", "gitea", "gitlab"] as const)(
       ]);
       await receive(f, ["export"], body, 13);
       expect(await db.query.taskTable.findMany()).toHaveLength(2);
+    });
+
+    function providerIssue(number: number, body: string) {
+      const issue = {
+        number,
+        iid: number,
+        title: "Current provider title",
+        body,
+        description: body,
+        state: type === "gitlab" ? "opened" : "open",
+        html_url: `https://${type === "github" ? "github.com" : "git.example"}/team/repo/issues/${number}`,
+        web_url: `https://gitlab.example/team/repo/-/issues/${number}`,
+        user: { login: "provider-author" },
+        author: { username: "provider-author" },
+        labels:
+          type === "gitlab"
+            ? ["export"]
+            : [{ name: "export", color: "123456" }],
+      };
+      return type === "github" ? { data: issue } : issue;
+    }
+
+    it("replays a copied footer from current provider data without claiming the local task", async () => {
+      const f = await setup(type);
+      const body = `<sub>Task: ${f.task.id}</sub>`;
+      await withSyncLease(
+        issueCreationKey(f.integration.id, f.task.id),
+        async () => {
+          await receive(f, ["export"], body);
+          await receive(f, ["export"], body);
+          const jobs = await db.query.jobLeaseTable.findMany();
+          const queue = jobs.filter((job) => job.name.startsWith("sync-open:"));
+          expect(queue).toHaveLength(1);
+          expect(queue[0]!.owner).not.toContain("Repository issue");
+          expect(queue[0]!.owner).not.toContain("fake-test-token");
+          expect(await db.query.externalLinkTable.findMany()).toHaveLength(0);
+        },
+      );
+      mocks.fetchIssue.mockResolvedValueOnce(providerIssue(99, body));
+      await Promise.all([
+        replayDeferredIssueOpens(),
+        replayDeferredIssueOpens(),
+      ]);
+      expect(mocks.fetchIssue).toHaveBeenCalledOnce();
+      const [link] = await db.query.externalLinkTable.findMany();
+      expect(link!.taskId).not.toBe(f.task.id);
+      expect(JSON.parse(link!.metadata!)).toMatchObject({
+        author: "provider-author",
+      });
+      expect(
+        await db.query.taskTable.findFirst({
+          where: eq(schema.taskTable.id, link!.taskId),
+        }),
+      ).toMatchObject({
+        title: "Current provider title",
+        userId: null,
+      });
+      expect(await db.query.jobLeaseTable.findMany()).toHaveLength(0);
+    });
+
+    it("keeps a lost POST response unresolved until the issue number is independently confirmed", async () => {
+      const f = await setup(type);
+      await f.assign();
+      const body = `<sub>Task: ${f.task.id}</sub>`;
+      create.mockRejectedValueOnce(
+        Object.assign(new Error("Lost response"), { code: "ECONNRESET" }),
+      );
+      await reconcileTaskSync(f.project.id, f.task.id);
+      const [receipt] = await db.query.jobLeaseTable.findMany();
+      expect(receipt!.owner).toMatch(/^pending:/);
+      await db
+        .update(schema.jobLeaseTable)
+        .set({ expiresAt: new Date(0) })
+        .where(eq(schema.jobLeaseTable.name, receipt!.name));
+      await receive(f, ["export"], body, 12);
+      await replayDeferredIssueOpens();
+      await reconcileTaskSync(f.project.id, f.task.id);
+      expect(create).toHaveBeenCalledOnce();
+      expect(mocks.fetchIssue).not.toHaveBeenCalled();
+      expect(await db.query.taskTable.findMany()).toHaveLength(1);
+      expect(await db.query.externalLinkTable.findMany()).toHaveLength(0);
+      await db
+        .update(schema.jobLeaseTable)
+        .set({ owner: "12" })
+        .where(eq(schema.jobLeaseTable.name, receipt!.name));
+      mocks.fetchIssue.mockResolvedValueOnce(providerIssue(12, body));
+      await Promise.all([
+        replayDeferredIssueOpens(),
+        replayDeferredIssueOpens(),
+      ]);
+      expect(mocks.fetchIssue).toHaveBeenCalledOnce();
+      expect(create).toHaveBeenCalledOnce();
+      expect(await db.query.externalLinkTable.findMany()).toMatchObject([
+        { taskId: f.task.id, externalId: "12" },
+      ]);
+      expect(await db.query.jobLeaseTable.findMany()).toHaveLength(0);
+    });
+
+    it("respects a rejected POST's retry window before a fresh creation", async () => {
+      const f = await setup(type);
+      await f.assign();
+      create.mockRejectedValueOnce(
+        type === "github"
+          ? { status: 429, response: { headers: { "retry-after": "60" } } }
+          : { status: 429, retryAfter: "60" },
+      );
+      await reconcileTaskSync(f.project.id, f.task.id);
+      const [receipt] = await db.query.jobLeaseTable.findMany();
+      expect(receipt!.owner).toBe("retry");
+      expect(receipt!.expiresAt.getTime()).toBeGreaterThan(Date.now());
+      await reconcileTaskSync(f.project.id, f.task.id);
+      expect(create).toHaveBeenCalledOnce();
+      await db
+        .update(schema.jobLeaseTable)
+        .set({ expiresAt: new Date(0) })
+        .where(eq(schema.jobLeaseTable.name, receipt!.name));
+      await Promise.all([
+        replayDeferredIssueOpens(),
+        replayDeferredIssueOpens(),
+      ]);
+      expect(create).toHaveBeenCalledTimes(2);
+      expect(await db.query.externalLinkTable.findMany()).toHaveLength(1);
+      expect(await db.query.jobLeaseTable.findMany()).toHaveLength(0);
+    });
+
+    it.each(["move", "terminal link", "active lease", "changed repository"])(
+      "skips a receipt after %s",
+      async (change) => {
+        const f = await setup(type);
+        await f.assign();
+        const scope = issueCreationScope(f.project.id, f.config, type);
+        const name = exportIntentKey(f.integration.id, f.task.id, scope);
+        await db
+          .insert(schema.jobLeaseTable)
+          .values({ name, owner: "12", expiresAt: new Date(0) });
+        const metadata = JSON.stringify({
+          syncRestoreFailure: "unavailable",
+          syncFilterPaused: true,
+          syncInitializationPending: false,
+        });
+        if (change === "move") {
+          const destination = await createProjectFixture({
+            workspaceId: f.workspace.id,
+          });
+          await db
+            .update(schema.taskTable)
+            .set({
+              projectId: destination.project.id,
+              columnId: destination.columns.todo.id,
+            })
+            .where(eq(schema.taskTable.id, f.task.id));
+        } else if (change === "active lease") {
+          await db.insert(schema.jobLeaseTable).values({
+            name: issueCreationKey(f.integration.id, f.task.id),
+            owner: "other-worker",
+            expiresAt: new Date(Date.now() + 60_000),
+          });
+        } else if (change === "terminal link") {
+          await db.insert(schema.externalLinkTable).values({
+            taskId: f.task.id,
+            integrationId: f.integration.id,
+            resourceType: "issue",
+            externalId: "10",
+            url: "https://git.example/issues/10",
+            metadata,
+          });
+        } else {
+          await db
+            .update(schema.integrationTable)
+            .set({
+              config: JSON.stringify({
+                ...f.config,
+                repositoryId: 22,
+                repositoryName: "new",
+                projectPath: "team/new",
+              }),
+            })
+            .where(eq(schema.integrationTable.id, f.integration.id));
+        }
+        await replayDeferredIssueOpens();
+        expect(mocks.fetchIssue).not.toHaveBeenCalled();
+        expect(create).not.toHaveBeenCalled();
+        const links = await db.query.externalLinkTable.findMany();
+        if (change === "terminal link")
+          expect(links).toMatchObject([{ metadata }]);
+        else expect(links).toHaveLength(0);
+      },
+    );
+
+    it("abandons deferred webhook work if the repository changed", async () => {
+      const f = await setup(type);
+      await withSyncLease(
+        issueCreationKey(f.integration.id, f.task.id),
+        async () => {
+          await receive(f, ["export"], `<sub>Task: ${f.task.id}</sub>`);
+        },
+      );
+      await db
+        .update(schema.integrationTable)
+        .set({
+          config: JSON.stringify({
+            ...f.config,
+            repositoryId: 12,
+            repositoryName: "new",
+            projectPath: "team/new",
+          }),
+        })
+        .where(eq(schema.integrationTable.id, f.integration.id));
+      await replayDeferredIssueOpens();
+      expect(mocks.fetchIssue).not.toHaveBeenCalled();
+      expect(await db.query.jobLeaseTable.findMany()).toHaveLength(0);
+      expect(await db.query.taskTable.findMany()).toHaveLength(1);
     });
 
     it("imports a copied footer for an unlinked task", async () => {
@@ -1937,7 +2171,7 @@ it("lets an unrelated export proceed while two provider calls are slow", async (
   }
 });
 
-it("retries a competing creation after the first attempt fails", async () => {
+it("retries a competing creation after a definitive rejection", async () => {
   const f = await setup("gitea");
   await f.assign();
   let release!: () => void;
@@ -1946,7 +2180,9 @@ it("retries a competing creation after the first attempt fails", async () => {
   });
   mocks.giteaCreate.mockImplementationOnce(async () => {
     await gate;
-    throw new Error("Temporary provider failure");
+    throw Object.assign(new Error("Provider rejected creation"), {
+      status: 429,
+    });
   });
   const first = reconcileTaskSync(f.project.id, f.task.id);
   await vi.waitFor(() => expect(mocks.giteaCreate).toHaveBeenCalledTimes(1));

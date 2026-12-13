@@ -2,7 +2,12 @@ import { acceptsIssue } from "../../sync/rules";
 import { importIssueLabels } from "../../sync/issue-labels";
 import { canSyncTask } from "../../sync/eligibility";
 import { createIssueWrite } from "../../sync/dispatch-issue-write";
-import { waitForIssueCreation } from "../../sync/wait-for-issue-creation";
+import {
+  creationHint,
+  deferBusyIssueOpen,
+  type DeferredOpen,
+  matchesDeferredOpen,
+} from "../../sync/wait-for-issue-creation";
 import { and, eq } from "drizzle-orm";
 import db from "../../../database";
 import { publishEvent } from "../../../events";
@@ -50,6 +55,7 @@ type IssueOpenedPayload = {
 export async function handleIssueOpened(
   payload: IssueOpenedPayload,
   integrationId?: string,
+  deferred?: DeferredOpen,
 ) {
   const githubApp = getGithubApp();
   if (!githubApp) {
@@ -59,7 +65,8 @@ export async function handleIssueOpened(
   const { issue, repository } = payload;
 
   const appName = process.env.GITHUB_APP_NAME;
-  if (appName && issue.user?.login === `${appName}[bot]`) {
+  const ownApp = appName && issue.user?.login === `${appName}[bot]`;
+  if (ownApp && !creationHint(issue.body)) {
     console.log(
       `Issue #${issue.number} was created by the configured GitHub App, skipping task creation`,
     );
@@ -75,6 +82,7 @@ export async function handleIssueOpened(
   }
 
   for (const integration of integrations) {
+    if (deferred && !matchesDeferredOpen(integration, deferred)) continue;
     if (!acceptsIssue(integration.config, issue.labels)) continue;
     const config = JSON.parse(integration.config) as GitHubConfig;
     const projectId = integration.projectId;
@@ -83,7 +91,6 @@ export async function handleIssueOpened(
     const priority = extractIssuePriority(issue.labels);
     const status = extractIssueStatus(issue.labels);
 
-    await waitForIssueCreation(integration.id, issue.body);
     const result = await db.transaction(async (tx) => {
       // Use the same integration lock as resumable imports before checking the
       // link. The task and link must either both commit or both roll back.
@@ -92,7 +99,11 @@ export async function handleIssueOpened(
         .from(integrationTable)
         .where(eq(integrationTable.id, integration.id))
         .for("update");
-      if (!current?.isActive || current.config !== integration.config)
+      if (
+        !current?.isActive ||
+        current.projectId !== integration.projectId ||
+        current.config !== integration.config
+      )
         return null;
       const existingLink = await findExternalLink(
         integration.id,
@@ -110,6 +121,9 @@ export async function handleIssueOpened(
         ))
       )
         return null;
+      if (await deferBusyIssueOpen(tx, integration, issue.number, issue.body))
+        return null;
+      if (ownApp) return null;
       const targetStatus = await resolveTargetStatus(
         projectId,
         closed ? "issue_closed" : "issue_opened",
