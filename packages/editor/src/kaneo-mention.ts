@@ -1,4 +1,5 @@
 import { mergeAttributes, Node } from "@tiptap/core";
+import { escapeHtml } from "./url-safety";
 
 // Inline atom node for an @mention of a workspace member. Stores the member id
 // (used by the backend to fire a notification) and a display label, and
@@ -22,7 +23,9 @@ export const KaneoMention = Node.create({
       label: {
         default: "",
         parseHTML: (el) =>
-          el.getAttribute("label") || el.getAttribute("data-label") || "",
+          el.getAttribute("label") ||
+          el.getAttribute("data-label") ||
+          (el.textContent ?? "").trim().replace(/^@/, ""),
         renderHTML: (attrs) => ({ "data-label": attrs.label }),
       },
     };
@@ -54,6 +57,6 @@ export const KaneoMention = Node.create({
     const id = String(node.attrs?.id || "");
     const label = String(node.attrs?.label || "");
     if (!id) return `@${label}`;
-    return `<kaneo-mention id="${id}" label="${label}"></kaneo-mention>`;
+    return `<kaneo-mention id="${escapeHtml(id)}" label="${escapeHtml(label)}"></kaneo-mention>`;
   },
 });
