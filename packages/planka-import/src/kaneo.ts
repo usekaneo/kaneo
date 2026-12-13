@@ -13,12 +13,28 @@ export type KaneoMember = { id: string; name: string; email: string };
 const MAX_RATE_LIMIT_WAIT_MS = 5 * 60_000;
 const MAX_RATE_LIMIT_RETRIES = 3;
 
-function isRateLimitResponse(headers: Headers): boolean {
-  return (
+type LimitKind = "rate" | "quota";
+type LimitHandler = (waitMs: number, kind: LimitKind) => void;
+
+async function limitKind(response: Response): Promise<LimitKind | "unknown"> {
+  const { headers } = response;
+  // A quota denial can also carry headers for the key's separate rate window.
+  const text = (await response.text().catch(() => "")).trim();
+  let message: unknown = text;
+  try {
+    message = JSON.parse(text)?.message;
+  } catch {
+    // Older servers can return a plain-text denial.
+  }
+  if (message === "API key usage limit exceeded") return "quota";
+  if (
+    message === "Rate limit exceeded" ||
     headers.has("X-RateLimit-Limit") ||
     headers.has("X-RateLimit-Remaining") ||
     headers.has("X-RateLimit-Reset")
-  );
+  )
+    return "rate";
+  return "unknown";
 }
 
 function sleep(ms: number): Promise<void> {
@@ -42,12 +58,12 @@ export function normalizeBaseUrl(raw: string): string {
 export class KaneoClient {
   readonly baseUrl: string;
   private readonly apiKey: string;
-  private readonly onRateLimit: (waitMs: number) => void;
+  private readonly onRateLimit: LimitHandler;
 
   constructor(options: {
     baseUrl: string;
     apiKey: string;
-    onRateLimit?: (waitMs: number) => void;
+    onRateLimit?: LimitHandler;
   }) {
     this.baseUrl = normalizeBaseUrl(options.baseUrl);
     this.apiKey = options.apiKey;
@@ -166,24 +182,28 @@ export class KaneoClient {
     for (let attempt = 0; ; attempt++) {
       const res = await this.send(path, init);
       if (res.status !== 429) return this.parse<T>(path, res);
-      await res.body?.cancel();
+      const kind = await limitKind(res);
       const waitMs = retryAfterMs(res.headers.get("Retry-After"));
-      if (waitMs === null || attempt >= MAX_RATE_LIMIT_RETRIES) {
-        throw new Error(
-          `Kaneo ${path}: rate limited (HTTP 429), Kaneo throttled this API key; run again later`,
-        );
-      }
-      if (waitMs > MAX_RATE_LIMIT_WAIT_MS) {
-        if (isRateLimitResponse(res.headers)) {
+      const tooLong = waitMs !== null && waitMs > MAX_RATE_LIMIT_WAIT_MS;
+      if (waitMs === null || tooLong || attempt >= MAX_RATE_LIMIT_RETRIES) {
+        // Older servers only distinguished long quota waits by the absence of rate headers.
+        if (kind === "quota" || (kind === "unknown" && tooLong)) {
+          const retry =
+            waitMs === null ? "" : `retry in about ${formatWait(waitMs)} or `;
+          throw new Error(
+            `Kaneo ${path}: API key usage limit reached (HTTP 429); ${retry}raise the key's limits`,
+          );
+        }
+        if (tooLong) {
           throw new Error(
             `Kaneo ${path}: rate limited (HTTP 429) for about ${formatWait(waitMs)}, which exceeds the ${formatWait(MAX_RATE_LIMIT_WAIT_MS)} max wait; run again later`,
           );
         }
         throw new Error(
-          `Kaneo ${path}: API key usage limit reached (HTTP 429); retry in about ${formatWait(waitMs)} or raise the key's limits`,
+          `Kaneo ${path}: rate limited (HTTP 429), Kaneo throttled this API key; run again later`,
         );
       }
-      this.onRateLimit(waitMs);
+      this.onRateLimit(waitMs, kind === "quota" ? "quota" : "rate");
       await sleep(waitMs);
     }
   }

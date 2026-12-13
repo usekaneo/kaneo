@@ -7,6 +7,32 @@ import {
 } from "../../../apps/api/src/events/index";
 
 describe("publishEvent / subscribeToEvent", () => {
+  it("drains asynchronous subscribers and the events they publish before removing listeners", async () => {
+    const first = Promise.withResolvers<void>();
+    const nested = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
+    const calls: string[] = [];
+    await subscribeToEvent("test.parent", async () => {
+      await first.promise;
+      calls.push("parent");
+      await publishEvent("test.child", {});
+    });
+    await subscribeToEvent("test.child", async () => {
+      started.resolve();
+      await nested.promise;
+      calls.push("child");
+    });
+    await publishEvent("test.parent", {});
+    const closing = shutdownEventBus().then(() => calls.push("shutdown"));
+    first.resolve();
+    await Promise.race([started.promise, closing]);
+    nested.resolve();
+    await closing;
+    expect(calls).toEqual(["parent", "child", "shutdown"]);
+    await publishEvent("test.parent", {});
+    expect(calls).toHaveLength(3);
+  });
+
   it("awaits subscriber completion in sequence when requested", async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
@@ -51,6 +77,27 @@ describe("publishEvent / subscribeToEvent", () => {
       log.mockRestore();
     }
   });
+
+  it("reports failed required deliveries even when shutdown is draining handlers", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const delivery = Promise.withResolvers<void>();
+    try {
+      await subscribeToEvent("test.required", async () => delivery.promise);
+      const publish = publishEvent(
+        "test.required",
+        {},
+        { requireDelivery: true },
+      );
+      const closing = shutdownEventBus();
+      delivery.reject(new Error("delivery failed"));
+      await expect(publish).rejects.toThrow("delivery failed");
+      await closing;
+    } finally {
+      delivery.resolve();
+      log.mockRestore();
+    }
+  });
+
   afterEach(async () => {
     await shutdownEventBus();
   });

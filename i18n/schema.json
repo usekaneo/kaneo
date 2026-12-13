@@ -18537,6 +18537,9 @@
 						"signInRejected": {
 							"type": "string"
 						},
+						"unsupportedImage": {
+							"type": "string"
+						},
 						"uploadFailed": {
 							"type": "string"
 						}
@@ -18557,6 +18560,7 @@
 						"deviceFailed",
 						"apiKeyRejected",
 						"signInRejected",
+						"unsupportedImage",
 						"uploadFailed"
 					]
 				},

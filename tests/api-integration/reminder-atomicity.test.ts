@@ -40,6 +40,7 @@ async function createReminderTask() {
     projectId: project.id,
     userId: user.id,
     title: "test reminder",
+    createdAt: new Date(Date.now() - DUE_DATE_DURATION_MS),
     status: "to-do",
     columnId: columns.todo.id,
     number: 1,

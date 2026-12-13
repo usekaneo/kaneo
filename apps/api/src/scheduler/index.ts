@@ -1,5 +1,6 @@
 import { replayGithubRestoreRetries } from "./github-restore-retries";
 import { retryStorageCleanup } from "../storage/cleanup-queue";
+import { trackEventWork } from "../events/pending";
 import { cleanupDraftUploads } from "./draft-upload-cleanup";
 import { replayDeferredIssueEdits } from "../plugins/github/services/deferred-issue-edits";
 import { replayDeferredLabelFields } from "../plugins/sync/replay-deferred-label-fields";
@@ -29,7 +30,7 @@ function withCheckIn<T>(name: string, fn: () => Promise<T>) {
       status: "in_progress",
     });
     try {
-      const result = await fn();
+      const result = await trackEventWork(fn());
       const degraded = Boolean(
         (result as JobOutcome | null | undefined)?.degraded,
       );

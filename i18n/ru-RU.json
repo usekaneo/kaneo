@@ -688,7 +688,7 @@
 			"toastRuleSavedGeneric": "Правило уведомлений для рабочей области сохранено",
 			"toastRuleRemovedGeneric": "Правило уведомлений для рабочей области удалено",
 			"eventPreferencesTitle": "Уведомлять меня о",
-			"eventPreferencesDescription": "Ваши собственные комментарии, упоминания и изменения статуса никогда не создают для вас уведомлений.",
+			"eventPreferencesDescription": "Вы не будете получать уведомления о своих назначениях задач, комментариях, упоминаниях и изменениях статуса.",
 			"eventTaskAssignments": "Назначения",
 			"eventComments": "Комментарии и упоминания",
 			"eventCommentsHint": "Новые комментарии к вашим задачам и все, кто @упоминает вас.",
@@ -699,7 +699,7 @@
 			"saveEventPreferences": "Сохранить типы уведомлений",
 			"channelNotConnected": "Не подключён",
 			"channelOff": "Выкл.",
-			"channelsDescription": "Уведомления всегда отображаются в Kaneo. Подключите канал, чтобы получать их и в другом месте.",
+			"channelsDescription": "Чтобы получать уведомления за пределами Kaneo, подключите канал и настройте рабочие области ниже.",
 			"channelsTitle": "Каналы",
 			"configure": "Настроить",
 			"configureChannel": "Настроить {{channel}}",
@@ -749,7 +749,7 @@
 			"stopSending": "Остановить отправку",
 			"stopSendingDescription": "Уведомления из этой рабочей области будут отображаться только в Kaneo.",
 			"stopSendingTitle": "Остановить отправку из {{workspaceName}}?",
-			"workspacesDescription": "Выберите, какие рабочие области и проекты могут использовать ваши каналы.",
+			"workspacesDescription": "Чтобы получать уведомления за пределами Kaneo, выберите каналы и сохраните правило для каждой рабочей области.",
 			"workspacesTitle": "Рабочие области"
 		},
 		"preferencesPage": {
@@ -4678,6 +4678,7 @@
 			"deviceFailed": "Не удалось войти с устройства (HTTP {{status}}).",
 			"apiKeyRejected": "Этот API-ключ отклонён.",
 			"signInRejected": "Сервер не принял вход.",
+			"unsupportedImage": "Этот формат изображения не поддерживается. Выберите другое изображение.",
 			"uploadFailed": "Не удалось загрузить ({{status}})"
 		},
 		"signIn": {

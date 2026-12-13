@@ -659,7 +659,7 @@
 			"webhookSecretHintOptional": "Kaneo firma il corpo della richiesta quando è impostato un segreto.",
 			"connectWebhook": "Connetti webhook",
 			"eventPreferencesTitle": "Notificami su",
-			"eventPreferencesDescription": "I tuoi commenti, le tue menzioni e i tuoi cambi di stato non ti inviano mai notifiche.",
+			"eventPreferencesDescription": "Non riceverai notifiche per le assegnazioni, i commenti, le menzioni o i cambi di stato che effettui tu.",
 			"eventTaskAssignments": "Assegnazioni",
 			"eventComments": "Commenti e menzioni",
 			"eventCommentsHint": "Nuovi commenti sulle tue attività e chiunque ti @menzioni.",
@@ -694,7 +694,7 @@
 			"toastRuleRemovedGeneric": "Regola notifiche workspace rimossa",
 			"channelNotConnected": "Non connesso",
 			"channelOff": "Disattivato",
-			"channelsDescription": "Le notifiche compaiono sempre in Kaneo. Collega un canale per riceverle anche altrove.",
+			"channelsDescription": "Per ricevere notifiche al di fuori di Kaneo, collega un canale e configura i tuoi workspace qui sotto.",
 			"channelsTitle": "Canali",
 			"configure": "Configura",
 			"configureChannel": "Configura {{channel}}",
@@ -741,7 +741,7 @@
 			"stopSending": "Interrompi invio",
 			"stopSendingDescription": "Le notifiche di questo workspace verranno mostrate solo in Kaneo.",
 			"stopSendingTitle": "Interrompere l'invio da {{workspaceName}}?",
-			"workspacesDescription": "Scegli quali workspace e progetti possono usare i tuoi canali.",
+			"workspacesDescription": "Per ricevere notifiche al di fuori di Kaneo, scegli i canali e salva una regola per ogni workspace.",
 			"workspacesTitle": "Workspace"
 		},
 		"preferencesPage": {
@@ -4549,6 +4549,7 @@
 			"deviceFailed": "Accesso del dispositivo non riuscito (HTTP {{status}}).",
 			"apiKeyRejected": "La chiave API è stata rifiutata.",
 			"signInRejected": "Il server non ha accettato l'accesso.",
+			"unsupportedImage": "Questo formato immagine non è supportato. Scegli un’altra immagine.",
 			"uploadFailed": "Caricamento non riuscito ({{status}})"
 		},
 		"signIn": {

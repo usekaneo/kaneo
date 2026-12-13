@@ -1,6 +1,9 @@
+import { fetch } from "expo/fetch";
+import { File } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 
 import { i18n } from "./i18n";
+import { imageContentType } from "./image-content-type";
 import { ApiError, resolveUrl } from "./api/client";
 import { api } from "./api/endpoints";
 import { sessionStore } from "./session";
@@ -37,11 +40,15 @@ export async function uploadTaskImageAsset(
 ): Promise<{ url: string; alt: string } | null> {
   const asset = await pickImage();
   if (!asset) return null;
-  const contentType = asset.mimeType ?? "image/jpeg";
-  const filename =
-    asset.fileName ?? `image.${contentType.split("/")[1] ?? "jpg"}`;
-  const blob = await (await fetch(asset.uri)).blob();
-  const size = asset.fileSize ?? blob.size;
+  const file = asset.file ?? new File(asset.uri);
+  // Expo replaces Content-Type with a Blob’s type, which can be empty on Android.
+  // Both the MIME type and the exact byte count are part of the signature.
+  const body = await file.arrayBuffer();
+  const size = body.byteLength;
+  const contentType = imageContentType(body, asset.mimeType, file.type);
+  if (!contentType)
+    throw new ApiError(i18n.t("mobile:errors.unsupportedImage"));
+  const filename = asset.fileName?.trim() || `image.${contentType.slice(6)}`;
 
   const upload = await api.createImageUpload(taskId, {
     filename,
@@ -54,7 +61,9 @@ export async function uploadTaskImageAsset(
   const put = await fetch(resolveUrl(serverUrl, upload.uploadUrl)!, {
     method: "PUT",
     headers: { "Content-Type": contentType, ...upload.headers },
-    body: blob,
+    credentials: "omit",
+    redirect: "error",
+    body,
   });
   if (!put.ok)
     throw new ApiError(

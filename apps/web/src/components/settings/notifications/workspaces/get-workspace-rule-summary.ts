@@ -11,15 +11,17 @@ export function getWorkspaceRuleSummary(
   availability: ChannelAvailabilityMap,
   t: TFunction,
 ) {
-  const onlyInKaneo = t("settings:notificationsPage.onlyInKaneo");
-  if (!rule) return onlyInKaneo;
+  if (!rule?.isActive) return null;
+  if (rule.projectMode === "selected" && rule.selectedProjectIds.length === 0) {
+    return null;
+  }
 
   const channels = NOTIFICATION_CHANNELS.filter(
     (channel) =>
       rule[RULE_CHANNEL_KEYS[channel]] && availability[channel] === "available",
   ).map((channel) => t(CHANNEL_NAME_KEYS[channel]));
 
-  if (channels.length === 0) return onlyInKaneo;
+  if (channels.length === 0) return null;
 
   const projects =
     rule.projectMode === "all"
