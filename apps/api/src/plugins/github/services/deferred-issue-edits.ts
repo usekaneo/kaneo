@@ -1,5 +1,6 @@
 import { integrationInActiveWorkspace } from "../../../workspace/archive/active-workspace-sql";
 import { canSyncTask } from "../../sync/eligibility";
+import { reconcileTaskSync } from "../../sync/reconcile";
 import { and, asc, gt, sql } from "drizzle-orm";
 import db from "../../../database";
 import { externalLinkTable } from "../../../database/schema";
@@ -20,6 +21,8 @@ import {
 import { getVerifiedInstallationOctokit } from "../utils/github-app";
 import { inboundEcho, PendingEcho } from "../utils/inbound-echo";
 import { parseLinkMetadata } from "../utils/parse-link-metadata";
+import { isRestoreRetry } from "../utils/restore-retry";
+import { prepareIssueRestore } from "./restore-issue-job";
 import {
   inboundStamp,
   inboundOccurredAfterIntent,
@@ -140,6 +143,28 @@ async function replayClaimedIssueEdits() {
         const job = parseDeferredIssueEdit(metadata.deferredIssueEdit);
         if (!job) continue;
         const integration = link.integration;
+        if (
+          integration?.type === "github" &&
+          metadata.syncRestored === true &&
+          metadata.syncInitializationPending === true &&
+          isRestoreRetry(job)
+        ) {
+          // Keep the job until both status and labels succeed. The creation
+          // lease serializes with a return move, and a stale retry cannot export.
+          const restore = await prepareIssueRestore(link, integration);
+          if (restore)
+            await reconcileTaskSync(
+              integration.projectId,
+              link.taskId,
+              integration.id,
+              {
+                includeLegacyGithub: true,
+                restoreOnly: true,
+                expectedGithubRepositoryId: restore.repositoryId,
+              },
+            );
+          continue;
+        }
         if (
           !integration?.isActive ||
           !["github", "gitea"].includes(integration.type) ||

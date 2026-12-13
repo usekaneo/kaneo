@@ -12,8 +12,9 @@ import {
   OUTBOUND_STATE_ECHO_WINDOW_MS,
   parseIssueUpdatedAtMs,
 } from "../utils/outbound-echo";
-import type { GitlabWebhookProject } from "../utils/payload";
+import type { GitlabWebhookProject, GitlabWebhookUser } from "../utils/payload";
 import { resolveTargetStatus } from "../utils/resolve-column";
+import { gitlabActor } from "../utils/webhook-actor";
 import { baseUrlFromProjectWebUrl } from "../utils/webhook-project";
 
 type IssueReopenedPayload = {
@@ -25,6 +26,7 @@ type IssueReopenedPayload = {
     action?: string;
     updated_at?: string;
   };
+  user?: GitlabWebhookUser | null;
   project: GitlabWebhookProject;
 };
 
@@ -124,6 +126,7 @@ export async function handleGitlabIssueReopened(
             task.id,
             targetStatus,
             db,
+            gitlabActor(payload.user),
           );
           if (
             statusResult.applied &&

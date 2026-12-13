@@ -1,61 +1,66 @@
-import { act, renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { shouldFlipAbove, useSlashMenuFlip } from "./use-slash-menu-flip";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import type { Editor } from "@tiptap/core";
+import { createElement } from "react";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { useSlashMenuFlip } from "./use-slash-menu-flip";
 
-describe("shouldFlipAbove", () => {
-  it("stays below when the menu fits under the caret", () => {
-    expect(shouldFlipAbove({ top: 100, bottom: 120 }, 300, 700)).toBe(false);
-  });
-
-  it("flips above when the menu runs past the bottom and there is more room above", () => {
-    expect(shouldFlipAbove({ top: 590, bottom: 610 }, 386, 700)).toBe(true);
-  });
-
-  it("stays below when neither side has more room", () => {
-    expect(shouldFlipAbove({ top: 150, bottom: 170 }, 386, 420)).toBe(false);
-  });
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
 });
 
+function renderMenu(top: number, height = 700) {
+  const viewport = vi
+    .spyOn(document.documentElement, "clientHeight", "get")
+    .mockReturnValue(height);
+  vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(800);
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(386);
+  const coordsAtPos = vi.fn(() => ({ top, bottom: top + 20, left: 40 }));
+  const editor = {
+    view: {
+      dom: document.body,
+      coordsAtPos,
+      state: { selection: { from: 2 } },
+    },
+  } as unknown as Editor;
+
+  function Menu() {
+    const ref = useSlashMenuFlip(editor, { to: 2, query: "" });
+    return createElement("div", {
+      ref,
+      role: "menu",
+      style: { position: "absolute" },
+    });
+  }
+  const { getByRole, unmount } = render(createElement(Menu));
+  return { menu: getByRole("menu"), viewport, coordsAtPos, unmount };
+}
+
 describe("useSlashMenuFlip", () => {
-  const menuRef = { current: { offsetHeight: 386 } as HTMLElement };
-
-  beforeEach(() => {
-    window.innerHeight = 700;
+  it.each([
+    { top: 100, expected: "128px" },
+    { top: 590, expected: "196px" },
+  ])("fits a menu at caret $top in the viewport", async ({ top, expected }) => {
+    const { menu } = renderMenu(top);
+    await waitFor(() => expect(menu.style.top).toBe(expected));
   });
 
-  it("places the menu under the caret when it fits", () => {
-    const { result } = renderHook(() =>
-      useSlashMenuFlip(menuRef, { top: 100, bottom: 120 }, 9),
-    );
-
-    expect(result.current(128)).toEqual({ top: 128 });
+  it("uses the larger side and limits the menu height when neither side fits", async () => {
+    const { menu } = renderMenu(150, 420);
+    await waitFor(() => expect(menu.style.top).toBe("178px"));
+    expect(menu.style.maxHeight).toBe("242px");
   });
 
-  it("places the menu above the caret near the bottom of the window", () => {
-    const { result } = renderHook(() =>
-      useSlashMenuFlip(menuRef, { top: 590, bottom: 610 }, 9),
-    );
+  it("updates the visible side on resize and stops measuring after close", async () => {
+    const { menu, viewport, coordsAtPos, unmount } = renderMenu(300, 800);
+    await waitFor(() => expect(menu.style.top).toBe("328px"));
+    viewport.mockReturnValue(500);
+    fireEvent.resize(window);
+    await waitFor(() => expect(menu.style.maxHeight).toBe("292px"));
 
-    expect(result.current(618)).toEqual({
-      top: 582,
-      transform: "translateY(-100%)",
-    });
-  });
-
-  it("moves the menu above the caret when the window shrinks while it is open", () => {
-    const { result } = renderHook(() =>
-      useSlashMenuFlip(menuRef, { top: 300, bottom: 320 }, 9),
-    );
-    expect(result.current(328)).toEqual({ top: 328 });
-
-    act(() => {
-      window.innerHeight = 500;
-      window.dispatchEvent(new Event("resize"));
-    });
-
-    expect(result.current(328)).toEqual({
-      top: 292,
-      transform: "translateY(-100%)",
-    });
+    unmount();
+    coordsAtPos.mockClear();
+    fireEvent.resize(window);
+    expect(coordsAtPos).not.toHaveBeenCalled();
   });
 });

@@ -1833,7 +1833,7 @@
               "string",
               "null"
             ],
-            "description": "Set when the activity was imported from another tool."
+            "description": "External author of an imported or synced comment. For a status change, the display name includes the provider and the person who moved the task."
           },
           "externalUserAvatar": {
             "type": [
@@ -1846,7 +1846,7 @@
               "string",
               "null"
             ],
-            "description": "The tool it was imported from: planka, trello, jira, plane, linear, kaneo, or a connected forge such as github."
+            "description": "Source of the activity, such as planka, trello, jira, plane, linear, kaneo, github, gitea, or gitlab."
           },
           "externalUrl": {
             "type": [
@@ -14332,7 +14332,7 @@
             }
           },
           "409": {
-            "description": "Task or project moved concurrently; retry the move",
+            "description": "Concurrent move or GitHub issue synchronization. Retry the move shortly.",
             "content": {
               "application/json": {
                 "schema": {

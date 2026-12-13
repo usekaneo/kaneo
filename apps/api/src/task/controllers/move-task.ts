@@ -12,6 +12,7 @@ import {
   taskTable,
 } from "../../database/schema";
 import { publishEvent } from "../../events";
+import { prepareGithubMove } from "../../plugins/github/services/detached-issue";
 import { assertProjectAccess } from "../../project-access/assert-project-access";
 import { filterUsersWithProjectAccess } from "../../project-access/filter-users-with-project-access";
 import { claimTaskNumber } from "./claim-task-numbers";
@@ -137,6 +138,7 @@ async function moveTask({
           message: "Project was moved to another workspace, please try again",
         });
     }
+    await prepareGithubMove(tx, taskId, sourceProject.id, destinationProjectId);
     const nextTaskNumber = await claimTaskNumber(destinationProjectId, tx);
     const nextPosition = await nextTaskPosition(
       tx,

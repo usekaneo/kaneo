@@ -388,9 +388,15 @@ importers:
       hono:
         specifier: '>=4.13.14 <5'
         version: 4.13.18
+      htmlparser2:
+        specifier: 8.0.2
+        version: 8.0.2
       ioredis:
         specifier: ^6.0.0
         version: 6.0.0(supports-color@8.1.1)
+      marked:
+        specifier: 18.1.2
+        version: 18.1.2
       octokit:
         specifier: ^5.0.5
         version: 5.0.5
@@ -691,6 +697,9 @@ importers:
       '@dnd-kit/utilities':
         specifier: ^3.2.2
         version: 3.2.2(react@19.3.1)
+      '@floating-ui/dom':
+        specifier: 1.8.0
+        version: 1.8.0
       '@fontsource-variable/geist':
         specifier: 5.3.0
         version: 5.3.0

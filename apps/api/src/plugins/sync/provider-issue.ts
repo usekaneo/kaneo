@@ -1,5 +1,6 @@
 import type { GiteaConfig } from "../gitea/config";
 import { createGiteaClient } from "../gitea/utils/gitea-api";
+import { getOriginalGithubIssue } from "../github/services/sync-restored-issue";
 import type { GitHubConfig } from "../github/config";
 import {
   formatIssueBody,
@@ -18,6 +19,7 @@ export type IssueValues = {
 export async function providerIssue(
   integration: { type: string; config: string },
   link: { externalId: string; taskId: string },
+  restoredGithubIssue = false,
 ) {
   const number = Number(link.externalId);
   if (!Number.isSafeInteger(number) || number <= 0)
@@ -95,14 +97,16 @@ export async function providerIssue(
   return {
     read: async () =>
       normalize(
-        (
-          await octokit.rest.issues.get({
-            owner,
-            repo,
-            issue_number: number,
-            request: { timeout: 10_000 },
-          })
-        ).data,
+        restoredGithubIssue
+          ? await getOriginalGithubIssue(octokit, config, number)
+          : (
+              await octokit.rest.issues.get({
+                owner,
+                repo,
+                issue_number: number,
+                request: { timeout: 10_000 },
+              })
+            ).data,
       ),
     write: async (values: IssueValues) =>
       normalize(

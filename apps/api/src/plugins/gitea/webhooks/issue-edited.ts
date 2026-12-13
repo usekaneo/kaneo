@@ -1,3 +1,4 @@
+import { scheduleOrphanedAssetCleanup } from "../../../storage/cleanup-assets";
 import { issueEditScope } from "../../github/utils/deferred-issue-edit";
 import { deferIssueEdit } from "../../github/services/deferred-issue-edits";
 import { inboundStamp } from "../../github/utils/sync-echo";
@@ -179,6 +180,12 @@ export async function handleGiteaIssueEdited(
               }
 
               if (shouldUpdateDescription) {
+                await scheduleOrphanedAssetCleanup(
+                  db,
+                  task.id,
+                  task.description,
+                  formattedDescription,
+                );
                 updateData.description = formattedDescription;
                 updatedMetadata.lastSync.description = inboundStamp(
                   metadata.lastSync?.description,

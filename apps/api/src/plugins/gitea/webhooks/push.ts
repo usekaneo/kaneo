@@ -16,6 +16,7 @@ import {
 } from "../services/integration-lookup";
 import { extractTaskNumberFromBranchGitea } from "../utils/branch-matcher";
 import { resolveTargetStatus } from "../utils/resolve-column";
+import { type GiteaWebhookSender, giteaActor } from "../utils/webhook-actor";
 import { baseUrlFromRepositoryHtmlUrl } from "../utils/webhook-repo";
 
 type PushPayload = {
@@ -33,6 +34,7 @@ type PushPayload = {
     author?: { name: string; username?: string };
     timestamp?: string;
   }>;
+  sender?: GiteaWebhookSender;
   repository: {
     owner: { login?: string; username?: string };
     name: string;
@@ -175,6 +177,7 @@ export async function handleGiteaPush(
             task.id,
             targetStatus,
             database,
+            giteaActor(payload.sender),
           );
           if (
             statusResult.applied &&
