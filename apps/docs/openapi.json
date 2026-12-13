@@ -12837,33 +12837,68 @@
                     "type": "string"
                   },
                   "expectedTasks": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "position": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": -2147483648,
+                              "maximum": 2147483647
+                            },
+                            "status": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "position",
+                            "status"
+                          ]
                         },
-                        "position": {
-                          "type": [
-                            "integer",
-                            "null"
-                          ],
-                          "minimum": -2147483648,
-                          "maximum": 2147483647
-                        },
-                        "status": {
-                          "type": "string"
-                        }
+                        "maxItems": 10000
                       },
-                      "required": [
-                        "id",
-                        "position",
-                        "status"
-                      ]
-                    },
-                    "maxItems": 10000,
-                    "description": "Previous complete contents of the affected columns; stale snapshots return 409"
+                      {
+                        "type": "object",
+                        "properties": {
+                          "statuses": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 1024
+                            },
+                            "minItems": 1,
+                            "maxItems": 2
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$",
+                            "description": "SHA-256 of the UTF-8 snapshot. JSON-stringify each [id, position, status] tuple without spaces, sort the strings by UTF-16 code unit and join with a single newline, without a trailing newline."
+                          }
+                        },
+                        "required": [
+                          "statuses",
+                          "count",
+                          "sha256"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ],
+                    "description": "Complete previous contents of affected columns or their digest for a large move. Stale snapshots return 409."
                   },
                   "tasks": {
                     "type": "array",

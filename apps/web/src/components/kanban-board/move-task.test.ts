@@ -73,18 +73,21 @@ describe("board moves", () => {
     ]);
   });
 
-  it("preserves manual order when an automatic sort needs to rebalance", () => {
-    const original = board();
-    original.columns[0].tasks[0].position = 2_147_483_647;
-    const moved = moveBoardTask(original, "c", "a", true)!;
-    const saved = applyBoardReorder(original, moved.tasks);
-    expect(saved.columns[0].tasks.map(({ id }) => id)).toEqual([
-      "hidden",
-      "b",
-      "a",
-      "c",
-    ]);
-  });
+  it.each([2_147_483_647, null])(
+    "preserves manual order when an automatic sort must rebalance after %s",
+    (position) => {
+      const original = board();
+      original.columns[0].tasks[0].position = position;
+      const moved = moveBoardTask(original, "c", "a", true)!;
+      const saved = applyBoardReorder(original, moved.tasks);
+      expect(saved.columns[0].tasks.map(({ id }) => id)).toEqual([
+        "hidden",
+        "b",
+        "a",
+        "c",
+      ]);
+    },
+  );
 
   it.each([
     { positions: [-2_147_483_648, -8, -4], appendOnly: false },

@@ -4,6 +4,8 @@ export type BoardMove = {
   activeId: string;
   overId: string;
   insertAfterTarget?: boolean;
+  // A vertical shortcut must never become a status change after a refresh.
+  expectedGroupId?: string;
 };
 
 export function useBoardMoveQueue({

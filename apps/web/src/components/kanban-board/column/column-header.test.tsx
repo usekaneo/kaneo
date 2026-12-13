@@ -1,5 +1,7 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import {
-  act,
+  waitFor,
   cleanup,
   fireEvent,
   render,
@@ -10,11 +12,7 @@ import type { ProjectWithTasks } from "@/types/project";
 import { ColumnHeader } from "./column-header";
 const m = vi.hoisted(() => ({
   project: undefined as ProjectWithTasks | undefined,
-  archive: {} as {
-    onConfirm?: () => void;
-    disabled?: boolean;
-    taskCount?: number;
-  },
+  bulkOperation: vi.fn(),
   mutate: vi.fn(),
   setProject: vi.fn(),
 }));
@@ -33,43 +31,79 @@ vi.mock("@/store/project", () => ({
 vi.mock("@/components/shared/modals/create-task-modal", () => ({
   default: () => null,
 }));
-vi.mock("../../shared/modals/archive-tasks-modal", () => ({
-  ArchiveTasksModal: (props: typeof m.archive) => {
-    m.archive = props;
-    return null;
-  },
+vi.mock("@/fetchers/task/bulk-operation", () => ({
+  default: m.bulkOperation,
 }));
+vi.mock("@/lib/toast", () => ({
+  toast: { success: vi.fn(), error: vi.fn() },
+}));
+const queryClient = new QueryClient();
+function Providers({ children }: { children: ReactNode }) {
+  return (
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  );
+}
+
 afterEach(() => {
   cleanup();
+  queryClient.clear();
   vi.clearAllMocks();
 });
-it("prevents archive confirmation while the board is partial and uses the completed column afterward", () => {
+it("blocks partial boards, then archives only the filtered column in one request", async () => {
   const column = {
     id: "done",
+    columnId: "col-done",
     name: "Done",
     slug: "done",
     isFinal: true,
-    tasks: [{ id: "a" }],
+    tasks: [{ id: "a", projectId: "p" }],
   } as unknown as ProjectWithTasks["columns"][number];
-  m.project = { id: "p", columns: [column] } as ProjectWithTasks;
-  const { rerender } = render(<ColumnHeader column={column} />);
+  m.project = {
+    id: "p",
+    workspaceId: "w",
+    columns: [column],
+  } as ProjectWithTasks;
+  const { rerender } = render(<ColumnHeader column={column} />, {
+    wrapper: Providers,
+  });
   fireEvent.click(screen.getByTitle(/archiveAllTooltip/));
   rerender(<ColumnHeader column={column} disableCollectionActions />);
   expect(screen.getByTitle(/archiveAllTooltip/).hasAttribute("disabled")).toBe(
     true,
   );
-  expect(m.archive.disabled).toBe(true);
-  act(() => m.archive.onConfirm?.());
+  const confirm = screen.getByRole("button", { name: /actions.archive/ });
+  expect(confirm).toBeDisabled();
+  fireEvent.click(confirm);
+  expect(m.bulkOperation).not.toHaveBeenCalled();
   expect(m.mutate).not.toHaveBeenCalled();
   expect(m.setProject).not.toHaveBeenCalled();
   const complete = {
     ...column,
-    tasks: [...column.tasks, { id: "b" }],
+    tasks: [...column.tasks, { id: "b", projectId: "p" }],
   } as typeof column;
-  m.project = { ...m.project, columns: [complete] };
+  const hidden = { ...column.tasks[0], id: "hidden", isSubtask: true };
+  m.project = {
+    ...m.project,
+    columns: [{ ...complete, tasks: [...complete.tasks, hidden] }],
+  };
   rerender(<ColumnHeader column={complete} />);
-  expect(m.archive.taskCount).toBe(2);
-  act(() => m.archive.onConfirm?.());
-  expect(m.mutate).toHaveBeenCalledTimes(2);
-  expect(m.setProject).toHaveBeenCalledOnce();
+  expect(confirm).toBeEnabled();
+  m.bulkOperation.mockResolvedValueOnce({ success: true, updatedCount: 2 });
+  fireEvent.click(confirm);
+  expect(m.mutate).not.toHaveBeenCalled();
+  await waitFor(() =>
+    expect(m.bulkOperation).toHaveBeenCalledExactlyOnceWith({
+      operation: "updateStatus",
+      value: "archived",
+      expectedColumn: {
+        workspaceId: "w",
+        projectId: "p",
+        columnId: "col-done",
+        name: "Done",
+        slug: "done",
+      },
+      taskIds: ["a", "b"],
+    }),
+  );
+  expect(m.setProject).not.toHaveBeenCalled();
 });
