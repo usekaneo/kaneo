@@ -1875,7 +1875,8 @@
 			"revokeConfirm": "फ़ीड निरस्त करें",
 			"revokeConfirmDescription": "इस लिंक का उपयोग करने वाले कैलेंडर ऐप को अपडेट मिलना बंद हो जाएगा। इसे पूर्ववत नहीं किया जा सकता।",
 			"revokeConfirmTitle": "यह फ़ीड निरस्त करें?",
-			"revoking": "निरस्त किया जा रहा है…"
+			"revoking": "निरस्त किया जा रहा है…",
+			"projectLabel": "{{name}} (केवल इस प्रोजेक्ट में)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {

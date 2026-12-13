@@ -1,4 +1,5 @@
 import { workspaceIsActive } from "../workspace/archive/active-workspace-sql";
+import { listWorkspaceAudience } from "../workspace/lifecycle/list-workspace-audience";
 import { syncWorkspaceAccess } from "./workspace-access";
 import { workspaceRevocationIsCurrent } from "./workspace-revocation-is-current";
 import { createRevocationDelivery } from "./revocation-delivery";
@@ -1074,6 +1075,18 @@ subscribeToEvent<{ notificationId: string; userId: string }>(
     if (data.userId) {
       broadcastToUser(data.userId, { type: "NOTIFICATION_CREATED" });
     }
+  },
+);
+
+// The workspace catalog is shared, but its assignments can be private.
+subscribeToEvent<{ workspaceId: string }>(
+  "workspace.labels_updated",
+  async ({ workspaceId }) => {
+    for (const userId of await listWorkspaceAudience(workspaceId))
+      broadcastToUser(userId, {
+        type: "WORKSPACE_LABELS_UPDATED",
+        workspaceId,
+      });
   },
 );
 

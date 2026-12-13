@@ -1875,7 +1875,8 @@
 			"revokeConfirm": "Поништи фид",
 			"revokeConfirmDescription": "Календарските апликации што го користат овој линк престануваат да добиваат ажурирања. Ова не може да се врати.",
 			"revokeConfirmTitle": "Да се поништи овој фид?",
-			"revoking": "Се поништува…"
+			"revoking": "Се поништува…",
+			"projectLabel": "{{name}} (само во овој проект)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {

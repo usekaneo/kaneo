@@ -10,6 +10,12 @@ export async function getCalendarFeeds(projectId: string) {
   return response.json();
 }
 
+export async function getCalendarLabels(projectId: string) {
+  const response = await endpoint.labels.$get({ param: { projectId } });
+  if (!response.ok) throw await HttpError.fromResponse(response);
+  return response.json();
+}
+
 export async function createCalendarFeed(
   projectId: string,
   labelIds: string[],

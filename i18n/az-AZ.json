@@ -1875,7 +1875,8 @@
 			"revokeConfirm": "Lenti ləğv et",
 			"revokeConfirmDescription": "Bu keçiddən istifadə edən təqvim tətbiqləri artıq yenilik almayacaq. Bunu geri qaytarmaq olmaz.",
 			"revokeConfirmTitle": "Bu lent ləğv edilsin?",
-			"revoking": "Ləğv edilir…"
+			"revoking": "Ləğv edilir…",
+			"projectLabel": "{{name}} (yalnız bu layihədə)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {

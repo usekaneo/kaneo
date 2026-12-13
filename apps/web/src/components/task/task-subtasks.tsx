@@ -354,7 +354,9 @@ export default function TaskSubtasks({
                   canEdit={canEdit}
                   selectionRadius={getSelectionRadius(index, isSelected)}
                   assignee={getAssignee(subtask.task.userId)}
-                  onToggleComplete={() => handleToggleComplete(taskObj)}
+                  onToggleComplete={() =>
+                    handleToggleComplete(taskObj, subtask.task.isCompleted)
+                  }
                   onNavigate={() =>
                     navigate({
                       to: "/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId",

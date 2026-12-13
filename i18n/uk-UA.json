@@ -1895,7 +1895,8 @@
 			"revokeConfirm": "Відкликати стрічку",
 			"revokeConfirmDescription": "Застосунки календаря, що використовують це посилання, перестануть отримувати оновлення. Цю дію неможливо скасувати.",
 			"revokeConfirmTitle": "Відкликати цю стрічку?",
-			"revoking": "Відкликання…"
+			"revoking": "Відкликання…",
+			"projectLabel": "{{name}} (лише в цьому проєкті)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {

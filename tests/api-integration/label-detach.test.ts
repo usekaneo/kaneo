@@ -463,6 +463,7 @@ describe("API integration: label detach/attach", () => {
       .returning();
 
     await db.insert(schema.labelTable).values({
+      workspaceLabelId: bugLabel.id,
       name: "Bug",
       color: "#ef4444",
       workspaceId: member.workspace.id,
@@ -470,6 +471,7 @@ describe("API integration: label detach/attach", () => {
     });
 
     await db.insert(schema.labelTable).values({
+      workspaceLabelId: bugLabel.id,
       name: "Bug",
       color: "#ef4444",
       workspaceId: member.workspace.id,
@@ -477,6 +479,7 @@ describe("API integration: label detach/attach", () => {
     });
 
     await db.insert(schema.labelTable).values({
+      workspaceLabelId: featureLabel.id,
       name: "Feature",
       color: "#3b82f6",
       workspaceId: member.workspace.id,

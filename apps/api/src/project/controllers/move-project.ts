@@ -234,7 +234,7 @@ async function moveProject(
     // project's total task count.
     await tx
       .update(labelTable)
-      .set({ workspaceId: targetWorkspaceId })
+      .set({ workspaceId: targetWorkspaceId, workspaceLabelId: null })
       .where(
         inArray(
           labelTable.taskId,

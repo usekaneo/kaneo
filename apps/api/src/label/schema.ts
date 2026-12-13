@@ -10,7 +10,7 @@ export const createLabelBody = z.object({
   name: z.string(),
   color: z.string(),
   workspaceId: z.string(),
-  taskId: z.string().optional(),
+  taskId: z.string().min(1).optional(),
 });
 
 export const updateLabelBody = z.object({
