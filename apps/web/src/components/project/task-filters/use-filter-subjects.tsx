@@ -197,9 +197,10 @@ export function useFilterSubjects({
   const customFields = options.customFields.map((field) => {
     const Icon = customFieldIcon(field.type);
     const multiple = field.type === "multiselect";
+    const selected = filters.customFields?.[field.id] ?? [];
     const values =
       field.type === "dropdown" || multiple
-        ? [...new Set(field.options ?? [])]
+        ? [...new Set([...(field.options ?? []), ...selected])]
         : field.type === "boolean"
           ? ["true", "false"]
           : (options.usedCustomFieldValues[field.id] ?? []);
@@ -221,7 +222,7 @@ export function useFilterSubjects({
                   value)
                 : value,
         })),
-        selected: filters.customFields?.[field.id] ?? [],
+        selected,
         onToggle: (value) => controls.updateCustomFieldFilter(field.id, value),
         onClear: () => {
           const next = { ...filters.customFields };

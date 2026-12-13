@@ -328,7 +328,7 @@ it("restores old combination filters as individual choices without parsing liter
     storageKey,
     JSON.stringify({
       customFields: {
-        size: ['["A","B"]', '["B","C"]', '["literal"]'],
+        size: ['["A","B"]', '["B","C"]', JSON.stringify(['["literal"]'])],
         note: ['["A","B"]'],
         empty: ["[]"],
       },
@@ -376,4 +376,109 @@ it("restores old combination filters as individual choices without parsing liter
     size: ["A", "C", '["literal"]'],
     note: ['["A","B"]'],
   });
+});
+
+it.each(['["A","B"]', '  ["A","B"]  '])(
+  "distinguishes an old %s combination from a new literal selection across reloads",
+  (legacy) => {
+    const { client, wrapper } = setup();
+    const projectId = task.projectId;
+    const workspaceId = "workspace";
+    const storageKey = `kaneo:board-filters:${projectId}`;
+    const literal = '["A","B"]';
+    window.localStorage.setItem(
+      storageKey,
+      JSON.stringify({ customFields: { size: [legacy] } }),
+    );
+    client.setQueryData(["labels", workspaceId], []);
+    client.setQueryData(["active-workspace-users", workspaceId], {
+      members: [],
+    });
+    client.setQueryData(["custom-field-filter-values", projectId], []);
+    client.setQueryData(
+      ["custom-fields", projectId],
+      [
+        {
+          id: "size",
+          name: "Size",
+          type: "multiselect",
+          options: ["A", "B", literal],
+        },
+      ],
+    );
+    const literalTask = { ...task, id: "literal" };
+    client.setQueryData(
+      ["custom-field-values", projectId],
+      [
+        { ...value, fieldType: "multiselect", value: literal },
+        {
+          ...value,
+          fieldType: "multiselect",
+          value: JSON.stringify([literal]),
+          taskId: literalTask.id,
+        },
+      ],
+    );
+    const useView = () =>
+      useProjectTaskView({
+        project: null,
+        projectId,
+        workspaceId,
+        scope: "board",
+      });
+    const initial = renderHook(useView, { wrapper });
+    const subject = () =>
+      initial.result.current.subjects.find((x) => x.id === "customField:size")!;
+    expect(subject().selected).toEqual(["A", "B"]);
+    expect(
+      initial.result.current.filters.filterTasks([task, literalTask]),
+    ).toEqual([task]);
+    act(() => subject().onClear());
+    act(() => subject().onToggle(literal));
+    initial.unmount();
+    const { result } = renderHook(useView, { wrapper });
+    expect(result.current.filters.filterTasks([task, literalTask])).toEqual([
+      literalTask,
+    ]);
+    expect(
+      result.current.subjects.find((x) => x.id === "customField:size")
+        ?.selected,
+    ).toEqual([literal]);
+  },
+);
+
+it("allows a deleted dropdown choice to be removed without clearing other filters", () => {
+  const { client, wrapper } = setup();
+  const projectId = task.projectId;
+  const workspaceId = "workspace";
+  window.localStorage.setItem(
+    `kaneo:board-filters:${projectId}`,
+    JSON.stringify({ customFields: { size: ['["A","B"]'] } }),
+  );
+  client.setQueryData(["labels", workspaceId], []);
+  client.setQueryData(["active-workspace-users", workspaceId], { members: [] });
+  client.setQueryData(["custom-field-filter-values", projectId], []);
+  client.setQueryData(["custom-field-values", projectId], []);
+  client.setQueryData(
+    ["custom-fields", projectId],
+    [{ id: "size", name: "Size", type: "multiselect", options: ["A", "C"] }],
+  );
+  const { result } = renderHook(
+    () =>
+      useProjectTaskView({
+        project: null,
+        projectId,
+        workspaceId,
+        scope: "schedule",
+      }),
+    { wrapper },
+  );
+  const subject = () =>
+    result.current.subjects.find((item) => item.id === "customField:size")!;
+  const entries = () => subjectFilterEntries(subject(), "", String)[0].items;
+  const removed = entries().find((item) => item.label === "B");
+  expect(removed?.checked).toBe(true);
+  act(() => removed?.toggle?.());
+  expect(subject().selected).toEqual(["A"]);
+  expect(entries().map((item) => item.label)).toEqual(["A", "C"]);
 });
