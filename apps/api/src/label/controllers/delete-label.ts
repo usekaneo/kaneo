@@ -7,13 +7,14 @@ import {
   projectTable,
   taskTable,
 } from "../../database/schema";
+import { publishEvent } from "../../events";
 import { notifySyncWorkspaceLabelChanged } from "../../plugins/sync/workspace-label-changed";
 import { lockProjectOrdering } from "../../project/controllers/project-placement";
 import { completeLabelDeletion } from "../complete-label-deletion";
 import { withLabelDeletionLock } from "../deletion-lock";
 
 export const LABEL_DELETE_BATCH_SIZE = 25;
-type Label = typeof labelTable.$inferSelect;
+type Label = Omit<typeof labelTable.$inferSelect, "workspaceLabelId">;
 
 async function deleteLabel(
   id: string,
@@ -119,7 +120,7 @@ async function deleteLabel(
       const remaining = LABEL_DELETE_BATCH_SIZE - pending.length;
       const predicate = and(
         eq(labelTable.workspaceId, root.workspaceId),
-        eq(labelTable.name, root.name),
+        eq(labelTable.workspaceLabelId, root.id),
         isNotNull(labelTable.taskId),
         lte(
           labelTable.createdAt,
@@ -133,7 +134,7 @@ async function deleteLabel(
         .orderBy(asc(labelTable.createdAt), asc(labelTable.id))
         .limit(remaining + 1);
       for (const row of rows.slice(0, remaining)) {
-        // Recheck the snapshot/name if a concurrent edit changed this copy.
+        // Recheck the assignment and snapshot if a concurrent edit changed this copy.
         const pending = await lease.transaction(async (tx) => {
           await tx
             .select({ id: taskTable.id })
@@ -159,6 +160,10 @@ async function deleteLabel(
       tx.delete(labelTable).where(eq(labelTable.id, id)).returning(),
     );
     if (!deleted) throw new HTTPException(404, { message: "Label not found" });
+    if (deleted.workspaceId)
+      await publishEvent("workspace.labels_updated", {
+        workspaceId: deleted.workspaceId,
+      });
     return deleted;
   });
 }

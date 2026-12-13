@@ -1,6 +1,6 @@
 {
-  "id": "8e05093f-7bee-40a1-a0e6-97362643b035",
-  "prevId": "ddaf66af-00ff-42bd-824c-df79068f7f1d",
+  "id": "ddaf66af-00ff-42bd-824c-df79068f7f1d",
+  "prevId": "710b0ddc-59fd-4f94-bbac-fb256bd33c54",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -568,6 +568,12 @@
         },
         "last_request": {
           "name": "last_request",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rate_limit_window_start": {
+          "name": "rate_limit_window_start",
           "type": "timestamp",
           "primaryKey": false,
           "notNull": false
@@ -3119,6 +3125,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "workspace_label_id": {
+          "name": "workspace_label_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "task_id": {
           "name": "task_id",
           "type": "text",
@@ -3133,6 +3145,34 @@
         }
       },
       "indexes": {
+        "label_workspace_label_id_idx": {
+          "name": "label_workspace_label_id_idx",
+          "columns": [
+            {
+              "expression": "workspace_label_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"label\".\"workspace_label_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "label_task_id_idx": {
           "name": "label_task_id_idx",
           "columns": [
@@ -3246,6 +3286,19 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "cascade"
+        },
+        "label_workspace_label_id_label_id_fk": {
+          "name": "label_workspace_label_id_label_id_fk",
+          "tableFrom": "label",
+          "tableTo": "label",
+          "columnsFrom": [
+            "workspace_label_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4397,6 +4450,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "completed_before_archive": {
+          "name": "completed_before_archive",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "column_id": {
           "name": "column_id",
@@ -6487,12 +6547,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "shared_at": {
-          "name": "shared_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp",
@@ -6532,22 +6586,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "agent_conversation_shared_idx": {
-          "name": "agent_conversation_shared_idx",
-          "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"agent_conversation\".\"shared_at\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -7271,6 +7309,95 @@
         }
       },
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.detached_github_issue": {
+      "name": "detached_github_issue",
+      "schema": "",
+      "columns": {
+        "task_id": {
+          "name": "task_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "repository_id": {
+          "name": "repository_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "issue_number": {
+          "name": "issue_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_from": {
+          "name": "created_from",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paused": {
+          "name": "paused",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {
+        "detached_github_issue_repository_idx": {
+          "name": "detached_github_issue_repository_idx",
+          "columns": [
+            {
+              "expression": "repository_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "issue_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "detached_github_issue_task_id_task_id_fk": {
+          "name": "detached_github_issue_task_id_task_id_fk",
+          "tableFrom": "detached_github_issue",
+          "tableTo": "task",
+          "columnsFrom": [
+            "task_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "detached_github_issue_task_id_repository_id_issue_number_pk": {
+          "name": "detached_github_issue_task_id_repository_id_issue_number_pk",
+          "columns": [
+            "task_id",
+            "repository_id",
+            "issue_number"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

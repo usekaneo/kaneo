@@ -1877,7 +1877,8 @@
 			"revokeConfirm": "피드 폐기",
 			"revokeConfirmDescription": "이 링크를 사용하는 캘린더 앱은 더 이상 업데이트를 받지 않습니다. 이 작업은 되돌릴 수 없습니다.",
 			"revokeConfirmTitle": "이 피드를 폐기할까요?",
-			"revoking": "폐기 중…"
+			"revoking": "폐기 중…",
+			"projectLabel": "{{name}}(이 프로젝트에서만 사용)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {

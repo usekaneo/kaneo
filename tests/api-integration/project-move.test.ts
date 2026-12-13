@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import * as events from "../../apps/api/src/events";
 import { createApp } from "../../apps/api/src/index";
+import assignLabelToTask from "../../apps/api/src/label/controllers/assign-label-to-task";
+import updateLabel from "../../apps/api/src/label/controllers/update-label";
 import createTaskRelation from "../../apps/api/src/task-relation/controllers/create-task-relation";
 import { addConnection, removeConnection } from "../../apps/api/src/ws";
 import { mockAuthenticatedSession } from "./helpers/auth";
@@ -381,10 +383,19 @@ describe("API integration: moving a project between workspaces", () => {
       })
       .returning();
 
+    const [sourceLabel] = await db
+      .insert(schema.labelTable)
+      .values({
+        name: "bug",
+        color: "#ff0000",
+        workspaceId: owner.workspace.id,
+      })
+      .returning();
     const [label] = await db
       .insert(schema.labelTable)
       .values({
         name: "bug",
+        workspaceLabelId: sourceLabel.id,
         color: "#ff0000",
         taskId: task.id,
         workspaceId: owner.workspace.id,
@@ -449,6 +460,15 @@ describe("API integration: moving a project between workspaces", () => {
       .from(schema.labelTable)
       .where(eq(schema.labelTable.id, label.id));
     expect(movedLabel.workspaceId).toBe(target.id);
+    expect(movedLabel.workspaceLabelId).toBeNull();
+
+    // A request authorized before the move must not act in the destination.
+    await expect(
+      assignLabelToTask(label.id, task.id, owner.user.id, owner.workspace.id),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(
+      updateLabel(label.id, "Changed", "blue", owner.workspace.id),
+    ).rejects.toMatchObject({ status: 404 });
 
     const [movedAsset] = await db
       .select()

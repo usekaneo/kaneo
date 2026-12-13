@@ -59,7 +59,9 @@ export async function requireBulkTaskPermission(c: Context, next: Next) {
   }
 
   if (operation === "addLabel" || operation === "removeLabel") {
-    return requireWorkspacePermission({ label: ["update"] })(c, next);
+    return requireWorkspacePermission({ label: ["update"] })(c, () =>
+      requireWorkspacePermission({ task: ["update"] })(c, next),
+    );
   }
 
   return requireWorkspacePermission({ task: ["update"] })(c, next);

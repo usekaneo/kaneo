@@ -1,5 +1,6 @@
 export type RealtimeEvent = {
   type: string;
+  workspaceId?: string;
   projectId?: string;
   taskId?: string;
 };

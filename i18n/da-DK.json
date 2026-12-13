@@ -2492,7 +2492,8 @@
 			"revokeConfirm": "Tilbagekald feed",
 			"revoking": "Tilbagekalder…",
 			"emptyTitle": "Ingen kalenderfeeds endnu",
-			"emptyDescription": "Opret et feed for at se planlagte opgaver i din kalenderapp."
+			"emptyDescription": "Opret et feed for at se planlagte opgaver i din kalenderapp.",
+			"projectLabel": "{{name}} (kun dette projekt)"
 		},
 		"invitationEmailFailed": "Invitationen er gemt, men e-mailen kunne ikke leveres. Tjek SMTP-indstillingerne, og send invitationen igen.",
 		"billing": {

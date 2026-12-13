@@ -1,6 +1,6 @@
 {
-  "id": "93e98529-79e1-40cb-800b-5f6f4927135b",
-  "prevId": "b7387a1c-6184-472a-a40c-1743ebfbae64",
+  "id": "b7387a1c-6184-472a-a40c-1743ebfbae64",
+  "prevId": "4faf2298-aae4-4752-9ad0-d749fb02bf3c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -568,6 +568,12 @@
         },
         "last_request": {
           "name": "last_request",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rate_limit_window_start": {
+          "name": "rate_limit_window_start",
           "type": "timestamp",
           "primaryKey": false,
           "notNull": false
@@ -3125,6 +3131,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "workspace_label_id": {
+          "name": "workspace_label_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "task_id": {
           "name": "task_id",
           "type": "text",
@@ -3139,6 +3151,34 @@
         }
       },
       "indexes": {
+        "label_workspace_label_id_idx": {
+          "name": "label_workspace_label_id_idx",
+          "columns": [
+            {
+              "expression": "workspace_label_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"label\".\"workspace_label_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "label_task_id_idx": {
           "name": "label_task_id_idx",
           "columns": [
@@ -3252,6 +3292,19 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "cascade"
+        },
+        "label_workspace_label_id_label_id_fk": {
+          "name": "label_workspace_label_id_label_id_fk",
+          "tableFrom": "label",
+          "tableTo": "label",
+          "columnsFrom": [
+            "workspace_label_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4403,6 +4456,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "completed_before_archive": {
+          "name": "completed_before_archive",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "column_id": {
           "name": "column_id",
@@ -8266,72 +8326,54 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.ai_ledger": {
-      "name": "ai_ledger",
+    "public.detached_github_issue": {
+      "name": "detached_github_issue",
       "schema": "",
       "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "workspace_id": {
-          "name": "workspace_id",
+        "task_id": {
+          "name": "task_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "source": {
-          "name": "source",
+        "repository_id": {
+          "name": "repository_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "kind": {
-          "name": "kind",
+        "issue_number": {
+          "name": "issue_number",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "amount": {
-          "name": "amount",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "run_id": {
-          "name": "run_id",
+        "created_from": {
+          "name": "created_from",
           "type": "text",
           "primaryKey": false,
           "notNull": false
         },
-        "model": {
-          "name": "model",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
+        "paused": {
+          "name": "paused",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": true,
-          "default": "(now() AT TIME ZONE 'utc')"
+          "default": false
         }
       },
       "indexes": {
-        "ai_ledger_workspace_created_idx": {
-          "name": "ai_ledger_workspace_created_idx",
+        "detached_github_issue_repository_idx": {
+          "name": "detached_github_issue_repository_idx",
           "columns": [
             {
-              "expression": "workspace_id",
+              "expression": "repository_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "created_at",
+              "expression": "issue_number",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -8344,429 +8386,30 @@
         }
       },
       "foreignKeys": {
-        "ai_ledger_workspace_id_ai_wallet_workspace_id_fk": {
-          "name": "ai_ledger_workspace_id_ai_wallet_workspace_id_fk",
-          "tableFrom": "ai_ledger",
-          "tableTo": "ai_wallet",
+        "detached_github_issue_task_id_task_id_fk": {
+          "name": "detached_github_issue_task_id_task_id_fk",
+          "tableFrom": "detached_github_issue",
+          "tableTo": "task",
           "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "workspace_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "ai_ledger_source_unique": {
-          "name": "ai_ledger_source_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "source"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.ai_payment_reversal": {
-      "name": "ai_payment_reversal",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "order_id": {
-          "name": "order_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "checkout_id": {
-          "name": "checkout_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "transaction_id": {
-          "name": "transaction_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cents": {
-          "name": "cents",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "currency": {
-          "name": "currency",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "applied": {
-          "name": "applied",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.ai_reservation": {
-      "name": "ai_reservation",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "run_id": {
-          "name": "run_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "model": {
-          "name": "model",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "amount": {
-          "name": "amount",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "multiplier_bps": {
-          "name": "multiplier_bps",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "generation_id": {
-          "name": "generation_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'held'"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "(now() AT TIME ZONE 'utc')"
-        }
-      },
-      "indexes": {
-        "ai_reservation_status_created_idx": {
-          "name": "ai_reservation_status_created_idx",
-          "columns": [
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "ai_reservation_workspace_id_ai_wallet_workspace_id_fk": {
-          "name": "ai_reservation_workspace_id_ai_wallet_workspace_id_fk",
-          "tableFrom": "ai_reservation",
-          "tableTo": "ai_wallet",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "workspace_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "ai_reservation_generation_id_unique": {
-          "name": "ai_reservation_generation_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "generation_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.ai_topup": {
-      "name": "ai_topup",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "request_id": {
-          "name": "request_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "product_id": {
-          "name": "product_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "cents": {
-          "name": "cents",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "refunded_cents": {
-          "name": "refunded_cents",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "refunded_paid_cents": {
-          "name": "refunded_paid_cents",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "checkout_id": {
-          "name": "checkout_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "order_id": {
-          "name": "order_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "transaction_id": {
-          "name": "transaction_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "paid_cents": {
-          "name": "paid_cents",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "checkout_url": {
-          "name": "checkout_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pending'"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "(now() AT TIME ZONE 'utc')"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "ai_topup_workspace_id_ai_wallet_workspace_id_fk": {
-          "name": "ai_topup_workspace_id_ai_wallet_workspace_id_fk",
-          "tableFrom": "ai_topup",
-          "tableTo": "ai_wallet",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "workspace_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "ai_topup_checkout_id_unique": {
-          "name": "ai_topup_checkout_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "checkout_id"
-          ]
-        },
-        "ai_topup_order_id_unique": {
-          "name": "ai_topup_order_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "order_id"
-          ]
-        },
-        "ai_topup_transaction_id_unique": {
-          "name": "ai_topup_transaction_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "transaction_id"
-          ]
-        },
-        "ai_topup_request_unique": {
-          "name": "ai_topup_request_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "workspace_id",
-            "request_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.ai_trial_claim": {
-      "name": "ai_trial_claim",
-      "schema": "",
-      "columns": {
-        "email_hash": {
-          "name": "email_hash",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "(now() AT TIME ZONE 'utc')"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.ai_wallet": {
-      "name": "ai_wallet",
-      "schema": "",
-      "columns": {
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "balance": {
-          "name": "balance",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "0"
-        },
-        "reserved": {
-          "name": "reserved",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "0"
-        },
-        "trial_granted": {
-          "name": "trial_granted",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "ai_wallet_workspace_id_workspace_id_fk": {
-          "name": "ai_wallet_workspace_id_workspace_id_fk",
-          "tableFrom": "ai_wallet",
-          "tableTo": "workspace",
-          "columnsFrom": [
-            "workspace_id"
+            "task_id"
           ],
           "columnsTo": [
             "id"
           ],
           "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "cascade"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "detached_github_issue_task_id_repository_id_issue_number_pk": {
+          "name": "detached_github_issue_task_id_repository_id_issue_number_pk",
+          "columns": [
+            "task_id",
+            "repository_id",
+            "issue_number"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

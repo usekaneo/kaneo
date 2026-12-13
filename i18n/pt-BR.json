@@ -1897,7 +1897,8 @@
 			"revokeConfirm": "Revogar feed",
 			"revokeConfirmDescription": "Os apps de calendário que usam este link deixam de receber atualizações. Isso não pode ser desfeito.",
 			"revokeConfirmTitle": "Revogar este feed?",
-			"revoking": "Revogando…"
+			"revoking": "Revogando…",
+			"projectLabel": "{{name}} (apenas neste projeto)"
 		},
 		"invitationEmailFailed": "Convite salvo, mas o envio de e-mail falhou. Verifique as configurações de SMTP e reenvie o convite.",
 		"billing": {

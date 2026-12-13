@@ -56,6 +56,7 @@
     "@aws-sdk/client-s3": "^3.1157.0",
     "@aws-sdk/s3-request-presigner": "^3.1157.0",
     "@better-auth/api-key": "1.7.29",
+    "@better-auth/core": "1.7.29",
     "@better-auth/drizzle-adapter": "1.7.29",
     "@date-fns/tz": "^1.5.0",
     "@hono/node-server": "^2.1.5",

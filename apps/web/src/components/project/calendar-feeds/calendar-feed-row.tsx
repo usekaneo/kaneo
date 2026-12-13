@@ -4,14 +4,14 @@ import type { CalendarFeed } from "@/components/project/calendar-feeds/calendar-
 import { CopyFeedLinkButton } from "@/components/project/calendar-feeds/copy-feed-link-button";
 import { resolveFeedLabels } from "@/components/project/calendar-feeds/resolve-feed-labels";
 import { LabelPill } from "@/components/settings/labels/label-pill";
-import type { WorkspaceLabel } from "@/components/settings/labels/workspace-label";
+import type { CalendarLabel } from "./get-calendar-label-options";
 import { RowActionsMenu } from "@/components/settings/row-actions-menu";
 import { SettingsRow } from "@/components/settings/settings-row";
 import { getCalendarFeedUrl } from "@/fetchers/calendar-feed";
 
 type CalendarFeedRowProps = {
   feed: CalendarFeed;
-  labels: WorkspaceLabel[];
+  labels: CalendarLabel[];
   onRevoke: (feed: CalendarFeed) => void;
 };
 
