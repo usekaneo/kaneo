@@ -1,4 +1,6 @@
 import { and, eq } from "drizzle-orm";
+import type { z } from "zod";
+import type { expectedColumnSchema } from "../schema";
 import { HTTPException } from "hono/http-exception";
 import type db from "../../database";
 import { columnTable, projectTable } from "../../database/schema";
@@ -6,21 +8,17 @@ import { findInaccessibleProjectIds } from "../../project-access/find-inaccessib
 import { lockTaskUpdateAccess } from "./lock-task-update-access";
 import { VIRTUAL_STATUSES } from "../validate-task-fields";
 
-export type ExpectedBacklog = {
-  projectId: string;
-  columnId: string;
-  workspaceId: string;
-};
+export type ExpectedColumn = z.infer<typeof expectedColumnSchema>;
 
-export function backlogChanged() {
+export function selectionChanged() {
   return new HTTPException(409, {
-    message: "Backlog or destination changed. Refresh before moving tasks.",
+    message: "Selected tasks or workflow changed. Refresh before moving tasks.",
   });
 }
 
-export async function lockBacklogDestination(
+export async function lockConfirmedColumn(
   tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
-  { projectId, workspaceId, columnId }: ExpectedBacklog,
+  { projectId, workspaceId, columnId, name, slug }: ExpectedColumn,
   status: string,
   userId: string,
 ) {
@@ -37,8 +35,12 @@ export async function lockBacklogDestination(
       ),
     )
     .for("update");
-  if (!project || VIRTUAL_STATUSES.some((slug) => slug === status))
-    throw backlogChanged();
+  if (
+    !project ||
+    !slug.trim() ||
+    VIRTUAL_STATUSES.some((value) => value === slug)
+  )
+    throw selectionChanged();
 
   if ((await findInaccessibleProjectIds(userId, [projectId], tx)).length)
     throw new HTTPException(403, {
@@ -50,15 +52,33 @@ export async function lockBacklogDestination(
   const columns = await tx
     .select({
       id: columnTable.id,
+      name: columnTable.name,
       isFinal: columnTable.isFinal,
       slug: columnTable.slug,
     })
     .from(columnTable)
     .where(eq(columnTable.projectId, projectId))
-    .orderBy(columnTable.id)
+    .orderBy(columnTable.position, columnTable.id)
     .for("share");
-  const [column, duplicate] = columns.filter((row) => row.slug === status);
-  if (!column || duplicate || column.id !== columnId || column.isFinal)
-    throw backlogChanged();
-  return columnId;
+  const counts = new Map<string, number>();
+  for (const column of columns)
+    counts.set(column.slug, (counts.get(column.slug) ?? 0) + 1);
+  const target = columns.find(
+    (column) =>
+      column.slug.trim() &&
+      !VIRTUAL_STATUSES.some((value) => value === column.slug) &&
+      counts.get(column.slug) === 1 &&
+      (status === "archived"
+        ? column.isFinal && column.slug === slug
+        : !column.isFinal),
+  );
+  if (
+    !target ||
+    target.id !== columnId ||
+    target.name !== name ||
+    target.slug !== slug ||
+    (status !== "archived" && status !== slug)
+  )
+    throw selectionChanged();
+  return status === "archived" ? null : columnId;
 }

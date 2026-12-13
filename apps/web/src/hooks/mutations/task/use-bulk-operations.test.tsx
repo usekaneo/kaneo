@@ -16,7 +16,13 @@ it("sends a backlog precondition only when requested and returns the server coun
     ),
   });
   const selection = { status: "review", taskIds: ["a", "b"] };
-  const expectedBacklog = { projectId: "p", columnId: "c" };
+  const expectedColumn = {
+    projectId: "p",
+    workspaceId: "w",
+    columnId: "c",
+    name: "Review",
+    slug: "review",
+  };
   const json = {
     operation: "updateStatus",
     value: "review",
@@ -31,11 +37,11 @@ it("sends a backlog precondition only when requested and returns the server coun
       expect(patch).toHaveBeenLastCalledWith({ json });
       const response = await result.current.bulkChangeStatus({
         ...selection,
-        expectedBacklog,
+        expectedColumn,
       });
       expect(response.updatedCount).toBe(1);
       expect(patch).toHaveBeenLastCalledWith({
-        json: { ...json, expectedBacklog },
+        json: { ...json, expectedColumn },
       });
     });
   } finally {

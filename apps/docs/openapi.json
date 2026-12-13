@@ -154,6 +154,10 @@
             "type": "string",
             "description": "The column slug, same as `slug`."
           },
+          "columnId": {
+            "type": "string",
+            "description": "Persistent column ID for board updates. Omitted on public boards."
+          },
           "slug": {
             "type": "string"
           },
@@ -12456,9 +12460,20 @@
                     ],
                     "description": "The new value for the chosen operation. Unused by `delete`; null clears an assignee or due date."
                   },
-                  "expectedBacklog": {
+                  "expectedColumn": {
                     "type": "object",
                     "properties": {
+                      "workspaceId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "slug": {
+                        "type": "string",
+                        "minLength": 1
+                      },
                       "projectId": {
                         "type": "string",
                         "minLength": 1
@@ -12469,10 +12484,13 @@
                       }
                     },
                     "required": [
+                      "workspaceId",
+                      "name",
+                      "slug",
                       "projectId",
                       "columnId"
                     ],
-                    "description": "Only for updateStatus. Fail with 409 unless all requested tasks are still planned in this project and the supplied status uniquely identifies this open column."
+                    "description": "For updateStatus, require planned tasks and the first open column with a unique status slug, or archive tasks from the confirmed final column. Return 409 on a stale selection or workflow. Repeated IDs count once."
                   }
                 },
                 "required": [
@@ -12535,7 +12553,7 @@
             }
           },
           "409": {
-            "description": "Tasks changed projects, or the confirmed backlog or destination changed",
+            "description": "Tasks changed projects, or the confirmed selection or workflow changed",
             "content": {
               "application/json": {
                 "schema": {

@@ -21,10 +21,10 @@ import { validateAndParseDate } from "../../utils/validate-dates";
 import { dueDateResolver } from "./resolve-due-date";
 import { publishTaskMutation } from "./task-mutation-effects";
 import {
-  backlogChanged,
-  type ExpectedBacklog,
-  lockBacklogDestination,
-} from "./lock-backlog-destination";
+  selectionChanged,
+  type ExpectedColumn,
+  lockConfirmedColumn,
+} from "./lock-confirmed-column";
 import { getSubtaskParentProjects } from "../get-subtask-parent-projects";
 import {
   assertValidPriority,
@@ -41,23 +41,26 @@ type BulkOperation =
   | "updateDueDate";
 
 async function bulkUpdateTasks({
-  taskIds,
+  taskIds: requestedTaskIds,
   operation,
   value,
   dueDateTimeZone,
   userId,
-  expectedBacklog,
+  expectedColumn,
 }: {
   taskIds: string[];
   operation: BulkOperation;
   value?: string | null;
   dueDateTimeZone?: string;
   userId: string;
-  expectedBacklog?: ExpectedBacklog;
+  expectedColumn?: ExpectedColumn;
 }) {
-  if (expectedBacklog && operation !== "updateStatus")
-    throw new HTTPException(400, { message: "Invalid backlog precondition" });
+  if (expectedColumn && operation !== "updateStatus")
+    throw new HTTPException(400, { message: "Invalid column precondition" });
 
+  const taskIds = expectedColumn
+    ? [...new Set(requestedTaskIds)]
+    : requestedTaskIds;
   const tasks = await db
     .select({
       id: taskTable.id,
@@ -74,14 +77,14 @@ async function bulkUpdateTasks({
     .where(
       and(
         sql`${taskTable.id} = ANY(${sql.param(taskIds)}::text[])`,
-        expectedBacklog && eq(taskTable.projectId, expectedBacklog.projectId),
-        expectedBacklog &&
-          eq(projectTable.workspaceId, expectedBacklog.workspaceId),
+        expectedColumn && eq(taskTable.projectId, expectedColumn.projectId),
+        expectedColumn &&
+          eq(projectTable.workspaceId, expectedColumn.workspaceId),
       ),
     );
 
-  if (expectedBacklog && tasks.length !== taskIds.length)
-    throw backlogChanged();
+  if (expectedColumn && tasks.length !== taskIds.length)
+    throw selectionChanged();
 
   if (tasks.length === 0) {
     throw new HTTPException(404, {
@@ -105,21 +108,25 @@ async function bulkUpdateTasks({
     });
   }
 
-  const [membership] = await db
-    .select({ id: workspaceUserTable.id })
-    .from(workspaceUserTable)
-    .where(
-      and(
-        eq(workspaceUserTable.userId, userId),
-        eq(workspaceUserTable.workspaceId, workspaceId),
-      ),
-    )
-    .limit(1);
+  // The guarded path locks and checks the current role in the transaction,
+  // including the instance admin role for non-members.
+  if (!expectedColumn) {
+    const [membership] = await db
+      .select({ id: workspaceUserTable.id })
+      .from(workspaceUserTable)
+      .where(
+        and(
+          eq(workspaceUserTable.userId, userId),
+          eq(workspaceUserTable.workspaceId, workspaceId),
+        ),
+      )
+      .limit(1);
 
-  if (!membership) {
-    throw new HTTPException(403, {
-      message: "You don't have access to this workspace",
-    });
+    if (!membership) {
+      throw new HTTPException(403, {
+        message: "You don't have access to this workspace",
+      });
+    }
   }
 
   const foundIds = tasks.map((t) => t.id);
@@ -136,7 +143,7 @@ async function bulkUpdateTasks({
       const destinations = new Map<string, string | null>();
       for (const projectId of projectIds) {
         // A confirmed move resolves its column under the transaction's locks.
-        if (expectedBacklog) continue;
+        if (expectedColumn) continue;
         await assertValidTaskStatus(value, projectId);
         const column = await db.query.columnTable.findFirst({
           where: and(
@@ -147,30 +154,40 @@ async function bulkUpdateTasks({
         destinations.set(projectId, column?.id ?? null);
       }
       const { updatedTasks, beforeById } = await db.transaction(async (tx) => {
-        if (expectedBacklog) {
+        if (expectedColumn) {
           destinations.set(
-            expectedBacklog.projectId,
-            await lockBacklogDestination(tx, expectedBacklog, value, userId),
+            expectedColumn.projectId,
+            await lockConfirmedColumn(tx, expectedColumn, value, userId),
           );
         }
         const before = await tx
-          .select({ id: taskTable.id, status: taskTable.status })
+          .select({
+            id: taskTable.id,
+            status: taskTable.status,
+            columnId: taskTable.columnId,
+          })
           .from(taskTable)
           .where(
             and(
               sql`${taskTable.id} = ANY(${sql.param(foundIds)}::text[])`,
-              expectedBacklog &&
-                eq(taskTable.projectId, expectedBacklog.projectId),
+              expectedColumn &&
+                eq(taskTable.projectId, expectedColumn.projectId),
             ),
           )
           .orderBy(asc(taskTable.id))
           .for("update");
         if (
-          expectedBacklog &&
+          expectedColumn &&
           (before.length !== taskIds.length ||
-            before.some((task) => task.status !== "planned"))
+            before.some((task) =>
+              value === "archived"
+                ? task.status !== expectedColumn.slug ||
+                  (task.columnId !== null &&
+                    task.columnId !== expectedColumn.columnId)
+                : task.status !== "planned",
+            ))
         )
-          throw backlogChanged();
+          throw selectionChanged();
         const beforeById = new Map(before.map((task) => [task.id, task]));
         const result: Array<{
           id: string;

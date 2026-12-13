@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import {
   act,
   cleanup,
@@ -31,7 +32,8 @@ vi.mock("react-i18next", () => ({
 }));
 
 const column = (slug: string, isFinal = false) => ({
-  id: `id-${slug}`,
+  id: slug,
+  columnId: `id-${slug}`,
   slug,
   name: "Ready for review",
   icon: null,
@@ -109,7 +111,13 @@ it.each([
     expect(bulkChangeStatus).toHaveBeenCalledExactlyOnceWith({
       taskIds: ["a", "b"],
       status: "review",
-      expectedBacklog: { projectId: "p", columnId: "id-review" },
+      expectedColumn: {
+        projectId: "p",
+        workspaceId: "w",
+        columnId: "id-review",
+        slug: "review",
+        name: "Ready for review",
+      },
     });
   },
 );
@@ -141,9 +149,10 @@ it.each([
   { columns: [] },
   { columns: [column("replacement")] },
   { columns: [{ ...column("review"), name: "Renamed" }] },
-  { columns: [{ ...column("review"), id: "replacement-id" }] },
+  { columns: [{ ...column("review"), columnId: "replacement-id" }] },
   { plannedTasks: [{ id: "a" }, { id: "replacement" }] },
   { id: "other-project" },
+  { workspaceId: "other-workspace" },
 ])(
   "rejects a stale confirmation when the project changes by %o",
   async (changes) => {
@@ -240,3 +249,26 @@ it("stops a pending confirmation after leaving the project", async () => {
   await act(async () => resolve({ data: project, isError: false }));
   expect(bulkChangeStatus).not.toHaveBeenCalled();
 });
+
+it.each(["before", "during"])(
+  "releases a paused confirmation if offline %s refresh",
+  async (when) => {
+    const refetch = vi.fn().mockImplementation(() => new Promise(() => {}));
+    try {
+      openMoveAll(project, refetch);
+      if (when === "before") onlineManager.setOnline(false);
+      confirm();
+      if (when === "during") {
+        expect(refetch).toHaveBeenCalledOnce();
+        act(() => onlineManager.setOnline(false));
+      }
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith("tasks:bulk.moveToBoardError"),
+      );
+      expect(bulkChangeStatus).not.toHaveBeenCalled();
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  },
+);

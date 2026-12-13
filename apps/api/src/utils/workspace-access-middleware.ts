@@ -4,7 +4,7 @@ import { HTTPException } from "hono/http-exception";
 import db, { schema } from "../database";
 import { assertProjectAccess } from "../project-access/assert-project-access";
 import { isProjectAccessRestricted } from "../project-access/is-project-access-restricted";
-import { expectedBacklogSchema } from "../task/schema";
+import { expectedColumnSchema } from "../task/schema";
 import { validateWorkspaceAccess } from "./validate-workspace-access";
 
 type LookupResource =
@@ -122,15 +122,13 @@ export function workspaceAccessMiddleware(
         }
       } else if (source.type === "lookupMany") {
         const body = await readJsonObjectBody(c);
-        // Move All authorizes the confirmed project even if every task was
+        // A guarded status change authorizes the confirmed project even if every task was
         // deleted. Its transaction rejects IDs outside that project.
-        if (body.expectedBacklog !== undefined) {
-          const expected = expectedBacklogSchema.safeParse(
-            body.expectedBacklog,
-          );
+        if (body.expectedColumn !== undefined) {
+          const expected = expectedColumnSchema.safeParse(body.expectedColumn);
           if (body.operation !== "updateStatus" || !expected.success) {
             throw new HTTPException(400, {
-              message: "Invalid backlog precondition",
+              message: "Invalid column precondition",
             });
           }
           const scope = await lookupScope("project", expected.data.projectId);

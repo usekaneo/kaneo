@@ -3,7 +3,7 @@ import type { InferRequestType } from "hono/client";
 import { HttpError } from "@/lib/http-error";
 
 type BulkRequest = InferRequestType<typeof client.task.bulk.$patch>["json"];
-export type ExpectedBacklog = BulkRequest["expectedBacklog"];
+export type ExpectedColumn = BulkRequest["expectedColumn"];
 
 async function bulkOperation(json: BulkRequest) {
   const response = await client.task.bulk.$patch({
