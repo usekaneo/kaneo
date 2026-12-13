@@ -24,7 +24,7 @@ function chip(label: string): HTMLSpanElement {
 export function domNodeViews(
   serverUrl: string,
   attachmentLabel: string,
-  loadImage: (uri: string, id: number) => Promise<string | null>,
+  loadImage: (uri: string, id: string) => Promise<string | null>,
   images: ReturnType<typeof createEditorImages>,
 ) {
   return {

@@ -28,6 +28,9 @@ export function imageContentType(
   return header.slice(4, 8) === "ftyp" ? fileTypeBoxMime(bytes) : null;
 }
 
+// A damaged box can claim the entire photo. Only inspect the first 4 KiB.
+const MAX_FILE_TYPE_BYTES = 4096;
+
 function fileTypeBoxMime(bytes: Uint8Array) {
   const view = new DataView(bytes.buffer);
   let size = view.getUint32(0);
@@ -40,7 +43,7 @@ function fileTypeBoxMime(bytes: Uint8Array) {
     major = 16;
   }
 
-  const end = Math.min(size, bytes.length);
+  const end = Math.min(size, bytes.length, MAX_FILE_TYPE_BYTES);
   let fallback = null;
   for (let offset = major; offset + 4 <= end; offset += 4) {
     if (offset === major + 4) continue; // Skip the minor version.

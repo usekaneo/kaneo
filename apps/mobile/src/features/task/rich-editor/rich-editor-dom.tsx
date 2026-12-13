@@ -109,7 +109,7 @@ export default function RichEditorDom({
   placeholder,
   attachmentLabel,
   loadImage,
-  cancelImage,
+  cancelImages,
   onImagesReady,
   onOpenLink,
   onChange,
@@ -122,8 +122,8 @@ export default function RichEditorDom({
   theme: EditorTheme;
   placeholder: string;
   attachmentLabel: string;
-  loadImage: (uri: string, id: number) => Promise<string | null>;
-  cancelImage: (id: number) => Promise<void>;
+  loadImage: (uri: string, id: string) => Promise<string | null>;
+  cancelImages: (ids: string[]) => Promise<void>;
   onImagesReady: () => Promise<void>;
   onOpenLink: (href: string) => Promise<void>;
   onChange: (markdown: string) => Promise<void>;
@@ -132,7 +132,7 @@ export default function RichEditorDom({
   dom?: import("expo/dom").DOMProps;
 }) {
   const emitted = useRef(markdown);
-  const [images] = useState(() => createEditorImages(cancelImage));
+  const [images] = useState(() => createEditorImages(cancelImages));
   const editor = useEditor({
     extensions: createBaseExtensions({
       placeholder,

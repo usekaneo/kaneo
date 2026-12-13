@@ -70,3 +70,19 @@ it("respects the extended size and handles a truncated size field", () => {
   expect(imageContentType(extended)).toBe("image/heif");
   expect(imageContentType(fileTypeBox("avif", 1))).toBeNull();
 });
+
+it.each([0, 0xffffffff])(
+  "limits brand detection for declared size %i",
+  (size) => {
+    const padding = ".".repeat(64 * 1024);
+    expect(
+      imageContentType(fileTypeBox("isom...." + padding + "avif", size)),
+    ).toBeNull();
+    expect(
+      imageContentType(fileTypeBox("mif1...." + padding + "heic", size)),
+    ).toBe("image/heif");
+    expect(
+      imageContentType(fileTypeBox("mif1....iso8avif" + padding, size)),
+    ).toBe("image/avif");
+  },
+);

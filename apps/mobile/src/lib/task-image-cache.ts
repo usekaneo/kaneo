@@ -23,6 +23,7 @@ export function createTaskImageCache(
   const waiting = new Set<Download>();
   const active = new Set<Download>();
   let size = 0;
+  let refillPending = false;
 
   const isCurrent = () =>
     owner !== null && sameImageOwner(owner, currentOwner());
@@ -49,6 +50,7 @@ export function createTaskImageCache(
   }
 
   function drain() {
+    if (refillPending) return;
     while (active.size < MAX_DOWNLOADS && waiting.size) {
       const next = waiting.values().next().value!;
       waiting.delete(next);
@@ -70,7 +72,14 @@ export function createTaskImageCache(
         function finish(data: string | null) {
           signal?.removeEventListener("abort", cancel);
           resolve(data);
-          if (active.delete(download)) drain();
+          if (!active.delete(download) || refillPending) return;
+          if (!controller.signal.aborted) return drain();
+          // Let all aborts from this viewport update remove queued work first.
+          refillPending = true;
+          queueMicrotask(() => {
+            refillPending = false;
+            drain();
+          });
         }
         function cancel() {
           waiting.delete(download);
