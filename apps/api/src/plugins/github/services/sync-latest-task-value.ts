@@ -31,6 +31,7 @@ export async function syncLatestTaskValue(
   readCurrent?: () => Promise<string>,
   expectedBinding?: { type?: string; config?: string },
   repair = false,
+  verifyStateBeforeWrite = false,
 ) {
   let value = initialValue;
   let attempts = 0;
@@ -88,10 +89,12 @@ export async function syncLatestTaskValue(
     if (await statePaused()) return true;
     // Re-closing an already closed GitHub issue resets "not planned" to "completed".
     if (
-      attempts > 0 &&
+      (attempts > 0 || verifyStateBeforeWrite) &&
       field === "state" &&
       readCurrent &&
-      (await readCurrent().catch(() => undefined)) === value
+      (await (verifyStateBeforeWrite
+        ? readCurrent()
+        : readCurrent().catch(() => undefined))) === value
     ) {
       if (!binding.integration) return;
       return reconcileIssueState(

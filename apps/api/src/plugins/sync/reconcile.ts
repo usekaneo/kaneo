@@ -17,8 +17,13 @@ export async function reconcileTaskSync(
   projectId: string,
   taskId: string,
   onlyIntegrationId?: string,
+  options?: { includeLegacyGithub?: boolean },
 ) {
-  const integrations = await getSyncIntegrations(projectId, onlyIntegrationId);
+  const integrations = await getSyncIntegrations(
+    projectId,
+    onlyIntegrationId,
+    options,
+  );
   if (await reconcileTaskWithIntegrations(projectId, taskId, integrations))
     await publishEvent("project.updated", { projectId });
 }

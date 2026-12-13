@@ -17,6 +17,7 @@ import {
   columnTable,
   externalLinkTable,
   githubImportTable,
+  githubTaskIssueHistoryTable,
   integrationTable,
   labelTable,
   projectTable,
@@ -26,6 +27,7 @@ import {
   type GitHubConfig,
   hasVerifiedGitHubBinding,
 } from "../../plugins/github/config";
+import { lockGithubIssueHistory } from "../../plugins/github/services/moved-issue-history";
 import { resolvePullRequestTask } from "../../plugins/github/services/resolve-pull-request-task";
 import {
   extractIssuePriority,
@@ -359,7 +361,14 @@ async function applyPage(
       finishIssue(state);
       return;
     }
-    const task = await importIssue(tx, issue, integrationId, project.id);
+    const task = await importIssue(
+      tx,
+      issue,
+      integrationId,
+      project.id,
+      project.workspaceId,
+      String(state.repositoryId),
+    );
     if (!task) {
       state.skipped++;
       finishIssue(state);
@@ -548,6 +557,8 @@ async function importIssue(
   issue: ImportedIssue,
   integrationId: string,
   projectId: string,
+  workspaceId: string,
+  repositoryId: string,
 ): Promise<{ id: string; result: "imported" | "updated" } | null> {
   const link = await findLink(tx, integrationId, "issue", issue.number);
   const priority = extractIssuePriority(issue.labels.nodes);
@@ -579,6 +590,43 @@ async function importIssue(
       .where(and(eq(taskTable.id, task.id), eq(taskTable.projectId, projectId)))
       .returning({ id: taskTable.id });
     return updated ? { id: updated.id, result: "updated" } : null;
+  }
+  // Task moves allocate their destination number before locking issue history.
+  // Match that order without consuming a number for a detached issue.
+  const [lockedProject] = await tx
+    .select({ id: projectTable.id })
+    .from(projectTable)
+    .where(
+      and(
+        eq(projectTable.id, projectId),
+        eq(projectTable.workspaceId, workspaceId),
+      ),
+    )
+    .for("no key update");
+  if (!lockedProject) return null;
+  await lockGithubIssueHistory(
+    tx,
+    workspaceId,
+    repositoryId,
+    String(issue.number),
+  );
+  const [detached] = await tx
+    .select({ taskId: githubTaskIssueHistoryTable.taskId })
+    .from(githubTaskIssueHistoryTable)
+    .where(
+      and(
+        eq(githubTaskIssueHistoryTable.workspaceId, workspaceId),
+        eq(githubTaskIssueHistoryTable.repositoryId, repositoryId),
+        eq(githubTaskIssueHistoryTable.issueNumber, String(issue.number)),
+      ),
+    )
+    .limit(1);
+  if (detached) {
+    console.warn("Skipping GitHub import of a detached issue", {
+      integrationId,
+      issueNumber: issue.number,
+    });
+    return null;
   }
   const number = await claimTaskNumber(projectId, tx);
   const [created] = await tx

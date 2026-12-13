@@ -2,6 +2,7 @@ import { and, asc, eq, isNotNull, notInArray } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import createActivities from "../../activity/controllers/create-activities";
 import db from "../../database";
+import type { LeaseTransaction } from "../../database/request-lease";
 import {
   assetTable,
   columnTable,
@@ -12,10 +13,30 @@ import {
   taskTable,
 } from "../../database/schema";
 import { publishEvent } from "../../events";
+import { rememberGithubIssues } from "../../plugins/github/services/moved-issue-history";
+import { taskSyncLeaseKey, withSyncLease } from "../../plugins/sync/lease";
+import { SyncLeaseBusyError } from "../../plugins/sync/lease-busy-error";
 import { assertProjectAccess } from "../../project-access/assert-project-access";
 import { filterUsersWithProjectAccess } from "../../project-access/filter-users-with-project-access";
 import { claimTaskNumber } from "./claim-task-numbers";
 import { nextTaskPosition } from "./next-task-position";
+
+async function withTaskMoveTransaction<T>(
+  taskId: string,
+  run: (tx: LeaseTransaction) => Promise<T>,
+) {
+  try {
+    return await withSyncLease(taskSyncLeaseKey(taskId), () =>
+      db.transaction(run),
+    );
+  } catch (error) {
+    if (error instanceof SyncLeaseBusyError)
+      throw new HTTPException(409, {
+        message: "Task synchronization is busy; retry the move shortly",
+      });
+    throw error;
+  }
+}
 
 function isSameProjectMove(
   sourceProjectId: string,
@@ -120,7 +141,7 @@ async function moveTask({
     destinationStatus,
   );
 
-  const movedTask = await db.transaction(async (tx) => {
+  const movedTask = await withTaskMoveTransaction(taskId, async (tx) => {
     for (const projectId of [sourceProject.id, destinationProjectId].sort()) {
       const [project] = await tx
         .select({ id: projectTable.id })
@@ -199,6 +220,8 @@ async function moveTask({
         tx,
       );
     }
+
+    await rememberGithubIssues(tx, taskId, sourceProject);
 
     await tx
       .delete(externalLinkTable)

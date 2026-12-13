@@ -568,6 +568,20 @@
       "when": 1796904340000,
       "tag": "0080_reconcile_tangled_maintenance",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1797182319473,
+      "tag": "0081_github_task_issue_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1797182319573,
+      "tag": "0082_github_restore_retry",
+      "breakpoints": true
     }
   ]
 }
