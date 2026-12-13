@@ -106,7 +106,11 @@ try {
   );
   await observer.getByRole("button", { name: "To Do", exact: true }).waitFor();
   await page.bringToFront();
-  await page.getByRole("button", { name: "To Do", exact: true }).click();
+  // The status label can render before workspace capabilities load.
+  await page
+    .getByRole("button", { name: "To Do", exact: true })
+    .and(page.locator('[aria-haspopup="dialog"]'))
+    .click();
   const [changedStatus] = await Promise.all([
     page.waitForResponse(
       (response) =>
