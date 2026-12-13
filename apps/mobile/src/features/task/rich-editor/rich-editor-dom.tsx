@@ -9,6 +9,7 @@ import { useEffect, useRef, type Ref } from "react";
 import { isLegacyHtml } from "@/lib/legacy-html";
 
 import type { EditorCommand, EditorFormatState } from "./editor-commands";
+import { isDescriptionLink } from "./description-link";
 import { domNodeViews } from "./dom-node-views";
 import { editorCss, type EditorTheme } from "./editor-theme";
 
@@ -44,6 +45,11 @@ function caretBottom(editor: Editor): number {
   } catch {
     return 0;
   }
+}
+
+function linkHref(target: EventTarget | null) {
+  if (!(target instanceof Element)) return null;
+  return target.closest("a[href]")?.getAttribute("href") ?? null;
 }
 
 function runCommand(editor: Editor, command: EditorCommand) {
@@ -100,6 +106,8 @@ export default function RichEditorDom({
   theme,
   placeholder,
   attachmentLabel,
+  loadImage,
+  onOpenLink,
   onChange,
   onFormatChange,
   onFocusChange,
@@ -110,6 +118,8 @@ export default function RichEditorDom({
   theme: EditorTheme;
   placeholder: string;
   attachmentLabel: string;
+  loadImage: (uri: string) => Promise<string | null>;
+  onOpenLink: (href: string) => Promise<void>;
   onChange: (markdown: string) => Promise<void>;
   onFormatChange: (state: EditorFormatState) => Promise<void>;
   onFocusChange: (focused: boolean) => Promise<void>;
@@ -120,10 +130,40 @@ export default function RichEditorDom({
     extensions: createBaseExtensions({
       placeholder,
       tableResizable: false,
-      nodes: domNodeViews(serverUrl, attachmentLabel),
+      nodes: domNodeViews(serverUrl, attachmentLabel, loadImage),
     }),
     content: markdown,
     contentType: isLegacyHtml(markdown) ? "html" : "markdown",
+    editorProps: {
+      handleDOMEvents: {
+        // Intercept the tap before it focuses the editor and opens the keyboard.
+        mousedown: (view, event) => {
+          const href = linkHref(event.target);
+          if (
+            !href ||
+            event.button !== 0 ||
+            view.hasFocus() ||
+            !isDescriptionLink(href)
+          )
+            return false;
+          event.preventDefault();
+          return true;
+        },
+        click: (view, event) => {
+          const href = linkHref(event.target);
+          if (href === null) return false;
+          event.preventDefault();
+          if (
+            (!view.hasFocus() || event.detail === 0) &&
+            isDescriptionLink(href)
+          )
+            void onOpenLink(href);
+          return true;
+        },
+      },
+      // Suppress Tiptap's window.open, including while positioning the caret.
+      handleClick: (_view, _pos, event) => linkHref(event.target) !== null,
+    },
     onUpdate: ({ editor: e }) => {
       emitted.current = e.getMarkdown().replace(/\r\n/g, "\n");
       void onChange(emitted.current);
