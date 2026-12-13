@@ -1,4 +1,5 @@
 import { mergeAttributes, Node } from "@tiptap/core";
+import { escapeHtml } from "./url-safety";
 
 // Inline atom node for an @mention of a workspace member. Stores the member id
 // (used by the backend to fire a notification) and a display label, and
@@ -21,15 +22,11 @@ export const KaneoMention = Node.create({
       },
       label: {
         default: "",
-        // Older stored tags carry only an id and the display name as inner
-        // text (e.g. `<kaneo-mention id="u1">Team member</kaneo-mention>`
-        // from integration-adopted descriptions). Without this fallback the
-        // label hydrates as "" and the mention renders as a bare "@", then
-        // autosave serializes an empty label for good.
+        // Older imported tags store the label as text inside the tag.
         parseHTML: (el) =>
           el.getAttribute("label") ||
           el.getAttribute("data-label") ||
-          (el.textContent || "").replace(/^@/, "").trim(),
+          (el.textContent ?? "").trim().replace(/^@/, ""),
         renderHTML: (attrs) => ({ "data-label": attrs.label }),
       },
     };
@@ -61,15 +58,6 @@ export const KaneoMention = Node.create({
     const id = String(node.attrs?.id || "");
     const label = String(node.attrs?.label || "");
     if (!id) return `@${label}`;
-    // The label sits inside a double-quoted attribute, so escape it the same
-    // way apps/mobile/src/lib/markdown.ts mentionTag does — otherwise a name
-    // containing a quote (e.g. Bob "B" Smith) writes a broken tag on autosave
-    // and the label is cut off the next time the description loads.
-    const escaped = label
-      .replace(/&/g, "&amp;")
-      .replace(/"/g, "&quot;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;");
-    return `<kaneo-mention id="${id}" label="${escaped}"></kaneo-mention>`;
+    return `<kaneo-mention id="${escapeHtml(id)}" label="${escapeHtml(label)}"></kaneo-mention>`;
   },
 });

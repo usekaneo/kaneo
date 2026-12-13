@@ -1,3 +1,4 @@
+import { IssuePreparationError } from "../../sync/issue-preparation-error";
 import { providerRateLimitHeaders } from "../../sync/provider-rate-limit-headers";
 import { setTimeout as delay } from "node:timers/promises";
 import * as Sentry from "@sentry/node";
@@ -83,6 +84,7 @@ export class GitlabApiError extends Error {
     public status: number,
     public kind: GitlabApiErrorKind,
     public body?: string,
+    public retryAfter?: string | null,
     public response?: { headers: Record<string, string> },
   ) {
     super(message);
@@ -123,8 +125,13 @@ export async function gitlabFetch<T>(
   const root = normalizeGitlabBaseUrl(baseUrl);
   const url = `${root}/api/v4${path.startsWith("/") ? path : `/${path}`}`;
 
-  await assertPublicDestination(root, "GitLab");
-  assertGitlabTransport(root);
+  try {
+    await assertPublicDestination(root, "GitLab");
+    assertGitlabTransport(root);
+  } catch (error) {
+    if (init?.method === "POST") throw new IssuePreparationError(error);
+    throw error;
+  }
 
   const controller = new AbortController();
   let timedOut = false;
@@ -177,6 +184,7 @@ export async function gitlabFetch<T>(
         res.status,
         "HTTP_ERROR",
         text,
+        res.headers?.get("retry-after"),
         { headers: providerRateLimitHeaders(res.headers) },
       );
     }

@@ -68,6 +68,24 @@ describe("TaskTitle", () => {
     );
   });
 
+  it("keeps focus when Safari confirms an IME conversion", async () => {
+    mocks.mutateAsync.mockResolvedValue({});
+    const { container } = render(<TaskTitle taskId="task-1" />);
+    const textarea = getTextarea(container);
+    textarea.focus();
+    fireEvent.change(textarea, { target: { value: "漢字" } });
+    fireEvent.keyDown(textarea, {
+      key: "Enter",
+      isComposing: false,
+      keyCode: 229,
+    });
+    expect(textarea).toHaveFocus();
+    expect(mocks.mutateAsync).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(textarea, { key: "Enter", keyCode: 13 });
+    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledOnce());
+  });
+
   it("does not save on blur when the title is unchanged", async () => {
     const { container } = render(<TaskTitle taskId="task-1" />);
 

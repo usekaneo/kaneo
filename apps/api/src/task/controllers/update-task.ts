@@ -149,6 +149,7 @@ async function updateTask({
           title,
           status,
           priority,
+          description,
           userId: normalizedUserId ?? null,
           dueDate: dueDate ?? null,
         },
