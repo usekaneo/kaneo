@@ -2,8 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import bulkOperation, {
   type ExpectedColumn,
 } from "@/fetchers/task/bulk-operation";
-import { invalidateMyWork } from "@/lib/invalidate-my-work";
-import { isPerTaskRelationQuery } from "@/lib/relation-query-keys";
+import { invalidateBulkTaskStatus } from "./invalidate-bulk-task-status";
 
 type ArchiveTasks = {
   expectedColumn: NonNullable<ExpectedColumn>;
@@ -25,27 +24,7 @@ export function useBulkArchiveTasks() {
       if (!result.success || result.updatedCount !== taskIds.length)
         throw new Error("Not all requested tasks were archived");
     },
-    onSettled: (
-      _result,
-      _error,
-      { expectedColumn: { projectId }, taskIds },
-    ) => {
-      const ids = new Set(taskIds);
-      void queryClient.invalidateQueries({
-        predicate: (query) => {
-          const [name, id] = query.queryKey;
-          return (
-            isPerTaskRelationQuery(query) ||
-            ((name === "task" || name === "activities") &&
-              typeof id === "string" &&
-              ids.has(id))
-          );
-        },
-      });
-      void queryClient.invalidateQueries({ queryKey: ["projects"] });
-      void queryClient.invalidateQueries({ queryKey: ["notifications"] });
-      invalidateMyWork(queryClient);
-      return queryClient.invalidateQueries({ queryKey: ["tasks", projectId] });
-    },
+    onSettled: (_result, _error, { expectedColumn, taskIds }) =>
+      invalidateBulkTaskStatus(queryClient, taskIds, expectedColumn),
   });
 }

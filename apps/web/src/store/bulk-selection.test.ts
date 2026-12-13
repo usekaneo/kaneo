@@ -47,6 +47,20 @@ describe.each(stores)("%s range selection", (_name, store) => {
     expect(store.getState().selectionAnchorId).toBe("a");
   });
 
+  it("removes completed targets without losing the new range anchor", () => {
+    store.getState().selectTask("a");
+    store.getState().selectTask("c");
+    store.getState().removeFromSelection(["a"]);
+    expect(store.getState().selectionAnchorId).toBe("c");
+    store.getState().selectRange("e");
+    expect(store.getState().selectedTaskIds).toEqual(new Set(["c", "d", "e"]));
+    expect(store.getState().isSelectMode).toBe(true);
+
+    store.getState().removeFromSelection(["c", "d", "e"]);
+    expect(store.getState().selectionAnchorId).toBeNull();
+    expect(store.getState().isSelectMode).toBe(false);
+  });
+
   it("clears the anchor with the selection", () => {
     store.getState().toggleSelection("b");
     store.getState().clearSelection();

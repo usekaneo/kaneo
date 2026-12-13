@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { removeFromSelection } from "./remove-from-selection";
 
 interface BacklogBulkSelectionState {
   selectedTaskIds: Set<string>;
@@ -13,6 +14,7 @@ interface BacklogBulkSelectionState {
   setSelectionAnchor: (taskId: string) => void;
   selectRange: (taskId: string) => void;
   clearSelection: () => void;
+  removeFromSelection: (taskIds: readonly string[]) => void;
   selectAll: () => void;
   selectTasks: (taskIds: string[]) => void;
   setAvailableTasks: (taskIds: string[]) => void;
@@ -79,6 +81,9 @@ const useBacklogBulkSelectionStore = create<BacklogBulkSelectionState>(
             start < 0 || end < 0 ? taskId : state.selectionAnchorId,
         };
       }),
+
+    removeFromSelection: (taskIds) =>
+      set((state) => removeFromSelection(state, taskIds)),
 
     clearSelection: () =>
       set({

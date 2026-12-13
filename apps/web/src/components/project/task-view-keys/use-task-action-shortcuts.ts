@@ -75,7 +75,8 @@ export function useTaskActionShortcuts(selection: TaskSelectionStore) {
     try {
       await action(target.ids);
       toast.message(success(target.ids.length), { icon });
-      if (target.fromSelection) selection.getState().clearSelection();
+      if (target.fromSelection)
+        selection.getState().removeFromSelection(target.ids);
     } catch {
       toast.error(error);
     }

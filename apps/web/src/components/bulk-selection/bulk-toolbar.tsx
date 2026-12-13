@@ -3,7 +3,7 @@ import { useTaskActionShortcuts } from "@/components/project/task-view-keys/use-
 import { BulkBar } from "./bulk-bar";
 
 function BulkToolbar() {
-  const { selectedTaskIds, clearSelection, selectAll } =
+  const { selectedTaskIds, clearSelection, removeFromSelection, selectAll } =
     useBulkSelectionStore();
   useTaskActionShortcuts(useBulkSelectionStore);
   return (
@@ -11,6 +11,7 @@ function BulkToolbar() {
       variant="board"
       selectedTaskIds={selectedTaskIds}
       clearSelection={clearSelection}
+      removeFromSelection={removeFromSelection}
       selectAll={selectAll}
       getFocusedTaskId={() => useBulkSelectionStore.getState().focusedTaskId}
     />

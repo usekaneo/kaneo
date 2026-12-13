@@ -5,23 +5,24 @@ type Relation = { sourceTaskId: string; targetTaskId: string };
 
 export function invalidateTaskRelations(
   queryClient: QueryClient,
-  taskId: string,
+  taskIds: string | ReadonlySet<string>,
 ) {
+  const ids = typeof taskIds === "string" ? new Set([taskIds]) : taskIds;
   return queryClient.invalidateQueries({
     queryKey: ["task-relations"],
     predicate: (query) => {
       if (!isPerTaskRelationQuery(query)) return false;
-      if (query.queryKey[1] === taskId) return true;
+      const id = query.queryKey[1];
+      if (typeof id === "string" && ids.has(id)) return true;
       const relations = query.state.data as Relation[] | undefined;
       return (
         relations?.some(
           (relation) =>
-            relation.sourceTaskId === taskId ||
-            relation.targetTaskId === taskId,
+            ids.has(relation.sourceTaskId) || ids.has(relation.targetTaskId),
         ) ?? false
       );
     },
-    // Closed task details also retain embedded project IDs and numbers, and
+    // Closed task details retain linked statuses and project IDs, and
     // refetchOnMount is disabled, so refresh inactive relation lists too.
     refetchType: "all",
   });

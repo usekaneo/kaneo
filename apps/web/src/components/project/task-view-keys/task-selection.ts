@@ -6,6 +6,6 @@ export type TaskSelectionStore = {
     setFocusedTask: (taskId: string | null, rowId?: string | null) => void;
     toggleSelection: (taskId: string) => void;
     selectTasks: (taskIds: string[]) => void;
-    clearSelection: () => void;
+    removeFromSelection: (taskIds: readonly string[]) => void;
   };
 };
