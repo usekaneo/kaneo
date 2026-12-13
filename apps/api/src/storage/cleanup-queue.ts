@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { HTTPException } from "hono/http-exception";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import db from "../database";
 import {
   assetTable,
@@ -8,7 +8,14 @@ import {
   projectTable,
   storageCleanupTable,
 } from "../database/schema";
+import {
+  deleteOrphanedAsset,
+  orphanLeaseName,
+  pendingOrphanedAssets,
+} from "./cleanup-assets";
 import { deleteS3Object } from "./s3";
+
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export async function queueStorageCleanup(
   tx: Pick<typeof db, "insert">,
@@ -27,7 +34,22 @@ export async function queueStorageCleanup(
       .onConflictDoNothing();
 }
 
+async function isVerifying(tx: Transaction, objectKey: string) {
+  const verification = await tx.query.jobLeaseTable.findFirst({
+    where: eq(jobLeaseTable.name, `storage-verification:${objectKey}`),
+  });
+  return verification && verification.expiresAt > new Date();
+}
+
 export async function retryStorageCleanup(): Promise<{ degraded: boolean }> {
+  for (const candidate of await pendingOrphanedAssets()) {
+    await withStorageObject(candidate.objectKey, async (tx) => {
+      if (await isVerifying(tx, candidate.objectKey)) return;
+      if (await deleteOrphanedAsset(tx, candidate))
+        await queueStorageCleanup(tx, [candidate.objectKey]);
+    });
+  }
+
   const ranked = db
     .select({
       objectKey: storageCleanupTable.objectKey,
@@ -50,10 +72,7 @@ export async function retryStorageCleanup(): Promise<{ degraded: boolean }> {
         where: eq(storageCleanupTable.objectKey, item.objectKey),
       });
       if (!queued) return;
-      const verification = await tx.query.jobLeaseTable.findFirst({
-        where: eq(jobLeaseTable.name, `storage-verification:${item.objectKey}`),
-      });
-      if (verification && verification.expiresAt > new Date()) return;
+      if (await isVerifying(tx, item.objectKey)) return;
       const [asset] = await tx
         .select({ id: assetTable.id })
         .from(assetTable)
@@ -101,9 +120,7 @@ export async function retryStorageCleanup(): Promise<{ degraded: boolean }> {
 // Serialize reference changes, verification leases and deletion for this object only.
 export async function withStorageObject<T>(
   objectKey: string,
-  apply: (
-    tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
-  ) => Promise<T>,
+  apply: (tx: Transaction) => Promise<T>,
 ): Promise<T> {
   return db.transaction(async (tx) => {
     await tx.execute(
@@ -117,10 +134,7 @@ export async function withStorageObject<T>(
 export async function withVerifiedStorageObject<Verified, Result>(
   objectKey: string,
   verify: () => Promise<Verified>,
-  apply: (
-    tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
-    verified: Verified,
-  ) => Promise<Result>,
+  apply: (tx: Transaction, verified: Verified) => Promise<Result>,
 ): Promise<Result> {
   const name = `storage-verification:${objectKey}`;
   const owner = randomUUID();
@@ -154,7 +168,10 @@ export async function withVerifiedStorageObject<Verified, Result>(
       await tx
         .delete(jobLeaseTable)
         .where(
-          and(eq(jobLeaseTable.name, name), eq(jobLeaseTable.owner, owner)),
+          or(
+            and(eq(jobLeaseTable.name, name), eq(jobLeaseTable.owner, owner)),
+            eq(jobLeaseTable.name, orphanLeaseName(objectKey)),
+          ),
         );
       return result;
     });
