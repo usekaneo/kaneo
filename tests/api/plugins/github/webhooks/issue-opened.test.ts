@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => {
   const insertedValues: Array<Record<string, unknown>> = [];
 
   const mockDb = {
+    execute: async () => ({ rowCount: 0 }),
     transaction: async (run: (tx: unknown) => Promise<unknown>) => run(mockDb),
     select: () => ({
       from: () => ({ where: () => ({ for: mockLockedIntegration }) }),
@@ -71,6 +72,13 @@ const mocks = vi.hoisted(() => {
 vi.mock("../../../../../apps/api/src/plugins/sync/eligibility", () => ({
   canSyncTask: async () => true,
 }));
+
+vi.mock(
+  "../../../../../apps/api/src/plugins/github/services/detached-issue",
+  () => ({
+    isDetachedGithubIssue: async () => false,
+  }),
+);
 
 vi.mock("../../../../../apps/api/src/database", () => ({
   default: mocks.mockDb,

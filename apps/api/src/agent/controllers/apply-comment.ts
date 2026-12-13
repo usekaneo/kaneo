@@ -2,7 +2,6 @@ import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { schema } from "../../database";
 import { recordComment } from "../../activity/controllers/create-comment";
-import type { AgentDatabase } from "../access";
 import { toAgentComment } from "../comment-record";
 import { taskSnapshot } from "../snapshot";
 import type { AgentAction, AgentEffect, AgentSubject } from "../types";
@@ -11,7 +10,7 @@ import { getScopedTask } from "./get-scoped-task";
 // Posts the comment as the applying user through the normal comment domain.
 // Events and notifications go out through the returned effect after commit.
 export async function applyComment(
-  tx: AgentDatabase,
+  tx: Parameters<typeof recordComment>[0],
   subject: AgentSubject,
   proposalId: string,
   action: Extract<AgentAction, { type: "comment.create" }>,

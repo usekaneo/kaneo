@@ -1,5 +1,6 @@
 import { integrationInActiveWorkspace } from "../../../workspace/archive/active-workspace-sql";
 import { canSyncTask } from "../../sync/eligibility";
+import { reconcileTaskSync } from "../../sync/reconcile";
 import { and, asc, gt, sql } from "drizzle-orm";
 import db from "../../../database";
 import { externalLinkTable } from "../../../database/schema";
@@ -20,6 +21,12 @@ import {
 import { getVerifiedInstallationOctokit } from "../utils/github-app";
 import { inboundEcho, PendingEcho } from "../utils/inbound-echo";
 import { parseLinkMetadata } from "../utils/parse-link-metadata";
+import { isRestoreRetry } from "../utils/restore-retry";
+import {
+  getOriginalGithubIssue,
+  UnavailableGithubIssue,
+} from "./sync-restored-issue";
+import { prepareIssueRestore } from "./restore-issue-job";
 import {
   inboundStamp,
   inboundOccurredAfterIntent,
@@ -57,6 +64,7 @@ export { deferIssueEdit } from "./defer-issue-edit";
 async function issueAccess(
   integration: Integration,
   link: { externalId: string; taskId: string },
+  restored: boolean,
 ) {
   const number = Number(link.externalId);
   if (!Number.isSafeInteger(number) || number <= 0)
@@ -82,14 +90,16 @@ async function issueAccess(
   );
   return {
     read: async () =>
-      (
-        await octokit.rest.issues.get({
-          owner,
-          repo,
-          issue_number: number,
-          request: { timeout: 10_000 },
-        })
-      ).data,
+      restored
+        ? getOriginalGithubIssue(octokit, config, number)
+        : (
+            await octokit.rest.issues.get({
+              owner,
+              repo,
+              issue_number: number,
+              request: { timeout: 10_000 },
+            })
+          ).data,
     write: async (field: IssueField, value: string) =>
       (
         await octokit.rest.issues.update({
@@ -141,6 +151,28 @@ async function replayClaimedIssueEdits() {
         if (!job) continue;
         const integration = link.integration;
         if (
+          integration?.type === "github" &&
+          metadata.syncRestored === true &&
+          metadata.syncInitializationPending === true &&
+          isRestoreRetry(job)
+        ) {
+          // Keep the job until both status and labels succeed. The creation
+          // lease serializes with a return move, and a stale retry cannot export.
+          const restore = await prepareIssueRestore(link, integration);
+          if (restore)
+            await reconcileTaskSync(
+              integration.projectId,
+              link.taskId,
+              integration.id,
+              {
+                includeLegacyGithub: true,
+                restoreOnly: true,
+                expectedGithubRepositoryId: restore.repositoryId,
+              },
+            );
+          continue;
+        }
+        if (
           !integration?.isActive ||
           !["github", "gitea"].includes(integration.type) ||
           issueEditScope(integration) !== job.scope
@@ -177,16 +209,21 @@ async function replayClaimedIssueEdits() {
           integration.projectId,
         );
         if (!revision) continue;
-        const provider = await issueAccess(integration, link);
+        // The text job runs on a later pass. A transfer since the restore must
+        // not let a redirect carry the user's pending changes to another repo.
+        const restored =
+          integration.type === "github" && metadata.syncRestored === true;
+        const provider = await issueAccess(integration, link, restored);
         let issue: Awaited<ReturnType<typeof provider.read>>;
         try {
           issue = await provider.read();
         } catch (error) {
           if (
-            typeof error !== "object" ||
-            error === null ||
-            !("status" in error) ||
-            error.status !== 404
+            !(error instanceof UnavailableGithubIssue) &&
+            (typeof error !== "object" ||
+              error === null ||
+              !("status" in error) ||
+              error.status !== 404)
           )
             throw error;
           // Only retire this read's job; credentials, binding, or queued fields
@@ -194,10 +231,26 @@ async function replayClaimedIssueEdits() {
           await withIntegrationLink(
             link,
             integration,
-            async (tx) => {
+            async (tx, _afterCommit, locked) => {
+              if (
+                locked.externalId !== link.externalId ||
+                parseDeferredIssueEdit(metadataFor(locked).deferredIssueEdit)
+                  ?.id !== job.id
+              )
+                return;
               await updateExternalLink(
                 link.id,
-                { completeDeferredEdit: job.id },
+                {
+                  completeDeferredEdit: job.id,
+                  ...(restored
+                    ? {
+                        metadata: {
+                          syncFilterPaused: true,
+                          syncRestoreFailure: "unavailable",
+                        },
+                      }
+                    : {}),
+                },
                 tx,
               );
             },

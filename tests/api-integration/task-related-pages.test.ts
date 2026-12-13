@@ -68,6 +68,91 @@ async function fixture() {
 }
 
 describe("bounded board related pages", () => {
+  it("distinguishes identical public columns on different pages without exposing private IDs", async () => {
+    const { app, project, task } = await fixture();
+    await db
+      .update(schema.columnTable)
+      .set({
+        slug: task.status,
+        position: 0,
+        name: "Repeated",
+        isFinal: false,
+      })
+      .where(eq(schema.columnTable.projectId, project.id));
+    mockAnonymousSession();
+    const keys = new Set<string>();
+    const containing = new Set<string>();
+    for (const relatedPage of [1, 2, 3]) {
+      const res = await app.request(
+        `/api/public-project/${project.id}?relatedPage=${relatedPage}`,
+      );
+      expect(res.status).toBe(200);
+      const board = await res.json();
+      for (const column of board.columns) {
+        expect(column).not.toHaveProperty("columnId");
+        expect(column.pageKey).toEqual(expect.any(String));
+        expect(column.pageKey).not.toMatch(/^column-/);
+        keys.add(column.pageKey);
+        if (column.tasks.length) containing.add(column.pageKey);
+      }
+    }
+    expect(keys.size).toBe(241);
+    expect(containing.size).toBe(1);
+  });
+
+  it.each([false, true])(
+    "keeps duplicate statuses on the right column across metadata pages (public=%s)",
+    async (publicOnly) => {
+      const { project, task } = await fixture();
+      await db
+        .update(schema.columnTable)
+        .set({ slug: task.status, isFinal: true })
+        .where(eq(schema.columnTable.id, "column-0"));
+      await db
+        .update(schema.taskTable)
+        .set({ columnId: "column-236" })
+        .where(eq(schema.taskTable.id, task.id));
+      const [early, missing, stale] = await db
+        .insert(schema.taskTable)
+        .values(
+          ["column-0", null, "column-1"].map((columnId, index) => ({
+            projectId: project.id,
+            number: index + 2,
+            title: "Same status",
+            status: task.status,
+            columnId,
+          })),
+        )
+        .returning();
+
+      for (const relatedPage of [1, 2, 3]) {
+        const { data } = await getTasks(project.id, {
+          relatedPage,
+          publicOnly,
+        });
+        const columns = data.columns.filter(
+          (column) => column.slug === task.status,
+        );
+        expect(columns).toHaveLength(2);
+        expect(columns.flatMap((column) => column.tasks)).toHaveLength(4);
+        const first = columns.find((column) => column.name === "Extra 0")!;
+        const last = columns.find((column) => column.name === "Extra 236")!;
+        expect(first.tasks.map((item) => item.id)).toEqual([early.id]);
+        expect(last.tasks.map((item) => item.id).sort()).toEqual(
+          [task.id, missing.id, stale.id].sort(),
+        );
+        expect(last.tasks[0]).not.toHaveProperty("boardColumnId");
+        expect(last.tasks[0]).not.toHaveProperty("columnId");
+        if (publicOnly) {
+          expect(JSON.stringify(data)).not.toContain('"column-236"');
+          expect(first).not.toHaveProperty("columnId");
+        } else {
+          expect(first.columnId).toBe("column-0");
+          expect(last.columnId).toBe("column-236");
+        }
+      }
+    },
+  );
   it.each([false, true])(
     "returns bounded rows and all related records on the public=%s path",
     async (isPublic) => {

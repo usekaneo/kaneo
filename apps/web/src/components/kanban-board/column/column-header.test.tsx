@@ -10,6 +10,7 @@ import type { ProjectWithTasks } from "@/types/project";
 import { ColumnHeader } from "./column-header";
 const m = vi.hoisted(() => ({
   archive: {} as {
+    onClose?: () => void;
     onConfirm?: () => void;
     disabled?: boolean;
     taskCount?: number;
@@ -41,18 +42,38 @@ afterEach(() => {
 it("prevents archive confirmation while the board is partial and includes hidden tasks in the completed column afterward", async () => {
   const column = {
     id: "done",
+    columnId: "col-done",
     name: "Done",
     slug: "done",
     isFinal: true,
     tasks: [{ id: "a" }],
   } as unknown as ProjectWithTasks["columns"][number];
   const { rerender } = render(
-    <ColumnHeader projectId="p" column={column} archiveTasks={column.tasks} />,
+    <ColumnHeader
+      projectId="p"
+      workspaceId="w"
+      column={column}
+      archiveTasks={column.tasks}
+    />,
   );
   fireEvent.click(screen.getByTitle(/archiveAllTooltip/));
   rerender(
     <ColumnHeader
       projectId="p"
+      workspaceId="w"
+      column={column}
+      archiveTasks={[{ ...column.tasks[0], id: "swap" }]}
+    />,
+  );
+  expect(m.archive.disabled).toBe(true);
+  await act(async () => {
+    await m.archive.onConfirm?.();
+  });
+  expect(m.mutate).not.toHaveBeenCalled();
+  rerender(
+    <ColumnHeader
+      projectId="p"
+      workspaceId="w"
       column={column}
       archiveTasks={column.tasks}
       disableCollectionActions
@@ -73,14 +94,28 @@ it("prevents archive confirmation while the board is partial and includes hidden
   rerender(
     <ColumnHeader
       projectId="p"
+      workspaceId="w"
       column={column}
       archiveTasks={complete.tasks}
     />,
   );
+  expect(m.archive.disabled).toBe(true);
+  expect(m.archive.taskCount).toBe(1);
+  act(() => m.archive.onClose?.());
+  fireEvent.click(screen.getByTitle(/archiveAllTooltip/));
   expect(m.archive.taskCount).toBe(2);
   m.mutate.mockResolvedValueOnce({ success: true, updatedCount: 2 });
   await act(async () => {
     await m.archive.onConfirm?.();
   });
-  expect(m.mutate).toHaveBeenCalledExactlyOnceWith(["a", "b"]);
+  expect(m.mutate).toHaveBeenCalledExactlyOnceWith({
+    taskIds: ["a", "b"],
+    expectedColumn: {
+      projectId: "p",
+      workspaceId: "w",
+      columnId: "col-done",
+      slug: "done",
+      name: "Done",
+    },
+  });
 });

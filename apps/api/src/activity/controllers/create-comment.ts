@@ -13,9 +13,14 @@ import createNotification, {
   persistNotification,
 } from "../../notification/controllers/create-notification";
 import { findInaccessibleProjectIds } from "../../project-access/find-inaccessible-project-ids";
+import {
+  assertAssetsAvailable,
+  extractAssetIds,
+} from "../../storage/cleanup-assets";
+import { lockTaskUpdateAccess } from "../../task/controllers/lock-task-update-access";
 import { parseMentionIds } from "../../utils/parse-mentions";
 
-type Database = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
+type Database = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Activity = typeof activityTable.$inferSelect;
 type CommentOptions = {
   external?: { userName: string; source: string };
@@ -37,6 +42,7 @@ async function writeComment(
   options?: CommentOptions,
 ) {
   const { external, workspaceId } = options ?? {};
+  if (workspaceId) await lockTaskUpdateAccess(database, workspaceId, userId);
   // Match project and task moves so the write and event use the same scope.
   const [task] = await database
     .select({
@@ -62,6 +68,7 @@ async function writeComment(
     });
   }
 
+  await assertAssetsAvailable(database, taskId, [...extractAssetIds(content)]);
   const [activity] = await database
     .insert(activityTable)
     .values({
@@ -90,7 +97,9 @@ async function writeComment(
     [];
 
   // Notify any workspace members @mentioned in the comment (not the author).
-  const mentionedIds = parseMentionIds(content).filter((id) => id !== userId);
+  const mentionedIds = (parseMentionIds(content) ?? []).filter(
+    (id) => id !== userId,
+  );
   for (const mentionedId of mentionedIds) {
     notificationInputs.push({
       userId: mentionedId,

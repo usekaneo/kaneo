@@ -2975,7 +2975,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "Потрібен SMTP",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -3818,10 +3818,7 @@
 		"backlog": {
 			"pageTitle": "Беклог {{name}}",
 			"noTasksToMove": "Немає запланованих завдань для переміщення",
-			"moveAllConfirm": "Перемістити всі {{count}} заплановані завдання до «До виконання»?",
-			"moveAllSuccess": "{{count}} завдань переміщено до «До виконання»",
 			"plan": "Запланувати",
-			"moveAllTooltip": "Перемістити всі заплановані до «До виконання»",
 			"moveAll": "Перемістити всі",
 			"addTask": "Додати завдання",
 			"sections": {
@@ -3833,7 +3830,12 @@
 				"dueThisWeek": "Термін цього тижня",
 				"dueNextWeek": "Термін наступного тижня",
 				"noDueDate": "Без дати завершення"
-			}
+			},
+			"moveAllToColumnConfirm": "Перемістити всі заплановані завдання ({{count}}) до стовпця «{{column}}»?",
+			"moveAllToColumnSuccess": "Завдання ({{count}}) переміщено до стовпця «{{column}}»",
+			"moveAllToBoardTooltip": "Перемістити всі заплановані завдання на дошку",
+			"noOpenColumn": "Перш ніж переміщувати завдання, додайте на дошку відкритий стовпець з унікальним статусом.",
+			"moveAllChanged": "Беклог або стовпець призначення змінився. Перегляньте беклог і спробуйте ще раз."
 		},
 		"sort": {
 			"direction": "Напрямок",

@@ -3689,10 +3689,7 @@
 		"backlog": {
 			"pageTitle": "Backlog for {{name}}",
 			"noTasksToMove": "Ingen planlagte opgaver at flytte",
-			"moveAllConfirm": "Flyt alle {{count}} planlagte opgaver til “Skal gøres”?",
-			"moveAllSuccess": "{{count}} opgaver flyttet til “Skal gøres”",
 			"plan": "Planlæg",
-			"moveAllTooltip": "Flyt alle planlagte opgaver til “Skal gøres”",
 			"moveAll": "Flyt alle",
 			"addTask": "Tilføj opgave",
 			"sections": {
@@ -3704,7 +3701,12 @@
 				"dueThisWeek": "Forfalder denne uge",
 				"dueNextWeek": "Forfalder næste uge",
 				"noDueDate": "Ingen forfaldsdato"
-			}
+			},
+			"moveAllToColumnConfirm": "Flyt alle {{count}} planlagte opgaver til {{column}}?",
+			"moveAllToColumnSuccess": "Flyttede {{count}} opgaver til {{column}}",
+			"moveAllToBoardTooltip": "Flyt alle planlagte opgaver til tavlen",
+			"noOpenColumn": "Tilføj en åben kolonne med en entydig status på tavlen, før du flytter opgaver.",
+			"moveAllChanged": "Backloggen eller destinationen har ændret sig. Gennemgå backloggen, og prøv igen."
 		},
 		"sort": {
 			"direction": "Retning",

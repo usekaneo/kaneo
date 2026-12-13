@@ -1,4 +1,5 @@
 export type BoardFilters = {
+  multiselectVersion?: 2;
   status: string[] | null;
   priority: string[] | null;
   assignee: string[] | null;

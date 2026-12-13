@@ -1,3 +1,4 @@
+import { lockTaskUpdateAccess } from "../../task/controllers/lock-task-update-access";
 import { insertCodeJob } from "../code/create-job";
 import { notifyJob } from "../code/notify";
 import { and, eq, inArray } from "drizzle-orm";
@@ -85,6 +86,8 @@ export async function applyProposals(
           throw new HTTPException(409, {
             message: "Proposal has no task snapshot",
           });
+        if (action.type === "comment.create")
+          await lockTaskUpdateAccess(tx, scoped.workspaceId, scoped.userId);
         // Match project-move lock order: project first, task second.
         const [project] = await tx
           .select()

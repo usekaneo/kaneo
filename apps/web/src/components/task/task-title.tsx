@@ -9,6 +9,7 @@ import { useAutoGrowTextarea } from "@/hooks/use-auto-grow-textarea";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { cn } from "@/lib/cn";
 import { createDescriptionSaveQueue } from "@/lib/description-save-queue";
+import { isComposing } from "@/lib/is-composing";
 import { stripLineBreaks } from "@/lib/strip-line-breaks";
 import { toast } from "@/lib/toast";
 
@@ -132,7 +133,7 @@ export default function TaskTitle({ taskId, size = "md" }: TaskTitleProps) {
             )}
             onKeyDown={(e) => {
               // Titles are single-line; Enter commits instead of adding a break.
-              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+              if (e.key === "Enter" && !isComposing(e.nativeEvent)) {
                 e.preventDefault();
                 e.currentTarget.blur();
               }

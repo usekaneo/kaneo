@@ -318,7 +318,7 @@ describe("agent comment proposals", () => {
     const [comment] = await ctx.comments();
     if (!comment) throw new Error("Expected a posted comment");
 
-    await updateComment(ctx.user.id, comment.id, ctx.body);
+    await updateComment(ctx.user.id, comment.id, ctx.body, ctx.workspace.id);
     expect((await ctx.post(`/proposals/${proposal.id}/undo`)).status).toBe(409);
     expect(await ctx.comments()).toHaveLength(1);
 

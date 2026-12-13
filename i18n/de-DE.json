@@ -2879,7 +2879,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "SMTP erforderlich",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -3702,10 +3702,7 @@
 		"backlog": {
 			"pageTitle": "{{name}}s Backlog",
 			"noTasksToMove": "Keine geplanten Aufgaben zum Verschieben",
-			"moveAllConfirm": "Alle {{count}} geplanten Aufgaben nach „Zu erledigen“ verschieben?",
-			"moveAllSuccess": "{{count}} Aufgaben nach „Zu erledigen“ verschoben",
 			"plan": "Planen",
-			"moveAllTooltip": "Alle geplanten Aufgaben nach „Zu erledigen“ verschieben",
 			"moveAll": "Alle verschieben",
 			"addTask": "Aufgabe hinzufügen",
 			"sections": {
@@ -3717,7 +3714,12 @@
 				"dueThisWeek": "Diese Woche fällig",
 				"dueNextWeek": "Nächste Woche fällig",
 				"noDueDate": "Kein Fälligkeitsdatum"
-			}
+			},
+			"moveAllToColumnConfirm": "Alle geplanten Aufgaben ({{count}}) nach „{{column}}“ verschieben?",
+			"moveAllToColumnSuccess": "Aufgaben nach „{{column}}“ verschoben ({{count}})",
+			"moveAllToBoardTooltip": "Alle geplanten Aufgaben aufs Board verschieben",
+			"noOpenColumn": "Füge vor dem Verschieben eine offene Spalte mit einem eindeutigen Status zum Board hinzu.",
+			"moveAllChanged": "Der Backlog oder die Zielspalte hat sich geändert. Prüfe den Backlog und versuche es erneut."
 		},
 		"sort": {
 			"direction": "Richtung",

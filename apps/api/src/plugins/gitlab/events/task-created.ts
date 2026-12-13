@@ -1,9 +1,14 @@
 import {
   initializeTaskIssue,
-  isIssueInitializationPending,
+  canInitializeIssue,
 } from "../../sync/initialize-task-issue";
 import { canSyncTask } from "../../sync/eligibility";
 import { withTaskSyncCreation } from "../../sync/create-task-issue";
+import {
+  createIssueOnce,
+  issueCreationText,
+} from "../../sync/create-issue-once";
+import { issueSyncFailure } from "../../sync/issue-sync-failure";
 import { syncTaskFieldLabels } from "../../sync/sync-task-field-labels";
 import {
   createExternalLink,
@@ -31,8 +36,9 @@ async function createTaskIssue(
     "issue",
   );
 
-  if (existingLink && !isIssueInitializationPending(existingLink)) return;
+  if (!canInitializeIssue(existingLink, context)) return;
 
+  let stage = "issue_initialization";
   try {
     const client = createGitlabClient(config);
     if (
@@ -49,11 +55,27 @@ async function createTaskIssue(
       existingLink;
     let issueNumber = existingLink ? Number(existingLink.externalId) : 0;
     if (!existingLink) {
-      const createdIssue = await client.createIssue(config.projectPath, {
-        title: formatIssueTitle(event.title),
-        description: formatIssueBody(event.description, event.taskId),
-      });
+      stage = "issue_creation";
+      const creation = await createIssueOnce(
+        context,
+        event,
+        () =>
+          client.createIssue(config.projectPath, {
+            title: formatIssueTitle(event.title),
+            description: formatIssueBody(event.description, event.taskId),
+          }),
+        (issue) => issue.iid,
+        async (iid) => {
+          stage = "issue_recovery";
+          const issue = await client.getIssue(config.projectPath, iid);
+          if (issue.confidential)
+            throw new Error("Cannot link a confidential GitLab issue");
+          return issue;
+        },
+      );
 
+      stage = "issue_link";
+      const createdIssue = creation.issue;
       createdLink = await createExternalLink({
         taskId: event.taskId,
         integrationId: context.integrationId,
@@ -65,10 +87,7 @@ async function createTaskIssue(
           state: createdIssue.state,
           createdFrom: "kaneo",
           syncInitializationPending: true,
-          syncCreatedText: {
-            title: event.title,
-            description: event.description ?? "",
-          },
+          syncCreatedText: issueCreationText(event, creation),
           lastOutboundStateSyncAt: Date.now(),
         },
       });
@@ -90,6 +109,7 @@ async function createTaskIssue(
       return;
     }
 
+    stage = "issue_initialization";
     await initializeTaskIssue(event, context, createdLink, {
       text: async (field, value) =>
         (
@@ -119,7 +139,13 @@ async function createTaskIssue(
         ),
     });
   } catch (error) {
-    console.error("Failed to create GitLab issue:", error);
+    console.error("GitLab issue synchronization failed", {
+      ...issueSyncFailure(error, stage),
+      integrationId: context.integrationId,
+      taskId: event.taskId,
+    });
+    if (context.expectedIssueReceipt)
+      throw new Error("Issue receipt recovery failed");
   }
 }
 

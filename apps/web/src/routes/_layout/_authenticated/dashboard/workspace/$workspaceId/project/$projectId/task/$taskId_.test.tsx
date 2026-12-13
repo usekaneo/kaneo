@@ -33,6 +33,9 @@ const m = vi.hoisted(() => {
   });
   return {
     taskId: "parent",
+    navigate: vi.fn(),
+    isFetching: false,
+    isError: false,
     tasks: {
       parent: task({
         id: "parent",
@@ -85,7 +88,7 @@ vi.mock("@tanstack/react-router", () => ({
       taskId: m.taskId,
     }),
   }),
-  useNavigate: () => vi.fn(),
+  useNavigate: () => m.navigate,
   Link: ({ children }: { children: ReactNode }) => <a href="/">{children}</a>,
 }));
 vi.mock("react-i18next", () => ({
@@ -103,7 +106,8 @@ vi.mock("@/hooks/queries/task/use-get-task", () => ({
   default: (taskId: string) => ({
     data: m.tasks[taskId],
     isLoading: false,
-    isError: false,
+    isFetching: m.isFetching,
+    isError: m.isError,
   }),
 }));
 vi.mock("@/hooks/queries/project/use-get-project", () => ({
@@ -285,6 +289,8 @@ const switches = [
 ] as const;
 
 beforeEach(() => {
+  m.isFetching = false;
+  m.isError = false;
   m.updateTitle.mockResolvedValue(undefined);
   m.setCustomFieldValue.mockReturnValue(new Promise(() => {}));
 });
@@ -294,6 +300,45 @@ afterEach(() => {
   vi.clearAllMocks();
   vi.useRealTimers();
 });
+
+it.each(["allowed", "denied"])(
+  "follows an old issue link only after access is confirmed (%s)",
+  async (access) => {
+    m.taskId = "moved";
+    m.tasks.moved = {
+      ...m.tasks.parent,
+      id: "moved",
+      projectId: "destination",
+      workspaceId: "current",
+    };
+    m.isFetching = true;
+    const client = new QueryClient();
+    const page = () => (
+      <QueryClientProvider client={client}>
+        <TaskPage />
+      </QueryClientProvider>
+    );
+    const view = render(page());
+    expect(m.navigate).not.toHaveBeenCalled();
+    m.isError = access === "denied";
+    m.isFetching = false;
+    await act(async () => {
+      view.rerender(page());
+    });
+    if (m.isError) expect(m.navigate).not.toHaveBeenCalled();
+    else
+      expect(m.navigate).toHaveBeenCalledWith({
+        to: "/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId",
+        params: {
+          workspaceId: "current",
+          projectId: "destination",
+          taskId: "moved",
+        },
+        replace: true,
+      });
+    expect(screen.queryByDisplayValue("Parent task")).toBeNull();
+  },
+);
 
 describe("task page switching tasks in place (#2149)", () => {
   it("shows the parent's properties after coming back from a subtask", async () => {

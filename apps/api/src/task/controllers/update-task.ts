@@ -12,7 +12,7 @@ import {
   getProjectWorkspaceId,
 } from "../../utils/assert-assignable-user";
 import { boardDescription, descriptionDeferred } from "../description-pages";
-import { resolveTaskStatusColumn } from "./resolve-task-status-column";
+import { resolveTaskEditColumn } from "./resolve-task-edit-column";
 import { assertTaskPosition } from "./next-task-position";
 
 type UpdateTaskInput = {
@@ -93,7 +93,6 @@ async function updateTask({
       .for("update");
     if (!project)
       throw new HTTPException(404, { message: "Project not found" });
-    const columnId = await resolveTaskStatusColumn(tx, projectId, status);
     const [locked] = await tx
       .select({
         id: taskTable.id,
@@ -120,6 +119,7 @@ async function updateTask({
         message: "Task order changed; refresh before updating",
       });
     existingTask = locked;
+    const columnId = await resolveTaskEditColumn(tx, locked, status);
 
     const [task] = await tx
       .update(taskTable)
@@ -149,6 +149,7 @@ async function updateTask({
           title,
           status,
           priority,
+          description,
           userId: normalizedUserId ?? null,
           dueDate: dueDate ?? null,
         },

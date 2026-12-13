@@ -1,3 +1,4 @@
+import { boardColumnKeys } from "@/lib/board-column-keys";
 import type { ProjectWithTasks } from "@/types/project";
 
 export type BoardPage<T extends ProjectWithTasks> = {
@@ -20,7 +21,10 @@ export async function loadBoardPages<T extends ProjectWithTasks>(
   signal?.throwIfAborted();
   const first = await load(1);
   const result = first.data;
-  const columns = new Map(result.columns.map((column) => [column.id, column]));
+  const keys = boardColumnKeys(result.columns);
+  const columns = new Map(
+    result.columns.map((column, index) => [keys[index], column]),
+  );
   const seen = new Map(
     [
       ...result.columns.flatMap((column) => column.tasks),
@@ -90,11 +94,13 @@ export async function loadBoardPages<T extends ProjectWithTasks>(
     }
   };
   const merge = (next: BoardPage<T>) => {
-    for (const column of next.data.columns) {
-      let target = columns.get(column.id);
+    const keys = boardColumnKeys(next.data.columns);
+    for (const [index, column] of next.data.columns.entries()) {
+      const key = keys[index];
+      let target = columns.get(key);
       if (!target) {
         target = { ...column, tasks: [] };
-        columns.set(column.id, target);
+        columns.set(key, target);
         result.columns.push(target);
         progressWeight++;
       }

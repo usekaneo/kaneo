@@ -76,9 +76,8 @@ export async function applySyncResume(
       integrationId: review.integration.id,
     };
   }
-  const job = parseDeferredIssueEdit(
-    JSON.parse(link.metadata ?? "{}").deferredIssueEdit,
-  );
+  const metadata = JSON.parse(link.metadata ?? "{}");
+  const job = parseDeferredIssueEdit(metadata.deferredIssueEdit);
   for (const field of ["title", "description", "state"] as const) {
     await updateExternalLink(
       link.id,
@@ -100,6 +99,17 @@ export async function applySyncResume(
         ...(job ? { completeDeferredEdit: job.id } : {}),
         metadata: {
           syncFilterPaused: false,
+          // A verified manual comparison supersedes the pending restore job.
+          ...(provider === "github" &&
+          metadata.syncRestored === true &&
+          metadata.syncInitializationPending === true
+            ? {
+                syncInitializationPending: false,
+                syncRestoreVerifiedScope: null,
+                syncRestoreAfter: null,
+                syncRestoreAttempts: 0,
+              }
+            : {}),
           syncResumeUncertain: false,
           syncResumeLabelBaseline: review.remoteIssueLabels,
           ...confirmedFieldLabels(review.remoteIssueLabels),
@@ -129,9 +139,7 @@ export async function applySyncResume(
                 lastSync: {
                   [field]: inboundStamp(
                     (
-                      JSON.parse(link.metadata ?? "{}").lastSync as
-                        | Record<string, SyncStamp>
-                        | undefined
+                      metadata.lastSync as Record<string, SyncStamp> | undefined
                     )?.[field],
                     review.remote[field],
                     provider,

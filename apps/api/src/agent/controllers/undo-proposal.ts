@@ -56,16 +56,6 @@ export async function undoProposal(subject: AgentSubject, proposalId: string) {
       throw new HTTPException(409, {
         message: "Proposal has no task snapshot",
       });
-    await tx
-      .select({ id: schema.projectTable.id })
-      .from(schema.projectTable)
-      .where(
-        and(
-          eq(schema.projectTable.id, proposal.before.projectId),
-          eq(schema.projectTable.workspaceId, scoped.workspaceId),
-        ),
-      )
-      .for("update");
     if (proposal.action.type === "comment.create") {
       await undoComment(
         tx,
@@ -80,6 +70,16 @@ export async function undoProposal(subject: AgentSubject, proposalId: string) {
         .where(eq(schema.agentProposalTable.id, proposalId));
       return { id: proposalId, status: "undone" as const };
     }
+    await tx
+      .select({ id: schema.projectTable.id })
+      .from(schema.projectTable)
+      .where(
+        and(
+          eq(schema.projectTable.id, proposal.before.projectId),
+          eq(schema.projectTable.workspaceId, scoped.workspaceId),
+        ),
+      )
+      .for("update");
     await tx
       .select({ id: schema.taskTable.id })
       .from(schema.taskTable)

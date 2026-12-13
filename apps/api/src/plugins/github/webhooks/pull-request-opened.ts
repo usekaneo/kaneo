@@ -10,6 +10,7 @@ import {
   updateTaskStatus,
 } from "../services/task-service";
 import { resolveTargetStatus } from "../utils/resolve-column";
+import { type GitHubWebhookSender, githubActor } from "../utils/webhook-actor";
 
 type PROpenedPayload = {
   action: string;
@@ -27,6 +28,7 @@ type PROpenedPayload = {
     };
     user: { login: string } | null;
   };
+  sender?: GitHubWebhookSender;
   installation?: { id: number };
   repository: {
     id: number;
@@ -169,6 +171,7 @@ export async function handlePullRequestOpened(payload: PROpenedPayload) {
           task.id,
           targetStatus,
           database,
+          githubActor(payload.sender),
         );
         if (
           statusResult.applied &&

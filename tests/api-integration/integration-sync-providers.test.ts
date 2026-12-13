@@ -1,3 +1,13 @@
+import {
+  issueCreationScope,
+  exportIntentKey,
+} from "../../apps/api/src/plugins/sync/issue-creation-scope";
+import { issueTextReceipt } from "../../apps/api/src/plugins/sync/issue-text-receipt";
+import {
+  issueCreationKey,
+  withSyncLease,
+} from "../../apps/api/src/plugins/sync/lease";
+import { replayDeferredIssueOpens } from "../../apps/api/src/plugins/sync/replay-deferred-issue-opens";
 import { eq, sql } from "drizzle-orm";
 import {
   beforeAll,
@@ -46,6 +56,7 @@ import {
 } from "./helpers/fixtures";
 
 const mocks = vi.hoisted(() => ({
+  fetchIssue: vi.fn(),
   githubCreate: vi.fn(),
   giteaCreate: vi.fn(),
   gitlabCreate: vi.fn(),
@@ -56,9 +67,19 @@ const mocks = vi.hoisted(() => ({
   read: vi.fn(),
   write: vi.fn(),
 }));
-vi.mock("../../apps/api/src/plugins/sync/provider-issue", () => ({
-  providerIssue: async () => ({ read: mocks.read, write: mocks.write }),
-}));
+vi.mock("../../apps/api/src/plugins/sync/provider-issue", async (original) => {
+  const provider =
+    await original<
+      typeof import("../../apps/api/src/plugins/sync/provider-issue")
+    >();
+  return {
+    ...provider,
+    providerIssue: async (...args: Parameters<typeof provider.providerIssue>) =>
+      args[2]
+        ? provider.providerIssue(...args)
+        : { read: mocks.read, write: mocks.write },
+  };
+});
 vi.mock("../../apps/api/src/plugins/github/utils/github-app", () => ({
   getGithubApp: () => ({
     getInstallationOctokit: async () => ({
@@ -68,6 +89,7 @@ vi.mock("../../apps/api/src/plugins/github/utils/github-app", () => ({
   getVerifiedInstallationOctokit: async () => ({
     rest: {
       issues: {
+        get: mocks.fetchIssue,
         create: mocks.githubCreate,
         update: mocks.update,
         createComment: mocks.comment,
@@ -78,6 +100,7 @@ vi.mock("../../apps/api/src/plugins/github/utils/github-app", () => ({
 }));
 vi.mock("../../apps/api/src/plugins/gitea/utils/gitea-api", () => ({
   createGiteaClient: () => ({
+    getIssue: mocks.fetchIssue,
     createIssue: mocks.giteaCreate,
     updateIssue: mocks.update,
     createIssueComment: mocks.comment,
@@ -85,6 +108,7 @@ vi.mock("../../apps/api/src/plugins/gitea/utils/gitea-api", () => ({
 }));
 vi.mock("../../apps/api/src/plugins/gitlab/utils/gitlab-api", () => ({
   createGitlabClient: () => ({
+    getIssue: mocks.fetchIssue,
     createIssue: mocks.gitlabCreate,
     updateIssue: mocks.update,
     createIssueNote: mocks.comment,
@@ -1695,72 +1719,741 @@ describe.each(["github", "gitea", "gitlab"] as const)(
       });
     });
 
-    it("admits only matching repository issues and deduplicates concurrent webhooks", async () => {
-      const f = await setup(type);
-      async function receive(labels: string[]) {
-        if (type === "github")
-          return handleIssueOpened(
-            {
-              action: "opened",
-              installation: { id: 2 },
-              issue: {
-                number: 99,
-                title: "Repository issue",
-                body: "Body",
-                html_url: "https://github.com/team/repo/issues/99",
-                labels,
-                user: { login: "author" },
-              },
-              repository: {
-                id: 1,
-                owner: { login: "team" },
-                name: "repo",
-                full_name: "team/repo",
-              },
-            },
-            f.integration.id,
-          );
-        if (type === "gitea")
-          return handleGiteaIssueOpened(
-            {
-              action: "opened",
-              issue: {
-                number: 99,
-                title: "Repository issue",
-                body: "Body",
-                html_url: "https://git.example/team/repo/issues/99",
-                labels,
-                user: { login: "author" },
-              },
-              repository: {
-                owner: { login: "team" },
-                name: "repo",
-                html_url: "https://git.example/team/repo",
-              },
-            },
-            f.integration.id,
-          );
-        return handleGitlabIssueOpened(
+    async function receive(
+      f: Awaited<ReturnType<typeof setup>>,
+      labels: string[],
+      body = "Body",
+      number = 99,
+    ) {
+      if (type === "github")
+        return handleIssueOpened(
           {
-            object_attributes: {
-              iid: 99,
+            action: "opened",
+            installation: { id: 2 },
+            issue: {
+              number,
               title: "Repository issue",
-              description: "Body",
-              url: "https://gitlab.example/team/repo/-/issues/99",
+              body,
+              html_url: `https://github.com/team/repo/issues/${number}`,
+              labels,
+              user: { login: "author" },
             },
-            labels: labels.map((title) => ({ title })),
-            project: {
+            repository: {
+              id: 1,
+              owner: { login: "team" },
               name: "repo",
-              path_with_namespace: "team/repo",
-              web_url: "https://gitlab.example/team/repo",
+              full_name: "team/repo",
             },
           },
           f.integration.id,
         );
+      if (type === "gitea")
+        return handleGiteaIssueOpened(
+          {
+            action: "opened",
+            issue: {
+              number,
+              title: "Repository issue",
+              body,
+              html_url: `https://git.example/team/repo/issues/${number}`,
+              labels,
+              user: { login: "author" },
+            },
+            repository: {
+              owner: { login: "team" },
+              name: "repo",
+              html_url: "https://git.example/team/repo",
+            },
+          },
+          f.integration.id,
+        );
+      return handleGitlabIssueOpened(
+        {
+          object_attributes: {
+            iid: number,
+            title: "Repository issue",
+            description: body,
+            url: `https://gitlab.example/team/repo/-/issues/${number}`,
+          },
+          labels: labels.map((title) => ({ title })),
+          project: {
+            name: "repo",
+            path_with_namespace: "team/repo",
+            web_url: "https://gitlab.example/team/repo",
+          },
+        },
+        f.integration.id,
+      );
+    }
+
+    it("acknowledges and queues an issue webhook before the create response", async () => {
+      const f = await setup(type);
+      await f.assign();
+      const gate = Promise.withResolvers<void>();
+      const started = Promise.withResolvers<string>();
+      create.mockImplementationOnce(async (...args) => {
+        const input = args.at(-1);
+        started.resolve(input.body ?? input.description);
+        await gate.promise;
+        const issue = {
+          number: 12,
+          iid: 12,
+          title: f.task.title,
+          state: "open",
+          html_url: "https://git.example/team/repo/issues/12",
+          web_url: "https://gitlab.example/team/repo/-/issues/12",
+        };
+        return { ...issue, data: issue };
+      });
+      const exporting = reconcileTaskSync(f.project.id, f.task.id);
+      const body = await started.promise;
+      try {
+        await receive(f, ["export"], body, 12);
+        expect(
+          await db.query.jobLeaseTable.findFirst({
+            where: eq(
+              schema.jobLeaseTable.name,
+              `sync-open:${f.integration.id}:12`,
+            ),
+          }),
+        ).toBeDefined();
+        expect(await db.query.taskTable.findMany()).toHaveLength(1);
+      } finally {
+        gate.resolve();
+        await exporting;
       }
-      await receive(["other"]);
+      expect(await db.query.jobLeaseTable.findMany()).toHaveLength(0);
+      expect(await db.query.taskTable.findMany()).toHaveLength(1);
+      expect(await db.query.externalLinkTable.findMany()).toMatchObject([
+        {
+          taskId: f.task.id,
+          integrationId: f.integration.id,
+          externalId: "12",
+        },
+      ]);
+      await receive(f, ["export"], body, 13);
+      expect(await db.query.taskTable.findMany()).toHaveLength(2);
+    });
+
+    function providerIssue(
+      number: number,
+      body: string,
+      title = "Current provider title",
+    ) {
+      const issue = {
+        number,
+        iid: number,
+        title,
+        ...(type === "gitlab" ? { description: body } : { body }),
+        state: type === "gitlab" ? "opened" : "open",
+        html_url: `https://${type === "github" ? "github.com" : "git.example"}/team/repo/issues/${number}`,
+        web_url: `https://gitlab.example/team/repo/-/issues/${number}`,
+        user: { login: "provider-author" },
+        author: { username: "provider-author" },
+        labels:
+          type === "gitlab"
+            ? ["export"]
+            : [{ name: "export", color: "123456" }],
+      };
+      return type === "github" ? { data: issue } : issue;
+    }
+
+    it("replays a copied footer from current provider data without claiming the local task", async () => {
+      const f = await setup(type);
+      const body = `<sub>Task: ${f.task.id}</sub>`;
+      await withSyncLease(
+        issueCreationKey(f.integration.id, f.task.id),
+        async () => {
+          await receive(f, ["export"], body);
+          await receive(f, ["export"], body);
+          const jobs = await db.query.jobLeaseTable.findMany();
+          const queue = jobs.filter((job) => job.name.startsWith("sync-open:"));
+          expect(queue).toHaveLength(1);
+          expect(queue[0]!.owner).not.toContain("Repository issue");
+          expect(queue[0]!.owner).not.toContain("fake-test-token");
+          expect(await db.query.externalLinkTable.findMany()).toHaveLength(0);
+        },
+      );
+      mocks.fetchIssue.mockResolvedValueOnce(providerIssue(99, body));
+      await Promise.all([
+        replayDeferredIssueOpens(),
+        replayDeferredIssueOpens(),
+      ]);
+      expect(mocks.fetchIssue).toHaveBeenCalledOnce();
+      const [link] = await db.query.externalLinkTable.findMany();
+      expect(link!.taskId).not.toBe(f.task.id);
+      expect(JSON.parse(link!.metadata!)).toMatchObject({
+        author: "provider-author",
+      });
+      expect(
+        await db.query.taskTable.findFirst({
+          where: eq(schema.taskTable.id, link!.taskId),
+        }),
+      ).toMatchObject({
+        title: "Current provider title",
+        userId: null,
+      });
+      expect(await db.query.jobLeaseTable.findMany()).toHaveLength(0);
+    });
+
+    it("keeps a lost POST response unresolved until the issue number is independently confirmed", async () => {
+      const f = await setup(type);
+      await f.assign();
+      const body = `<sub>Task: ${f.task.id}</sub>`;
+      create.mockRejectedValueOnce(
+        Object.assign(new Error("Lost response"), { code: "ECONNRESET" }),
+      );
+      await reconcileTaskSync(f.project.id, f.task.id);
+      const [receipt] = await db.query.jobLeaseTable.findMany();
+      expect(receipt!.owner).toMatch(/^pending:/);
+      await db
+        .update(schema.jobLeaseTable)
+        .set({ expiresAt: new Date(0) })
+        .where(eq(schema.jobLeaseTable.name, receipt!.name));
+      await receive(f, ["export"], body, 12);
+      await replayDeferredIssueOpens();
+      await reconcileTaskSync(f.project.id, f.task.id);
+      expect(create).toHaveBeenCalledOnce();
+      expect(mocks.fetchIssue).not.toHaveBeenCalled();
+      expect(await db.query.taskTable.findMany()).toHaveLength(1);
       expect(await db.query.externalLinkTable.findMany()).toHaveLength(0);
-      await Promise.all([receive(["export"]), receive(["export"])]);
+      await db
+        .update(schema.jobLeaseTable)
+        .set({ owner: "12" })
+        .where(eq(schema.jobLeaseTable.name, receipt!.name));
+      mocks.fetchIssue.mockResolvedValueOnce(providerIssue(12, body));
+      await Promise.all([
+        replayDeferredIssueOpens(),
+        replayDeferredIssueOpens(),
+      ]);
+      expect(mocks.fetchIssue).toHaveBeenCalledOnce();
+      expect(create).toHaveBeenCalledOnce();
+      expect(await db.query.externalLinkTable.findMany()).toMatchObject([
+        { taskId: f.task.id, externalId: "12" },
+      ]);
+      expect(await db.query.jobLeaseTable.findMany()).toHaveLength(0);
+    });
+
+    const original = {
+      title: "Current provider title",
+      description: "Original body",
+    };
+
+    async function queueConfirmedReceipt(legacy = false) {
+      const f = await setup(type);
+      const scope = issueCreationScope(f.project.id, f.config, type);
+      const name = exportIntentKey(f.integration.id, f.task.id, scope);
+      const text = issueTextReceipt(name, 12, original);
+      const expiresAt = new Date(0);
+      await db
+        .insert(schema.jobLeaseTable)
+        .values([
+          { name, owner: "12", expiresAt },
+          ...(legacy ? [] : [{ ...text, expiresAt }]),
+        ]);
+      return { ...f, name, text };
+    }
+
+    it.each([
+      {
+        change: "provider only",
+        local: original,
+        remote: { title: "Remote title", description: "Remote body" },
+      },
+      {
+        change: "both sides",
+        local: { title: "Local title", description: "Local body" },
+        remote: { title: "Remote title", description: "Remote body" },
+      },
+      {
+        change: "legacy receipt",
+        local: { title: "Local title", description: "Local body" },
+        remote: original,
+      },
+      {
+        change: "local title",
+        local: { ...original, title: "Local title" },
+        remote: { ...original, description: "Remote body" },
+      },
+      {
+        change: "local description",
+        local: { ...original, description: "Local body" },
+        remote: { ...original, title: "Remote title" },
+      },
+    ])(
+      "protects unproven fields on confirmed receipt recovery ($change)",
+      async ({ change, local, remote }) => {
+        const f = await queueConfirmedReceipt(change === "legacy receipt");
+        await f.assign();
+        await db
+          .update(schema.taskTable)
+          .set(local)
+          .where(eq(schema.taskTable.id, f.task.id));
+        const footer = `\n\n---\n<sub>Task: ${f.task.id}</sub>`;
+        mocks.fetchIssue.mockResolvedValueOnce(
+          providerIssue(12, remote.description + footer, remote.title),
+        );
+        expect(await replayDeferredIssueOpens()).toEqual({ degraded: false });
+        expect(create).not.toHaveBeenCalled();
+        const changes = mocks.update.mock.calls.map((call) => call.at(-1));
+        if (change === "local title")
+          expect(changes).toMatchObject([{ title: local.title }]);
+        else if (change === "local description")
+          expect(changes).toMatchObject([
+            {
+              [type === "gitlab" ? "description" : "body"]:
+                local.description + footer,
+            },
+          ]);
+        else expect(changes).toEqual([]);
+        expect(await db.query.externalLinkTable.findMany()).toMatchObject([
+          { taskId: f.task.id, externalId: "12" },
+        ]);
+        expect(await db.query.jobLeaseTable.findMany()).toHaveLength(0);
+      },
+    );
+
+    it.each([
+      { edited: true, formatted: false },
+      { edited: false, formatted: false },
+      { edited: true, formatted: true },
+    ])(
+      "reconciles text on confirmed receipt recovery with local edits=$edited and formatted config=$formatted",
+      async ({ edited, formatted }) => {
+        const f = await queueConfirmedReceipt();
+        await f.assign();
+        if (formatted)
+          await db
+            .update(schema.integrationTable)
+            .set({ config: JSON.stringify(f.config, null, 2) })
+            .where(eq(schema.integrationTable.id, f.integration.id));
+        const footer = `\n\n---\n<sub>Task: ${f.task.id}</sub>`;
+        mocks.fetchIssue.mockResolvedValueOnce(
+          providerIssue(12, "Original body" + footer),
+        );
+        const current = edited
+          ? { title: "Edited task", description: "Edited body" }
+          : { title: "Current provider title", description: "Original body" };
+        await db
+          .update(schema.taskTable)
+          .set(current)
+          .where(eq(schema.taskTable.id, f.task.id));
+
+        expect(await replayDeferredIssueOpens()).toEqual({ degraded: false });
+        expect(mocks.fetchIssue).toHaveBeenCalledOnce();
+        expect(create).not.toHaveBeenCalled();
+        const changes = mocks.update.mock.calls.map((call) => call.at(-1));
+        expect(changes).toHaveLength(edited ? 2 : 0);
+        if (edited) {
+          expect(changes[0]).toMatchObject({ title: current.title });
+          expect(changes[1]).toMatchObject({
+            [type === "gitlab" ? "description" : "body"]:
+              current.description + footer,
+          });
+        }
+        const [link] = await db.query.externalLinkTable.findMany();
+        expect(link).toMatchObject({ taskId: f.task.id, externalId: "12" });
+        expect(JSON.parse(link!.metadata!)).toMatchObject({
+          syncInitializedText: current,
+          syncInitializationPending: false,
+        });
+        expect(await db.query.jobLeaseTable.findMany()).toHaveLength(0);
+      },
+    );
+
+    it.each([
+      { field: "title", changed: false },
+      { field: "description", changed: false },
+      { field: "title", changed: true },
+      { field: "description", changed: true },
+    ])(
+      "publishes the new link if text sync fails during confirmed receipt recovery, then checks the pending $field (provider edit=$changed)",
+      async ({ field, changed }) => {
+        const f = await queueConfirmedReceipt();
+        await f.assign();
+        if (type === "github") {
+          f.config.commentTaskLinkOnGitHubIssue = true;
+          await db
+            .update(schema.integrationTable)
+            .set({ config: JSON.stringify(f.config) })
+            .where(eq(schema.integrationTable.id, f.integration.id));
+        }
+        const footer = `\n\n---\n<sub>Task: ${f.task.id}</sub>`;
+        mocks.fetchIssue.mockResolvedValueOnce(
+          providerIssue(12, "Original body" + footer),
+        );
+        const description = field === "title" ? "Original body" : "Edited body";
+        await db
+          .update(schema.taskTable)
+          .set({ description })
+          .where(eq(schema.taskTable.id, f.task.id));
+        if (field === "description")
+          mocks.update.mockResolvedValueOnce(undefined);
+        mocks.update.mockRejectedValueOnce({ status: 403 });
+        const publish = vi
+          .spyOn(events, "publishEvent")
+          .mockResolvedValue(undefined);
+        const log = vi.spyOn(console, "error").mockImplementation(() => {});
+        try {
+          expect(await replayDeferredIssueOpens()).toEqual({ degraded: true });
+          const [link] = await db.query.externalLinkTable.findMany();
+          expect(JSON.parse(link!.metadata!)).toMatchObject({
+            syncInitializationPending: true,
+          });
+          expect(publish).toHaveBeenCalledWith("task.updated", {
+            projectId: f.project.id,
+            taskId: f.task.id,
+          });
+          expect(create).not.toHaveBeenCalled();
+          const [retry] = await db.query.jobLeaseTable.findMany();
+          expect(retry).toMatchObject({
+            name: expect.stringMatching(/^sync-init:/),
+            owner: link!.id,
+          });
+          expect(retry!.expiresAt.getTime()).toBeGreaterThan(Date.now());
+          mocks.update.mockClear();
+          expect(await replayDeferredIssueOpens()).toEqual({ degraded: false });
+          expect(mocks.update).not.toHaveBeenCalled();
+          expect(mocks.fetchIssue).toHaveBeenCalledOnce();
+          const remoteTitle = field === "title" ? original.title : f.task.title;
+          mocks.fetchIssue.mockResolvedValueOnce(
+            providerIssue(
+              12,
+              (changed && field === "description"
+                ? "Provider body"
+                : original.description) + footer,
+              changed && field === "title" ? "Provider edit" : remoteTitle,
+            ),
+          );
+          await db
+            .update(schema.jobLeaseTable)
+            .set({ expiresAt: new Date(0) })
+            .where(eq(schema.jobLeaseTable.name, retry!.name));
+          expect(await replayDeferredIssueOpens()).toEqual({ degraded: false });
+          expect(mocks.fetchIssue).toHaveBeenCalledTimes(2);
+          expect(mocks.update).toHaveBeenCalledTimes(changed ? 0 : 1);
+          if (!changed)
+            expect(mocks.update.mock.calls[0]!.at(-1)).toMatchObject(
+              field === "title"
+                ? { title: f.task.title }
+                : {
+                    [type === "gitlab" ? "description" : "body"]:
+                      description + footer,
+                  },
+            );
+          const [updated] = await db.query.externalLinkTable.findMany();
+          expect(updated).toMatchObject({ id: link!.id, externalId: "12" });
+          expect(JSON.parse(updated!.metadata!)).toMatchObject({
+            syncInitializationPending: false,
+            syncInitializedText: { title: f.task.title, description },
+          });
+          expect(await db.query.jobLeaseTable.findMany()).toHaveLength(0);
+          expect(await replayDeferredIssueOpens()).toEqual({ degraded: false });
+          expect(mocks.update).toHaveBeenCalledTimes(changed ? 0 : 1);
+          expect(create).not.toHaveBeenCalled();
+          expect(mocks.comment).toHaveBeenCalledTimes(
+            type === "github" ? 1 : 0,
+          );
+        } finally {
+          log.mockRestore();
+          publish.mockRestore();
+        }
+      },
+    );
+
+    it.each(
+      type === "github"
+        ? [
+            "removed",
+            "replaced",
+            "paused",
+            "repointed",
+            "transferred",
+            "unavailable",
+            "rebound",
+          ]
+        : ["transferred", "unsafe"],
+    )(
+      "does not write or recreate a %s issue during delayed initialization",
+      async (change) => {
+        const f = await queueConfirmedReceipt();
+        await f.assign();
+        mocks.fetchIssue.mockResolvedValueOnce(
+          providerIssue(12, original.description),
+        );
+        mocks.update.mockRejectedValueOnce({ status: 403 });
+        const log = vi.spyOn(console, "error").mockImplementation(() => {});
+        try {
+          expect(await replayDeferredIssueOpens()).toEqual({
+            degraded: true,
+          });
+          const [link] = await db.query.externalLinkTable.findMany();
+          if (change === "removed" || change === "replaced") {
+            await db
+              .delete(schema.externalLinkTable)
+              .where(eq(schema.externalLinkTable.id, link!.id));
+            if (change === "replaced")
+              await db
+                .insert(schema.externalLinkTable)
+                .values({ ...link!, id: "replacement", externalId: "13" });
+          } else if (change === "paused") {
+            await db
+              .delete(schema.labelTable)
+              .where(eq(schema.labelTable.taskId, f.task.id));
+          } else if (change === "repointed") {
+            await db
+              .update(schema.integrationTable)
+              .set({
+                config: JSON.stringify({ ...f.config, repositoryId: 123 }),
+              })
+              .where(eq(schema.integrationTable.id, f.integration.id));
+          } else if (change === "unavailable") {
+            mocks.fetchIssue.mockRejectedValueOnce({ status: 404 });
+          } else {
+            const redirected = providerIssue(
+              type !== "github" && change === "transferred" ? 13 : 12,
+              original.description,
+            );
+            if ("data" in redirected)
+              redirected.data.html_url =
+                "https://github.com/team/other/issues/12";
+            else if (change === "unsafe")
+              Object.assign(
+                redirected,
+                type === "gitlab"
+                  ? { confidential: true }
+                  : { pull_request: {} },
+              );
+            mocks.fetchIssue.mockImplementationOnce(async () => {
+              if (change === "rebound")
+                await db
+                  .update(schema.integrationTable)
+                  .set({
+                    config: JSON.stringify({ ...f.config, repositoryId: 123 }),
+                  })
+                  .where(eq(schema.integrationTable.id, f.integration.id));
+              return redirected;
+            });
+          }
+          mocks.update.mockClear();
+          await db.update(schema.jobLeaseTable).set({ expiresAt: new Date(0) });
+          const read = [
+            "transferred",
+            "unsafe",
+            "unavailable",
+            "rebound",
+          ].includes(change);
+          expect(await replayDeferredIssueOpens()).toEqual({ degraded: read });
+          expect(mocks.fetchIssue).toHaveBeenCalledTimes(read ? 2 : 1);
+          expect(mocks.update).not.toHaveBeenCalled();
+          expect(mocks.comment).not.toHaveBeenCalled();
+          expect(create).not.toHaveBeenCalled();
+          expect(await db.query.jobLeaseTable.findMany()).toHaveLength(
+            change === "unavailable" || change === "rebound" ? 1 : 0,
+          );
+          if (read) {
+            const [stored] = await db.query.externalLinkTable.findMany();
+            expect(
+              JSON.parse(stored!.metadata!).syncFilterPaused === true,
+            ).toBe(change === "transferred" || change === "unsafe");
+          }
+        } finally {
+          log.mockRestore();
+        }
+      },
+    );
+
+    it.each(["read", "link", "filtered"])(
+      "reports confirmed receipt recovery failure only for failed work (%s)",
+      async (stage) => {
+        const f = await queueConfirmedReceipt();
+        if (stage !== "filtered") await f.assign();
+        if (stage === "read") {
+          mocks.fetchIssue.mockRejectedValueOnce(
+            Object.assign(new Error("private provider response"), {
+              status: 503,
+            }),
+          );
+        } else if (stage === "link") {
+          const [other] = await db
+            .insert(schema.taskTable)
+            .values({ projectId: f.project.id, number: 2, title: "Other task" })
+            .returning();
+          await db.insert(schema.externalLinkTable).values({
+            taskId: other!.id,
+            integrationId: f.integration.id,
+            resourceType: "issue",
+            externalId: "12",
+            url: "https://git.example/team/repo/issues/12",
+          });
+          mocks.fetchIssue.mockResolvedValueOnce(
+            providerIssue(12, "Original body"),
+          );
+        }
+        const log = vi.spyOn(console, "error").mockImplementation(() => {});
+        try {
+          expect(await replayDeferredIssueOpens()).toEqual({
+            degraded: stage !== "filtered",
+          });
+          expect(JSON.stringify(log.mock.calls)).not.toContain(
+            "private provider response",
+          );
+          expect(mocks.fetchIssue).toHaveBeenCalledTimes(
+            stage === "filtered" ? 0 : 1,
+          );
+          expect(create).not.toHaveBeenCalled();
+          expect(mocks.update).not.toHaveBeenCalled();
+          expect(await db.query.jobLeaseTable.findMany()).toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({ name: f.name, owner: "12" }),
+              expect.objectContaining(f.text),
+            ]),
+          );
+          expect(
+            await db.query.externalLinkTable.findFirst({
+              where: eq(schema.externalLinkTable.taskId, f.task.id),
+            }),
+          ).toBeUndefined();
+        } finally {
+          log.mockRestore();
+        }
+      },
+    );
+
+    it("respects a rejected POST's retry window before a fresh creation", async () => {
+      const f = await setup(type);
+      await f.assign();
+      create.mockRejectedValueOnce(
+        type === "github"
+          ? { status: 429, response: { headers: { "retry-after": "60" } } }
+          : { status: 429, retryAfter: "60" },
+      );
+      await reconcileTaskSync(f.project.id, f.task.id);
+      const [receipt] = await db.query.jobLeaseTable.findMany();
+      expect(receipt!.owner).toBe("retry");
+      expect(receipt!.expiresAt.getTime()).toBeGreaterThan(Date.now());
+      await reconcileTaskSync(f.project.id, f.task.id);
+      expect(create).toHaveBeenCalledOnce();
+      await db
+        .update(schema.jobLeaseTable)
+        .set({ expiresAt: new Date(0) })
+        .where(eq(schema.jobLeaseTable.name, receipt!.name));
+      await Promise.all([
+        replayDeferredIssueOpens(),
+        replayDeferredIssueOpens(),
+      ]);
+      expect(create).toHaveBeenCalledTimes(2);
+      expect(await db.query.externalLinkTable.findMany()).toHaveLength(1);
+      expect(await db.query.jobLeaseTable.findMany()).toHaveLength(0);
+    });
+
+    it.each(["move", "terminal link", "active lease", "changed repository"])(
+      "skips a receipt after %s",
+      async (change) => {
+        const f = await setup(type);
+        await f.assign();
+        const scope = issueCreationScope(f.project.id, f.config, type);
+        const name = exportIntentKey(f.integration.id, f.task.id, scope);
+        await db
+          .insert(schema.jobLeaseTable)
+          .values({ name, owner: "12", expiresAt: new Date(0) });
+        const metadata = JSON.stringify({
+          syncRestoreFailure: "unavailable",
+          syncFilterPaused: true,
+          syncInitializationPending: false,
+        });
+        if (change === "move") {
+          const destination = await createProjectFixture({
+            workspaceId: f.workspace.id,
+          });
+          await db
+            .update(schema.taskTable)
+            .set({
+              projectId: destination.project.id,
+              columnId: destination.columns.todo.id,
+            })
+            .where(eq(schema.taskTable.id, f.task.id));
+        } else if (change === "active lease") {
+          await db.insert(schema.jobLeaseTable).values({
+            name: issueCreationKey(f.integration.id, f.task.id),
+            owner: "other-worker",
+            expiresAt: new Date(Date.now() + 60_000),
+          });
+        } else if (change === "terminal link") {
+          await db.insert(schema.externalLinkTable).values({
+            taskId: f.task.id,
+            integrationId: f.integration.id,
+            resourceType: "issue",
+            externalId: "10",
+            url: "https://git.example/issues/10",
+            metadata,
+          });
+        } else {
+          await db
+            .update(schema.integrationTable)
+            .set({
+              config: JSON.stringify({
+                ...f.config,
+                repositoryId: 22,
+                repositoryName: "new",
+                projectPath: "team/new",
+              }),
+            })
+            .where(eq(schema.integrationTable.id, f.integration.id));
+        }
+        await replayDeferredIssueOpens();
+        expect(mocks.fetchIssue).not.toHaveBeenCalled();
+        expect(create).not.toHaveBeenCalled();
+        const links = await db.query.externalLinkTable.findMany();
+        if (change === "terminal link")
+          expect(links).toMatchObject([{ metadata }]);
+        else expect(links).toHaveLength(0);
+      },
+    );
+
+    it("abandons deferred webhook work if the repository changed", async () => {
+      const f = await setup(type);
+      await withSyncLease(
+        issueCreationKey(f.integration.id, f.task.id),
+        async () => {
+          await receive(f, ["export"], `<sub>Task: ${f.task.id}</sub>`);
+        },
+      );
+      await db
+        .update(schema.integrationTable)
+        .set({
+          config: JSON.stringify({
+            ...f.config,
+            repositoryId: 12,
+            repositoryName: "new",
+            projectPath: "team/new",
+          }),
+        })
+        .where(eq(schema.integrationTable.id, f.integration.id));
+      await replayDeferredIssueOpens();
+      expect(mocks.fetchIssue).not.toHaveBeenCalled();
+      expect(await db.query.jobLeaseTable.findMany()).toHaveLength(0);
+      expect(await db.query.taskTable.findMany()).toHaveLength(1);
+    });
+
+    it("imports a copied footer for an unlinked task", async () => {
+      const f = await setup(type);
+      await receive(
+        f,
+        ["export"],
+        `Copied text\n\n---\n<sub>Task: ${f.task.id}</sub>`,
+      );
+      const links = await db.query.externalLinkTable.findMany();
+      expect(links).toHaveLength(1);
+      expect(links[0]!.taskId).not.toBe(f.task.id);
+      expect(await db.query.taskTable.findMany()).toHaveLength(2);
+    });
+
+    it("admits only matching repository issues and deduplicates concurrent webhooks", async () => {
+      const f = await setup(type);
+      await receive(f, ["other"]);
+      expect(await db.query.externalLinkTable.findMany()).toHaveLength(0);
+      await Promise.all([receive(f, ["export"]), receive(f, ["export"])]);
       const links = await db.query.externalLinkTable.findMany();
       expect(links).toHaveLength(1);
       expect(links[0]!.externalId).toBe("99");
@@ -1878,7 +2571,7 @@ it("lets an unrelated export proceed while two provider calls are slow", async (
   }
 });
 
-it("retries a competing creation after the first attempt fails", async () => {
+it("retries a competing creation after a definitive rejection", async () => {
   const f = await setup("gitea");
   await f.assign();
   let release!: () => void;
@@ -1887,7 +2580,9 @@ it("retries a competing creation after the first attempt fails", async () => {
   });
   mocks.giteaCreate.mockImplementationOnce(async () => {
     await gate;
-    throw new Error("Temporary provider failure");
+    throw Object.assign(new Error("Provider rejected creation"), {
+      status: 429,
+    });
   });
   const first = reconcileTaskSync(f.project.id, f.task.id);
   await vi.waitFor(() => expect(mocks.giteaCreate).toHaveBeenCalledTimes(1));

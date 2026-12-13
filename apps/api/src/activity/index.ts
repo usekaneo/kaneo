@@ -228,13 +228,22 @@ const activity = apiRouter<BaseVariables & { workspaceId: string }>()
   .openapi(updateCommentRoute, async (c) => {
     const { activityId, comment } = c.req.valid("json");
     return c.json(
-      await updateComment(c.get("userId"), activityId, comment),
+      await updateComment(
+        c.get("userId"),
+        activityId,
+        comment,
+        c.get("workspaceId"),
+      ),
       200,
     );
   })
   .openapi(deleteCommentRoute, async (c) =>
     c.json(
-      await deleteComment(c.get("userId"), c.req.valid("json").activityId),
+      await deleteComment(
+        c.get("userId"),
+        c.req.valid("json").activityId,
+        c.get("workspaceId"),
+      ),
       200,
     ),
   );

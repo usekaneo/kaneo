@@ -11,7 +11,8 @@ import {
 } from "../../utils/validate-dates";
 import type { z } from "../../openapi";
 import type { patchTaskBody } from "../schema";
-import { resolveTaskStatusColumn } from "./resolve-task-status-column";
+import { lockTaskUpdateAccess } from "./lock-task-update-access";
+import { resolveTaskEditColumn } from "./resolve-task-edit-column";
 import {
   publishTaskMutation,
   recordTaskMutation,
@@ -37,6 +38,7 @@ export async function patchTask(
   };
 
   const { before, after } = await db.transaction(async (tx) => {
+    await lockTaskUpdateAccess(tx, workspaceId, actorId);
     // Lock the project before the task, matching the order used by moves.
     const [project] = await tx
       .select({ id: projectTable.id, workspaceId: projectTable.workspaceId })
@@ -72,9 +74,9 @@ export async function patchTask(
       );
     }
     if (changes.status !== undefined) {
-      changes.columnId = await resolveTaskStatusColumn(
+      changes.columnId = await resolveTaskEditColumn(
         tx,
-        project.id,
+        before,
         changes.status,
       );
     }
@@ -94,12 +96,16 @@ export async function patchTask(
   });
 
   await publishTaskMutation(before, after, actorId, { workspaceId });
+  const datesOnly = Object.keys(input).every(
+    (field) => field === "startDate" || field === "dueDate",
+  );
   await publishEvent("task.updated", {
     taskId: id,
     projectId: after.projectId,
     title: after.title,
     status: after.status,
     userId: actorId,
+    ...(datesOnly ? { skipRecurrence: true } : {}),
   });
   return after;
 }
