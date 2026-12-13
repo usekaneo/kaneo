@@ -3518,10 +3518,12 @@
 		"backlog": {
 			"pageTitle": "{{name}} 的待办",
 			"noTasksToMove": "没有可移动的已计划任务",
-			"moveAllConfirm": "将 {{count}} 个已计划任务全部移至待办？",
-			"moveAllSuccess": "已将 {{count}} 个任务移至待办",
+			"moveAllToColumnConfirm": "要将全部 {{count}} 个已计划任务移至“{{column}}”吗？",
+			"moveAllToColumnSuccess": "已将 {{count}} 个任务移至“{{column}}”",
 			"plan": "计划",
-			"moveAllTooltip": "将所有已计划任务移至待办",
+			"moveAllToBoardTooltip": "将所有已计划任务移至看板",
+			"noOpenColumn": "移动任务前，请在看板上添加一个状态与其他列不同的开放列。",
+			"moveAllChanged": "待办列表或目标列已更改。请检查待办列表后重试。",
 			"moveAll": "全部移动",
 			"addTask": "添加任务",
 			"sections": {

@@ -3563,10 +3563,12 @@
 		"backlog": {
 			"pageTitle": "{{name}}'s backlog",
 			"noTasksToMove": "No planned tasks to move",
-			"moveAllConfirm": "Move all {{count}} planned tasks to To Do?",
-			"moveAllSuccess": "Moved {{count}} tasks to To Do",
+			"moveAllToColumnConfirm": "Move all {{count}} planned tasks to {{column}}?",
+			"moveAllToColumnSuccess": "Moved {{count}} tasks to {{column}}",
 			"plan": "Plan",
-			"moveAllTooltip": "Move all planned tasks to To Do",
+			"moveAllToBoardTooltip": "Move all planned tasks to the board",
+			"noOpenColumn": "Add an open board column with a unique status before moving tasks.",
+			"moveAllChanged": "The backlog or destination changed. Review the backlog and try again.",
 			"moveAll": "Move all",
 			"addTask": "Add task",
 			"sections": {

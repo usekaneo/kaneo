@@ -3565,10 +3565,12 @@
 		"backlog": {
 			"pageTitle": "Backlog van {{name}}",
 			"noTasksToMove": "Geen geplande taken om te verplaatsen",
-			"moveAllConfirm": "Alle {{count}} geplande taken verplaatsen naar Te Doen?",
-			"moveAllSuccess": "{{count}} taken verplaatst naar Te Doen",
+			"moveAllToColumnConfirm": "Alle geplande taken ({{count}}) naar ‘{{column}}’ verplaatsen?",
+			"moveAllToColumnSuccess": "Taken verplaatst naar ‘{{column}}’ ({{count}})",
 			"plan": "Plannen",
-			"moveAllTooltip": "Alles gepland naar Te Doen verplaatsen",
+			"moveAllToBoardTooltip": "Alle geplande taken naar het bord verplaatsen",
+			"noOpenColumn": "Voeg een open kolom met een unieke status aan het bord toe voordat je taken verplaatst.",
+			"moveAllChanged": "De backlog of de doelkolom is gewijzigd. Controleer de backlog en probeer het opnieuw.",
 			"moveAll": "Alles verplaatsen",
 			"addTask": "Taak toevoegen",
 			"sections": {

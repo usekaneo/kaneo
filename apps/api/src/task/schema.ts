@@ -68,6 +68,11 @@ const dueDateTimeZone = z
       "For calendar-day due date edits, send the picker's time zone alongside its timestamp. A same-day selection before the start time uses the start time. Omit for exact instants.",
   });
 
+export const expectedBacklogSchema = z.object({
+  projectId: z.string().min(1),
+  columnId: z.string().min(1),
+});
+
 export const bulkUpdateBody = z.object({
   dueDateTimeZone,
   taskIds: z.array(z.string()).min(1),
@@ -83,6 +88,10 @@ export const bulkUpdateBody = z.object({
   value: z.string().nullable().optional().openapi({
     description:
       "The new value for the chosen operation. Unused by `delete`; null clears an assignee or due date.",
+  }),
+  expectedBacklog: expectedBacklogSchema.optional().openapi({
+    description:
+      "Only for updateStatus. Fail with 409 unless all requested tasks are still planned in this project and the supplied status uniquely identifies this open column.",
   }),
 });
 

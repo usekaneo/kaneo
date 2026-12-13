@@ -1,6 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { invalidateMyWork } from "@/lib/invalidate-my-work";
-import bulkOperation from "@/fetchers/task/bulk-operation";
+import bulkOperation, {
+  type ExpectedBacklog,
+} from "@/fetchers/task/bulk-operation";
 import deleteTask from "@/fetchers/task/delete-task";
 import { removeTasksFromRelations } from "./remove-task-from-relations";
 
@@ -35,17 +37,20 @@ export function useBulkOperations() {
   });
 
   const bulkChangeStatus = useMutation({
-    mutationFn: async ({
+    mutationFn: ({
       taskIds,
       status,
+      expectedBacklog,
     }: {
       taskIds: string[];
       status: string;
+      expectedBacklog?: ExpectedBacklog;
     }) => {
-      await bulkOperation({
+      return bulkOperation({
         taskIds,
         operation: "updateStatus",
         value: status,
+        ...(expectedBacklog && { expectedBacklog }),
       });
     },
     onSuccess: invalidateCommon,

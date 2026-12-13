@@ -12455,6 +12455,24 @@
                       "null"
                     ],
                     "description": "The new value for the chosen operation. Unused by `delete`; null clears an assignee or due date."
+                  },
+                  "expectedBacklog": {
+                    "type": "object",
+                    "properties": {
+                      "projectId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "columnId": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "projectId",
+                      "columnId"
+                    ],
+                    "description": "Only for updateStatus. Fail with 409 unless all requested tasks are still planned in this project and the supplied status uniquely identifies this open column."
                   }
                 },
                 "required": [
@@ -12517,7 +12535,7 @@
             }
           },
           "409": {
-            "description": "Tasks changed projects; retry the operation",
+            "description": "Tasks changed projects, or the confirmed backlog or destination changed",
             "content": {
               "application/json": {
                 "schema": {
