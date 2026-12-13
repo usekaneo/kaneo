@@ -673,7 +673,7 @@
 			"toastRuleSavedGeneric": "워크스페이스 알림 규칙이 저장되었습니다",
 			"toastRuleRemovedGeneric": "워크스페이스 알림 규칙이 제거되었습니다",
 			"eventPreferencesTitle": "알림 받을 항목",
-			"eventPreferencesDescription": "내가 작성한 댓글, 멘션, 상태 변경은 나에게 알림을 보내지 않습니다.",
+			"eventPreferencesDescription": "직접 수행한 작업 할당, 댓글 작성, 멘션 또는 상태 변경에 대해서는 알림을 받지 않습니다.",
 			"eventTaskAssignments": "할당",
 			"eventComments": "댓글 및 멘션",
 			"eventCommentsHint": "내 작업의 새 댓글과 나를 @멘션한 경우.",
@@ -684,7 +684,7 @@
 			"saveEventPreferences": "알림 유형 저장",
 			"channelNotConnected": "연결되지 않음",
 			"channelOff": "꺼짐",
-			"channelsDescription": "알림은 항상 Kaneo에 표시됩니다. 채널을 연결하면 다른 곳에서도 받을 수 있습니다.",
+			"channelsDescription": "Kaneo 외부에서 알림을 받으려면 채널을 연결하고 아래에서 워크스페이스를 설정하세요.",
 			"channelsTitle": "채널",
 			"configure": "구성",
 			"configureChannel": "{{channel}} 구성",
@@ -725,7 +725,7 @@
 			"stopSending": "전송 중지",
 			"stopSendingDescription": "이 워크스페이스의 알림은 Kaneo에서만 표시됩니다.",
 			"stopSendingTitle": "{{workspaceName}}에서 전송을 중지할까요?",
-			"workspacesDescription": "채널을 사용할 수 있는 워크스페이스와 프로젝트를 선택하세요.",
+			"workspacesDescription": "Kaneo 외부에서 알림을 받으려면 워크스페이스마다 채널을 선택하고 규칙을 저장하세요.",
 			"workspacesTitle": "워크스페이스"
 		},
 		"preferencesPage": {
@@ -4620,6 +4620,7 @@
 			"tooManyRequests": "요청이 너무 많습니다. 잠시 기다려 주세요.",
 			"unreachable": "서버에 연결할 수 없습니다. 연결 상태와 서버 주소를 확인하세요.",
 			"httpsRequired": "안전하게 로그인하려면 HTTPS 주소로 연결하세요.",
+			"unsupportedImage": "지원하지 않는 이미지 형식입니다. 다른 이미지를 선택하세요.",
 			"uploadFailed": "업로드에 실패했습니다({{status}})"
 		},
 		"home": {

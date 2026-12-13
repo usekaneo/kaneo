@@ -678,7 +678,7 @@
 			"toastRuleSavedGeneric": "Çalışma alanı bildirim kuralı kaydedildi",
 			"toastRuleRemovedGeneric": "Çalışma alanı bildirim kuralı kaldırıldı",
 			"eventPreferencesTitle": "Bana bildirim gönder",
-			"eventPreferencesDescription": "Kendi yorumlarınız, bahsetmeleriniz ve durum değişiklikleriniz size asla bildirim göndermez.",
+			"eventPreferencesDescription": "Kendi yaptığınız atamalar, yorumlar, bahsetmeler veya durum değişiklikleri için bildirim almazsınız.",
 			"eventTaskAssignments": "Atamalar",
 			"eventComments": "Yorumlar ve bahsetmeler",
 			"eventCommentsHint": "Taleplerinizdeki yeni yorumlar ve sizden @bahseden herkes.",
@@ -689,7 +689,7 @@
 			"saveEventPreferences": "Bildirim türlerini kaydet",
 			"channelNotConnected": "Bağlı değil",
 			"channelOff": "Kapalı",
-			"channelsDescription": "Bildirimler her zaman Kaneo'da görünür. Başka bir yerde de almak için bir kanal bağlayın.",
+			"channelsDescription": "Kaneo dışında bildirim almak için bir kanal bağlayın ve aşağıdan çalışma alanlarınızı yapılandırın.",
 			"channelsTitle": "Kanallar",
 			"configure": "Yapılandır",
 			"configureChannel": "{{channel}} yapılandır",
@@ -733,7 +733,7 @@
 			"stopSending": "Göndermeyi durdur",
 			"stopSendingDescription": "Bu çalışma alanındaki bildirimler yalnızca Kaneo'da görünecek.",
 			"stopSendingTitle": "{{workspaceName}} için gönderim durdurulsun mu?",
-			"workspacesDescription": "Kanallarınızı hangi çalışma alanlarının ve projelerin kullanabileceğini seçin.",
+			"workspacesDescription": "Kaneo dışında bildirim almak için her çalışma alanı için kanalları seçip bir kural kaydedin.",
 			"workspacesTitle": "Çalışma alanları"
 		},
 		"preferencesPage": {
@@ -4700,6 +4700,7 @@
 			"tooManyRequests": "Çok fazla istek. Lütfen biraz bekleyin.",
 			"unreachable": "Sunucuya ulaşılamıyor. Bağlantınızı ve sunucu adresini kontrol edin.",
 			"httpsRequired": "Güvenli oturum açmak için bir HTTPS adresiyle bağlanın.",
+			"unsupportedImage": "Bu görsel biçimi desteklenmiyor. Başka bir görsel seçin.",
 			"uploadFailed": "Yükleme başarısız ({{status}})"
 		},
 		"home": {

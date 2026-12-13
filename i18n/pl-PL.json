@@ -1557,7 +1557,7 @@
 			"eventComments": "Komentarze i wzmianki",
 			"eventCommentsHint": "Nowe komentarze do Twoich zadań i każda @wzmianka o Tobie.",
 			"eventDueDateReminders": "Przypomnienia o terminach",
-			"eventPreferencesDescription": "Twoje własne komentarze, wzmianki i zmiany statusu nigdy nie wysyłają Ci powiadomień.",
+			"eventPreferencesDescription": "Nie otrzymasz powiadomień o własnych przypisaniach zadań, komentarzach, wzmiankach ani zmianach statusu.",
 			"eventPreferencesTitle": "Powiadamiaj mnie o",
 			"eventStatusChanges": "Zmiany statusu",
 			"eventTaskAssignments": "Przypisania",
@@ -1619,7 +1619,7 @@
 			"webhookUrlPlaceholder": "https://example.com/webhooks/kaneo",
 			"channelNotConnected": "Niepołączony",
 			"channelOff": "Wyłączony",
-			"channelsDescription": "Powiadomienia zawsze pojawiają się w Kaneo. Połącz kanał, aby otrzymywać je także gdzie indziej.",
+			"channelsDescription": "Aby otrzymywać powiadomienia poza Kaneo, połącz kanał i skonfiguruj poniżej swoje obszary robocze.",
 			"channelsTitle": "Kanały",
 			"configure": "Konfiguruj",
 			"configureChannel": "Konfiguruj {{channel}}",
@@ -1669,7 +1669,7 @@
 			"stopSending": "Zatrzymaj wysyłanie",
 			"stopSendingDescription": "Powiadomienia z tego obszaru roboczego będą widoczne tylko w Kaneo.",
 			"stopSendingTitle": "Zatrzymać wysyłanie z {{workspaceName}}?",
-			"workspacesDescription": "Wybierz, które obszary robocze i projekty mogą korzystać z Twoich kanałów.",
+			"workspacesDescription": "Aby otrzymywać powiadomienia poza Kaneo, wybierz kanały i zapisz regułę dla każdego obszaru roboczego.",
 			"workspacesTitle": "Obszary robocze"
 		},
 		"preferences": "Preferencje",
@@ -4699,6 +4699,7 @@
 			"deviceFailed": "Logowanie urządzenia nie powiodło się (HTTP {{status}}).",
 			"apiKeyRejected": "Ten klucz API został odrzucony.",
 			"signInRejected": "Serwer nie zaakceptował logowania.",
+			"unsupportedImage": "Ten format obrazu nie jest obsługiwany. Wybierz inny obraz.",
 			"uploadFailed": "Przesyłanie nie powiodło się ({{status}})"
 		},
 		"signIn": {
