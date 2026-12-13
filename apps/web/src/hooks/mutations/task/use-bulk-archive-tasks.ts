@@ -4,27 +4,34 @@ import bulkOperation, {
 } from "@/fetchers/task/bulk-operation";
 import { invalidateBulkTaskStatus } from "./invalidate-bulk-task-status";
 
-type ArchiveTasks = {
-  expectedColumn: NonNullable<ExpectedColumn>;
-  taskIds: string[];
-};
+type ArchiveSelection =
+  | string[]
+  | { taskIds: string[]; expectedColumn: NonNullable<ExpectedColumn> };
 
 export function useBulkArchiveTasks() {
   const queryClient = useQueryClient();
   return useMutation({
     networkMode: "always",
-    mutationFn: async ({ taskIds, expectedColumn }: ArchiveTasks) => {
-      // The server checks every selected row and the original column in one transaction.
+    mutationFn: async (selection: ArchiveSelection) => {
+      const request = Array.isArray(selection)
+        ? { taskIds: selection }
+        : selection;
       const result = await bulkOperation({
-        taskIds,
+        ...request,
         operation: "updateStatus",
         value: "archived",
-        expectedColumn,
       });
-      if (!result.success || result.updatedCount !== taskIds.length)
+      if (!result.success || result.updatedCount !== request.taskIds.length)
         throw new Error("Not all requested tasks were archived");
+      return result;
     },
-    onSettled: (_result, _error, { expectedColumn, taskIds }) =>
-      invalidateBulkTaskStatus(queryClient, taskIds, expectedColumn),
+    onSettled: (_result, _error, selection) =>
+      Array.isArray(selection)
+        ? invalidateBulkTaskStatus(queryClient, selection)
+        : invalidateBulkTaskStatus(
+            queryClient,
+            selection.taskIds,
+            selection.expectedColumn,
+          ),
   });
 }

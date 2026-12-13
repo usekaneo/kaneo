@@ -302,7 +302,9 @@ subscribeToEvent<{
   assigneeId?: string;
   type: string;
   externalActor?: ExternalActor;
+  statusActivityRecorded?: boolean;
 }>("task.status_changed", async (data) => {
+  if (data.statusActivityRecorded) return;
   await createActivity(
     data.taskId,
     data.type,

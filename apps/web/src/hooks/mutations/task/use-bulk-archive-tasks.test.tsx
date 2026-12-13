@@ -178,3 +178,99 @@ it("checks workspace membership after a peer’s first board load", async () => 
     client.clear();
   }
 });
+
+it("uses a fixed number of cache scans and preserves unscoped archive refreshes", async () => {
+  const client = new QueryClient();
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  const { result, unmount } = renderHook(useBulkArchiveTasks, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+  const taskIds = Array.from({ length: 250 }, (_, i) => String(i));
+  try {
+    archive.mockResolvedValueOnce({ success: true, updatedCount: 1 });
+    await act(async () => {
+      await result.current.mutateAsync(["0"]);
+    });
+    const calls = invalidate.mock.calls.length;
+    invalidate.mockClear();
+    const board = ["tasks", "another-project"];
+    const task = ["task", "249"];
+    const activities = ["activities", "249", { limit: 5 }];
+    const reload = vi.fn(async () => ["updated"]);
+    client.setQueryData(board, "old");
+    client.setQueryData(task, { status: "done" });
+    client.setQueryDefaults(activities, { queryFn: reload });
+    client.setQueryData(activities, ["old"]);
+    archive.mockResolvedValueOnce({ success: true, updatedCount: 250 });
+    await act(async () => {
+      await result.current.mutateAsync(taskIds);
+    });
+    expect(invalidate.mock.calls).toHaveLength(calls);
+    expect(client.getQueryState(board)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(task)?.isInvalidated).toBe(true);
+    expect(reload).toHaveBeenCalledOnce();
+  } finally {
+    unmount();
+    client.clear();
+  }
+});
+
+it("refreshes an initial history response that arrives after the archive", async () => {
+  const client = new QueryClient();
+  const key = ["activities", "a", { limit: 5 }];
+  let finish!: () => void;
+  const oldHistory = new Promise<string[]>((resolve) => {
+    finish = () => resolve(["done"]);
+  });
+  const load = vi
+    .fn()
+    .mockReturnValueOnce(oldHistory)
+    .mockResolvedValue(["archived", "done"]);
+  const pending = client.fetchQuery({ queryKey: key, queryFn: load });
+  const { result, unmount } = renderHook(useBulkArchiveTasks, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+  try {
+    archive.mockResolvedValueOnce({ success: true, updatedCount: 1 });
+    await act(async () => {
+      await result.current.mutateAsync({ taskIds: ["a"], expectedColumn });
+    });
+    finish();
+    await pending;
+    await waitFor(() =>
+      expect(client.getQueryData(key)).toEqual(["archived", "done"]),
+    );
+    expect(load).toHaveBeenCalledTimes(2);
+  } finally {
+    finish();
+    unmount();
+    client.clear();
+  }
+});
+
+it("reports a partial selection archive and refreshes the board", async () => {
+  const client = new QueryClient();
+  const key = ["tasks", "p"];
+  client.setQueryData(key, "old");
+  const { result, unmount } = renderHook(useBulkArchiveTasks, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+  try {
+    archive.mockResolvedValueOnce({ success: true, updatedCount: 1 });
+    await act(async () => {
+      await expect(result.current.mutateAsync(["a", "b"])).rejects.toThrow(
+        "Not all requested tasks were archived",
+      );
+    });
+    expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+  } finally {
+    unmount();
+    client.clear();
+  }
+});
