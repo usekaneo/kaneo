@@ -654,7 +654,7 @@
 			"webhookSecretHintOptional": "设置密钥后，Kaneo 会对请求体进行签名。",
 			"connectWebhook": "连接 Webhook",
 			"eventPreferencesTitle": "通知我关于",
-			"eventPreferencesDescription": "你自己的评论、提及和状态变更不会通知你。",
+			"eventPreferencesDescription": "你自己指派任务、发表评论、提及他人或更改状态时，不会收到通知。",
 			"eventTaskAssignments": "指派",
 			"eventComments": "评论和提及",
 			"eventCommentsHint": "你的任务有新评论，或有人 @提及你时。",
@@ -689,7 +689,7 @@
 			"toastRuleRemovedGeneric": "工作区通知规则已移除",
 			"channelNotConnected": "未连接",
 			"channelOff": "已关闭",
-			"channelsDescription": "通知始终会显示在 Kaneo 中。连接渠道后，也可以在其他地方收到通知。",
+			"channelsDescription": "如需在 Kaneo 之外接收通知，请连接一个渠道，并在下方设置工作区。",
 			"channelsTitle": "渠道",
 			"configure": "配置",
 			"configureChannel": "配置 {{channel}}",
@@ -733,7 +733,7 @@
 			"stopSending": "停止发送",
 			"stopSendingDescription": "此工作区的通知将只显示在 Kaneo 中。",
 			"stopSendingTitle": "停止从 {{workspaceName}} 发送通知？",
-			"workspacesDescription": "选择哪些工作区和项目可以使用你的渠道。",
+			"workspacesDescription": "如需在 Kaneo 之外接收通知，请为每个工作区选择渠道并保存一条规则。",
 			"workspacesTitle": "工作区"
 		},
 		"preferencesPage": {
@@ -2602,7 +2602,7 @@
 			"details": {
 				"change": "{{from}} → {{to}}",
 				"fields": "更改了 {{fields}}",
-				"memberChange": "{{member}}: {{from}} → {{to}}",
+				"memberChange": "{{member}}：{{from}} → {{to}}",
 				"memberWithRole": "{{member}}（角色：{{role}}）",
 				"noRole": "无角色",
 				"reason": "原因：{{reason}}",

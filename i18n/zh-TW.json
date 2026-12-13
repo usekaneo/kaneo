@@ -648,7 +648,7 @@
 			"webhookSecretHintOptional": "設定密鑰後，Kaneo 會為請求內容簽章。",
 			"connectWebhook": "連接 Webhook",
 			"eventPreferencesTitle": "通知我以下事項",
-			"eventPreferencesDescription": "你自己的留言、提及與狀態變更不會通知你。",
+			"eventPreferencesDescription": "你不會收到自己指派任務、發表留言、提及他人或變更狀態所觸發的通知。",
 			"eventTaskAssignments": "指派",
 			"eventComments": "留言與提及",
 			"eventCommentsHint": "你的任務有新留言，或有人 @提及你時。",
@@ -683,7 +683,7 @@
 			"toastRuleRemovedGeneric": "工作區通知規則已移除",
 			"channelNotConnected": "未連接",
 			"channelOff": "關閉",
-			"channelsDescription": "通知一律會顯示在 Kaneo 中。連接管道後，也能在其他地方收到通知。",
+			"channelsDescription": "若要在 Kaneo 以外的地方接收通知，請連接一個管道，並在下方設定工作區。",
 			"channelsTitle": "管道",
 			"configure": "設定",
 			"configureChannel": "設定 {{channel}}",
@@ -724,7 +724,7 @@
 			"stopSending": "停止傳送",
 			"stopSendingDescription": "此工作區的通知將只會顯示在 Kaneo 中。",
 			"stopSendingTitle": "要停止從 {{workspaceName}} 傳送通知嗎？",
-			"workspacesDescription": "選擇哪些工作區與專案可以使用你的管道。",
+			"workspacesDescription": "若要在 Kaneo 以外的地方接收通知，請為每個工作區選擇管道並儲存一條規則。",
 			"workspacesTitle": "工作區"
 		},
 		"preferencesPage": {

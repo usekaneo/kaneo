@@ -817,7 +817,7 @@
 			"webhookSecretHintOptional": "Kaneo signiert den Anfragetext, wenn ein Geheimnis gesetzt ist.",
 			"connectWebhook": "Webhook verbinden",
 			"eventPreferencesTitle": "Benachrichtige mich über",
-			"eventPreferencesDescription": "Über deine eigenen Kommentare, Erwähnungen und Statusänderungen wirst du nie benachrichtigt.",
+			"eventPreferencesDescription": "Wenn du selbst Aufgaben zuweist, kommentierst, jemanden erwähnst oder den Status änderst, erhältst du keine Benachrichtigung.",
 			"eventTaskAssignments": "Zuweisungen",
 			"eventComments": "Kommentare und Erwähnungen",
 			"eventCommentsHint": "Neue Kommentare zu deinen Aufgaben und wenn dich jemand @erwähnt.",
@@ -852,7 +852,7 @@
 			"toastRuleRemovedGeneric": "Arbeitsbereichs-Benachrichtigungsregel entfernt",
 			"channelNotConnected": "Nicht verbunden",
 			"channelOff": "Aus",
-			"channelsDescription": "Benachrichtigungen erscheinen immer in Kaneo. Verbinde einen Kanal, um sie zusätzlich woanders zu erhalten.",
+			"channelsDescription": "Um Benachrichtigungen außerhalb von Kaneo zu erhalten, verbinde einen Kanal und richte unten deine Workspaces ein.",
 			"channelsTitle": "Kanäle",
 			"configure": "Konfigurieren",
 			"configureChannel": "{{channel}} konfigurieren",
@@ -896,7 +896,7 @@
 			"stopSending": "Senden beenden",
 			"stopSendingDescription": "Benachrichtigungen aus diesem Workspace erscheinen dann nur noch in Kaneo.",
 			"stopSendingTitle": "Senden aus {{workspaceName}} beenden?",
-			"workspacesDescription": "Wähle, welche Workspaces und Projekte deine Kanäle nutzen dürfen.",
+			"workspacesDescription": "Um Benachrichtigungen außerhalb von Kaneo zu erhalten, wähle für jeden Workspace Kanäle aus und speichere eine Regel.",
 			"workspacesTitle": "Workspaces"
 		},
 		"preferencesPage": {

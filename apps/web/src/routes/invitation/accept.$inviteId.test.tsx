@@ -14,6 +14,7 @@ import {
   it,
   vi,
 } from "vite-plus/test";
+import queryClient from "@/query-client";
 import { Route } from "./accept.$inviteId";
 
 const m = vi.hoisted(() => ({
@@ -27,7 +28,17 @@ const m = vi.hoisted(() => ({
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => options,
-  Link: ({ children }: { children: ReactNode }) => <a href="/">{children}</a>,
+  Link: ({
+    children,
+    className,
+  }: {
+    children: ReactNode;
+    className?: string;
+  }) => (
+    <a className={className} href="/">
+      {children}
+    </a>
+  ),
   useNavigate: () => m.navigate,
   useParams: () => ({ inviteId: "invitation-1" }),
 }));
@@ -81,7 +92,10 @@ beforeEach(() => {
   });
   m.signOut.mockResolvedValue({});
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  queryClient.clear();
+});
 
 describe("signed-out invitee", () => {
   it("sends an invitee without an account to sign-up with the invitation", () => {
@@ -108,6 +122,21 @@ describe("signed-out invitee", () => {
 });
 
 describe("signed-in invitee", () => {
+  it.each([
+    [invitation.email, "auth:invitation.join"],
+    ["other@example.com", "auth:invitation.switchAccount"],
+  ])("lets translated invitation actions wrap for %s", (email, action) => {
+    m.session = { data: { user: { email } }, isPending: false };
+    render(<AcceptInvitation />);
+
+    const primary = screen.getByRole("button", { name: action });
+    const later = screen.getByRole("link", { name: "auth:invitation.notNow" });
+    expect(primary.parentElement).toHaveClass("flex-wrap");
+    for (const control of [primary, later]) {
+      expect(control).toHaveClass("whitespace-normal", "h-auto", "sm:h-auto");
+    }
+  });
+
   it("joins the workspace when the invited email is signed in", async () => {
     m.session = {
       data: { user: { email: "Invitee@kaneo.test", name: "Invitee" } },
@@ -127,6 +156,35 @@ describe("signed-in invitee", () => {
       invitationId: "invitation-1",
     });
     expect(m.setActive).toHaveBeenCalledWith({ organizationId: "workspace-1" });
+  });
+
+  it("refreshes only the recipient's pending invitations after joining by link", async () => {
+    m.session = {
+      data: { user: { email: invitation.email, name: "Invitee" } },
+      isPending: false,
+    };
+    const queryKey = ["invitations", "pending", invitation.email];
+    const remaining = { id: "invitation-2" };
+    const getPending = vi
+      .fn()
+      .mockResolvedValueOnce([invitation, remaining])
+      .mockResolvedValue([remaining]);
+    await queryClient.fetchQuery({ queryKey, queryFn: getPending });
+    const other = vi.fn().mockResolvedValue([]);
+    await queryClient.fetchQuery({
+      queryKey: ["invitations", "pending", "other@example.com"],
+      queryFn: other,
+    });
+
+    render(<AcceptInvitation />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "auth:invitation.join" }),
+    );
+
+    await waitFor(() =>
+      expect(queryClient.getQueryData(queryKey)).toEqual([remaining]),
+    );
+    expect(other).toHaveBeenCalledTimes(1);
   });
 
   it("offers to switch accounts instead of a join that would fail", async () => {

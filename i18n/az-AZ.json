@@ -654,7 +654,7 @@
 			"webhookSecretHintOptional": "Sirr təyin edildikdə Kaneo sorğunun gövdəsini imzalayır.",
 			"connectWebhook": "Webhook-a qoşul",
 			"eventPreferencesTitle": "Mənə bunlar barədə bildir",
-			"eventPreferencesDescription": "Öz şərhləriniz, xatırlatmalarınız və etdiyiniz vəziyyət dəyişiklikləri barədə sizə bildiriş göndərilmir.",
+			"eventPreferencesDescription": "Özünüzün etdiyiniz təyinatlar, yazdığınız şərhlər, qeyd etdiyiniz şəxslər və dəyişdirdiyiniz statuslar barədə bildiriş almayacaqsınız.",
 			"eventTaskAssignments": "Təyinatlar",
 			"eventComments": "Şərhlər və xatırlatmalar",
 			"eventCommentsHint": "Tapşırıqlarınızdakı yeni şərhlər və sizi @ ilə qeyd edən hər kəs.",
@@ -689,7 +689,7 @@
 			"toastRuleRemovedGeneric": "İş sahəsinin bildiriş qaydası çıxarıldı",
 			"channelNotConnected": "Qoşulmayıb",
 			"channelOff": "Söndürülüb",
-			"channelsDescription": "Bildirişlər həmişə Kaneo-da göstərilir. Onları başqa yerdə də almaq üçün kanal qoşun.",
+			"channelsDescription": "Kaneo xaricində bildirişlər almaq üçün kanal qoşun və aşağıda iş sahələrinizi konfiqurasiya edin.",
 			"channelsTitle": "Kanallar",
 			"configure": "Tənzimlə",
 			"configureChannel": "{{channel}} kanalını tənzimlə",
@@ -733,7 +733,7 @@
 			"stopSending": "Göndərməni dayandır",
 			"stopSendingDescription": "Bu iş sahəsindən gələn bildirişlər yalnız Kaneo-da göstəriləcək.",
 			"stopSendingTitle": "{{workspaceName}} üçün göndərmə dayandırılsın?",
-			"workspacesDescription": "Kanallarınızdan hansı iş sahələrinin və layihələrin istifadə edə biləcəyini seçin.",
+			"workspacesDescription": "Kaneo xaricində bildirişlər almaq üçün hər iş sahəsi üzrə kanalları seçin və qaydanı yadda saxlayın.",
 			"workspacesTitle": "İş sahələri"
 		},
 		"preferencesPage": {

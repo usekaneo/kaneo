@@ -678,7 +678,7 @@
 			"toastRuleSavedGeneric": "Правилото за известувања на работниот простор е зачувано",
 			"toastRuleRemovedGeneric": "Правилото за известувања на работниот простор е отстрането",
 			"eventPreferencesTitle": "Извести ме за",
-			"eventPreferencesDescription": "Твоите сопствени коментари, спомнувања и промени на статус никогаш не те известуваат.",
+			"eventPreferencesDescription": "Нема да добиваш известувања за доделувања задачи, коментари, спомнувања или промени на статусот што ги правиш самиот.",
 			"eventTaskAssignments": "Доделувања",
 			"eventComments": "Коментари и спомнувања",
 			"eventCommentsHint": "Нови коментари на твоите задачи и секој што ќе те @спомне.",
@@ -689,7 +689,7 @@
 			"saveEventPreferences": "Зачувај типови на известувања",
 			"channelNotConnected": "Не е поврзан",
 			"channelOff": "Исклучен",
-			"channelsDescription": "Известувањата секогаш се прикажуваат во Kaneo. Поврзи канал за да ги добиваш и на друго место.",
+			"channelsDescription": "За да добиваш известувања надвор од Kaneo, поврзи канал и постави ги работните простори подолу.",
 			"channelsTitle": "Канали",
 			"configure": "Конфигурирај",
 			"configureChannel": "Конфигурирај {{channel}}",
@@ -733,7 +733,7 @@
 			"stopSending": "Престани со испраќање",
 			"stopSendingDescription": "Известувањата од овој работен простор ќе се прикажуваат само во Kaneo.",
 			"stopSendingTitle": "Да се престане со испраќање од {{workspaceName}}?",
-			"workspacesDescription": "Избери кои работни простори и проекти можат да ги користат твоите канали.",
+			"workspacesDescription": "За да добиваш известувања надвор од Kaneo, избери канали и зачувај правило за секој работен простор.",
 			"workspacesTitle": "Работни простори"
 		},
 		"preferencesPage": {

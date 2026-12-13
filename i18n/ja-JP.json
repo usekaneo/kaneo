@@ -649,7 +649,7 @@
 			"webhookSecretHintOptional": "シークレットを設定すると、Kaneo はリクエスト本文に署名します。",
 			"connectWebhook": "Webhook を接続",
 			"eventPreferencesTitle": "通知を受け取るイベント",
-			"eventPreferencesDescription": "自分のコメント、メンション、ステータス変更では通知されません。",
+			"eventPreferencesDescription": "自分で行ったタスクの割り当て、コメント、メンション、ステータス変更については通知されません。",
 			"eventTaskAssignments": "割り当て",
 			"eventComments": "コメントとメンション",
 			"eventCommentsHint": "自分のタスクへの新しいコメントと、あなたへの @メンション。",
@@ -684,7 +684,7 @@
 			"toastRuleRemovedGeneric": "ワークスペースの通知ルールを削除しました",
 			"channelNotConnected": "未接続",
 			"channelOff": "オフ",
-			"channelsDescription": "通知は常に Kaneo に表示されます。チャンネルを接続すると、ほかの場所でも受け取れます。",
+			"channelsDescription": "Kaneo の外で通知を受け取るには、チャンネルを接続し、以下でワークスペースを設定してください。",
 			"channelsTitle": "チャンネル",
 			"configure": "設定",
 			"configureChannel": "{{channel}} を設定",
@@ -725,7 +725,7 @@
 			"stopSending": "送信を停止",
 			"stopSendingDescription": "このワークスペースからの通知は Kaneo 内にのみ表示されます。",
 			"stopSendingTitle": "{{workspaceName}} からの送信を停止しますか？",
-			"workspacesDescription": "チャンネルを使用できるワークスペースとプロジェクトを選択します。",
+			"workspacesDescription": "Kaneo の外で通知を受け取るには、ワークスペースごとにチャンネルを選択し、ルールを保存してください。",
 			"workspacesTitle": "ワークスペース"
 		},
 		"preferencesPage": {
