@@ -1875,7 +1875,8 @@
 			"revokeConfirm": "撤销订阅",
 			"revokeConfirmDescription": "使用此链接的日历应用将不再收到更新，此操作无法撤销。",
 			"revokeConfirmTitle": "撤销此订阅？",
-			"revoking": "正在撤销…"
+			"revoking": "正在撤销…",
+			"projectLabel": "{{name}}（仅此项目）"
 		},
 		"invitationEmailFailed": "邀请已保存，但邮件发送失败。请检查 SMTP 设置并重新发送邀请。",
 		"billing": {
@@ -3123,7 +3124,8 @@
 			},
 			"due_date_reminder": {
 				"title": "任务即将到期",
-				"content": "{{taskTitle}} 将在 {{leadTime}} 后到期"
+				"content": "{{taskTitle}} 将在 {{leadTime}} 后到期",
+				"contentSoon": "{{taskTitle}} 即将到期"
 			},
 			"task_overdue": {
 				"title": "任务已逾期",
@@ -4576,6 +4578,7 @@
 			"tooManyRequests": "请求过多，请稍候。",
 			"unreachable": "无法连接服务器。请检查网络连接和服务器地址。",
 			"httpsRequired": "请使用 HTTPS 地址安全登录。",
+			"unsupportedImage": "不支持此图片格式。请选择其他图片。",
 			"uploadFailed": "上传失败（{{status}}）"
 		},
 		"home": {

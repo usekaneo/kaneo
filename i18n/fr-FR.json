@@ -1885,7 +1885,8 @@
 			"revokeConfirm": "Révoquer le flux",
 			"revokeConfirmDescription": "Les applications de calendrier qui utilisent ce lien ne recevront plus de mises à jour. Cette action ne peut pas être annulée.",
 			"revokeConfirmTitle": "Révoquer ce flux ?",
-			"revoking": "Révocation…"
+			"revoking": "Révocation…",
+			"projectLabel": "{{name}} (ce projet uniquement)"
 		},
 		"invitationEmailFailed": "Invitation enregistrée, mais l'envoi de l'e-mail a échoué. Vérifiez les paramètres SMTP et renvoyez l'invitation.",
 		"billing": {
@@ -2837,7 +2838,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "SMTP requis",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -3170,7 +3171,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Échéance proche",
-				"content": "{{taskTitle}} arrive à échéance dans {{leadTime}}"
+				"content": "{{taskTitle}} arrive à échéance dans {{leadTime}}",
+				"contentSoon": "L’échéance de « {{taskTitle}} » approche"
 			},
 			"task_overdue": {
 				"title": "Tâche en retard",
@@ -4498,6 +4500,7 @@
 			"deviceFailed": "Échec de la connexion de l'appareil (HTTP {{status}}).",
 			"apiKeyRejected": "Cette clé API a été refusée.",
 			"signInRejected": "Le serveur a refusé la connexion.",
+			"unsupportedImage": "Ce format d’image n’est pas pris en charge. Choisissez une autre image.",
 			"uploadFailed": "Échec de l'envoi ({{status}})"
 		},
 		"signIn": {

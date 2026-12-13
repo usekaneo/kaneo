@@ -109,8 +109,14 @@ async function main(): Promise<number> {
   const kaneo = new KaneoClient({
     baseUrl: args.kaneoUrl ?? DEFAULT_KANEO_URL,
     apiKey: kaneoApiKey ?? "",
-    onRateLimit: (waitMs) =>
-      log(`Kaneo rate limit reached, waiting ${formatWait(waitMs)}…`),
+    onRateLimit: (waitMs, kind) => {
+      const reason = {
+        quota: "API key usage limit reached",
+        rate: "rate limit reached",
+        unknown: "returned HTTP 429",
+      }[kind];
+      log(`Kaneo ${reason}, waiting ${formatWait(waitMs)}…`);
+    },
   });
 
   let workspaceId = args.workspace ?? "";

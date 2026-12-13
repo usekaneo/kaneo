@@ -29,7 +29,18 @@ export default function HomeScreen() {
   const unread = useUnreadCount(workspace?.id);
 
   useRealtime("api/ws/user", (event) => {
-    if (event.type === "NOTIFICATION_CREATED") {
+    if (
+      event.type === "WORKSPACE_LABELS_UPDATED" &&
+      typeof event.workspaceId === "string" &&
+      event.workspaceId
+    ) {
+      const queryKey = qk.labels(event.workspaceId);
+      const state = client.getQueryState(queryKey);
+      // Invalidation alone reuses an in-flight initial request.
+      if (state?.fetchStatus === "fetching" && state.data === undefined)
+        void client.resetQueries({ queryKey, exact: true });
+      else void client.invalidateQueries({ queryKey, exact: true });
+    } else if (event.type === "NOTIFICATION_CREATED") {
       if (workspace)
         void client.invalidateQueries({
           queryKey: qk.notifications(workspace.id),

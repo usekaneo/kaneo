@@ -23,12 +23,11 @@ export function WorkspaceRuleRow({
 }: WorkspaceRuleRowProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  // An SMTP outage must not clear the saved email preference in the editor.
-  const summary = getWorkspaceRuleSummary(
-    rule,
-    hasSmtp ? availability : { ...availability, email: "notConnected" },
-    t,
-  );
+  const channels: ChannelAvailabilityMap =
+    !hasSmtp && availability.email === "available"
+      ? { ...availability, email: "requiresSmtp" }
+      : availability;
+  const summary = getWorkspaceRuleSummary(rule, channels, t);
   const initial = Array.from(workspace.name.trim())[0]?.toUpperCase() ?? "";
 
   return (
@@ -75,7 +74,7 @@ export function WorkspaceRuleRow({
         </Button>
       </SettingsRow>
       <WorkspaceRuleDialog
-        availability={availability}
+        availability={channels}
         onOpenChange={setOpen}
         open={open}
         rule={rule}

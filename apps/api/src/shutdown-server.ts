@@ -13,7 +13,13 @@ export async function shutdownServer(
   server: ServerType,
   sockets: NodeWebSocket["wss"],
   stopWebhookWorker: () => Promise<void>,
-  timeoutMs = 9_000,
+  {
+    timeoutMs = 9_000,
+    drainUpgrades,
+  }: {
+    timeoutMs?: number;
+    drainUpgrades?: (graceMs: number) => Promise<void>;
+  } = {},
 ) {
   const closed = new Promise<void>((resolve, reject) => {
     server.close((error) => (error ? reject(error) : resolve()));
@@ -25,13 +31,13 @@ export async function shutdownServer(
       ? setInterval(() => server.closeIdleConnections(), 100)
       : undefined;
   shutdownScheduler();
-  sockets.close();
-  for (const socket of sockets.clients)
-    socket.close(1001, "Server shutting down");
+  // Stop upgrades on existing HTTP connections. Keep accepted WebSockets
+  // open until local event work and pending broadcasts have reached them.
+  server.removeAllListeners("upgrade");
   const terminateSockets = () => {
     for (const socket of sockets.clients) socket.terminate();
   };
-  const socketTimer = setTimeout(terminateSockets, 1_000);
+  let socketTimer: ReturnType<typeof setTimeout> | undefined;
 
   const pending = new Set<string>();
   let complete = true;
@@ -54,14 +60,32 @@ export async function shutdownServer(
   }
 
   const drain = async () => {
+    // The HTTP close callback also waits for upgraded sockets. The request
+    // tracker lets the event bus drain accepted writes independently.
+    const http = phase("HTTP server", () => closed);
     const worker = phase("webhook worker", stopWebhookWorker);
     await Promise.all([
-      phase("HTTP server", () => closed),
       phase("imports", stopActiveImports),
+      drainUpgrades &&
+        phase("WebSocket handshakes", () =>
+          drainUpgrades(Math.min(250, timeoutMs / 2)),
+        ),
     ]);
+    const clients = phase(
+      "WebSocket server",
+      () =>
+        new Promise<void>((resolve, reject) => {
+          sockets.close((error) => (error ? reject(error) : resolve()));
+        }),
+    );
     await phase("event handlers", shutdownEventBus);
+    await phase("WebSocket adapter", shutdownWebSocketAdapter);
+    for (const socket of sockets.clients)
+      socket.close(1001, "Server shutting down");
+    if (sockets.clients.size) socketTimer = setTimeout(terminateSockets, 1_000);
     await Promise.all([
-      phase("WebSocket adapter", shutdownWebSocketAdapter),
+      http,
+      clients,
       phase("password resets", drainPasswordResetDeliveries),
       phase("sign-in emails", drainSignInEmails),
       worker,

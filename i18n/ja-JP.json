@@ -1865,7 +1865,8 @@
 			"revokeConfirm": "フィードを無効化",
 			"revokeConfirmDescription": "このリンクを使用しているカレンダーアプリは更新を受け取れなくなります。この操作は取り消せません。",
 			"revokeConfirmTitle": "このフィードを無効にしますか？",
-			"revoking": "無効化しています…"
+			"revoking": "無効化しています…",
+			"projectLabel": "{{name}}（このプロジェクトのみ）"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {
@@ -2741,7 +2742,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "SMTP が必要です",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -3069,7 +3070,8 @@
 			},
 			"due_date_reminder": {
 				"title": "タスクの期限が近づいています",
-				"content": "「{{taskTitle}}」の期限まであと {{leadTime}} です"
+				"content": "「{{taskTitle}}」の期限まであと {{leadTime}} です",
+				"contentSoon": "「{{taskTitle}}」の期限が近づいています"
 			},
 			"task_overdue": {
 				"title": "タスクの期限が過ぎています",
@@ -4496,6 +4498,7 @@
 			"tooManyRequests": "リクエストが多すぎます。しばらくお待ちください。",
 			"unreachable": "サーバーに接続できません。接続状況とサーバーアドレスを確認してください。",
 			"httpsRequired": "安全にログインするには、HTTPS アドレスで接続してください。",
+			"unsupportedImage": "この画像形式には対応していません。別の画像を選択してください。",
 			"uploadFailed": "アップロードに失敗しました（{{status}}）"
 		},
 		"home": {

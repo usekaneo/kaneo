@@ -2442,7 +2442,8 @@
 			"revokeConfirm": "Revoke feed",
 			"revoking": "Revoking…",
 			"emptyTitle": "No calendar feeds yet",
-			"emptyDescription": "Create a feed to see scheduled tasks in your calendar app."
+			"emptyDescription": "Create a feed to see scheduled tasks in your calendar app.",
+			"projectLabel": "{{name}} (project only)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {
@@ -3123,7 +3124,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Task due soon",
-				"content": "{{taskTitle}} is due in {{leadTime}}"
+				"content": "{{taskTitle}} is due in {{leadTime}}",
+				"contentSoon": "{{taskTitle}} is due soon"
 			},
 			"task_overdue": {
 				"title": "Task overdue",
@@ -4421,6 +4423,7 @@
 			"deviceFailed": "Device sign-in failed (HTTP {{status}}).",
 			"apiKeyRejected": "That API key was rejected.",
 			"signInRejected": "Sign-in was not accepted by the server.",
+			"unsupportedImage": "This image format isn’t supported. Choose another image.",
 			"uploadFailed": "Upload failed ({{status}})"
 		},
 		"signIn": {

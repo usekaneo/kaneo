@@ -334,10 +334,19 @@ describe("API integration: moving a project between workspaces", () => {
       })
       .returning();
 
+    const [sourceLabel] = await db
+      .insert(schema.labelTable)
+      .values({
+        name: "bug",
+        color: "#ff0000",
+        workspaceId: owner.workspace.id,
+      })
+      .returning();
     const [label] = await db
       .insert(schema.labelTable)
       .values({
         name: "bug",
+        workspaceLabelId: sourceLabel.id,
         color: "#ff0000",
         taskId: task.id,
         workspaceId: owner.workspace.id,
@@ -402,6 +411,7 @@ describe("API integration: moving a project between workspaces", () => {
       .from(schema.labelTable)
       .where(eq(schema.labelTable.id, label.id));
     expect(movedLabel.workspaceId).toBe(target.id);
+    expect(movedLabel.workspaceLabelId).toBeNull();
 
     const [movedAsset] = await db
       .select()

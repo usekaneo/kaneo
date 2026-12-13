@@ -710,6 +710,9 @@ export const taskTable = pgTable(
     description: text("description"),
     status: text("status").notNull().default("to-do"),
     statusRevision: integer("status_revision").notNull().default(0),
+    completedBeforeArchive: boolean("completed_before_archive")
+      .notNull()
+      .default(false),
     columnId: text("column_id").references(() => columnTable.id, {
       onDelete: "set null",
       onUpdate: "cascade",
@@ -961,6 +964,8 @@ export const labelTable = pgTable(
       .$onUpdate(() => new Date())
       .notNull(),
     deletionStartedAt: timestamp("deletion_started_at", { mode: "date" }),
+    // Task-only labels from providers have no workspace definition.
+    workspaceLabelId: text("workspace_label_id"),
     taskId: text("task_id").references(() => taskTable.id, {
       onDelete: "cascade",
       onUpdate: "cascade",
@@ -971,6 +976,13 @@ export const labelTable = pgTable(
     }),
   },
   (table) => [
+    foreignKey({
+      columns: [table.workspaceLabelId],
+      foreignColumns: [table.id],
+    }).onDelete("set null"),
+    index("label_workspace_label_id_idx")
+      .on(table.workspaceLabelId, table.createdAt, table.id)
+      .where(sql`${table.workspaceLabelId} is not null`),
     index("label_task_id_idx").on(table.taskId),
     index("label_workspace_id_idx").on(table.workspaceId),
     index("label_workspace_cascade_idx")
