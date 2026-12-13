@@ -558,9 +558,26 @@ it("keeps the original order of tied positions when rolling back a backlog move"
   ).toEqual(current);
 });
 
-it("restores a negative legacy position after a cross-section move rolls back", () => {
+it("keeps a legacy position when an append only needs to write the moved task", () => {
   const moving = project.plannedTasks[0];
   const target = { ...project.archivedTasks[0], position: -1 };
+  const current = { ...project, archivedTasks: [target] };
+
+  const moved = moveBacklogTask(current, moving.id, "archived");
+  expect(moved?.tasks).toEqual([
+    { id: moving.id, position: 0, status: "archived" },
+  ]);
+  expect(moved?.project.archivedTasks.map((task) => task.position)).toEqual([
+    -1, 0,
+  ]);
+  expect(
+    moved && rollbackBoardReorder(moved.project, current, moved.tasks),
+  ).toEqual(current);
+});
+
+it("restores a negative legacy position after a cross-section move rolls back", () => {
+  const moving = project.plannedTasks[0];
+  const target = { ...project.archivedTasks[0], position: -2 };
   const current = { ...project, archivedTasks: [target] };
 
   const moved = moveBacklogTask(current, moving.id, "archived");

@@ -33,6 +33,7 @@ import { TaskRowBody } from "./task-row-body";
 import { EASE_OUT_CSS } from "@/lib/motion";
 
 type TaskRowProps = {
+  disableDragDrop?: boolean;
   task: Task;
   projectSlug: string;
   // A subtask keeps its own top-level row and is repeated, indented, under
@@ -61,6 +62,7 @@ type TaskRowProps = {
 };
 
 function TaskRow({
+  disableDragDrop = false,
   task,
   projectSlug,
   depth = 0,
@@ -87,7 +89,7 @@ function TaskRow({
     isDragging,
   } = useSortable({
     id: rowId ?? task.id,
-    disabled: isNestedRepeat,
+    disabled: isNestedRepeat || disableDragDrop,
     transition: { duration: 200, easing: EASE_OUT_CSS },
   });
 
@@ -183,7 +185,7 @@ function TaskRow({
     }
     // Space activates the non-sortable repeat. Top-level rows leave Space to
     // the view's peekTask shortcut; this view has no keyboard drag sensor.
-    if (isNestedRepeat && e.key === " ") {
+    if ((isNestedRepeat || disableDragDrop) && e.key === " ") {
       e.preventDefault();
       setSelectionAnchor(task.id);
       openTask();
@@ -205,7 +207,7 @@ function TaskRow({
     <div
       ref={setNodeRef}
       style={style}
-      data-kaneo-sortable={isNestedRepeat ? undefined : true}
+      data-kaneo-sortable={isNestedRepeat || disableDragDrop ? undefined : true}
       className={cn(
         // The indent and the toggle sit beside the draggable region rather
         // than inside it: dnd-kit gives its activator role="button", and a
@@ -282,7 +284,7 @@ function TaskRow({
             // button semantics but takes none of dnd-kit's attributes: those
             // carry aria-disabled for a disabled sortable, which would tell
             // assistive technology the row cannot be used.
-            {...(isNestedRepeat
+            {...(isNestedRepeat || disableDragDrop
               ? { role: "button" as const, tabIndex: 0 }
               : { ...attributes, ...listeners })}
             {...hoverPrefetch}

@@ -7,6 +7,7 @@ import { getColumnIcon } from "@/lib/column";
 import useProjectStore from "@/store/project";
 import type { ProjectWithTasks } from "@/types/project";
 import { ArchiveTasksModal } from "../../shared/modals/archive-tasks-modal";
+import { useArchiveTasks } from "../../shared/modals/use-archive-tasks";
 
 type ColumnHeaderProps = {
   column: ProjectWithTasks["columns"][number];
@@ -23,7 +24,11 @@ export function ColumnHeader({
   const canTask = canUpdateTasks();
   const canCreate = canCreateTasks();
 
-  const [isArchiveModalOpen, setIsArchiveModalOpen] = useState(false);
+  const { openArchive, archiveModal } = useArchiveTasks(
+    project,
+    [column],
+    disableCollectionActions || !canTask,
+  );
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
 
   return (
@@ -45,7 +50,7 @@ export function ColumnHeader({
           <button
             type="button"
             disabled={disableCollectionActions}
-            onClick={() => setIsArchiveModalOpen(true)}
+            onClick={() => openArchive(column)}
             className="flex size-6 cursor-pointer items-center justify-center rounded-md text-chip-icon transition-colors hover:bg-chip-hover hover:text-board-title"
             title={t("tasks:listView.archiveAllTooltip")}
             aria-label={t("tasks:listView.archiveAllTooltip")}
@@ -72,13 +77,7 @@ export function ColumnHeader({
         status={column.id}
       />
 
-      <ArchiveTasksModal
-        open={isArchiveModalOpen}
-        onClose={() => setIsArchiveModalOpen(false)}
-        disabled={disableCollectionActions || !canTask || !column.isFinal}
-        project={project}
-        column={column}
-      />
+      <ArchiveTasksModal {...archiveModal} />
     </div>
   );
 }

@@ -285,7 +285,7 @@ const reorderTasksRoute = createRoute({
     ),
     413: errorResponse("Request body exceeds 2 MiB"),
     409: errorResponse(
-      "Board changed or task moved; refresh before reordering",
+      "Board changed, task moved, or the requested status matches more than one destination",
     ),
   },
 });
@@ -456,6 +456,9 @@ const updateTaskRoute = createRoute({
       "No access to the project, or missing task:update or task:assign permission",
     ),
     404: errorResponse("Task not found"),
+    409: errorResponse(
+      "Task moved or changed order, or the status matches multiple destinations",
+    ),
   },
 });
 
@@ -589,6 +592,7 @@ const updateTaskStatusRoute = createRoute({
       "No access to the project, or missing task:update permission",
     ),
     404: errorResponse("Task not found"),
+    409: errorResponse("The status matches multiple destinations"),
   },
 });
 

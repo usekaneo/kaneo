@@ -1,3 +1,4 @@
+import { boardColumnKeys } from "@/lib/board-column-keys";
 import type { ProjectWithTasks } from "@/types/project";
 
 export type BoardPage<T extends ProjectWithTasks> = {
@@ -20,8 +21,9 @@ export async function loadBoardPages<T extends ProjectWithTasks>(
   signal?.throwIfAborted();
   const first = await load(1);
   const result = first.data;
+  const keys = boardColumnKeys(result.columns);
   const columns = new Map(
-    result.columns.map((column) => [column.columnId ?? column.id, column]),
+    result.columns.map((column, index) => [keys[index], column]),
   );
   const seen = new Map(
     [
@@ -92,9 +94,9 @@ export async function loadBoardPages<T extends ProjectWithTasks>(
     }
   };
   const merge = (next: BoardPage<T>) => {
-    for (const column of next.data.columns) {
-      // Two legacy workflow columns may share a slug across metadata pages.
-      const key = column.columnId ?? column.id;
+    const keys = boardColumnKeys(next.data.columns);
+    for (const [index, column] of next.data.columns.entries()) {
+      const key = keys[index];
       let target = columns.get(key);
       if (!target) {
         target = { ...column, tasks: [] };

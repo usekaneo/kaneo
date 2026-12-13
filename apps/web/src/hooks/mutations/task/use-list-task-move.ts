@@ -1,6 +1,9 @@
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { canReplayMove } from "@/components/kanban-board/can-replay-move";
+import {
+  canReplayMove,
+  captureBoardMove,
+} from "@/components/kanban-board/can-replay-move";
 import type { moveBoardTask } from "@/components/kanban-board/move-task";
 import { useBoardMoveQueue } from "@/components/kanban-board/use-board-move-queue";
 import { markBoardCacheChanged } from "@/lib/board-cache-version";
@@ -71,17 +74,27 @@ export function useListTaskMove({
     onCancel,
   });
 
+  // A second shortcut must target the next neighbour after the queued move.
+  const withPendingMoves = (project: ProjectWithTasks) =>
+    pendingMoves.reduce(
+      (board, queued) =>
+        canReplayMove(board, queued)
+          ? (move(board, queued.activeId, queued.overId)?.project ?? board)
+          : board,
+      project,
+    );
   return {
-    moveTask: (activeId: string, overId: string, expectedGroupId?: string) =>
-      queueMove({ activeId, overId, expectedGroupId }),
-    // A second shortcut must target the next neighbour after the queued move.
-    withPendingMoves: (project: ProjectWithTasks) =>
-      pendingMoves.reduce(
-        (board, queued) =>
-          canReplayMove(board, queued)
-            ? (move(board, queued.activeId, queued.overId)?.project ?? board)
-            : board,
-        project,
-      ),
+    moveTask: (activeId: string, overId: string, expectedGroupId?: string) => {
+      const queued = { activeId, overId, expectedGroupId };
+      // The backlog uses virtual sections, not workflow columns.
+      if (!completeProject) return queueMove(queued);
+      const captured = captureBoardMove(
+        withPendingMoves(completeProject),
+        queued,
+      );
+      if (!captured) return onCancel();
+      queueMove(captured);
+    },
+    withPendingMoves,
   };
 }

@@ -1,4 +1,6 @@
 import { produce } from "immer";
+import { columnKey } from "./column-key";
+import { findTaskColumn } from "./drag-preview/find-task-column";
 import type { ProjectWithTasks } from "@/types/project";
 import { placeMovedTask } from "./place-moved-task";
 
@@ -10,32 +12,29 @@ export function moveBoardTask(
   insertAfterTarget?: boolean,
   withPositions = true,
 ) {
-  const source = project.columns.find((column) =>
-    column.tasks.some((task) => task.id === activeId),
-  );
-  const destination = project.columns.find(
-    (column) =>
-      column.id === overId || column.tasks.some((task) => task.id === overId),
-  );
+  const source = findTaskColumn(project, activeId);
+  const destination = findTaskColumn(project, overId);
   if (
-    !source ||
+    !source?.tasks.some((task) => task.id === activeId) ||
     !destination ||
     activeId === overId ||
-    (appendOnly && source.id === destination.id)
+    (appendOnly && source === destination)
   )
     return null;
   const next = produce(project, (draft) => {
-    const from = draft.columns.find((column) => column.id === source.id)!;
-    const to = draft.columns.find((column) => column.id === destination.id)!;
+    const from = draft.columns[project.columns.indexOf(source)];
+    const to = draft.columns[project.columns.indexOf(destination)];
     const sourceIndex = from.tasks.findIndex((task) => task.id === activeId);
     const [task] = from.tasks.splice(sourceIndex, 1);
     task.status = to.slug;
+    if (from !== to && (to.columnId || task.columnId))
+      task.columnId = to.columnId ?? null;
     let index = to.tasks.length;
-    if (!appendOnly && overId !== to.id) {
+    if (!appendOnly && overId !== columnKey(destination)) {
       index = to.tasks.findIndex((task) => task.id === overId);
       if (insertAfterTarget !== undefined) {
         index += insertAfterTarget ? 1 : 0;
-      } else if (from.id !== to.id || sourceIndex <= index) {
+      } else if (from !== to || sourceIndex <= index) {
         index += 1;
       }
     }
@@ -61,7 +60,7 @@ export function moveBoardTask(
         : {}),
     }));
   const expectedTasks = project.columns
-    .filter((column) => column.id === source.id || column.id === destination.id)
+    .filter((column) => column === source || column === destination)
     .flatMap((column) =>
       column.tasks.map((task) => ({
         id: task.id,

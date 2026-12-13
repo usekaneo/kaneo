@@ -714,3 +714,20 @@ describe.each([
     );
   });
 });
+
+it("never replays a queued card drop into a replaced same-slug column", () => {
+  const original = crossColumnBoard();
+  original.columns[0].columnId = "todo-id";
+  original.columns[1].columnId = "original";
+  mocks.project = original;
+  mocks.isFetching = true;
+  const view = render(<KanbanBoard project={original} />);
+  fireEvent.click(view.getByText("drop-c"));
+  const refreshed = structuredClone(original);
+  refreshed.columns[1].columnId = "replacement";
+  mocks.project = refreshed;
+  mocks.isFetching = false;
+  view.rerender(<KanbanBoard project={refreshed} />);
+  expect(mocks.reorder).not.toHaveBeenCalled();
+  expect(mocks.setQueryData).not.toHaveBeenCalled();
+});
