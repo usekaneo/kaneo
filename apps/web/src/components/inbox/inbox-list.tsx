@@ -115,7 +115,7 @@ export function InboxList({
             size="icon-xs"
             disabled={unreadCount === 0}
             onClick={() => markAllAsRead()}
-            className="text-muted-foreground pointer-coarse:size-11"
+            className="text-muted-foreground any-pointer-coarse:size-11"
             title={t("common:actions.markAllRead")}
           >
             <CheckCheck />
@@ -126,7 +126,7 @@ export function InboxList({
             size="icon-xs"
             disabled={notifications.length === 0}
             onClick={() => setShowClearDialog(true)}
-            className="text-muted-foreground pointer-coarse:size-11"
+            className="text-muted-foreground any-pointer-coarse:size-11"
             title={t("notifications:clearAll")}
           >
             <Trash2 />

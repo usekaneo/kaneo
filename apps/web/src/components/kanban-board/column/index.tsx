@@ -1,6 +1,7 @@
 import { useDroppable } from "@dnd-kit/core";
 import { cva } from "class-variance-authority";
 import { memo, useState } from "react";
+import { cn } from "@/lib/cn";
 import { useBackgroundStore } from "@/store/background";
 import type { ProjectWithTasks } from "@/types/project";
 import ColumnDropzone from "./column-dropzone";
@@ -43,7 +44,8 @@ export const columnVariants = cva(
       {
         isDropzoneOver: true,
         backgroundImage: true,
-        class: "ring-2 ring-focus/60",
+        class:
+          "bg-linear-to-b from-primary/10 to-primary/10 ring-2 ring-primary/60",
       },
     ],
   },
@@ -75,7 +77,12 @@ function Column({
         backgroundImage: !!background,
       })}
     >
-      <div className="shrink-0 pt-1 pr-2 pl-3">
+      <div
+        className={cn(
+          "shrink-0 pt-1 pr-2 pl-3",
+          background && "rounded-t-[calc(var(--radius-xl)-1px)] bg-background",
+        )}
+      >
         <ColumnHeader
           column={column}
           disableCollectionActions={disableCollectionActions}
