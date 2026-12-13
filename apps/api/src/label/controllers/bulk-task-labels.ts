@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { labelTable, projectTable, taskTable } from "../../database/schema";
 import { projectAccessCondition } from "../../project-access/project-access-condition";
@@ -58,18 +58,19 @@ export function bulkTaskLabels(
       await lockLabelTask(tx, label.taskId, userId, workspaceId);
     const workspaceLabelId = label.taskId ? label.workspaceLabelId : label.id;
     if (operation === "removeLabel") {
-      return tx
+      // The CLI and pickers send one representative for a label name. Only
+      // the explicitly selected, authorized tasks participate in this action.
+      const assignments = await tx
         .delete(labelTable)
         .where(
           and(
             eq(labelTable.workspaceId, workspaceId),
-            workspaceLabelId
-              ? eq(labelTable.workspaceLabelId, workspaceLabelId)
-              : eq(labelTable.id, label.id),
+            eq(labelTable.name, label.name),
             inArray(labelTable.taskId, taskIds),
           ),
         )
         .returning();
+      return { assignments, refreshed: [] };
     }
 
     const definition = await lockLabelDefinition(tx, label, workspaceId);
@@ -92,6 +93,28 @@ export function bulkTaskLabels(
         .returning();
       inserted.push(...rows);
     }
-    return inserted;
+    // A selected task may already carry a provider copy. As with individual
+    // attachment, preserve its ID and do not emit a second assignment event.
+    const refreshed = workspaceLabelId
+      ? await tx
+          .update(labelTable)
+          .set({ workspaceLabelId, color: definition.color })
+          .where(
+            and(
+              eq(labelTable.workspaceId, workspaceId),
+              eq(labelTable.name, definition.name),
+              inArray(labelTable.taskId, taskIds),
+              or(
+                isNull(labelTable.workspaceLabelId),
+                and(
+                  eq(labelTable.workspaceLabelId, workspaceLabelId),
+                  ne(labelTable.color, definition.color),
+                ),
+              ),
+            ),
+          )
+          .returning({ taskId: labelTable.taskId })
+      : [];
+    return { assignments: inserted, refreshed };
   });
 }

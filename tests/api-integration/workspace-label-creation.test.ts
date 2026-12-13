@@ -278,11 +278,16 @@ describe("workspace labels created with a task", () => {
     expect(remove).not.toHaveBeenCalled();
   });
 
-  it("only bulk-removes assignments made from the selected catalog entry", async () => {
+  it("adopts only explicitly selected provider copies during a bulk assignment", async () => {
     const { task, workspaceId, create, labels, app } = await fixture();
     const other = await addTask(workspaceId);
-    await importIssueLabels(other.id, workspaceId, ["Bug"]);
-    const [unrelated] = await labels();
+    const excluded = await addTask(workspaceId);
+    for (const id of [other.id, excluded.id]) {
+      await importIssueLabels(id, workspaceId, ["Bug"]);
+    }
+    const before = await labels();
+    const copy = before.find((row) => row.taskId === other.id)!;
+    const unrelated = before.find((row) => row.taskId === excluded.id)!;
     const root = await (await create()).json();
     async function bulk(operation: "addLabel" | "removeLabel") {
       const response = await app.request("/api/task/bulk", {
@@ -297,11 +302,24 @@ describe("workspace labels created with a task", () => {
       expect(response.status).toBe(200);
       return response.json();
     }
-    expect(await bulk("addLabel")).toMatchObject({ updatedCount: 1 });
+    expect(await bulk("addLabel")).toMatchObject({ updatedCount: 2 });
+    expect(
+      (await labels()).find((row) => row.taskId === other.id),
+    ).toMatchObject({
+      id: copy.id,
+      workspaceLabelId: root.id,
+      color: root.color,
+    });
     expect(await bulk("addLabel")).toMatchObject({ updatedCount: 0 });
-    expect(await bulk("removeLabel")).toMatchObject({ updatedCount: 1 });
+    expect(await bulk("removeLabel")).toMatchObject({ updatedCount: 2 });
     expect((await labels()).filter((row) => row.taskId)).toEqual([unrelated]);
-    expect(remove.mock.calls).toEqual([[task.id, "Bug"]]);
+    expect(remove.mock.calls).toHaveLength(2);
+    expect(remove.mock.calls).toEqual(
+      expect.arrayContaining([
+        [task.id, "Bug"],
+        [other.id, "Bug"],
+      ]),
+    );
   });
 
   it("blocks reassigning a task copy while its catalog entry is being deleted", async () => {
@@ -326,29 +344,47 @@ describe("workspace labels created with a task", () => {
     expect(remove).not.toHaveBeenCalled();
   });
 
-  it("treats a task-only ID as one assignment even when bulk targets share its name", async () => {
-    const { task, workspaceId, labels, app } = await fixture();
-    const other = await addTask(workspaceId);
-    for (const id of [task.id, other.id])
-      await importIssueLabels(id, workspaceId, ["Private"]);
-    const rows = await labels();
-    const selected = rows.find((row) => row.taskId === task.id)!;
-    const response = await app.request("/api/task/bulk", {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        taskIds: [task.id, other.id],
-        operation: "removeLabel",
-        value: selected.id,
-      }),
-    });
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ updatedCount: 1 });
-    expect(await labels()).toEqual([
-      rows.find((row) => row.taskId === other.id),
-    ]);
-    expect(remove.mock.calls).toEqual([[task.id, "Private"]]);
-  });
+  it.each(["catalog", "task"])(
+    "removes a label from all and only selected tasks using a %s representative",
+    async (source) => {
+      const { task, workspaceId, labels, app, create } = await fixture();
+      const other = await addTask(workspaceId);
+      const excluded = await addTask(workspaceId);
+      for (const id of [task.id, other.id, excluded.id])
+        await importIssueLabels(id, workspaceId, ["Bug", "Other"]);
+      const selected =
+        source === "catalog"
+          ? await (await create()).json()
+          : (await labels()).find(
+              (row) => row.taskId === excluded.id && row.name === "Bug",
+            )!;
+      const untouched = (await labels()).filter(
+        (row) =>
+          (row.taskId !== task.id && row.taskId !== other.id) ||
+          row.name !== "Bug",
+      );
+      const response = await app.request("/api/task/bulk", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          taskIds: [task.id, other.id],
+          operation: "removeLabel",
+          value: selected.id,
+        }),
+      });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ updatedCount: 2 });
+      expect(await labels()).toHaveLength(untouched.length);
+      expect(await labels()).toEqual(expect.arrayContaining(untouched));
+      expect(remove.mock.calls).toHaveLength(2);
+      expect(remove.mock.calls).toEqual(
+        expect.arrayContaining([
+          [task.id, "Bug"],
+          [other.id, "Bug"],
+        ]),
+      );
+    },
+  );
 
   it("sends a catalog hint without task data to workspace members only, even when the copy already exists", async () => {
     const { app, task, workspaceId, create } = await fixture();

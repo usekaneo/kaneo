@@ -419,16 +419,24 @@ async function bulkUpdateTasks({
         throw new HTTPException(400, { message: "Label ID is required" });
       }
 
-      const changed = await bulkTaskLabels(
+      const { assignments, refreshed } = await bulkTaskLabels(
         tasks,
         operation,
         value,
         workspaceId,
         userId,
       );
-      updatedCount = changed.length;
+      updatedCount = assignments.length + refreshed.length;
       const taskById = new Map(tasks.map((task) => [task.id, task]));
-      for (const assignment of changed) {
+      for (const { taskId } of refreshed) {
+        const task = taskId && taskById.get(taskId);
+        if (task)
+          await publishEvent("task.labels_updated", {
+            projectId: task.projectId,
+            taskId: task.id,
+          });
+      }
+      for (const assignment of assignments) {
         if (!assignment.taskId) continue;
         const task = taskById.get(assignment.taskId);
         if (!task) continue;

@@ -1875,7 +1875,8 @@
 			"revokeConfirm": "Feed intrekken",
 			"revokeConfirmDescription": "Kalender-apps die deze link gebruiken, krijgen geen updates meer. Dit kan niet ongedaan worden gemaakt.",
 			"revokeConfirmTitle": "Deze feed intrekken?",
-			"revoking": "Intrekken…"
+			"revoking": "Intrekken…",
+			"projectLabel": "{{name}} (alleen dit project)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {

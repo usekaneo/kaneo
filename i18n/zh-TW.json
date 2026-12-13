@@ -1864,7 +1864,8 @@
 			"revokeConfirm": "撤銷訂閱源",
 			"revokeConfirmDescription": "使用此連結的行事曆應用程式將不再收到更新，且無法復原。",
 			"revokeConfirmTitle": "要撤銷此訂閱源嗎？",
-			"revoking": "撤銷中…"
+			"revoking": "撤銷中…",
+			"projectLabel": "{{name}}（僅限此專案）"
 		},
 		"invitationEmailFailed": "邀請已儲存，但電子郵件寄送失敗。請檢查 SMTP 設定後重新寄送邀請。",
 		"billing": {

@@ -35,7 +35,6 @@ import type {
   Activity,
   CustomFieldDefinition,
   Json,
-  RelatedTask,
   SearchResult,
   TaskRelation,
   TimeEntry,
@@ -60,6 +59,7 @@ import {
   relationLink,
   type LinkKind,
 } from "./relation-link";
+import { toggleSubtaskCompletion } from "./toggle-subtask-completion";
 import { entrySeconds, type TaskExtras } from "./use-task";
 
 export function SectionTitle({
@@ -283,18 +283,6 @@ export function Subtasks({
   const [removingParent, setRemovingParent] = useState(false);
   const done = subtasks.filter((s) => s.isCompleted).length;
 
-  const setDone = (sub: RelatedTask, isDone: boolean) =>
-    run(async () => {
-      const columns = [...(await api.columns(sub.projectId))].sort(
-        (a, b) => (a.position ?? 0) - (b.position ?? 0),
-      );
-      const target = isDone
-        ? ([...columns].reverse().find((col) => col.isFinal) ??
-          columns[columns.length - 1])
-        : columns.find((col) => !col.isFinal);
-      if (target) await api.updateStatus(sub.id, target.slug);
-    });
-
   return (
     <View>
       <SectionTitle
@@ -349,7 +337,7 @@ export function Subtasks({
             onPress={
               s.status === "archived"
                 ? undefined
-                : () => setDone(s, !s.isCompleted)
+                : () => run(() => toggleSubtaskCompletion(s))
             }
           />
           <Txt

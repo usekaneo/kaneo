@@ -1875,7 +1875,8 @@
 			"revokeConfirm": "Feed widerrufen",
 			"revokeConfirmDescription": "Kalender-Apps mit diesem Link erhalten keine Aktualisierungen mehr. Das kann nicht rückgängig gemacht werden.",
 			"revokeConfirmTitle": "Diesen Feed widerrufen?",
-			"revoking": "Wird widerrufen…"
+			"revoking": "Wird widerrufen…",
+			"projectLabel": "{{name}} (nur in diesem Projekt)"
 		},
 		"invitationEmailFailed": "Einladung gespeichert, aber der E-Mail-Versand ist fehlgeschlagen. Prüfe die SMTP-Einstellungen und sende die Einladung erneut.",
 		"billing": {

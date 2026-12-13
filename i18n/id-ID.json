@@ -1865,7 +1865,8 @@
 			"revokeConfirm": "Cabut feed",
 			"revokeConfirmDescription": "Aplikasi kalender yang menggunakan tautan ini tidak akan menerima pembaruan lagi. Tindakan ini tidak dapat dibatalkan.",
 			"revokeConfirmTitle": "Cabut feed ini?",
-			"revoking": "Mencabut…"
+			"revoking": "Mencabut…",
+			"projectLabel": "{{name}} (hanya proyek ini)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {

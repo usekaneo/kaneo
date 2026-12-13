@@ -206,11 +206,10 @@ describe("API integration: task duplication", () => {
 
     const [definition] = await db
       .insert(schema.labelTable)
-      .values({
-        name: "backend",
-        color: "#FF6600",
-        workspaceId: member.workspace.id,
-      })
+      .values([
+        { name: "backend", color: "#FF6600", workspaceId: member.workspace.id },
+        { name: "release", color: "#112233", workspaceId: member.workspace.id },
+      ])
       .returning();
     await db.insert(schema.labelTable).values([
       {
@@ -763,6 +762,64 @@ describe("API integration: task duplication", () => {
       sourceTaskId: parent.id,
       projectId: siblingProject.id,
     });
+  });
+
+  it("copies the current catalog label and skips pending or foreign definitions", async () => {
+    const own = await fixture();
+    const other = await createWorkspaceMember();
+    const workspaceId = own.workspace.id;
+    const [active, pending, foreign] = await db
+      .insert(schema.labelTable)
+      .values([
+        { workspaceId, name: "Renamed", color: "green" },
+        { workspaceId, name: "Retired", color: "red" },
+        { workspaceId: other.workspace.id, name: "Private", color: "gold" },
+      ])
+      .returning();
+    const source = { workspaceId, taskId: own.task.id, color: "blue" };
+    await db.insert(schema.labelTable).values([
+      { ...source, name: "Old name", workspaceLabelId: active.id },
+      { ...source, name: pending.name, workspaceLabelId: pending.id },
+      { ...source, name: foreign.name, workspaceLabelId: foreign.id },
+    ]);
+    await db
+      .update(schema.labelTable)
+      .set({ deletionStartedAt: new Date() })
+      .where(eq(schema.labelTable.id, pending.id));
+
+    const response = await requestDuplicate(own.app, own.task.id);
+    expect(response.status).toBe(200);
+    const copy = (await response.json()) as { id: string };
+    const labels = await db.query.labelTable.findMany({
+      where: eq(schema.labelTable.taskId, copy.id),
+    });
+    expect(labels).toMatchObject([
+      {
+        workspaceId,
+        name: "Renamed",
+        color: "green",
+        workspaceLabelId: active.id,
+      },
+    ]);
+  });
+
+  it("rejects a catalog rename colliding with an independent assignment", async () => {
+    const own = await fixture();
+    const workspaceId = own.workspace.id;
+    const [active] = await db
+      .insert(schema.labelTable)
+      .values({ workspaceId, name: "Renamed", color: "green" })
+      .returning();
+    const source = { workspaceId, taskId: own.task.id, color: "blue" };
+    await db.insert(schema.labelTable).values([
+      { ...source, name: "Old name", workspaceLabelId: active.id },
+      { ...source, name: active.name },
+    ]);
+
+    const response = await requestDuplicate(own.app, own.task.id);
+    expect(response.status).toBe(409);
+    expect(await db.query.taskTable.findMany()).toHaveLength(1);
+    expect(publishEvent).not.toHaveBeenCalled();
   });
 
   it("allocates distinct task numbers and positions for simultaneous copies", async () => {

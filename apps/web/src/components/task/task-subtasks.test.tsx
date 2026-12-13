@@ -312,6 +312,51 @@ describe("cross-project subtask progress", () => {
       expect(mocks.fetchColumns).toHaveBeenCalledWith("child-project");
     },
   );
+  it.each([true, false])(
+    "uses displayed completion=%s and skips a status shared by open and final columns",
+    async (completed) => {
+      mocks.fetchColumns.mockResolvedValue([
+        { slug: "review", isFinal: false },
+        { slug: "review", isFinal: true },
+        { slug: "queued", isFinal: false },
+        { slug: "shipped", isFinal: true },
+      ]);
+      renderCrossProjectChild(completed, "review");
+      const toggle = screen.getByRole("button", {
+        name: "tasks:subtasks.completeAria",
+      });
+      expect(toggle).toHaveAttribute("aria-pressed", String(completed));
+      fireEvent.click(toggle);
+      await waitFor(() => expect(mocks.updateStatus).toHaveBeenCalledOnce());
+      expect(mocks.updateStatus).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: "child",
+          status: completed ? "queued" : "shipped",
+        }),
+      );
+    },
+  );
+  it.each([true, false])(
+    "declines ambiguous or reserved destinations from completion=%s",
+    async (completed) => {
+      mocks.fetchColumns.mockResolvedValue([
+        { slug: "review", isFinal: false },
+        { slug: "review", isFinal: true },
+        { slug: "planned", isFinal: !completed },
+        { slug: "archived", isFinal: !completed },
+      ]);
+      renderCrossProjectChild(completed, "review");
+      fireEvent.click(
+        screen.getByRole("button", { name: "tasks:subtasks.completeAria" }),
+      );
+      await waitFor(() =>
+        expect(mocks.toastError).toHaveBeenCalledWith(
+          "tasks:subtasks.noCompletionColumn",
+        ),
+      );
+      expect(mocks.updateStatus).not.toHaveBeenCalled();
+    },
+  );
   it("does not invent a status when the workflow has no final column", async () => {
     mocks.fetchColumns.mockResolvedValue([{ slug: "queued", isFinal: false }]);
     renderCrossProjectChild(false);
