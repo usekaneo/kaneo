@@ -12425,6 +12425,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "dueDateTimeZone": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "For calendar-day due date edits, send the picker's time zone alongside its timestamp. A same-day selection before the start time uses the start time. Omit for exact instants."
+                  },
                   "taskIds": {
                     "type": "array",
                     "items": {
@@ -12808,8 +12813,8 @@
                             "integer",
                             "null"
                           ],
-                          "minimum": 0,
-                          "maximum": 2147483646
+                          "minimum": -2147483648,
+                          "maximum": 2147483647
                         },
                         "status": {
                           "type": "string"
@@ -13539,6 +13544,112 @@
           }
         }
       },
+      "patch": {
+        "operationId": "patchTask",
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Update a task's start date",
+        "description": "Set or clear the start date without changing other fields. This version accepts only startDate.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "startDate": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "An ISO date or timestamp. Send null to clear the start date."
+                  }
+                },
+                "required": [
+                  "startDate"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body or start date after the due date",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No access to the project, or missing task:update permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Task not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Task changed projects. Retry the update.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      },
       "delete": {
         "operationId": "deleteTask",
         "tags": [
@@ -14236,6 +14347,11 @@
                 "properties": {
                   "dueDate": {
                     "type": "string"
+                  },
+                  "dueDateTimeZone": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "For calendar-day due date edits, send the picker's time zone alongside its timestamp. A same-day selection before the start time uses the start time. Omit for exact instants."
                   }
                 }
               }

@@ -1,5 +1,6 @@
 import { pagingNumber, z } from "../openapi";
 import { MAX_TASK_POSITION } from "./controllers/next-task-position";
+import { isTimeZone } from "./is-time-zone";
 import { taskRecurrenceSchema } from "./recurrence/schema";
 import { TICKET_ID_PATTERN } from "./ticket-id";
 import { VALID_PRIORITIES } from "./validate-task-fields";
@@ -57,7 +58,18 @@ export const listTasksQuery = z.object({
   dueAfter: z.string().optional(),
 });
 
+const dueDateTimeZone = z
+  .string()
+  .max(100)
+  .refine(isTimeZone, { message: "Unknown time zone" })
+  .optional()
+  .openapi({
+    description:
+      "For calendar-day due date edits, send the picker's time zone alongside its timestamp. A same-day selection before the start time uses the start time. Omit for exact instants.",
+  });
+
 export const bulkUpdateBody = z.object({
+  dueDateTimeZone,
   taskIds: z.array(z.string()).min(1),
   operation: z.enum([
     "updateStatus",
@@ -106,6 +118,12 @@ export const updateTaskBody = z.object({
   userId: z.string().optional(),
 });
 
+export const patchTaskBody = z.strictObject({
+  startDate: z.string().nullable().openapi({
+    description: "An ISO date or timestamp. Send null to clear the start date.",
+  }),
+});
+
 export const moveTaskBody = z.object({
   destinationProjectId: z.string(),
   destinationStatus: z.string().optional().openapi({
@@ -138,7 +156,10 @@ export const updatePriorityBody = z.object({ priority });
 export const updateAssigneeBody = z.object({
   userId: z.string().nullable().openapi({ description: "Null unassigns." }),
 });
-export const updateDueDateBody = z.object({ dueDate: z.string().optional() });
+export const updateDueDateBody = z.object({
+  dueDate: z.string().optional(),
+  dueDateTimeZone,
+});
 export const updateRecurrenceBody = z.object({
   recurrence: z
     .union([taskRecurrenceSchema, z.null()])
@@ -197,7 +218,13 @@ export const reorderTasksBody = z.object({
     .array(
       z.object({
         id: z.string(),
-        position: z.number().int().min(0).max(MAX_TASK_POSITION).nullable(),
+        // A snapshot can include positions saved before the write limit existed.
+        position: z
+          .number()
+          .int()
+          .min(-2_147_483_648)
+          .max(2_147_483_647)
+          .nullable(),
         status: z.string(),
       }),
     )

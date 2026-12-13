@@ -99,8 +99,8 @@ export function entrySeconds(entry: TimeEntry, now: number): number {
   return Math.max(0, Math.round((end - start) / 1000));
 }
 
-export function statusName(status: string, columns: Column[]): string {
+export function statusName(status: string, column?: Column): string {
   if (status === "planned") return i18n.t("mobile:taskDetail.status.planned");
   if (status === "archived") return i18n.t("mobile:taskDetail.status.archived");
-  return columns.find((c) => c.slug === status)?.name ?? status;
+  return column?.name ?? status;
 }
