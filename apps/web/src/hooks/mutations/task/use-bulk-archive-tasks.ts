@@ -21,10 +21,7 @@ export function useBulkArchiveTasks() {
         operation: "updateStatus",
         value: "archived",
       });
-      if (
-        !Array.isArray(selection) &&
-        (!result.success || result.updatedCount !== selection.taskIds.length)
-      )
+      if (!result.success || result.updatedCount !== request.taskIds.length)
         throw new Error("Not all requested tasks were archived");
       return result;
     },

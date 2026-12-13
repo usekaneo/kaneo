@@ -1,21 +1,44 @@
+export type SelectionTokens = ReadonlyMap<string, symbol>;
+
+// Keep each token only while its task stays selected. Selecting the same ID
+// again must not let an earlier request clear the new selection.
+export function selectionWithIds(
+  selectedTaskIds: Set<string>,
+  previous?: SelectionTokens,
+) {
+  const selectionTokens = new Map<string, symbol>();
+  const token = Symbol();
+  for (const id of selectedTaskIds) {
+    selectionTokens.set(id, previous?.get(id) ?? token);
+  }
+  return {
+    selectedTaskIds,
+    selectionTokens,
+    isSelectMode: selectedTaskIds.size > 0,
+  };
+}
+
 type Selection = {
   selectedTaskIds: Set<string>;
+  selectionTokens: SelectionTokens;
   selectionAnchorId: string | null;
   isSelectMode: boolean;
 };
 
-// A pending bulk action can finish after the user has selected more tasks.
 export function removeFromSelection(
   state: Selection,
-  taskIds: readonly string[],
+  submitted: SelectionTokens,
 ) {
-  const selectedTaskIds = new Set(state.selectedTaskIds);
-  for (const id of taskIds) selectedTaskIds.delete(id);
-  if (selectedTaskIds.size === state.selectedTaskIds.size) return state;
-  const anchor = state.selectionAnchorId;
+  const ids = new Set(state.selectedTaskIds);
+  let anchor = state.selectionAnchorId;
+  for (const [id, token] of submitted) {
+    if (state.selectionTokens.get(id) !== token) continue;
+    ids.delete(id);
+    if (anchor === id) anchor = null;
+  }
+  if (ids.size === state.selectedTaskIds.size) return state;
   return {
-    selectedTaskIds,
-    isSelectMode: selectedTaskIds.size > 0,
-    selectionAnchorId: anchor && taskIds.includes(anchor) ? null : anchor,
+    ...selectionWithIds(ids, state.selectionTokens),
+    selectionAnchorId: anchor,
   };
 }

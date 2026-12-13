@@ -1,3 +1,4 @@
+import type { SelectionTokens } from "@/store/remove-from-selection";
 import {
   ArchiveIcon,
   CalendarDaysIcon,
@@ -20,8 +21,8 @@ import { type ToastIcon, toast } from "@/lib/toast";
 import { useCachedProject } from "@/hooks/queries/task/use-cached-project";
 
 export function useBulkActions(
-  selectedTaskIds: Set<string>,
-  removeFromSelection: (taskIds: readonly string[]) => void,
+  selectionTokens: SelectionTokens,
+  removeFromSelection: (submitted: SelectionTokens) => void,
 ) {
   const { t } = useTranslation();
   const project = useCachedProject();
@@ -36,7 +37,8 @@ export function useBulkActions(
   );
   const { canUpdateTasks, canDeleteTasks, canAssignTasks, canUpdateLabels } =
     useWorkspacePermission();
-  const [deleteTaskIds, setDeleteTaskIds] = useState<string[] | null>(null);
+  const [deleteSelection, setDeleteSelection] =
+    useState<SelectionTokens | null>(null);
   const [lastDeleteCount, setLastDeleteCount] = useState(0);
 
   const labels = useMemo(() => {
@@ -50,7 +52,7 @@ export function useBulkActions(
     return Array.from(byName.values());
   }, [workspaceLabels]);
 
-  const count = selectedTaskIds.size;
+  const count = selectionTokens.size;
 
   const run = async (
     action: (taskIds: string[]) => Promise<unknown>,
@@ -59,10 +61,10 @@ export function useBulkActions(
     error: string,
   ) => {
     try {
-      const taskIds = Array.from(selectedTaskIds);
+      const taskIds = Array.from(selectionTokens.keys());
       await action(taskIds);
       toast.success(success, { icon });
-      removeFromSelection(taskIds);
+      removeFromSelection(selectionTokens);
     } catch (_error) {
       toast.error(error);
     }
@@ -141,28 +143,27 @@ export function useBulkActions(
         t("tasks:bulk.archiveError"),
       ),
     deleteConfirm: {
-      open: deleteTaskIds !== null,
-      count: deleteTaskIds?.length ?? lastDeleteCount,
+      open: deleteSelection !== null,
+      count: deleteSelection?.size ?? lastDeleteCount,
       pending: operations.isDeleting,
       request: () => {
-        if (deleteTaskIds || count === 0) return;
-        const targets = Array.from(selectedTaskIds);
-        setDeleteTaskIds(targets);
-        setLastDeleteCount(targets.length);
+        if (deleteSelection || count === 0) return;
+        setDeleteSelection(selectionTokens);
+        setLastDeleteCount(count);
       },
       onOpenChange: (open: boolean) => {
-        if (!open) setDeleteTaskIds(null);
+        if (!open) setDeleteSelection(null);
       },
       confirm: async () => {
-        if (!deleteTaskIds) return;
+        if (!deleteSelection) return;
         try {
-          await operations.bulkDelete(deleteTaskIds);
+          await operations.bulkDelete(Array.from(deleteSelection.keys()));
           toast.success(
-            t("tasks:bulk.deleteSuccess", { count: deleteTaskIds.length }),
+            t("tasks:bulk.deleteSuccess", { count: deleteSelection.size }),
             { icon: Trash2Icon },
           );
-          setDeleteTaskIds(null);
-          removeFromSelection(deleteTaskIds);
+          setDeleteSelection(null);
+          removeFromSelection(deleteSelection);
         } catch (_error) {
           toast.error(t("tasks:bulk.deleteError"));
         }

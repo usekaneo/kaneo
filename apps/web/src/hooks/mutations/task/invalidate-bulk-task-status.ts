@@ -1,3 +1,4 @@
+import { invalidateAfterFetch } from "@/lib/invalidate-after-fetch";
 import type { QueryClient } from "@tanstack/react-query";
 import { invalidateMyWork } from "@/lib/invalidate-my-work";
 import { invalidateTaskRelations } from "@/lib/invalidate-task-relations";
@@ -22,18 +23,8 @@ function invalidatePeerBoards(client: QueryClient, scope: BoardScope) {
     fetchStatus: "fetching",
   })) {
     if (board.state.data !== undefined) continue;
-    void board.promise?.then(
-      () => {
-        if (
-          board.state.fetchStatus !== "idle" ||
-          !inWorkspace(board.state.data)
-        )
-          return;
-        return client.invalidateQueries({
-          predicate: (query) => query === board,
-        });
-      },
-      () => undefined,
+    invalidateAfterFetch(client, board, "active", (result) =>
+      inWorkspace(result.state.data),
     );
   }
   void client.invalidateQueries({
@@ -51,6 +42,19 @@ export function invalidateBulkTaskStatus(
   const ids = new Set(taskIds);
   const selected = ({ queryKey: [, id] }: { queryKey: readonly unknown[] }) =>
     typeof id === "string" && ids.has(id);
+  for (const query of queryClient.getQueryCache().findAll({
+    fetchStatus: "fetching",
+    predicate: (query) =>
+      query.state.data === undefined &&
+      selected(query) &&
+      (query.queryKey[0] === "task" || query.queryKey[0] === "activities"),
+  })) {
+    invalidateAfterFetch(
+      queryClient,
+      query,
+      query.queryKey[0] === "task" ? "active" : "all",
+    );
+  }
   void queryClient.invalidateQueries({
     queryKey: ["task"],
     predicate: selected,

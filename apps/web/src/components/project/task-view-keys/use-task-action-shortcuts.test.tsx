@@ -171,6 +171,23 @@ describe("useTaskActionShortcuts", () => {
     },
   );
 
+  it("preserves tasks selected again during a keyboard assignment", async () => {
+    act(() => selection().selectTasks(["a", "b"]));
+    press({ key: "i", code: "KeyI" });
+    act(() => {
+      selection().clearSelection();
+      selection().selectTask("a");
+    });
+    await act(async () => {});
+
+    expect(mocks.bulkAssign).toHaveBeenCalledWith({
+      taskIds: ["a", "b"],
+      userId: "user-1",
+    });
+    expect(selection().selectedTaskIds).toEqual(new Set(["a"]));
+    expect(selection().selectionAnchorId).toBe("a");
+  });
+
   it("removes the due date of the focused task without selecting it", async () => {
     act(() => selection().setFocusedTask("c"));
 
