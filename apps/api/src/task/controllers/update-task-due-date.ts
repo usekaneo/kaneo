@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { taskTable } from "../../database/schema";
+import { validateDateRange } from "../../utils/validate-dates";
 import {
   publishTaskMutation,
   recordTaskMutation,
@@ -33,6 +34,7 @@ async function updateTaskDueDate({
       .where(eq(taskTable.id, id))
       .for("update");
     if (!locked) throw new HTTPException(404, { message: "Task not found" });
+    validateDateRange(locked.startDate, dueDate);
     existingTask = locked;
 
     const [task] = await tx

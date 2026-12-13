@@ -302,21 +302,8 @@ export function Properties({
         onClose={close}
         title={t("mobile:taskFields.startDate")}
         value={task.startDate}
-        // Start date has no dedicated route; the full update replaces every field, so send them all.
         onPick={(day) =>
-          run(() =>
-            api.updateTask(task.id, {
-              title: task.title,
-              description: null,
-              startDate: day ? toApiDate(day) : null,
-              dueDate: task.dueDate ?? null,
-              priority: task.priority || "no-priority",
-              status: task.status,
-              projectId: task.projectId,
-              position: Math.max(0, Math.floor(task.position ?? 0)),
-              userId: task.userId ?? null,
-            }),
-          )
+          run(() => api.updateStartDate(task.id, day ? toApiDate(day) : null))
         }
       />
       <LabelPickerSheet

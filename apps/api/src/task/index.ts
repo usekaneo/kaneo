@@ -64,6 +64,7 @@ import updateTaskDescription from "./controllers/update-task-description";
 import updateTaskDueDate from "./controllers/update-task-due-date";
 import updateTaskPriority from "./controllers/update-task-priority";
 import updateTaskRecurrence from "./controllers/update-task-recurrence";
+import updateTaskStartDate from "./controllers/update-task-start-date";
 import updateTaskStatus from "./controllers/update-task-status";
 import updateTaskTitle from "./controllers/update-task-title";
 import {
@@ -100,6 +101,7 @@ import {
   importTasksBody,
   listTasksQuery,
   moveTaskBody,
+  patchTaskBody,
   projectIdParam,
   reorderTasksBody,
   taskParam,
@@ -450,6 +452,37 @@ const updateTaskRoute = createRoute({
       "No access to the project, or missing task:update or task:assign permission",
     ),
     404: errorResponse("Task not found"),
+  },
+});
+
+const patchTaskRoute = createRoute({
+  method: "patch",
+  operationId: "patchTask",
+  path: "/{id}",
+  tags: ["Tasks"],
+  summary: "Update a task's start date",
+  description:
+    "Set or clear the start date without changing other fields. This version accepts only startDate.",
+  middleware: [
+    workspaceAccess.fromTask(),
+    requireWorkspacePermission({ task: ["update"] }),
+    requireEntitlement,
+  ] as const,
+  request: {
+    params: taskParam,
+    body: {
+      required: true,
+      content: { "application/json": { schema: patchTaskBody } },
+    },
+  },
+  responses: {
+    200: jsonResponse("The updated task", taskSchema),
+    400: errorResponse("Invalid body or start date after the due date"),
+    403: errorResponse(
+      "No access to the project, or missing task:update permission",
+    ),
+    404: errorResponse("Task not found"),
+    409: errorResponse("Task changed projects. Retry the update."),
   },
 });
 
@@ -1066,6 +1099,15 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       currentUserId,
     );
 
+    return c.json(task, 200);
+  })
+  .openapi(patchTaskRoute, async (c) => {
+    const task = await updateTaskStartDate({
+      id: c.req.valid("param").id,
+      startDate: c.req.valid("json").startDate,
+      workspaceId: c.get("workspaceId"),
+      currentUserId: c.get("userId"),
+    });
     return c.json(task, 200);
   })
   .openapi(exportTasksRoute, async (c) => {

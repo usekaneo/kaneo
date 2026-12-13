@@ -17,6 +17,10 @@ import { removeLabelFromGitea } from "../../plugins/gitea/utils/sync-label-to-gi
 import { removeLabelFromGitHub } from "../../plugins/github/utils/sync-label-to-github";
 import { removeLabelFromGitlab } from "../../plugins/gitlab/utils/sync-label-to-gitlab";
 import { assertAssignableUser } from "../../utils/assert-assignable-user";
+import {
+  validateAndParseDate,
+  validateDateRange,
+} from "../../utils/validate-dates";
 import { publishTaskMutation } from "./task-mutation-effects";
 import { getSubtaskParentProjects } from "../get-subtask-parent-projects";
 import {
@@ -465,15 +469,7 @@ async function bulkUpdateTasks({
     }
 
     case "updateDueDate": {
-      let parsedDate: Date | null = null;
-      if (value) {
-        parsedDate = new Date(value);
-        if (Number.isNaN(parsedDate.getTime())) {
-          throw new HTTPException(400, {
-            message: `Invalid date value "${value}"`,
-          });
-        }
-      }
+      const parsedDate = value ? validateAndParseDate(value, "dueDate") : null;
 
       const { updatedTasks, beforeById } = await db.transaction(async (tx) => {
         const before = await tx
@@ -481,6 +477,7 @@ async function bulkUpdateTasks({
             id: taskTable.id,
             projectId: taskTable.projectId,
             dueDate: taskTable.dueDate,
+            startDate: taskTable.startDate,
           })
           .from(taskTable)
           .where(inArray(taskTable.id, foundIds))
@@ -498,6 +495,8 @@ async function bulkUpdateTasks({
           throw new HTTPException(409, {
             message: "Tasks changed projects; retry the operation",
           });
+        for (const task of before)
+          validateDateRange(task.startDate, parsedDate);
         const beforeById = new Map(before.map((task) => [task.id, task]));
         const changedIds = before
           .filter((task) => task.dueDate?.getTime() !== parsedDate?.getTime())
