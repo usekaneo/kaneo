@@ -3525,7 +3525,10 @@
 			"deleteAction": "Aufgabe löschen",
 			"completeAria": "Teilaufgabe als erledigt markieren",
 			"progress": "{{completed}} von {{total}} Unteraufgaben abgeschlossen",
-			"noCompletionColumn": "Dieses Projekt hat keine passende Spalte, um diese Unteraufgabe abzuschließen oder erneut zu öffnen."
+			"noCompletionColumn": "Dieses Projekt hat keine passende Spalte, um diese Unteraufgabe abzuschließen oder erneut zu öffnen.",
+			"linkAction": "Vorhandene verknüpfen",
+			"linkPlaceholder": "Aufgaben suchen und als Teilaufgaben verknüpfen...",
+			"unlinkAction": "Aus Teilaufgaben entfernen"
 		},
 		"properties": {
 			"title": "Eigenschaften",
