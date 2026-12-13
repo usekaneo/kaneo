@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import listUserApiKeys from "../../apps/api/src/admin/controllers/list-user-api-keys";
 import { auth } from "../../apps/api/src/auth";
 import db, { getDatabase, schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
@@ -71,6 +72,87 @@ function epochSeconds(date: Date) {
 }
 
 describe("API key rate limits", () => {
+  it("limits simultaneous native and regular requests when the window rolls over", async () => {
+    const now = new Date();
+    const { key, row } = await seedKey({
+      rateLimitWindowStart: new Date(now.getTime() - WINDOW),
+      lastRequest: new Date(now.getTime() - 1_000),
+      requestCount: LIMIT,
+    });
+    const { app } = createApp();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(now);
+    try {
+      const responses = await Promise.all(
+        Array.from({ length: LIMIT * 2 }, (_, index) =>
+          app.request(index % 2 ? "/api/auth/get-session" : "/api/user/me", {
+            headers: { "x-api-key": key },
+          }),
+        ),
+      );
+      expect(responses.filter((response) => response.ok)).toHaveLength(LIMIT);
+      expect(
+        responses.filter((response) => response.status === 429),
+      ).toHaveLength(LIMIT);
+      expect(await savedKey(row.id)).toMatchObject({
+        requestCount: LIMIT,
+        rateLimitWindowStart: now,
+        lastRequest: now,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ["/api/user/me", "/api/auth/get-session"],
+    ["/api/auth/get-session", "/api/user/me"],
+    ["/api/auth/organization/list", "/api/auth/get-session"],
+  ])(
+    "shares a fixed window between %s and %s while recording the latest use",
+    async (firstPath, nextPath) => {
+      const { key, row } = await seedKey({ remaining: 6 });
+      const { app } = createApp();
+      const start = Date.now();
+      const request = (path: string, elapsed: number) => {
+        vi.setSystemTime(start + elapsed);
+        return app.request(path, { headers: { "x-api-key": key } });
+      };
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        const first = await request(firstPath, 0);
+        expect(first.status).toBe(200);
+        const reset = epochSeconds(new Date(start + WINDOW));
+        expect(limitHeaders(first).reset).toBe(reset);
+        const second = await request(nextPath, 20_000);
+        expect(second.status).toBe(200);
+        expect(limitHeaders(second)).toMatchObject({ remaining: "1", reset });
+        expect((await request(nextPath, 40_000)).status).toBe(200);
+        const denied = await request(firstPath, WINDOW - 1000);
+        expect(denied.status).toBe(429);
+        expect(limitHeaders(denied)).toMatchObject({ reset, retryAfter: "1" });
+        expect(await savedKey(row.id)).toMatchObject({
+          requestCount: LIMIT,
+          remaining: 3,
+          lastRequest: new Date(start + 40_000),
+          rateLimitWindowStart: new Date(start),
+        });
+        expect(
+          (await listUserApiKeys(row.referenceId)).apiKeys[0]?.lastUsedAt,
+        ).toBe(new Date(start + 40_000).toISOString());
+        const renewed = await request(nextPath, WINDOW);
+        expect(renewed.status).toBe(200);
+        expect(limitHeaders(renewed)).toMatchObject({
+          remaining: "2",
+          reset: epochSeconds(new Date(start + 2 * WINDOW)),
+        });
+        expect((await savedKey(row.id)).remaining).toBe(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
   it("reports the window on every successful key request", async () => {
     const { key } = await seedKey();
     const { app } = createApp();

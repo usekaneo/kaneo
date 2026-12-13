@@ -7,6 +7,7 @@ import { createApp } from "../../apps/api/src/index";
 import mcp from "../../apps/api/src/mcp";
 import {
   createAuthorizationRequest,
+  getClient,
   registerClient,
 } from "../../apps/api/src/mcp/oauth";
 import { signUpWithSession } from "./helpers/auth-session";
@@ -59,10 +60,50 @@ async function approve() {
         code_verifier: verifier,
       }),
     });
-  return { app, user, session: session.session, redeem };
+  return { app, user, session: session.session, client, redeem };
 }
 
 describe("MCP authorization session lifetime", () => {
+  it("allows a new authorization after the access token expires without keeping unused registrations", async () => {
+    const { client, redeem } = await approve();
+    const unused = await registerClient({ redirectUris: [redirectUri] });
+    const response = await redeem();
+    expect(response.status).toBe(200);
+    const { expires_in } = (await response.json()) as { expires_in: number };
+    expect(expires_in).toBe(30 * 24 * 60 * 60);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(Date.now() + (expires_in + 1) * 1000);
+      expect(await getClient(unused.clientId)).toBeNull();
+      const query = new URLSearchParams({
+        response_type: "code",
+        client_id: client.clientId,
+        redirect_uri: redirectUri,
+        code_challenge: createHash("sha256")
+          .update(verifier)
+          .digest("base64url"),
+        code_challenge_method: "S256",
+      });
+      expect((await mcp.request(`/mcp/authorize?${query}`)).status).toBe(302);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not revive a registration that expired between approval and exchange", async () => {
+    const { client, redeem } = await approve();
+    await db
+      .update(schema.mcpOauthStateTable)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(schema.mcpOauthStateTable.key, client.clientId));
+    const before = await db.select().from(schema.sessionTable);
+    expect((await redeem()).status).toBe(400);
+    expect(await getClient(client.clientId)).toBeNull();
+    expect(await db.select().from(schema.sessionTable)).toHaveLength(
+      before.length,
+    );
+  });
+
   it("redeems a code approved by a live session and authenticates its token", async () => {
     const { app, redeem } = await approve();
     const response = await redeem();
