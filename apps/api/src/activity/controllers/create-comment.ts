@@ -64,7 +64,9 @@ async function createComment(
   }
 
   // Notify any workspace members @mentioned in the comment (not the author).
-  const mentionedIds = parseMentionIds(content).filter((id) => id !== userId);
+  const mentionedIds = (parseMentionIds(content) ?? []).filter(
+    (id) => id !== userId,
+  );
   for (const mentionedId of mentionedIds) {
     await createNotification({
       userId: mentionedId,

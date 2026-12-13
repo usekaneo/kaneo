@@ -19,7 +19,12 @@ const mocks = vi.hoisted(() => ({
   editor: null as Editor | null,
   tasks: new Map<
     string,
-    { id: string; description: string; projectId?: string }
+    {
+      id: string;
+      description: string;
+      projectId?: string;
+      workspaceId?: string;
+    }
   >(),
 }));
 
@@ -75,11 +80,19 @@ vi.mock(
   }),
 );
 vi.mock("@/hooks/queries/workspace-users/use-get-project-members", () => ({
-  default: ({ projectId }: { projectId: string }) => ({
+  default: ({
+    projectId,
+    workspaceId,
+  }: {
+    projectId: string;
+    workspaceId: string;
+  }) => ({
     data:
-      projectId === "project-1"
+      projectId === "project-1" && workspaceId === "workspace-1"
         ? [{ id: "ada", name: "Ada" }]
-        : [{ id: "bob", name: "Bob" }],
+        : projectId === "project-2" && workspaceId === "workspace-2"
+          ? [{ id: "bob", name: "Bob" }]
+          : [],
   }),
 }));
 vi.mock("@/hooks/mutations/task/use-update-task-description", () => ({
@@ -102,7 +115,7 @@ vi.mock("@/lib/shiki-highlighter", () => ({
 }));
 
 describe("TaskDescription", () => {
-  it("offers project mentions when editing a task", async () => {
+  it("offers members of the task's project even under another workspace's route", async () => {
     const coords = vi
       .spyOn(EditorView.prototype, "coordsAtPos")
       .mockReturnValue({
@@ -116,6 +129,7 @@ describe("TaskDescription", () => {
       id: taskId,
       description: "",
       projectId: "project-1",
+      workspaceId: "workspace-1",
     });
     mocks.editor = null;
     mocks.save.mockClear();
@@ -139,6 +153,7 @@ describe("TaskDescription", () => {
         id: "another-project",
         description: "",
         projectId: "project-2",
+        workspaceId: "workspace-2",
       });
       rerender(<TaskDescription taskId="another-project" />);
       await new Promise(requestAnimationFrame);

@@ -87,10 +87,6 @@ type SlashMenuState = {
   from: number;
   to: number;
   query: string;
-  top: number;
-  left: number;
-  caretTop: number;
-  caretBottom: number;
   selectedIndex: number;
 };
 
@@ -245,16 +241,13 @@ export default function CommentEditor({
       const coords = editorView.coordsAtPos(pos);
       const shellRect = editorShellRef.current?.getBoundingClientRect();
 
-      const caret = { caretTop: coords.top, caretBottom: coords.bottom };
-
       if (slashMenuPosition === "fixed" || !shellRect) {
-        return { top: coords.bottom + 8, left: coords.left, ...caret };
+        return { top: coords.bottom + 8, left: coords.left };
       }
 
       return {
         top: coords.bottom - shellRect.top + 8,
         left: coords.left - shellRect.left,
-        ...caret,
       };
     },
     [slashMenuPosition],
@@ -335,7 +328,10 @@ export default function CommentEditor({
           uploadedAsset.kind === "image"
             ? t("activity:comment.editor.imageUploaded")
             : t("activity:comment.editor.fileAttached");
-        setUploadStatus(`${message} ${file.name}`);
+        // Several files can finish within the same React update.
+        setUploadStatus((current) =>
+          `${current} ${message} ${file.name}`.trimStart(),
+        );
       } catch (error) {
         toast.dismiss(loadingToast);
         toast.error(
@@ -512,13 +508,6 @@ export default function CommentEditor({
         command.search.includes(query),
     );
   }, [slashCommands, slashMenu?.query]);
-
-  const slashMenuElRef = useRef<HTMLDivElement | null>(null);
-  const slashMenuPlacement = useSlashMenuFlip(
-    slashMenuElRef,
-    slashMenu && { top: slashMenu.caretTop, bottom: slashMenu.caretBottom },
-    filteredSlashCommands.length,
-  );
 
   const slashMenuRef = useRef(slashMenu);
   slashMenuRef.current = slashMenu;
@@ -798,6 +787,11 @@ export default function CommentEditor({
     [handleAssetFileUpload, resolvedPlaceholder, toShikiLanguage],
   );
   editorRef.current = editor;
+  const slashMenuElRef = useSlashMenuFlip(
+    editor,
+    readOnly || disabled ? null : slashMenu,
+    slashMenuPosition,
+  );
 
   useEffect(() => {
     if (!onAttachActionChange) return;
@@ -869,7 +863,7 @@ export default function CommentEditor({
 
   const updateSlashMenu = useCallback(
     (activeEditor: Editor) => {
-      const { state, view } = activeEditor;
+      const { state } = activeEditor;
       const { $from, empty } = state.selection;
       const match =
         !readOnly && !disabled && empty && $from.parent.isTextblock
@@ -892,26 +886,18 @@ export default function CommentEditor({
         $from.parentOffset - matchText.length + (startsWithSpace ? 1 : 0);
       const from = $from.start() + slashOffset;
       const to = from + matchText.trimStart().length;
-      const { top, left, caretTop, caretBottom } = getOverlayPosition(
-        view,
-        $from.pos,
-      );
 
       const current = slashMenuRef.current;
       const next = {
         from,
         to,
         query,
-        top,
-        left,
-        caretTop,
-        caretBottom,
         selectedIndex: current?.query === query ? current.selectedIndex : 0,
       };
       slashMenuRef.current = next;
       setSlashMenu(next);
     },
-    [disabled, getOverlayPosition, readOnly],
+    [disabled, readOnly],
   );
 
   useEffect(() => {
@@ -1617,8 +1603,7 @@ export default function CommentEditor({
           ref={slashMenuElRef}
           className="kaneo-tiptap-slash-menu"
           style={{
-            ...slashMenuPlacement(slashMenu.top),
-            left: slashMenu.left,
+            overflowY: "auto",
             position: slashMenuPosition,
           }}
         >

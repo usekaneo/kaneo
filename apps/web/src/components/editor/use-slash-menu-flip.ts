@@ -1,50 +1,63 @@
-import { type RefObject, useLayoutEffect, useState } from "react";
-
-const GAP = 8;
-
-type Caret = { top: number; bottom: number };
-
-export function shouldFlipAbove(
-  caret: Caret,
-  menuHeight: number,
-  viewportHeight: number,
-) {
-  const spaceBelow = viewportHeight - caret.bottom - GAP;
-  const spaceAbove = caret.top - GAP;
-  return menuHeight > spaceBelow && spaceAbove > spaceBelow;
-}
+import {
+  autoUpdate,
+  computePosition,
+  flip,
+  offset,
+  shift,
+  size,
+} from "@floating-ui/dom";
+import type { Editor } from "@tiptap/core";
+import { useLayoutEffect, useRef } from "react";
 
 export function useSlashMenuFlip(
-  menuRef: RefObject<HTMLElement | null>,
-  caret: Caret | null,
-  itemCount: number,
+  editor: Editor | null,
+  anchor: { to: number; query: string } | null,
+  strategy: "absolute" | "fixed" = "absolute",
 ) {
-  const [flipped, setFlipped] = useState(false);
-  const caretTop = caret?.top;
-  const caretBottom = caret?.bottom;
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
-    if (caretTop === undefined || caretBottom === undefined) return;
-    const place = () => {
-      if (!menuRef.current) return;
-      setFlipped(
-        shouldFlipAbove(
-          { top: caretTop, bottom: caretBottom },
-          menuRef.current.offsetHeight,
-          window.innerHeight,
-        ),
-      );
+    const menu = menuRef.current;
+    if (!menu || !editor || editor.isDestroyed || anchor?.to === undefined)
+      return;
+    const { view } = editor;
+    let revision = 0;
+    const place = async () => {
+      if (editor.isDestroyed) return;
+      const current = ++revision;
+      const { left, top, bottom } = view.coordsAtPos(view.state.selection.from);
+      const caret = {
+        contextElement: view.dom,
+        getBoundingClientRect: () => new DOMRect(left, top, 0, bottom - top),
+      };
+      const { x, y } = await computePosition(caret, menu, {
+        strategy,
+        placement: "bottom-start",
+        middleware: [
+          offset(8),
+          flip({ crossAxis: false, fallbackPlacements: ["top-start"] }),
+          shift(),
+          size({
+            apply({ availableHeight }) {
+              if (current === revision)
+                menu.style.maxHeight = `${Math.max(0, availableHeight)}px`;
+            },
+          }),
+        ],
+      });
+      if (current !== revision) return;
+      menu.style.left = `${x}px`;
+      menu.style.top = `${y}px`;
     };
-    place();
-    window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
-  }, [caretTop, caretBottom, itemCount, menuRef]);
 
-  return (top: number) =>
-    flipped && caret
-      ? {
-          top: top - (caret.bottom - caret.top) - 2 * GAP,
-          transform: "translateY(-100%)",
-        }
-      : { top };
+    const stop = autoUpdate(view.dom, menu, place);
+    view.dom.addEventListener("scroll", place);
+    return () => {
+      revision++;
+      stop();
+      view.dom.removeEventListener("scroll", place);
+    };
+  }, [editor, anchor?.to, anchor?.query, strategy]);
+
+  return menuRef;
 }

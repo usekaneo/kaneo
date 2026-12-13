@@ -1,5 +1,6 @@
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -10,6 +11,7 @@ import TaskItem from "@tiptap/extension-task-item";
 import { EditorView } from "@tiptap/pm/view";
 import type { Editor } from "@tiptap/react";
 import {
+  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -139,6 +141,8 @@ beforeAll(() => {
     bottom: 0,
   });
 });
+
+afterEach(cleanup);
 
 beforeEach(() => {
   mocks.editors.length = 0;
@@ -284,11 +288,18 @@ describe("CommentEditor image upload insertion", () => {
     const posAtCoords = vi
       .spyOn(EditorView.prototype, "posAtCoords")
       .mockReturnValue({ pos: 1, inside: -1 });
-    uploadMock.mockImplementation(async ({ file }) => ({
-      ...asset,
-      url: `/api/asset/${file.name}`,
-      filename: file.name,
-    }));
+    let finish!: () => void;
+    const uploads = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    uploadMock.mockImplementation(async ({ file }) => {
+      await uploads;
+      return {
+        ...asset,
+        url: `/api/asset/${file.name}`,
+        filename: file.name,
+      };
+    });
     try {
       render(<CommentEditor value="" onChange={() => {}} taskId="task-1" />);
       await waitFor(() => expect(latestEditor()).toBeDefined());
@@ -301,9 +312,13 @@ describe("CommentEditor image upload insertion", () => {
         dataTransfer: { files, getData: () => "" },
       });
 
-      await waitFor(() => expect(toast.dismiss).toHaveBeenCalledTimes(2));
-      expect(toast.success).not.toHaveBeenCalled();
       expect(uploadMock).toHaveBeenCalledTimes(2);
+      await act(async () => finish());
+      expect(toast.dismiss).toHaveBeenCalledTimes(2);
+      expect(toast.success).not.toHaveBeenCalled();
+      const status = screen.getByRole("status");
+      expect(status).toHaveTextContent("first.png");
+      expect(status).toHaveTextContent("second.png");
       expect(editor.getHTML()).toContain("/api/asset/first.png");
       expect(editor.getHTML()).toContain("/api/asset/second.png");
     } finally {

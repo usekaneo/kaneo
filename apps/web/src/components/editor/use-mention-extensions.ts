@@ -9,9 +9,11 @@ import useGetProjectMembers from "@/hooks/queries/workspace-users/use-get-projec
 export function useMentionExtensions(
   projectId: string | undefined,
   enabled: boolean,
+  taskWorkspaceId?: string,
 ) {
   const { data: workspace, isLoading } = useActiveWorkspace();
-  const workspaceId = enabled && !isLoading ? (workspace?.id ?? "") : "";
+  const activeWorkspaceId = isLoading ? "" : (workspace?.id ?? "");
+  const workspaceId = enabled ? (taskWorkspaceId ?? activeWorkspaceId) : "";
   const { data: workspaceUsers } = useGetActiveWorkspaceUsers(
     projectId ? "" : workspaceId,
   );

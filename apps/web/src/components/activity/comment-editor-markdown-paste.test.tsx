@@ -98,6 +98,54 @@ beforeEach(() => {
 });
 
 describe("CommentEditor drafts", () => {
+  it("keeps the slash menu in the scrolling pane when the caret reflows", async () => {
+    const coords = vi
+      .spyOn(EditorView.prototype, "coordsAtPos")
+      .mockReturnValue({ left: 80, right: 80, top: 100, bottom: 120 });
+    const width = vi
+      .spyOn(document.documentElement, "clientWidth", "get")
+      .mockReturnValue(800);
+    const height = vi
+      .spyOn(document.documentElement, "clientHeight", "get")
+      .mockReturnValue(700);
+    const { getByTestId, unmount } = render(
+      <div data-testid="pane" style={{ overflowY: "auto" }}>
+        <CommentEditor onChange={vi.fn()} />
+      </div>,
+    );
+    try {
+      const pane = getByTestId("pane");
+      pane.querySelector<HTMLElement>(
+        ".kaneo-comment-editor-shell",
+      )!.style.position = "relative";
+      Object.defineProperties(pane, {
+        clientWidth: { value: 500 },
+        clientHeight: { value: 300 },
+      });
+      pane.getBoundingClientRect = () => new DOMRect(0, 60, 500, 300);
+      await waitFor(() => expect(latestEditor()).toBeDefined());
+      act(() => {
+        latestEditor().commands.insertContent("/");
+      });
+      const menu = pane.querySelector<HTMLElement>(".kaneo-tiptap-slash-menu")!;
+      Object.defineProperty(menu, "offsetHeight", { value: 140 });
+      await waitFor(() => expect(menu.style.top).toBe("128px"));
+      expect(menu.style.left).toBe("80px");
+
+      // There is still space below in the window, but not inside the pane.
+      coords.mockReturnValue({ left: 28, right: 28, top: 300, bottom: 320 });
+      width.mockReturnValue(550);
+      fireEvent.resize(window);
+      await waitFor(() => expect(menu.style.left).toBe("28px"));
+      expect(menu.style.top).toBe("152px");
+    } finally {
+      unmount();
+      coords.mockRestore();
+      width.mockRestore();
+      height.mockRestore();
+    }
+  });
+
   it("restores unsaved text when the editor is recreated", async () => {
     const onChange = vi.fn();
     const { rerender } = render(

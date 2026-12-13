@@ -20,8 +20,10 @@ export async function notifyDescriptionMentions({
   mentionerId: string | undefined;
 }) {
   const ids = parseMentionIds(description);
-  if (!ids.length) return;
-  const previous = new Set(parseMentionIds(previousDescription));
+  if (!ids?.length) return;
+  const before = parseMentionIds(previousDescription);
+  if (!before) return;
+  const previous = new Set(before);
   const added = ids.filter((id) => id !== mentionerId && !previous.has(id));
   if (!added.length) return;
 
@@ -61,12 +63,21 @@ export async function notifyDescriptionMentions({
           resourceId: task.id,
           resourceType: "task",
         });
-      } catch {
-        console.error("Failed to create mention notification");
+      } catch (error) {
+        console.error("Failed to create mention notification", {
+          taskId: task.id,
+          projectId: task.projectId,
+          recipientId: member.userId,
+          error: error instanceof Error ? error.constructor.name : typeof error,
+        });
       }
     }
-  } catch {
+  } catch (error) {
     // The task has already committed. Retrying creation would duplicate it.
-    console.error("Failed to look up task mention recipients");
+    console.error("Failed to look up task mention recipients", {
+      taskId: task.id,
+      projectId: task.projectId,
+      error: error instanceof Error ? error.constructor.name : typeof error,
+    });
   }
 }

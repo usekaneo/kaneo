@@ -13,6 +13,18 @@ describe("parseMentionIds", () => {
     expect(parseMentionIds(`<p>${tag}</p>`)).toEqual(["alex"]);
   });
 
+  it("recognizes the exact legacy HTML representation", () => {
+    const span = '<span data-type="kaneo-mention" data-id="alex">@Alex</span>';
+    expect(parseMentionIds(span)).toEqual(["alex"]);
+    expect(parseMentionIds(span + tag)).toEqual(["alex"]);
+    expect(parseMentionIds('<span data-id="alex">@Alex</span>')).toEqual([]);
+    expect(parseMentionIds("<code>" + span + "</code>")).toEqual([]);
+  });
+
+  it("skips oversized documents before invoking the Markdown lexer", () => {
+    expect(parseMentionIds(tag + " ".repeat(65536))).toBeNull();
+  });
+
   it.each([
     `\`${tag}\``,
     `~~~html\n${tag}\n~~~`,

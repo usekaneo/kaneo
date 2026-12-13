@@ -174,6 +174,32 @@ describe("notification recipient boundaries", () => {
     expect(await db.select().from(schema.notificationTable)).toHaveLength(1);
   });
 
+  it("does not replay mentions after a legacy or oversized description edit", async () => {
+    const { task, actor, member } = await fixture();
+    const tag = `<kaneo-mention id="${member.user.id}"></kaneo-mention>`;
+    const span = `<span data-type="kaneo-mention" data-id="${member.user.id}">@Alex</span>`;
+    const edit = (description: string) =>
+      updateDescription({
+        id: task.id,
+        currentUserId: actor.user.id,
+        description,
+      });
+
+    await db
+      .update(schema.taskTable)
+      .set({ description: span })
+      .where(eq(schema.taskTable.id, task.id));
+    await edit(tag);
+    await edit("");
+    const oversized = "x".repeat(65536) + tag;
+    await expect(edit(oversized)).resolves.toHaveProperty(
+      "description",
+      oversized,
+    );
+    await edit(tag);
+    expect(await db.select().from(schema.notificationTable)).toHaveLength(0);
+  });
+
   it("does not report a failed task save when recipient lookup fails after commit", async () => {
     const { actor, member, task } = await fixture();
     const description = `<kaneo-mention id="${member.user.id}"></kaneo-mention>`;
@@ -194,6 +220,7 @@ describe("notification recipient boundaries", () => {
       expect(failure).toHaveBeenCalledOnce();
       expect(error).toHaveBeenCalledWith(
         "Failed to look up task mention recipients",
+        { taskId: task.id, projectId: task.projectId, error: "Error" },
       );
     } finally {
       error.mockRestore();
