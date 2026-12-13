@@ -3623,10 +3623,12 @@
 		"backlog": {
 			"pageTitle": "Backlog de {{name}}",
 			"noTasksToMove": "No hay tareas planeadas para mover",
-			"moveAllConfirm": "Mover las {{count}} tareas planeadas a To Do?",
-			"moveAllSuccess": "{{count}} tareas movidas correctamente a To Do",
+			"moveAllToColumnConfirm": "¿Mover todas las tareas planeadas ({{count}}) a «{{column}}»?",
+			"moveAllToColumnSuccess": "Tareas movidas a «{{column}}» ({{count}})",
 			"plan": "Planear",
-			"moveAllTooltip": "Mover todas las planeadas a To Do",
+			"moveAllToBoardTooltip": "Mover todas las tareas planeadas al tablero",
+			"noOpenColumn": "Antes de mover las tareas, añade al tablero una columna abierta con un estado único.",
+			"moveAllChanged": "El backlog o la columna de destino ha cambiado. Revisa el backlog y vuelve a intentarlo.",
 			"moveAll": "Mover todas",
 			"addTask": "Añadir tarea",
 			"sections": {

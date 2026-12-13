@@ -426,6 +426,7 @@ async function getTasksPage(
 
   const columns = projectColumns.map((column) => ({
     id: column.slug,
+    ...(!options.publicOnly && { columnId: column.id }),
     slug: column.slug,
     name: column.name,
     position: column.position,

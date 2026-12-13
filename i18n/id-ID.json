@@ -3518,10 +3518,12 @@
 		"backlog": {
 			"pageTitle": "Backlog {{name}}",
 			"noTasksToMove": "Tidak ada tugas terencana untuk dipindahkan",
-			"moveAllConfirm": "Pindahkan semua {{count}} tugas terencana ke Perlu Dikerjakan?",
-			"moveAllSuccess": "Memindahkan {{count}} tugas ke Perlu Dikerjakan",
+			"moveAllToColumnConfirm": "Pindahkan semua {{count}} tugas yang direncanakan ke “{{column}}”?",
+			"moveAllToColumnSuccess": "{{count}} tugas dipindahkan ke “{{column}}”",
 			"plan": "Rencanakan",
-			"moveAllTooltip": "Pindahkan Semua yang Direncanakan ke Perlu Dikerjakan",
+			"moveAllToBoardTooltip": "Pindahkan semua tugas yang direncanakan ke papan",
+			"noOpenColumn": "Sebelum memindahkan tugas, tambahkan kolom terbuka dengan status unik ke papan.",
+			"moveAllChanged": "Backlog atau kolom tujuan telah berubah. Periksa kembali backlog dan coba lagi.",
 			"moveAll": "Pindahkan Semua",
 			"addTask": "Tambah tugas",
 			"sections": {

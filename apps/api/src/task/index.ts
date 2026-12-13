@@ -187,7 +187,9 @@ const bulkUpdateTasksRoute = createRoute({
       "No access to the project, or missing the permission the operation needs",
     ),
     404: errorResponse("No tasks found"),
-    409: errorResponse("Tasks changed projects; retry the operation"),
+    409: errorResponse(
+      "Tasks changed projects, or the confirmed selection or workflow changed",
+    ),
   },
 });
 
@@ -911,7 +913,8 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
     return c.json(tasks, 200);
   })
   .openapi(bulkUpdateTasksRoute, async (c) => {
-    const { taskIds, operation, value, dueDateTimeZone } = c.req.valid("json");
+    const { taskIds, operation, value, dueDateTimeZone, expectedColumn } =
+      c.req.valid("json");
     const userId = c.get("userId");
 
     if (!userId) {
@@ -928,7 +931,12 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       });
     }
 
+    if (expectedColumn && expectedColumn.workspaceId !== c.get("workspaceId"))
+      throw new HTTPException(409, {
+        message: "Project changed workspaces. Refresh your selection.",
+      });
     const result = await bulkUpdateTasks({
+      expectedColumn,
       taskIds,
       dueDateTimeZone,
       operation,

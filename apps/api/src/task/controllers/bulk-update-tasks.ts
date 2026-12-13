@@ -20,6 +20,11 @@ import { assertAssignableUser } from "../../utils/assert-assignable-user";
 import { validateAndParseDate } from "../../utils/validate-dates";
 import { dueDateResolver } from "./resolve-due-date";
 import { publishTaskMutation } from "./task-mutation-effects";
+import {
+  selectionChanged,
+  type ExpectedColumn,
+  lockConfirmedColumn,
+} from "./lock-confirmed-column";
 import { getSubtaskParentProjects } from "../get-subtask-parent-projects";
 import {
   assertValidPriority,
@@ -36,18 +41,26 @@ type BulkOperation =
   | "updateDueDate";
 
 async function bulkUpdateTasks({
-  taskIds,
+  taskIds: requestedTaskIds,
   operation,
   value,
   dueDateTimeZone,
   userId,
+  expectedColumn,
 }: {
   taskIds: string[];
   operation: BulkOperation;
   value?: string | null;
   dueDateTimeZone?: string;
   userId: string;
+  expectedColumn?: ExpectedColumn;
 }) {
+  if (expectedColumn && operation !== "updateStatus")
+    throw new HTTPException(400, { message: "Invalid column precondition" });
+
+  const taskIds = expectedColumn
+    ? [...new Set(requestedTaskIds)]
+    : requestedTaskIds;
   const tasks = await db
     .select({
       id: taskTable.id,
@@ -61,7 +74,17 @@ async function bulkUpdateTasks({
     })
     .from(taskTable)
     .innerJoin(projectTable, eq(taskTable.projectId, projectTable.id))
-    .where(inArray(taskTable.id, taskIds));
+    .where(
+      and(
+        sql`${taskTable.id} = ANY(${sql.param(taskIds)}::text[])`,
+        expectedColumn && eq(taskTable.projectId, expectedColumn.projectId),
+        expectedColumn &&
+          eq(projectTable.workspaceId, expectedColumn.workspaceId),
+      ),
+    );
+
+  if (expectedColumn && tasks.length !== taskIds.length)
+    throw selectionChanged();
 
   if (tasks.length === 0) {
     throw new HTTPException(404, {
@@ -85,21 +108,25 @@ async function bulkUpdateTasks({
     });
   }
 
-  const [membership] = await db
-    .select({ id: workspaceUserTable.id })
-    .from(workspaceUserTable)
-    .where(
-      and(
-        eq(workspaceUserTable.userId, userId),
-        eq(workspaceUserTable.workspaceId, workspaceId),
-      ),
-    )
-    .limit(1);
+  // The guarded path locks and checks the current role in the transaction,
+  // including the instance admin role for non-members.
+  if (!expectedColumn) {
+    const [membership] = await db
+      .select({ id: workspaceUserTable.id })
+      .from(workspaceUserTable)
+      .where(
+        and(
+          eq(workspaceUserTable.userId, userId),
+          eq(workspaceUserTable.workspaceId, workspaceId),
+        ),
+      )
+      .limit(1);
 
-  if (!membership) {
-    throw new HTTPException(403, {
-      message: "You don't have access to this workspace",
-    });
+    if (!membership) {
+      throw new HTTPException(403, {
+        message: "You don't have access to this workspace",
+      });
+    }
   }
 
   const foundIds = tasks.map((t) => t.id);
@@ -115,6 +142,8 @@ async function bulkUpdateTasks({
       // Validate every project's destination before the first write.
       const destinations = new Map<string, string | null>();
       for (const projectId of projectIds) {
+        // A confirmed move resolves its column under the transaction's locks.
+        if (expectedColumn) continue;
         await assertValidTaskStatus(value, projectId);
         const column = await db.query.columnTable.findFirst({
           where: and(
@@ -125,12 +154,40 @@ async function bulkUpdateTasks({
         destinations.set(projectId, column?.id ?? null);
       }
       const { updatedTasks, beforeById } = await db.transaction(async (tx) => {
+        if (expectedColumn) {
+          destinations.set(
+            expectedColumn.projectId,
+            await lockConfirmedColumn(tx, expectedColumn, value, userId),
+          );
+        }
         const before = await tx
-          .select({ id: taskTable.id, status: taskTable.status })
+          .select({
+            id: taskTable.id,
+            status: taskTable.status,
+            columnId: taskTable.columnId,
+          })
           .from(taskTable)
-          .where(inArray(taskTable.id, foundIds))
+          .where(
+            and(
+              sql`${taskTable.id} = ANY(${sql.param(foundIds)}::text[])`,
+              expectedColumn &&
+                eq(taskTable.projectId, expectedColumn.projectId),
+            ),
+          )
           .orderBy(asc(taskTable.id))
           .for("update");
+        if (
+          expectedColumn &&
+          (before.length !== taskIds.length ||
+            before.some((task) =>
+              value === "archived"
+                ? task.status !== expectedColumn.slug ||
+                  (task.columnId !== null &&
+                    task.columnId !== expectedColumn.columnId)
+                : task.status !== "planned",
+            ))
+        )
+          throw selectionChanged();
         const beforeById = new Map(before.map((task) => [task.id, task]));
         const result: Array<{
           id: string;
@@ -151,7 +208,7 @@ async function bulkUpdateTasks({
             })
             .where(
               and(
-                inArray(taskTable.id, projectTaskIds),
+                sql`${taskTable.id} = ANY(${sql.param(projectTaskIds)}::text[])`,
                 eq(taskTable.projectId, projectId),
               ),
             )
@@ -166,7 +223,7 @@ async function bulkUpdateTasks({
             throw new HTTPException(409, {
               message: "Tasks changed projects; retry the operation",
             });
-          result.push(...changed);
+          for (const task of changed) result.push(task);
         }
         return { updatedTasks: result, beforeById };
       });
