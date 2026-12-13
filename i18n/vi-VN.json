@@ -3069,7 +3069,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Công việc sắp đến hạn",
-				"content": "{{taskTitle}} sẽ đến hạn trong {{leadTime}}"
+				"content": "{{taskTitle}} sẽ đến hạn trong {{leadTime}}",
+				"contentSoon": "{{taskTitle}} sắp đến hạn"
 			},
 			"task_overdue": {
 				"title": "Công việc quá hạn",

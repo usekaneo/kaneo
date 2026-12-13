@@ -3120,7 +3120,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Talebin bitiş tarihi yaklaşıyor",
-				"content": "{{taskTitle}} talebinin bitiş tarihine {{leadTime}} kaldı"
+				"content": "{{taskTitle}} talebinin bitiş tarihine {{leadTime}} kaldı",
+				"contentSoon": "{{taskTitle}} görevinin son tarihi yaklaşıyor"
 			},
 			"task_overdue": {
 				"title": "Talep gecikti",

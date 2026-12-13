@@ -3069,7 +3069,8 @@
 			},
 			"due_date_reminder": {
 				"title": "작업 마감 임박",
-				"content": "{{taskTitle}}이(가) {{leadTime}} 후에 마감됩니다"
+				"content": "{{taskTitle}}이(가) {{leadTime}} 후에 마감됩니다",
+				"contentSoon": "{{taskTitle}} 마감일이 다가옵니다"
 			},
 			"task_overdue": {
 				"title": "작업 기한 초과",

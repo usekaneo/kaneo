@@ -3069,7 +3069,8 @@
 			},
 			"due_date_reminder": {
 				"title": "タスクの期限が近づいています",
-				"content": "「{{taskTitle}}」の期限まであと {{leadTime}} です"
+				"content": "「{{taskTitle}}」の期限まであと {{leadTime}} です",
+				"contentSoon": "「{{taskTitle}}」の期限が近づいています"
 			},
 			"task_overdue": {
 				"title": "タスクの期限が過ぎています",

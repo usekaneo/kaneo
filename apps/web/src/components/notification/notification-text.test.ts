@@ -1,4 +1,7 @@
+import i18n from "i18next";
 import { describe, expect, it } from "vite-plus/test";
+import english from "@i18n/en-US.json";
+import russian from "@i18n/ru-RU.json";
 import type { Notification } from "@/types/notification";
 import {
   getNotificationContent,
@@ -64,5 +67,29 @@ describe("notification display content", () => {
     expect(getNotificationContent(item, t)).toBe(
       "New comment on Launch website: Ready for review",
     );
+  });
+
+  it("uses localized mixed units for delayed reminders", async () => {
+    await i18n.init({
+      lng: "en-US",
+      resources: { "en-US": english, "ru-RU": russian },
+    });
+    const message = (leadTimeMinutes: number) =>
+      getNotificationContent(
+        notification("due_date_reminder", {
+          taskTitle: "Launch",
+          leadTimeMinutes,
+        }),
+        i18n.t,
+      );
+    expect(message(0)).toBe("Launch is due soon");
+    expect(message(1)).toBe("Launch is due in 1 minute");
+    expect(message(60)).toBe("Launch is due in 1 hour");
+    expect(message(119)).toBe("Launch is due in 1 hour, 59 minutes");
+    expect(message(1441)).toBe("Launch is due in 1 day, 1 minute");
+    expect(message(1501)).toBe("Launch is due in 1 day, 1 hour, 1 minute");
+    await i18n.changeLanguage("ru-RU");
+    expect(message(0)).toBe("Скоро истекает срок выполнения задачи «Launch»");
+    expect(message(122)).toMatch(/ 2 часа 2 минуты$/);
   });
 });
