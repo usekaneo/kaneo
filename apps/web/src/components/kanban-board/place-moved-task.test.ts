@@ -13,6 +13,32 @@ describe("placeMovedTask", () => {
     expect(positions(tasks)).toEqual([1, 3, 5]);
   });
 
+  it("writes only the drop in a large spaced column with a trailing null", () => {
+    const tasks = column(
+      0,
+      99,
+      ...Array.from({ length: 10_000 }, (_, i) => (i + 1) * 1024),
+      null,
+    );
+    const before = positions(tasks);
+    placeMovedTask(tasks, 1);
+    const changed = tasks.filter((task, i) => task.position !== before[i]);
+    expect(changed).toHaveLength(1);
+    expect(changed[0]).toEqual({ id: "t1", position: 512 });
+  });
+
+  it("leaves ordered legacy positions outside the gap untouched", () => {
+    const tasks = column(-8, 0, 0, 1, 99, 5, 2_147_483_647, null);
+    placeMovedTask(tasks, 4);
+    expect(positions(tasks)).toEqual([-8, 0, 0, 1, 3, 5, 2_147_483_647, null]);
+  });
+
+  it("renumbers when a missing position would sort after the drop", () => {
+    const tasks = column(1, null, 99, null);
+    placeMovedTask(tasks, 2);
+    expect(positions(tasks)).toEqual([0, 1, 2, 3]);
+  });
+
   it("puts a task dropped at the top below the first position", () => {
     const tasks = column(99, 1, 2, 3, 4);
     placeMovedTask(tasks, 0);
@@ -50,6 +76,12 @@ describe("placeMovedTask", () => {
     const tasks = column(0, 1, 99, 2, 3);
     placeMovedTask(tasks, 2);
     expect(positions(tasks)).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it("stops a local shift before an unrelated legacy tail", () => {
+    const tasks = column(0, 1, 99, 2, 10, null);
+    placeMovedTask(tasks, 2);
+    expect(positions(tasks)).toEqual([0, 1, 2, 3, 10, null]);
   });
 
   it("orders tasks that never had distinct positions", () => {

@@ -225,7 +225,7 @@ it("moves cards between ordinary, planned and archived buckets while preserving 
     }),
   ]);
   expect(updated.columns[1].tasks).toContainEqual(
-    expect.objectContaining({ id: "z", status: "doing", columnId: "doing" }),
+    expect.objectContaining({ id: "z", status: "doing", columnId: null }),
   );
   expect(updated.columns[0].tasks.some((task) => task.id === "a")).toBe(false);
 });

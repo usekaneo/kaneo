@@ -3,7 +3,10 @@ import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { columnTable, projectTable, taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
-import { VIRTUAL_STATUSES } from "../validate-task-fields";
+import {
+  getValidTaskStatuses,
+  VIRTUAL_STATUSES,
+} from "../validate-task-fields";
 import { assertTaskPosition } from "./next-task-position";
 import {
   matchesReorderSnapshot,
@@ -40,16 +43,30 @@ export default async function reorderTasks(
       VIRTUAL_STATUSES.map((status) => [status, null]),
     );
     if (statuses.length > 0) {
-      const projectColumns = await tx
+      // A slug-only move must identify exactly one physical or virtual destination.
+      const destinations = await tx
         .select({ id: columnTable.id, slug: columnTable.slug })
         .from(columnTable)
-        .where(eq(columnTable.projectId, projectId))
-        .orderBy(asc(columnTable.position));
-      for (const column of projectColumns) columns.set(column.slug, column.id);
+        .where(
+          and(
+            eq(columnTable.projectId, projectId),
+            inArray(columnTable.slug, statuses),
+          ),
+        )
+        .orderBy(columnTable.id)
+        .for("share");
+      for (const { id, slug } of destinations) {
+        if (columns.has(slug))
+          throw new HTTPException(409, {
+            message: "The requested status matches more than one destination",
+          });
+        columns.set(slug, id);
+      }
       const invalidStatus = statuses.find((status) => !columns.has(status));
       if (invalidStatus !== undefined) {
+        const valid = await getValidTaskStatuses(projectId, tx);
         throw new HTTPException(400, {
-          message: `Invalid status "${invalidStatus}". Valid statuses for this project: ${[...columns.keys()].join(", ")}`,
+          message: `Invalid status "${invalidStatus}". Valid statuses for this project: ${valid.join(", ")}`,
         });
       }
     }

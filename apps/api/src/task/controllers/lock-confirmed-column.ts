@@ -47,19 +47,47 @@ export async function lockConfirmedColumn(
       message: "You don't have access to this project",
     });
 
-  // Lock the whole workflow so a simultaneous rename cannot make the slug
-  // ambiguous between checking it and moving the selected tasks.
-  const columns = await tx
+  // Take locks in the same immutable order as reorderColumns. Sort by the
+  // positions returned after any wait, which may have changed meanwhile.
+  const locked = tx
     .select({
       id: columnTable.id,
       name: columnTable.name,
+      position: columnTable.position,
       isFinal: columnTable.isFinal,
       slug: columnTable.slug,
     })
     .from(columnTable)
     .where(eq(columnTable.projectId, projectId))
-    .orderBy(columnTable.position, columnTable.id)
-    .for("share");
+    .orderBy(columnTable.id)
+    .for("share")
+    .as("locked_columns");
+  const columns = await tx
+    .select()
+    .from(locked)
+    .orderBy(locked.position, locked.id);
+
+  if (status === "archived") {
+    const matching = columns.filter((column) => column.slug === slug);
+    const source = matching.find((column) => column.id === columnId);
+    if (!source?.isFinal || source.name !== name) throw selectionChanged();
+
+    // Match getTasks: a valid saved link wins, then the first open column,
+    // then the first final column in position and ID order.
+    const ids = new Set(matching.map((column) => column.id));
+    const fallback = matching.find((column) => !column.isFinal) ?? matching[0];
+    return {
+      projectId,
+      destinationId: null,
+      matchesTask(task: { status: string; columnId: string | null }) {
+        const saved = task.columnId;
+        const resolved =
+          saved !== null && ids.has(saved) ? saved : fallback?.id;
+        return task.status === slug && resolved === columnId;
+      },
+    };
+  }
+
   const counts = new Map<string, number>();
   for (const column of columns)
     counts.set(column.slug, (counts.get(column.slug) ?? 0) + 1);
@@ -68,17 +96,19 @@ export async function lockConfirmedColumn(
       column.slug.trim() &&
       !VIRTUAL_STATUSES.some((value) => value === column.slug) &&
       counts.get(column.slug) === 1 &&
-      (status === "archived"
-        ? column.isFinal && column.slug === slug
-        : !column.isFinal),
+      !column.isFinal,
   );
   if (
     !target ||
     target.id !== columnId ||
     target.name !== name ||
     target.slug !== slug ||
-    (status !== "archived" && status !== slug)
+    status !== slug
   )
     throw selectionChanged();
-  return status === "archived" ? null : columnId;
+  return {
+    projectId,
+    destinationId: columnId,
+    matchesTask: (task: { status: string }) => task.status === "planned",
+  };
 }

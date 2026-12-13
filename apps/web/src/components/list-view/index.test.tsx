@@ -225,6 +225,20 @@ it("blocks partial boards, then archives only the filtered column in one request
     wrapper: Providers,
   });
   fireEvent.click(screen.getByTitle(/archiveAllTooltip/));
+  const swapped = {
+    ...project,
+    columns: [
+      {
+        ...project.columns[0],
+        tasks: [{ ...project.columns[0].tasks[0], id: "swap" }],
+      },
+    ],
+  };
+  rerender(<ListView project={swapped} />);
+  const stale = screen.getByRole("button", { name: /actions.archive/ });
+  expect(stale).toBeDisabled();
+  fireEvent.click(stale);
+  expect(m.bulkOperation).not.toHaveBeenCalled();
   const complete = {
     ...project,
     columns: [
@@ -251,9 +265,13 @@ it("blocks partial boards, then archives only the filtered column in one request
     columns: [{ ...done, tasks: [...done.tasks, hidden] }],
   };
   rerender(<ListView project={complete} completeProject={full} />);
-  expect(confirm).toBeEnabled();
+  expect(confirm).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: /actions.cancel/ }));
+  fireEvent.click(screen.getByTitle(/archiveAllTooltip/));
+  const reopened = screen.getByRole("button", { name: /actions.archive/ });
+  expect(reopened).toBeEnabled();
   m.bulkOperation.mockResolvedValueOnce({ success: true, updatedCount: 2 });
-  fireEvent.click(confirm);
+  fireEvent.click(reopened);
   expect(m.mutate).not.toHaveBeenCalled();
   await waitFor(() =>
     expect(m.bulkOperation).toHaveBeenCalledExactlyOnceWith({

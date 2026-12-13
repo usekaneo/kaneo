@@ -1,3 +1,4 @@
+import { boardColumnKeys } from "@/lib/board-column-keys";
 import { getColumnIcon } from "@/lib/column";
 import type { ProjectWithTasks } from "@/types/project";
 import type Task from "@/types/task";
@@ -13,14 +14,15 @@ export function PublicKanbanView({
   onTaskClick,
 }: PublicKanbanViewProps) {
   const columns = project.columns ?? [];
+  const keys = boardColumnKeys(columns);
 
   return (
     <div className="flex-1 min-h-0 overflow-x-auto [-webkit-overflow-scrolling:touch]">
       <div className="flex gap-3 p-3 h-full min-w-max">
-        {columns.map((column) => {
+        {columns.map((column, index) => {
           return (
             <div
-              key={column.id}
+              key={keys[index]}
               className="h-full flex-1 min-w-80 max-w-96 flex-shrink-0"
             >
               <div className="flex flex-col h-full w-full min-h-0 backdrop-blur-xs rounded-lg bg-sidebar border border-border/50">

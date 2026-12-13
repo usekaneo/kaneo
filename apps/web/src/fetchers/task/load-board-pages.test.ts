@@ -278,3 +278,38 @@ it("retains distinct columns that share a slug across metadata pages", async () 
     "second",
   ]);
 });
+
+it("separates identical public columns and rejoins repeats using their page keys", async () => {
+  const result = await loadBoardPages(async (_, related = 1) => {
+    const next = page(1, 1);
+    const key = related === 2 ? "two" : "one";
+    const column = next.data.columns[0];
+    Object.assign(column, { pageKey: key });
+    column.tasks = [task(key)];
+    next.data.isPublic = true;
+    return {
+      data: next.data,
+      pagination: { ...next.pagination, relatedTotalPages: 3 },
+    };
+  });
+  expect(
+    result.columns.map((column) => column.tasks.map((item) => item.id)),
+  ).toEqual([["one"], ["two"]]);
+});
+
+it("keeps same-slug public columns separate across metadata pages without private IDs", async () => {
+  const loaded = await loadBoardPages(async (_, related = 1) => {
+    const next = page(1, 1);
+    const column = next.data.columns[0];
+    column.name = related === 1 ? "First" : "Second";
+    column.tasks = [task(column.name)];
+    next.data.isPublic = true;
+    return {
+      data: next.data,
+      pagination: { ...next.pagination, relatedTotalPages: 2 },
+    };
+  });
+  expect(
+    loaded.columns.map((column) => column.tasks.map(({ id }) => id)),
+  ).toEqual([["First"], ["Second"]]);
+});

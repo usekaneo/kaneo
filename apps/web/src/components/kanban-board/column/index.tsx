@@ -4,6 +4,7 @@ import { memo, useState } from "react";
 import { cn } from "@/lib/cn";
 import { useBackgroundStore } from "@/store/background";
 import type { ProjectWithTasks } from "@/types/project";
+import { columnKey } from "../column-key";
 import ColumnDropzone from "./column-dropzone";
 import { ColumnHeader } from "./column-header";
 import { ColumnSortHint } from "./column-sort-hint";
@@ -61,7 +62,7 @@ function Column({
   animateEntries = true,
 }: ColumnProps) {
   const { setNodeRef, isOver } = useDroppable({
-    id: column.id,
+    id: columnKey(column),
     data: { type: "column", column },
   });
   const { background } = useBackgroundStore();
@@ -73,7 +74,7 @@ function Column({
     <div
       ref={setNodeRef}
       className={columnVariants({
-        isDropzoneOver: isOver,
+        isDropzoneOver: isOver && !disableDragDrop,
         backgroundImage: !!background,
       })}
     >

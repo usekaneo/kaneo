@@ -18,7 +18,8 @@ import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import { MAX_REORDER_TASKS } from "@/lib/task-reorder-limits";
 import { toast } from "@/lib/toast";
 import { useTranslation } from "react-i18next";
-import { canReplayMove } from "./can-replay-move";
+import { canReplayMove, captureBoardMove } from "./can-replay-move";
+import { columnKey, duplicateStatuses } from "./column-key";
 import { boardCollisionDetection } from "./board-collision-detection";
 import { findTaskColumn } from "./drag-preview/find-task-column";
 import { moveBoardTask } from "./move-task";
@@ -148,7 +149,9 @@ function KanbanBoard({
   };
 
   const handleDragOver = ({ active, over }: DragOverEvent) => {
-    if (!over || disableDragDrop) {
+    const destination =
+      over && findTaskColumn(queuedProject, over.id.toString());
+    if (!over || !destination || disableDragDrop) {
       setSortHintColumnId(null);
       dragPreview.clear();
       return;
@@ -157,9 +160,7 @@ function KanbanBoard({
       dragPreview.hover(active, over);
       return;
     }
-    setSortHintColumnId(
-      findTaskColumn(queuedProject, over.id.toString())?.id ?? null,
-    );
+    setSortHintColumnId(columnKey(destination));
   };
 
   const onCancel = () => toast.error(t("tasks:board.reorderFailed"));
@@ -250,6 +251,15 @@ function KanbanBoard({
     projectTasks,
   ]);
   const dragPreview = useDragPreview(queuedProject);
+  const ambiguous = useMemo(
+    () => duplicateStatuses(completeProject.columns),
+    [completeProject.columns],
+  );
+  const queueBoardMove = (move: BoardMove) => {
+    const captured = captureBoardMove(queuedProject, move);
+    if (!captured) return onCancel();
+    queueMove(captured);
+  };
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     const activeId = active.id.toString();
@@ -260,7 +270,7 @@ function KanbanBoard({
     setDisableDropAnimation(Boolean(overId));
     resetDrag();
     if (!overId) return;
-    queueMove({
+    queueBoardMove({
       activeId,
       overId: placement?.overId ?? overId,
       insertAfterTarget: placement?.insertAfterTarget,
@@ -272,14 +282,14 @@ function KanbanBoard({
     selection: useBulkSelectionStore,
     getGroups: () =>
       queuedProject.columns.map((column) => ({
-        id: column.id,
+        id: columnKey(column),
         taskIds: column.tasks.map((task) => task.id),
       })),
     project,
     enabled: activeId === null,
     canMove: !disableDragDrop,
     onMove: (activeId, overId, expectedGroupId) =>
-      queueMove({ activeId, overId, expectedGroupId }),
+      queueBoardMove({ activeId, overId, expectedGroupId }),
   });
 
   if (!project?.columns) {
@@ -360,7 +370,7 @@ function KanbanBoard({
           <div className="flex h-full min-w-max gap-4 px-4 py-4 md:px-5">
             {(dragPreview.preview ?? queuedProject).columns.map((column) => (
               <div
-                key={column.id}
+                key={columnKey(column)}
                 className="h-full max-w-96 min-w-[min(20rem,calc(100vw-4.5rem))] shrink-0 flex-1 snap-start"
               >
                 <Column
@@ -372,7 +382,7 @@ function KanbanBoard({
                       : null
                   }
                   sortHint={
-                    column.id === sortHintColumnId
+                    columnKey(column) === sortHintColumnId
                       ? t("tasks:kanban.automaticallySortedHint", {
                           sort: t(
                             sortedByNumber
@@ -382,7 +392,9 @@ function KanbanBoard({
                         })
                       : undefined
                   }
-                  disableDragDrop={disableDragDrop}
+                  disableDragDrop={
+                    disableDragDrop || ambiguous.has(column.slug)
+                  }
                   disableSorting={isAutomaticallySorted}
                   disableCollectionActions={disableCollectionActions}
                   animateEntries={!isLoadingPages}

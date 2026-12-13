@@ -40,7 +40,11 @@ export function useProjectTaskView({
   const options = useTaskFilterOptions(projectId, workspaceId);
   const { setFilters, filters: saved } = filters;
   useEffect(() => {
-    const changes = expandMultiselectFilters(saved, options.customFields);
+    const changes = expandMultiselectFilters(
+      saved,
+      options.customFields,
+      options.filterValuesForMigration,
+    );
     if (!changes) return;
     setFilters((current) =>
       current.customFields === saved.customFields &&
@@ -48,7 +52,12 @@ export function useProjectTaskView({
         ? { ...current, ...changes }
         : current,
     );
-  }, [saved, options.customFields, setFilters]);
+  }, [
+    saved,
+    options.customFields,
+    options.filterValuesForMigration,
+    setFilters,
+  ]);
   const tasks = useMemo(
     () =>
       scopeTasks(project, scope).filter(
