@@ -116,14 +116,15 @@ export async function verifyApiKey(
     const usage = evaluateApiKeyUsage(apiKey, now, true);
     if (usage.status !== "valid") return usage;
 
-    const { remaining, lastRefillAt, requestCount, rateLimit } = usage;
+    const { remaining, lastRefillAt, lastRequest, requestCount, rateLimit } =
+      usage;
     await tx
       .update(schema.apikeyTable)
       .set({
         remaining,
         lastRefillAt,
         requestCount,
-        lastRequest: now,
+        lastRequest,
         updatedAt: now,
       })
       .where(eq(schema.apikeyTable.id, apiKey.id));
@@ -148,7 +149,7 @@ export async function verifyApiKey(
         rateLimitMax: apiKey.rateLimitMax,
         requestCount,
         remaining,
-        lastRequest: now,
+        lastRequest,
         metadata: apiKey.metadata
           ? (JSON.parse(apiKey.metadata) as Record<string, unknown>)
           : null,
