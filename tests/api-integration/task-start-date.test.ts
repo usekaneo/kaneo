@@ -74,7 +74,8 @@ it("sets and clears only the start date without assignment permission and refres
       expect(response.status).toBe(200);
       expect(await response.json()).toMatchObject({
         startDate,
-        description: task.description,
+        description: null,
+        descriptionDeferred: true,
       });
       expect(await db.query.taskTable.findFirst()).toEqual({
         ...task,
@@ -93,6 +94,26 @@ it("sets and clears only the start date without assignment permission and refres
     removeConnection(task.projectId, connection);
     await shutdownWebSocketAdapter();
   }
+});
+
+it("keeps boundary-sized text in a date response and full text in a content edit", async () => {
+  const { task } = await fixture();
+  const boundary = "ä".repeat(32 * 1024);
+  await db
+    .update(schema.taskTable)
+    .set({ description: boundary })
+    .where(eq(schema.taskTable.id, task.id));
+  const edit = await patchTask(task.id, { startDate: "2030-01-19" });
+  expect(edit.status).toBe(200);
+  expect(await edit.json()).toMatchObject({
+    description: boundary,
+    descriptionDeferred: false,
+  });
+  const description = boundary + "ä";
+  const updated = await patchTask(task.id, { description, startDate: null });
+  expect(updated.status).toBe(200);
+  expect(await updated.json()).toMatchObject({ description, startDate: null });
+  expect((await db.query.taskTable.findFirst())?.description).toBe(description);
 });
 
 it("rejects missing and invalid date changes", async () => {

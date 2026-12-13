@@ -69,4 +69,108 @@ describe("invalidateTaskRelations", () => {
     }
     client.clear();
   });
+
+  it.each(["initial", "background", "direct"])(
+    "refreshes newly returned links from an older %s request exactly once",
+    async (kind) => {
+      const client = new QueryClient({
+        defaultOptions: { queries: { refetchOnMount: false, retry: false } },
+      });
+      const key = ["task-relations", kind === "direct" ? "child" : "parent"];
+      if (kind === "background") client.setQueryData(key, []);
+      const stale = [
+        {
+          sourceTaskId: "parent",
+          targetTaskId: "child",
+          targetTask: { status: "done" },
+        },
+      ];
+      const fresh = [{ ...stale[0], targetTask: { status: "archived" } }];
+      let finish!: () => void;
+      const response = new Promise<typeof stale>((resolve) => {
+        finish = () => resolve(stale);
+      });
+      const fetchRelations = vi
+        .fn()
+        .mockReturnValueOnce(response)
+        .mockResolvedValue(fresh);
+      const pending = client.fetchQuery({
+        queryKey: key,
+        queryFn: fetchRelations,
+      });
+      try {
+        const first = invalidateTaskRelations(
+          client,
+          new Set(["child", "sibling"]),
+        );
+        const duplicate = invalidateTaskRelations(client, "child");
+        expect(fetchRelations).toHaveBeenCalledOnce();
+        finish();
+        await Promise.all([pending, first, duplicate]);
+        await vi.waitFor(() => expect(client.getQueryData(key)).toEqual(fresh));
+        expect(fetchRelations).toHaveBeenCalledTimes(2);
+      } finally {
+        finish();
+        client.clear();
+      }
+    },
+  );
+
+  it("does not await or refetch unrelated in-flight lists or project edges", async () => {
+    const client = new QueryClient();
+    const peer = ["task-relations", "other"];
+    const summary = ["task-relations", "project", "p"];
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const load = vi.fn(async (targetTaskId: string) => {
+      await pending;
+      return [{ sourceTaskId: "other", targetTaskId }];
+    });
+    const requests = [
+      client.fetchQuery({ queryKey: peer, queryFn: () => load("different") }),
+      client.fetchQuery({ queryKey: summary, queryFn: () => load("child") }),
+    ];
+    try {
+      await invalidateTaskRelations(client, new Set(["child"]));
+      finish();
+      await Promise.all(requests);
+      expect(load).toHaveBeenCalledTimes(2);
+      expect(client.getQueryState(peer)?.isInvalidated).toBe(false);
+      expect(client.getQueryState(summary)?.isInvalidated).toBe(false);
+    } finally {
+      finish();
+      client.clear();
+    }
+  });
+
+  it("ignores an abandoned list when the same key is reused", async () => {
+    const client = new QueryClient();
+    const key = ["task-relations", "parent"];
+    const link = { sourceTaskId: "parent", targetTaskId: "child" };
+    let finish!: () => void;
+    const pending = client.fetchQuery({
+      queryKey: key,
+      queryFn: () =>
+        new Promise((resolve) => {
+          finish = () => resolve([link]);
+        }),
+    });
+    try {
+      await invalidateTaskRelations(client, "child");
+      client.removeQueries({ queryKey: key });
+      const fresh = [{ ...link, targetTask: { status: "archived" } }];
+      const load = vi.fn(async () => fresh);
+      await client.fetchQuery({ queryKey: key, queryFn: load });
+      finish();
+      await Promise.allSettled([pending]);
+      expect(load).toHaveBeenCalledOnce();
+      expect(client.getQueryData(key)).toEqual(fresh);
+      expect(client.getQueryState(key)?.isInvalidated).toBe(false);
+    } finally {
+      finish();
+      client.clear();
+    }
+  });
 });

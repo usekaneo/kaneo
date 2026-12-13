@@ -3,6 +3,7 @@ import {
   cleanup,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
   within,
@@ -11,13 +12,18 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import useBulkSelectionStore from "@/store/bulk-selection";
 import { BulkBar } from "./bulk-bar";
+import { useBulkActions } from "./use-bulk-actions";
 import { useBulkRequestStore } from "./bulk-request-store";
 
-const { bulkDelete, canEdit, success } = vi.hoisted(() => ({
-  bulkDelete: vi.fn().mockResolvedValue(undefined),
-  canEdit: vi.fn(() => false),
-  success: vi.fn(),
-}));
+const { bulkArchive, bulkDelete, bulkPriority, canEdit, success } = vi.hoisted(
+  () => ({
+    bulkArchive: vi.fn(),
+    bulkPriority: vi.fn(),
+    bulkDelete: vi.fn().mockResolvedValue(undefined),
+    canEdit: vi.fn(() => false),
+    success: vi.fn(),
+  }),
+);
 
 vi.mock("react-i18next", async () => ({
   ...(await vi.importActual<typeof import("react-i18next")>("react-i18next")),
@@ -28,7 +34,12 @@ vi.mock("react-i18next", async () => ({
 }));
 
 vi.mock("@/hooks/mutations/task/use-bulk-operations", () => ({
-  useBulkOperations: () => ({ bulkDelete, isDeleting: false }),
+  useBulkOperations: () => ({
+    bulkArchive,
+    bulkDelete,
+    bulkPriority,
+    isDeleting: false,
+  }),
 }));
 
 vi.mock("@/hooks/queries/task/use-cached-project", () => ({
@@ -60,19 +71,21 @@ vi.mock("@/lib/toast", () => ({ toast: { success } }));
 
 afterEach(() => {
   cleanup();
+  vi.clearAllMocks();
   canEdit.mockReset();
   useBulkSelectionStore.setState(useBulkSelectionStore.getInitialState());
   useBulkRequestStore.setState(useBulkRequestStore.getInitialState());
 });
 
 function BoardBulkBar() {
-  const { selectedTaskIds, clearSelection, selectAll } =
+  const { selectionTokens, clearSelection, removeFromSelection, selectAll } =
     useBulkSelectionStore();
   return (
     <BulkBar
       variant="board"
-      selectedTaskIds={selectedTaskIds}
+      selectionTokens={selectionTokens}
       clearSelection={clearSelection}
+      removeFromSelection={removeFromSelection}
       selectAll={selectAll}
       getFocusedTaskId={() => null}
     />
@@ -81,10 +94,9 @@ function BoardBulkBar() {
 
 it("keeps all actions and keyboard pickers available when the count wraps", async () => {
   canEdit.mockReturnValue(true);
-  const selectedTaskIds = new Set(
-    Array.from({ length: 10_000 }, (_, i) => `task-${i}`),
-  );
-  useBulkSelectionStore.setState({ selectedTaskIds });
+  useBulkSelectionStore
+    .getState()
+    .selectTasks(Array.from({ length: 10_000 }, (_, i) => `task-${i}`));
   render(<BoardBulkBar />, { wrapper: TooltipProvider });
   const toolbar = screen.getByRole("toolbar");
   expect(toolbar).toHaveClass("flex-wrap", "max-sm:min-h-12");
@@ -116,6 +128,35 @@ it("keeps all actions and keyboard pickers available when the count wraps", asyn
   ).toBeVisible();
 });
 
+it("keeps new selections while an archive is refreshing the board", async () => {
+  canEdit.mockReturnValue(true);
+  let finishRefresh!: () => void;
+  bulkArchive.mockReturnValueOnce(
+    new Promise<void>((resolve) => {
+      finishRefresh = resolve;
+    }),
+  );
+  const { selectTask } = useBulkSelectionStore.getState();
+  selectTask("task-1");
+  render(<BoardBulkBar />, { wrapper: TooltipProvider });
+  fireEvent.click(
+    screen.getByRole("button", { name: "tasks:bulk.moreActions" }),
+  );
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: "tasks:bulk.archive" }),
+  );
+  expect(bulkArchive).toHaveBeenCalledExactlyOnceWith(["task-1"]);
+
+  act(() => selectTask("task-2"));
+  await act(async () => finishRefresh());
+
+  expect(useBulkSelectionStore.getState()).toMatchObject({
+    selectedTaskIds: new Set(["task-2"]),
+    selectionAnchorId: "task-2",
+    isSelectMode: true,
+  });
+});
+
 it("deletes only the tasks confirmed before selecting all with the keyboard", async () => {
   const { selectTask, setAvailableTasks } = useBulkSelectionStore.getState();
   setAvailableTasks(["task-1", "task-2", "task-3"]);
@@ -141,7 +182,50 @@ it("deletes only the tasks confirmed before selecting all with the keyboard", as
     expect(success).toHaveBeenCalledWith("tasks:bulk.deleteSuccess 1", {
       icon: expect.anything(),
     });
-    expect(useBulkSelectionStore.getState().selectedTaskIds.size).toBe(0);
+    expect(useBulkSelectionStore.getState().selectedTaskIds).toEqual(
+      new Set(["task-2", "task-3"]),
+    );
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 });
+
+it.each(["priority", "archive", "delete"])(
+  "keeps a task selected again while %s is pending",
+  async (operation) => {
+    const { selectTask, deselectTask, selectTasks } =
+      useBulkSelectionStore.getState();
+    selectTasks(["a", "b"]);
+    const { result } = renderHook(() => {
+      const { selectionTokens, removeFromSelection } = useBulkSelectionStore();
+      return useBulkActions(selectionTokens, removeFromSelection);
+    });
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    if (operation === "delete") {
+      bulkDelete.mockReturnValueOnce(pending);
+      act(() => result.current.deleteConfirm.request());
+      act(() => void result.current.deleteConfirm.confirm());
+    } else if (operation === "archive") {
+      bulkArchive.mockReturnValueOnce(pending);
+      act(() => void result.current.archive());
+    } else {
+      bulkPriority.mockReturnValueOnce(pending);
+      act(() => void result.current.setPriority("urgent"));
+    }
+
+    act(() => {
+      deselectTask("a");
+      selectTask("a");
+    });
+    await act(async () => finish());
+
+    expect(success).toHaveBeenCalledOnce();
+    expect(useBulkSelectionStore.getState()).toMatchObject({
+      selectedTaskIds: new Set(["a"]),
+      selectionAnchorId: "a",
+      isSelectMode: true,
+    });
+  },
+);

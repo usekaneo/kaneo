@@ -1,3 +1,4 @@
+import { drainEventWork } from "../../apps/api/src/events/pending";
 import { eq } from "drizzle-orm";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 import db, {
@@ -513,3 +514,53 @@ it.each([
       );
   },
 );
+
+it("commits an archive with its history before returning and records it only once", async () => {
+  const { archive, read, columns, tasks, user } = await fixture();
+  const taskId = tasks[0].id;
+  await db
+    .update(schema.taskTable)
+    .set({ status: columns.done.slug, columnId: columns.done.id })
+    .where(eq(schema.taskTable.id, taskId));
+
+  const gate = await getDatabasePool().connect();
+  let response: Promise<Response> | undefined;
+  try {
+    await gate.query("BEGIN");
+    await gate.query('LOCK TABLE "activity" IN SHARE MODE');
+    response = Promise.resolve(archive(columns.done.id, [taskId]));
+    await vi.waitFor(
+      async () => {
+        await gate.query("SELECT pg_stat_clear_snapshot()");
+        const waiting = await gate.query(
+          `SELECT 1 FROM pg_stat_activity WHERE datname = current_database()
+          AND wait_event_type = 'Lock' AND query ILIKE '%insert into "activity"%'`,
+        );
+        expect(waiting.rowCount).toBeGreaterThan(0);
+      },
+      { timeout: 5000 },
+    );
+    // Another session cannot see an archived task without its history row.
+    expect((await read(0))?.status).toBe(columns.done.slug);
+  } finally {
+    await gate.query("ROLLBACK");
+    gate.release();
+    await Promise.allSettled([response]);
+  }
+  expect((await response).status).toBe(200);
+  const history = () =>
+    db.query.activityTable.findMany({
+      where: eq(schema.activityTable.taskId, taskId),
+    });
+  const entries = await history();
+  expect(entries).toMatchObject([
+    {
+      taskId,
+      userId: user.id,
+      type: "status_changed",
+      eventData: { oldStatus: columns.done.slug, newStatus: "archived" },
+    },
+  ]);
+  await drainEventWork();
+  expect(await history()).toEqual(entries);
+});

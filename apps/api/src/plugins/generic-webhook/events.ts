@@ -275,7 +275,7 @@ export async function handleTaskCreated(
     "task.created",
     event.taskId,
     event.projectId,
-    event.userId,
+    event.currentUserId ?? null,
     {
       title: event.title,
       description: event.description,

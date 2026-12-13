@@ -49,3 +49,57 @@ it("sends a backlog precondition only when requested and returns the server coun
     client.clear();
   }
 });
+
+it.each([
+  "archive",
+  "status",
+  "backlog",
+  "board",
+  "assignee",
+  "priority",
+] as const)(
+  "refreshes the related task after a bulk %s change",
+  async (action) => {
+    const client = new QueryClient();
+    const related = ["task-relations", "parent"];
+    const unrelated = ["task-relations", "other"];
+    const reload = vi.fn(async () => []);
+    client.setQueryDefaults(related, { queryFn: reload });
+    client.setQueryData(related, [
+      { sourceTaskId: "parent", targetTaskId: "a" },
+    ]);
+    client.setQueryData(unrelated, [
+      { sourceTaskId: "b", targetTaskId: "other" },
+    ]);
+    const { result, unmount } = renderHook(useBulkOperations, {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+    const taskIds = ["a"];
+    patch.mockResolvedValueOnce(
+      Response.json({ success: true, updatedCount: 1 }),
+    );
+    const operations = {
+      archive: () => result.current.bulkArchive(taskIds),
+      status: () =>
+        result.current.bulkChangeStatus({ taskIds, status: "done" }),
+      backlog: () => result.current.bulkMoveToBacklog(taskIds),
+      board: () =>
+        result.current.bulkMoveToBoard({ taskIds, status: "review" }),
+      assignee: () => result.current.bulkAssign({ taskIds, userId: "member" }),
+      priority: () =>
+        result.current.bulkPriority({ taskIds, priority: "high" }),
+    };
+    try {
+      await act(async () => {
+        await operations[action]();
+      });
+      expect(reload).toHaveBeenCalledOnce();
+      expect(client.getQueryState(unrelated)?.isInvalidated).toBe(false);
+    } finally {
+      unmount();
+      client.clear();
+    }
+  },
+);
