@@ -10,6 +10,7 @@ const UNAVAILABLE_REASON_KEYS: Record<
   string
 > = {
   paused: "settings:notificationsPage.statusPaused",
+  requiresSmtp: "settings:adminSettings.requiresSmtp",
   off: "settings:notificationsPage.channelOff",
   notConnected: "settings:notificationsPage.channelNotConnected",
 };
@@ -32,6 +33,7 @@ export function WorkspaceRuleChannelRow({
   const { t } = useTranslation();
   const id = useId();
   const available = availability === "available";
+  const canOptOut = availability === "requiresSmtp" && checked;
 
   return (
     <div className="flex min-h-11 items-center gap-3 px-3.5 py-2">
@@ -45,13 +47,14 @@ export function WorkspaceRuleChannelRow({
         {name}
       </Label>
       {available ? null : (
-        <span className="text-xs text-muted-foreground">
+        <span id={`${id}-reason`} className="text-xs text-muted-foreground">
           {t(UNAVAILABLE_REASON_KEYS[availability])}
         </span>
       )}
       <Switch
-        checked={available && checked}
-        disabled={!available || disabled}
+        aria-describedby={available ? undefined : `${id}-reason`}
+        checked={checked}
+        disabled={disabled || (!available && !canOptOut)}
         id={id}
         onCheckedChange={onCheckedChange}
       />

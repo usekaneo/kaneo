@@ -3,6 +3,7 @@ import { File } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 
 import { i18n } from "./i18n";
+import { imageContentType } from "./image-content-type";
 import { ApiError, resolveUrl } from "./api/client";
 import { api } from "./api/endpoints";
 import { sessionStore } from "./session";
@@ -40,17 +41,14 @@ export async function uploadTaskImageAsset(
   const asset = await pickImage();
   if (!asset) return null;
   const file = asset.file ?? new File(asset.uri);
-  const contentType =
-    asset.mimeType?.trim() || file.type?.trim() || "application/octet-stream";
-  const filename =
-    asset.fileName ??
-    (contentType.startsWith("image/")
-      ? `image.${contentType.slice(6)}`
-      : "image");
   // Expo replaces Content-Type with a Blob’s type, which can be empty on Android.
   // Both the MIME type and the exact byte count are part of the signature.
   const body = await file.arrayBuffer();
   const size = body.byteLength;
+  const contentType = imageContentType(body, asset.mimeType, file.type);
+  if (!contentType)
+    throw new ApiError(i18n.t("mobile:errors.unsupportedImage"));
+  const filename = asset.fileName?.trim() || `image.${contentType.slice(6)}`;
 
   const upload = await api.createImageUpload(taskId, {
     filename,

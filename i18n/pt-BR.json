@@ -4707,6 +4707,7 @@
 			"tooManyRequests": "Muitas solicitações. Aguarde um momento.",
 			"unreachable": "Não foi possível acessar o servidor. Verifique sua conexão e o endereço do servidor.",
 			"httpsRequired": "Use um endereço HTTPS para entrar com segurança.",
+			"unsupportedImage": "Este formato de imagem não é compatível. Escolha outra imagem.",
 			"uploadFailed": "Falha no envio ({{status}})"
 		},
 		"home": {

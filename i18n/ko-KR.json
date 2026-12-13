@@ -4547,6 +4547,7 @@
 			"tooManyRequests": "요청이 너무 많습니다. 잠시 기다려 주세요.",
 			"unreachable": "서버에 연결할 수 없습니다. 연결 상태와 서버 주소를 확인하세요.",
 			"httpsRequired": "안전하게 로그인하려면 HTTPS 주소로 연결하세요.",
+			"unsupportedImage": "지원하지 않는 이미지 형식입니다. 다른 이미지를 선택하세요.",
 			"uploadFailed": "업로드에 실패했습니다({{status}})"
 		},
 		"home": {

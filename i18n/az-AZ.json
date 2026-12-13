@@ -4627,6 +4627,7 @@
 			"tooManyRequests": "Həddindən artıq sorğu. Bir az gözləyin.",
 			"unreachable": "Serverə qoşulmaq olmur. Bağlantınızı və server ünvanını yoxlayın.",
 			"httpsRequired": "Təhlükəsiz qoşulmaq üçün HTTPS ünvanından istifadə edin.",
+			"unsupportedImage": "Bu şəkil formatı dəstəklənmir. Başqa şəkil seçin.",
 			"uploadFailed": "Yükləmə alınmadı ({{status}})"
 		},
 		"home": {
