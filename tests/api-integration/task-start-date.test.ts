@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 import db, { getDatabase, schema } from "../../apps/api/src/database";
+import { drainEventWork } from "../../apps/api/src/events/pending";
 import { createApp } from "../../apps/api/src/index";
 import {
   addConnection,
@@ -48,7 +49,7 @@ async function fixture(canUpdate = true) {
       dueDate: new Date("2030-01-20"),
     })
     .returning();
-  return { user, workspace, task };
+  return { user, workspace, task, columns };
 }
 
 it("sets and clears only the start date without assignment permission and refreshes other boards", async () => {
@@ -160,3 +161,63 @@ it("rechecks access when the task was moved to a restricted project after author
     ),
   ).toBe(true);
 });
+
+it("leaves a completed task's pending recurrence untouched on a date edit", async () => {
+  const { task, columns } = await fixture();
+  const recurrence = {
+    frequency: "weekly",
+    interval: 1,
+    timeZone: "UTC",
+  } as const;
+  await db
+    .update(schema.projectTable)
+    .set({ lastTaskNumber: 1 })
+    .where(eq(schema.projectTable.id, task.projectId));
+  await db
+    .update(schema.taskTable)
+    .set({
+      recurrence,
+      number: 1,
+      description: "Recurring",
+      userId: null,
+      status: columns.done.slug,
+      columnId: columns.done.id,
+    })
+    .where(eq(schema.taskTable.id, task.id));
+  expect((await patchTask(task.id, { startDate: "2030-01-19" })).status).toBe(
+    200,
+  );
+  await drainEventWork();
+  const tasks = await db.query.taskTable.findMany();
+  expect(tasks).toHaveLength(1);
+  expect(tasks[0]?.recurrence).toEqual(recurrence);
+});
+
+it.each(["member", "role"])(
+  "rechecks the %s after middleware authorization",
+  async (change) => {
+    const { task, user, workspace } = await fixture();
+    const transaction = db.transaction.bind(db);
+    vi.spyOn(getDatabase(), "transaction").mockImplementationOnce(
+      async (apply, config) => {
+        if (change === "member") {
+          await db
+            .delete(schema.workspaceUserTable)
+            .where(eq(schema.workspaceUserTable.userId, user.id));
+        } else {
+          await db
+            .update(schema.workspaceRoleTable)
+            .set({
+              permission: JSON.stringify({ task: ["read"], project: ["read"] }),
+            })
+            .where(eq(schema.workspaceRoleTable.workspaceId, workspace.id));
+        }
+        return transaction(apply, config);
+      },
+    );
+    expect((await patchTask(task.id, { startDate: "2030-01-12" })).status).toBe(
+      403,
+    );
+    expect(await db.query.taskTable.findFirst()).toEqual(task);
+  },
+);

@@ -12425,6 +12425,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "dueDateTimeZone": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "For calendar-day due date edits, send the picker's time zone alongside its timestamp. A same-day selection before the start time uses the start time. Omit for exact instants."
+                  },
                   "taskIds": {
                     "type": "array",
                     "items": {
@@ -14342,6 +14347,11 @@
                 "properties": {
                   "dueDate": {
                     "type": "string"
+                  },
+                  "dueDateTimeZone": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "For calendar-day due date edits, send the picker's time zone alongside its timestamp. A same-day selection before the start time uses the start time. Omit for exact instants."
                   }
                 }
               }

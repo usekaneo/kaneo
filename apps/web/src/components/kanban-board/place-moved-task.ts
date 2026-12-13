@@ -2,6 +2,8 @@ type Positioned = { position?: number | null };
 
 const SPACING = 1024;
 const MAX_SHIFT = 4;
+// Match the API's reorder limit and leave room for PostgreSQL's next integer.
+const MAX_TASK_POSITION = 2_147_483_646;
 
 function costAfter(tasks: Positioned[], index: number) {
   let floor = (tasks[index - 1]?.position ?? -1) + 1;
@@ -49,7 +51,7 @@ function shiftAfter(tasks: Positioned[], index: number) {
   }
 }
 
-export function placeMovedTask(tasks: Positioned[], index: number) {
+function placeInGap(tasks: Positioned[], index: number) {
   const low = tasks[index - 1]?.position ?? -1;
   const next = tasks[index + 1]?.position;
   if (next == null) {
@@ -70,4 +72,38 @@ export function placeMovedTask(tasks: Positioned[], index: number) {
   tasks.forEach((task, position) => {
     task.position = (position + 1) * SPACING;
   });
+}
+
+export function placeMovedTask(
+  tasks: Positioned[],
+  index: number,
+  appendOnly = false,
+) {
+  if (appendOnly) {
+    // An automatically sorted board may not be in manual position order.
+    let last = -1;
+    for (let i = 0; i < index; i++)
+      last = Math.max(last, tasks[i].position ?? -1);
+    tasks[index].position = last + 1;
+  } else {
+    placeInGap(tasks, index);
+  }
+
+  // A legacy position can overflow the drop itself or a shifted neighbour.
+  if (
+    tasks.some(
+      ({ position }, i) =>
+        position == null ||
+        position < 0 ||
+        position > MAX_TASK_POSITION ||
+        (!appendOnly &&
+          i > 0 &&
+          position <= (tasks[i - 1].position ?? Infinity)),
+    )
+  ) {
+    if (appendOnly) tasks.sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+    tasks.forEach((task, position) => {
+      task.position = position;
+    });
+  }
 }

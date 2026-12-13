@@ -1,5 +1,6 @@
 import { pagingNumber, z } from "../openapi";
 import { MAX_TASK_POSITION } from "./controllers/next-task-position";
+import { isTimeZone } from "./is-time-zone";
 import { taskRecurrenceSchema } from "./recurrence/schema";
 import { TICKET_ID_PATTERN } from "./ticket-id";
 import { VALID_PRIORITIES } from "./validate-task-fields";
@@ -57,7 +58,18 @@ export const listTasksQuery = z.object({
   dueAfter: z.string().optional(),
 });
 
+const dueDateTimeZone = z
+  .string()
+  .max(100)
+  .refine(isTimeZone, { message: "Unknown time zone" })
+  .optional()
+  .openapi({
+    description:
+      "For calendar-day due date edits, send the picker's time zone alongside its timestamp. A same-day selection before the start time uses the start time. Omit for exact instants.",
+  });
+
 export const bulkUpdateBody = z.object({
+  dueDateTimeZone,
   taskIds: z.array(z.string()).min(1),
   operation: z.enum([
     "updateStatus",
@@ -144,7 +156,10 @@ export const updatePriorityBody = z.object({ priority });
 export const updateAssigneeBody = z.object({
   userId: z.string().nullable().openapi({ description: "Null unassigns." }),
 });
-export const updateDueDateBody = z.object({ dueDate: z.string().optional() });
+export const updateDueDateBody = z.object({
+  dueDate: z.string().optional(),
+  dueDateTimeZone,
+});
 export const updateRecurrenceBody = z.object({
   recurrence: z
     .union([taskRecurrenceSchema, z.null()])

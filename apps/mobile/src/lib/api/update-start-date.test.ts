@@ -80,3 +80,20 @@ it("does not expire a newer session after a late 401", async () => {
     remove();
   }
 });
+
+it("includes the local calendar zone when choosing a due day", async () => {
+  const fetch = vi.fn().mockResolvedValue(new Response("{}"));
+  vi.stubGlobal("fetch", fetch);
+  const dueDate = new Date(2030, 2, 10).toISOString();
+  await api.updateDueDate("task-1", dueDate);
+  expect(fetch).toHaveBeenCalledExactlyOnceWith(
+    "https://kaneo.example/api/task/due-date/task-1",
+    expect.objectContaining({
+      method: "PUT",
+      body: JSON.stringify({
+        dueDate,
+        dueDateTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      }),
+    }),
+  );
+});

@@ -9,6 +9,7 @@ import {
   validateDateRange,
 } from "../../utils/validate-dates";
 import { boardDescription, descriptionDeferred } from "../description-pages";
+import { lockTaskUpdateAccess } from "./lock-task-update-access";
 
 export default async function updateTaskStartDate({
   id,
@@ -24,6 +25,7 @@ export default async function updateTaskStartDate({
   const parsed =
     startDate === null ? null : validateAndParseDate(startDate, "startDate");
   const updated = await db.transaction(async (tx) => {
+    await lockTaskUpdateAccess(tx, workspaceId, currentUserId);
     // Match the lock order used by moves and recheck the project authorized
     // by the middleware before returning any task data.
     const [project] = await tx
@@ -69,11 +71,9 @@ export default async function updateTaskStartDate({
     return task;
   });
 
-  await publishEvent("task.updated", {
+  await publishEvent("task.start_date_changed", {
     taskId: id,
     projectId: updated.projectId,
-    title: updated.title,
-    status: updated.status,
     userId: currentUserId,
   });
   return updated;

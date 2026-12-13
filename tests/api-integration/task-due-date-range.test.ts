@@ -77,3 +77,71 @@ it.each(["single", "bulk"])(
     expect(cleared?.dueDate).toBeNull();
   },
 );
+
+it.each(["single", "bulk"])(
+  "resolves %s calendar picks against each saved start in the picker's zone",
+  async (mode) => {
+    const { user, workspace } = await createWorkspaceMember();
+    const { project } = await createProjectFixture({
+      workspaceId: workspace.id,
+    });
+    // Midnight and 11 pm in Los Angeles span the DST change and two UTC dates.
+    const day = "2030-03-10T08:00:00.000Z";
+    const late = new Date("2030-03-11T06:00:00.000Z");
+    const [first, second] = await db
+      .insert(schema.taskTable)
+      .values([
+        { projectId: project.id, title: "First", number: 1 },
+        {
+          projectId: project.id,
+          title: "Second",
+          number: 2,
+          startDate: late,
+          dueDate: late,
+        },
+      ])
+      .returning();
+    await db
+      .insert(schema.taskReminderSentTable)
+      .values({ taskId: second.id, reminderType: "due_today" });
+    mockAuthenticatedSession(user);
+    const { app } = createApp();
+    const update = (input: string, dueDateTimeZone?: string) =>
+      app.request(
+        mode === "single"
+          ? `/api/task/due-date/${second.id}`
+          : "/api/task/bulk",
+        {
+          method: mode === "single" ? "PUT" : "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(
+            mode === "single"
+              ? { dueDate: input, dueDateTimeZone }
+              : {
+                  taskIds: [first.id, second.id],
+                  operation: "updateDueDate",
+                  value: input,
+                  dueDateTimeZone,
+                },
+          ),
+        },
+      );
+    expect((await update(day)).status).toBe(400);
+    expect((await update(day, "UTC")).status).toBe(400);
+    expect(
+      (await update("2030-03-09T08:00:00.000Z", "America/Los_Angeles")).status,
+    ).toBe(400);
+    expect((await update(day, "America/Los_Angeles")).status).toBe(200);
+    const tasks = await db.query.taskTable.findMany({
+      orderBy: schema.taskTable.number,
+    });
+    expect(tasks.map((t) => t.dueDate)).toEqual([
+      mode === "bulk" ? new Date(day) : null,
+      late,
+    ]);
+    expect(await db.query.taskReminderSentTable.findMany()).toHaveLength(1);
+    expect(
+      (await update("2030-03-13T07:00:00.000Z", "Nope/Invalid")).status,
+    ).toBe(400);
+  },
+);
