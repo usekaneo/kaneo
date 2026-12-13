@@ -29,10 +29,22 @@ const tasks = Array.from({ length: 1001 }, (_, index) => ({
   projectId: "p",
 }));
 
-function modal(rows: typeof tasks) {
+const project = { id: "p", workspaceId: "w" };
+const column = {
+  name: "Done",
+  slug: "done",
+  columnId: "col-done",
+  isFinal: true,
+};
+function modal(rows: typeof tasks, identity: string | undefined = "col-done") {
   return (
     <QueryClientProvider client={queryClient}>
-      <ArchiveTasksModal open onClose={close} tasks={rows} />
+      <ArchiveTasksModal
+        open
+        onClose={close}
+        project={project}
+        column={{ ...column, columnId: identity, tasks: rows }}
+      />
     </QueryClientProvider>
   );
 }
@@ -47,29 +59,32 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-it("keeps the confirmed count during refresh and sends every ID in bounded requests", async () => {
+it("keeps the confirmed count during refresh and sends every ID with the original column in one request", async () => {
   let finishLast!: () => void;
   const last = new Promise((resolve) => {
-    finishLast = () => resolve({ success: true, updatedCount: 1 });
+    finishLast = () => resolve({ success: true, updatedCount: tasks.length });
   });
-  bulkOperation
-    .mockResolvedValueOnce({ success: true, updatedCount: 1000 })
-    .mockReturnValueOnce(last);
+  bulkOperation.mockReturnValueOnce(last);
   const { rerender } = render(modal(tasks));
   expect(
     screen.getByText("tasks:archive.confirmTitle 1001"),
   ).toBeInTheDocument();
   fireEvent.click(confirm());
   fireEvent.click(confirm());
-  await waitFor(() => expect(bulkOperation).toHaveBeenCalledTimes(2));
-  expect(bulkOperation.mock.calls.map(([request]) => request)).toEqual([
-    {
-      taskIds: tasks.slice(0, 1000).map((task) => task.id),
+  await waitFor(() =>
+    expect(bulkOperation).toHaveBeenCalledExactlyOnceWith({
+      taskIds: tasks.map((task) => task.id),
       operation: "updateStatus",
       value: "archived",
-    },
-    { taskIds: ["1000"], operation: "updateStatus", value: "archived" },
-  ]);
+      expectedColumn: {
+        workspaceId: "w",
+        projectId: "p",
+        columnId: "col-done",
+        slug: "done",
+        name: "Done",
+      },
+    }),
+  );
   rerender(modal([]));
   expect(
     screen.getByText("tasks:archive.confirmTitle 1001"),
@@ -86,7 +101,7 @@ it("keeps the confirmed count during refresh and sends every ID in bounded reque
 });
 
 it.each(["short count", "failed request"])(
-  "reports a %s in a later batch and refreshes the affected board and tasks",
+  "reports a %s and refreshes the affected board and tasks",
   async (failure) => {
     const changed = [
       ["tasks", "p"],
@@ -105,7 +120,6 @@ it.each(["short count", "failed request"])(
     ];
     for (const key of [...changed, ...unaffected])
       queryClient.setQueryData(key, {});
-    bulkOperation.mockResolvedValueOnce({ success: true, updatedCount: 1000 });
     if (failure === "short count") {
       bulkOperation.mockResolvedValueOnce({ success: true, updatedCount: 0 });
     } else {
@@ -131,6 +145,13 @@ it("prevents confirmation if filtering removes the last task", () => {
   rerender(modal(tasks.slice(0, 2)));
   expect(screen.getByText("tasks:archive.confirmTitle 2")).toBeInTheDocument();
   rerender(modal([]));
+  expect(confirm()).toBeDisabled();
+  fireEvent.click(confirm());
+  expect(bulkOperation).not.toHaveBeenCalled();
+});
+
+it("cannot archive against a legacy response missing the column identity", () => {
+  render(modal(tasks.slice(0, 1), ""));
   expect(confirm()).toBeDisabled();
   fireEvent.click(confirm());
   expect(bulkOperation).not.toHaveBeenCalled();

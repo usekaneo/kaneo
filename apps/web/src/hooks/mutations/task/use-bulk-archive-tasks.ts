@@ -1,33 +1,35 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import bulkOperation from "@/fetchers/task/bulk-operation";
+import bulkOperation, {
+  type ExpectedColumn,
+} from "@/fetchers/task/bulk-operation";
 import { invalidateMyWork } from "@/lib/invalidate-my-work";
 import { isPerTaskRelationQuery } from "@/lib/relation-query-keys";
 
-// Each ID becomes a bound parameter in the server's status update.
-const BATCH_SIZE = 1000;
-
 type ArchiveTasks = {
-  projectId: string;
+  expectedColumn: NonNullable<ExpectedColumn>;
   taskIds: string[];
 };
 
 export function useBulkArchiveTasks() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ taskIds }: ArchiveTasks) => {
-      for (let start = 0; start < taskIds.length; start += BATCH_SIZE) {
-        const batch = taskIds.slice(start, start + BATCH_SIZE);
-        const result = await bulkOperation({
-          taskIds: batch,
-          operation: "updateStatus",
-          value: "archived",
-        });
-        if (!result.success || result.updatedCount !== batch.length)
-          throw new Error("Not all requested tasks were archived");
-      }
+    networkMode: "always",
+    mutationFn: async ({ taskIds, expectedColumn }: ArchiveTasks) => {
+      // The server checks every selected row and the original column in one transaction.
+      const result = await bulkOperation({
+        taskIds,
+        operation: "updateStatus",
+        value: "archived",
+        expectedColumn,
+      });
+      if (!result.success || result.updatedCount !== taskIds.length)
+        throw new Error("Not all requested tasks were archived");
     },
-    // Earlier batches may have committed even if a later request failed.
-    onSettled: (_result, _error, { projectId, taskIds }) => {
+    onSettled: (
+      _result,
+      _error,
+      { expectedColumn: { projectId }, taskIds },
+    ) => {
       const ids = new Set(taskIds);
       void queryClient.invalidateQueries({
         predicate: (query) => {

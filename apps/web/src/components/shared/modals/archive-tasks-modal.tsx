@@ -4,21 +4,35 @@ import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "@/components/settings/confirm-dialog";
 import { useBulkArchiveTasks } from "@/hooks/mutations/task/use-bulk-archive-tasks";
 import { toast } from "@/lib/toast";
-import type Task from "@/types/task";
+import type { ProjectWithTasks } from "@/types/project";
 
 type ArchiveTasksModalProps = {
   open: boolean;
   disabled?: boolean;
   onClose: () => void;
-  tasks: readonly Pick<Task, "id" | "projectId">[];
+  project?: Pick<ProjectWithTasks, "id" | "workspaceId"> | null;
+  column?: Pick<
+    ProjectWithTasks["columns"][number],
+    "name" | "slug" | "columnId" | "isFinal"
+  > & {
+    tasks: readonly { id: string }[];
+  };
 };
 
 export function ArchiveTasksModal({
   open,
   disabled = false,
   onClose,
-  tasks,
+  project,
+  column,
 }: ArchiveTasksModalProps) {
+  const tasks = column?.tasks ?? [];
+  const canArchive =
+    !disabled &&
+    project &&
+    column?.isFinal &&
+    column.columnId &&
+    tasks.length > 0;
   const { t } = useTranslation();
   const { mutateAsync: archive } = useBulkArchiveTasks();
   // Disable the button immediately, before the mutation observer notifies React.
@@ -28,11 +42,21 @@ export function ArchiveTasksModal({
     setShownCount(tasks.length);
 
   const handleConfirm = async () => {
-    if (!open || disabled || isPending || !tasks.length) return;
+    if (!open || isPending || !canArchive || !column?.columnId || !project)
+      return;
     const taskIds = tasks.map((task) => task.id);
     setIsPending(true);
     try {
-      await archive({ projectId: tasks[0].projectId, taskIds });
+      await archive({
+        taskIds,
+        expectedColumn: {
+          projectId: project.id,
+          workspaceId: project.workspaceId,
+          columnId: column.columnId,
+          name: column.name,
+          slug: column.slug,
+        },
+      });
     } catch {
       toast.error(t("tasks:bulk.archiveError"));
       return;
@@ -56,7 +80,7 @@ export function ArchiveTasksModal({
       confirmLabel={t("tasks:actions.archive")}
       destructive={false}
       pending={isPending}
-      confirmDisabled={disabled || tasks.length === 0}
+      confirmDisabled={!canArchive}
       onConfirm={handleConfirm}
     />
   );

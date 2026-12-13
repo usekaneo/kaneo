@@ -391,7 +391,8 @@ function ListView({
         open={columnToArchive !== null}
         onClose={() => setColumnToArchive(null)}
         disabled={disableCollectionActions || !archiveColumn?.isFinal}
-        tasks={archiveColumn?.tasks ?? []}
+        project={project}
+        column={archiveColumn}
       />
 
       <BulkToolbar />

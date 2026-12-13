@@ -52,12 +52,17 @@ afterEach(() => {
 it("blocks partial boards, then archives only the filtered column in one request", async () => {
   const column = {
     id: "done",
+    columnId: "col-done",
     name: "Done",
     slug: "done",
     isFinal: true,
     tasks: [{ id: "a", projectId: "p" }],
   } as unknown as ProjectWithTasks["columns"][number];
-  m.project = { id: "p", columns: [column] } as ProjectWithTasks;
+  m.project = {
+    id: "p",
+    workspaceId: "w",
+    columns: [column],
+  } as ProjectWithTasks;
   const { rerender } = render(<ColumnHeader column={column} />, {
     wrapper: Providers,
   });
@@ -90,6 +95,13 @@ it("blocks partial boards, then archives only the filtered column in one request
     expect(m.bulkOperation).toHaveBeenCalledExactlyOnceWith({
       operation: "updateStatus",
       value: "archived",
+      expectedColumn: {
+        workspaceId: "w",
+        projectId: "p",
+        columnId: "col-done",
+        name: "Done",
+        slug: "done",
+      },
       taskIds: ["a", "b"],
     }),
   );

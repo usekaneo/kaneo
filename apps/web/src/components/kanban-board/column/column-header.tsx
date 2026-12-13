@@ -76,7 +76,8 @@ export function ColumnHeader({
         open={isArchiveModalOpen}
         onClose={() => setIsArchiveModalOpen(false)}
         disabled={disableCollectionActions || !canTask || !column.isFinal}
-        tasks={column.tasks}
+        project={project}
+        column={column}
       />
     </div>
   );

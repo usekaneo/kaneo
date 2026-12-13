@@ -208,6 +208,7 @@ it("queues a filtered drop and keeps deleted rows out of both caches after refre
 it("blocks partial boards, then archives only the filtered column in one request", async () => {
   const column = {
     id: "done",
+    columnId: "col-done",
     name: "Done",
     slug: "done",
     isFinal: true,
@@ -258,6 +259,13 @@ it("blocks partial boards, then archives only the filtered column in one request
     expect(m.bulkOperation).toHaveBeenCalledExactlyOnceWith({
       operation: "updateStatus",
       value: "archived",
+      expectedColumn: {
+        workspaceId: "w",
+        projectId: "p",
+        columnId: "col-done",
+        name: "Done",
+        slug: "done",
+      },
       taskIds: ["a", "b"],
     }),
   );
