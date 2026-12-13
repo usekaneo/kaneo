@@ -1,5 +1,4 @@
 import * as WebBrowser from "expo-web-browser";
-import { Image } from "expo-image";
 import { Text, View } from "react-native";
 import Markdown, {
   hasParents,
@@ -11,6 +10,7 @@ import { useSession } from "@/lib/session";
 import { stripTaskMarker, taskItemState } from "@/lib/task-item";
 import { font, radius, useColors } from "@/theme";
 
+import { MarkdownImage } from "./markdown-image";
 import { MarkdownTaskItem } from "./markdown-task-item";
 import { MarkdownTextRun } from "./markdown-text-run";
 
@@ -59,18 +59,10 @@ export function MarkdownText({
       }}
       rules={{
         image: (node) => (
-          <Image
+          <MarkdownImage
             key={node.key}
-            source={{ uri: String(node.attributes.src) }}
-            style={{
-              width: "100%",
-              aspectRatio: 16 / 10,
-              borderRadius: radius.md,
-              marginVertical: 6,
-              backgroundColor: c.fill,
-            }}
-            contentFit="contain"
-            accessibilityLabel={String(node.attributes.alt ?? "")}
+            uri={String(node.attributes.src)}
+            alt={String(node.attributes.alt ?? "")}
           />
         ),
         list_item: (node, children, parent, styles, inheritedStyles) => {

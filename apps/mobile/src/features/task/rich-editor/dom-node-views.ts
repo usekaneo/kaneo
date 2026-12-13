@@ -5,6 +5,8 @@ import {
   KaneoTaskItem,
 } from "@kaneo/editor";
 
+import { instanceAssetUrl } from "@/lib/instance-asset";
+
 function resolve(serverUrl: string, src: string): string {
   if (!src || /^(https?:|data:|blob:)/i.test(src)) return src;
   return `${serverUrl.replace(/\/+$/, "")}/${src.replace(/^\/+/, "")}`;
@@ -18,7 +20,11 @@ function chip(label: string): HTMLSpanElement {
   return dom;
 }
 
-export function domNodeViews(serverUrl: string, attachmentLabel: string) {
+export function domNodeViews(
+  serverUrl: string,
+  attachmentLabel: string,
+  loadImage: (uri: string) => Promise<string | null>,
+) {
   return {
     attachmentCard: AttachmentCard.extend({
       addNodeView() {
@@ -80,10 +86,31 @@ export function domNodeViews(serverUrl: string, attachmentLabel: string) {
       addNodeView() {
         return ({ node }) => {
           const dom = document.createElement("img");
-          dom.src = resolve(serverUrl, String(node.attrs.src ?? ""));
+          const src = resolve(serverUrl, String(node.attrs.src ?? ""));
           dom.alt = String(node.attrs.alt ?? "");
           dom.loading = "lazy";
-          return { dom };
+          if (!instanceAssetUrl(src, serverUrl)) {
+            dom.src = src;
+            return { dom };
+          }
+          // Native fetch bypasses the browser's lazy loading. Reserve space until it runs.
+          dom.style.minHeight = "120px";
+          const observer = new IntersectionObserver(
+            ([entry]) => {
+              if (!entry?.isIntersecting) return;
+              observer.disconnect();
+              void loadImage(src)
+                .catch(() => null)
+                .then((data) => {
+                  if (!dom.isConnected) return;
+                  dom.style.minHeight = "";
+                  if (data) dom.src = data;
+                });
+            },
+            { rootMargin: "300px" },
+          );
+          observer.observe(dom);
+          return { dom, destroy: () => observer.disconnect() };
         };
       },
     }),
