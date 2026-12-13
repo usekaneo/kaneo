@@ -126,7 +126,7 @@ export const runLink = Effect.fn("command.link")(function* (options: {
     });
   }
 
-  const path = linkFilePath(environment.cwd);
+  const path = environment.repoConfigPath ?? linkFilePath(environment.cwd);
   const existing = yield* readRepoConfigObject(path);
   const workspace = yield* chooseWorkspace(workspaceRef);
   const project = yield* chooseProject(workspace, options.project);
