@@ -84,6 +84,7 @@ async function seedTask(
       columnId: column.id,
       userId: scene.user.id,
       title: `Task ${number}`,
+      createdAt: new Date(Date.now() - 2 * DUE_DATE_DURATION_MS),
       number,
       status,
       dueDate,
@@ -204,6 +205,7 @@ describe("project webhook due date reminders", () => {
       .values({
         projectId,
         type: "generic-webhook",
+        createdAt: new Date(Date.now() - 2 * DUE_DATE_DURATION_MS),
         isActive: true,
         config: JSON.stringify({
           webhookUrl: "https://hooks.example.com/kaneo",
