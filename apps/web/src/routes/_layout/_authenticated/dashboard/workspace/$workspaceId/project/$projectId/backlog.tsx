@@ -46,6 +46,7 @@ function RouteComponent() {
   const {
     data,
     isError: backlogError,
+    isSuccess: backlogLoaded,
     isFetching: backlogFetching,
     refetch: retryBacklog,
   } = useGetTasks(projectId);
@@ -189,7 +190,7 @@ function RouteComponent() {
             <BacklogListView
               key={projectId}
               project={sortedProject}
-              disableDragDrop={sort.field !== "position"}
+              disableDragDrop={!backlogLoaded || sort.field !== "position"}
             />
           ) : backlogError ? (
             <BoardLoadError

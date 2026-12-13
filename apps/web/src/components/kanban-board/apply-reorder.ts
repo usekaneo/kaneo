@@ -4,6 +4,7 @@ import type { ProjectWithTasks } from "@/types/project";
 export function applyBoardReorder(
   project: ProjectWithTasks,
   tasks: Array<{ id: string; position: number | null; status?: string }>,
+  previousOrder?: ReadonlyMap<string, number>,
 ): ProjectWithTasks {
   const changes = new Map(tasks.map((task) => [task.id, task]));
   return produce(project, (draft) => {
@@ -16,6 +17,7 @@ export function applyBoardReorder(
       { slug: "planned", columnId: null, tasks: draft.plannedTasks },
       { slug: "archived", columnId: null, tasks: draft.archivedTasks },
     ];
+    const changedBuckets = new Set<string>();
     const moved: Array<{
       task: (typeof draft.columns)[number]["tasks"][number];
       slug: string;
@@ -29,6 +31,7 @@ export function applyBoardReorder(
         const destination =
           change.status &&
           buckets.find((bucket) => bucket.slug === change.status);
+        changedBuckets.add(destination ? destination.slug : bucket.slug);
         if (destination && destination !== bucket) {
           task.status = destination.slug;
           task.columnId = destination.columnId;
@@ -39,8 +42,16 @@ export function applyBoardReorder(
     }
     for (const { task, slug } of moved)
       buckets.find((bucket) => bucket.slug === slug)?.tasks.push(task);
-    for (const bucket of buckets)
-      bucket.tasks.sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+    for (const bucket of buckets) {
+      if (!changedBuckets.has(bucket.slug)) continue;
+      bucket.tasks.sort(
+        (a, b) =>
+          (a.position ?? Infinity) - (b.position ?? Infinity) ||
+          (previousOrder?.get(a.id) ?? Infinity) -
+            (previousOrder?.get(b.id) ?? Infinity) ||
+          0,
+      );
+    }
   });
 }
 
@@ -49,16 +60,16 @@ export function rollbackBoardReorder(
   previous: ProjectWithTasks,
   tasks: Array<{ id: string; position: number; status?: string }>,
 ) {
-  const prior = new Map(
-    previous.columns
-      .flatMap((column) => column.tasks)
-      .map((task) => [task.id, task]),
-  );
-  const cards = new Map(
-    current.columns
-      .flatMap((column) => column.tasks)
-      .map((task) => [task.id, task]),
-  );
+  const indexTasks = (board: ProjectWithTasks) =>
+    new Map(
+      [
+        ...board.columns.flatMap((column) => column.tasks),
+        ...board.plannedTasks,
+        ...board.archivedTasks,
+      ].map((task) => [task.id, task]),
+    );
+  const prior = indexTasks(previous);
+  const cards = indexTasks(current);
   if (
     !tasks.every(
       (change) =>
@@ -68,6 +79,9 @@ export function rollbackBoardReorder(
     )
   )
     return null;
+  const previousOrder = new Map(
+    [...prior.keys()].map((id, index) => [id, index]),
+  );
   return applyBoardReorder(
     current,
     tasks.flatMap((change) => {
@@ -82,5 +96,6 @@ export function rollbackBoardReorder(
           ]
         : [];
     }),
+    previousOrder,
   );
 }

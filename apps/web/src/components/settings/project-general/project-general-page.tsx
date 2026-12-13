@@ -19,10 +19,12 @@ export function ProjectGeneralPage() {
   const { projectId: rawProjectId } = useParams({ strict: false });
   const projectId = rawProjectId ?? "";
   const { data: fetchedProject } = useGetTasks(projectId);
-  const { project, setProject } = useProjectStore();
+  const { project: storedProject, setProject } = useProjectStore();
+  const project =
+    storedProject?.id === projectId ? storedProject : fetchedProject;
   const isCurrentProject = project?.id === projectId;
   const { canUpdateProjects, canDeleteProjects } = useWorkspacePermission();
-  const canEdit = canUpdateProjects();
+  const canEdit = isCurrentProject && canUpdateProjects();
   const canDelete = canDeleteProjects();
   const { form, flushPendingSave } = useProjectAutosave({
     project,

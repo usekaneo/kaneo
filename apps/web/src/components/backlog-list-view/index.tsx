@@ -12,22 +12,21 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { snapCenterToCursor } from "@dnd-kit/modifiers";
-import { produce } from "immer";
 import { Archive, Clock, Flag } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useReducedMotion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { priorityColorsTaskCard } from "@/constants/priority-colors";
-import { useUpdateTask } from "@/hooks/mutations/task/use-update-task";
+import { useListTaskMove } from "@/hooks/mutations/task/use-list-task-move";
 import { useTaskViewShortcuts } from "@/components/project/task-view-keys/use-task-view-shortcuts";
 import { useCollapsedSections } from "@/hooks/use-collapsed-sections";
 import { cn } from "@/lib/cn";
 import useBacklogBulkSelectionStore from "@/store/backlog-bulk-selection";
-import useProjectStore from "@/store/project";
 import type { ProjectWithTasks } from "@/types/project";
 import BacklogBulkToolbar from "../bulk-selection/backlog-bulk-toolbar";
 import CreateTaskModal from "../shared/modals/create-task-modal";
 import BacklogSection from "./backlog-section";
+import { moveBacklogTask } from "./move-backlog-task";
 
 type BacklogListViewProps = {
   project?: ProjectWithTasks;
@@ -40,8 +39,6 @@ function BacklogListView({
 }: BacklogListViewProps) {
   const { t } = useTranslation();
   const reduceMotion = useReducedMotion();
-  const { mutate: updateTask } = useUpdateTask();
-  const setProject = useProjectStore((state) => state.setProject);
   const setAvailableTasks = useBacklogBulkSelectionStore(
     (state) => state.setAvailableTasks,
   );
@@ -89,6 +86,7 @@ function BacklogListView({
   );
 
   const handleDragStart = (event: DragStartEvent) => {
+    if (disableDragDrop) return;
     setActiveId(event.active.id);
   };
 
@@ -117,140 +115,40 @@ function BacklogListView({
     }
   };
 
-  const moveTask = (activeTaskId: string, overId: string) => {
-    if (!project) return;
+  const { moveTask, withPendingMoves } = useListTaskMove({
+    projectId: project?.id ?? "",
+    disabled: disableDragDrop,
+    move: moveBacklogTask,
+  });
 
-    const plannedTasks = project.plannedTasks || [];
-    const archivedTasks = project.archivedTasks || [];
-    const activeTask = [...plannedTasks, ...archivedTasks].find(
-      (task) => task.id === activeTaskId,
-    );
-
-    if (!activeTask) return;
-
-    let targetSection = overId;
-    if (overId !== "planned" && overId !== "archived") {
-      if (plannedTasks.some((task) => task.id === overId)) {
-        targetSection = "planned";
-      } else if (archivedTasks.some((task) => task.id === overId)) {
-        targetSection = "archived";
-      } else {
-        return;
-      }
-    }
-
-    const updatedProject = produce(project, (draft) => {
-      const sourceSection =
-        activeTask.status === "planned"
-          ? draft.plannedTasks || []
-          : draft.archivedTasks || [];
-
-      const sourceTaskIndex = sourceSection.findIndex(
-        (task) => task.id === activeTaskId,
-      );
-      const task = sourceSection[sourceTaskIndex];
-
-      if (!task) return;
-
-      if (activeTask.status === "planned") {
-        draft.plannedTasks =
-          draft.plannedTasks?.filter((t) => t.id !== activeTaskId) || [];
-      } else {
-        draft.archivedTasks =
-          draft.archivedTasks?.filter((t) => t.id !== activeTaskId) || [];
-      }
-
-      if (activeTask.status === targetSection) {
-        const targetSectionTasks =
-          activeTask.status === "planned"
-            ? draft.plannedTasks || []
-            : draft.archivedTasks || [];
-
-        let destinationIndex = targetSectionTasks.findIndex(
-          (t) => t.id === overId,
-        );
-
-        if (sourceTaskIndex <= destinationIndex) {
-          destinationIndex += 1;
-        }
-
-        if (activeTask.status === "planned") {
-          draft.plannedTasks?.splice(destinationIndex, 0, task);
-        } else {
-          draft.archivedTasks?.splice(destinationIndex, 0, task);
-        }
-
-        const finalTasks =
-          activeTask.status === "planned"
-            ? draft.plannedTasks || []
-            : draft.archivedTasks || [];
-
-        finalTasks.forEach((t, index) => {
-          updateTask({
-            ...t,
-            position: index,
-          });
-        });
-      } else {
-        task.status = targetSection;
-
-        if (targetSection === "planned") {
-          draft.plannedTasks = [...(draft.plannedTasks || []), task];
-        } else {
-          draft.archivedTasks = [...(draft.archivedTasks || []), task];
-        }
-
-        const updatedTasks =
-          targetSection === "planned"
-            ? draft.plannedTasks || []
-            : draft.archivedTasks || [];
-
-        updatedTasks.forEach((t, index) => {
-          updateTask({
-            ...t,
-            status: targetSection,
-            position: index,
-          });
-        });
-
-        const sourceTasks =
-          activeTask.status === "planned"
-            ? draft.plannedTasks || []
-            : draft.archivedTasks || [];
-
-        sourceTasks.forEach((t, index) => {
-          updateTask({
-            ...t,
-            position: index,
-          });
-        });
-      }
-    });
-
-    setProject(updatedProject);
+  const resetDrag = () => {
+    setActiveId(null);
+    setOverColumnId(null);
   };
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
-    setActiveId(null);
-    setOverColumnId(null);
+    resetDrag();
     if (over) moveTask(active.id.toString(), over.id.toString());
   };
+
+  const getGroups = (source?: ProjectWithTasks) => [
+    {
+      id: "planned",
+      taskIds: (source?.plannedTasks ?? []).map((task) => task.id),
+      collapsed: !isExpanded("planned"),
+    },
+    {
+      id: "archived",
+      taskIds: (source?.archivedTasks ?? []).map((task) => task.id),
+      collapsed: !isExpanded("archived"),
+    },
+  ];
 
   useTaskViewShortcuts({
     layout: "list",
     selection: useBacklogBulkSelectionStore,
-    getGroups: () => [
-      {
-        id: "planned",
-        taskIds: (project?.plannedTasks ?? []).map((task) => task.id),
-        collapsed: !isExpanded("planned"),
-      },
-      {
-        id: "archived",
-        taskIds: (project?.archivedTasks ?? []).map((task) => task.id),
-        collapsed: !isExpanded("archived"),
-      },
-    ],
+    getGroups: () => getGroups(project),
+    getMoveGroups: () => getGroups(project && withPendingMoves(project)),
     project,
     enabled: activeId === null,
     canMove: !disableDragDrop,
@@ -277,7 +175,7 @@ function BacklogListView({
 
   return (
     <DndContext
-      sensors={sensors}
+      sensors={disableDragDrop ? [] : sensors}
       accessibility={{
         screenReaderInstructions: {
           draggable: t("tasks:board.keyboardInstructions"),
@@ -287,6 +185,7 @@ function BacklogListView({
       onDragStart={handleDragStart}
       onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
+      onDragCancel={resetDrag}
       modifiers={[snapCenterToCursor]}
     >
       <div className="w-full h-full overflow-auto bg-muted/20">

@@ -101,7 +101,12 @@ export function placeMovedTask(
           position <= (tasks[i - 1].position ?? Infinity)),
     )
   ) {
-    if (appendOnly) tasks.sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+    if (appendOnly) {
+      // PostgreSQL sorts missing positions last. Append after those cards too.
+      const [moved] = tasks.splice(index, 1);
+      tasks.sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity));
+      tasks.push(moved);
+    }
     tasks.forEach((task, position) => {
       task.position = position;
     });
