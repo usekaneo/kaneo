@@ -4421,6 +4421,7 @@
 			"deviceFailed": "Device sign-in failed (HTTP {{status}}).",
 			"apiKeyRejected": "That API key was rejected.",
 			"signInRejected": "Sign-in was not accepted by the server.",
+			"unsupportedImage": "This image format isn’t supported. Choose another image.",
 			"uploadFailed": "Upload failed ({{status}})"
 		},
 		"signIn": {

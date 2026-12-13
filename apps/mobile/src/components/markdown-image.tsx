@@ -19,6 +19,7 @@ export function MarkdownImage({ uri, alt }: { uri: string; alt: string }) {
   const [loaded, setLoaded] = useState<{
     uri: string;
     session: Session;
+    scope?: string;
     data: string;
   } | null>(null);
 
@@ -48,19 +49,26 @@ export function MarkdownImage({ uri, alt }: { uri: string; alt: string }) {
   }, [asset, viewport]);
 
   useEffect(() => {
-    if (!asset || !session || !visible) {
-      setLoaded(null);
-      return;
-    }
+    // Retire the rendered copy on a scope change. The bounded task cache
+    // keeps recent data when the same image scrolls back into view.
+    setLoaded(null);
+    if (!asset || !session || !visible) return;
     const controller = new AbortController();
-    void loadAssetImage(asset, session, controller.signal).then((data) => {
-      if (data && !controller.signal.aborted) setLoaded({ uri, session, data });
+    const request = viewport
+      ? viewport.cache.load(asset, session, controller.signal)
+      : loadAssetImage(asset, session, controller.signal);
+    void request.then((data) => {
+      if (data && !controller.signal.aborted)
+        setLoaded({ uri, session, scope: viewport?.cache.key, data });
     });
     return () => controller.abort();
-  }, [asset, session, uri, visible]);
+  }, [asset, session, uri, viewport, visible]);
 
   const data =
-    visible && loaded?.session === session && loaded.uri === uri
+    visible &&
+    loaded?.session === session &&
+    loaded.uri === uri &&
+    loaded.scope === viewport?.cache.key
       ? loaded.data
       : null;
 
@@ -78,9 +86,13 @@ export function MarkdownImage({ uri, alt }: { uri: string; alt: string }) {
       }}
     >
       <Image
-        source={asset ? data : uri}
+        source={!session && viewport ? null : asset ? data : uri}
         cachePolicy={asset ? "none" : "disk"}
-        recyclingKey={asset ? JSON.stringify([asset, session?.userId]) : uri}
+        recyclingKey={
+          asset
+            ? JSON.stringify([asset, viewport?.cache.key ?? session?.userId])
+            : uri
+        }
         style={{ flex: 1 }}
         contentFit="contain"
         accessibilityLabel={alt}

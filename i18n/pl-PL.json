@@ -4575,6 +4575,7 @@
 			"deviceFailed": "Logowanie urządzenia nie powiodło się (HTTP {{status}}).",
 			"apiKeyRejected": "Ten klucz API został odrzucony.",
 			"signInRejected": "Serwer nie zaakceptował logowania.",
+			"unsupportedImage": "Ten format obrazu nie jest obsługiwany. Wybierz inny obraz.",
 			"uploadFailed": "Przesyłanie nie powiodło się ({{status}})"
 		},
 		"signIn": {

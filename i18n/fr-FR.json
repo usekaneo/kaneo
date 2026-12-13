@@ -4498,6 +4498,7 @@
 			"deviceFailed": "Échec de la connexion de l'appareil (HTTP {{status}}).",
 			"apiKeyRejected": "Cette clé API a été refusée.",
 			"signInRejected": "Le serveur a refusé la connexion.",
+			"unsupportedImage": "Ce format d’image n’est pas pris en charge. Choisissez une autre image.",
 			"uploadFailed": "Échec de l'envoi ({{status}})"
 		},
 		"signIn": {

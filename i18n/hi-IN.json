@@ -4421,6 +4421,7 @@
 			"deviceFailed": "डिवाइस साइन-इन विफल रहा (HTTP {{status}})।",
 			"apiKeyRejected": "यह API कुंजी अस्वीकार कर दी गई।",
 			"signInRejected": "सर्वर ने साइन-इन स्वीकार नहीं किया।",
+			"unsupportedImage": "यह इमेज फ़ॉर्मैट समर्थित नहीं है। दूसरी इमेज चुनें।",
 			"uploadFailed": "अपलोड विफल रहा ({{status}})"
 		},
 		"signIn": {

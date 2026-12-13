@@ -4575,6 +4575,7 @@
 			"deviceFailed": "Не вдалося увійти з пристрою (HTTP {{status}}).",
 			"apiKeyRejected": "Цей API-ключ відхилено.",
 			"signInRejected": "Сервер не прийняв вхід.",
+			"unsupportedImage": "Цей формат зображення не підтримується. Виберіть інше зображення.",
 			"uploadFailed": "Не вдалося завантажити ({{status}})"
 		},
 		"signIn": {

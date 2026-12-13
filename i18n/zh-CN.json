@@ -4576,6 +4576,7 @@
 			"tooManyRequests": "请求过多，请稍候。",
 			"unreachable": "无法连接服务器。请检查网络连接和服务器地址。",
 			"httpsRequired": "请使用 HTTPS 地址安全登录。",
+			"unsupportedImage": "不支持此图片格式。请选择其他图片。",
 			"uploadFailed": "上传失败（{{status}}）"
 		},
 		"home": {

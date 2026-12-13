@@ -4421,6 +4421,7 @@
 			"deviceFailed": "Најавата на уредот не успеа (HTTP {{status}}).",
 			"apiKeyRejected": "Тој API клуч е одбиен.",
 			"signInRejected": "Серверот не ја прифати најавата.",
+			"unsupportedImage": "Овој формат на слика не е поддржан. Изберете друга слика.",
 			"uploadFailed": "Прикачувањето не успеа ({{status}})"
 		},
 		"signIn": {

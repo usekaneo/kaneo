@@ -4,19 +4,21 @@ import { createBaseExtensions } from "@kaneo/editor";
 import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useDOMImperativeHandle, type DOMImperativeFactory } from "expo/dom";
-import { useEffect, useRef, type Ref } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 
 import { isLegacyHtml } from "@/lib/legacy-html";
 
 import type { EditorCommand, EditorFormatState } from "./editor-commands";
 import { isDescriptionLink } from "./description-link";
 import { domNodeViews } from "./dom-node-views";
+import { createEditorImages } from "./editor-images";
 import { editorCss, type EditorTheme } from "./editor-theme";
 
 export interface RichEditorHandle extends DOMImperativeFactory {
   run: (command: unknown) => void;
   focus: () => void;
   blur: () => void;
+  setImageViewport: (top: unknown, bottom: unknown) => void;
 }
 
 function formatState(editor: Editor): EditorFormatState {
@@ -107,6 +109,7 @@ export default function RichEditorDom({
   placeholder,
   attachmentLabel,
   loadImage,
+  onImagesReady,
   onOpenLink,
   onChange,
   onFormatChange,
@@ -119,6 +122,7 @@ export default function RichEditorDom({
   placeholder: string;
   attachmentLabel: string;
   loadImage: (uri: string) => Promise<string | null>;
+  onImagesReady: () => Promise<void>;
   onOpenLink: (href: string) => Promise<void>;
   onChange: (markdown: string) => Promise<void>;
   onFormatChange: (state: EditorFormatState) => Promise<void>;
@@ -126,11 +130,12 @@ export default function RichEditorDom({
   dom?: import("expo/dom").DOMProps;
 }) {
   const emitted = useRef(markdown);
+  const [images] = useState(createEditorImages);
   const editor = useEditor({
     extensions: createBaseExtensions({
       placeholder,
       tableResizable: false,
-      nodes: domNodeViews(serverUrl, attachmentLabel, loadImage),
+      nodes: domNodeViews(serverUrl, attachmentLabel, loadImage, images),
     }),
     content: markdown,
     contentType: isLegacyHtml(markdown) ? "html" : "markdown",
@@ -165,6 +170,7 @@ export default function RichEditorDom({
       handleClick: (_view, _pos, event) => linkHref(event.target) !== null,
     },
     onUpdate: ({ editor: e }) => {
+      images.refresh();
       emitted.current = e.getMarkdown().replace(/\r\n/g, "\n");
       void onChange(emitted.current);
     },
@@ -201,9 +207,17 @@ export default function RichEditorDom({
       blur: () => {
         editor?.commands.blur();
       },
+      setImageViewport: (top: unknown, bottom: unknown) => {
+        if (typeof top === "number" && typeof bottom === "number")
+          images.move(top, bottom);
+      },
     }),
-    [editor],
+    [editor, images],
   );
+
+  useEffect(() => {
+    void onImagesReady();
+  }, [onImagesReady]);
 
   return (
     <>

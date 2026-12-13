@@ -4498,6 +4498,7 @@
 			"deviceFailed": "Accesso del dispositivo non riuscito (HTTP {{status}}).",
 			"apiKeyRejected": "La chiave API è stata rifiutata.",
 			"signInRejected": "Il server non ha accettato l'accesso.",
+			"unsupportedImage": "Questo formato immagine non è supportato. Scegli un’altra immagine.",
 			"uploadFailed": "Caricamento non riuscito ({{status}})"
 		},
 		"signIn": {
