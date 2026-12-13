@@ -386,11 +386,19 @@ export async function shutdownWebSocketAdapter() {
   const currentAdapter = adapter;
   if (currentAdapter) {
     await Promise.allSettled(
-      pendingQueues.flatMap(([projectId, queue]) =>
-        [...queue.values()].map(({ message, excludeInitiatorId }) =>
-          currentAdapter.publish({ projectId, message, excludeInitiatorId }),
-        ),
-      ),
+      pendingQueues.flatMap(([projectId, queue]) => {
+        // Match the timed flush. Independent access checks can finish out of
+        // order and deliver an older reorder after a newer one.
+        const authorizationBatch = randomUUID();
+        return [...queue.values()].map(({ message, excludeInitiatorId }) =>
+          currentAdapter.publish({
+            projectId,
+            message,
+            excludeInitiatorId,
+            authorizationBatch,
+          }),
+        );
+      }),
     );
   }
 
