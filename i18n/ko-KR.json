@@ -3571,10 +3571,7 @@
 		"backlog": {
 			"pageTitle": "{{name}}님의 백로그",
 			"noTasksToMove": "이동할 계획된 작업이 없습니다",
-			"moveAllConfirm": "계획된 작업 {{count}}개를 모두 할 일로 이동하시겠습니까?",
-			"moveAllSuccess": "작업 {{count}}개를 할 일로 이동했습니다",
 			"plan": "계획",
-			"moveAllTooltip": "계획된 작업 모두 할 일로 이동",
 			"moveAll": "모두 이동",
 			"addTask": "작업 추가",
 			"sections": {
@@ -3586,7 +3583,12 @@
 				"dueThisWeek": "이번 주 마감",
 				"dueNextWeek": "다음 주 마감",
 				"noDueDate": "마감일 없음"
-			}
+			},
+			"moveAllToColumnConfirm": "계획된 작업 {{count}}개를 모두 ‘{{column}}’ 열로 이동하시겠습니까?",
+			"moveAllToColumnSuccess": "작업 {{count}}개를 ‘{{column}}’ 열로 이동했습니다",
+			"moveAllToBoardTooltip": "계획된 작업을 모두 보드로 이동",
+			"noOpenColumn": "작업을 이동하기 전에 다른 열과 상태가 겹치지 않는 열린 열을 보드에 추가하세요.",
+			"moveAllChanged": "백로그 또는 이동 대상이 변경되었습니다. 백로그를 확인한 후 다시 시도하세요."
 		},
 		"sort": {
 			"direction": "방향",

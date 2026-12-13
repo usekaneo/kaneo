@@ -3571,10 +3571,7 @@
 		"backlog": {
 			"pageTitle": "{{name}} のバックログ",
 			"noTasksToMove": "移動できる計画中のタスクはありません",
-			"moveAllConfirm": "計画中の {{count}} 件のタスクをすべて To Do に移動しますか？",
-			"moveAllSuccess": "{{count}} 件のタスクを To Do に移動しました",
 			"plan": "計画",
-			"moveAllTooltip": "計画中のタスクをすべて To Do に移動",
 			"moveAll": "すべて移動",
 			"addTask": "タスクを追加",
 			"sections": {
@@ -3586,7 +3583,12 @@
 				"dueThisWeek": "今週が期限",
 				"dueNextWeek": "来週が期限",
 				"noDueDate": "期限なし"
-			}
+			},
+			"moveAllToColumnConfirm": "計画中のタスク {{count}} 件をすべて「{{column}}」に移動しますか？",
+			"moveAllToColumnSuccess": "タスク {{count}} 件を「{{column}}」に移動しました",
+			"moveAllToBoardTooltip": "計画中のタスクをすべてボードに移動",
+			"noOpenColumn": "タスクを移動する前に、他の列と重複しないステータスを持つオープンな列をボードに追加してください。",
+			"moveAllChanged": "バックログまたは移動先が変更されました。バックログを確認して、もう一度お試しください。"
 		},
 		"sort": {
 			"direction": "順序",

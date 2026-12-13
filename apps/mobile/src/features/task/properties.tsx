@@ -11,7 +11,7 @@ import { Txt } from "@/components/text";
 import { LabelDot, Touch } from "@/components/ui";
 import { api } from "@/lib/api/endpoints";
 import type { WorkspaceMember } from "@/lib/api/types";
-import { daysOverdue, formatDate, isOverdue, toApiDate } from "@/lib/format";
+import { formatDate, toApiDate } from "@/lib/format";
 import { useAction } from "@/lib/query";
 import { useWorkspaceCapabilities } from "@/lib/use-workspace-capabilities";
 import {
@@ -23,6 +23,7 @@ import {
 import { useColors } from "@/theme";
 
 import { LabelPickerSheet } from "./label-picker";
+import { taskStatus } from "./task-status";
 import { statusName, type TaskDetail } from "./use-task";
 
 type Picker =
@@ -95,9 +96,7 @@ export function Properties({
     (m) => m.id === (task.assigneeId ?? task.userId),
   );
   const assigneeName = assignee?.name ?? task.assigneeName;
-  const overdue = isOverdue(task.dueDate);
-  const late = daysOverdue(task.dueDate);
-  const column = columns.find((col) => col.slug === task.status);
+  const { column, late, overdue } = taskStatus(task, columns);
   const close = () => setPicker(null);
 
   return (
@@ -110,7 +109,7 @@ export function Properties({
           size={14}
         />
         <Txt variant="meta" weight="medium">
-          {statusName(task.status, columns)}
+          {statusName(task.status, column)}
         </Txt>
       </PropChip>
       <PropChip

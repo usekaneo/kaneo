@@ -6,7 +6,7 @@ type ArchiveTasksModalProps = {
   open: boolean;
   disabled?: boolean;
   onClose: () => void;
-  onConfirm: () => void;
+  onConfirm: () => Promise<void>;
   taskCount: number;
 };
 
@@ -18,21 +18,32 @@ export function ArchiveTasksModal({
   taskCount,
 }: ArchiveTasksModalProps) {
   const { t } = useTranslation();
-  const [shownCount, setShownCount] = useState(taskCount);
-  if (open && taskCount !== shownCount) setShownCount(taskCount);
+  // Disable confirmation before the mutation observer reports its pending state.
+  const [pending, setPending] = useState(false);
+
+  const confirm = async () => {
+    if (!open || disabled || pending || !taskCount) return;
+    setPending(true);
+    try {
+      await onConfirm();
+    } finally {
+      setPending(false);
+    }
+  };
 
   return (
     <ConfirmDialog
       open={open}
       onOpenChange={(next) => {
-        if (!next) onClose();
+        if (!next && !pending) onClose();
       }}
-      title={t("tasks:archive.confirmTitle", { count: shownCount })}
+      title={t("tasks:archive.confirmTitle", { count: taskCount })}
       description={t("tasks:archive.confirmDescription")}
       confirmLabel={t("tasks:actions.archive")}
       destructive={false}
-      confirmDisabled={disabled}
-      onConfirm={onConfirm}
+      pending={pending}
+      confirmDisabled={disabled || !taskCount}
+      onConfirm={confirm}
     />
   );
 }

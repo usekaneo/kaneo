@@ -1,4 +1,5 @@
 import type { ProjectWithTasks } from "@/types/project";
+import { columnKey } from "../column-key";
 import { findTaskColumn } from "./find-task-column";
 
 export function getHoveredOtherColumnId(
@@ -8,5 +9,5 @@ export function getHoveredOtherColumnId(
 ) {
   const from = findTaskColumn(board, activeId);
   const to = findTaskColumn(board, overId);
-  return from && to && from.id !== to.id ? to.id : null;
+  return from && to && from !== to ? columnKey(to) : null;
 }

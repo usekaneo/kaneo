@@ -7,7 +7,7 @@ import {
   publishTaskMutation,
   recordTaskMutation,
 } from "./task-mutation-effects";
-import { resolveTaskStatusColumn } from "./resolve-task-status-column";
+import { resolveTaskEditColumn } from "./resolve-task-edit-column";
 
 async function updateTaskStatus({
   id,
@@ -23,11 +23,7 @@ async function updateTaskStatus({
     after: updatedTask,
     workspaceId,
   } = await withLockedTask(id, async (tx, existingTask) => {
-    const columnId = await resolveTaskStatusColumn(
-      tx,
-      existingTask.projectId,
-      status,
-    );
+    const columnId = await resolveTaskEditColumn(tx, existingTask, status);
 
     const [updatedTask] = await tx
       .update(taskTable)

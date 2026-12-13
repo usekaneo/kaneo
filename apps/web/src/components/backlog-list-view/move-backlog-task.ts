@@ -2,9 +2,6 @@ import { applyBoardReorder } from "@/components/kanban-board/apply-reorder";
 import { placeMovedTask } from "@/components/kanban-board/place-moved-task";
 import type { ProjectWithTasks } from "@/types/project";
 
-// Match the API's reorder limit and leave room for PostgreSQL's next integer.
-const MAX_TASK_POSITION = 2_147_483_646;
-
 export function moveBacklogTask(
   project: ProjectWithTasks,
   activeId: string,
@@ -46,21 +43,6 @@ export function moveBacklogTask(
     position: source.tasks[sourceIndex].position,
   });
   placeMovedTask(ordered, index);
-  // Imported boards can have missing, tied, or already exhausted positions.
-  // Normalize the destination if its intended order cannot be expressed as is.
-  if (
-    ordered.some(
-      ({ position }, index) =>
-        position == null ||
-        position < 0 ||
-        position > MAX_TASK_POSITION ||
-        (index > 0 && position <= (ordered[index - 1].position ?? Infinity)),
-    )
-  ) {
-    ordered.forEach((task, position) => {
-      task.position = position;
-    });
-  }
 
   const tasks = ordered.flatMap(({ id, position }) => {
     if (id === activeId && source !== destination)

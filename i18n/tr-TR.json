@@ -3629,10 +3629,7 @@
 		"backlog": {
 			"pageTitle": "{{name}} backlog",
 			"noTasksToMove": "Taşınacak planlanmış talep yok",
-			"moveAllConfirm": "Tüm {{count}} planlanmış talep Yapılacak'a taşınsın mı?",
-			"moveAllSuccess": "{{count}} talep Yapılacak'a taşındı",
 			"plan": "Planla",
-			"moveAllTooltip": "Tüm Planlanmış Talepleri Yapılacak'a Taşı",
 			"moveAll": "Tümünü Taşı",
 			"addTask": "Talep ekle",
 			"sections": {
@@ -3644,7 +3641,12 @@
 				"dueThisWeek": "Bu hafta bitiyor",
 				"dueNextWeek": "Önümüzdeki hafta bitiyor",
 				"noDueDate": "Bitiş tarihi yok"
-			}
+			},
+			"moveAllToColumnConfirm": "Planlanmış {{count}} talebin tümü “{{column}}” sütununa taşınsın mı?",
+			"moveAllToColumnSuccess": "{{count}} talep “{{column}}” sütununa taşındı",
+			"moveAllToBoardTooltip": "Planlanmış tüm talepleri panoya taşı",
+			"noOpenColumn": "Talepleri taşımadan önce panoya durumu diğer sütunlardan farklı olan açık bir sütun ekleyin.",
+			"moveAllChanged": "Backlog veya hedef sütun değişti. Backlog listesini gözden geçirip tekrar deneyin."
 		},
 		"sort": {
 			"direction": "Yön",

@@ -3763,9 +3763,6 @@
 				"noDueDate": "Brak terminu"
 			},
 			"moveAll": "Przenieś wszystko",
-			"moveAllConfirm": "Przenieść wszystkie zaplanowane zadania ({{count}}) do „Do zrobienia”?",
-			"moveAllSuccess": "Przeniesiono {{count}} zadań do „Do zrobienia”",
-			"moveAllTooltip": "Przenieś wszystkie zaplanowane do „Do zrobienia”",
 			"noTasksInSection": "Brak zadań: {{section}}",
 			"noTasksToMove": "Brak zaplanowanych zadań do przeniesienia",
 			"pageTitle": "Backlog użytkownika {{name}}",
@@ -3773,7 +3770,12 @@
 			"sections": {
 				"archived": "Zarchiwizowane",
 				"planned": "Zaplanowane"
-			}
+			},
+			"moveAllToColumnConfirm": "Przenieść wszystkie zaplanowane zadania ({{count}}) do kolumny „{{column}}”?",
+			"moveAllToColumnSuccess": "Przeniesiono zadania ({{count}}) do kolumny „{{column}}”",
+			"moveAllToBoardTooltip": "Przenieś wszystkie zaplanowane zadania na tablicę",
+			"noOpenColumn": "Przed przeniesieniem zadań dodaj do tablicy otwartą kolumnę z unikatowym statusem.",
+			"moveAllChanged": "Backlog lub kolumna docelowa uległy zmianie. Sprawdź backlog i spróbuj ponownie."
 		},
 		"boardFilters": {
 			"operators": {

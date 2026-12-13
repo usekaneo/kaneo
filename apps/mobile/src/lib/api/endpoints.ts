@@ -221,7 +221,12 @@ export const api = {
       keepNulls: true,
     }),
   updateDueDate: (id: string, dueDate: string | null) =>
-    put<Task>(`api/task/due-date/${id}`, { dueDate }),
+    put<Task>(`api/task/due-date/${id}`, {
+      dueDate,
+      dueDateTimeZone: dueDate
+        ? Intl.DateTimeFormat().resolvedOptions().timeZone
+        : undefined,
+    }),
   updateStartDate: (id: string, startDate: string | null) =>
     request<Task>(`api/task/${id}`, {
       method: "PATCH",

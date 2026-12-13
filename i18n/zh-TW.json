@@ -3571,10 +3571,7 @@
 		"backlog": {
 			"pageTitle": "{{name}} 的待辦事項",
 			"noTasksToMove": "沒有可移動的已規劃任務",
-			"moveAllConfirm": "要將全部 {{count}} 個已規劃任務移至待辦嗎？",
-			"moveAllSuccess": "已將 {{count}} 個任務移至待辦",
 			"plan": "規劃",
-			"moveAllTooltip": "將所有已規劃任務移至待辦",
 			"moveAll": "全部移動",
 			"addTask": "新增任務",
 			"sections": {
@@ -3586,7 +3583,12 @@
 				"dueThisWeek": "本週到期",
 				"dueNextWeek": "下週到期",
 				"noDueDate": "無截止日期"
-			}
+			},
+			"moveAllToColumnConfirm": "要將全部 {{count}} 個已規劃任務移至「{{column}}」嗎？",
+			"moveAllToColumnSuccess": "已將 {{count}} 個任務移至「{{column}}」",
+			"moveAllToBoardTooltip": "將所有已規劃任務移至看板",
+			"noOpenColumn": "移動任務前，請在看板上新增一個狀態與其他欄不同的開放欄位。",
+			"moveAllChanged": "待辦事項清單或目標欄位已變更。請檢查待辦事項清單後再試一次。"
 		},
 		"sort": {
 			"direction": "方向",

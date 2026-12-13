@@ -196,39 +196,46 @@ export function useFilterSubjects({
 
   const customFields = options.customFields.map((field) => {
     const Icon = customFieldIcon(field.type);
+    const multiple = field.type === "multiselect";
+    const selected = filters.customFields?.[field.id] ?? [];
     const values =
-      field.type === "dropdown"
-        ? (field.options ?? [])
+      field.type === "dropdown" || multiple
+        ? [...new Set([...(field.options ?? []), ...selected])]
         : field.type === "boolean"
           ? ["true", "false"]
           : (options.usedCustomFieldValues[field.id] ?? []);
-    return subject(customFieldSubjectId(field.id), {
-      kind: "customField",
-      label: field.name,
-      icon: <Icon />,
-      options: values.map((value) => ({
-        value,
-        label:
-          field.type === "boolean"
-            ? value === "true"
-              ? "True"
-              : "False"
-            : field.type === "date"
-              ? (formatCustomFieldValue("date", value, "medium")?.text ?? value)
-              : value,
-      })),
-      selected: filters.customFields?.[field.id] ?? [],
-      onToggle: (value) => controls.updateCustomFieldFilter(field.id, value),
-      onClear: () => {
-        const next = { ...filters.customFields };
-        delete next[field.id];
-        updateFilter(
-          "customFields",
-          Object.keys(next).length > 0 ? next : null,
-        );
-        setNegated(customFieldSubjectId(field.id), false);
+    return subject(
+      customFieldSubjectId(field.id),
+      {
+        kind: "customField",
+        label: field.name,
+        icon: <Icon />,
+        options: values.map((value) => ({
+          value,
+          label:
+            field.type === "boolean"
+              ? value === "true"
+                ? "True"
+                : "False"
+              : field.type === "date"
+                ? (formatCustomFieldValue("date", value, "medium")?.text ??
+                  value)
+                : value,
+        })),
+        selected,
+        onToggle: (value) => controls.updateCustomFieldFilter(field.id, value),
+        onClear: () => {
+          const next = { ...filters.customFields };
+          delete next[field.id];
+          updateFilter(
+            "customFields",
+            Object.keys(next).length > 0 ? next : null,
+          );
+          setNegated(customFieldSubjectId(field.id), false);
+        },
       },
-    });
+      multiple ? "include" : "is",
+    );
   });
 
   return [...core, ...customFields];

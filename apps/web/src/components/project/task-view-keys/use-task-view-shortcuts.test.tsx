@@ -180,8 +180,8 @@ describe("useTaskViewShortcuts", () => {
     press({ key: "ArrowUp", code: "ArrowUp", altKey: true });
 
     expect(callbacks.onMove.mock.calls).toEqual([
-      ["a", "b"],
-      ["a", "c"],
+      ["a", "b", "todo"],
+      ["a", "c", "todo"],
       ["a", "doing"],
     ]);
   });
