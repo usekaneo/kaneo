@@ -1,4 +1,11 @@
-import { Option } from "effect";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { Cause, Option } from "effect";
+import { repoConfigAt } from "../config/repo-config.js";
+import { NotSignedIn, SessionExpired } from "../errors/errors.js";
+import { classifyFailure } from "../output/report-failure.js";
 import { describe, expect, it } from "vite-plus/test";
 import { emptyConfig, withProfile } from "../config/format.js";
 import { resolveSession } from "../services/session.js";
@@ -6,6 +13,7 @@ import {
   DEFAULT_DEV_API_URL,
   devApiUrl,
   devEnvironment,
+  devSettings,
 } from "./dev-environment.js";
 
 const installedLogin = withProfile(emptyConfig, "default", () => ({
@@ -74,4 +82,74 @@ describe("devEnvironment", () => {
     expect(Option.isNone(session.workspace)).toBe(true);
     expect(Option.isNone(session.project)).toBe(true);
   });
+});
+
+describe("devSettings", () => {
+  function checkout(onTestFinished: (cleanup: () => void) => void) {
+    const root = mkdtempSync(join(tmpdir(), "kaneo-cli-"));
+    onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+    const cli = join(root, "packages/cli");
+    mkdirSync(join(cli, "src/dev"), { recursive: true });
+    return {
+      root,
+      cli,
+      moduleUrl: pathToFileURL(join(cli, "src/dev/run.ts")).href,
+    };
+  }
+
+  it("expands the checkout root dotenv without using shell or packages defaults", ({
+    onTestFinished,
+  }) => {
+    const { root, cli, moduleUrl } = checkout(onTestFinished);
+    writeFileSync(
+      join(root, "packages/.env"),
+      "KANEO_API_URL=https://unrelated.example",
+    );
+    expect(devSettings(moduleUrl).apiUrl).toBe(DEFAULT_DEV_API_URL);
+    writeFileSync(
+      join(root, ".env"),
+      `LOCAL_PORT=4101\nKANEO_API_URL="http://localhost:\${LOCAL_PORT}/api"\n`,
+    );
+    const first = devSettings(moduleUrl);
+    expect(first.apiUrl).toBe("http://localhost:4101");
+    expect(first.configPath.startsWith(join(cli, ".kaneo-dev"))).toBe(true);
+    expect(dirname(first.repoConfigPath)).toBe(dirname(first.configPath));
+    writeFileSync(join(root, ".kaneo.json"), '{"workspace":"installed"}');
+    expect(repoConfigAt(first.repoConfigPath)).toBeUndefined();
+    mkdirSync(dirname(first.repoConfigPath), { recursive: true });
+    writeFileSync(first.repoConfigPath, '{"workspace":"local"}');
+    writeFileSync(join(root, ".env"), "KANEO_API_URL=http://localhost:4102");
+    const other = devSettings(moduleUrl);
+    expect(other.configPath).not.toBe(first.configPath);
+    expect(repoConfigAt(other.repoConfigPath)).toBeUndefined();
+    writeFileSync(join(root, ".env"), "KANEO_API_URL=http://localhost:4101/");
+    expect(devSettings(moduleUrl)).toEqual(first);
+    expect(repoConfigAt(first.repoConfigPath)?.workspace).toBe("local");
+  });
+
+  it("reports read errors and invalid addresses without falling back", ({
+    onTestFinished,
+  }) => {
+    const { root, moduleUrl } = checkout(onTestFinished);
+    mkdirSync(join(root, ".env"));
+    expect(() => devSettings(moduleUrl)).toThrow();
+    expect(() => devApiUrl(`KANEO_API_URL=\${MISSING}`)).toThrow(
+      /KANEO_API_URL/,
+    );
+  });
+
+  it.each([NotSignedIn, SessionExpired])(
+    "keeps sign-in hints scoped to dev",
+    (ErrorType) => {
+      const login = "pnpm --filter @kaneo/cli dev login";
+      const outcome = classifyFailure(
+        Cause.fail(new ErrorType({ apiUrl: DEFAULT_DEV_API_URL })),
+        "",
+        login,
+      );
+      expect(outcome.kind === "failure" && outcome.failure.hint).toContain(
+        login,
+      );
+    },
+  );
 });
