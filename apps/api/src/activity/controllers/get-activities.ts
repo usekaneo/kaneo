@@ -1,6 +1,7 @@
 import { desc, eq } from "drizzle-orm";
 import db from "../../database";
 import { activityTable } from "../../database/schema";
+import { externalActivityName } from "../external-actor";
 import { redactInaccessibleMoves } from "../redact-inaccessible-moves";
 
 async function getActivitiesFromTaskId(
@@ -15,6 +16,7 @@ async function getActivitiesFromTaskId(
   });
 
   activities.forEach((x) => {
+    x.externalUserName = externalActivityName(x);
     if (x.content && x.type !== "comment") {
       x.content = x.content.replace(/\n+/g, "\n");
     }

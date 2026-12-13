@@ -9,6 +9,7 @@ import {
   taskTable,
 } from "../../database/schema";
 import { updateExternalLink } from "../github/services/link-manager";
+import { activeIntegrationCondition } from "../active-integration-condition";
 import type { IntegrationDatabase } from "../github/services/integration-task-scope";
 import { isSyncPaused, readSyncRules, type LabelRule } from "./rules";
 
@@ -54,7 +55,10 @@ export async function canSyncTask(
   expectedConfig?: string,
 ): Promise<boolean> {
   const integration = await database.query.integrationTable.findFirst({
-    where: eq(integrationTable.id, integrationId),
+    where: and(
+      eq(integrationTable.id, integrationId),
+      activeIntegrationCondition(),
+    ),
   });
   if (
     !integration?.isActive ||

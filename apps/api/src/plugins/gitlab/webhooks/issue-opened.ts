@@ -2,6 +2,11 @@ import { acceptsIssue } from "../../sync/rules";
 import { importIssueLabels } from "../../sync/issue-labels";
 import { canSyncTask } from "../../sync/eligibility";
 import { createIssueWrite } from "../../sync/dispatch-issue-write";
+import {
+  deferBusyIssueOpen,
+  type DeferredOpen,
+  matchesDeferredOpen,
+} from "../../sync/wait-for-issue-creation";
 import { and, eq } from "drizzle-orm";
 import db from "../../../database";
 import {
@@ -54,6 +59,7 @@ type IssueOpenedPayload = {
 export async function handleGitlabIssueOpened(
   payload: IssueOpenedPayload,
   integrationId?: string,
+  deferred?: DeferredOpen,
 ) {
   const issue = payload.object_attributes;
   const { project } = payload;
@@ -85,6 +91,7 @@ export async function handleGitlabIssueOpened(
   const author = payload.user?.username ?? payload.user?.name;
 
   for (const integration of integrations) {
+    if (deferred && !matchesDeferredOpen(integration, deferred)) continue;
     if (!acceptsIssue(integration.config, payload.labels)) continue;
     let config: GitlabConfig;
     try {
@@ -110,12 +117,17 @@ export async function handleGitlabIssueOpened(
         .for("update");
       if (
         !current?.isActive ||
+        current.projectId !== integration.projectId ||
         current.config !== integration.config ||
         !acceptsIssue(current.config, payload.labels)
       )
         return null;
       if (
         await findExternalLink(integration.id, "issue", String(issue.iid), tx)
+      )
+        return null;
+      if (
+        await deferBusyIssueOpen(tx, integration, issue.iid, issue.description)
       )
         return null;
       const resolvedStatus = await resolveTargetStatus(

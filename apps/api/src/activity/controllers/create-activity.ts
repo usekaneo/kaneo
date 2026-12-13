@@ -7,12 +7,15 @@ import {
   extractAssetIds,
 } from "../../storage/cleanup-assets";
 
+import type { ExternalActor } from "../external-actor";
+
 async function createActivity(
   taskId: string,
   type: string,
-  userId: string,
+  userId: string | null,
   content: string | null,
   eventData?: Record<string, unknown> | null,
+  externalActor?: ExternalActor,
 ) {
   const insert = async (tx: Pick<typeof db, "insert">) => {
     const [activity] = await tx
@@ -23,6 +26,9 @@ async function createActivity(
         userId,
         content,
         eventData: eventData ?? null,
+        externalUserName: externalActor?.name,
+        externalUserAvatar: externalActor?.avatar,
+        externalSource: externalActor?.source,
       })
       .returning();
     return activity;

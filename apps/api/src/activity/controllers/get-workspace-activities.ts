@@ -10,6 +10,7 @@ import {
 } from "../../database/schema";
 import { projectAccessCondition } from "../../project-access/project-access-condition";
 import { commentExcerpt } from "../comment-excerpt";
+import { externalActivityName } from "../external-actor";
 
 export const WORKSPACE_ACTIVITY_LIMIT = 20;
 
@@ -47,6 +48,7 @@ async function getWorkspaceActivities(workspaceId: string, userId: string) {
       userImage: userTable.image,
       externalUserName: activityTable.externalUserName,
       externalUserAvatar: activityTable.externalUserAvatar,
+      externalSource: activityTable.externalSource,
       taskId: taskTable.id,
       taskTitle: taskTable.title,
       taskNumber: taskTable.number,
@@ -99,7 +101,7 @@ async function getWorkspaceActivities(workspaceId: string, userId: string) {
         )
     : [];
 
-  const activities = rows.map(({ content, ...row }) => {
+  const activities = rows.map(({ content, externalSource, ...row }) => {
     const data =
       row.type === "status_changed" ? statusData(row.eventData) : null;
     const nameOf = (slug: unknown) => {
@@ -111,6 +113,7 @@ async function getWorkspaceActivities(workspaceId: string, userId: string) {
     };
     return {
       ...row,
+      externalUserName: externalActivityName({ ...row, externalSource }),
       eventData: data
         ? {
             ...data,

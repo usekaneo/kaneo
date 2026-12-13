@@ -17,12 +17,13 @@ export const activitySchema = z
         "Type-specific payload, e.g. { oldStatus, newStatus } for status_changed. Null for plain comments.",
     }),
     externalUserName: z.string().nullable().openapi({
-      description: "Set when the activity was imported from another tool.",
+      description:
+        "External author of an imported or synced comment. For a status change, the display name includes the provider and the person who moved the task.",
     }),
     externalUserAvatar: z.string().nullable(),
     externalSource: z.string().nullable().openapi({
       description:
-        "The tool it was imported from: planka, trello, jira, plane, linear, kaneo, or a connected forge such as github.",
+        "Source of the activity, such as planka, trello, jira, plane, linear, kaneo, github, gitea, or gitlab.",
     }),
     externalUrl: z.string().nullable(),
   })

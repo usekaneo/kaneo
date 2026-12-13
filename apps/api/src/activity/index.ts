@@ -15,6 +15,7 @@ import deleteComment from "./controllers/delete-comment";
 import getActivities from "./controllers/get-activities";
 import getWorkspaceActivities from "./controllers/get-workspace-activities";
 import updateComment from "./controllers/update-comment";
+import type { ExternalActor } from "./external-actor";
 import {
   activityListSchema,
   activitySchema,
@@ -294,17 +295,22 @@ subscribeToEvent<{
 
 subscribeToEvent<{
   taskId: string;
-  userId: string;
+  userId: string | null;
   oldStatus: string;
   newStatus: string;
   title: string;
   assigneeId?: string;
   type: string;
+  externalActor?: ExternalActor;
 }>("task.status_changed", async (data) => {
-  await createActivity(data.taskId, data.type, data.userId, null, {
-    oldStatus: data.oldStatus,
-    newStatus: data.newStatus,
-  });
+  await createActivity(
+    data.taskId,
+    data.type,
+    data.userId,
+    null,
+    { oldStatus: data.oldStatus, newStatus: data.newStatus },
+    data.externalActor,
+  );
 });
 
 subscribeToEvent<{

@@ -4,6 +4,8 @@ import {
 } from "../../sync/initialize-task-issue";
 import { canSyncTask } from "../../sync/eligibility";
 import { withTaskSyncCreation } from "../../sync/create-task-issue";
+import { createIssueOnce } from "../../sync/create-issue-once";
+import { issueSyncFailure } from "../../sync/issue-sync-failure";
 import { syncTaskFieldLabels } from "../../sync/sync-task-field-labels";
 import {
   createExternalLink,
@@ -35,6 +37,7 @@ async function createTaskIssue(
 
   if (existingLink && !isIssueInitializationPending(existingLink)) return;
 
+  let stage = "issue_initialization";
   try {
     const client = createGiteaClient(config);
     if (
@@ -51,15 +54,29 @@ async function createTaskIssue(
       existingLink;
     let issueNumber = existingLink ? Number(existingLink.externalId) : 0;
     if (!existingLink) {
-      const createdIssue = await client.createIssue(
-        repositoryOwner,
-        repositoryName,
-        {
-          title: formatIssueTitle(event.title),
-          body: formatIssueBody(event.description, event.taskId),
+      stage = "issue_creation";
+      const createdIssue = await createIssueOnce(
+        context,
+        event.taskId,
+        () =>
+          client.createIssue(repositoryOwner, repositoryName, {
+            title: formatIssueTitle(event.title),
+            body: formatIssueBody(event.description, event.taskId),
+          }),
+        (issue) => issue.number,
+        async (number) => {
+          stage = "issue_recovery";
+          const issue = await client.getIssue(
+            repositoryOwner,
+            repositoryName,
+            number,
+          );
+          if (issue.pull_request) throw new Error("Expected a Gitea issue");
+          return issue;
         },
       );
 
+      stage = "issue_link";
       createdLink = await createExternalLink({
         taskId: event.taskId,
         integrationId: context.integrationId,
@@ -97,6 +114,7 @@ async function createTaskIssue(
       return;
     }
 
+    stage = "issue_initialization";
     await initializeTaskIssue(event, context, createdLink, {
       text: async (field, value) =>
         (
@@ -135,7 +153,11 @@ async function createTaskIssue(
         ),
     });
   } catch (error) {
-    console.error("Failed to create Gitea issue:", error);
+    console.error("Gitea issue synchronization failed", {
+      ...issueSyncFailure(error, stage),
+      integrationId: context.integrationId,
+      taskId: event.taskId,
+    });
   }
 }
 

@@ -1,4 +1,10 @@
 import {
+  creationHint,
+  issueCreationPending,
+} from "../../plugins/sync/wait-for-issue-creation";
+import { issueCreationScope } from "../../plugins/sync/issue-creation-scope";
+import { SyncLeaseBusyError } from "../../plugins/sync/lease-busy-error";
+import {
   assertAssetsAvailable,
   extractAssetIds,
   scheduleOrphanedAssetCleanup,
@@ -291,6 +297,17 @@ async function importSingleIssue(
         (await findExternalLink(integrationId, "issue", String(issue.iid), tx))
       )
         return null;
+      const pendingTask = creationHint(issue.description);
+      if (
+        await issueCreationPending(
+          tx,
+          integrationId,
+          pendingTask,
+          issueCreationScope(projectId, config, "gitlab"),
+          issue.iid,
+        )
+      )
+        throw new SyncLeaseBusyError();
       const number = await claimTaskNumber(projectId, tx);
 
       const taskValues: typeof taskTable.$inferInsert = {

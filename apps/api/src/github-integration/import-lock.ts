@@ -10,7 +10,7 @@ export const MAX_GITHUB_IMPORTS_IN_FLIGHT = 2;
 const LOCK_NAMESPACE = 773623;
 let active = 0;
 
-function busy() {
+export function githubImportBusy() {
   return new HTTPException(429, {
     res: new Response("GitHub import is busy; retry this request", {
       status: 429,
@@ -25,7 +25,7 @@ export async function withGithubImportLock<T>(
   run: () => Promise<T>,
 ): Promise<T> {
   if (active >= MAX_GITHUB_IMPORTS_IN_FLIGHT || !reserveSessionLock())
-    throw busy();
+    throw githubImportBusy();
   active++;
   let client: PoolClient | undefined;
   let slot: number | undefined;
@@ -47,13 +47,13 @@ export async function withGithubImportLock<T>(
         break;
       }
     }
-    if (slot === undefined) throw busy();
+    if (slot === undefined) throw githubImportBusy();
     const { rows } = await client.query(
       "SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS acquired",
       [`github-import:${id}`],
     );
     importLocked = rows[0]?.acquired === true;
-    if (!importLocked) throw busy();
+    if (!importLocked) throw githubImportBusy();
     return await run();
   } finally {
     if (client) {

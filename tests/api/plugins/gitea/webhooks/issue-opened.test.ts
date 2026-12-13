@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => {
     createGiteaClient: vi.fn(),
     addLabelsToIssueGitea: vi.fn(),
     db: {
+      execute: async () => ({ rowCount: 0 }),
       transaction: async (run: (tx: unknown) => Promise<unknown>) =>
         run(mocks.db),
       select: () => ({
