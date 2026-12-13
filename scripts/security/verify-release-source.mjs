@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 
 // Run from the workflow's release branch checkout BEFORE checking out a release
@@ -88,10 +88,25 @@ if (mode === "nightly") {
   throw new Error("Unknown publication source mode");
 }
 
-// Backports can introduce files without bringing in the original main commits.
+// Backports can renumber migrations without changing the tables they create.
+function hasPluginSchema(commit) {
+  const result = spawnSync("git", [
+    "grep",
+    "-qiE",
+    "workspace_plugin|plugin_storage",
+    commit,
+    "--",
+    "apps/api/drizzle/*.sql",
+    "apps/api/src/database/schema.ts",
+  ]);
+  if (result.status === 1) return false;
+  if (result.status === 0) return true;
+  throw new Error("Could not verify the maintenance database schema");
+}
+
 if (
   maintenance &&
-  git(
+  (git(
     "ls-tree",
     "--name-only",
     approved,
@@ -99,10 +114,11 @@ if (
     "packages/plugin-sdk",
     "packages/plugin-loader",
     "apps/api/src/plugin-host",
-    "apps/api/drizzle/0075_plugins.sql",
+    "packages/config",
     "plugins",
     "catalog",
-  )
+  ) ||
+    hasPluginSchema(approved))
 ) {
   throw new Error("The beta plugin system cannot ship in 2.53");
 }

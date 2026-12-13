@@ -258,6 +258,13 @@ test("2.53 rejects a plugin backport but keeps built-in integrations", () =>
     git("update-ref", remoteRef, commit("fix built-in integration"));
     assert.equal(verify("planned", "2.53.0", env).status, 0);
 
+    mkdirSync(resolve(dir, "apps/api/drizzle"), { recursive: true });
+    const sql = resolve(dir, "apps/api/drizzle/0081_new_tables.sql");
+    writeFileSync(sql, 'CREATE TABLE "workspace_plugin" (id text);');
+    git("update-ref", remoteRef, commit("backport a renumbered migration"));
+    assert.match(verify("planned", "2.53.0", env).stderr, /beta plugin system/);
+    rmSync(sql);
+
     mkdirSync(resolve(dir, "packages/plugin-sdk"), { recursive: true });
     writeFileSync(resolve(dir, "packages/plugin-sdk/package.json"), "{}");
     git("update-ref", remoteRef, commit("accidental backport"));
