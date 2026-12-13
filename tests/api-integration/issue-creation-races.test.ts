@@ -7,7 +7,14 @@ import { importIssues } from "../../apps/api/src/github-integration/controllers/
 import { handleTaskCreated } from "../../apps/api/src/plugins/github/events/task-created";
 import { createExternalLink } from "../../apps/api/src/plugins/github/services/link-manager";
 import { handleIssueOpened } from "../../apps/api/src/plugins/github/webhooks/issue-opened";
-import { createIssueOnce } from "../../apps/api/src/plugins/sync/create-issue-once";
+import {
+  createIssueOnce,
+  issueCreationText,
+} from "../../apps/api/src/plugins/sync/create-issue-once";
+import {
+  cleanupIssueTextReceipts,
+  issueTextReceipt,
+} from "../../apps/api/src/plugins/sync/issue-text-receipt";
 import { replayDeferredIssueOpens } from "../../apps/api/src/plugins/sync/replay-deferred-issue-opens";
 import {
   issueCreationKey,
@@ -172,6 +179,7 @@ it.each(["original", "removed", "copied"])(
     const { context, event, taskId } = await setup();
     const started = Promise.withResolvers<string>();
     const gate = Promise.withResolvers<void>();
+    mocks.getIssue.mockResolvedValueOnce({ data: issue });
     mocks.create.mockImplementationOnce(async ({ body }: { body: string }) => {
       started.resolve(body);
       await gate.promise;
@@ -364,17 +372,17 @@ it("retires deleted deferred opens without degrading the run or removing a new d
 });
 
 it("recovers a confirmed issue after a crash without sending another POST", async () => {
-  const { context, taskId, link } = await setup();
+  const { context, taskId, event, link } = await setup();
   const send = vi.fn(async () => issue);
   const read = vi.fn(async () => issue);
   const create = () =>
-    createIssueOnce(context, taskId, send, (result) => result.number, read);
+    createIssueOnce(context, event, send, (result) => result.number, read);
   await expect(create()).resolves.toEqual({ issue, recovered: false });
   page("The issue footer was removed before the link committed");
   await expect(importIssues(context.projectId)).rejects.toMatchObject({
     status: 429,
   });
-  await expect(create()).resolves.toEqual({ issue, recovered: true });
+  await expect(create()).resolves.toMatchObject({ issue, recovered: true });
   expect(send).toHaveBeenCalledOnce();
   expect(read).toHaveBeenCalledWith(12);
   await link();
@@ -384,11 +392,147 @@ it("recovers a confirmed issue after a crash without sending another POST", asyn
   ]);
 });
 
+it("recognizes a blank description from its footer and still detects a new body", async () => {
+  const { context, event } = await setup();
+  const submitted = { ...event, description: "  \n " };
+  const result = { ...issue, body: `<sub>Task: ${event.taskId}</sub>` };
+  const send = vi.fn(async () => result);
+  const create = () =>
+    createIssueOnce(
+      context,
+      submitted,
+      send,
+      (value) => value.number,
+      async () => result,
+    );
+  await create();
+  const recovered = await create();
+  expect(issueCreationText(submitted, recovered).description).toBe(
+    submitted.description,
+  );
+  expect(
+    issueCreationText({ ...event, description: "New body" }, recovered)
+      .description,
+  ).toBe("");
+  expect(send).toHaveBeenCalledOnce();
+});
+
+it("fingerprints the submitted text even if the task changes during the POST", async () => {
+  const { context, event, link } = await setup();
+  const submitted = {
+    ...event,
+    title: "Private export title",
+    description: "Private export body" + "x".repeat(200_000),
+  };
+  await createIssueOnce(
+    context,
+    submitted,
+    async () => {
+      await db
+        .update(schema.taskTable)
+        .set({ title: "After", description: "After" })
+        .where(eq(schema.taskTable.id, event.taskId));
+      return 12;
+    },
+    (number) => number,
+    vi.fn(),
+  );
+  const rows = await db.query.jobLeaseTable.findMany();
+  expect(rows).toHaveLength(2);
+  const receipt = rows.find(({ owner }) => owner === "12")!;
+  const text = issueTextReceipt(receipt.name, 12, submitted);
+  expect(rows).toContainEqual(expect.objectContaining(text));
+  expect(text.owner).toMatch(/^12:[A-Za-z0-9_-]{43}:[A-Za-z0-9_-]{43}$/);
+  expect(JSON.stringify(rows)).not.toContain("Private export");
+  await link();
+  expect(await db.query.jobLeaseTable.findMany()).toHaveLength(0);
+});
+
+it.each(["receipt", "task", "integration"])(
+  "removes orphaned fingerprints after deleting the %s",
+  async (removed) => {
+    const { context, event } = await setup();
+    await createIssueOnce(
+      context,
+      event,
+      async () => 12,
+      (number) => number,
+      vi.fn(),
+    );
+    await db.update(schema.jobLeaseTable).set({ expiresAt: new Date(0) });
+    await cleanupIssueTextReceipts();
+    expect(await db.query.jobLeaseTable.findMany()).toHaveLength(2);
+    if (removed === "task")
+      await db
+        .delete(schema.taskTable)
+        .where(eq(schema.taskTable.id, event.taskId));
+    else if (removed === "integration")
+      await db
+        .delete(schema.integrationTable)
+        .where(eq(schema.integrationTable.id, context.integrationId));
+    else
+      await db
+        .delete(schema.jobLeaseTable)
+        .where(eq(schema.jobLeaseTable.owner, "12"));
+    await cleanupIssueTextReceipts();
+    const remaining = await db.query.jobLeaseTable.findMany();
+    expect(remaining.map(({ owner }) => owner)).toEqual(
+      removed === "receipt" ? [] : ["12"],
+    );
+  },
+);
+
+it("cannot publish fingerprints when another worker owns the receipt", async () => {
+  const { context, event } = await setup();
+  const send = vi.fn(async () => {
+    await db.update(schema.jobLeaseTable).set({ owner: "pending:replacement" });
+    return 12;
+  });
+  const create = () =>
+    createIssueOnce(context, event, send, (number) => number, vi.fn());
+  await expect(create()).rejects.toThrow("receipt changed");
+  await expect(create()).rejects.toThrow("needs reconciliation");
+  expect(send).toHaveBeenCalledOnce();
+  expect(await db.query.jobLeaseTable.findMany()).toMatchObject([
+    { owner: "pending:replacement" },
+  ]);
+});
+
+it("discards stale fingerprints before a replacement POST starts", async () => {
+  const { context, event } = await setup();
+  await createIssueOnce(
+    context,
+    event,
+    async () => 12,
+    (number) => number,
+    vi.fn(),
+  );
+  await db
+    .update(schema.jobLeaseTable)
+    .set({ owner: "retry", expiresAt: new Date(0) })
+    .where(eq(schema.jobLeaseTable.owner, "12"));
+  await expect(
+    createIssueOnce(
+      context,
+      event,
+      async () => {
+        expect(await db.query.jobLeaseTable.findMany()).toMatchObject([
+          { owner: expect.stringMatching(/^pending:/) },
+        ]);
+        throw Object.assign(new Error("Rejected"), { status: 401 });
+      },
+      () => 12,
+      vi.fn(),
+    ),
+  ).rejects.toThrow("Rejected");
+  expect(await db.query.jobLeaseTable.findMany()).toHaveLength(0);
+});
+
 it("refuses a stale receipt after the integration changes repositories", async () => {
-  const { context, taskId, link } = await setup();
+  const { context, event, link } = await setup();
   const send = vi.fn(async () => issue);
   const read = vi.fn(async () => issue);
-  await createIssueOnce(context, taskId, send, (result) => result.number, read);
+  await createIssueOnce(context, event, send, (result) => result.number, read);
   const next = {
     ...context,
     config: { ...context.config, repositoryId: 5, repositoryName: "new" },
@@ -399,13 +543,13 @@ it("refuses a stale receipt after the integration changes repositories", async (
     .where(eq(schema.integrationTable.id, context.integrationId));
   await expect(link()).rejects.toThrow("no longer matches");
   await expect(
-    createIssueOnce(context, taskId, send, (result) => result.number, read),
+    createIssueOnce(context, event, send, (result) => result.number, read),
   ).rejects.toThrow("target changed");
   expect(send).toHaveBeenCalledOnce();
   expect(await db.query.externalLinkTable.findMany()).toHaveLength(0);
   const nextIssue = await createIssueOnce(
     next,
-    taskId,
+    event,
     async () => 17,
     (result) => result,
     vi.fn(),
@@ -415,10 +559,10 @@ it("refuses a stale receipt after the integration changes repositories", async (
 });
 
 it("rolls back the receipt claim if another task already owns the issue", async () => {
-  const { context, taskId, link } = await setup();
+  const { context, event, link } = await setup();
   await createIssueOnce(
     context,
-    taskId,
+    event,
     async () => 12,
     (result) => result,
     vi.fn(),
@@ -439,9 +583,12 @@ it("rolls back the receipt claim if another task already owns the issue", async 
     url,
   });
   await expect(link()).rejects.toThrow("already linked");
-  expect(await db.query.jobLeaseTable.findMany()).toMatchObject([
-    { owner: "12" },
-  ]);
+  const receipts = await db.query.jobLeaseTable.findMany();
+  expect(receipts).toHaveLength(2);
+  const receipt = receipts.find(({ owner }) => owner === "12")!;
+  expect(receipts).toContainEqual(
+    expect.objectContaining(issueTextReceipt(receipt.name, 12, event)),
+  );
   expect(await db.query.externalLinkTable.findMany()).toMatchObject([
     { taskId: existing!.id },
   ]);
@@ -452,11 +599,11 @@ it.each([
   { cause: { code: "ECONNREFUSED" } },
   { code: "ENOTFOUND" },
 ])("does not strand setup or connection failures %o", async (error) => {
-  const { context, taskId } = await setup();
+  const { context, event } = await setup();
   await expect(
     createIssueOnce(
       context,
-      taskId,
+      event,
       async () => {
         throw error;
       },
@@ -468,7 +615,7 @@ it.each([
   await expect(
     createIssueOnce(
       context,
-      taskId,
+      event,
       async () => 12,
       (result) => result,
       vi.fn(),
@@ -479,7 +626,7 @@ it.each([
 it.each(["gitea", "gitlab"] as const)(
   "releases a blocked %s destination and honors an actual HTTP retry header",
   async (type) => {
-    const { context, taskId } = await setup();
+    const { context, event } = await setup();
     const config = {
       baseUrl: "https://127.0.0.1",
       accessToken: "fake-token",
@@ -507,7 +654,7 @@ it.each(["gitea", "gitlab"] as const)(
     const create = () =>
       createIssueOnce(
         { ...context, config },
-        taskId,
+        event,
         send,
         (result) => result,
         vi.fn(),

@@ -8,7 +8,12 @@ import {
   projectTable,
   taskTable,
 } from "../../database/schema";
-import { issueEditScope } from "../github/utils/deferred-issue-edit";
+import type { RestoreAttempt } from "../github/services/restore-issue-job";
+import {
+  issueEditScope,
+  parseDeferredIssueEdit,
+} from "../github/utils/deferred-issue-edit";
+import { isRestoreRetry } from "../github/utils/restore-retry";
 import { parseLinkMetadata } from "../github/utils/parse-link-metadata";
 import { updateExternalLink } from "../github/services/link-manager";
 import { activeIntegrationCondition } from "../active-integration-condition";
@@ -55,7 +60,7 @@ export async function canSyncTask(
   integrationId: string,
   database: IntegrationDatabase = db,
   expectedConfig?: string,
-  purpose?: "restore-reservation",
+  purpose?: "restore-reservation" | RestoreAttempt,
 ): Promise<boolean> {
   const integration = await database.query.integrationTable.findFirst({
     where: and(
@@ -103,13 +108,25 @@ export async function canSyncTask(
       externalLinkId: link.id,
       source: "issue_eligibility",
     });
-    // The link reserves the issue number against imports and duplicate creates.
-    // Only its restore job can confirm that GitHub did not redirect the number.
+    if (metadata.syncFilterPaused === true) return true;
+    if (
+      metadata.syncRestored !== true ||
+      metadata.syncInitializationPending !== true
+    )
+      return false;
+    // Verification belongs to the current call only. A crashed worker must
+    // never leave ordinary sync enabled for a still-pending reservation.
+    if (!purpose) return true;
+    const job = parseDeferredIssueEdit(metadata.deferredIssueEdit);
     return (
-      metadata.syncFilterPaused === true ||
-      (metadata.syncRestored === true &&
-        metadata.syncInitializationPending === true &&
-        metadata.syncRestoreVerifiedScope !== issueEditScope(integration))
+      purpose.link.id !== link.id ||
+      purpose.link.externalId !== link.externalId ||
+      purpose.binding.id !== integration.id ||
+      metadata.syncRestoreRepositoryId !== String(purpose.repositoryId) ||
+      !job ||
+      !isRestoreRetry(job) ||
+      job.id !== purpose.jobId ||
+      job.scope !== issueEditScope(integration)
     );
   });
 }

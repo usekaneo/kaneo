@@ -7,7 +7,7 @@ import {
 } from "../../database/schema";
 import type { PluginContext, TaskCreatedEvent } from "../types";
 import { canSyncTask } from "./eligibility";
-import { isIssueInitializationPending } from "./initialize-task-issue";
+import { canInitializeIssue } from "./initialize-task-issue";
 import { issueCreationKey, withSyncLease } from "./lease";
 
 export async function withTaskSyncCreation(
@@ -40,7 +40,8 @@ async function createWithLease(
       ),
       columns: { id: true },
     });
-    if (linked) return;
+    if (linked?.id !== context.expectedIssueReceipt.initialization?.linkId)
+      return;
   }
   if (
     !(await canSyncTask(
@@ -59,7 +60,7 @@ async function createWithLease(
       eq(externalLinkTable.resourceType, "issue"),
     ),
   });
-  if (link && !isIssueInitializationPending(link)) return;
+  if (!canInitializeIssue(link, context)) return;
   const task = await db.query.taskTable.findFirst({
     where: and(
       eq(taskTable.id, event.taskId),

@@ -87,7 +87,7 @@ it.each([
     // Simulate process loss after the create response and before the link commit.
     await createIssueOnce(
       context,
-      taskId,
+      { taskId, title: task!.title, description: task!.description },
       async () => 12,
       (value) => value,
       async () => {

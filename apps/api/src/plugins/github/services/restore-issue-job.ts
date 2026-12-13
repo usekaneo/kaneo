@@ -193,14 +193,8 @@ export async function updateIssueRestore(
       // A failed state PATCH may have requeued this repair under a new ID.
       // Count that failure without letting an old success clear newer work.
       if (typeof result === "string" && job.id !== jobId) return;
-      if (result === "verified")
-        return updateExternalLink(
-          link.id,
-          { metadata: { syncRestoreVerifiedScope: scope } },
-          tx,
-        );
+      if (result === "verified") return true;
       if (result === "finished") {
-        if (metadata.syncRestoreVerifiedScope !== scope) return;
         await updateExternalLink(
           link.id,
           {

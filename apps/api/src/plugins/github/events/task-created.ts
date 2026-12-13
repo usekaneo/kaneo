@@ -1,6 +1,6 @@
 import {
   initializeTaskIssue,
-  isIssueInitializationPending,
+  canInitializeIssue,
 } from "../../sync/initialize-task-issue";
 import { canSyncTask } from "../../sync/eligibility";
 import { withTaskSyncCreation } from "../../sync/create-task-issue";
@@ -62,10 +62,13 @@ async function createTaskIssue(
         event.taskId,
         context.integrationId,
         "issue",
-      )) ?? (await restoreGithubIssue(event.taskId, context));
+      )) ??
+      (context.expectedIssueReceipt?.initialization
+        ? undefined
+        : await restoreGithubIssue(event.taskId, context));
 
     if (existingLink === null) return;
-    if (existingLink && !isIssueInitializationPending(existingLink)) return;
+    if (!canInitializeIssue(existingLink, context)) return;
     const progress = existingLink
       ? parseLinkMetadata(existingLink.metadata, {
           externalLinkId: existingLink.id,
@@ -111,7 +114,7 @@ async function createTaskIssue(
       stage = "issue_creation";
       const creation = await createIssueOnce(
         context,
-        event.taskId,
+        event,
         async () =>
           (
             await octokit.rest.issues.create({
@@ -192,6 +195,7 @@ async function createTaskIssue(
             write,
           );
         },
+        field === "status" ? restore : undefined,
       );
     if (restore) {
       stage = "restore_issue";

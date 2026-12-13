@@ -1,7 +1,18 @@
-import { beforeEach, expect, it, vi } from "vite-plus/test";
+import { beforeAll, beforeEach, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { resumeSync } from "../../apps/api/src/integration-sync/controllers/resume-sync";
 import { reviewSyncResume } from "../../apps/api/src/integration-sync/controllers/review-resume";
+import { githubPlugin } from "../../apps/api/src/plugins/github";
+import {
+  deferIssueEdit,
+  replayDeferredIssueEdits,
+} from "../../apps/api/src/plugins/github/services/deferred-issue-edits";
+import { formatIssueBody } from "../../apps/api/src/plugins/github/utils/format";
+import {
+  broadcastTaskTitleChanged,
+  broadcastTaskDescriptionChanged,
+  registerPlugin,
+} from "../../apps/api/src/plugins/registry";
 import { handleTaskCommentCreated } from "../../apps/api/src/plugins/github/events/task-comment-created";
 import { handleTaskCreated } from "../../apps/api/src/plugins/github/events/task-created";
 import { handleIssueCommentCreated } from "../../apps/api/src/plugins/github/webhooks/issue-comment-created";
@@ -27,10 +38,17 @@ vi.mock("../../apps/api/src/plugins/github/utils/labels", () => ({
   removeLabel: vi.fn(),
 }));
 
+beforeAll(() => {
+  registerPlugin(githubPlugin);
+});
+
 beforeEach(async () => {
   await resetTestDatabase();
   vi.clearAllMocks();
   mocks.createComment.mockResolvedValue({});
+  mocks.update.mockResolvedValue({
+    data: { updated_at: "2026-01-01T00:00:00Z" },
+  });
   mocks.get.mockResolvedValue({
     data: {
       number: 12,
@@ -88,6 +106,8 @@ async function returningTask() {
   const event = { userId: user.id, taskId: task!.id, projectId: project.id };
   return {
     project,
+    event,
+    integration: integration!,
     restore: () =>
       handleTaskCreated(
         {
@@ -221,3 +241,241 @@ it("unblocks a paused reservation only after a manual review verifies its origin
   expect(metadata.syncInitializationPending).toBe(false);
   expect(metadata.deferredIssueEdit).toBeUndefined();
 });
+
+async function readReservation() {
+  const link = await db.query.externalLinkTable.findFirst();
+  return { link: link!, metadata: JSON.parse(link!.metadata!) };
+}
+
+it("replays only a local title edit made during verification and preserves the remote description", async () => {
+  const { event, integration, restore } = await returningTask();
+  const started = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+  const remote = {
+    data: {
+      number: 12,
+      title: "Remote title",
+      body: "Edited while away",
+      state: "open",
+      labels: [],
+      repository: { id: 1 },
+    },
+  };
+  mocks.get.mockResolvedValue(remote).mockImplementationOnce(async () => {
+    started.resolve();
+    await gate.promise;
+    return remote;
+  });
+  const restoring = restore();
+  try {
+    await Promise.race([started.promise, restoring]);
+    const initial = await readReservation();
+    await db.update(schema.taskTable).set({ title: "Local edit" });
+    await broadcastTaskTitleChanged({
+      ...event,
+      oldTitle: "Returning task",
+      newTitle: "Local edit",
+    });
+    await broadcastTaskDescriptionChanged({
+      ...event,
+      oldDescription: null,
+      newDescription: "Stale edit",
+    });
+    await broadcastTaskDescriptionChanged({
+      ...event,
+      sourceIntegrationId: integration.id,
+      oldDescription: "Other",
+      newDescription: null,
+    });
+    expect(mocks.update).not.toHaveBeenCalled();
+    const { metadata } = await readReservation();
+    expect(metadata.deferredIssueEdit.id).toBe(
+      initial.metadata.deferredIssueEdit.id,
+    );
+    expect(metadata.deferredIssueEdit.repairFields).toEqual(["state", "title"]);
+    expect(JSON.stringify(metadata)).not.toContain("Local edit");
+  } finally {
+    gate.resolve();
+    await restoring;
+  }
+  expect((await readReservation()).metadata.syncInitializationPending).toBe(
+    false,
+  );
+  await replayDeferredIssueEdits();
+  expect(mocks.update).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ issue_number: 12, title: "Local edit" }),
+  );
+  expect(mocks.update.mock.calls[0]?.[0]).not.toHaveProperty("body");
+  expect((await readReservation()).metadata.deferredIssueEdit).toBeUndefined();
+});
+
+it("retains a queued inbound title and the latest local description during a restore cooldown", async () => {
+  const { event, integration, restore } = await returningTask();
+  mocks.get
+    .mockResolvedValue({
+      data: {
+        number: 12,
+        title: "Remote title",
+        body: "Remote body",
+        state: "open",
+        labels: [],
+        repository: { id: 1 },
+      },
+    })
+    .mockRejectedValueOnce({ status: 503 });
+  await restore();
+  const { link } = await readReservation();
+  await deferIssueEdit(link, integration, ["title"]);
+  await db.update(schema.taskTable).set({ description: "First" });
+  await broadcastTaskDescriptionChanged({
+    ...event,
+    oldDescription: null,
+    newDescription: "First",
+  });
+  await db.update(schema.taskTable).set({ description: "Last" });
+  await broadcastTaskDescriptionChanged({
+    ...event,
+    oldDescription: "First",
+    newDescription: "Last",
+  });
+  await replayDeferredIssueEdits();
+  expect(mocks.get).toHaveBeenCalledTimes(1);
+  expect(mocks.update).not.toHaveBeenCalled();
+  const { metadata } = await readReservation();
+  expect(metadata.deferredIssueEdit).toMatchObject({
+    fields: ["title"],
+    repairFields: ["state", "description"],
+  });
+  await db
+    .update(schema.externalLinkTable)
+    .set({ metadata: JSON.stringify({ ...metadata, syncRestoreAfter: 0 }) });
+  await replayDeferredIssueEdits();
+  expect(mocks.update).not.toHaveBeenCalled();
+  expect((await readReservation()).metadata.deferredIssueEdit).toMatchObject({
+    fields: ["title"],
+    repairFields: ["description"],
+  });
+  await replayDeferredIssueEdits();
+  expect(mocks.update).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      issue_number: 12,
+      body: formatIssueBody("Last", event.taskId),
+    }),
+  );
+  expect(mocks.update.mock.calls[0]?.[0]).not.toHaveProperty("title");
+  expect(await db.query.taskTable.findFirst()).toMatchObject({
+    title: "Remote title",
+    description: "Last",
+  });
+  expect((await readReservation()).metadata.deferredIssueEdit).toBeUndefined();
+});
+
+it("does not grant ordinary sync while verified restore labels are in flight", async () => {
+  const { restore, comment } = await returningTask();
+  const started = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+  mocks.labels.mockImplementationOnce(async () => {
+    started.resolve();
+    await gate.promise;
+  });
+  const restoring = restore();
+  try {
+    await Promise.race([started.promise, restoring]);
+    expect(mocks.labels).toHaveBeenCalledOnce();
+    await comment();
+    await receiveComment();
+    expect(mocks.createComment).not.toHaveBeenCalled();
+    expect(await db.query.activityTable.findMany()).toEqual([]);
+  } finally {
+    gate.resolve();
+    await restoring;
+  }
+  await comment();
+  expect(mocks.createComment).toHaveBeenCalledOnce();
+});
+
+it("does not grant ordinary sync from an interrupted restore's saved scope", async () => {
+  const { restore, comment } = await returningTask();
+  mocks.get.mockRejectedValueOnce({ status: 503 });
+  await restore();
+  const link = await db.query.externalLinkTable.findFirst();
+  const metadata = JSON.parse(link!.metadata!);
+  expect(metadata.syncInitializationPending).toBe(true);
+  await db.update(schema.externalLinkTable).set({
+    metadata: JSON.stringify({
+      ...metadata,
+      syncRestoreVerifiedScope: metadata.deferredIssueEdit.scope,
+      syncRestoreAfter: null,
+    }),
+  });
+  await comment();
+  await receiveComment();
+  expect(mocks.createComment).not.toHaveBeenCalled();
+  expect(await db.query.activityTable.findMany()).toEqual([]);
+  mocks.get.mockResolvedValueOnce({
+    data: { number: 12, state: "open", repository: { id: 99 } },
+  });
+  await restore();
+  await comment();
+  expect(mocks.createComment).not.toHaveBeenCalled();
+  expect(mocks.labels).not.toHaveBeenCalled();
+});
+
+it.each(["filter", "rebound", "transferred"])(
+  "does not deliver delayed text to a changed destination (%s)",
+  async (change) => {
+    const { event, integration, restore } = await returningTask();
+    mocks.get.mockRejectedValueOnce({ status: 503 });
+    await restore();
+    if (change !== "transferred") {
+      const config = JSON.parse(integration.config);
+      await db.update(schema.integrationTable).set({
+        config: JSON.stringify({
+          ...config,
+          ...(change === "filter"
+            ? {
+                syncRules: {
+                  incoming: { mode: "all" },
+                  outgoing: {
+                    mode: "labels",
+                    match: "any",
+                    labels: ["missing"],
+                  },
+                },
+              }
+            : { repositoryId: 99 }),
+        }),
+      });
+    }
+    await db.update(schema.taskTable).set({ title: "Queued title" });
+    await broadcastTaskTitleChanged({
+      ...event,
+      oldTitle: "Returning task",
+      newTitle: "Queued title",
+    });
+    const { metadata } = await readReservation();
+    if (change !== "transferred") {
+      expect(metadata.deferredIssueEdit.repairFields).toEqual(["state"]);
+      expect(mocks.get).toHaveBeenCalledTimes(1);
+    } else {
+      await db.update(schema.externalLinkTable).set({
+        metadata: JSON.stringify({ ...metadata, syncRestoreAfter: 0 }),
+      });
+      await replayDeferredIssueEdits();
+      expect(
+        (await readReservation()).metadata.deferredIssueEdit.repairFields,
+      ).toEqual(["title"]);
+      mocks.get.mockResolvedValueOnce({
+        data: {
+          number: 12,
+          title: "Different repository",
+          state: "open",
+          repository: { id: 99 },
+        },
+      });
+      await replayDeferredIssueEdits();
+      expect((await readReservation()).metadata.syncFilterPaused).toBe(true);
+    }
+    expect(mocks.update).not.toHaveBeenCalled();
+  },
+);
