@@ -72,31 +72,38 @@ export function parseArgs(argv: string[]): ParsedArgs {
       continue;
     }
 
+    if (flag !== "--project" && !(flag in STRING_FLAGS)) {
+      throw new Error(`Unknown option: ${flag}`);
+    }
+
+    const value = inlineValue ?? argv[++index];
+    const nextFlag = value?.split("=", 1)[0] ?? "";
+    if (
+      value === undefined ||
+      (inlineValue === undefined &&
+        (nextFlag === "--project" ||
+          Object.hasOwn(BOOLEAN_FLAGS, nextFlag) ||
+          Object.hasOwn(STRING_FLAGS, nextFlag)))
+    ) {
+      throw new Error(`${flag} requires a value`);
+    }
+
     if (flag === "--project") {
-      const value = inlineValue ?? argv[++index];
-      if (value === undefined) throw new Error("--project requires a value");
       parsed.projects.push(value);
       continue;
     }
 
-    if (flag in STRING_FLAGS) {
-      const value = inlineValue ?? argv[++index];
-      if (value === undefined) throw new Error(`${flag} requires a value`);
-      const key = STRING_FLAGS[flag] as Exclude<
-        keyof ParsedArgs,
-        | "projects"
-        | "all"
-        | "dryRun"
-        | "skipComments"
-        | "yes"
-        | "help"
-        | "version"
-      >;
-      parsed[key] = value;
-      continue;
-    }
-
-    throw new Error(`Unknown option: ${flag}`);
+    const key = STRING_FLAGS[flag] as Exclude<
+      keyof ParsedArgs,
+      | "projects"
+      | "all"
+      | "dryRun"
+      | "skipComments"
+      | "yes"
+      | "help"
+      | "version"
+    >;
+    parsed[key] = value;
   }
 
   return parsed;
