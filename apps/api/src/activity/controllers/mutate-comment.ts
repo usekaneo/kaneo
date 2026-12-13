@@ -1,13 +1,21 @@
 import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
-import { activityTable, assetTable, taskTable } from "../../database/schema";
+import {
+  activityTable,
+  assetTable,
+  projectTable,
+  taskTable,
+} from "../../database/schema";
+import { findInaccessibleProjectIds } from "../../project-access/find-inaccessible-project-ids";
+import { lockTaskUpdateAccess } from "../../task/controllers/lock-task-update-access";
 import { scheduleOrphanedAssetCleanup } from "../../storage/cleanup-assets";
 
 export function mutateComment(
   userId: string,
   id: string,
   content: string | null,
+  workspaceId: string,
 ) {
   const authoredComment = and(
     eq(activityTable.id, id),
@@ -15,6 +23,26 @@ export function mutateComment(
     eq(activityTable.type, "comment"),
   );
   return db.transaction(async (tx) => {
+    await lockTaskUpdateAccess(tx, workspaceId, userId);
+    // Keep the project in this workspace and reject a task that moved while
+    // this transaction was waiting for its lock.
+    const [project] = await tx
+      .select({ id: projectTable.id })
+      .from(projectTable)
+      .innerJoin(taskTable, eq(taskTable.projectId, projectTable.id))
+      .innerJoin(activityTable, eq(activityTable.taskId, taskTable.id))
+      .where(and(authoredComment, eq(projectTable.workspaceId, workspaceId)))
+      .for("share", { of: projectTable });
+    if (!project) {
+      throw new HTTPException(404, {
+        message: "Comment not found or you are not the author",
+      });
+    }
+    if ((await findInaccessibleProjectIds(userId, [project.id], tx)).length) {
+      throw new HTTPException(403, {
+        message: "You don't have access to this project",
+      });
+    }
     const [before] = await tx
       .select({
         taskId: taskTable.id,
@@ -23,7 +51,7 @@ export function mutateComment(
       })
       .from(taskTable)
       .innerJoin(activityTable, eq(activityTable.taskId, taskTable.id))
-      .where(authoredComment)
+      .where(and(authoredComment, eq(taskTable.projectId, project.id)))
       .for("update");
     if (!before) {
       throw new HTTPException(404, {

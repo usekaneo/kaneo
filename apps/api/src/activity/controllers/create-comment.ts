@@ -14,6 +14,7 @@ import {
   assertAssetsAvailable,
   extractAssetIds,
 } from "../../storage/cleanup-assets";
+import { lockTaskUpdateAccess } from "../../task/controllers/lock-task-update-access";
 import { parseMentionIds } from "../../utils/parse-mentions";
 
 async function createComment(
@@ -27,6 +28,7 @@ async function createComment(
 ) {
   const { external, workspaceId } = options ?? {};
   const { task, activity, user } = await db.transaction(async (tx) => {
+    if (workspaceId) await lockTaskUpdateAccess(tx, workspaceId, userId);
     // Lock the project first, as project and task moves do. The comment and
     // its event must use the same scope even when a move is waiting.
     const [task] = await tx

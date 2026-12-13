@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from "vite-plus/test";
 import createComment from "../../apps/api/src/activity/controllers/create-comment";
 import deleteComment from "../../apps/api/src/activity/controllers/delete-comment";
 import updateComment from "../../apps/api/src/activity/controllers/update-comment";
-import db, { schema } from "../../apps/api/src/database";
+import db, { getDatabase, schema } from "../../apps/api/src/database";
 import {
   retryStorageCleanup,
   withVerifiedStorageObject,
@@ -142,7 +142,8 @@ for (const path of [
     const save = {
       "description edit": () => describeTask(url),
       "full task edit": () => fullEdit(url),
-      "comment edit": () => updateComment(user.id, comment.id, url),
+      "comment edit": () =>
+        updateComment(user.id, comment.id, url, asset.workspaceId),
       "new comment": () => createComment(task.id, user.id, url),
     }[path];
     if (workerFirst)
@@ -225,13 +226,14 @@ it.each(["edit", "delete"])(
   "checks other references after a comment %s, including cascade-linked assets",
   async (operation) => {
     const { asset, user, comment, url, describeTask } = await fixture();
-    await updateComment(user.id, comment.id, url);
+    await updateComment(user.id, comment.id, url, asset.workspaceId);
     await db
       .update(schema.assetTable)
       .set({ activityId: comment.id })
       .where(eq(schema.assetTable.id, asset.id));
-    if (operation === "edit") await updateComment(user.id, comment.id, "");
-    else await deleteComment(user.id, comment.id);
+    if (operation === "edit")
+      await updateComment(user.id, comment.id, "", asset.workspaceId);
+    else await deleteComment(user.id, comment.id, asset.workspaceId);
     await endGracePeriod();
     await retryStorageCleanup();
     expect(await db.query.assetTable.findFirst()).toMatchObject({
@@ -304,4 +306,57 @@ it("respects a verification in progress and cancels stale cleanup after re-final
   expect(await db.query.assetTable.findFirst()).toEqual(asset);
   expect(await db.query.jobLeaseTable.findMany()).toHaveLength(0);
   expect(storage.deleteS3Object).not.toHaveBeenCalled();
+});
+
+it.each(["new", "renewed"])(
+  "keeps a %s removal when upload verification finishes later",
+  async (initial) => {
+    const { asset, describeTask, url } = await fixture();
+    if (initial === "renewed") {
+      await describeTask("");
+      await endGracePeriod();
+      await describeTask(url);
+    }
+    await withVerifiedStorageObject(
+      asset.objectKey,
+      async () => {
+        await describeTask("");
+      },
+      async () => undefined,
+    );
+    await retryStorageCleanup();
+    expect(storage.deleteS3Object).not.toHaveBeenCalled();
+    await endGracePeriod();
+    await retryStorageCleanup();
+    expect(storage.deleteS3Object).toHaveBeenCalledExactlyOnceWith(
+      asset.objectKey,
+    );
+  },
+);
+
+it("processes queued deletions when one orphan check fails", async () => {
+  const { asset, describeTask } = await fixture();
+  await describeTask("");
+  await endGracePeriod();
+  await db
+    .insert(schema.storageCleanupTable)
+    .values({ objectKey: "unrelated.png" });
+  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  const transaction = vi
+    .spyOn(getDatabase(), "transaction")
+    .mockRejectedValueOnce(new Error("private-path.png"));
+  try {
+    expect(await retryStorageCleanup()).toEqual({ degraded: true });
+    expect(storage.deleteS3Object).toHaveBeenCalledExactlyOnceWith(
+      "unrelated.png",
+    );
+    expect(await db.query.assetTable.findFirst()).toEqual(asset);
+    expect(errors).toHaveBeenCalled();
+    expect(JSON.stringify(errors.mock.calls)).not.toContain("private-path.png");
+    expect(await retryStorageCleanup()).toEqual({ degraded: false });
+    expect(storage.deleteS3Object).toHaveBeenLastCalledWith(asset.objectKey);
+  } finally {
+    transaction.mockRestore();
+    errors.mockRestore();
+  }
 });

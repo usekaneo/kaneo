@@ -42,12 +42,24 @@ async function isVerifying(tx: Transaction, objectKey: string) {
 }
 
 export async function retryStorageCleanup(): Promise<{ degraded: boolean }> {
-  for (const candidate of await pendingOrphanedAssets()) {
-    await withStorageObject(candidate.objectKey, async (tx) => {
-      if (await isVerifying(tx, candidate.objectKey)) return;
-      if (await deleteOrphanedAsset(tx, candidate))
-        await queueStorageCleanup(tx, [candidate.objectKey]);
-    });
+  let degraded = false;
+  const candidates = await pendingOrphanedAssets().catch(() => {
+    degraded = true;
+    console.error("Could not load orphaned attachments");
+    return [];
+  });
+  for (const candidate of candidates) {
+    try {
+      await withStorageObject(candidate.objectKey, async (tx) => {
+        if (await isVerifying(tx, candidate.objectKey)) return;
+        if (await deleteOrphanedAsset(tx, candidate))
+          await queueStorageCleanup(tx, [candidate.objectKey]);
+      });
+    } catch {
+      // The transaction rolled back. Retry this lease on the next sweep.
+      degraded = true;
+      console.error("Could not check orphaned attachment");
+    }
   }
 
   const ranked = db
@@ -65,7 +77,6 @@ export async function retryStorageCleanup(): Promise<{ degraded: boolean }> {
     .from(ranked)
     .orderBy(ranked.rank, ranked.lastAttemptAt, ranked.objectKey)
     .limit(100);
-  let degraded = false;
   for (const item of pending) {
     await withStorageObject(item.objectKey, async (tx) => {
       const queued = await tx.query.storageCleanupTable.findFirst({
@@ -138,7 +149,8 @@ export async function withVerifiedStorageObject<Verified, Result>(
 ): Promise<Result> {
   const name = `storage-verification:${objectKey}`;
   const owner = randomUUID();
-  await withStorageObject(objectKey, async (tx) => {
+  const orphanName = orphanLeaseName(objectKey);
+  const original = await withStorageObject(objectKey, async (tx) => {
     const current = await tx.query.jobLeaseTable.findFirst({
       where: eq(jobLeaseTable.name, name),
     });
@@ -153,6 +165,13 @@ export async function withVerifiedStorageObject<Verified, Result>(
         target: jobLeaseTable.name,
         set: { owner, expiresAt: new Date(Date.now() + 60_000) },
       });
+    // A concurrent edit can renew the same lease for the same asset. The
+    // PostgreSQL row version distinguishes even renewals with identical dates.
+    const [lease] = await tx
+      .select({ owner: jobLeaseTable.owner, version: sql<string>`xmin::text` })
+      .from(jobLeaseTable)
+      .where(eq(jobLeaseTable.name, orphanName));
+    return lease;
   });
   try {
     const verified = await verify();
@@ -170,7 +189,12 @@ export async function withVerifiedStorageObject<Verified, Result>(
         .where(
           or(
             and(eq(jobLeaseTable.name, name), eq(jobLeaseTable.owner, owner)),
-            eq(jobLeaseTable.name, orphanLeaseName(objectKey)),
+            original &&
+              and(
+                eq(jobLeaseTable.name, orphanName),
+                eq(jobLeaseTable.owner, original.owner),
+                sql`xmin::text = ${original.version}`,
+              ),
           ),
         );
       return result;

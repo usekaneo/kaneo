@@ -19,7 +19,11 @@ vi.mock("../../../../apps/api/src/database", () => ({
   default: {
     select: () => ({
       from: () => ({
-        where: () => ({ for: async () => [{ id: "link-1" }] }),
+        innerJoin: () => ({
+          where: () => ({
+            for: async () => [{ id: "link-1", description: null }],
+          }),
+        }),
       }),
     }),
     insert: () => ({ values: mocks.values }),
