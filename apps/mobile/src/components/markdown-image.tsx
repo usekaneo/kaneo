@@ -4,21 +4,23 @@ import { View, type ViewInstance } from "react-native";
 
 import { instanceAssetUrl } from "@/lib/instance-asset";
 import { loadAssetImage } from "@/lib/load-asset-image";
-import { useSession, type Session } from "@/lib/session";
+import type { ImageOwner } from "@/lib/image-owner";
+import { useImageOwner } from "@/lib/use-image-owner";
 import { radius, useColors } from "@/theme";
 
 import { ImageViewport } from "./image-viewport";
 
 export function MarkdownImage({ uri, alt }: { uri: string; alt: string }) {
   const c = useColors();
-  const session = useSession();
-  const asset = session && instanceAssetUrl(uri, session.serverUrl);
+  const owner = useImageOwner();
+  const asset = owner && instanceAssetUrl(uri, owner.serverUrl);
   const viewport = useContext(ImageViewport);
   const frame = useRef<ViewInstance>(null);
   const [visible, setVisible] = useState(!viewport);
   const [loaded, setLoaded] = useState<{
     uri: string;
-    session: Session;
+    owner: ImageOwner;
+    scope?: string;
     data: string;
   } | null>(null);
 
@@ -48,19 +50,26 @@ export function MarkdownImage({ uri, alt }: { uri: string; alt: string }) {
   }, [asset, viewport]);
 
   useEffect(() => {
-    if (!asset || !session || !visible) {
-      setLoaded(null);
-      return;
-    }
+    // Retire the rendered copy on a scope change. The bounded task cache
+    // keeps recent data when the same image scrolls back into view.
+    setLoaded(null);
+    if (!asset || !owner || !visible) return;
     const controller = new AbortController();
-    void loadAssetImage(asset, session, controller.signal).then((data) => {
-      if (data && !controller.signal.aborted) setLoaded({ uri, session, data });
+    const request = viewport
+      ? viewport.cache.load(asset, controller.signal)
+      : loadAssetImage(asset, owner, controller.signal);
+    void request.then((data) => {
+      if (data && !controller.signal.aborted)
+        setLoaded({ uri, owner, scope: viewport?.cache.key, data });
     });
     return () => controller.abort();
-  }, [asset, session, uri, visible]);
+  }, [asset, owner, uri, viewport, visible]);
 
   const data =
-    visible && loaded?.session === session && loaded.uri === uri
+    visible &&
+    loaded?.owner === owner &&
+    loaded.uri === uri &&
+    loaded.scope === viewport?.cache.key
       ? loaded.data
       : null;
 
@@ -78,9 +87,13 @@ export function MarkdownImage({ uri, alt }: { uri: string; alt: string }) {
       }}
     >
       <Image
-        source={asset ? data : uri}
+        source={!owner && viewport ? null : asset ? data : uri}
         cachePolicy={asset ? "none" : "disk"}
-        recyclingKey={asset ? JSON.stringify([asset, session?.userId]) : uri}
+        recyclingKey={
+          asset
+            ? JSON.stringify([asset, viewport?.cache.key ?? owner?.userId])
+            : uri
+        }
         style={{ flex: 1 }}
         contentFit="contain"
         accessibilityLabel={alt}

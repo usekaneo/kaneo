@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
 import { router, useLocalSearchParams } from "expo-router";
 import { Ellipsis, Link2 } from "lucide-react-native";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { KeyboardAvoidingView, Share, TextInput, View } from "react-native";
 
@@ -41,9 +41,12 @@ import { userMessage } from "@/lib/api/client";
 import { api } from "@/lib/api/endpoints";
 import { ticketId } from "@/lib/format";
 import { useMembers } from "@/lib/hooks";
+import { loadAssetImage } from "@/lib/load-asset-image";
 import { useAction } from "@/lib/query";
 import { useRealtime } from "@/lib/realtime";
-import { useRequiredSession } from "@/lib/session";
+import { sessionStore, useRequiredSession } from "@/lib/session";
+import { createTaskImageCache } from "@/lib/task-image-cache";
+import { useImageOwner } from "@/lib/use-image-owner";
 import { font, useColors } from "@/theme";
 
 export default function TaskScreen() {
@@ -64,11 +67,26 @@ export default function TaskScreen() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [movePicker, setMovePicker] = useState(false);
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
+  const [viewport] = useState(createImageViewport);
+  const owner = useImageOwner();
+  const images = useMemo(
+    () => ({
+      ...viewport,
+      cache: createTaskImageCache(
+        taskId,
+        owner,
+        loadAssetImage,
+        () => sessionStore.get().session,
+      ),
+    }),
+    [viewport, taskId, owner],
+  );
+  useEffect(() => () => images.cache.clear(), [images]);
   const description = useRichDescription(
     taskId,
     detail.data?.description ?? "",
+    images.cache.key,
   );
-  const [images] = useState(createImageViewport);
   const caret = useCaretFollow(description.focused, description.formats);
   const [projects, setProjects] = useState<
     { id: string; name: string; slug: string }[]
@@ -256,6 +274,7 @@ export default function TaskScreen() {
             />
 
             <InlineDescription
+              images={images}
               description={d.description}
               editor={description}
               onLayout={caret.onEditorLayout}

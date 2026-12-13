@@ -2789,7 +2789,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "SMTP gerekli",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -4577,6 +4577,7 @@
 			"tooManyRequests": "Çok fazla istek. Lütfen biraz bekleyin.",
 			"unreachable": "Sunucuya ulaşılamıyor. Bağlantınızı ve sunucu adresini kontrol edin.",
 			"httpsRequired": "Güvenli oturum açmak için bir HTTPS adresiyle bağlanın.",
+			"unsupportedImage": "Bu görsel biçimi desteklenmiyor. Başka bir görsel seçin.",
 			"uploadFailed": "Yükleme başarısız ({{status}})"
 		},
 		"home": {

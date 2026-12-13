@@ -2741,7 +2741,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "Cần có SMTP",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -4345,6 +4345,7 @@
 			"deviceFailed": "Đăng nhập bằng thiết bị thất bại (HTTP {{status}}).",
 			"apiKeyRejected": "Khóa API đã bị từ chối.",
 			"signInRejected": "Máy chủ không chấp nhận đăng nhập.",
+			"unsupportedImage": "Định dạng ảnh này không được hỗ trợ. Hãy chọn ảnh khác.",
 			"uploadFailed": "Tải lên thất bại ({{status}})"
 		},
 		"signIn": {

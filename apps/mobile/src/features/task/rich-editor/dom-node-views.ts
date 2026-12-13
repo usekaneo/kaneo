@@ -6,6 +6,7 @@ import {
 } from "@kaneo/editor";
 
 import { instanceAssetUrl } from "@/lib/instance-asset";
+import type { createEditorImages } from "./editor-images";
 
 function resolve(serverUrl: string, src: string): string {
   if (!src || /^(https?:|data:|blob:)/i.test(src)) return src;
@@ -23,7 +24,8 @@ function chip(label: string): HTMLSpanElement {
 export function domNodeViews(
   serverUrl: string,
   attachmentLabel: string,
-  loadImage: (uri: string) => Promise<string | null>,
+  loadImage: (uri: string, id: string) => Promise<string | null>,
+  images: ReturnType<typeof createEditorImages>,
 ) {
   return {
     attachmentCard: AttachmentCard.extend({
@@ -93,24 +95,12 @@ export function domNodeViews(
             dom.src = src;
             return { dom };
           }
-          // Native fetch bypasses the browser's lazy loading. Reserve space until it runs.
-          dom.style.minHeight = "120px";
-          const observer = new IntersectionObserver(
-            ([entry]) => {
-              if (!entry?.isIntersecting) return;
-              observer.disconnect();
-              void loadImage(src)
-                .catch(() => null)
-                .then((data) => {
-                  if (!dom.isConnected) return;
-                  dom.style.minHeight = "";
-                  if (data) dom.src = data;
-                });
-            },
-            { rootMargin: "300px" },
-          );
-          observer.observe(dom);
-          return { dom, destroy: () => observer.disconnect() };
+          return {
+            dom,
+            destroy: images.observe(dom, (id) => loadImage(src, id)),
+            // Rendering a temporary data URL must not alter the saved source.
+            ignoreMutation: (mutation) => mutation.type === "attributes",
+          };
         };
       },
     }),

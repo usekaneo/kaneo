@@ -2789,7 +2789,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "SMTP erforderlich",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -4422,6 +4422,7 @@
 			"deviceFailed": "Geräteanmeldung fehlgeschlagen (HTTP {{status}}).",
 			"apiKeyRejected": "Dieser API-Schlüssel wurde abgelehnt.",
 			"signInRejected": "Der Server hat die Anmeldung nicht akzeptiert.",
+			"unsupportedImage": "Dieses Bildformat wird nicht unterstützt. Wähle ein anderes Bild.",
 			"uploadFailed": "Upload fehlgeschlagen ({{status}})"
 		},
 		"signIn": {

@@ -2741,7 +2741,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "Memerlukan SMTP",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -4345,6 +4345,7 @@
 			"deviceFailed": "Gagal masuk dengan perangkat (HTTP {{status}}).",
 			"apiKeyRejected": "API key tersebut ditolak.",
 			"signInRejected": "Server tidak menerima permintaan masuk.",
+			"unsupportedImage": "Format gambar ini tidak didukung. Pilih gambar lain.",
 			"uploadFailed": "Unggahan gagal ({{status}})"
 		},
 		"signIn": {

@@ -334,7 +334,7 @@
 		"onboarding": {
 			"pageTitle": "Bienvenido a Kaneo",
 			"workspaceName": "Nombre del espacio de trabajo",
-			"workspaceNamePlaceholder": "e.g. Acme SA, Mi Equipo",
+			"workspaceNamePlaceholder": "P. ej., Acme SA, Mi equipo",
 			"toast": {
 				"createFailed": "Error al crear el espacio de trabajo"
 			},
@@ -837,7 +837,7 @@
 			"configure": "Configurar",
 			"done": "Listo",
 			"turnedOffByAdmin": "Desactivado por un administrador",
-			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status."
+			"tangledSectionSubtitle": "Vincula las ramas de Tangled a las tareas y automatiza los cambios de estado."
 		},
 		"projectVisibility": {
 			"pageTitle": "Visibilidad del Proyecto",
@@ -1403,8 +1403,8 @@
 				"nameRequired": "El nombre del rol es obligatorio",
 				"nameExists": "Ya existe un rol con este nombre",
 				"permissionRequired": "Debe seleccionarse al menos un permiso",
-				"nameTooLong": "Role name must be 64 characters or fewer",
-				"noCommas": "Role name may not contain commas"
+				"nameTooLong": "El nombre del rol no puede superar los 64 caracteres",
+				"noCommas": "El nombre del rol no puede contener comas"
 			},
 			"toast": {
 				"created": "Rol creado",
@@ -2891,41 +2891,41 @@
 			"save": "Guardar"
 		},
 		"tangledIntegration": {
-			"active": "Enable this connection",
-			"baseUrl": "Tangled read API origin",
-			"branchPattern": "Branch naming pattern",
-			"connect": "Connect Tangled",
-			"disconnectDescription": "This removes the connection and its managed links. Manual links and tasks remain.",
-			"disconnectTitle": "Disconnect Tangled?",
-			"instructions": "Choose a spindle in Tangled, then create a signed webhook using the URL below. The Kaneo API must be publicly reachable without redirects. Pull request events are not linked automatically.",
-			"loadError": "Could not load the Tangled connection.",
-			"outcomeEmpty": "No Tangled deliveries have been processed yet.",
-			"outcomeError": "Could not load the latest delivery result.",
-			"outcomeLoading": "Loading the latest delivery result…",
+			"active": "Activar esta conexión",
+			"baseUrl": "Origen de la API de lectura de Tangled",
+			"branchPattern": "Patrón de nombres de las ramas",
+			"connect": "Conectar Tangled",
+			"disconnectDescription": "Se eliminarán la conexión y los vínculos que gestiona. Se conservarán las tareas y los vínculos manuales.",
+			"disconnectTitle": "¿Desconectar Tangled?",
+			"instructions": "Elige un spindle en Tangled y crea un webhook firmado con la URL que aparece a continuación. La API de Kaneo debe ser accesible públicamente sin redirecciones. Los eventos de pull requests no se vinculan automáticamente.",
+			"loadError": "No se ha podido cargar la conexión con Tangled.",
+			"outcomeEmpty": "Aún no se ha procesado ninguna entrega de Tangled.",
+			"outcomeError": "No se ha podido cargar el resultado de la última entrega.",
+			"outcomeLoading": "Cargando el resultado de la última entrega…",
 			"outcomes": {
-				"branchConflict": "The branch is linked to a different task. Review the existing link.",
-				"branchLinked": "A branch was linked to a task.",
-				"branchUnchanged": "The branch link is up to date.",
-				"branchUnmatched": "The branch name does not match this project's pattern.",
-				"prUnsupported": "Pull request events cannot be linked automatically yet.",
-				"repositoryChanged": "The repository identity changed. Verify and update the connection.",
-				"tagIgnored": "Tag updates are not linked to tasks.",
-				"taskNotFound": "No task matches the branch name.",
-				"upstreamFailed": "Could not read the current branch from Tangled. Check the read API and retry.",
-				"branchMissing": "The branch no longer exists. Scheduled reconciliation removes its link."
+				"branchConflict": "La rama ya está vinculada a otra tarea. Revisa el vínculo existente.",
+				"branchLinked": "Se ha vinculado una rama a una tarea.",
+				"branchUnchanged": "El vínculo de la rama está actualizado.",
+				"branchUnmatched": "El nombre de la rama no sigue el patrón de este proyecto.",
+				"prUnsupported": "Aún no se pueden vincular automáticamente los eventos de pull requests.",
+				"repositoryChanged": "Ha cambiado la identidad del repositorio. Comprueba los datos y actualiza la conexión.",
+				"tagIgnored": "Las actualizaciones de etiquetas de Git no se vinculan a las tareas.",
+				"taskNotFound": "Ninguna tarea coincide con el nombre de la rama.",
+				"upstreamFailed": "No se ha podido consultar la rama actual en Tangled. Comprueba la API de lectura y vuelve a intentarlo.",
+				"branchMissing": "La rama ya no existe. Su vínculo se eliminará en la próxima sincronización programada."
 			},
-			"removed": "Tangled connection removed",
-			"removeError": "Could not disconnect Tangled. Try again.",
-			"repositoryDid": "Repository DID",
-			"repositoryId": "Webhook repository identity (owner DID/name)",
-			"repositoryUrl": "Repository URL",
-			"retry": "Retry",
-			"saved": "Tangled connection saved",
-			"saveError": "Could not save the Tangled connection. Check the repository identity and read API, then retry.",
-			"secret": "Webhook secret",
-			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
-			"webhookUrl": "Webhook URL",
-			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
+			"removed": "Se ha eliminado la conexión con Tangled",
+			"removeError": "No se ha podido desconectar Tangled. Vuelve a intentarlo.",
+			"repositoryDid": "DID del repositorio",
+			"repositoryId": "Identificador del repositorio para el webhook (DID del propietario/nombre)",
+			"repositoryUrl": "URL del repositorio",
+			"retry": "Reintentar",
+			"saved": "Se ha guardado la conexión con Tangled",
+			"saveError": "No se ha podido guardar la conexión con Tangled. Comprueba la identidad del repositorio y la API de lectura y vuelve a intentarlo.",
+			"secret": "Secreto del webhook",
+			"secretHint": "Deja este campo vacío para conservar el secreto actual. Usa el mismo secreto en Tangled.",
+			"webhookUrl": "URL del webhook",
+			"repositoryDidHint": "Para cambiar el DID del repositorio, desconecta Tangled y vuelve a conectarlo."
 		}
 	},
 	"navigation": {
@@ -3254,7 +3254,7 @@
 				"slashParagraph": "Texto",
 				"slashHeading": "Cabecera",
 				"slashBulletList": "Lista con bullets",
-				"slashTaskList": "Lista de To-dos",
+				"slashTaskList": "Lista de tareas",
 				"slashOrderedList": "Lista numerada",
 				"slashQuote": "Cita",
 				"slashCodeBlock": "Bloque de código",
@@ -3415,7 +3415,7 @@
 						"paragraph": "Texto",
 						"heading-2": "Cabecera",
 						"bullet-list": "Lista de bullets",
-						"task-list": "Lista de To-dos",
+						"task-list": "Lista de tareas",
 						"ordered-list": "List numerada",
 						"blockquote": "Cita",
 						"code-block": "Bloque de código",
@@ -3685,7 +3685,7 @@
 			"hideTasks": "Esconder tareas",
 			"showTasks": "Mostrar tareas",
 			"noTasks": "No hay tareas planificadas",
-			"noTasksSubtitle": "Añade una fecha de comienzo, fecha de vencimiento o ambas para a las tareas para mostrarlas en la línea temporal del proyecto.",
+			"noTasksSubtitle": "Añade una fecha de inicio, una fecha de vencimiento o ambas a las tareas para mostrarlas en la línea de tiempo del proyecto.",
 			"noTasksFound": "No se han encontrado tareas",
 			"taskHeader": "Tarea",
 			"updateDatesError": "Error al actualizar las fechas de la tarea",
@@ -3731,14 +3731,14 @@
 			"automaticallySortedHint": "Ordenado automáticamente por {{sort}}"
 		},
 		"pr": {
-			"merged": "Mergeada",
+			"merged": "Fusionada",
 			"draft": "Borrador",
 			"open": "Abierta",
 			"label": "Pull Request",
 			"count_one": "{{count}} PR",
 			"count_other": "{{count}} PR",
 			"count_many": "{{count}} PR",
-			"closed": "Cerrado"
+			"closed": "Cerrada"
 		},
 		"assignee": {
 			"label": "Asignado",
@@ -4042,7 +4042,7 @@
 		"search": {
 			"pageTitle": "Buscar",
 			"backToDashboard": "Volver al panel de control",
-			"placeholder": "Busca tareas por título o identificador (e.g. DEP-23)...",
+			"placeholder": "Busca tareas por título o identificador (p. ej., DEP-23)...",
 			"hint": "Buscar en todos los proyectos de este espacio de trabajo. Usa identificadores como DEP-23 para encontrar tareas específicas.",
 			"searching": "Buscando...",
 			"resultsFound_one": "{{count}} resultado",
@@ -4236,7 +4236,7 @@
 			"externalLinks": "Enlaces externos",
 			"pullRequestFallback": "Pull Request",
 			"issueFallback": "Issue",
-			"prStatusMerged": "Mergeada",
+			"prStatusMerged": "Fusionada",
 			"prStatusDraft": "Borrador",
 			"prStatusOpen": "Abierta",
 			"dueWithDate": "Vencimiento: {{date}}",
@@ -4401,8 +4401,8 @@
 			}
 		},
 		"seo": {
-			"title": "Kaneo — Open-source, self-hosted project management",
-			"description": "Tableros, diagramas de Gantt e integración con GitHub, alojado por nosotros en Kaneo Cloud. Empieza una prueba gratuita de 14 días, sin tarjeta de crédito."
+			"title": "Kaneo — Gestionar proyectos no debería ser otro proyecto",
+			"description": "Kaneo Cloud incluye tableros, diagramas de Gantt, integración con GitHub y alojamiento. Empieza una prueba gratuita de 14 días, sin tarjeta de crédito."
 		},
 		"resources": {
 			"eyebrow": "Hazlo tuyo",
@@ -4450,9 +4450,9 @@
 				"link": "Leer la guía de MCP"
 			},
 			"mobile": {
-				"answer": "Yes. Kaneo is on the App Store for iPhone and iPad, and Android is coming soon. The app is free for Kaneo Cloud accounts. Connecting it to a self-hosted server is a one-time $9.99 unlock per person, and like the rest of Kaneo, the app is open source.",
-				"link": "Download on the App Store",
-				"question": "Is there a mobile app?"
+				"answer": "Sí. Kaneo está disponible en el App Store para iPhone y iPad. La versión para Android llegará pronto. La aplicación es gratuita para las cuentas de Kaneo Cloud. Para conectarla a un servidor propio, se requiere un pago único de 9,99 $ por persona. Como el resto de Kaneo, la aplicación es de código abierto.",
+				"link": "Descargar en el App Store",
+				"question": "¿Hay una aplicación móvil?"
 			}
 		},
 		"comparison": {
@@ -4499,6 +4499,7 @@
 			"deviceFailed": "Error al iniciar sesión en el dispositivo (HTTP {{status}}).",
 			"apiKeyRejected": "Esa clave de API ha sido rechazada.",
 			"signInRejected": "El servidor no ha aceptado el inicio de sesión.",
+			"unsupportedImage": "Este formato de imagen no es compatible. Elige otra imagen.",
 			"uploadFailed": "Error al subir el archivo ({{status}})"
 		},
 		"signIn": {
@@ -4732,13 +4733,13 @@
 			"link": "Enlace",
 			"insertImage": "Insertar imagen",
 			"attachment": "Adjunto",
-			"applyLink": "Apply",
-			"checklist": "Checklist",
+			"applyLink": "Aplicar",
+			"checklist": "Lista de comprobación",
 			"linkUrl": "URL",
-			"numberedList": "Numbered list",
-			"quote": "Quote",
-			"removeLink": "Remove link",
-			"hideKeyboard": "Hide keyboard"
+			"numberedList": "Lista numerada",
+			"quote": "Cita",
+			"removeLink": "Quitar enlace",
+			"hideKeyboard": "Ocultar teclado"
 		},
 		"composer": {
 			"reply": "Responder a {{name}}…",
@@ -5159,19 +5160,19 @@
 				"signOutOthers": "Cerrar sesión en otros dispositivos"
 			},
 			"deleteAccount": {
-				"confirm": "Delete account",
-				"confirmLabel": "Type {{email}} to confirm",
-				"description": "Permanently delete your account and its data.",
-				"modalDescription": "This permanently deletes your account and cannot be undone. Workspaces only you belong to are deleted with it. Elsewhere, your tasks stay and become unassigned, and your comments are removed.",
-				"modalTitle": "Delete your account?",
-				"noPassword": "This account has no password. Leave the field empty.",
-				"password": "Password",
-				"passwordHint": "Leave empty if you sign in without a password.",
-				"sectionTitle": "Danger zone",
-				"sessionTooOld": "For your security, enter your password, or sign out and sign in again before deleting your account.",
-				"success": "Your account was deleted",
-				"title": "Delete account",
-				"wrongPassword": "That password is not correct."
+				"confirm": "Eliminar cuenta",
+				"confirmLabel": "Escribe {{email}} para confirmar",
+				"description": "Elimina de forma permanente tu cuenta y sus datos.",
+				"modalDescription": "Tu cuenta se eliminará de forma permanente. Esta acción no se puede deshacer. También se eliminarán los espacios de trabajo a los que solo perteneces tú. En los demás, tus tareas se conservarán sin asignar y tus comentarios se eliminarán.",
+				"modalTitle": "¿Eliminar tu cuenta?",
+				"noPassword": "Esta cuenta no tiene contraseña. Deja el campo vacío.",
+				"password": "Contraseña",
+				"passwordHint": "Deja el campo vacío si inicias sesión sin contraseña.",
+				"sectionTitle": "Zona de riesgo",
+				"sessionTooOld": "Por seguridad, antes de eliminar tu cuenta, introduce tu contraseña o cierra la sesión y vuelve a iniciarla.",
+				"success": "Se ha eliminado tu cuenta",
+				"title": "Eliminar cuenta",
+				"wrongPassword": "La contraseña no es correcta."
 			}
 		},
 		"notificationSettings": {

@@ -2741,7 +2741,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "需要 SMTP",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -4497,6 +4497,7 @@
 			"tooManyRequests": "請求過多，請稍候。",
 			"unreachable": "無法連線至伺服器。請檢查網路連線和伺服器位址。",
 			"httpsRequired": "請使用 HTTPS 位址安全登入。",
+			"unsupportedImage": "不支援此圖片格式。請選擇其他圖片。",
 			"uploadFailed": "上傳失敗（{{status}}）"
 		},
 		"home": {

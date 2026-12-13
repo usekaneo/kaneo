@@ -49,6 +49,7 @@ export function WorkspaceRuleForm({
   const { mutateAsync: deleteRule, isPending: removing } =
     useDeleteNotificationWorkspaceRule();
   const busy = saving || removing;
+  const request = toWorkspaceRuleRequest(state, availability, rule);
 
   const update = (patch: Partial<WorkspaceRuleState>) =>
     setState((current) => ({ ...current, ...patch }));
@@ -56,7 +57,7 @@ export function WorkspaceRuleForm({
   const save = async () => {
     const saved = await upsertRule({
       workspaceId: workspace.id,
-      json: toWorkspaceRuleRequest(state, availability),
+      json: request,
     }).then(
       () => true,
       () => false,
@@ -107,7 +108,7 @@ export function WorkspaceRuleForm({
               patch[RULE_CHANNEL_KEYS[channel]] = checked;
               update(patch);
             }}
-            state={state}
+            state={request}
           />
           <WorkspaceRuleProjects
             disabled={busy}
