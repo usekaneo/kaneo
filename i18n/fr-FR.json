@@ -3685,10 +3685,7 @@
 		"backlog": {
 			"pageTitle": "Backlog de {{name}}",
 			"noTasksToMove": "Aucune tâche planifiée à déplacer",
-			"moveAllConfirm": "Déplacer toutes les tâches planifiées {{count}} vers À faire ?",
-			"moveAllSuccess": "Déplacé {{count}} tâches vers À faire",
 			"plan": "Planifier",
-			"moveAllTooltip": "Déplacer toutes les tâches planifiées vers À faire",
 			"moveAll": "Déplacer toutes",
 			"addTask": "Ajouter une tâche",
 			"sections": {
@@ -3700,7 +3697,12 @@
 				"dueThisWeek": "Échéance cette semaine",
 				"dueNextWeek": "Échéance la semaine prochaine",
 				"noDueDate": "Pas de date d'échéance"
-			}
+			},
+			"moveAllToColumnConfirm": "Déplacer toutes les tâches planifiées ({{count}}) vers « {{column}} » ?",
+			"moveAllToColumnSuccess": "Tâches déplacées vers « {{column}} » ({{count}})",
+			"moveAllToBoardTooltip": "Déplacer toutes les tâches planifiées vers le tableau",
+			"noOpenColumn": "Avant de déplacer des tâches, ajoutez au tableau une colonne ouverte avec un statut unique.",
+			"moveAllChanged": "Le backlog ou la colonne de destination a changé. Vérifiez le backlog et réessayez."
 		},
 		"sort": {
 			"direction": "Direction",

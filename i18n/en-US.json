@@ -3614,10 +3614,7 @@
 		"backlog": {
 			"pageTitle": "{{name}}'s backlog",
 			"noTasksToMove": "No planned tasks to move",
-			"moveAllConfirm": "Move all {{count}} planned tasks to To Do?",
-			"moveAllSuccess": "Moved {{count}} tasks to To Do",
 			"plan": "Plan",
-			"moveAllTooltip": "Move all planned tasks to To Do",
 			"moveAll": "Move all",
 			"addTask": "Add task",
 			"sections": {
@@ -3629,7 +3626,12 @@
 				"dueThisWeek": "Due this week",
 				"dueNextWeek": "Due next week",
 				"noDueDate": "No due date"
-			}
+			},
+			"moveAllToColumnConfirm": "Move all {{count}} planned tasks to {{column}}?",
+			"moveAllToColumnSuccess": "Moved {{count}} tasks to {{column}}",
+			"moveAllToBoardTooltip": "Move all planned tasks to the board",
+			"noOpenColumn": "Add an open board column with a unique status before moving tasks.",
+			"moveAllChanged": "The backlog or destination changed. Review the backlog and try again."
 		},
 		"sort": {
 			"direction": "Direction",

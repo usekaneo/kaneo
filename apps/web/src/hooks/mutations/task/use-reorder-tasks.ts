@@ -21,8 +21,15 @@ export function useReorderTasks() {
         invalidateMyWork(queryClient);
         void queryClient.invalidateQueries({ queryKey: ["projects"] });
       }
-      for (const task of variables.tasks)
+      for (const task of variables.tasks) {
         void queryClient.invalidateQueries({ queryKey: ["task", task.id] });
+        // The history panel does not refetch on mount. Refresh cached limits too.
+        if (task.status !== undefined)
+          void queryClient.invalidateQueries({
+            queryKey: ["activities", task.id],
+            refetchType: "all",
+          });
+      }
       // Keep move queues pending until the replacement board is available.
       await queryClient.invalidateQueries({
         queryKey: ["tasks", variables.projectId],

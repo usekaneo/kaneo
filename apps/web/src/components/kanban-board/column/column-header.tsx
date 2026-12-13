@@ -11,6 +11,7 @@ import { ArchiveTasksModal } from "../../shared/modals/archive-tasks-modal";
 
 type ColumnHeaderProps = {
   projectId: string;
+  workspaceId: string;
   archiveTasks: ProjectWithTasks["columns"][number]["tasks"];
   column: ProjectWithTasks["columns"][number];
   disableCollectionActions?: boolean;
@@ -18,6 +19,7 @@ type ColumnHeaderProps = {
 
 export function ColumnHeader({
   projectId,
+  workspaceId,
   column,
   archiveTasks,
   disableCollectionActions = false,
@@ -37,13 +39,21 @@ export function ColumnHeader({
       disableCollectionActions ||
       isArchiving ||
       !column.isFinal ||
+      !column.columnId ||
       !archiveTasks.length
     )
       return;
     try {
-      const { updatedCount } = await bulkArchive(
-        archiveTasks.map((task) => task.id),
-      );
+      const { updatedCount } = await bulkArchive({
+        taskIds: archiveTasks.map((task) => task.id),
+        expectedColumn: {
+          projectId,
+          workspaceId,
+          columnId: column.columnId,
+          name: column.name,
+          slug: column.slug,
+        },
+      });
       toast.success(t("tasks:archive.success", { count: updatedCount }), {
         icon: ArchiveIcon,
       });
@@ -102,7 +112,7 @@ export function ColumnHeader({
       <ArchiveTasksModal
         open={isArchiveModalOpen}
         onClose={() => setIsArchiveModalOpen(false)}
-        disabled={disableCollectionActions || isArchiving}
+        disabled={disableCollectionActions || isArchiving || !column?.columnId}
         onConfirm={handleConfirmArchive}
         taskCount={archiveTasks.length}
       />

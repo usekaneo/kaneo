@@ -6,6 +6,10 @@ import createActivities from "../../activity/controllers/create-activities";
 import { publishEvent } from "../../events";
 import { resolveTaskStatusColumn } from "./resolve-task-status-column";
 import { assertTaskPosition } from "./next-task-position";
+import {
+  matchesReorderSnapshot,
+  type ReorderSnapshot,
+} from "./reorder-snapshot";
 import { publishTaskMutation } from "./task-mutation-effects";
 
 type Reorder = { id: string; position: number; status?: string };
@@ -13,7 +17,7 @@ export default async function reorderTasks(
   projectId: string,
   tasks: Reorder[],
   userId: string,
-  expectedTasks?: { id: string; position: number | null; status: string }[],
+  expectedTasks?: ReorderSnapshot,
 ) {
   if (new Set(tasks.map((task) => task.id)).size !== tasks.length)
     throw new HTTPException(400, { message: "Task IDs must be unique" });
@@ -51,7 +55,9 @@ export default async function reorderTasks(
           expectedTasks
             ? inArray(taskTable.status, [
                 ...new Set([
-                  ...expectedTasks.map((task) => task.status),
+                  ...(Array.isArray(expectedTasks)
+                    ? expectedTasks.map((task) => task.status)
+                    : expectedTasks.statuses),
                   ...statuses,
                 ]),
               ])
@@ -63,21 +69,10 @@ export default async function reorderTasks(
       )
       .orderBy(asc(taskTable.id))
       .for("update");
-    if (expectedTasks) {
-      const expected = new Map(expectedTasks.map((task) => [task.id, task]));
-      if (
-        expected.size !== expectedTasks.length ||
-        before.length !== expectedTasks.length ||
-        before.some((task) => {
-          const old = expected.get(task.id);
-          return (
-            !old || old.status !== task.status || old.position !== task.position
-          );
-        })
-      )
-        throw new HTTPException(409, {
-          message: "Board changed; refresh before reordering",
-        });
+    if (expectedTasks && !matchesReorderSnapshot(before, expectedTasks)) {
+      throw new HTTPException(409, {
+        message: "Board changed; refresh before reordering",
+      });
     }
     const requestedIds = new Set(tasks.map((task) => task.id));
     if (

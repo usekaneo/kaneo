@@ -40,7 +40,7 @@ vi.mock("react-i18next", () => ({
 }));
 vi.mock("@/hooks/queries/task/use-get-tasks", () => ({
   useGetTasks: (id: string) => ({
-    data: id === projectA.id ? projectA : projectB,
+    data: [projectA, projectB].find((project) => project.id === id),
   }),
 }));
 vi.mock("@/hooks/queries/workspace/use-active-workspace", () => ({
@@ -63,24 +63,14 @@ vi.mock("./project-danger-zone", () => ({ ProjectDangerZone: () => null }));
 
 afterEach(() => {
   cleanup();
+  updateProject.mockReset();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
-it("keeps an in-flight save and queued edits with their project after navigation", async () => {
+async function mount() {
   vi.useFakeTimers();
   vi.stubGlobal("scrollTo", () => {});
-  let finishFirstSave!: (value: typeof projectA) => void;
-  const firstSave = new Promise<typeof projectA>((resolve) => {
-    finishFirstSave = resolve;
-  });
-  updateProject
-    .mockImplementation(async (data: UpdateProjectRequest) => ({
-      ...(data.id === projectA.id ? projectA : projectB),
-      ...data,
-    }))
-    .mockReturnValueOnce(firstSave);
-
   const root = createRootRoute();
   const page = createRoute({
     getParentRoute: () => root,
@@ -111,6 +101,22 @@ it("keeps an in-flight save and queued edits with their project after navigation
       "settings:projectGeneral.descriptionPlaceholder",
     );
 
+  return { router, nameInput, descriptionInput };
+}
+
+it("keeps an in-flight save and queued edits with their project after navigation", async () => {
+  let finishFirstSave!: (value: typeof projectA) => void;
+  const firstSave = new Promise<typeof projectA>((resolve) => {
+    finishFirstSave = resolve;
+  });
+  updateProject
+    .mockImplementation(async (data: UpdateProjectRequest) => ({
+      ...(data.id === projectA.id ? projectA : projectB),
+      ...data,
+    }))
+    .mockReturnValueOnce(firstSave);
+
+  const { router, nameInput, descriptionInput } = await mount();
   fireEvent.change(nameInput(), { target: { value: "Renamed A" } });
   await act(() => vi.advanceTimersByTimeAsync(800));
   expect(updateProject).toHaveBeenCalledTimes(1);
@@ -143,4 +149,21 @@ it("keeps an in-flight save and queued edits with their project after navigation
   ]);
   expect(nameInput()).toHaveValue(projectB.name);
   expect(descriptionInput()).toHaveValue("Edited B");
+});
+
+it("does not offer the previous project for editing while the next project loads", async () => {
+  const { router, nameInput, descriptionInput } = await mount();
+  expect(nameInput()).toHaveValue(projectA.name);
+  await act(() =>
+    router.navigate({
+      to: "/dashboard/settings/projects/$projectId/general",
+      params: { projectId: "loading-project" },
+    }),
+  );
+
+  expect(nameInput()).toHaveValue("");
+  expect(nameInput()).toBeDisabled();
+  expect(descriptionInput()).toHaveValue("");
+  await act(() => vi.advanceTimersByTimeAsync(800));
+  expect(updateProject).not.toHaveBeenCalled();
 });

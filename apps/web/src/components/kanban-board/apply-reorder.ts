@@ -17,6 +17,7 @@ export function applyBoardReorder(
       { slug: "planned", columnId: null, tasks: draft.plannedTasks },
       { slug: "archived", columnId: null, tasks: draft.archivedTasks },
     ];
+    const changedBuckets = new Set<string>();
     const moved: Array<{
       task: (typeof draft.columns)[number]["tasks"][number];
       slug: string;
@@ -30,6 +31,7 @@ export function applyBoardReorder(
         const destination =
           change.status &&
           buckets.find((bucket) => bucket.slug === change.status);
+        changedBuckets.add(destination ? destination.slug : bucket.slug);
         if (destination && destination !== bucket) {
           task.status = destination.slug;
           task.columnId = destination.columnId;
@@ -40,7 +42,8 @@ export function applyBoardReorder(
     }
     for (const { task, slug } of moved)
       buckets.find((bucket) => bucket.slug === slug)?.tasks.push(task);
-    for (const bucket of buckets)
+    for (const bucket of buckets) {
+      if (!changedBuckets.has(bucket.slug)) continue;
       bucket.tasks.sort(
         (a, b) =>
           (a.position ?? Infinity) - (b.position ?? Infinity) ||
@@ -48,6 +51,7 @@ export function applyBoardReorder(
             (previousOrder?.get(b.id) ?? Infinity) ||
           0,
       );
+    }
   });
 }
 

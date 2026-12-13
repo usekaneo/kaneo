@@ -188,7 +188,7 @@ const bulkUpdateTasksRoute = createRoute({
     ),
     404: errorResponse("No tasks found"),
     409: errorResponse(
-      "Tasks changed projects or labels changed concurrently; retry the operation. If a label is being deleted, finish its deletion before assigning it again",
+      "Tasks changed projects, the confirmed selection or workflow changed, or labels changed concurrently. Retry the operation. If a label is being deleted, finish its deletion before assigning it again",
     ),
   },
 });
@@ -913,7 +913,8 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
     return c.json(tasks, 200);
   })
   .openapi(bulkUpdateTasksRoute, async (c) => {
-    const { taskIds, operation, value } = c.req.valid("json");
+    const { taskIds, operation, value, dueDateTimeZone, expectedColumn } =
+      c.req.valid("json");
     const userId = c.get("userId");
 
     if (!userId) {
@@ -930,11 +931,17 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       });
     }
 
+    if (expectedColumn && expectedColumn.workspaceId !== c.get("workspaceId"))
+      throw new HTTPException(409, {
+        message: "Project changed workspaces. Refresh your selection.",
+      });
     const result = await bulkUpdateTasks({
       taskIds,
       operation,
       value,
+      dueDateTimeZone,
       userId,
+      expectedColumn,
     });
 
     return c.json(result, 200);
@@ -1176,11 +1183,12 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
   })
   .openapi(updateTaskDueDateRoute, async (c) => {
     const { id } = c.req.valid("param");
-    const { dueDate = null } = c.req.valid("json");
+    const { dueDate = null, dueDateTimeZone } = c.req.valid("json");
     const currentUserId = c.get("userId");
 
     const task = await updateTaskDueDate({
       id,
+      dueDateTimeZone,
       dueDate: dueDate ? validateAndParseDate(dueDate, "dueDate") : null,
       currentUserId,
     });

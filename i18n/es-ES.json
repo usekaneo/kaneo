@@ -3674,10 +3674,7 @@
 		"backlog": {
 			"pageTitle": "Backlog de {{name}}",
 			"noTasksToMove": "No hay tareas planeadas para mover",
-			"moveAllConfirm": "¿Mover las {{count}} tareas planeadas a «Por hacer»?",
-			"moveAllSuccess": "Se han movido {{count}} tareas a «Por hacer»",
 			"plan": "Planear",
-			"moveAllTooltip": "Mover todas las tareas planeadas a «Por hacer»",
 			"moveAll": "Mover todas",
 			"addTask": "Añadir tarea",
 			"sections": {
@@ -3689,7 +3686,12 @@
 				"dueThisWeek": "Para esta semana",
 				"dueNextWeek": "Para la semana que viene",
 				"noDueDate": "Sin fecha de vencimiento"
-			}
+			},
+			"moveAllToColumnConfirm": "¿Mover todas las tareas planeadas ({{count}}) a «{{column}}»?",
+			"moveAllToColumnSuccess": "Tareas movidas a «{{column}}» ({{count}})",
+			"moveAllToBoardTooltip": "Mover todas las tareas planeadas al tablero",
+			"noOpenColumn": "Antes de mover las tareas, añade al tablero una columna abierta con un estado único.",
+			"moveAllChanged": "El backlog o la columna de destino ha cambiado. Revisa el backlog y vuelve a intentarlo."
 		},
 		"sort": {
 			"direction": "Dirección",

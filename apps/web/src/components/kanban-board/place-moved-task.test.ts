@@ -25,6 +25,21 @@ describe("placeMovedTask", () => {
     expect(positions(tasks)).toEqual([1, 2, 3, 4]);
   });
 
+  it.each([
+    { initial: [99, -8, -4], index: 0 },
+    { initial: [-8, 99, -4], index: 1 },
+    { initial: [-8, -4, 99], index: 2 },
+    { initial: [2_147_483_645, 99, 2_147_483_646], index: 1 },
+    { initial: [0, 2_147_483_647, 99], index: 2 },
+  ])(
+    "keeps the drop and any shifted neighbours writable for $initial",
+    ({ initial, index }) => {
+      const tasks = column(...initial);
+      placeMovedTask(tasks, index);
+      expect(positions(tasks)).toEqual([0, 1, 2]);
+    },
+  );
+
   it("shifts the shorter side of a dense column", () => {
     const tasks = column(1, 2, 99, 3, 4, 5, 6, 7);
     placeMovedTask(tasks, 2);
@@ -41,6 +56,16 @@ describe("placeMovedTask", () => {
     const tasks = column(0, 0, 0, null);
     placeMovedTask(tasks, 1);
     expect(positions(tasks)).toEqual([0, 1, 2, 3]);
+  });
+
+  it("shifts only the nearby rows when the whole column exceeds the write limit", () => {
+    const tasks = Array.from({ length: 10_001 }, (_, position) => ({
+      position,
+    }));
+    const [moving] = tasks.splice(10, 1);
+    tasks.splice(20, 0, moving);
+    placeMovedTask(tasks, 20);
+    expect(tasks.every((task, index) => task.position === index)).toBe(true);
   });
 
   it("spaces out a long dense column once so later drops touch one task", () => {

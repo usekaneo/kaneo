@@ -12,21 +12,18 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { snapCenterToCursor } from "@dnd-kit/modifiers";
-import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import { Flag, ArchiveIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useReducedMotion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { moveBoardTask } from "@/components/kanban-board/move-task";
-import { useBoardMoveQueue } from "@/components/kanban-board/use-board-move-queue";
 import { Button } from "@/components/ui/button";
 import { priorityColorsTaskCard } from "@/constants/priority-colors";
-import { useReorderTasks } from "@/hooks/mutations/task/use-reorder-tasks";
+import { useListTaskMove } from "@/hooks/mutations/task/use-list-task-move";
 import { useBulkArchiveTasks } from "@/hooks/mutations/task/use-bulk-archive-tasks";
 import useGetProjectTaskRelations from "@/hooks/queries/task-relation/use-get-project-task-relations";
 import { useTaskViewShortcuts } from "@/components/project/task-view-keys/use-task-view-shortcuts";
 import { useCollapsedSections } from "@/hooks/use-collapsed-sections";
-import { markBoardCacheChanged } from "@/lib/board-cache-version";
 import { cn } from "@/lib/cn";
 import {
   readExpandedRows,
@@ -58,7 +55,6 @@ function ListView({
   disableCollectionActions = false,
 }: ListViewProps) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
   const reduceMotion = useReducedMotion();
   const setAvailableTasks = useBulkSelectionStore(
     (state) => state.setAvailableTasks,
@@ -66,7 +62,6 @@ function ListView({
   const clearFocus = useBulkSelectionStore((state) => state.clearFocus);
   const { mutateAsync: bulkArchive, isPending: isArchiving } =
     useBulkArchiveTasks();
-  const { mutate: reorder, isPending: isReordering } = useReorderTasks();
   const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
   const [overColumnId, setOverColumnId] = useState<string | null>(null);
   const { isExpanded, toggleSection, toggleAllSections } = useCollapsedSections(
@@ -222,40 +217,12 @@ function ListView({
     }
   };
 
-  const isFetching =
-    useIsFetching({ queryKey: ["tasks", projectId], exact: true }) > 0;
-  const { queueMove } = useBoardMoveQueue({
+  const { moveTask, withPendingMoves } = useListTaskMove({
     projectId,
-    waiting: isReordering || isFetching,
+    completeProject,
     disabled: disableDragDrop,
-    onMove: ({ activeId, overId }, onSettled) => {
-      const queryKey = ["tasks", projectId];
-      const previousBoard =
-        queryClient.getQueryData<ProjectWithTasks>(queryKey) ?? completeProject;
-      const moved =
-        previousBoard && moveBoardTask(previousBoard, activeId, overId);
-      if (!previousBoard || !moved || !moved.tasks.length) {
-        onSettled();
-        return;
-      }
-      for (const task of moved.tasks)
-        markBoardCacheChanged(queryClient, projectId, task.id);
-      queryClient.setQueryData(queryKey, moved.project);
-      reorder(
-        {
-          projectId,
-          tasks: moved.tasks,
-          expectedTasks: moved.expectedTasks,
-          previousBoard,
-        },
-        { onSettled: (_result, error) => onSettled(Boolean(error)) },
-      );
-    },
-    onCancel: () => toast.error(t("tasks:board.reorderFailed")),
+    move: moveBoardTask,
   });
-
-  const moveTask = (activeId: string, overId: string) =>
-    queueMove({ activeId, overId });
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     setActiveId(null);
@@ -283,13 +250,18 @@ function ListView({
         })),
         collapsed: !isExpanded(column.id),
       })),
-    // Repeated children follow their parent for navigation, but reordering
-    // must use their actual status and position rather than their nested row.
-    getMoveGroups: () =>
-      (subtaskSource ?? project).columns.map((column) => ({
+    // A nested child moves in its own status group. Top-level shortcuts
+    // should step past children that have no top-level row.
+    getMoveGroups: () => {
+      const { focusedTaskId, focusedTaskRowId } =
+        useBulkSelectionStore.getState();
+      const nested = focusedTaskRowId && focusedTaskRowId !== focusedTaskId;
+      const source = nested && subtaskSource ? subtaskSource : project;
+      return withPendingMoves(source).columns.map((column) => ({
         id: column.id,
         taskIds: column.tasks.map((task) => task.id),
-      })),
+      }));
+    },
     project,
     enabled: activeId === null,
     canMove: !disableDragDrop,
@@ -323,13 +295,21 @@ function ListView({
       disableCollectionActions ||
       isArchiving ||
       !archiveColumn?.isFinal ||
+      !archiveColumn.columnId ||
       !archiveColumn.tasks.length
     )
       return;
     try {
-      const { updatedCount } = await bulkArchive(
-        archiveColumn.tasks.map((task) => task.id),
-      );
+      const { updatedCount } = await bulkArchive({
+        taskIds: archiveColumn.tasks.map((task) => task.id),
+        expectedColumn: {
+          projectId: project.id,
+          workspaceId: project.workspaceId,
+          columnId: archiveColumn.columnId,
+          name: archiveColumn.name,
+          slug: archiveColumn.slug,
+        },
+      });
       toast.success(t("tasks:archive.success", { count: updatedCount }), {
         icon: ArchiveIcon,
       });
@@ -448,7 +428,9 @@ function ListView({
           setIsArchiveModalOpen(false);
           setColumnToArchive(null);
         }}
-        disabled={disableCollectionActions || isArchiving}
+        disabled={
+          disableCollectionActions || isArchiving || !archiveColumn?.columnId
+        }
         onConfirm={handleConfirmArchive}
         taskCount={archiveColumn?.tasks.length ?? 0}
       />

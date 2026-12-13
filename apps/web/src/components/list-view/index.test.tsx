@@ -107,7 +107,7 @@ it("disables keyboard sensors and rejects drag completion on a partial board", (
   expect(m.mutate).not.toHaveBeenCalled();
 });
 
-it("queues a filtered drop during refresh and sends only its status and position", async () => {
+it("queues a filtered drop and keeps deleted rows out of both caches after refresh", async () => {
   const moving = { id: "moving", status: "todo", position: 0 };
   const hidden = {
     id: "hidden",
@@ -118,8 +118,14 @@ it("queues a filtered drop during refresh and sends only its status and position
     priority: "urgent",
   };
   const target = { id: "target", status: "doing", position: 0 };
+  const removed = { id: "removed", status: "todo", position: 2 };
   const columns = [
-    { id: "todo", slug: "todo", name: "To do", tasks: [moving, hidden] },
+    {
+      id: "todo",
+      slug: "todo",
+      name: "To do",
+      tasks: [moving, hidden, removed],
+    },
     { id: "doing", slug: "doing", name: "Doing", tasks: [target] },
   ];
   const completeProject = {
@@ -160,7 +166,15 @@ it("queues a filtered drop during refresh and sends only its status and position
   );
   expect(m.reorder).not.toHaveBeenCalled();
   expect(queryClient.getQueryData(key)).toBe(completeProject);
-  act(() => finishRefresh(completeProject));
+  act(() =>
+    finishRefresh({
+      ...completeProject,
+      columns: [
+        { ...completeProject.columns[0], tasks: [moving, hidden] },
+        completeProject.columns[1],
+      ],
+    } as ProjectWithTasks),
+  );
   await waitFor(() => expect(m.reorder).toHaveBeenCalledOnce());
   const optimistic = queryClient.getQueryData<ProjectWithTasks>(["tasks", "p"]);
   expect(
@@ -185,6 +199,7 @@ it("queues a filtered drop during refresh and sends only its status and position
 it("blocks archive-all on partial boards and includes hidden tasks once complete", async () => {
   const column = {
     id: "done",
+    columnId: "col-done",
     name: "Done",
     slug: "done",
     isFinal: true,
@@ -225,7 +240,16 @@ it("blocks archive-all on partial boards and includes hidden tasks once complete
   await act(async () => {
     await m.archive.onConfirm?.();
   });
-  expect(m.mutate).toHaveBeenCalledExactlyOnceWith(["a", "b"]);
+  expect(m.mutate).toHaveBeenCalledExactlyOnceWith({
+    taskIds: ["a", "b"],
+    expectedColumn: {
+      projectId: "p",
+      workspaceId: "w",
+      columnId: "col-done",
+      slug: "done",
+      name: "Done",
+    },
+  });
 });
 
 // Without relations every task renders as a top-level row, which reads

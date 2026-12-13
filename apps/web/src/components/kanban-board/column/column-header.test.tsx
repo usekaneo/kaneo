@@ -41,18 +41,25 @@ afterEach(() => {
 it("prevents archive confirmation while the board is partial and includes hidden tasks in the completed column afterward", async () => {
   const column = {
     id: "done",
+    columnId: "col-done",
     name: "Done",
     slug: "done",
     isFinal: true,
     tasks: [{ id: "a" }],
   } as unknown as ProjectWithTasks["columns"][number];
   const { rerender } = render(
-    <ColumnHeader projectId="p" column={column} archiveTasks={column.tasks} />,
+    <ColumnHeader
+      projectId="p"
+      workspaceId="w"
+      column={column}
+      archiveTasks={column.tasks}
+    />,
   );
   fireEvent.click(screen.getByTitle(/archiveAllTooltip/));
   rerender(
     <ColumnHeader
       projectId="p"
+      workspaceId="w"
       column={column}
       archiveTasks={column.tasks}
       disableCollectionActions
@@ -73,6 +80,7 @@ it("prevents archive confirmation while the board is partial and includes hidden
   rerender(
     <ColumnHeader
       projectId="p"
+      workspaceId="w"
       column={column}
       archiveTasks={complete.tasks}
     />,
@@ -82,5 +90,14 @@ it("prevents archive confirmation while the board is partial and includes hidden
   await act(async () => {
     await m.archive.onConfirm?.();
   });
-  expect(m.mutate).toHaveBeenCalledExactlyOnceWith(["a", "b"]);
+  expect(m.mutate).toHaveBeenCalledExactlyOnceWith({
+    taskIds: ["a", "b"],
+    expectedColumn: {
+      projectId: "p",
+      workspaceId: "w",
+      columnId: "col-done",
+      slug: "done",
+      name: "Done",
+    },
+  });
 });

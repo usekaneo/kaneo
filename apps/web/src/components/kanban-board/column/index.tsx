@@ -10,6 +10,7 @@ import { ColumnSortHint } from "./column-sort-hint";
 
 type ColumnProps = {
   projectId: string;
+  workspaceId: string;
   archiveTasks: ProjectWithTasks["columns"][number]["tasks"];
   column: ProjectWithTasks["columns"][number];
   activeTaskId: string | null;
@@ -55,6 +56,7 @@ export const columnVariants = cva(
 
 function Column({
   projectId,
+  workspaceId,
   column,
   archiveTasks,
   activeTaskId,
@@ -88,6 +90,7 @@ function Column({
         )}
       >
         <ColumnHeader
+          workspaceId={workspaceId}
           projectId={projectId}
           column={column}
           archiveTasks={archiveTasks}

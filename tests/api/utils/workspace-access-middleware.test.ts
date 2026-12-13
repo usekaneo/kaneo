@@ -80,6 +80,9 @@ function buildApp() {
       const body = (await c.req.json()) as { taskId: string };
       return c.json({ actedOn: body.taskId });
     })
+    .put("/task/:id", workspaceAccess.fromTask(), async (c) =>
+      c.json({ actedOn: c.req.param("id"), read: c.req.raw.bodyUsed }),
+    )
     .get("/task/:id", workspaceAccess.fromTask(), async (c) =>
       c.json({ actedOn: c.req.param("id") }),
     )
@@ -87,6 +90,9 @@ function buildApp() {
       c.json({ actedOn: c.req.param("id") }),
     )
     .get("/projects", workspaceAccess.fromQuery(), async (c) =>
+      c.json({ ok: true }),
+    )
+    .put("/projects", workspaceAccess.fromQuery(), async (c) =>
       c.json({ ok: true }),
     );
 }
@@ -202,5 +208,79 @@ describe("workspaceAccess lookup sources", () => {
       body: "Workspace ID could not be determined",
     });
     expect(state.lookedUpIds).toEqual([]);
+  });
+
+  it("leaves a path-authorized request body unread for its handler", async () => {
+    const res = await buildApp().request("/task/task-in-my-workspace", {
+      method: "PUT",
+      body: "not json",
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      actedOn: "task-in-my-workspace",
+      read: false,
+    });
+  });
+
+  it.each(["", "  ", "\t \r\n", "null", "[]", "{}"])(
+    "keeps the missing ID error for %s",
+    async (body) => {
+      const res = await buildApp().request("/comment", {
+        method: "POST",
+        body,
+      });
+      expect(await snapshot(res)).toEqual({
+        status: 400,
+        body: "Workspace ID could not be determined",
+      });
+    },
+  );
+
+  it.each(["taskId=task-in-my-workspace", "\u00a0", "\v"])(
+    "says the non-JSON body %j must be JSON",
+    async (body) => {
+      const res = await buildApp().request("/comment", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body,
+      });
+
+      expect(await snapshot(res)).toEqual({
+        status: 400,
+        body: "Request body must be valid JSON",
+      });
+      expect(state.lookedUpIds).toEqual([]);
+    },
+  );
+
+  it("keeps the workspace message for a non-JSON body on a query-only route", async () => {
+    const res = await buildApp().request("/projects", {
+      method: "PUT",
+      headers: { "Content-Type": "text/plain" },
+      body: "not json",
+    });
+
+    expect(await snapshot(res)).toEqual({
+      status: 400,
+      body: "Workspace ID could not be determined",
+    });
+  });
+
+  it("answers 400 when the body cannot be read", async () => {
+    const res = await buildApp().request("/comment", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: new ReadableStream({
+        start(controller) {
+          controller.error(new Error("aborted"));
+        },
+      }),
+      duplex: "half",
+    } as RequestInit);
+
+    expect(await snapshot(res)).toEqual({
+      status: 400,
+      body: "Workspace ID could not be determined",
+    });
   });
 });

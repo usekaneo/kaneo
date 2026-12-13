@@ -3627,10 +3627,7 @@
 		"backlog": {
 			"pageTitle": "{{name}} / gözləyən tapşırıqlar",
 			"noTasksToMove": "Köçürüləcək planlaşdırılmış tapşırıq yoxdur",
-			"moveAllConfirm": "Bütün {{count}} planlaşdırılmış tapşırıq «Görüləcək» bölməsinə köçürülsün?",
-			"moveAllSuccess": "{{count}} tapşırıq «Görüləcək» bölməsinə köçürüldü",
 			"plan": "Planlaşdır",
-			"moveAllTooltip": "Bütün planlaşdırılmış tapşırıqları «Görüləcək» bölməsinə köçür",
 			"moveAll": "Hamısını köçür",
 			"addTask": "Tapşırıq əlavə et",
 			"sections": {
@@ -3642,7 +3639,12 @@
 				"dueThisWeek": "Son tarixi bu həftə olan",
 				"dueNextWeek": "Son tarixi gələn həftə olan",
 				"noDueDate": "Son tarix yoxdur"
-			}
+			},
+			"moveAllToColumnConfirm": "Planlaşdırılmış {{count}} tapşırığın hamısı «{{column}}» sütununa köçürülsün?",
+			"moveAllToColumnSuccess": "{{count}} tapşırıq «{{column}}» sütununa köçürüldü",
+			"moveAllToBoardTooltip": "Planlaşdırılmış bütün tapşırıqları lövhəyə köçür",
+			"noOpenColumn": "Tapşırıqları köçürməzdən əvvəl lövhəyə statusu digər sütunlardan fərqli olan açıq sütun əlavə edin.",
+			"moveAllChanged": "Gözləyən tapşırıqlar və ya təyinat sütunu dəyişib. Gözləyən tapşırıqları nəzərdən keçirin və yenidən cəhd edin."
 		},
 		"sort": {
 			"direction": "İstiqamət",

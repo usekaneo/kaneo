@@ -3569,10 +3569,7 @@
 		"backlog": {
 			"pageTitle": "Backlog của {{name}}",
 			"noTasksToMove": "Không có công việc đã lên kế hoạch để di chuyển",
-			"moveAllConfirm": "Di chuyển tất cả {{count}} công việc đã lên kế hoạch sang Cần làm?",
-			"moveAllSuccess": "Đã di chuyển {{count}} công việc sang Cần làm",
 			"plan": "Lên kế hoạch",
-			"moveAllTooltip": "Di chuyển tất cả công việc đã lên kế hoạch sang Cần làm",
 			"moveAll": "Di chuyển tất cả",
 			"addTask": "Thêm công việc",
 			"sections": {
@@ -3584,7 +3581,12 @@
 				"dueThisWeek": "Đến hạn tuần này",
 				"dueNextWeek": "Đến hạn tuần sau",
 				"noDueDate": "Không có ngày đến hạn"
-			}
+			},
+			"moveAllToColumnConfirm": "Chuyển tất cả {{count}} công việc đã lên kế hoạch sang cột “{{column}}”?",
+			"moveAllToColumnSuccess": "Đã chuyển {{count}} công việc sang cột “{{column}}”",
+			"moveAllToBoardTooltip": "Chuyển tất cả công việc đã lên kế hoạch sang bảng",
+			"noOpenColumn": "Trước khi chuyển công việc, hãy thêm vào bảng một cột mở có trạng thái không trùng với cột nào khác.",
+			"moveAllChanged": "Backlog hoặc cột đích đã thay đổi. Hãy xem lại backlog rồi thử lại."
 		},
 		"sort": {
 			"direction": "Chiều",
