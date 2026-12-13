@@ -60,7 +60,7 @@ export function parseArgs(argv: string[]): ParsedArgs {
     const flag = equals === -1 ? raw : raw.slice(0, equals);
     const inlineValue = equals === -1 ? undefined : raw.slice(equals + 1);
 
-    if (flag in BOOLEAN_FLAGS) {
+    if (Object.hasOwn(BOOLEAN_FLAGS, flag)) {
       const key = BOOLEAN_FLAGS[flag] as
         | "all"
         | "dryRun"
@@ -72,7 +72,7 @@ export function parseArgs(argv: string[]): ParsedArgs {
       continue;
     }
 
-    if (flag !== "--project" && !(flag in STRING_FLAGS)) {
+    if (flag !== "--project" && !Object.hasOwn(STRING_FLAGS, flag)) {
       throw new Error(`Unknown option: ${flag}`);
     }
 

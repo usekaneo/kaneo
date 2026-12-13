@@ -23,6 +23,7 @@ const leaderLock = vi.hoisted(() => ({
 
 vi.mock("../../scheduler/leader-lock", () => leaderLock);
 
+import { publishEvent, shutdownEventBus, subscribeToEvent } from "../../events";
 import { schedulePluginJob, stopPluginJobs } from "./plugin-jobs";
 
 const MINUTE = 60 * 1000;
@@ -43,6 +44,44 @@ describe("schedulePluginJob", () => {
   afterEach(() => {
     stopPluginJobs();
     vi.useRealTimers();
+  });
+
+  it("drains the running occurrence, its final event and its lease release", async () => {
+    let finish!: () => void;
+    let release!: () => void;
+    const running = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const releasing = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const delivered = vi.fn(async () => {});
+    await subscribeToEvent("test.job-finished", delivered);
+    leaderLock.withJobLease.mockImplementationOnce(async (_lease, run) => {
+      await run();
+      await releasing;
+    });
+    const run = vi.fn(async () => {
+      await running;
+      await publishEvent("test.job-finished", {});
+    });
+    schedulePluginJob("progress", "sync", "* * * * *", run, createLog());
+    await vi.advanceTimersByTimeAsync(1000);
+    stopPluginJobs();
+    const drained = vi.fn();
+    const shutdown = shutdownEventBus().then(drained);
+    try {
+      await vi.advanceTimersByTimeAsync(MINUTE);
+      expect(run).toHaveBeenCalledOnce();
+      finish();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(delivered).toHaveBeenCalledOnce();
+      expect(drained).not.toHaveBeenCalled();
+    } finally {
+      finish();
+      release();
+      await shutdown;
+    }
   });
 
   it("renews the lease every third of the lease while the job runs", async () => {

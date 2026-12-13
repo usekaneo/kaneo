@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { Effect } from "effect";
 import { InvalidArgument } from "../errors/errors.js";
@@ -39,6 +39,20 @@ function stringField(value: unknown, key: string): string | undefined {
     : undefined;
 }
 
+export function repoConfigAt(
+  path: string,
+  text = readText(path),
+): RepoConfig | undefined {
+  if (!text?.trim()) return undefined;
+  const parsed = parseRepoConfigObject(text);
+  if (parsed.kind !== "ok") return undefined;
+  return {
+    path,
+    workspace: stringField(parsed.value, "workspace"),
+    project: stringField(parsed.value, "project"),
+  };
+}
+
 export function findRepoConfig(
   cwd: string,
   read: (path: string) => string | undefined = readText,
@@ -47,19 +61,7 @@ export function findRepoConfig(
   for (;;) {
     const path = join(directory, REPO_CONFIG_FILE);
     const text = read(path);
-    if (text !== undefined) {
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(text);
-      } catch {
-        return undefined;
-      }
-      return {
-        path,
-        workspace: stringField(parsed, "workspace"),
-        project: stringField(parsed, "project"),
-      };
-    }
+    if (text !== undefined) return repoConfigAt(path, text);
     const parent = dirname(directory);
     if (parent === directory) return undefined;
     directory = parent;
@@ -167,7 +169,10 @@ export const readRepoConfigObject = Effect.fnUntraced(function* (path: string) {
 
 export const writeRepoConfig = (path: string, value: RepoConfigObject) =>
   Effect.tryPromise({
-    try: () => writeFile(path, serializeRepoConfig(value), "utf8"),
+    try: async () => {
+      await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+      await writeFile(path, serializeRepoConfig(value), "utf8");
+    },
     catch: () =>
       new InvalidArgument({
         message: `Could not write ${path}.`,

@@ -1,5 +1,6 @@
 import type { PluginLogger } from "@kaneo/plugin-sdk/server";
 import { Cron } from "croner";
+import { trackEventWork } from "../../events/pending";
 import { renewJobLease, withJobLease } from "../../scheduler/leader-lock";
 import { renewWhileRunning } from "./renew-while-running";
 
@@ -69,7 +70,8 @@ export function schedulePluginJob(
           // The timer may fire late. Claim the instant it was set for, then
           // skip any missed occurrences before arming the next timer.
           scheduleNext(new Date(Math.max(Date.now(), scheduledAt.getTime())));
-          return runOccurrence(scheduledAt);
+          // Keep the event bus alive through the callback and lease release.
+          return trackEventWork(runOccurrence(scheduledAt));
         })
       : null;
     jobs.set(lease, timer);

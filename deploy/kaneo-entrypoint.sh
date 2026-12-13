@@ -36,7 +36,29 @@ cleanup() {
   fi
 }
 
-trap cleanup EXIT INT TERM
+stop_gracefully() {
+  # Do not let a second signal or the EXIT trap fast-stop the draining proxy.
+  trap '' INT TERM
+  trap - EXIT
+  if [ -n "$nginx_pid" ]; then
+    kill -QUIT "$nginx_pid" 2>/dev/null || true
+  fi
+  if [ -n "$api_pid" ]; then
+    kill -TERM "$api_pid" 2>/dev/null || true
+  fi
+
+  status=0
+  if [ -n "$api_pid" ]; then
+    wait "$api_pid" || status=$?
+  fi
+  if [ -n "$nginx_pid" ]; then
+    wait "$nginx_pid" || status=$?
+  fi
+  exit "$status"
+}
+
+trap cleanup EXIT
+trap stop_gracefully INT TERM
 
 # Derive KANEO_API_URL from KANEO_CLIENT_URL if not explicitly set
 client_url_trimmed="$(printf '%s' "${KANEO_CLIENT_URL:-}" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
@@ -91,11 +113,14 @@ until wget -Y off --spider --quiet http://127.0.0.1:1337/api/health 2>/dev/null;
 done
 echo "API is ready"
 
-nginx -e /dev/stderr -g "daemon off;" &
+# Match the API's deadline within the container's 10-second stop budget.
+nginx -e /dev/stderr -g "daemon off; worker_shutdown_timeout 9s;" &
 nginx_pid=$!
 
 while kill -0 "$api_pid" 2>/dev/null && kill -0 "$nginx_pid" 2>/dev/null; do
-  sleep 1
+  # The shell can interrupt wait immediately to handle a stop signal.
+  sleep 1 &
+  wait "$!"
 done
 
 first_failed_pid=""

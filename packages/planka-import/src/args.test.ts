@@ -68,6 +68,13 @@ describe("parseArgs", () => {
     expect(() => parseArgs(["--nope"])).toThrow("Unknown option: --nope");
   });
 
+  it.each(["constructor", "toString", "__proto__"])(
+    "rejects the inherited property %s as an option",
+    (name) => {
+      expect(() => parseArgs([name])).toThrow(`Unknown option: ${name}`);
+    },
+  );
+
   it("rejects unexpected positional arguments", () => {
     expect(() => parseArgs(["--dry-run", "Marketing"])).toThrow(
       "Unknown option: Marketing",
