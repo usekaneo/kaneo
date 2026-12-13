@@ -49,6 +49,8 @@ export default function SubtaskRow({
 }: SubtaskRowProps) {
   const reduceMotion = useReducedMotion();
   const { t } = useTranslation();
+  const archived = task.status === "archived";
+  const archivedIcon = isCompleted ? "CheckCircle2" : "Circle";
 
   return (
     <motion.div
@@ -70,16 +72,27 @@ export default function SubtaskRow({
               <ReferenceStatusButton
                 aria-pressed={isCompleted}
                 aria-label={t("tasks:subtasks.completeAria")}
-                disabled={!canEdit}
+                disabled={!canEdit || archived}
                 onClick={onToggleComplete}
               >
-                {getColumnIcon(task.status, isCompleted)}
+                {getColumnIcon(
+                  task.status,
+                  isCompleted,
+                  archived ? archivedIcon : undefined,
+                )}
               </ReferenceStatusButton>
             }
             displayId={displayId}
             title={task.title}
             done={isCompleted}
             onOpen={onNavigate}
+            tag={
+              archived ? (
+                <span className="shrink-0 text-muted-foreground text-xs">
+                  {t("tasks:status.archived")}
+                </span>
+              ) : undefined
+            }
             assignee={
               <ReferenceAssigneeButton
                 tasks={tasks}

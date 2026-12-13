@@ -23,6 +23,9 @@ vi.mock("../../apps/api/src/events", async (original) => ({
 }));
 
 import db, { schema } from "../../apps/api/src/database";
+import { getSubtaskCounts } from "../../apps/api/src/task/get-subtask-counts";
+import { createNextOccurrence } from "../../apps/api/src/task/recurrence/create-next-occurrence";
+import getTaskRelations from "../../apps/api/src/task-relation/controllers/get-task-relations";
 import { createApp } from "../../apps/api/src/index";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
@@ -203,9 +206,17 @@ describe("API integration: task duplication", () => {
       },
     });
 
+    const [definition] = await db
+      .insert(schema.labelTable)
+      .values([
+        { name: "backend", color: "#FF6600", workspaceId: member.workspace.id },
+        { name: "release", color: "#112233", workspaceId: member.workspace.id },
+      ])
+      .returning();
     await db.insert(schema.labelTable).values([
       {
         name: "backend",
+        workspaceLabelId: definition.id,
         color: "#FF6600",
         taskId: task.id,
         workspaceId: member.workspace.id,
@@ -266,6 +277,7 @@ describe("API integration: task duplication", () => {
 
     const duplicatedLabels = await db
       .select({
+        workspaceLabelId: schema.labelTable.workspaceLabelId,
         name: schema.labelTable.name,
         color: schema.labelTable.color,
         workspaceId: schema.labelTable.workspaceId,
@@ -277,11 +289,13 @@ describe("API integration: task duplication", () => {
       expect.arrayContaining([
         {
           name: "backend",
+          workspaceLabelId: definition.id,
           color: "#FF6600",
           workspaceId: member.workspace.id,
         },
         {
           name: "release",
+          workspaceLabelId: null,
           color: "#00AAFF",
           workspaceId: member.workspace.id,
         },
@@ -299,6 +313,141 @@ describe("API integration: task duplication", () => {
       position: 1,
     });
   });
+
+  it.each(["open", "final", "missing", "stale"] as const)(
+    "keeps subtask progress for an ambiguous status with a %s column ID",
+    async (source) => {
+      const { user, workspace } = await createWorkspaceMember();
+      const { project, columns } = await createProjectFixture({
+        workspaceId: workspace.id,
+      });
+      const [open] = await db
+        .insert(schema.columnTable)
+        .values({
+          projectId: project.id,
+          name: "Needs review",
+          slug: columns.done.slug,
+          isFinal: false,
+        })
+        .returning();
+      const parent = await seedTask({
+        projectId: project.id,
+        columnId: columns.todo.id,
+      });
+      const columnId = {
+        open: open.id,
+        final: columns.done.id,
+        missing: null,
+        stale: columns.inProgress.id,
+      }[source];
+      const child = await seedTask({
+        projectId: project.id,
+        columnId,
+        overrides: { number: 2, status: columns.done.slug },
+      });
+      await db.insert(schema.taskRelationTable).values({
+        sourceTaskId: parent.id,
+        targetTaskId: child.id,
+        relationType: "subtask",
+      });
+      mockAuthenticatedSession(user);
+      const response = await requestDuplicate(createApp().app, child.id);
+      expect(response.status).toBe(200);
+      const { id } = (await response.json()) as { id: string };
+      const copy = await db.query.taskTable.findFirst({
+        where: eq(schema.taskTable.id, id),
+      });
+      const completed = source === "final";
+      const relations = await getTaskRelations(
+        parent.id,
+        workspace.id,
+        user.id,
+      );
+      expect(
+        relations.map((relation) => relation.targetTask?.isCompleted),
+      ).toEqual([completed, completed]);
+      const progress = await getSubtaskCounts(
+        db,
+        [parent.id],
+        workspace.id,
+        false,
+        user.id,
+      );
+      expect(progress.get(parent.id)).toEqual({
+        completed: completed ? 2 : 0,
+        total: 2,
+      });
+      expect(copy).toMatchObject({
+        columnId: source === "stale" ? null : columnId,
+        status: child.status,
+      });
+    },
+  );
+
+  it("starts a recurrence in the open column even when it shares the completed task's status", async () => {
+    const { user, workspace } = await createWorkspaceMember();
+    const { project, columns } = await createProjectFixture({
+      workspaceId: workspace.id,
+    });
+    await db
+      .update(schema.columnTable)
+      .set({ slug: columns.done.slug })
+      .where(eq(schema.columnTable.id, columns.todo.id));
+    const task = await seedTask({
+      projectId: project.id,
+      columnId: columns.done.id,
+      overrides: {
+        status: columns.done.slug,
+        recurrence: { frequency: "weekly", interval: 1, timeZone: "UTC" },
+      },
+    });
+    const next = await createNextOccurrence(task.id, user.id);
+    expect(next?.columnId).toBe(columns.todo.id);
+  });
+
+  it.each([true, false])(
+    "retains prior completion (%s) when duplicating an archived subtask",
+    async (completed) => {
+      const { user, workspace } = await createWorkspaceMember();
+      const { project, columns } = await createProjectFixture({
+        workspaceId: workspace.id,
+      });
+      const parent = await seedTask({
+        projectId: project.id,
+        columnId: columns.todo.id,
+      });
+      const column = completed ? columns.done : columns.todo;
+      const child = await seedTask({
+        projectId: project.id,
+        columnId: column.id,
+        overrides: { number: 2, status: column.slug },
+      });
+      await db.insert(schema.taskRelationTable).values({
+        sourceTaskId: parent.id,
+        targetTaskId: child.id,
+        relationType: "subtask",
+      });
+      await db
+        .update(schema.taskTable)
+        .set({ status: "archived", columnId: null })
+        .where(eq(schema.taskTable.id, child.id));
+      const progress = async () =>
+        (
+          await getSubtaskCounts(db, [parent.id], workspace.id, false, user.id)
+        ).get(parent.id);
+      expect(await progress()).toEqual({
+        completed: completed ? 1 : 0,
+        total: 1,
+      });
+      mockAuthenticatedSession(user);
+      const response = await requestDuplicate(createApp().app, child.id);
+      expect(response.status).toBe(200);
+      expect(await progress()).toEqual({
+        completed: completed ? 2 : 0,
+        total: 2,
+      });
+    },
+  );
 
   it("keeps a duplicated subtask under the same parent without copying its own subtasks", async () => {
     const member = await createWorkspaceMember();
@@ -706,6 +855,64 @@ describe("API integration: task duplication", () => {
       sourceTaskId: parent.id,
       projectId: siblingProject.id,
     });
+  });
+
+  it("copies the current catalog label and skips pending or foreign definitions", async () => {
+    const own = await fixture();
+    const other = await createWorkspaceMember();
+    const workspaceId = own.workspace.id;
+    const [active, pending, foreign] = await db
+      .insert(schema.labelTable)
+      .values([
+        { workspaceId, name: "Renamed", color: "green" },
+        { workspaceId, name: "Retired", color: "red" },
+        { workspaceId: other.workspace.id, name: "Private", color: "gold" },
+      ])
+      .returning();
+    const source = { workspaceId, taskId: own.task.id, color: "blue" };
+    await db.insert(schema.labelTable).values([
+      { ...source, name: "Old name", workspaceLabelId: active.id },
+      { ...source, name: pending.name, workspaceLabelId: pending.id },
+      { ...source, name: foreign.name, workspaceLabelId: foreign.id },
+    ]);
+    await db
+      .update(schema.labelTable)
+      .set({ deletionStartedAt: new Date() })
+      .where(eq(schema.labelTable.id, pending.id));
+
+    const response = await requestDuplicate(own.app, own.task.id);
+    expect(response.status).toBe(200);
+    const copy = (await response.json()) as { id: string };
+    const labels = await db.query.labelTable.findMany({
+      where: eq(schema.labelTable.taskId, copy.id),
+    });
+    expect(labels).toMatchObject([
+      {
+        workspaceId,
+        name: "Renamed",
+        color: "green",
+        workspaceLabelId: active.id,
+      },
+    ]);
+  });
+
+  it("rejects a catalog rename colliding with an independent assignment", async () => {
+    const own = await fixture();
+    const workspaceId = own.workspace.id;
+    const [active] = await db
+      .insert(schema.labelTable)
+      .values({ workspaceId, name: "Renamed", color: "green" })
+      .returning();
+    const source = { workspaceId, taskId: own.task.id, color: "blue" };
+    await db.insert(schema.labelTable).values([
+      { ...source, name: "Old name", workspaceLabelId: active.id },
+      { ...source, name: active.name },
+    ]);
+
+    const response = await requestDuplicate(own.app, own.task.id);
+    expect(response.status).toBe(409);
+    expect(await db.query.taskTable.findMany()).toHaveLength(1);
+    expect(publishEvent).not.toHaveBeenCalled();
   });
 
   it("allocates distinct task numbers and positions for simultaneous copies", async () => {

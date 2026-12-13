@@ -1,5 +1,5 @@
 import { createId } from "@paralleldrive/cuid2";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import {
   isChoiceType,
@@ -13,7 +13,6 @@ import {
   columnTable,
   customFieldDefinitionTable,
   customFieldValueTable,
-  labelTable,
   projectTable,
   taskRelationTable,
   taskTable,
@@ -21,6 +20,7 @@ import {
 } from "../../database/schema";
 import createActivities from "../../activity/controllers/create-activities";
 import { publishEvent } from "../../events";
+import { copyTaskLabels } from "../../label/copy-task-labels";
 import { projectAccessCondition } from "../../project-access/project-access-condition";
 import { contentReferencesAsset } from "../../storage/cleanup-assets";
 import { copyTaskAssetObject, deleteS3Object } from "../../storage/s3";
@@ -215,12 +215,22 @@ async function duplicateTask({
     );
     if (!permitted.has(userId)) userId = null;
   }
-  const column = await db.query.columnTable.findFirst({
+  const columns = await db.query.columnTable.findMany({
+    columns: { id: true },
     where: and(
       eq(columnTable.projectId, sourceTask.projectId),
       eq(columnTable.slug, status),
+      occurrence ? eq(columnTable.isFinal, false) : undefined,
     ),
+    orderBy: asc(columnTable.position),
   });
+  if (occurrence && !columns.length) return null;
+  // An occurrence starts in the first open column. A manual copy keeps its
+  // source column, leaving an ambiguous legacy status unassigned.
+  const column =
+    occurrence || columns.length === 1
+      ? columns[0]
+      : columns.find(({ id }) => id === sourceTask.columnId);
 
   const fieldDefinitions = await db
     .select()
@@ -278,20 +288,6 @@ async function duplicateTask({
   }
   if (!occurrence)
     await assertRequiredCustomFields(sourceTask.projectId, customFields);
-
-  const sourceLabels = await db
-    .select({
-      name: labelTable.name,
-      color: labelTable.color,
-      workspaceId: labelTable.workspaceId,
-    })
-    .from(labelTable)
-    .where(
-      and(
-        eq(labelTable.taskId, sourceTask.id),
-        eq(labelTable.workspaceId, project.workspaceId),
-      ),
-    );
 
   // A duplicated subtask stays a subtask of the same parents. The source's own
   // subtasks are not duplicated: a copy is one task, not a tree.
@@ -406,6 +402,12 @@ async function duplicateTask({
           title: title?.trim() || sourceTask.title,
           status,
           columnId: column?.id ?? null,
+          // Inserts do not run the archive-transition trigger. A new
+          // recurrence starts fresh even if the source has been archived.
+          completedBeforeArchive:
+            !occurrence &&
+            status === "archived" &&
+            sourceTask.completedBeforeArchive,
           ...dates,
           recurrence,
           description,
@@ -427,16 +429,7 @@ async function duplicateTask({
           .values(customFields.map((field) => ({ ...field, taskId: task.id })));
       }
 
-      if (sourceLabels.length > 0) {
-        await tx.insert(labelTable).values(
-          sourceLabels.map((label) => ({
-            name: label.name,
-            color: label.color,
-            taskId: task.id,
-            workspaceId: label.workspaceId,
-          })),
-        );
-      }
+      await copyTaskLabels(tx, sourceTask.id, task.id, project.workspaceId);
 
       if (assets.length > 0) {
         await tx.insert(assetTable).values(assets);

@@ -3,10 +3,11 @@ import { useTranslation } from "react-i18next";
 import { LogBox, View, type LayoutChangeEvent } from "react-native";
 
 import type { TaskImageViewport } from "@/components/image-viewport";
-import { sessionStore, useSession } from "@/lib/session";
+import { useSession } from "@/lib/session";
 import { useColors } from "@/theme";
 
 import { isDescriptionLink } from "./description-link";
+import { createEditorImageRequests } from "./editor-image-requests";
 import { LinkActionsSheet } from "./link-actions-sheet";
 import type { EditorTheme } from "./editor-theme";
 import RichEditorDom from "./rich-editor-dom";
@@ -32,14 +33,11 @@ export const InlineDescription = memo(function InlineDescription({
   const openLink = useCallback(async (href: string) => {
     if (isDescriptionLink(href)) setLink({ href, visible: true });
   }, []);
-  const loadImage = useCallback(
-    async (uri: string) => {
-      const current = sessionStore.get().session;
-      const data = await images.cache.load(uri, current);
-      return current === sessionStore.get().session ? data : null;
-    },
-    [images],
+  const requests = useMemo(
+    () => createEditorImageRequests(images.cache),
+    [images.cache],
   );
+  useEffect(() => () => requests.clear(), [requests]);
   useEffect(
     () =>
       images.observeEditor((top, bottom) =>
@@ -87,7 +85,8 @@ export const InlineDescription = memo(function InlineDescription({
       <RichEditorDom
         key={editor.key}
         ref={editor.ref}
-        loadImage={loadImage}
+        loadImage={requests.loadImage}
+        cancelImages={requests.cancelImages}
         onImagesReady={onImagesReady}
         onOpenLink={openLink}
         markdown={description}

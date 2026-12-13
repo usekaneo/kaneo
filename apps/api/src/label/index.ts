@@ -7,8 +7,8 @@ import {
 } from "../openapi";
 import { HTTPException } from "hono/http-exception";
 import {
-  hasWorkspacePermission,
   requireWorkspacePermission,
+  workspacePermissionChecker,
 } from "../utils/require-workspace-permission";
 import { workspaceAccess } from "../utils/workspace-access-middleware";
 import assignLabelToTask from "./controllers/assign-label-to-task";
@@ -78,7 +78,7 @@ const createLabelRoute = createRoute({
   tags: ["Labels"],
   summary: "Create label",
   description:
-    "Create a new label in a workspace. Adding it to a task also requires task:update permission.",
+    "Create or reuse a workspace label by name. With taskId, attach the label in its workspace color and return the task assignment. This requires task:update permission and, when changing an existing assignment, label:update permission.",
   middleware: [
     workspaceAccess.fromBody(),
     requireWorkspacePermission({ label: ["create"] }),
@@ -92,9 +92,13 @@ const createLabelRoute = createRoute({
   responses: {
     200: jsonResponse("Label created successfully", labelSchema),
     400: errorResponse("Invalid body, or workspace ID could not be determined"),
-    403: errorResponse("Missing label:create or task:update permission"),
+    403: errorResponse(
+      "No access to the project, or missing label:create, task:update or label:update permission",
+    ),
     404: errorResponse("Workspace or task not found"),
-    409: errorResponse("The label or its task assignment is being deleted"),
+    409: errorResponse(
+      "The label or its task assignment is being deleted, or labels changed concurrently",
+    ),
   },
 });
 
@@ -144,7 +148,9 @@ const attachLabelToTaskRoute = createRoute({
       "No access to the project, or missing label:update or task:update permission",
     ),
     404: errorResponse("Label or task not found"),
-    409: errorResponse("The label or its task assignment is being deleted"),
+    409: errorResponse(
+      "The label or its task assignment is being deleted, or labels changed concurrently",
+    ),
   },
 });
 
@@ -195,7 +201,7 @@ const updateLabelRoute = createRoute({
   responses: {
     200: jsonResponse("Label updated successfully", labelSchema),
     409: errorResponse(
-      "The label is being deleted or changed concurrently; retry the update",
+      "The label is being deleted, the name conflicts with another label, or labels changed concurrently",
     ),
     400: errorResponse("Invalid body"),
     403: errorResponse(
@@ -236,7 +242,7 @@ const deleteLabelRoute = createRoute({
 const label = apiRouter<BaseVariables & { workspaceId: string }>()
   .openapi(getTaskLabelsRoute, async (c) => {
     const { taskId } = c.req.valid("param");
-    return c.json(await getLabelsByTaskId(taskId), 200);
+    return c.json(await getLabelsByTaskId(taskId, c.get("workspaceId")), 200);
   })
   .openapi(getWorkspaceLabelsRoute, async (c) => {
     const { workspaceId } = c.req.valid("param");
@@ -247,44 +253,72 @@ const label = apiRouter<BaseVariables & { workspaceId: string }>()
   })
   .openapi(createLabelRoute, async (c) => {
     const { name, color, workspaceId, taskId } = c.req.valid("json");
-    if (taskId && !(await hasWorkspacePermission(c, { task: ["update"] }))) {
+    const can = taskId ? await workspacePermissionChecker(c) : undefined;
+    if (can && !can({ task: ["update"] })) {
       throw new HTTPException(403, {
         message: "Missing task:update permission",
       });
     }
     const userId = c.get("userId");
     return c.json(
-      await createLabel(name, color, taskId, workspaceId, userId),
+      labelSchema.parse(
+        await createLabel(
+          name,
+          color,
+          taskId,
+          workspaceId,
+          userId,
+          can?.({ label: ["update"] }) ?? false,
+        ),
+      ),
       200,
     );
   })
   .openapi(getLabelRoute, async (c) => {
     const { id } = c.req.valid("param");
-    return c.json(await getLabel(id), 200);
+    return c.json(
+      labelSchema.parse(await getLabel(id, c.get("workspaceId"))),
+      200,
+    );
   })
   .openapi(attachLabelToTaskRoute, async (c) => {
     const { id } = c.req.valid("param");
     const { taskId } = c.req.valid("json");
     const userId = c.get("userId");
-    return c.json(await assignLabelToTask(id, taskId, userId), 200);
+    return c.json(
+      labelSchema.parse(
+        await assignLabelToTask(id, taskId, userId, c.get("workspaceId")),
+      ),
+      200,
+    );
   })
   .openapi(detachLabelFromTaskRoute, async (c) => {
     const { id } = c.req.valid("param");
     const userId = c.get("userId");
-    return c.json(await unassignLabelFromTask(id, userId), 200);
+    return c.json(
+      labelSchema.parse(
+        await unassignLabelFromTask(id, userId, c.get("workspaceId")),
+      ),
+      200,
+    );
   })
   .openapi(updateLabelRoute, async (c) => {
     const { id } = c.req.valid("param");
     const { name, color } = c.req.valid("json");
-    return c.json(await updateLabel(id, name, color), 200);
+    return c.json(
+      labelSchema.parse(
+        await updateLabel(id, name, color, c.get("workspaceId")),
+      ),
+      200,
+    );
   })
   .openapi(deleteLabelRoute, async (c) => {
     const { id } = c.req.valid("param");
     const userId = c.get("userId");
     const result = await deleteLabel(id, userId, c.get("workspaceId"));
     if (result.pendingDeletion)
-      return c.json({ ...result, pendingDeletion: true as const }, 202);
-    return c.json(result, 200);
+      return c.json(pendingLabelDeletionSchema.parse(result), 202);
+    return c.json(labelSchema.parse(result), 200);
   });
 
 export default label;

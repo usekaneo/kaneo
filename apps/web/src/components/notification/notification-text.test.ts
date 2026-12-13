@@ -82,12 +82,14 @@ describe("notification display content", () => {
         }),
         i18n.t,
       );
+    expect(message(0)).toBe("Launch is due soon");
     expect(message(1)).toBe("Launch is due in 1 minute");
     expect(message(60)).toBe("Launch is due in 1 hour");
     expect(message(119)).toBe("Launch is due in 1 hour, 59 minutes");
     expect(message(1441)).toBe("Launch is due in 1 day, 1 minute");
     expect(message(1501)).toBe("Launch is due in 1 day, 1 hour, 1 minute");
     await i18n.changeLanguage("ru-RU");
+    expect(message(0)).toBe("Скоро истекает срок выполнения задачи «Launch»");
     expect(message(122)).toMatch(/ 2 часа 2 минуты$/);
   });
 });
