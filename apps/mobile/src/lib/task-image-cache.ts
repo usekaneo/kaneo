@@ -1,57 +1,103 @@
+import { sameImageOwner, type ImageOwner } from "./image-owner";
 import type { loadAssetImage } from "./load-asset-image";
-import type { Session } from "./session";
 
 let nextScope = 0;
+const MAX_DOWNLOADS = 2;
+
+type Download = {
+  start: () => Promise<void>;
+  cancel: () => void;
+};
 
 // Keep only recent encoded images while this task is mounted. Credentials
 // never become part of a React key, URL, native image cache or DOM prop.
 export function createTaskImageCache(
   taskId: string,
-  owner: Session,
+  owner: ImageOwner | null,
   fetchImage: typeof loadAssetImage,
+  currentOwner: () => ImageOwner | null,
   maxEntries = 8,
   maxEncodedSize = 8 * 1024 * 1024,
 ) {
   const entries = new Map<string, string>();
-  const pending = new Set<AbortController>();
+  const waiting = new Set<Download>();
+  const active = new Set<Download>();
   let size = 0;
-  return {
-    key: JSON.stringify([taskId, ++nextScope]),
-    async load(uri: string, session: Session | null, signal?: AbortSignal) {
-      if (session !== owner || signal?.aborted) return null;
-      const cached = entries.get(uri);
-      if (cached) {
-        entries.delete(uri);
-        entries.set(uri, cached);
-        return cached;
-      }
 
-      const controller = new AbortController();
-      const cancel = () => controller.abort();
-      pending.add(controller);
-      signal?.addEventListener("abort", cancel);
-      try {
-        const data = await fetchImage(uri, owner, controller.signal);
-        if (!data || controller.signal.aborted) return null;
-        if (!entries.has(uri) && data.length <= maxEncodedSize) {
-          entries.set(uri, data);
-          size += data.length;
-          while (entries.size > maxEntries || size > maxEncodedSize) {
-            const oldest = entries.keys().next().value;
-            if (!oldest) break;
-            size -= entries.get(oldest)!.length;
-            entries.delete(oldest);
-          }
+  const isCurrent = () =>
+    owner !== null && sameImageOwner(owner, currentOwner());
+
+  function read(uri: string) {
+    const cached = entries.get(uri);
+    if (cached) {
+      entries.delete(uri);
+      entries.set(uri, cached);
+    }
+    return cached;
+  }
+
+  function remember(uri: string, data: string) {
+    if (entries.has(uri) || data.length > maxEncodedSize) return;
+    entries.set(uri, data);
+    size += data.length;
+    while (entries.size > maxEntries || size > maxEncodedSize) {
+      const oldest = entries.keys().next().value;
+      if (oldest === undefined) break;
+      size -= entries.get(oldest)!.length;
+      entries.delete(oldest);
+    }
+  }
+
+  function drain() {
+    while (active.size < MAX_DOWNLOADS && waiting.size) {
+      const next = waiting.values().next().value!;
+      waiting.delete(next);
+      void next.start();
+    }
+  }
+
+  return {
+    isCurrent,
+    key: JSON.stringify([taskId, ++nextScope]),
+    async load(uri: string, signal?: AbortSignal): Promise<string | null> {
+      if (!isCurrent() || signal?.aborted) return null;
+      const cached = read(uri);
+      if (cached) return cached;
+
+      return new Promise((resolve) => {
+        const controller = new AbortController();
+        const download = { start, cancel };
+        function finish(data: string | null) {
+          signal?.removeEventListener("abort", cancel);
+          resolve(data);
+          if (active.delete(download)) drain();
         }
-        return data;
-      } finally {
-        pending.delete(controller);
-        signal?.removeEventListener("abort", cancel);
-      }
+        function cancel() {
+          waiting.delete(download);
+          controller.abort();
+          finish(null);
+        }
+        async function start() {
+          if (!isCurrent()) return finish(null);
+          const hit = read(uri);
+          if (hit) return finish(hit);
+          active.add(download);
+          const data = await fetchImage(uri, owner, controller.signal).catch(
+            () => null,
+          );
+          if (controller.signal.aborted) return;
+          if (!data || !isCurrent()) return finish(null);
+          remember(uri, data);
+          finish(data);
+        }
+        signal?.addEventListener("abort", cancel);
+        waiting.add(download);
+        drain();
+      });
     },
     clear() {
-      for (const controller of pending) controller.abort();
-      pending.clear();
+      for (const download of waiting) download.cancel();
+      for (const download of active) download.cancel();
       entries.clear();
       size = 0;
     },
