@@ -345,7 +345,12 @@ export function Subtasks({
         >
           <Checkbox
             checked={!!s.isCompleted}
-            onPress={() => setDone(s, !s.isCompleted)}
+            disabled={s.status === "archived"}
+            onPress={
+              s.status === "archived"
+                ? undefined
+                : () => setDone(s, !s.isCompleted)
+            }
           />
           <Txt
             variant="bodySm"
@@ -356,6 +361,11 @@ export function Subtasks({
           >
             {s.title}
           </Txt>
+          {s.status === "archived" ? (
+            <Txt variant="micro" tone="faint">
+              {t("mobile:taskDetail.status.archived")}
+            </Txt>
+          ) : null}
           {s.assigneeName ? <Avatar name={s.assigneeName} size={20} /> : null}
         </Touch>
       ))}

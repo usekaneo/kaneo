@@ -30,7 +30,7 @@ import {
   descriptionDeferred,
   projectDescriptionDeferred,
 } from "../description-pages";
-import { taskIsCompleted } from "../task-is-completed";
+import { subtaskIsCompleted } from "../task-is-completed";
 import { isSubtask } from "../is-subtask";
 import { getSubtaskCounts } from "../get-subtask-counts";
 
@@ -406,7 +406,7 @@ async function getTasksPage(
         revision: boardRevision(true, [
           taskRelationTable.id,
           taskTable.id,
-          taskIsCompleted,
+          subtaskIsCompleted,
         ]),
       })
       .from(taskRelationTable)

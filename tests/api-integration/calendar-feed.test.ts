@@ -54,6 +54,66 @@ const feedPath = (feed: Feed) =>
 describe("API integration: calendar feeds", () => {
   beforeEach(resetTestDatabase);
 
+  it("does not share unrelated provider-only tasks that match a catalog name", async () => {
+    const { member, project, labels, create, app } = await setup();
+    const [task] = await db
+      .insert(schema.taskTable)
+      .values({
+        projectId: project.id,
+        title: "Confidential",
+        dueDate: new Date(),
+      })
+      .returning();
+    await db.insert(schema.labelTable).values({
+      workspaceId: member.workspace.id,
+      taskId: task.id,
+      name: labels[0].name,
+      color: "red",
+    });
+    const feed = (await (await create()).json()) as Feed;
+    const text = await (await app.request(feedPath(feed))).text();
+    expect(text).toContain("BEGIN:VCALENDAR");
+    expect(text).not.toContain("Confidential");
+  });
+
+  it("rejects a label from a hidden project before creating a workspace definition", async () => {
+    const { member, project, create } = await setup("admin");
+    const workspaceId = member.workspace.id;
+    const other = await createProjectFixture({ workspaceId });
+    const [task] = await db
+      .insert(schema.taskTable)
+      .values({
+        projectId: other.project.id,
+        title: "Hidden",
+      })
+      .returning();
+    const [copy] = await db
+      .insert(schema.labelTable)
+      .values({
+        workspaceId,
+        taskId: task.id,
+        name: "Secret",
+        color: "red",
+      })
+      .returning();
+    await db.insert(schema.workspaceMemberAccessTable).values({
+      workspaceId,
+      userId: member.user.id,
+      projectAccess: "selected",
+    });
+    await db.insert(schema.workspaceMemberProjectTable).values({
+      workspaceId,
+      userId: member.user.id,
+      projectId: project.id,
+    });
+    expect((await create({ labelIds: [copy.id] })).status).toBe(400);
+    expect(
+      await db.query.labelTable.findMany({
+        where: eq(schema.labelTable.name, copy.name),
+      }),
+    ).toEqual([copy]);
+  });
+
   it.each([{}, { labelIds: [] }])(
     "includes all scheduled project tasks without label creation permission when labels are omitted or empty: %j",
     async (body) => {
@@ -183,12 +243,15 @@ describe("API integration: calendar feeds", () => {
         .map((task) => ({
           name:
             task.title === "Only maintenance" ? labels[1].name : labels[0].name,
+          workspaceLabelId:
+            task.title === "Only maintenance" ? labels[1].id : labels[0].id,
           color: "gray",
           workspaceId: member.workspace.id,
           taskId: task.id,
         })),
       {
         name: labels[1].name,
+        workspaceLabelId: labels[1].id,
         color: "gray",
         workspaceId: member.workspace.id,
         taskId: tasks[0].id,
@@ -259,6 +322,7 @@ describe("API integration: calendar feeds", () => {
         tasks.flatMap((task) =>
           labels.map((label) => ({
             name: label.name,
+            workspaceLabelId: label.id,
             color: "gray",
             workspaceId: member.workspace.id,
             taskId: task.id,
@@ -298,6 +362,7 @@ describe("API integration: calendar feeds", () => {
       .returning();
     await db.insert(schema.labelTable).values({
       name: labels[0].name,
+      workspaceLabelId: labels[0].id,
       color: "gray",
       workspaceId: member.workspace.id,
       taskId: task.id,
@@ -343,6 +408,7 @@ describe("API integration: calendar feeds", () => {
         .values(
           tasks.map((task) => ({
             name: labels[0].name,
+            workspaceLabelId: labels[0].id,
             color: "gray",
             workspaceId: member.workspace.id,
             taskId: task.id,

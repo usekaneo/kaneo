@@ -127,6 +127,7 @@ const calendarFeed = apiRouter<BaseVariables & { workspaceId: string }>()
           labelIds,
           timeZone,
           await hasWorkspacePermission(c, { label: ["create"] }),
+          c.get("userId"),
         ),
         201,
       );

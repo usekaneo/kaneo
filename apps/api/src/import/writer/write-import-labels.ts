@@ -1,5 +1,6 @@
 import type { ImportedLabel } from "@kaneo/importers";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { labelConflict } from "../../label/with-label-transaction";
 import type db from "../../database";
 import { labelTable } from "../../database/schema";
 import { chunk } from "./chunk";
@@ -60,20 +61,27 @@ export async function writeImportLabels(
       });
   }
 
-  const definitionColors = new Map<string, string>();
+  const definitionsByName = new Map<string, { id: string; color: string }>();
   for (const batch of chunk(names)) {
     const definitions = await tx
-      .select({ name: labelTable.name, color: labelTable.color })
+      .select({
+        id: labelTable.id,
+        name: labelTable.name,
+        color: labelTable.color,
+      })
       .from(labelTable)
       .where(
         and(
           eq(labelTable.workspaceId, workspaceId),
           isNull(labelTable.taskId),
+          isNull(labelTable.deletionStartedAt),
           inArray(labelTable.name, batch),
         ),
-      );
+      )
+      .for("share");
+    if (definitions.length !== batch.length) throw labelConflict();
     for (const definition of definitions) {
-      definitionColors.set(definition.name, definition.color);
+      definitionsByName.set(definition.name, definition);
     }
   }
 
@@ -81,15 +89,16 @@ export async function writeImportLabels(
     await tx
       .insert(labelTable)
       .values(
-        batch.map(({ taskId, name }) => ({
-          name,
-          color:
-            definitionColors.get(name) ??
-            colors.get(name) ??
-            DEFAULT_LABEL_COLOR,
-          taskId,
-          workspaceId,
-        })),
+        batch.map(({ taskId, name }) => {
+          const definition = definitionsByName.get(name)!;
+          return {
+            name,
+            color: definition.color,
+            taskId,
+            workspaceId,
+            workspaceLabelId: definition.id,
+          };
+        }),
       )
       .onConflictDoNothing({ target: [labelTable.taskId, labelTable.name] });
   }

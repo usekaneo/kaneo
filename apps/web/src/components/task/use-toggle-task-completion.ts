@@ -10,6 +10,7 @@ export function useToggleTaskCompletion() {
   const { mutateAsync: updateTaskStatus } = useUpdateTaskStatus();
 
   return async (task: Task) => {
+    if (task.status === "archived") return;
     try {
       const columns = await queryClient.fetchQuery({
         queryKey: ["columns", task.projectId],

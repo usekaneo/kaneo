@@ -13,13 +13,13 @@ import {
   columnTable,
   customFieldDefinitionTable,
   customFieldValueTable,
-  labelTable,
   projectTable,
   taskRelationTable,
   taskTable,
   userTable,
 } from "../../database/schema";
 import { publishEvent } from "../../events";
+import { copyTaskLabels } from "../../label/copy-task-labels";
 import { projectAccessCondition } from "../../project-access/project-access-condition";
 import { contentReferencesAsset } from "../../storage/cleanup-assets";
 import { copyTaskAssetObject, deleteS3Object } from "../../storage/s3";
@@ -278,20 +278,6 @@ async function duplicateTask({
   if (!occurrence)
     await assertRequiredCustomFields(sourceTask.projectId, customFields);
 
-  const sourceLabels = await db
-    .select({
-      name: labelTable.name,
-      color: labelTable.color,
-      workspaceId: labelTable.workspaceId,
-    })
-    .from(labelTable)
-    .where(
-      and(
-        eq(labelTable.taskId, sourceTask.id),
-        eq(labelTable.workspaceId, project.workspaceId),
-      ),
-    );
-
   // A duplicated subtask stays a subtask of the same parents. The source's own
   // subtasks are not duplicated: a copy is one task, not a tree.
   const parentRelations = await db
@@ -426,16 +412,7 @@ async function duplicateTask({
           .values(customFields.map((field) => ({ ...field, taskId: task.id })));
       }
 
-      if (sourceLabels.length > 0) {
-        await tx.insert(labelTable).values(
-          sourceLabels.map((label) => ({
-            name: label.name,
-            color: label.color,
-            taskId: task.id,
-            workspaceId: label.workspaceId,
-          })),
-        );
-      }
+      await copyTaskLabels(tx, sourceTask.id, task.id, project.workspaceId);
 
       if (assets.length > 0) {
         await tx.insert(assetTable).values(assets);

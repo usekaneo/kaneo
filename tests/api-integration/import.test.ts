@@ -508,7 +508,11 @@ describe("API integration: import from other tools", () => {
     expect(first?.dueDate?.toISOString()).toBe("2024-02-01T00:00:00.000Z");
 
     const definitions = await db
-      .select({ name: schema.labelTable.name, color: schema.labelTable.color })
+      .select({
+        id: schema.labelTable.id,
+        name: schema.labelTable.name,
+        color: schema.labelTable.color,
+      })
       .from(schema.labelTable)
       .where(
         and(
@@ -517,13 +521,14 @@ describe("API integration: import from other tools", () => {
         ),
       )
       .orderBy(asc(schema.labelTable.name));
-    expect(definitions).toEqual([
+    expect(definitions.map(({ name, color }) => ({ name, color }))).toEqual([
       { name: "Bug", color: "#123456" },
       { name: "Design", color: "purple" },
     ]);
     const taskLabels = await db
       .select({
         taskId: schema.labelTable.taskId,
+        workspaceLabelId: schema.labelTable.workspaceLabelId,
         name: schema.labelTable.name,
         color: schema.labelTable.color,
       })
@@ -537,9 +542,24 @@ describe("API integration: import from other tools", () => {
       .orderBy(asc(schema.labelTable.name));
     expect(taskLabels).toEqual(
       expect.arrayContaining([
-        { taskId: first?.id, name: "Bug", color: "#123456" },
-        { taskId: first?.id, name: "Design", color: "purple" },
-        { taskId: shipIt?.id, name: "Bug", color: "#123456" },
+        {
+          taskId: first?.id,
+          workspaceLabelId: definitions[0].id,
+          name: "Bug",
+          color: "#123456",
+        },
+        {
+          taskId: first?.id,
+          workspaceLabelId: definitions[1].id,
+          name: "Design",
+          color: "purple",
+        },
+        {
+          taskId: shipIt?.id,
+          workspaceLabelId: definitions[0].id,
+          name: "Bug",
+          color: "#123456",
+        },
       ]),
     );
     expect(taskLabels).toHaveLength(3);

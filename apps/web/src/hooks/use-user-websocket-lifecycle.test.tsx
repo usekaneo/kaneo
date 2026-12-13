@@ -16,6 +16,7 @@ const { client, auth, navigate, evictProject } = vi.hoisted(() => ({
     clear: vi.fn(),
     getQueryCache: () => ({ getAll: () => [] }),
     getQueryData: vi.fn(),
+    getQueryState: vi.fn(),
     fetchQuery: vi.fn(),
     removeQueries: vi.fn(),
     resetQueries: vi.fn(),
@@ -112,6 +113,43 @@ describe("user WebSocket lifecycle", () => {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });
+  it("refreshes only the changed workspace's label choices", () => {
+    renderHook(useUserWebSocket);
+    act(() =>
+      TestSocket.instances[0].onmessage?.({
+        data: JSON.stringify({
+          type: "WORKSPACE_LABELS_UPDATED",
+          workspaceId: "workspace",
+        }),
+      }),
+    );
+    expect(client.invalidateQueries).toHaveBeenCalledExactlyOnceWith({
+      queryKey: ["labels", "workspace"],
+      exact: true,
+    });
+  });
+
+  it("restarts an initial label fetch that started before the catalog update", () => {
+    client.getQueryState.mockReturnValueOnce({
+      fetchStatus: "fetching",
+      data: undefined,
+    });
+    renderHook(useUserWebSocket);
+    act(() =>
+      TestSocket.instances[0].onmessage?.({
+        data: JSON.stringify({
+          type: "WORKSPACE_LABELS_UPDATED",
+          workspaceId: "workspace",
+        }),
+      }),
+    );
+    expect(client.resetQueries).toHaveBeenCalledExactlyOnceWith({
+      queryKey: ["labels", "workspace"],
+      exact: true,
+    });
+    expect(client.invalidateQueries).not.toHaveBeenCalled();
+  });
+
   it("keeps an archived board open to show its archived state and refreshes on restore", () => {
     renderHook(useUserWebSocket);
     act(() =>

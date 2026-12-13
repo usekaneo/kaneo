@@ -14,6 +14,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
+import { alias } from "drizzle-orm/pg-core";
 import db from "../database";
 import {
   calendarFeedTable,
@@ -22,6 +23,7 @@ import {
   taskTable,
 } from "../database/schema";
 import { boundedTaskRead } from "../task/bounded-read";
+import { visibleWorkspaceLabel } from "../label/visible-workspace-label";
 import { workspaceIsActive } from "../workspace/archive/active-workspace-sql";
 import { type CalendarTask, streamCalendar } from "./ical";
 
@@ -42,6 +44,7 @@ export async function createCalendarFeed(
   labelIds: string[],
   timeZone: string,
   canCreateLabels: boolean,
+  userId: string,
 ) {
   return db.transaction(async (tx) => {
     const ids = [...new Set(labelIds)];
@@ -50,11 +53,12 @@ export async function createCalendarFeed(
         id: labelTable.id,
         name: labelTable.name,
         color: labelTable.color,
+        taskId: labelTable.taskId,
       })
       .from(labelTable)
       .where(
         and(
-          eq(labelTable.workspaceId, workspaceId),
+          visibleWorkspaceLabel(workspaceId, userId),
           inArray(labelTable.id, ids),
           isNull(labelTable.deletionStartedAt),
         ),
@@ -99,7 +103,8 @@ export async function createCalendarFeed(
           isNull(labelTable.deletionStartedAt),
         ),
       )
-      .orderBy(asc(labelTable.name));
+      .orderBy(asc(labelTable.name))
+      .for("share");
     if (roots.length !== definitions.length) {
       if (!canCreateLabels) {
         throw new HTTPException(403, {
@@ -110,6 +115,34 @@ export async function createCalendarFeed(
       throw new HTTPException(400, {
         message: "Select labels that are not being deleted",
       });
+    }
+    // Keep an explicitly selected legacy assignment linked across a rename.
+    // Never adopt unrelated provider labels just because their names match.
+    if (canCreateLabels && labels.some((label) => label.taskId)) {
+      const definition = alias(labelTable, "definition");
+      await tx
+        .update(labelTable)
+        .set({ workspaceLabelId: definition.id })
+        .from(definition)
+        .where(
+          and(
+            inArray(labelTable.id, ids),
+            eq(labelTable.workspaceId, workspaceId),
+            isNull(labelTable.workspaceLabelId),
+            inArray(
+              labelTable.taskId,
+              tx
+                .select({ id: taskTable.id })
+                .from(taskTable)
+                .where(eq(taskTable.projectId, projectId)),
+            ),
+            inArray(
+              definition.id,
+              roots.map((root) => root.id),
+            ),
+            eq(definition.name, labelTable.name),
+          ),
+        );
     }
     const [feed] = await tx
       .insert(calendarFeedTable)
@@ -169,16 +202,18 @@ export async function getCalendarFeed(token: string) {
   if (!record)
     throw new HTTPException(404, { message: "Calendar feed not found" });
   const { feed, project } = record;
-  // Resolve IDs on every refresh so renaming a label preserves subscriptions.
-  // Missing/deleted labels must never broaden a feed to all project tasks.
+  // Only linked assignments belong to the feed. A provider-only label with
+  // the same name must never cause a task to appear on a shared calendar.
   const labels = feed.labelIds.length
     ? await db
-        .select({ name: labelTable.name })
+        .select({ id: labelTable.id })
         .from(labelTable)
         .where(
           and(
             eq(labelTable.workspaceId, project.workspaceId),
             inArray(labelTable.id, feed.labelIds),
+            isNull(labelTable.taskId),
+            isNull(labelTable.deletionStartedAt),
           ),
         )
     : [];
@@ -216,8 +251,8 @@ export async function getCalendarFeed(token: string) {
                           eq(labelTable.taskId, taskTable.id),
                           eq(labelTable.workspaceId, project.workspaceId),
                           inArray(
-                            labelTable.name,
-                            labels.map((label) => label.name),
+                            labelTable.workspaceLabelId,
+                            labels.map((label) => label.id),
                           ),
                         ),
                       ),

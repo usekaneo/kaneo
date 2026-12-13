@@ -5,7 +5,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import type { ComponentProps } from "react";
+import type { ReactNode } from "react";
 import {
   afterEach,
   beforeEach,
@@ -14,7 +14,6 @@ import {
   it,
   vi,
 } from "vite-plus/test";
-import type SubtaskRow from "./subtask-row";
 import { TaskProgressBadges } from "./task-progress-badges";
 import TaskSubtasks from "./task-subtasks";
 
@@ -36,6 +35,10 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("motion/react", () => ({
   AnimatePresence: ({ children }: { children: unknown }) => children,
+  motion: {
+    div: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  },
+  useReducedMotion: () => true,
 }));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -209,28 +212,19 @@ describe("TaskSubtasks", () => {
 vi.mock("@/fetchers/column/get-columns", () => ({
   default: (projectId: string) => mocks.fetchColumns(projectId),
 }));
-vi.mock("./subtask-row", () => ({
-  default: ({
-    isCompleted,
-    onToggleComplete,
-    onNavigate,
-  }: ComponentProps<typeof SubtaskRow>) => (
-    <>
-      <button
-        type="button"
-        aria-label="Toggle child"
-        aria-pressed={isCompleted}
-        onClick={onToggleComplete}
-      >
-        Toggle
-      </button>
-      <button type="button" onClick={onNavigate}>
-        Open child
-      </button>
-    </>
-  ),
+vi.mock(
+  "@/components/kanban-board/task-card-context-menu/task-card-context-menu-content",
+  () => ({
+    default: () => null,
+  }),
+);
+vi.mock("./sections/reference-assignee-button", () => ({
+  ReferenceAssigneeButton: () => null,
 }));
-function renderCrossProjectChild(isCompleted: boolean) {
+function renderCrossProjectChild(
+  isCompleted: boolean,
+  status = isCompleted ? "shipped" : "queued",
+) {
   mocks.getRelations.mockReturnValue({
     data: [
       {
@@ -242,7 +236,7 @@ function renderCrossProjectChild(isCompleted: boolean) {
           id: "child",
           projectId: "child-project",
           title: "Child",
-          status: isCompleted ? "shipped" : "queued",
+          status,
           isCompleted,
         },
       },
@@ -268,12 +262,30 @@ function renderCrossProjectChild(isCompleted: boolean) {
 }
 describe("cross-project subtask progress", () => {
   it.each([true, false])(
+    "displays archived completion=%s without restoring the child on toggle",
+    (completed) => {
+      renderCrossProjectChild(completed, "archived");
+      const toggle = screen.getByRole("button", {
+        name: "tasks:subtasks.completeAria",
+      });
+      expect(toggle).toHaveAttribute("aria-pressed", String(completed));
+      expect(toggle).toBeDisabled();
+      expect(screen.getByText("tasks:status.archived")).toBeInTheDocument();
+      expect(screen.getAllByText(completed ? "1/1" : "0/1")).toHaveLength(2);
+      fireEvent.click(toggle);
+      expect(mocks.fetchColumns).not.toHaveBeenCalled();
+      expect(mocks.updateStatus).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Child" }));
+      expect(mocks.navigate).toHaveBeenCalled();
+    },
+  );
+  it.each([true, false])(
     "agrees with the board for completion=%s in a different workflow",
     (completed) => {
       renderCrossProjectChild(completed);
       expect(screen.getAllByText(completed ? "1/1" : "0/1")).toHaveLength(2);
       expect(
-        screen.getByRole("button", { name: "Toggle child" }),
+        screen.getByRole("button", { name: "tasks:subtasks.completeAria" }),
       ).toHaveAttribute("aria-pressed", String(completed));
     },
   );
@@ -285,7 +297,9 @@ describe("cross-project subtask progress", () => {
         { slug: "shipped", isFinal: true },
       ]);
       renderCrossProjectChild(completed);
-      fireEvent.click(screen.getByRole("button", { name: "Toggle child" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: "tasks:subtasks.completeAria" }),
+      );
       await waitFor(() =>
         expect(mocks.updateStatus).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -301,7 +315,9 @@ describe("cross-project subtask progress", () => {
   it("does not invent a status when the workflow has no final column", async () => {
     mocks.fetchColumns.mockResolvedValue([{ slug: "queued", isFinal: false }]);
     renderCrossProjectChild(false);
-    fireEvent.click(screen.getByRole("button", { name: "Toggle child" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "tasks:subtasks.completeAria" }),
+    );
     await waitFor(() =>
       expect(mocks.toastError).toHaveBeenCalledWith(
         "tasks:subtasks.noCompletionColumn",
@@ -311,7 +327,7 @@ describe("cross-project subtask progress", () => {
   });
   it("opens the child in its own project", () => {
     renderCrossProjectChild(true);
-    fireEvent.click(screen.getByRole("button", { name: "Open child" }));
+    fireEvent.click(screen.getByRole("button", { name: "Child" }));
     expect(mocks.navigate).toHaveBeenCalledWith(
       expect.objectContaining({
         params: {

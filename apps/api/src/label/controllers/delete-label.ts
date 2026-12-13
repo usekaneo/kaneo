@@ -61,10 +61,16 @@ async function notifyDeletion(label: Label, userId: string) {
 async function deleteLabel(
   id: string,
   userId: string,
+  authorizedWorkspaceId?: string,
 ): Promise<Label & { pendingDeletion?: true }> {
   return withLabelDeletionLock(id, async () => {
     const label = await db.query.labelTable.findFirst({
-      where: eq(labelTable.id, id),
+      where: and(
+        eq(labelTable.id, id),
+        authorizedWorkspaceId !== undefined
+          ? eq(labelTable.workspaceId, authorizedWorkspaceId)
+          : undefined,
+      ),
     });
     if (!label) throw new HTTPException(404, { message: "Label not found" });
 
@@ -79,7 +85,13 @@ async function deleteLabel(
         throw new HTTPException(404, { message: "Task not found" });
       const [deleted] = await db
         .delete(labelTable)
-        .where(eq(labelTable.id, id))
+        .where(
+          and(
+            eq(labelTable.id, id),
+            eq(labelTable.taskId, label.taskId),
+            eq(labelTable.workspaceId, task.workspaceId),
+          ),
+        )
         .returning();
       if (!deleted)
         throw new HTTPException(404, { message: "Label not found" });
@@ -102,7 +114,7 @@ async function deleteLabel(
       await notifySyncWorkspaceLabelChanged(root.workspaceId, root.id);
       const predicate = and(
         eq(labelTable.workspaceId, root.workspaceId),
-        eq(labelTable.name, root.name),
+        eq(labelTable.workspaceLabelId, root.id),
         isNotNull(labelTable.taskId),
         lte(
           labelTable.createdAt,
@@ -116,7 +128,7 @@ async function deleteLabel(
         .orderBy(asc(labelTable.createdAt), asc(labelTable.id))
         .limit(LABEL_DELETE_BATCH_SIZE + 1);
       for (const row of rows.slice(0, LABEL_DELETE_BATCH_SIZE)) {
-        // Recheck the snapshot/name if a concurrent edit changed this copy.
+        // Recheck the assignment and snapshot after any concurrent edit.
         const [deleted] = await db
           .delete(labelTable)
           .where(and(eq(labelTable.id, row.id), predicate))
@@ -131,6 +143,10 @@ async function deleteLabel(
       .where(eq(labelTable.id, id))
       .returning();
     if (!deleted) throw new HTTPException(404, { message: "Label not found" });
+    if (deleted.workspaceId)
+      await publishEvent("workspace.labels_updated", {
+        workspaceId: deleted.workspaceId,
+      });
     return deleted;
   });
 }

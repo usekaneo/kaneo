@@ -203,9 +203,18 @@ describe("API integration: task duplication", () => {
       },
     });
 
+    const [definition] = await db
+      .insert(schema.labelTable)
+      .values({
+        name: "backend",
+        color: "#FF6600",
+        workspaceId: member.workspace.id,
+      })
+      .returning();
     await db.insert(schema.labelTable).values([
       {
         name: "backend",
+        workspaceLabelId: definition.id,
         color: "#FF6600",
         taskId: task.id,
         workspaceId: member.workspace.id,
@@ -266,6 +275,7 @@ describe("API integration: task duplication", () => {
 
     const duplicatedLabels = await db
       .select({
+        workspaceLabelId: schema.labelTable.workspaceLabelId,
         name: schema.labelTable.name,
         color: schema.labelTable.color,
         workspaceId: schema.labelTable.workspaceId,
@@ -277,11 +287,13 @@ describe("API integration: task duplication", () => {
       expect.arrayContaining([
         {
           name: "backend",
+          workspaceLabelId: definition.id,
           color: "#FF6600",
           workspaceId: member.workspace.id,
         },
         {
           name: "release",
+          workspaceLabelId: null,
           color: "#00AAFF",
           workspaceId: member.workspace.id,
         },
