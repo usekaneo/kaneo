@@ -11,6 +11,7 @@ import {
 import "../../apps/api/src/notification";
 import createComment from "../../apps/api/src/activity/controllers/create-comment";
 import db, { schema } from "../../apps/api/src/database";
+import { deliverNotification } from "../../apps/api/src/notification-preferences/delivery";
 import { encryptSecret } from "../../apps/api/src/notification-preferences/secrets";
 import updateTaskStatus from "../../apps/api/src/task/controllers/update-task-status";
 import { sendOutboundRequest } from "../../apps/api/src/utils/outbound-request";
@@ -97,6 +98,43 @@ async function fixture(separateAssignee = false) {
     .mockResolvedValue(undefined);
   return { actor, recipient, assignee, task, send };
 }
+it.each([
+  [{ taskTitle: "Launch" }, "Launch is due in 1 hour, 59 minutes"],
+  [{}, "A task is due in 1 hour, 59 minutes."],
+] as const)(
+  "keeps exact reminder minutes in the webhook when formatting %j",
+  async (fields, message) => {
+    const { recipient, task, send } = await fixture();
+    const webhookUrl = "https://hooks.example/notification";
+    await db
+      .update(schema.userNotificationPreferenceTable)
+      .set({ webhookEnabled: true, webhookUrl });
+    await db
+      .update(schema.userNotificationWorkspaceRuleTable)
+      .set({ webhookEnabled: true });
+    const eventData = { ...fields, leadTimeMinutes: 119 };
+    const [notification] = await db
+      .insert(schema.notificationTable)
+      .values({
+        userId: recipient.user.id,
+        resourceId: task.id,
+        resourceType: "task",
+        type: "due_date_reminder",
+        eventData,
+      })
+      .returning();
+    await deliverNotification(notification.id);
+    expect(send.mock.calls[0]?.[2]).toMatchObject({ message });
+    const request = vi
+      .mocked(sendOutboundRequest)
+      .mock.calls.find(([url]) => url === webhookUrl);
+    expect(JSON.parse(String(request?.[1].body)).notification).toMatchObject({
+      content: message,
+      eventData,
+    });
+  },
+);
+
 describe("status, comment and mention delivery", () => {
   it("delivers unnamed mentions in the recipient's saved language", async () => {
     const { actor, recipient, task, send } = await fixture(true);

@@ -8,6 +8,7 @@
 **/coverage
 **/dist
 **/node_modules
+**/.kaneo-dev
 .env
 .env.*
 !apps/web/.env.production

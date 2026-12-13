@@ -3,7 +3,13 @@ const MINUTE_MS = 60 * 1000;
 // calendar day; DST days can last 23 or 25 hours. Track exact semantics in #1783.
 export const DUE_DATE_DURATION_MS = 24 * 60 * MINUTE_MS;
 
-export const REMINDER_WINDOW_MINUTES = 10;
+export const REMINDER_WINDOW_MINUTES = 24 * 60;
+
+export function remainingLeadMinutes(dueDate: Date, now: Date) {
+  return Math.ceil(
+    (dueDate.getTime() + DUE_DATE_DURATION_MS - now.getTime()) / MINUTE_MS,
+  );
+}
 
 export function isReminderDue({
   dueDate,
@@ -20,6 +26,7 @@ export function isReminderDue({
   const elapsedSinceTarget = now.getTime() - targetTime;
 
   return (
+    (leadTimeMinutes === 0 || remainingLeadMinutes(dueDate, now) > 0) &&
     elapsedSinceTarget >= 0 &&
     elapsedSinceTarget <= REMINDER_WINDOW_MINUTES * MINUTE_MS
   );

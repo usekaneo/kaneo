@@ -17,11 +17,24 @@ describe("isReminderDue", () => {
       true,
     ],
     ["a delayed scheduler run", "2026-09-23T10:05:00.000Z", true],
-    ["the end of the delivery window", "2026-09-23T10:10:00.000Z", true],
-    ["after the delivery window", "2026-09-23T10:10:00.001Z", false],
+    ["catch-up before expiration", "2026-09-23T23:59:59.999Z", true],
+    ["after expiration", "2026-09-24T00:00:00.000Z", false],
   ])("handles %s", (_description, now, expected) => {
     expect(
       isReminderDue({ dueDate, leadTimeMinutes: 14 * 60, now: new Date(now) }),
+    ).toBe(expected);
+  });
+
+  it.each([
+    ["2026-09-23T00:00:00.000Z", true],
+    ["2026-09-23T00:00:00.001Z", false],
+  ])("bounds catch-up to 24 hours at %s", (now, expected) => {
+    expect(
+      isReminderDue({
+        dueDate,
+        leadTimeMinutes: 2 * 24 * 60,
+        now: new Date(now),
+      }),
     ).toBe(expected);
   });
 

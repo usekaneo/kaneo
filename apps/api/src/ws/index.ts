@@ -15,6 +15,7 @@ import {
   workspaceUserTable,
 } from "../database/schema";
 import { subscribeToEvent } from "../events";
+import { trackEventWork } from "../events/pending";
 import { findInaccessibleProjectIds } from "../project-access/find-inaccessible-project-ids";
 import { filterUsersWithProjectAccess } from "../project-access/filter-users-with-project-access";
 import { listWorkspaceProjectIds } from "../project-access/list-workspace-project-ids";
@@ -103,11 +104,11 @@ export function broadcastToUser(userId: string, message: UserBroadcastMessage) {
     return;
   }
 
-  void adapter
-    .publishToUser({ userId, message, origin: INSTANCE_ID })
-    .catch((err) => {
-      console.error("Failed to publish a user broadcast:", err);
-    });
+  void trackEventWork(
+    adapter.publishToUser({ userId, message, origin: INSTANCE_ID }),
+  ).catch((err) => {
+    console.error("Failed to publish a user broadcast:", err);
+  });
 }
 
 type Credential = { sessionId: string | null; apiKeyId?: string };
@@ -923,19 +924,19 @@ export function broadcastToProject(
     const authorizationBatch = randomUUID();
     // Publish each queued message through the adapter
     for (const { message: msg, excludeInitiatorId: exId } of queue.values()) {
-      void adapter
-        .publish({
+      void trackEventWork(
+        adapter.publish({
           projectId,
           message: msg,
           excludeInitiatorId: exId,
           authorizationBatch,
-        })
-        .catch((err) => {
-          console.error(
-            `Failed to publish broadcast for project ${projectId}:`,
-            err,
-          );
-        });
+        }),
+      ).catch((err) => {
+        console.error(
+          `Failed to publish broadcast for project ${projectId}:`,
+          err,
+        );
+      });
     }
   }, 100);
 

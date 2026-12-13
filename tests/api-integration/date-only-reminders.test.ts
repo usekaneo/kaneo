@@ -33,11 +33,15 @@ vi.mock("../../apps/api/src/plugins/generic-webhook/events", () => ({
 
 async function seedReminder({
   dueDate = "2026-09-23T00:00:00.000Z",
+  createdAt = "2026-09-20T00:00:00.000Z",
+  integrationCreatedAt = "2026-09-20T00:00:00.000Z",
   leadTimeMinutes = 14 * 60,
   completed = false,
   enabled = true,
 }: {
   dueDate?: string;
+  createdAt?: string;
+  integrationCreatedAt?: string;
   leadTimeMinutes?: number | null;
   completed?: boolean;
   enabled?: boolean;
@@ -57,6 +61,7 @@ async function seedReminder({
       status: column.slug,
       number: 1,
       dueDate: new Date(dueDate),
+      createdAt: new Date(createdAt),
     })
     .returning();
 
@@ -70,6 +75,7 @@ async function seedReminder({
   await db.insert(schema.integrationTable).values({
     projectId: project.id,
     type: "generic-webhook",
+    createdAt: new Date(integrationCreatedAt),
     config: JSON.stringify({
       url: "https://example.com/reminders",
       events: { dueDateReminder: enabled },
@@ -156,12 +162,19 @@ describe("API integration: date-only reminders", () => {
   );
 
   it("does not mark a task overdue until the due day ends", async () => {
-    const task = await seedReminder();
-    for (const now of ["2026-09-23T00:00:00Z", "2026-09-23T23:59:59.999Z"]) {
+    const task = await seedReminder({ leadTimeMinutes: 5 });
+    for (const now of ["2026-09-23T00:00:00Z", "2026-09-23T23:54:59.999Z"]) {
       vi.setSystemTime(new Date(now));
       await checkDueDateReminders();
       expectNoDelivery();
     }
+    vi.setSystemTime(new Date("2026-09-23T23:59:59.999Z"));
+    await checkDueDateReminders();
+    expect(createNotification).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ type: "due_date_reminder" }),
+      expect.any(Object),
+    );
+    vi.clearAllMocks();
     vi.setSystemTime(new Date("2026-09-24T00:00:00Z"));
     await checkDueDateReminders();
     expect(createNotification).toHaveBeenCalledExactlyOnceWith(
@@ -190,13 +203,78 @@ describe("API integration: date-only reminders", () => {
   it.each([
     ["2026-09-23T09:59:59.999Z", 0],
     ["2026-09-23T10:10:00.000Z", 1],
-    ["2026-09-23T10:10:00.001Z", 0],
+    ["2026-09-23T10:10:00.001Z", 1],
+    ["2026-09-23T23:59:59.999Z", 1],
   ])("respects the delivery window at %s", async (now, count) => {
     await seedReminder();
     vi.setSystemTime(new Date(now));
     await checkAllReminders();
     expect(createNotification).toHaveBeenCalledTimes(count);
     expect(sendDueDateReminder).toHaveBeenCalledTimes(count);
+  });
+
+  it("catches up after downtime once, reporting the actual time left", async () => {
+    const task = await seedReminder();
+    vi.setSystemTime(new Date("2026-09-23T14:00:00Z"));
+    await Promise.all([checkAllReminders(), checkAllReminders()]);
+    await checkAllReminders();
+    expect(createNotification).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        type: "due_date_reminder",
+        eventData: expect.objectContaining({ leadTimeMinutes: 600 }),
+      }),
+      expect.any(Object),
+    );
+    expect(sendDueDateReminder).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Object),
+      task.id,
+      task.projectId,
+      600,
+      task.dueDate,
+    );
+    expect(await db.select().from(taskReminderSentTable)).toHaveLength(2);
+  });
+
+  it("does not backfill a webhook created after the reminder was due", async () => {
+    await seedReminder({ integrationCreatedAt: "2026-09-23T10:00:00.001Z" });
+    vi.setSystemTime(new Date("2026-09-23T14:00:00.000Z"));
+    await checkAllReminders();
+    expect(createNotification).toHaveBeenCalledTimes(1);
+    expect(sendDueDateReminder).not.toHaveBeenCalled();
+  });
+
+  it("only sends the overdue alert when both reminders were missed", async () => {
+    await seedReminder();
+    vi.setSystemTime(new Date("2026-09-24T05:00:00Z"));
+    await checkAllReminders();
+    await checkAllReminders();
+    expect(createNotification).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ type: "task_overdue" }),
+      expect.any(Object),
+    );
+    expect(sendDueDateReminder).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["2026-09-23T10:00:00.001Z", "2026-09-23T11:00:00Z"],
+    ["2026-09-24T00:00:00.001Z", "2026-09-24T01:00:00Z"],
+    ["2026-09-20T00:00:00.000Z", "2026-09-25T00:00:00.001Z"],
+  ])(
+    "ignores reminders predating task creation or outside the catch-up period (%s, %s)",
+    async (createdAt, now) => {
+      await seedReminder({ createdAt });
+      vi.setSystemTime(new Date(now));
+      await checkAllReminders();
+      expectNoDelivery();
+      expect(await db.select().from(taskReminderSentTable)).toHaveLength(0);
+    },
+  );
+
+  it("limits the catch-up period even for a long lead time", async () => {
+    await seedReminder({ leadTimeMinutes: 48 * 60 });
+    vi.setSystemTime(new Date("2026-09-23T00:00:00.001Z"));
+    await checkAllReminders();
+    expectNoDelivery();
   });
 
   it.each([{ completed: true }, { enabled: false }])(

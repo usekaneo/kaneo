@@ -75,15 +75,20 @@ describe("normalizeNotification", () => {
     ).toBe("Someone mentioned you");
   });
 
-  it("formats reminder lead times", () => {
+  it.each([
+    [120, "2 hours"],
+    [119, "1 hour, 59 minutes"],
+    [1441, "1 day, 1 minute"],
+    [43199, "29 days, 23 hours, 59 minutes"],
+  ] as const)("formats %i remaining minutes", (leadTimeMinutes, expected) => {
     expect(
       normalizeNotification(
         raw({
           type: "due_date_reminder",
-          eventData: { taskTitle: "Ship it", leadTimeMinutes: 120 },
+          eventData: { taskTitle: "Ship it", leadTimeMinutes },
         }),
       ).message,
-    ).toBe("Ship it is due in 2 hours");
+    ).toBe(`Ship it is due in ${expected}`);
   });
 
   it("falls back to the stored title and content", () => {
