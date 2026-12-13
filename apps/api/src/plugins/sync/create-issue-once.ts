@@ -13,7 +13,12 @@ import { sameConfig } from "./same-config";
 import { githubRetryAt } from "../github/utils/restore-retry";
 import { formatTaskDescriptionFromIssue } from "../github/utils/format";
 import type { PluginContext, TaskCreatedEvent } from "../types";
-import { exportIntentKey, issueCreationScope } from "./issue-creation-scope";
+import {
+  exportIntentKey,
+  exportTextKey,
+  issueCreationScope,
+} from "./issue-creation-scope";
+import { issueTextReceipt, recoveredIssueText } from "./issue-text-receipt";
 
 function definitelyRejected(error: unknown) {
   const response = error as {
@@ -41,15 +46,20 @@ function definitelyRejected(error: unknown) {
   );
 }
 
-type IssueCreation<T> = { issue: T; recovered: boolean };
+type IssueCreation<T> = {
+  issue: T;
+  recovered: boolean;
+  submitted?: { name: string; owner: string };
+};
 
-// A GET confirms the original issue, not that the current task text was sent.
-// Compare the provider's text without the footer for this specific task.
+// On recovery, only use a provider field as the original baseline after
+// verifying it against the text sent in the POST.
 export function issueCreationText(
   event: TaskCreatedEvent,
   {
     issue,
     recovered,
+    submitted,
   }: IssueCreation<
     | { title: string; body?: string | null }
     | { title: string; description: string | null }
@@ -58,21 +68,26 @@ export function issueCreationText(
   if (!recovered)
     return { title: event.title, description: event.description ?? "" };
   const body = "description" in issue ? issue.description : issue.body;
-  return {
+  const baseline = recoveredIssueText(submitted, {
     title: issue.title,
     description: formatTaskDescriptionFromIssue(body ?? null, event.taskId),
-  };
+  });
+  // Blank task descriptions all produce the same footer-only issue body.
+  if (baseline.description === "" && !event.description?.trim())
+    baseline.description = event.description ?? "";
+  return baseline;
 }
 
 // The creation lease prevents concurrent sends. This separate receipt survives
 // process loss between the provider accepting a request and our link commit.
 export async function createIssueOnce<T>(
   context: PluginContext,
-  taskId: string,
+  event: Pick<TaskCreatedEvent, "taskId" | "title" | "description">,
   send: () => Promise<T>,
   getNumber: (value: T) => number,
   read: (number: number) => Promise<T>,
 ): Promise<IssueCreation<T>> {
+  const { taskId, title, description } = event;
   const owner = `pending:${randomUUID()}`;
   const { name, claimed } = await db.transaction(async (tx) => {
     const [binding] = await tx
@@ -105,6 +120,12 @@ export async function createIssueOnce<T>(
       binding.type,
     );
     const name = exportIntentKey(context.integrationId, taskId, scope);
+    // A previous attempt cannot supply evidence for a new POST, even if a
+    // provider later reuses an issue number.
+    const clearText = () =>
+      tx
+        .delete(jobLeaseTable)
+        .where(eq(jobLeaseTable.name, exportTextKey(name)));
     const expected = context.expectedIssueReceipt;
     if (expected) {
       if (expected.name !== name)
@@ -125,6 +146,7 @@ export async function createIssueOnce<T>(
         )
         .returning({ name: jobLeaseTable.name });
       if (!claimed) throw new Error("Issue creation receipt changed");
+      await clearText();
       return { name, claimed };
     }
     const [claimed] = await tx
@@ -140,6 +162,7 @@ export async function createIssueOnce<T>(
         setWhere: sql`${jobLeaseTable.owner} = 'retry' and ${jobLeaseTable.expiresAt} <= timezone('UTC', clock_timestamp())`,
       })
       .returning({ name: jobLeaseTable.name });
+    if (claimed) await clearText();
     return { name, claimed };
   });
   if (!claimed) {
@@ -161,7 +184,14 @@ export async function createIssueOnce<T>(
     const result = await read(number);
     if (getNumber(result) !== number)
       throw new Error("Issue creation response no longer matches");
-    return { issue: result, recovered: true };
+    const submitted = await db.query.jobLeaseTable.findFirst({
+      columns: { name: true, owner: true },
+      where: and(
+        eq(jobLeaseTable.name, exportTextKey(name)),
+        sql`split_part(${jobLeaseTable.owner}, ':', 1) = ${String(number)}`,
+      ),
+    });
+    return { issue: result, recovered: true, submitted };
   }
 
   const owned = and(
@@ -198,11 +228,17 @@ export async function createIssueOnce<T>(
   const number = getNumber(created);
   if (!Number.isSafeInteger(number) || number <= 0)
     throw new Error("Invalid issue creation response");
-  const [saved] = await db
-    .update(jobLeaseTable)
-    .set({ owner: String(number) })
-    .where(owned)
-    .returning({ name: jobLeaseTable.name });
-  if (!saved) throw new Error("Issue creation receipt changed");
+  const submitted = issueTextReceipt(name, number, { title, description });
+  await db.transaction(async (tx) => {
+    const [saved] = await tx
+      .update(jobLeaseTable)
+      .set({ owner: String(number) })
+      .where(owned)
+      .returning({ expiresAt: jobLeaseTable.expiresAt });
+    if (!saved) throw new Error("Issue creation receipt changed");
+    await tx
+      .insert(jobLeaseTable)
+      .values({ ...submitted, expiresAt: saved.expiresAt });
+  });
   return { issue: created, recovered: false };
 }

@@ -77,6 +77,7 @@ export async function syncRestoredIssue(
     type: "github",
     config: JSON.stringify(config),
     requireCurrentState: true,
+    restore,
   };
   // Re-closing a GitHub issue can replace the original close reason.
   if (state === target)
@@ -85,6 +86,7 @@ export async function syncRestoredIssue(
       { id: context.integrationId, projectId: context.projectId },
       target,
       binding,
+      restore,
     );
   return syncLatestTaskValue(
     taskId,

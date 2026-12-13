@@ -16,10 +16,12 @@ export type IssueValues = {
   state: "open" | "closed";
 };
 
+export class UnsafeProviderIssue extends Error {}
+
 export async function providerIssue(
   integration: { type: string; config: string },
   link: { externalId: string; taskId: string },
-  restoredGithubIssue = false,
+  verifyOriginal = false,
 ) {
   const number = Number(link.externalId);
   if (!Number.isSafeInteger(number) || number <= 0)
@@ -55,6 +57,8 @@ export async function providerIssue(
     return {
       read: async () => {
         const issue = await client.getIssue(owner, repo, number);
+        if (verifyOriginal && (issue.pull_request || issue.number !== number))
+          throw new UnsafeProviderIssue("Expected the original Gitea issue");
         contentVersion = issue.content_version;
         return normalize(issue);
       },
@@ -76,6 +80,8 @@ export async function providerIssue(
     return {
       read: async () => {
         const issue = await client.getIssue(config.projectPath, number);
+        if (verifyOriginal && (issue.confidential || issue.iid !== number))
+          throw new UnsafeProviderIssue("Expected the original GitLab issue");
         if (issue.confidential)
           throw new Error("Confidential issue cannot be synchronized");
         return normalize(issue);
@@ -97,7 +103,7 @@ export async function providerIssue(
   return {
     read: async () =>
       normalize(
-        restoredGithubIssue
+        verifyOriginal
           ? await getOriginalGithubIssue(octokit, config, number)
           : (
               await octokit.rest.issues.get({

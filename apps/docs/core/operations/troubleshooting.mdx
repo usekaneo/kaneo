@@ -123,6 +123,14 @@ RETURNING j.name, j.owner;
 
 4. Run `COMMIT;` only if exactly one row matches the expected receipt and result. Otherwise run `ROLLBACK;` and investigate. The scheduler checks the provider and current sync rules before finishing the link or retrying the export.
 
+After recovery, compare the title and description in both systems. Kaneo preserves a field that someone edited on the provider. It also preserves the provider’s text when it cannot verify what the original export sent, including when you manually confirm an issue number. Resolve any remaining differences by editing the task.
+
+If the issue is linked but a write failed, restore the integration’s write access. Kaneo retries unfinished setup on the existing issue. Creating another issue can cause duplicates.
+
+## A task returned to its original GitHub repository
+
+Kaneo verifies that the original issue still belongs to the repository before it resumes sync. It queues title and description edits made after the task returns. It skips comments during verification. Check both systems for comments that you need to copy manually.
+
 ## Ask for help
 
 Open a [GitHub issue](https://github.com/usekaneo/kaneo/issues) with the Kaneo version, deployment method, steps to reproduce, expected result, and the relevant error. Include a screenshot when it helps explain the problem.

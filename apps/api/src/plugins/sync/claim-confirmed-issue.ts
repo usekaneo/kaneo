@@ -1,11 +1,15 @@
-import { and, eq, or } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 import type db from "../../database";
 import {
   externalLinkTable,
   integrationTable,
   jobLeaseTable,
 } from "../../database/schema";
-import { exportIntentKey, issueCreationScope } from "./issue-creation-scope";
+import {
+  exportIntentKey,
+  exportTextKey,
+  issueCreationScope,
+} from "./issue-creation-scope";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -65,5 +69,11 @@ export async function claimConfirmedIssue(
   if (conflict) throw new Error("Issue or task is already linked");
   await tx
     .delete(jobLeaseTable)
-    .where(eq(jobLeaseTable.name, `sync-open:${integrationId}:${externalId}`));
+    .where(
+      inArray(jobLeaseTable.name, [
+        exportTextKey(receipt.name),
+        `sync-open:${integrationId}:${externalId}`,
+      ]),
+    );
+  return scope;
 }

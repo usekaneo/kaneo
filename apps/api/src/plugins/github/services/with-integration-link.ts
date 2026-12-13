@@ -17,7 +17,7 @@ export function withIntegrationLink<T>(
     lockedLink: typeof externalLinkTable.$inferSelect,
   ) => Promise<T>,
   expectedBinding?: Parameters<typeof withIntegrationTask>[3],
-  purpose?: "restore-reservation",
+  purpose?: Parameters<typeof canSyncTask>[4],
 ) {
   return withIntegrationTask(
     link.taskId,

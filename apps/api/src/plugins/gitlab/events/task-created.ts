@@ -1,6 +1,6 @@
 import {
   initializeTaskIssue,
-  isIssueInitializationPending,
+  canInitializeIssue,
 } from "../../sync/initialize-task-issue";
 import { canSyncTask } from "../../sync/eligibility";
 import { withTaskSyncCreation } from "../../sync/create-task-issue";
@@ -36,7 +36,7 @@ async function createTaskIssue(
     "issue",
   );
 
-  if (existingLink && !isIssueInitializationPending(existingLink)) return;
+  if (!canInitializeIssue(existingLink, context)) return;
 
   let stage = "issue_initialization";
   try {
@@ -58,7 +58,7 @@ async function createTaskIssue(
       stage = "issue_creation";
       const creation = await createIssueOnce(
         context,
-        event.taskId,
+        event,
         () =>
           client.createIssue(config.projectPath, {
             title: formatIssueTitle(event.title),

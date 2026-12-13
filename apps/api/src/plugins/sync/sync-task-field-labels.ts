@@ -5,6 +5,7 @@ import { linkedTaskScope } from "../github/services/integration-task-scope";
 import { updateExternalLink } from "../github/services/link-manager";
 import { parseLinkMetadata } from "../github/utils/parse-link-metadata";
 import { GitHubRetryError, githubRetryAt } from "../github/utils/restore-retry";
+import type { RestoreAttempt } from "../github/services/restore-issue-job";
 import type { PluginContext } from "../types";
 import { createIssueWrite } from "./dispatch-issue-write";
 import { canSyncTask } from "./eligibility";
@@ -24,6 +25,7 @@ export async function syncTaskFieldLabels(
     changes: { add: string[]; remove: string[] },
     write: IssueWrite,
   ) => Promise<void>,
+  restore?: RestoreAttempt,
 ) {
   const config = JSON.stringify(context.config);
   const prefixes =
@@ -36,10 +38,17 @@ export async function syncTaskFieldLabels(
     const write = createIssueWrite(
       { ...link, taskId, integrationId: context.integrationId },
       config,
+      restore,
     );
     for (;;) {
       if (
-        !(await canSyncTask(taskId, context.integrationId, undefined, config))
+        !(await canSyncTask(
+          taskId,
+          context.integrationId,
+          undefined,
+          config,
+          restore,
+        ))
       )
         return;
       const task = await db.query.taskTable.findFirst({
@@ -65,7 +74,13 @@ export async function syncTaskFieldLabels(
       );
       await send({ add, remove }, write);
       if (
-        !(await canSyncTask(taskId, context.integrationId, undefined, config))
+        !(await canSyncTask(
+          taskId,
+          context.integrationId,
+          undefined,
+          config,
+          restore,
+        ))
       )
         return;
       const stored = await db.query.externalLinkTable.findFirst({
