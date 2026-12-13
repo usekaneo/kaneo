@@ -72,6 +72,7 @@ import { cn } from "@/lib/cn";
 import { uploadDraftAsset } from "@/lib/upload-draft-asset";
 import { formatDateMedium } from "@/lib/format";
 import { getInitials } from "@/lib/get-initials";
+import { isComposing } from "@/lib/is-composing";
 import { resolveLabelColor } from "@/lib/label-color";
 import { getPriorityIcon } from "@/lib/priority";
 import { toast } from "@/lib/toast";
@@ -240,7 +241,9 @@ function CreateTaskModalContent({
 
   const [title, setTitle] = useState("");
   const titleRef = useAutoGrowTextarea(title);
-  const [description, setDescription] = useState("");
+  // The dialog only needs the editor's draft on submit or close. Rendering
+  // the full form on every keystroke interrupts composition on Android.
+  const descriptionRef = useRef("");
   const [priority, setPriority] = useState<Priority>("no-priority");
   const [assigneeId, setAssigneeId] = useState("");
   const [startDate, setStartDate] = useState<Date | undefined>(undefined);
@@ -406,20 +409,6 @@ function CreateTaskModalContent({
     },
   );
 
-  const hasUnsavedChanges = Boolean(
-    title.trim() ||
-    description.trim() ||
-    priority !== "no-priority" ||
-    assigneeId ||
-    startDate ||
-    dueDate ||
-    recurrence ||
-    selectedProjectId ||
-    labels.length > 0 ||
-    stagedAssetsRef.current.length > 0 ||
-    hasCustomFieldChanges,
-  );
-
   useEffect(() => {
     activeRef.current = true;
     return () => {
@@ -440,6 +429,20 @@ function CreateTaskModalContent({
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (nextOpen) return;
+
+    const hasUnsavedChanges = Boolean(
+      title.trim() ||
+      descriptionRef.current.trim() ||
+      priority !== "no-priority" ||
+      assigneeId ||
+      startDate ||
+      dueDate ||
+      recurrence ||
+      selectedProjectId ||
+      labels.length > 0 ||
+      stagedAssetsRef.current.length > 0 ||
+      hasCustomFieldChanges,
+    );
 
     if (hasUnsavedChanges && !didSubmitRef.current) {
       setDiscardConfirmationOpen(true);
@@ -553,6 +556,7 @@ function CreateTaskModalContent({
 
     submittingRef.current = true;
     setIsSubmitting(true);
+    const description = descriptionRef.current.trim();
     try {
       let submitStatus = taskStatus;
       if (!status) {
@@ -566,7 +570,7 @@ function CreateTaskModalContent({
       const savedTask = normalizeTask(
         await createTask({
           title: title.trim(),
-          description: description.trim() || "",
+          description,
           userId: selectedUser?.id ?? "",
           priority,
           projectId: resolvedProjectId,
@@ -619,7 +623,7 @@ function CreateTaskModalContent({
 
       if (createMore) {
         setTitle("");
-        setDescription("");
+        descriptionRef.current = "";
         setPriority("no-priority");
         setAssigneeId("");
         setStartDate(undefined);
@@ -677,21 +681,20 @@ function CreateTaskModalContent({
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
-      if (!open || discardConfirmationOpen) return;
+      if (
+        !open ||
+        discardConfirmationOpen ||
+        isComposing(e) ||
+        e.target === titleRef.current
+      )
+        return;
 
       if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
         e.preventDefault();
-        if (title.trim() && resolvedProjectId && workspace?.id) {
-          const form = document.querySelector("form");
-          if (form) {
-            form.dispatchEvent(
-              new Event("submit", { cancelable: true, bubbles: true }),
-            );
-          }
-        }
+        titleRef.current?.form?.requestSubmit();
       }
     },
-    [open, discardConfirmationOpen, title, resolvedProjectId, workspace?.id],
+    [open, discardConfirmationOpen, titleRef],
   );
 
   useEffect(() => {
@@ -821,7 +824,7 @@ function CreateTaskModalContent({
               onChange={(e) => setTitle(stripLineBreaks(e.target.value))}
               onKeyDown={(e) => {
                 // Single-line title: Enter submits like the input it replaced.
-                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                if (e.key === "Enter" && !isComposing(e.nativeEvent)) {
                   e.preventDefault();
                   e.currentTarget.form?.requestSubmit();
                 }
@@ -836,8 +839,9 @@ function CreateTaskModalContent({
             <div className="min-h-[200px]">
               <TaskDescriptionEditor
                 key={editorVersion}
-                value={description}
-                onChange={setDescription}
+                onChange={(value) => {
+                  descriptionRef.current = value;
+                }}
                 placeholder={t(
                   "common:modals.createTask.descriptionPlaceholder",
                 )}

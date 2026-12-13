@@ -1,4 +1,10 @@
-import { act, fireEvent, render, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { Extension } from "@tiptap/core";
 import TaskItem from "@tiptap/extension-task-item";
 import { EditorView } from "@tiptap/pm/view";
@@ -173,6 +179,10 @@ describe("CommentEditor image upload insertion", () => {
     });
 
     expect(currentEditor.getHTML()).toContain("/api/asset/asset-9");
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(screen.getByRole("status").textContent).toContain(
+      "activity:comment.editor.imageUploaded",
+    );
     expect(onChange).toHaveBeenCalledWith(
       expect.stringContaining("/api/asset/asset-9"),
     );
@@ -291,7 +301,8 @@ describe("CommentEditor image upload insertion", () => {
         dataTransfer: { files, getData: () => "" },
       });
 
-      await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(toast.dismiss).toHaveBeenCalledTimes(2));
+      expect(toast.success).not.toHaveBeenCalled();
       expect(uploadMock).toHaveBeenCalledTimes(2);
       expect(editor.getHTML()).toContain("/api/asset/first.png");
       expect(editor.getHTML()).toContain("/api/asset/second.png");

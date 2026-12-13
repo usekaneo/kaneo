@@ -3,7 +3,7 @@ import type { uploadTaskImage } from "@/lib/upload-task-image";
 import CommentEditor from "@/components/activity/comment-editor";
 
 type TaskDescriptionEditorProps = {
-  value: string;
+  value?: string;
   onChange: (value: string) => void;
   placeholder?: string;
   taskId?: string;

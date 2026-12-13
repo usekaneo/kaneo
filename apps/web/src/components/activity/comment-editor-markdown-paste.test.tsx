@@ -2,12 +2,14 @@ import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { Extension } from "@tiptap/core";
 import TaskItem from "@tiptap/extension-task-item";
 import type { Editor } from "@tiptap/react";
+import { EditorView } from "@tiptap/pm/view";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import CommentEditor from "./comment-editor";
 
 const mocks = vi.hoisted(() => ({
   t: (key: string) => key,
   editors: [] as unknown[],
+  render: vi.fn(),
 }));
 
 vi.mock("@tiptap/react", async (importOriginal) => {
@@ -15,6 +17,7 @@ vi.mock("@tiptap/react", async (importOriginal) => {
   return {
     ...actual,
     useEditor: (...args: Parameters<typeof actual.useEditor>) => {
+      mocks.render();
       const editor = actual.useEditor(...args);
       if (editor && !mocks.editors.includes(editor)) mocks.editors.push(editor);
       return editor;
@@ -92,6 +95,59 @@ function pasteText(editor: Editor, text: string) {
 
 beforeEach(() => {
   mocks.editors.length = 0;
+});
+
+describe("CommentEditor drafts", () => {
+  it("restores unsaved text when the editor is recreated", async () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <CommentEditor onChange={onChange} placeholder="first" />,
+    );
+    await waitFor(() => expect(latestEditor()).toBeDefined());
+    const first = latestEditor();
+    await act(async () => {
+      first.commands.insertContent("выдача выдача");
+    });
+    expect(onChange).toHaveBeenLastCalledWith("выдача выдача");
+    rerender(<CommentEditor onChange={onChange} placeholder="second" />);
+    expect(latestEditor()).not.toBe(first);
+    expect(latestEditor().getText()).toBe("выдача выдача");
+    expect(onChange).toHaveBeenCalledOnce();
+  });
+
+  it("does not rerender on plain text edits after closing the slash menu", async () => {
+    const coords = vi
+      .spyOn(EditorView.prototype, "coordsAtPos")
+      .mockReturnValue({
+        left: 0,
+        right: 0,
+        top: 0,
+        bottom: 0,
+      });
+    try {
+      const onChange = vi.fn();
+      const { container } = render(<CommentEditor onChange={onChange} />);
+      await waitFor(() => expect(latestEditor()).toBeDefined());
+      const editor = latestEditor();
+      const type = (text: string) =>
+        act(() => {
+          editor.commands.insertContent(text);
+        });
+      type("/");
+      expect(
+        container.querySelector(".kaneo-tiptap-slash-menu"),
+      ).not.toBeNull();
+      type(" ");
+      expect(container.querySelector(".kaneo-tiptap-slash-menu")).toBeNull();
+      mocks.render.mockClear();
+      type("выдача");
+      type(" выдача");
+      expect(mocks.render).not.toHaveBeenCalled();
+      expect(onChange).toHaveBeenLastCalledWith("/ выдача выдача");
+    } finally {
+      coords.mockRestore();
+    }
+  });
 });
 
 describe("CommentEditor Markdown paste", () => {
