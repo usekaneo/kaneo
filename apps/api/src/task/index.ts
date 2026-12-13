@@ -285,7 +285,7 @@ const reorderTasksRoute = createRoute({
     ),
     413: errorResponse("Request body exceeds 2 MiB"),
     409: errorResponse(
-      "Board changed or task moved; refresh before reordering",
+      "Board changed, task moved, or the requested status matches more than one destination",
     ),
   },
 });

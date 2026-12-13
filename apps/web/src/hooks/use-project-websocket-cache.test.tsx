@@ -363,6 +363,25 @@ it("bounds per-task reads during a thousand-event burst and reconciles once", as
   }
 });
 
+it.each(["doing", "planned"])(
+  "refreshes an ambiguous remote reorder into %s without guessing a destination",
+  (status) => {
+    const board = mocks.board as {
+      columns: { id: string; slug: string; tasks: unknown[] }[];
+    };
+    board.columns.push({ id: status, slug: status, tasks: [] });
+    const before = structuredClone(board);
+    renderHook(() => useProjectWebSocket("p"));
+    Socket.current.message("TASKS_REORDERED", {
+      tasks: [{ id: "a", position: 0, status }],
+    });
+    expect(mocks.client.invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ["tasks", "p"],
+    });
+    expect(mocks.board).toEqual(before);
+  },
+);
+
 it("applies remote reorders to virtual task buckets", () => {
   const board = mocks.board as {
     plannedTasks: unknown[];

@@ -34,3 +34,25 @@ it("includes a newly created local card without replacing newer cached metadata"
     selectReorderBoard("p", "created", cached, { ...stored, id: "other" }),
   ).toBe(cached);
 });
+
+it("does not duplicate a locally created card into another same-slug column", () => {
+  const cached = {
+    id: "p",
+    columns: ["one", "two"].map((columnId) => ({
+      id: "todo",
+      slug: "todo",
+      columnId,
+      tasks: [],
+    })),
+  } as unknown as ProjectWithTasks;
+  const local = structuredClone(cached);
+  local.columns[1].tasks.push({
+    id: "new",
+    status: "todo",
+  } as (typeof local.columns)[number]["tasks"][number]);
+  expect(
+    selectReorderBoard("p", "new", cached, local)?.columns.map(({ tasks }) =>
+      tasks.map((task) => task.id),
+    ),
+  ).toEqual([[], ["new"]]);
+});

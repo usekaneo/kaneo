@@ -5,13 +5,20 @@ import useGetCustomFieldsByProject from "@/hooks/queries/custom-field/use-get-cu
 import useGetLabelsByWorkspace from "@/hooks/queries/label/use-get-labels-by-workspace";
 import { useGetActiveWorkspaceUsers } from "@/hooks/queries/workspace-users/use-get-active-workspace-users";
 
-export type TaskFilterOptions = ReturnType<typeof useTaskFilterOptions>;
+export type TaskFilterOptions = Omit<
+  ReturnType<typeof useTaskFilterOptions>,
+  "filterValuesForMigration"
+>;
 
 export function useTaskFilterOptions(projectId: string, workspaceId: string) {
   const { data: users } = useGetActiveWorkspaceUsers(workspaceId);
   const { data: labels = [] } = useGetLabelsByWorkspace(workspaceId);
   const { data: rawCustomFields = [] } = useGetCustomFieldsByProject(projectId);
-  const { data: filterValues = [] } = useGetCustomFieldFilterValues(projectId);
+  const {
+    data: filterValues = [],
+    isFetching,
+    isError,
+  } = useGetCustomFieldFilterValues(projectId);
 
   const customFields = useMemo<CustomFieldDefinition[]>(
     () =>
@@ -36,5 +43,10 @@ export function useTaskFilterOptions(projectId: string, workspaceId: string) {
     labels,
     customFields,
     usedCustomFieldValues,
+    filterValuesForMigration: isFetching
+      ? null
+      : isError
+        ? {}
+        : usedCustomFieldValues,
   };
 }

@@ -1,6 +1,11 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
-import db, { getDatabase, schema } from "../../apps/api/src/database";
+import db, {
+  getDatabase,
+  getDatabasePool,
+  schema,
+} from "../../apps/api/src/database";
+import reorderColumns from "../../apps/api/src/column/controllers/reorder-columns";
 import { createApp } from "../../apps/api/src/index";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
@@ -78,6 +83,69 @@ it("commits just one of two simultaneous confirmations", async () => {
     });
   }
 });
+
+it.each([
+  { a: -2, z: -1, first: "a" },
+  { a: -1, z: -1, first: "a" },
+  { a: -1, z: -2, first: "z" },
+])(
+  "confirms by position and ID after a concurrent reorder to a=$a and z=$z",
+  async ({ a, z, first }) => {
+    const { project, columns, expectedColumn, read, submit } = await fixture();
+    await db
+      .update(schema.columnTable)
+      .set({ id: "z", position: -2 })
+      .where(eq(schema.columnTable.id, columns.todo.id));
+    await db
+      .update(schema.columnTable)
+      .set({ id: "a", position: -1 })
+      .where(eq(schema.columnTable.id, columns.inProgress.id));
+    expectedColumn.columnId = "z";
+
+    const gate = await getDatabasePool().connect();
+    const waiting = (count: number) =>
+      vi.waitFor(
+        async () => {
+          await gate.query("SELECT pg_stat_clear_snapshot()");
+          const result = await gate.query(
+            `SELECT pid FROM pg_stat_activity WHERE datname = current_database()
+             AND wait_event_type = 'Lock' AND query LIKE '%"column"%'`,
+          );
+          expect(result.rowCount).toBe(count);
+        },
+        { timeout: 5000 },
+      );
+    let reordering: ReturnType<typeof reorderColumns> | undefined;
+    let confirmation: Promise<Response> | undefined;
+    try {
+      // Queue the reorder first on "a". A display-order reader would take
+      // "z" before waiting on "a", deadlocking as soon as the gate opens.
+      await gate.query("BEGIN");
+      await gate.query('SELECT id FROM "column" WHERE id = $1 FOR UPDATE', [
+        "a",
+      ]);
+      reordering = reorderColumns(project.id, [
+        { id: "z", position: z },
+        { id: "a", position: a },
+      ]);
+      await waiting(1);
+      confirmation = Promise.resolve(submit());
+      await waiting(2);
+    } finally {
+      await gate.query("ROLLBACK");
+      gate.release();
+      await Promise.allSettled([reordering, confirmation]);
+    }
+    const [order, response] = await Promise.all([reordering, confirmation]);
+    expect(order[0].id).toBe(first);
+    expect(response.status).toBe(first === "z" ? 200 : 409);
+    expect(await read(0)).toMatchObject(
+      first === "z"
+        ? { status: columns.todo.slug, columnId: "z" }
+        : { status: "planned", columnId: null },
+    );
+  },
+);
 
 it.each([
   "changed status",

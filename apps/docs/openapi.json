@@ -154,6 +154,10 @@
             "type": "string",
             "description": "The column slug, same as `slug`."
           },
+          "pageKey": {
+            "type": "string",
+            "description": "Opaque key for matching a public board column across pages. Omitted on private responses."
+          },
           "columnId": {
             "type": "string",
             "description": "Persistent column ID for board updates. Omitted on public boards."
@@ -13005,7 +13009,7 @@
             }
           },
           "409": {
-            "description": "Board changed or task moved; refresh before reordering",
+            "description": "Board changed, task moved, or the requested status matches more than one destination",
             "content": {
               "application/json": {
                 "schema": {

@@ -53,16 +53,19 @@ function shiftAfter(tasks: Positioned[], index: number) {
   }
 }
 
-function placeInGap(tasks: Positioned[], index: number) {
+function placeInGap(
+  tasks: Positioned[],
+  index: number,
+): [firstChanged: number, lastChanged: number] {
   const low = tasks[index - 1]?.position ?? -1;
   const next = tasks[index + 1]?.position;
   if (next == null) {
     tasks[index].position = low + 1;
-    return;
+    return [index, index];
   }
   if (next - low > 1) {
     tasks[index].position = Math.floor((low + next) / 2);
-    return;
+    return [index, index];
   }
   const before = costBefore(tasks, index);
   const after = costAfter(tasks, index);
@@ -71,13 +74,17 @@ function placeInGap(tasks: Positioned[], index: number) {
     Math.min(before, after) <= MAX_SHIFT ||
     tasks.length > MAX_REORDER_TASKS
   ) {
-    if (before < after) shiftBefore(tasks, index);
-    else shiftAfter(tasks, index);
-    return;
+    if (before < after) {
+      shiftBefore(tasks, index);
+      return [index - before, index];
+    }
+    shiftAfter(tasks, index);
+    return [index, index + after];
   }
   tasks.forEach((task, position) => {
     task.position = (position + 1) * SPACING;
   });
+  return [0, tasks.length - 1];
 }
 
 export function placeMovedTask(
@@ -85,6 +92,8 @@ export function placeMovedTask(
   index: number,
   appendOnly = false,
 ) {
+  let firstChanged = 0;
+  let lastChanged = tasks.length - 1;
   if (appendOnly) {
     // An automatically sorted board may not be in manual position order.
     let last = -1;
@@ -92,19 +101,20 @@ export function placeMovedTask(
       last = Math.max(last, tasks[i].position ?? -1);
     tasks[index].position = last + 1;
   } else {
-    placeInGap(tasks, index);
+    [firstChanged, lastChanged] = placeInGap(tasks, index);
   }
 
-  // A legacy position can overflow the drop itself or a shifted neighbour.
+  // Only the drop and shifted neighbours need writable positions. Existing
+  // ties and trailing nulls can stay in place if manual order is preserved.
   if (
     tasks.some(
       ({ position }, i) =>
-        position == null ||
-        position < 0 ||
-        position > MAX_TASK_POSITION ||
+        (i >= firstChanged &&
+          i <= lastChanged &&
+          (position == null || position < 0 || position > MAX_TASK_POSITION)) ||
         (!appendOnly &&
           i > 0 &&
-          position <= (tasks[i - 1].position ?? Infinity)),
+          (position ?? Infinity) < (tasks[i - 1].position ?? Infinity)),
     )
   ) {
     if (appendOnly) {
