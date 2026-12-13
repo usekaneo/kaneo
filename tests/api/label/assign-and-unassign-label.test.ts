@@ -160,6 +160,7 @@ describe("unassignLabelFromTask", () => {
       label: TASK_LABEL,
       task: TASK,
       projectId: TASK.projectId,
+      workspaceId: TASK.workspaceId,
       taskId: TASK_LABEL.taskId,
       userId: "user-1",
       type: "label_unassigned",
@@ -224,6 +225,7 @@ describe("assignLabelToTask", () => {
       label: insertedCopy,
       task: TASK,
       projectId: TASK.projectId,
+      workspaceId: TASK.workspaceId,
       taskId: TASK.id,
       userId: "user-1",
       type: "label_assigned",
@@ -267,9 +269,13 @@ describe("assignLabelToTask", () => {
 
     await assignLabelToTask("label-task-1", "task-1", "user-1");
 
-    expect(mockPublishEvent).toHaveBeenCalledWith("task.labels_updated", {
+    expect(mockPublishEvent).toHaveBeenCalledWith("task.label_unassigned", {
+      label: { ...stale, taskId: "task-old" },
       projectId: "proj-1",
+      workspaceId: TASK.workspaceId,
       taskId: "task-old",
+      userId: "user-1",
+      type: "label_unassigned",
     });
     expect(mockRemoveLabelFromGitHub).toHaveBeenCalledWith("task-old", "bug");
     expect(mockRemoveLabelFromGitea).toHaveBeenCalledWith("task-old", "bug");

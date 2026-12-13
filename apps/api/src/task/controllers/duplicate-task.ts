@@ -507,6 +507,7 @@ async function duplicateTask({
       ...relation,
       taskId: relation.sourceTaskId,
       projectId: parentProjectId ?? sourceTask.projectId,
+      workspaceId: project.workspaceId,
       userId: currentUserId,
     });
   }

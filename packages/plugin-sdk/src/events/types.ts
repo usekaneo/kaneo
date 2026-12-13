@@ -13,6 +13,19 @@ type Change<T> = {
   to: T;
 };
 
+// taskId is the relation's source task.
+type TaskRelation = {
+  relationId: string;
+  relatedTaskId: string;
+  relationType: string;
+};
+
+type TaskLabel = {
+  labelId: string;
+  name: string;
+  color: string;
+};
+
 export type PluginEventMap = {
   "task.created": TaskEventBase & {
     title: string;
@@ -31,6 +44,10 @@ export type PluginEventMap = {
     toProjectId: string;
   };
   "task.deleted": TaskEventBase & { title: string };
+  "task.relation_created": TaskEventBase & TaskRelation;
+  "task.relation_deleted": TaskEventBase & TaskRelation;
+  "task.label_added": TaskEventBase & TaskLabel;
+  "task.label_removed": TaskEventBase & TaskLabel;
   "comment.created": TaskEventBase & {
     commentId: string;
     content: string;

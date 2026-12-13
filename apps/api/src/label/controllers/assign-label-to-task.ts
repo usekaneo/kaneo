@@ -161,10 +161,15 @@ async function assignLabelToTask(id: string, taskId: string, userId: string) {
       where: eq(taskTable.id, previousTaskId),
       columns: { projectId: true },
     });
+    // The label left the previous task: the same event as unassigning it.
     if (previousTask)
-      await publishEvent("task.labels_updated", {
+      await publishEvent("task.label_unassigned", {
+        label: { ...label, name: previousName, taskId: previousTaskId },
         projectId: previousTask.projectId,
+        workspaceId: task.workspaceId,
         taskId: previousTaskId,
+        userId,
+        type: "label_unassigned",
       });
     removeLabelFromGitHub(previousTaskId, previousName).catch((error) => {
       console.error("Failed to remove label from GitHub:", error);
@@ -195,6 +200,7 @@ async function assignLabelToTask(id: string, taskId: string, userId: string) {
     label: taskLabel,
     task,
     projectId: task.projectId,
+    workspaceId: task.workspaceId,
     taskId: task.id,
     userId,
     type: "label_assigned",

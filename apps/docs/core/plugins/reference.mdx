@@ -189,6 +189,10 @@ Storage stays with the workspace when a project moves, so plugins that store pro
 | `task.assignee_changed` | A task's assignee changes | `from`, `to` (user ID or `null`) |
 | `task.moved` | A task moves to another project | `fromProjectId`, `toProjectId` (`string`) |
 | `task.deleted` | A task is deleted | `title` (`string`) |
+| `task.relation_created` | A relation is added between two tasks. `taskId` is the source task. | `relationId`, `relatedTaskId`, `relationType` (`string`) |
+| `task.relation_deleted` | A relation between two tasks is removed. `taskId` is the source task. Deleting a task sends `task.deleted` instead, not one of these per relation. | `relationId`, `relatedTaskId`, `relationType` (`string`) |
+| `task.label_added` | A label is added to a task | `labelId`, `name`, `color` (`string`) |
+| `task.label_removed` | A label is removed from a task, or deleted | `labelId`, `name`, `color` (`string`) |
 | `comment.created` | A comment is added to a task | `commentId`, `content` (`string`) |
 | `project.moved` | A project moves to another workspace | `fromWorkspaceId`, `toWorkspaceId` (`string`). `workspaceId` is the new workspace. |
 

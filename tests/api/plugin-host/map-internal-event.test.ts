@@ -22,6 +22,12 @@ describe("mapInternalEvent", () => {
         "task.status_changed",
         "task.title_changed",
         "task.unassigned",
+        "task-relation.created",
+        "task-relation.deleted",
+        "task.label_created",
+        "task.label_assigned",
+        "task.label_unassigned",
+        "task.label_deleted",
       ].sort(),
     );
   });
@@ -243,6 +249,87 @@ describe("mapInternalEvent", () => {
       mapInternalEvent("project.moved", {
         projectId: "project-1",
         fromWorkspaceId: "workspace-1",
+      }),
+    ).toBeNull();
+  });
+
+  it("maps a relation's creation and deletion from its source task", () => {
+    const relation = {
+      id: "relation-1",
+      sourceTaskId: "task-1",
+      targetTaskId: "task-2",
+      relationType: "subtask",
+      createdAt: new Date(),
+      ...common,
+    };
+    const expected = {
+      taskId: "task-1",
+      projectId: "project-1",
+      actorId: "user-1",
+      relationId: "relation-1",
+      relatedTaskId: "task-2",
+      relationType: "subtask",
+    };
+    expect(mapInternalEvent("task-relation.created", relation)).toEqual({
+      type: "task.relation_created",
+      ...expected,
+    });
+    expect(mapInternalEvent("task-relation.deleted", relation)).toEqual({
+      type: "task.relation_deleted",
+      ...expected,
+    });
+    expect(
+      mapInternalEvent("task-relation.created", {
+        ...relation,
+        targetTaskId: undefined,
+      }),
+    ).toBeNull();
+  });
+
+  it("leaves a deleted task's relations to task.deleted", () => {
+    // What deleting a task publishes for each of its relations.
+    expect(
+      mapInternalEvent("task-relation.deleted", {
+        ...common,
+        taskId: "task-2",
+        sourceTaskId: "task-1",
+        targetTaskId: "task-2",
+      }),
+    ).toBeNull();
+  });
+
+  it("maps every way a label reaches or leaves a task", () => {
+    const label = {
+      id: "label-1",
+      name: "epic",
+      color: "#6366f1",
+      taskId: "task-1",
+    };
+    const expected = {
+      taskId: "task-1",
+      projectId: "project-1",
+      actorId: "user-1",
+      labelId: "label-1",
+      name: "epic",
+      color: "#6366f1",
+    };
+    for (const name of ["task.label_created", "task.label_assigned"]) {
+      expect(mapInternalEvent(name, { ...common, label })).toEqual({
+        type: "task.label_added",
+        ...expected,
+      });
+    }
+    for (const name of ["task.label_unassigned", "task.label_deleted"]) {
+      expect(mapInternalEvent(name, { ...common, label })).toEqual({
+        type: "task.label_removed",
+        ...expected,
+      });
+    }
+    expect(mapInternalEvent("task.label_assigned", common)).toBeNull();
+    expect(
+      mapInternalEvent("task.label_assigned", {
+        ...common,
+        label: { id: "label-1" },
       }),
     ).toBeNull();
   });

@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
+import { eventWorkspaces } from "../../apps/api/src/plugin-host/events/event-workspaces";
+import { mapInternalEvent } from "../../apps/api/src/plugin-host/events/map-internal-event";
 import bulkUpdateTasks from "../../apps/api/src/task/controllers/bulk-update-tasks";
 import { resetTestDatabase } from "./helpers/database";
 import {
@@ -90,6 +92,74 @@ describe("bulk task event snapshots", () => {
           title: task.title,
         }),
       );
+    }
+  });
+  it("publishes bulk label changes in a shape the plugin bridge delivers", async () => {
+    const { user, workspace } = await createWorkspaceMember();
+    const { project } = await createProjectFixture({
+      workspaceId: workspace.id,
+    });
+    const tasks = await db
+      .insert(schema.taskTable)
+      .values([
+        { projectId: project.id, title: "First", number: 1 },
+        { projectId: project.id, title: "Second", number: 2 },
+      ])
+      .returning();
+    const [label] = await db
+      .insert(schema.labelTable)
+      .values({ name: "epic", color: "#000000", workspaceId: workspace.id })
+      .returning();
+    const taskIds = tasks.map((task) => task.id);
+
+    const delivered = (internalName: string) =>
+      (publish.mock.calls as unknown as [string, unknown][])
+        .filter(([name]) => name === internalName)
+        .map(([name, data]) => {
+          const event = mapInternalEvent(name, data);
+          return {
+            event,
+            workspaces: event ? eventWorkspaces(event, data) : null,
+          };
+        });
+
+    await bulkUpdateTasks({
+      taskIds,
+      operation: "addLabel",
+      value: label.id,
+      userId: user.id,
+    });
+    const added = delivered("task.label_assigned");
+    expect(added).toHaveLength(2);
+    for (const taskId of taskIds) {
+      expect(added).toContainEqual({
+        event: expect.objectContaining({
+          type: "task.label_added",
+          taskId,
+          name: "epic",
+          labelId: expect.any(String),
+        }),
+        workspaces: expect.objectContaining({ workspaceId: workspace.id }),
+      });
+    }
+
+    await bulkUpdateTasks({
+      taskIds,
+      operation: "removeLabel",
+      value: label.id,
+      userId: user.id,
+    });
+    const removed = delivered("task.label_unassigned");
+    expect(removed).toHaveLength(2);
+    for (const taskId of taskIds) {
+      expect(removed).toContainEqual({
+        event: expect.objectContaining({
+          type: "task.label_removed",
+          taskId,
+          name: "epic",
+        }),
+        workspaces: expect.objectContaining({ workspaceId: workspace.id }),
+      });
     }
   });
 });

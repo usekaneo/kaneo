@@ -70,6 +70,7 @@ async function unassignLabelFromTask(id: string, userId: string) {
     label: deletedLabel,
     task,
     projectId: task.projectId,
+    workspaceId: task.workspaceId,
     taskId: deletedLabel.taskId,
     userId,
     type: "label_unassigned",

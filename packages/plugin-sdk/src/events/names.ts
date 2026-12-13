@@ -10,6 +10,10 @@ export const PLUGIN_EVENT_NAMES = [
   "task.assignee_changed",
   "task.moved",
   "task.deleted",
+  "task.relation_created",
+  "task.relation_deleted",
+  "task.label_added",
+  "task.label_removed",
   "comment.created",
   "project.moved",
 ] as const satisfies readonly PluginEventName[];

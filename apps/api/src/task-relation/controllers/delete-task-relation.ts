@@ -61,6 +61,7 @@ async function deleteTaskRelation(
       ...relation,
       taskId: relation.sourceTaskId,
       projectId: task.projectId,
+      workspaceId,
       userId,
     });
   }
