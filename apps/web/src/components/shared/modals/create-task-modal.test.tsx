@@ -884,3 +884,21 @@ describe("CreateTaskModal custom fields", () => {
     );
   });
 });
+
+describe("CreateTaskModal IME Enter handling", () => {
+  it("does not submit on Enter when Safari IME confirmation reports keyCode 229", () => {
+    render(<CreateTaskModal open onClose={vi.fn()} projectId="project-2" />, {
+      wrapper: createWrapper(),
+    });
+    const titleInput = screen.getByPlaceholderText(
+      "common:modals.createTask.taskTitlePlaceholder",
+    );
+    fireEvent.change(titleInput, { target: { value: "漢字" } });
+    fireEvent.keyDown(titleInput, {
+      key: "Enter",
+      keyCode: 229,
+      isComposing: false,
+    });
+    expect(createTask).not.toHaveBeenCalled();
+  });
+});

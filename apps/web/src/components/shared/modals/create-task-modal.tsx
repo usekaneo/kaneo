@@ -824,7 +824,13 @@ function CreateTaskModalContent({
               onChange={(e) => setTitle(stripLineBreaks(e.target.value))}
               onKeyDown={(e) => {
                 // Single-line title: Enter submits like the input it replaced.
-                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                // Safari fires compositionend before keydown on IME confirmation,
+                // leaving isComposing false while keyCode is 229.
+                const isImeConfirm =
+                  e.nativeEvent.isComposing ||
+                  e.nativeEvent.keyCode === 229 ||
+                  e.key === "Process";
+                if (e.key === "Enter" && !isImeConfirm) {
                   e.preventDefault();
                   e.currentTarget.form?.requestSubmit();
                 }
