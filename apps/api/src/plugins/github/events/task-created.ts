@@ -4,7 +4,10 @@ import {
 } from "../../sync/initialize-task-issue";
 import { canSyncTask } from "../../sync/eligibility";
 import { withTaskSyncCreation } from "../../sync/create-task-issue";
-import { createIssueOnce } from "../../sync/create-issue-once";
+import {
+  createIssueOnce,
+  issueCreationText,
+} from "../../sync/create-issue-once";
 import { issueSyncFailure } from "../../sync/issue-sync-failure";
 import { syncTaskFieldLabels } from "../../sync/sync-task-field-labels";
 import { eq } from "drizzle-orm";
@@ -19,7 +22,7 @@ import {
   UnavailableGithubIssue,
 } from "../services/sync-restored-issue";
 import {
-  finishIssueRestore,
+  updateIssueRestore,
   prepareIssueRestore,
   type RestoreAttempt,
 } from "../services/restore-issue-job";
@@ -96,6 +99,7 @@ async function createTaskIssue(
         context.integrationId,
         undefined,
         JSON.stringify(context.config),
+        restore ? "restore-reservation" : undefined,
       ))
     )
       return;
@@ -105,7 +109,7 @@ async function createTaskIssue(
     let issueNumber = existingLink ? Number(existingLink.externalId) : 0;
     if (!existingLink) {
       stage = "issue_creation";
-      const createdIssue = await createIssueOnce(
+      const creation = await createIssueOnce(
         context,
         event.taskId,
         async () =>
@@ -125,6 +129,7 @@ async function createTaskIssue(
       );
 
       stage = "issue_link";
+      const createdIssue = creation.issue;
       createdLink = await createExternalLink({
         taskId: event.taskId,
         integrationId: context.integrationId,
@@ -137,10 +142,7 @@ async function createTaskIssue(
           createdFrom: "kaneo",
           syncFieldLabels: [],
           syncInitializationPending: true,
-          syncCreatedText: {
-            title: event.title,
-            description: event.description ?? "",
-          },
+          syncCreatedText: issueCreationText(event, creation),
         },
       });
       issueNumber = createdIssue.number;
@@ -153,6 +155,7 @@ async function createTaskIssue(
         context.integrationId,
         undefined,
         JSON.stringify(context.config),
+        restore ? "restore-reservation" : undefined,
       ))
     ) {
       if (!restore)
@@ -192,15 +195,13 @@ async function createTaskIssue(
       );
     if (restore) {
       stage = "restore_issue";
-      if (
-        !(await syncRestoredIssue(event.taskId, context, restore.link, octokit))
-      )
+      if (!(await syncRestoredIssue(event.taskId, context, restore, octokit)))
         throw new Error("Restored issue changed during synchronization");
       stage = "restore_status_labels";
       if ((await syncLabels("status")) === undefined)
         throw new Error("Restored labels changed during synchronization");
       stage = "restore_commit";
-      await finishIssueRestore(restore);
+      await updateIssueRestore(restore, "finished");
       return;
     }
 
@@ -271,12 +272,14 @@ async function createTaskIssue(
       taskId: event.taskId,
     });
     if (restore)
-      await finishIssueRestore(restore, {
+      await updateIssueRestore(restore, {
         unavailable:
           error instanceof UnavailableGithubIssue ||
           (stage === "restore_issue" && failure.category === "not_found"),
         retryAt: githubRetryAt(error),
       });
+    if (context.expectedIssueReceipt)
+      throw new Error("Issue receipt recovery failed");
   }
 }
 

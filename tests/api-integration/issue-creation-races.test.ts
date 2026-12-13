@@ -8,6 +8,7 @@ import { handleTaskCreated } from "../../apps/api/src/plugins/github/events/task
 import { createExternalLink } from "../../apps/api/src/plugins/github/services/link-manager";
 import { handleIssueOpened } from "../../apps/api/src/plugins/github/webhooks/issue-opened";
 import { createIssueOnce } from "../../apps/api/src/plugins/sync/create-issue-once";
+import { replayDeferredIssueOpens } from "../../apps/api/src/plugins/sync/replay-deferred-issue-opens";
 import {
   issueCreationKey,
   withSyncLease,
@@ -20,6 +21,8 @@ import {
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
+  getIssue: vi.fn(),
+  getRepository: vi.fn(),
   fetch: vi.fn(),
   graphql: vi.fn(),
   labels: vi.fn(),
@@ -31,7 +34,10 @@ vi.mock("../../apps/api/src/plugins/github/utils/github-app", () => ({
   getGithubApp: () => ({ getInstallationOctokit: async () => ({}) }),
   getVerifiedInstallationOctokit: async () => ({
     graphql: mocks.graphql,
-    rest: { issues: { create: mocks.create } },
+    rest: {
+      issues: { create: mocks.create, get: mocks.getIssue },
+      repos: { get: mocks.getRepository },
+    },
   }),
 }));
 vi.mock("../../apps/api/src/plugins/github/utils/labels", () => ({
@@ -42,6 +48,8 @@ vi.mock("../../apps/api/src/plugins/github/utils/labels", () => ({
 beforeEach(async () => {
   await resetTestDatabase();
   vi.clearAllMocks();
+  mocks.getIssue.mockReset();
+  mocks.getRepository.mockReset();
 });
 
 const url = "https://github.com/team/repo/issues/12";
@@ -244,18 +252,129 @@ it("defers only the busy binding of a verified issue-open delivery", async () =>
   );
 });
 
+function issueAt(number: number) {
+  return {
+    ...issue,
+    number,
+    html_url: `https://github.com/team/repo/issues/${number}`,
+  };
+}
+
+async function queueIssueOpens(...numbers: number[]) {
+  const { context, taskId } = await setup();
+  await withSyncLease(
+    issueCreationKey(context.integrationId, taskId),
+    async () => {
+      for (const number of numbers) {
+        await handleIssueOpened({
+          action: "opened",
+          installation: { id: 2 },
+          repository,
+          issue: { ...issueAt(number), body: `<sub>Task: ${taskId}</sub>` },
+        });
+      }
+    },
+  );
+  return (number: number) => `sync-open:${context.integrationId}:${number}`;
+}
+
+it("replays valid deferred opens alongside deletion, private access and transient failures", async () => {
+  const key = await queueIssueOpens(10, 11, 12, 13, 14);
+  mocks.getIssue.mockImplementation(async ({ issue_number: number }) => {
+    if (number === 12) return { data: issue };
+    if (number === 14)
+      throw Object.assign(new Error("provider retry requested"), {
+        status: 410,
+        response: { headers: { "retry-after": "120" } },
+      });
+    const status = number === 10 ? 410 : number === 11 ? 404 : 503;
+    throw Object.assign(new Error("provider failure"), { status });
+  });
+  mocks.getRepository.mockResolvedValueOnce({
+    data: { id: 1, has_issues: true },
+  });
+  expect(await replayDeferredIssueOpens()).toEqual({ degraded: true });
+  const jobs = await db.query.jobLeaseTable.findMany();
+  expect(jobs.map((job) => job.name).sort()).toEqual([
+    key(11),
+    key(13),
+    key(14),
+  ]);
+  expect(mocks.getRepository).toHaveBeenCalledExactlyOnceWith({
+    owner: "team",
+    repo: "repo",
+    request: { timeout: 10_000 },
+  });
+  expect(await db.query.externalLinkTable.findMany()).toMatchObject([
+    { externalId: "12" },
+  ]);
+
+  mocks.getIssue.mockImplementation(async ({ issue_number: number }) => ({
+    data: issueAt(number),
+  }));
+  await db.update(schema.jobLeaseTable).set({ expiresAt: new Date(0) });
+  expect(await replayDeferredIssueOpens()).toEqual({ degraded: false });
+  expect(await db.query.jobLeaseTable.findMany()).toHaveLength(0);
+  const links = await db.query.externalLinkTable.findMany();
+  expect(links.map((link) => link.externalId).sort()).toEqual([
+    "11",
+    "12",
+    "13",
+    "14",
+  ]);
+});
+
+it.each([{ id: 1, has_issues: false }, { id: 1 }, { id: 2, has_issues: true }])(
+  "retains a deferred open on 410 when the repository is unavailable or changed (%o)",
+  async (data) => {
+    const key = await queueIssueOpens(12);
+    mocks.getIssue.mockRejectedValueOnce({ status: 410 });
+    mocks.getRepository.mockResolvedValueOnce({ data });
+    expect(await replayDeferredIssueOpens()).toEqual({ degraded: true });
+    expect(await db.query.jobLeaseTable.findMany()).toMatchObject([
+      { name: key(12) },
+    ]);
+  },
+);
+
+it("retires deleted deferred opens without degrading the run or removing a new delivery", async () => {
+  const key = await queueIssueOpens(12, 13);
+  const replaced = await db.query.jobLeaseTable.findFirst({
+    where: eq(schema.jobLeaseTable.name, key(13)),
+  });
+  const owner = JSON.stringify({
+    ...JSON.parse(replaced!.owner),
+    id: "redelivery",
+  });
+  mocks.getIssue.mockImplementation(async ({ issue_number: number }) => {
+    if (number === 13) {
+      await db
+        .update(schema.jobLeaseTable)
+        .set({ owner })
+        .where(eq(schema.jobLeaseTable.name, key(13)));
+    }
+    throw Object.assign(new Error("Gone"), { status: 410 });
+  });
+  mocks.getRepository.mockResolvedValue({ data: { id: 1, has_issues: true } });
+  expect(await replayDeferredIssueOpens()).toEqual({ degraded: false });
+  expect(await db.query.jobLeaseTable.findMany()).toMatchObject([
+    { name: key(13), owner },
+  ]);
+  expect(await db.query.externalLinkTable.findMany()).toHaveLength(0);
+});
+
 it("recovers a confirmed issue after a crash without sending another POST", async () => {
   const { context, taskId, link } = await setup();
   const send = vi.fn(async () => issue);
   const read = vi.fn(async () => issue);
   const create = () =>
     createIssueOnce(context, taskId, send, (result) => result.number, read);
-  await create();
+  await expect(create()).resolves.toEqual({ issue, recovered: false });
   page("The issue footer was removed before the link committed");
   await expect(importIssues(context.projectId)).rejects.toMatchObject({
     status: 429,
   });
-  await create();
+  await expect(create()).resolves.toEqual({ issue, recovered: true });
   expect(send).toHaveBeenCalledOnce();
   expect(read).toHaveBeenCalledWith(12);
   await link();
@@ -291,7 +410,7 @@ it("refuses a stale receipt after the integration changes repositories", async (
     (result) => result,
     vi.fn(),
   );
-  expect(nextIssue).toBe(17);
+  expect(nextIssue).toEqual({ issue: 17, recovered: false });
   expect(read).not.toHaveBeenCalled();
 });
 
@@ -354,7 +473,7 @@ it.each([
       (result) => result,
       vi.fn(),
     ),
-  ).resolves.toBe(12);
+  ).resolves.toEqual({ issue: 12, recovered: false });
 });
 
 it.each(["gitea", "gitlab"] as const)(

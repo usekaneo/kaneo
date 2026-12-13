@@ -5,6 +5,7 @@ import type { PluginContext } from "../../types";
 import type { GitHubConfig } from "../config";
 import { linkedTaskScope } from "./integration-task-scope";
 import { reconcileIssueState } from "./reconcile-issue-state";
+import { updateIssueRestore, type RestoreAttempt } from "./restore-issue-job";
 import { syncLatestTaskValue } from "./sync-latest-task-value";
 import { isTaskInFinalState } from "./task-service";
 
@@ -51,9 +52,10 @@ export async function getOriginalGithubIssue(
 export async function syncRestoredIssue(
   taskId: string,
   context: PluginContext,
-  link: { id: string; externalId: string },
+  restore: RestoreAttempt,
   octokit: Octokit,
 ) {
+  const { link } = restore;
   const config = context.config as GitHubConfig;
   const params = {
     owner: config.repositoryOwner,
@@ -64,6 +66,7 @@ export async function syncRestoredIssue(
   const readState = async () =>
     (await getOriginalGithubIssue(octokit, config, params.issue_number)).state;
   const state = await readState();
+  if ((await updateIssueRestore(restore, "verified")) !== true) return false;
   const task = await db.query.taskTable.findFirst({
     where: linkedTaskScope(taskId, context.projectId),
   });

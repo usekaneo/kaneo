@@ -8,6 +8,8 @@ import {
   projectTable,
   taskTable,
 } from "../../database/schema";
+import { issueEditScope } from "../github/utils/deferred-issue-edit";
+import { parseLinkMetadata } from "../github/utils/parse-link-metadata";
 import { updateExternalLink } from "../github/services/link-manager";
 import { activeIntegrationCondition } from "../active-integration-condition";
 import type { IntegrationDatabase } from "../github/services/integration-task-scope";
@@ -53,6 +55,7 @@ export async function canSyncTask(
   integrationId: string,
   database: IntegrationDatabase = db,
   expectedConfig?: string,
+  purpose?: "restore-reservation",
 ): Promise<boolean> {
   const integration = await database.query.integrationTable.findFirst({
     where: and(
@@ -93,5 +96,20 @@ export async function canSyncTask(
     }
     return false;
   }
-  return !links.some((link) => isSyncPaused(link.metadata));
+  return !links.some((link) => {
+    if (integration.type !== "github" || purpose === "restore-reservation")
+      return isSyncPaused(link.metadata);
+    const metadata = parseLinkMetadata(link.metadata, {
+      externalLinkId: link.id,
+      source: "issue_eligibility",
+    });
+    // The link reserves the issue number against imports and duplicate creates.
+    // Only its restore job can confirm that GitHub did not redirect the number.
+    return (
+      metadata.syncFilterPaused === true ||
+      (metadata.syncRestored === true &&
+        metadata.syncInitializationPending === true &&
+        metadata.syncRestoreVerifiedScope !== issueEditScope(integration))
+    );
+  });
 }

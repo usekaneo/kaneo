@@ -1,5 +1,6 @@
 import { dispatchIssueWrite } from "../../sync/dispatch-issue-write";
 import { canSyncTask } from "../../sync/eligibility";
+import { sameConfig } from "../../sync/same-config";
 import { deferTaskSync } from "./defer-issue-edit";
 import { randomUUID } from "node:crypto";
 import db from "../../../database";
@@ -55,7 +56,8 @@ export async function syncLatestTaskValue(
           (identity?.type !== undefined &&
             binding.integration.type !== identity.type) ||
           (identity?.config !== undefined &&
-            binding.integration.config !== identity.config)))
+            binding.integration.config !== identity.config &&
+            !sameConfig(binding.integration.config, identity.config))))
     ) {
       // The old request cannot identify deliveries from the retained new binding.
       // Retire only its UUID, preserving newer intents and current field metadata.

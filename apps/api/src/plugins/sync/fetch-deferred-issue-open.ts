@@ -10,6 +10,7 @@ import type { GitlabConfig } from "../gitlab/config";
 import { normalizeGitlabBaseUrl, normalizeProjectPath } from "../gitlab/config";
 import { createGitlabClient } from "../gitlab/utils/gitlab-api";
 import { handleGitlabIssueOpened } from "../gitlab/webhooks/issue-opened";
+import { issueSyncFailure } from "./issue-sync-failure";
 import type { DeferredOpen } from "./wait-for-issue-creation";
 
 // Always fetch using the verified binding. Reapply the normal inbound rules to
@@ -30,7 +31,23 @@ export async function fetchDeferredIssueOpen(
     if (!installationId || !repositoryId)
       throw new Error("Unverified GitHub binding");
     const client = await getVerifiedInstallationOctokit(config, true);
-    const issue = await getOriginalGithubIssue(client, config, number);
+    let issue: Awaited<ReturnType<typeof getOriginalGithubIssue>>;
+    try {
+      issue = await getOriginalGithubIssue(client, config, number);
+    } catch (error) {
+      // Private issues can return 404. Even a GitHub 410 can mean the
+      // repository disabled issues, so confirm the binding is still usable.
+      const failure = issueSyncFailure(error, "read");
+      if (failure.status !== 410 || failure.category !== "not_found")
+        throw error;
+      const { data } = await client.rest.repos.get({
+        owner: login,
+        repo: name,
+        request: { timeout: 10_000 },
+      });
+      if (data.id !== repositoryId || data.has_issues !== true) throw error;
+      return;
+    }
     return handleIssueOpened(
       {
         action: "opened",

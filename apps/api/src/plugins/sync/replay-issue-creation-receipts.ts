@@ -37,19 +37,31 @@ async function recover(name: string, owner: string) {
 
   // Use the ordinary create lease, authorization, scope and provider checks.
   // Recovery may only continue this exact receipt and cannot start a new one.
-  await plugin.onTaskCreated(
-    {
-      projectId,
-      taskId,
-      userId: task.userId ?? "",
-      number: task.number,
-      title: task.title,
-      description: task.description,
-      priority: task.priority,
-      status: task.status,
-    },
-    { projectId, integrationId, config, expectedIssueReceipt: { name, owner } },
-  );
+  const result = await plugin
+    .onTaskCreated(
+      {
+        projectId,
+        taskId,
+        userId: task.userId ?? "",
+        number: task.number,
+        title: task.title,
+        description: task.description,
+        priority: task.priority,
+        status: task.status,
+      },
+      {
+        projectId,
+        integrationId,
+        config,
+        expectedIssueReceipt: { name, owner },
+      },
+    )
+    .then(
+      () => "handled" as const,
+      () => "failed" as const,
+    );
+  // Initialization can fail after the link commits. Still notify clients of
+  // that link and report the failure without forwarding the provider error.
   const linked = await db.query.externalLinkTable.findFirst({
     columns: { id: true },
     where: and(
@@ -62,6 +74,7 @@ async function recover(name: string, owner: string) {
     await publishEvent("task.updated", { projectId, taskId });
     await publishEvent("project.updated", { projectId });
   }
+  return result;
 }
 
 // A pending POST has no proof either way. Only a confirmed number or explicit
@@ -94,7 +107,7 @@ export async function replayIssueCreationReceipts() {
   let degraded = false;
   for (const { name, owner } of jobs.rows) {
     try {
-      await recover(name, owner);
+      if ((await recover(name, owner)) === "failed") degraded = true;
     } catch {
       degraded = true;
     }

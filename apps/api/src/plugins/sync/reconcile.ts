@@ -75,6 +75,7 @@ async function reconcileTaskWithIntegrations(
           integration.id,
           undefined,
           integration.config,
+          "restore-reservation",
         ))
       )
         continue;
