@@ -1,10 +1,13 @@
-import { memo, useMemo } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LogBox, View, type LayoutChangeEvent } from "react-native";
 
+import { loadAssetImage } from "@/lib/load-asset-image";
 import { useSession } from "@/lib/session";
 import { useColors } from "@/theme";
 
+import { isDescriptionLink } from "./description-link";
+import { LinkActionsSheet } from "./link-actions-sheet";
 import type { EditorTheme } from "./editor-theme";
 import RichEditorDom from "./rich-editor-dom";
 import type { RichDescription } from "./use-rich-description";
@@ -23,6 +26,14 @@ export const InlineDescription = memo(function InlineDescription({
   const { t } = useTranslation(["mobile"]);
   const c = useColors();
   const session = useSession();
+  const [link, setLink] = useState({ href: "", visible: false });
+  const openLink = useCallback(async (href: string) => {
+    if (isDescriptionLink(href)) setLink({ href, visible: true });
+  }, []);
+  const loadImage = useCallback(
+    async (uri: string) => loadAssetImage(uri, session),
+    [session],
+  );
   const theme = useMemo<EditorTheme>(
     () => ({
       surface: c.surface,
@@ -46,7 +57,10 @@ export const InlineDescription = memo(function InlineDescription({
   return (
     <View onLayout={onLayout} style={{ minHeight: 24 }}>
       <RichEditorDom
+        key={JSON.stringify([session?.serverUrl, session?.userId])}
         ref={editor.ref}
+        loadImage={loadImage}
+        onOpenLink={openLink}
         markdown={description}
         serverUrl={session?.serverUrl ?? ""}
         theme={theme}
@@ -61,6 +75,11 @@ export const InlineDescription = memo(function InlineDescription({
           hideKeyboardAccessoryView: true,
           style: { backgroundColor: c.surface },
         }}
+      />
+      <LinkActionsSheet
+        href={link.href}
+        visible={link.visible}
+        onClose={() => setLink((current) => ({ ...current, visible: false }))}
       />
     </View>
   );
