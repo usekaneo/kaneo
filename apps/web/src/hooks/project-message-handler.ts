@@ -288,22 +288,26 @@ export function createProjectMessageHandler({
         ...board.plannedTasks.map((task) => task.id),
         ...board.archivedTasks.map((task) => task.id),
       ]);
-      const statuses = new Set([
-        "planned",
-        "archived",
-        ...board.columns.map((column) => column.slug),
+      const destinations = new Map([
+        ["planned", 1],
+        ["archived", 1],
       ]);
+      for (const { slug } of board.columns)
+        destinations.set(slug, (destinations.get(slug) ?? 0) + 1);
       if (
         message.tasks.some(
           (change: { id: string; status?: string }) =>
             !knownTasks.has(change.id) ||
-            (change.status && !statuses.has(change.status)),
+            (change.status !== undefined &&
+              destinations.get(change.status) !== 1),
         )
       ) {
         markBoardCacheChanged(queryClient, projectId);
         void queryClient.invalidateQueries({
           queryKey: ["tasks", projectId],
         });
+        // A slug alone cannot identify one of several matching columns.
+        return;
       }
       queryClient.setQueryData(
         ["tasks", projectId],

@@ -10,6 +10,7 @@ import type { ProjectWithTasks } from "@/types/project";
 import { ColumnHeader } from "./column-header";
 const m = vi.hoisted(() => ({
   archive: {} as {
+    onClose?: () => void;
     onConfirm?: () => void;
     disabled?: boolean;
     taskCount?: number;
@@ -61,6 +62,19 @@ it("prevents archive confirmation while the board is partial and includes hidden
       projectId="p"
       workspaceId="w"
       column={column}
+      archiveTasks={[{ ...column.tasks[0], id: "swap" }]}
+    />,
+  );
+  expect(m.archive.disabled).toBe(true);
+  await act(async () => {
+    await m.archive.onConfirm?.();
+  });
+  expect(m.mutate).not.toHaveBeenCalled();
+  rerender(
+    <ColumnHeader
+      projectId="p"
+      workspaceId="w"
+      column={column}
       archiveTasks={column.tasks}
       disableCollectionActions
     />,
@@ -85,6 +99,10 @@ it("prevents archive confirmation while the board is partial and includes hidden
       archiveTasks={complete.tasks}
     />,
   );
+  expect(m.archive.disabled).toBe(true);
+  expect(m.archive.taskCount).toBe(1);
+  act(() => m.archive.onClose?.());
+  fireEvent.click(screen.getByTitle(/archiveAllTooltip/));
   expect(m.archive.taskCount).toBe(2);
   m.mutate.mockResolvedValueOnce({ success: true, updatedCount: 2 });
   await act(async () => {

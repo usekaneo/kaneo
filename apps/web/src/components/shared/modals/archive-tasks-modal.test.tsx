@@ -48,22 +48,33 @@ it("submits the entire confirmed column once when Archive All is clicked twice",
       finish = () => resolve({ success: true, updatedCount: 2 });
     }),
   );
-  render(
+  const board = (tasks: typeof all, currentColumn = column) => (
     <QueryClientProvider client={client}>
       <ColumnHeader
-        column={column}
+        column={currentColumn}
         projectId="p"
         workspaceId="w"
-        archiveTasks={all}
+        archiveTasks={tasks}
       />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const { rerender } = render(board(all));
   fireEvent.click(screen.getByTitle(/archiveAllTooltip/));
   expect(screen.getByText("tasks:archive.confirmTitle 2")).toBeInTheDocument();
   const confirm = screen.getByRole("button", { name: "tasks:actions.archive" });
+  rerender(board([...column.tasks, { ...column.tasks[0], id: "replacement" }]));
+  expect(confirm).toBeDisabled();
+  fireEvent.click(confirm);
+  expect(request).not.toHaveBeenCalled();
+  rerender(board(all, { ...column, name: "Renamed" }));
+  expect(confirm).toBeDisabled();
+  rerender(board([...all].reverse()));
+  expect(confirm).toBeEnabled();
   fireEvent.click(confirm);
   fireEvent.click(confirm);
   await waitFor(() => expect(confirm).toBeDisabled());
+  rerender(board([]));
+  expect(screen.getByText("tasks:archive.confirmTitle 2")).toBeInTheDocument();
   finish();
   await waitFor(() => expect(confirm).not.toBeInTheDocument());
   expect(request).toHaveBeenCalledExactlyOnceWith({

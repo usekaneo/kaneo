@@ -1,10 +1,13 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
-import { projectTable, taskTable } from "../../database/schema";
+import { columnTable, projectTable, taskTable } from "../../database/schema";
 import createActivities from "../../activity/controllers/create-activities";
 import { publishEvent } from "../../events";
-import { resolveTaskStatusColumn } from "./resolve-task-status-column";
+import {
+  getValidTaskStatuses,
+  VIRTUAL_STATUSES,
+} from "../validate-task-fields";
 import { assertTaskPosition } from "./next-task-position";
 import {
   matchesReorderSnapshot,
@@ -36,9 +39,36 @@ export default async function reorderTasks(
       .for("update");
     if (!project)
       throw new HTTPException(404, { message: "Project not found" });
-    const columns = new Map<string, string | null>();
-    for (const status of statuses) {
-      columns.set(status, await resolveTaskStatusColumn(tx, projectId, status));
+    const columns = new Map<string, string | null>(
+      VIRTUAL_STATUSES.map((status) => [status, null]),
+    );
+    if (statuses.length > 0) {
+      // A slug-only move must identify exactly one physical or virtual destination.
+      const destinations = await tx
+        .select({ id: columnTable.id, slug: columnTable.slug })
+        .from(columnTable)
+        .where(
+          and(
+            eq(columnTable.projectId, projectId),
+            inArray(columnTable.slug, statuses),
+          ),
+        )
+        .orderBy(columnTable.id)
+        .for("share");
+      for (const { id, slug } of destinations) {
+        if (columns.has(slug))
+          throw new HTTPException(409, {
+            message: "The requested status matches more than one destination",
+          });
+        columns.set(slug, id);
+      }
+      const invalidStatus = statuses.find((status) => !columns.has(status));
+      if (invalidStatus !== undefined) {
+        const valid = await getValidTaskStatuses(projectId, tx);
+        throw new HTTPException(400, {
+          message: `Invalid status "${invalidStatus}". Valid statuses for this project: ${valid.join(", ")}`,
+        });
+      }
     }
     // Lock all affected cards together; a concurrent move cannot escape the
     // scope check between reading their current state and writing positions.

@@ -20,8 +20,6 @@ export function ArchiveTasksModal({
   const { t } = useTranslation();
   // Disable confirmation before the mutation observer reports its pending state.
   const [pending, setPending] = useState(false);
-  const [shownCount, setShownCount] = useState(taskCount);
-  if (open && !pending && taskCount !== shownCount) setShownCount(taskCount);
 
   const confirm = async () => {
     if (!open || disabled || pending || !taskCount) return;
@@ -39,7 +37,7 @@ export function ArchiveTasksModal({
       onOpenChange={(next) => {
         if (!next && !pending) onClose();
       }}
-      title={t("tasks:archive.confirmTitle", { count: shownCount })}
+      title={t("tasks:archive.confirmTitle", { count: taskCount })}
       description={t("tasks:archive.confirmDescription")}
       confirmLabel={t("tasks:actions.archive")}
       destructive={false}

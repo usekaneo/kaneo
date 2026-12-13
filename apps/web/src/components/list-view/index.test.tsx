@@ -29,6 +29,7 @@ const m = vi.hoisted(() => ({
     onDragEnd?: (event: DragEndEvent) => void;
   },
   archive: {} as {
+    onClose?: () => void;
     onConfirm?: () => void;
     disabled?: boolean;
     taskCount?: number;
@@ -216,6 +217,21 @@ it("blocks archive-all on partial boards and includes hidden tasks once complete
     wrapper: Providers,
   });
   fireEvent.click(screen.getByTitle(/archiveAllTooltip/));
+  const swapped = {
+    ...project,
+    columns: [
+      {
+        ...project.columns[0],
+        tasks: [{ ...project.columns[0].tasks[0], id: "swap" }],
+      },
+    ],
+  };
+  rerender(<ListView project={project} completeProject={swapped} />);
+  expect(m.archive.disabled).toBe(true);
+  await act(async () => {
+    await m.archive.onConfirm?.();
+  });
+  expect(m.mutate).not.toHaveBeenCalled();
   const complete = {
     ...project,
     columns: [
@@ -235,6 +251,10 @@ it("blocks archive-all on partial boards and includes hidden tasks once complete
   });
   expect(m.mutate).not.toHaveBeenCalled();
   rerender(<ListView project={project} completeProject={complete} />);
+  expect(m.archive.disabled).toBe(true);
+  expect(m.archive.taskCount).toBe(1);
+  act(() => m.archive.onClose?.());
+  fireEvent.click(screen.getByTitle(/archiveAllTooltip/));
   expect(m.archive.taskCount).toBe(2);
   m.mutate.mockResolvedValueOnce({ success: true, updatedCount: 2 });
   await act(async () => {

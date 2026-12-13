@@ -47,19 +47,25 @@ export async function lockConfirmedColumn(
       message: "You don't have access to this project",
     });
 
-  // Lock the whole workflow so a simultaneous rename cannot make the slug
-  // ambiguous between checking it and moving the selected tasks.
-  const columns = await tx
+  // Take locks in the same immutable order as reorderColumns. Sort by the
+  // positions returned after any wait, which may have changed meanwhile.
+  const locked = tx
     .select({
       id: columnTable.id,
       name: columnTable.name,
+      position: columnTable.position,
       isFinal: columnTable.isFinal,
       slug: columnTable.slug,
     })
     .from(columnTable)
     .where(eq(columnTable.projectId, projectId))
-    .orderBy(columnTable.position, columnTable.id)
-    .for("share");
+    .orderBy(columnTable.id)
+    .for("share")
+    .as("locked_columns");
+  const columns = await tx
+    .select()
+    .from(locked)
+    .orderBy(locked.position, locked.id);
   const counts = new Map<string, number>();
   for (const column of columns)
     counts.set(column.slug, (counts.get(column.slug) ?? 0) + 1);
