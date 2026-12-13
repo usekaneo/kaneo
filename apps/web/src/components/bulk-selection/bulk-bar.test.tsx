@@ -13,8 +13,9 @@ import useBulkSelectionStore from "@/store/bulk-selection";
 import { BulkBar } from "./bulk-bar";
 import { useBulkRequestStore } from "./bulk-request-store";
 
-const { bulkDelete, success } = vi.hoisted(() => ({
+const { bulkDelete, canEdit, success } = vi.hoisted(() => ({
   bulkDelete: vi.fn().mockResolvedValue(undefined),
+  canEdit: vi.fn(() => false),
   success: vi.fn(),
 }));
 
@@ -48,10 +49,10 @@ vi.mock("@/hooks/queries/label/use-get-labels-by-workspace", () => ({
 
 vi.mock("@/hooks/use-workspace-permission", () => ({
   useWorkspacePermission: () => ({
-    canUpdateTasks: () => false,
+    canUpdateTasks: canEdit,
     canDeleteTasks: () => true,
-    canAssignTasks: () => false,
-    canUpdateLabels: () => false,
+    canAssignTasks: canEdit,
+    canUpdateLabels: canEdit,
   }),
 }));
 
@@ -59,6 +60,7 @@ vi.mock("@/lib/toast", () => ({ toast: { success } }));
 
 afterEach(() => {
   cleanup();
+  canEdit.mockReset();
   useBulkSelectionStore.setState(useBulkSelectionStore.getInitialState());
   useBulkRequestStore.setState(useBulkRequestStore.getInitialState());
 });
@@ -76,6 +78,43 @@ function BoardBulkBar() {
     />
   );
 }
+
+it("keeps all actions and keyboard pickers available when the count wraps", async () => {
+  canEdit.mockReturnValue(true);
+  const selectedTaskIds = new Set(
+    Array.from({ length: 10_000 }, (_, i) => `task-${i}`),
+  );
+  useBulkSelectionStore.setState({ selectedTaskIds });
+  render(<BoardBulkBar />, { wrapper: TooltipProvider });
+  const toolbar = screen.getByRole("toolbar");
+  expect(toolbar).toHaveClass("flex-wrap", "max-sm:min-h-12");
+  expect(toolbar.parentElement).toHaveClass(
+    "sm:w-max",
+    "max-w-[calc(100vw-2rem)]",
+  );
+  expect(within(toolbar).getByText("10000")).toBeInTheDocument();
+  expect(within(toolbar).getAllByRole("button")).toHaveLength(8);
+  const move = within(toolbar).getByRole("button", {
+    name: "tasks:bulk.moveToBacklog",
+  });
+  expect(move.parentElement).toHaveClass("flex-wrap");
+  expect(move).toHaveClass("max-sm:size-9");
+
+  act(() => useBulkRequestStore.getState().send("status", null));
+  const search = await screen.findByPlaceholderText(
+    "tasks:bulk.statusPlaceholder",
+  );
+  fireEvent.keyDown(search, { key: "Escape", code: "Escape" });
+  await waitFor(() => expect(search).not.toBeInTheDocument());
+  expect(useBulkSelectionStore.getState().selectedTaskIds.size).toBe(10_000);
+
+  fireEvent.click(
+    within(toolbar).getByRole("button", { name: "tasks:bulk.moreActions" }),
+  );
+  expect(
+    await screen.findByRole("menuitem", { name: "tasks:bulk.archive" }),
+  ).toBeVisible();
+});
 
 it("deletes only the tasks confirmed before selecting all with the keyboard", async () => {
   const { selectTask, setAvailableTasks } = useBulkSelectionStore.getState();
