@@ -3,6 +3,7 @@ import { acceptsIssue } from "../../sync/rules";
 import { importIssueLabels } from "../../sync/issue-labels";
 import { canSyncTask } from "../../sync/eligibility";
 import { createIssueWrite } from "../../sync/dispatch-issue-write";
+import { waitForIssueCreation } from "../../sync/wait-for-issue-creation";
 import { and, eq } from "drizzle-orm";
 import db from "../../../database";
 import {
@@ -92,6 +93,7 @@ export async function handleGiteaIssueOpened(
     const priority = extractIssuePriority(issue.labels);
     const status = extractIssueStatus(issue.labels);
 
+    await waitForIssueCreation(integration.id, issue.body);
     const result = await db.transaction(async (tx) => {
       const [current] = await tx
         .select()

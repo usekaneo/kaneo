@@ -29,7 +29,11 @@ export async function syncLatestTaskValue(
   initialValue: string,
   write: (value: string) => Promise<string | undefined>,
   readCurrent?: () => Promise<string>,
-  expectedBinding?: { type?: string; config?: string },
+  expectedBinding?: {
+    type?: string;
+    config?: string;
+    requireCurrentState?: boolean;
+  },
   repair = false,
 ) {
   let value = initialValue;
@@ -130,7 +134,12 @@ export async function syncLatestTaskValue(
         { ...link, taskId },
         identity?.config,
         () => write(value),
-        { issueState: field === "state" },
+        {
+          issueState: field === "state",
+          ...(field === "state" && identity?.requireCurrentState
+            ? { expectedState: value }
+            : {}),
+        },
       );
       if (!dispatched) {
         await updateExternalLink(link.id, {

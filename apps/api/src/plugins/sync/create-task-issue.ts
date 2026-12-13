@@ -4,7 +4,7 @@ import { externalLinkTable, taskTable } from "../../database/schema";
 import type { PluginContext, TaskCreatedEvent } from "../types";
 import { canSyncTask } from "./eligibility";
 import { isIssueInitializationPending } from "./initialize-task-issue";
-import { withSyncLease } from "./lease";
+import { issueCreationKey, withSyncLease } from "./lease";
 
 export async function withTaskSyncCreation(
   event: TaskCreatedEvent,
@@ -12,7 +12,7 @@ export async function withTaskSyncCreation(
   create: (current: TaskCreatedEvent) => Promise<void>,
 ) {
   await withSyncLease(
-    `sync-create:${context.integrationId}:${event.taskId}`,
+    issueCreationKey(context.integrationId, event.taskId),
     () => createWithLease(event, context, create),
   );
 }

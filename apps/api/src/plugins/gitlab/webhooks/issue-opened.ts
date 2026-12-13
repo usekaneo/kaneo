@@ -2,6 +2,7 @@ import { acceptsIssue } from "../../sync/rules";
 import { importIssueLabels } from "../../sync/issue-labels";
 import { canSyncTask } from "../../sync/eligibility";
 import { createIssueWrite } from "../../sync/dispatch-issue-write";
+import { waitForIssueCreation } from "../../sync/wait-for-issue-creation";
 import { and, eq } from "drizzle-orm";
 import db from "../../../database";
 import {
@@ -102,6 +103,7 @@ export async function handleGitlabIssueOpened(
     const priority = extractIssuePriority(existingLabels);
     const status = extractIssueStatus(existingLabels);
 
+    await waitForIssueCreation(integration.id, issue.description);
     const result = await db.transaction(async (tx) => {
       const [current] = await tx
         .select()

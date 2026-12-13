@@ -6,6 +6,7 @@ import {
   taskTable,
 } from "../../database/schema";
 import { publishEvent } from "../../events";
+import { detachedGithubTask } from "../github/services/detached-issue";
 import { getPlugin } from "../registry";
 import { canSyncTask } from "./eligibility";
 import { getSyncIntegrations } from "./integrations";
@@ -17,9 +18,21 @@ export async function reconcileTaskSync(
   projectId: string,
   taskId: string,
   onlyIntegrationId?: string,
+  options?: { includeLegacyGithub?: boolean; restoreOnly?: boolean },
 ) {
-  const integrations = await getSyncIntegrations(projectId, onlyIntegrationId);
-  if (await reconcileTaskWithIntegrations(projectId, taskId, integrations))
+  const integrations = await getSyncIntegrations(
+    projectId,
+    onlyIntegrationId,
+    options,
+  );
+  if (
+    await reconcileTaskWithIntegrations(
+      projectId,
+      taskId,
+      integrations,
+      options?.restoreOnly,
+    )
+  )
     await publishEvent("project.updated", { projectId });
 }
 
@@ -27,6 +40,7 @@ async function reconcileTaskWithIntegrations(
   projectId: string,
   taskId: string,
   integrations: Awaited<ReturnType<typeof getSyncIntegrations>>,
+  restoreOnly = false,
 ) {
   if (!integrations.length) return false;
   const links = () =>
@@ -71,7 +85,12 @@ async function reconcileTaskWithIntegrations(
           status: task.status,
           number: task.number,
         },
-        { integrationId: integration.id, projectId, config },
+        {
+          integrationId: integration.id,
+          projectId,
+          config,
+          ...(restoreOnly ? { restoreOnly: true } : {}),
+        },
       );
     } catch {
       console.error("Task sync reconciliation failed", {
@@ -92,7 +111,9 @@ export async function reconcileProjectSync(
   projectId: string,
   integrationId?: string,
 ) {
-  const integrations = await getSyncIntegrations(projectId, integrationId);
+  const integrations = await getSyncIntegrations(projectId, integrationId, {
+    includeLegacyGithub: true,
+  });
   if (!integrations.length) return;
   const project = await db.query.projectTable.findFirst({
     where: eq(projectTable.id, projectId),
@@ -102,6 +123,11 @@ export async function reconcileProjectSync(
   let changed = false;
   try {
     for (const integration of integrations) {
+      // Re-enabling a legacy connection may resume detached links. It must
+      // never export unrelated existing tasks as a side effect.
+      const { syncRules, repositoryId } = integration.parsedConfig;
+      const restoreOnly = syncRules === undefined;
+      if (restoreOnly && typeof repositoryId !== "number") continue;
       const scope = await outgoingPredicate(
         project.workspaceId,
         readSyncRules(integration.config)!.outgoing,
@@ -114,7 +140,13 @@ export async function reconcileProjectSync(
           .where(
             and(
               eq(taskTable.projectId, projectId),
-              reconciliationPredicate(integration.id, scope.predicate),
+              reconciliationPredicate(
+                integration.id,
+                scope.predicate,
+                restoreOnly
+                  ? detachedGithubTask(Number(repositoryId))
+                  : undefined,
+              ),
               cursor ? gt(taskTable.id, cursor) : undefined,
             ),
           )
@@ -124,9 +156,12 @@ export async function reconcileProjectSync(
         for (const task of tasks) {
           try {
             if (
-              await reconcileTaskWithIntegrations(projectId, task.id, [
-                integration,
-              ])
+              await reconcileTaskWithIntegrations(
+                projectId,
+                task.id,
+                [integration],
+                restoreOnly,
+              )
             )
               changed = true;
           } catch {

@@ -39,6 +39,7 @@ export type UpdateExternalLinkParams = {
     scope: string;
   };
   completeDeferredEdit?: string;
+  completeRestoredState?: string;
   retireUncertainOutbound?: IssueField;
   retireOutboundIntents?: { field: IssueField; intentIds: string[] };
   outbound?: {
@@ -156,6 +157,7 @@ export async function updateExternalLink(
     params.observedOutbound ||
     params.deferredEdit ||
     params.completeDeferredEdit ||
+    params.completeRestoredState ||
     params.retireOutboundIntents ||
     params.retireUncertainOutbound
   ) {
@@ -173,6 +175,23 @@ export async function updateExternalLink(
       const previousJob = parseDeferredIssueEdit(metadata.deferredIssueEdit);
       if (params.completeDeferredEdit === previousJob?.id)
         delete merged.deferredIssueEdit;
+      if (params.completeRestoredState && previousJob) {
+        if (previousJob.id === params.completeRestoredState) {
+          const repairFields = previousJob.repairFields?.filter(
+            (field) => field !== "state",
+          );
+          if (previousJob.fields.length || repairFields?.length)
+            merged.deferredIssueEdit = {
+              ...previousJob,
+              id: randomUUID(),
+              repairFields,
+            };
+          else delete merged.deferredIssueEdit;
+        } else if (previousJob.repairFields?.includes("state")) {
+          // A newer job may still need a different state. Leave it for replay.
+          merged.syncInitializationPending = true;
+        }
+      }
       if (params.deferredEdit) {
         const { fields, repairFields = [], scope } = params.deferredEdit;
         // The last queued direction for each field supersedes its older intent.

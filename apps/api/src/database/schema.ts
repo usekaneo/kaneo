@@ -8,6 +8,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -1309,6 +1310,33 @@ export const importRunTable = pgTable(
     index("import_run_workspace_created_idx").on(
       table.workspaceId,
       table.createdAt,
+    ),
+  ],
+);
+
+// Keep detached identities out of task responses. The task's current project
+// determines its workspace, including after a project transfer.
+export const detachedGithubIssueTable = pgTable(
+  "detached_github_issue",
+  {
+    taskId: text("task_id")
+      .notNull()
+      .references(() => taskTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    repositoryId: text("repository_id").notNull(),
+    issueNumber: text("issue_number").notNull(),
+    createdFrom: text("created_from"),
+    paused: boolean("paused").notNull().default(false),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.taskId, table.repositoryId, table.issueNumber],
+    }),
+    index("detached_github_issue_repository_idx").on(
+      table.repositoryId,
+      table.issueNumber,
     ),
   ],
 );

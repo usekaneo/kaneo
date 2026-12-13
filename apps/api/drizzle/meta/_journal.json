@@ -547,6 +547,13 @@
       "when": 1795887239166,
       "tag": "0077_auth_lifetimes",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1795887239167,
+      "tag": "0078_detached_github_issue",
+      "breakpoints": true
     }
   ]
 }

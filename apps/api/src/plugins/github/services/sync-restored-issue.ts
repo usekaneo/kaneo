@@ -1,0 +1,72 @@
+import type { Octokit } from "octokit";
+import db from "../../../database";
+import { isStateSyncPaused } from "../../sync/state-sync-paused";
+import type { PluginContext } from "../../types";
+import type { GitHubConfig } from "../config";
+import { linkedTaskScope } from "./integration-task-scope";
+import { reconcileIssueState } from "./reconcile-issue-state";
+import { syncLatestTaskValue } from "./sync-latest-task-value";
+import { isTaskInFinalState } from "./task-service";
+
+// Returning to a repository must not overwrite edits made to the issue while
+// the task was away. Only the destination workflow's state and status follow it.
+export async function syncRestoredIssue(
+  taskId: string,
+  context: PluginContext,
+  link: { id: string; externalId: string },
+  octokit: Octokit,
+) {
+  const config = context.config as GitHubConfig;
+  const params = {
+    owner: config.repositoryOwner,
+    repo: config.repositoryName,
+    issue_number: Number(link.externalId),
+    request: { timeout: 10_000 },
+  };
+  const readState = async () => {
+    const { data } = await octokit.rest.issues.get(params);
+    if (
+      data.pull_request ||
+      data.number !== params.issue_number ||
+      (data.state !== "open" && data.state !== "closed")
+    )
+      throw new Error("Cannot verify the original GitHub issue");
+    return data.state;
+  };
+  const state = await readState();
+  const task = await db.query.taskTable.findFirst({
+    where: linkedTaskScope(taskId, context.projectId),
+  });
+  if (!task) return false;
+  if (isStateSyncPaused(task.status)) return true;
+  const target = (await isTaskInFinalState(task)) ? "closed" : "open";
+  const binding = {
+    type: "github",
+    config: JSON.stringify(config),
+    requireCurrentState: true,
+  };
+  // Re-closing a GitHub issue can replace the original close reason.
+  if (state === target)
+    return reconcileIssueState(
+      { id: link.id, taskId },
+      { id: context.integrationId, projectId: context.projectId },
+      target,
+      binding,
+    );
+  return syncLatestTaskValue(
+    taskId,
+    context.projectId,
+    { id: link.id, integrationId: context.integrationId },
+    "state",
+    target,
+    async (value) =>
+      (
+        await octokit.rest.issues.update({
+          ...params,
+          state: value === "closed" ? "closed" : "open",
+        })
+      ).data.updated_at,
+    readState,
+    binding,
+  );
+}

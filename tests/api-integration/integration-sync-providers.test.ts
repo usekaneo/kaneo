@@ -1695,72 +1695,131 @@ describe.each(["github", "gitea", "gitlab"] as const)(
       });
     });
 
-    it("admits only matching repository issues and deduplicates concurrent webhooks", async () => {
-      const f = await setup(type);
-      async function receive(labels: string[]) {
-        if (type === "github")
-          return handleIssueOpened(
-            {
-              action: "opened",
-              installation: { id: 2 },
-              issue: {
-                number: 99,
-                title: "Repository issue",
-                body: "Body",
-                html_url: "https://github.com/team/repo/issues/99",
-                labels,
-                user: { login: "author" },
-              },
-              repository: {
-                id: 1,
-                owner: { login: "team" },
-                name: "repo",
-                full_name: "team/repo",
-              },
-            },
-            f.integration.id,
-          );
-        if (type === "gitea")
-          return handleGiteaIssueOpened(
-            {
-              action: "opened",
-              issue: {
-                number: 99,
-                title: "Repository issue",
-                body: "Body",
-                html_url: "https://git.example/team/repo/issues/99",
-                labels,
-                user: { login: "author" },
-              },
-              repository: {
-                owner: { login: "team" },
-                name: "repo",
-                html_url: "https://git.example/team/repo",
-              },
-            },
-            f.integration.id,
-          );
-        return handleGitlabIssueOpened(
+    async function receive(
+      f: Awaited<ReturnType<typeof setup>>,
+      labels: string[],
+      body = "Body",
+      number = 99,
+    ) {
+      if (type === "github")
+        return handleIssueOpened(
           {
-            object_attributes: {
-              iid: 99,
+            action: "opened",
+            installation: { id: 2 },
+            issue: {
+              number,
               title: "Repository issue",
-              description: "Body",
-              url: "https://gitlab.example/team/repo/-/issues/99",
+              body,
+              html_url: `https://github.com/team/repo/issues/${number}`,
+              labels,
+              user: { login: "author" },
             },
-            labels: labels.map((title) => ({ title })),
-            project: {
+            repository: {
+              id: 1,
+              owner: { login: "team" },
               name: "repo",
-              path_with_namespace: "team/repo",
-              web_url: "https://gitlab.example/team/repo",
+              full_name: "team/repo",
             },
           },
           f.integration.id,
         );
+      if (type === "gitea")
+        return handleGiteaIssueOpened(
+          {
+            action: "opened",
+            issue: {
+              number,
+              title: "Repository issue",
+              body,
+              html_url: `https://git.example/team/repo/issues/${number}`,
+              labels,
+              user: { login: "author" },
+            },
+            repository: {
+              owner: { login: "team" },
+              name: "repo",
+              html_url: "https://git.example/team/repo",
+            },
+          },
+          f.integration.id,
+        );
+      return handleGitlabIssueOpened(
+        {
+          object_attributes: {
+            iid: number,
+            title: "Repository issue",
+            description: body,
+            url: `https://gitlab.example/team/repo/-/issues/${number}`,
+          },
+          labels: labels.map((title) => ({ title })),
+          project: {
+            name: "repo",
+            path_with_namespace: "team/repo",
+            web_url: "https://gitlab.example/team/repo",
+          },
+        },
+        f.integration.id,
+      );
+    }
+
+    it("waits for the outgoing link when the issue webhook beats the create response", async () => {
+      const f = await setup(type);
+      await f.assign();
+      const gate = Promise.withResolvers<void>();
+      const started = Promise.withResolvers<string>();
+      create.mockImplementationOnce(async (...args) => {
+        const input = args.at(-1);
+        started.resolve(input.body ?? input.description);
+        await gate.promise;
+        const issue = {
+          number: 12,
+          iid: 12,
+          title: f.task.title,
+          state: "open",
+          html_url: "https://git.example/team/repo/issues/12",
+          web_url: "https://gitlab.example/team/repo/-/issues/12",
+        };
+        return { ...issue, data: issue };
+      });
+      const exporting = reconcileTaskSync(f.project.id, f.task.id);
+      const body = await started.promise;
+      const webhook = receive(f, ["export"], body, 12);
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 150));
+      } finally {
+        gate.resolve();
+        await Promise.all([webhook, exporting]);
       }
-      await receive(["other"]);
+      expect(await db.query.taskTable.findMany()).toHaveLength(1);
+      expect(await db.query.externalLinkTable.findMany()).toMatchObject([
+        {
+          taskId: f.task.id,
+          integrationId: f.integration.id,
+          externalId: "12",
+        },
+      ]);
+      await receive(f, ["export"], body, 13);
+      expect(await db.query.taskTable.findMany()).toHaveLength(2);
+    });
+
+    it("imports a copied footer for an unlinked task", async () => {
+      const f = await setup(type);
+      await receive(
+        f,
+        ["export"],
+        `Copied text\n\n---\n<sub>Task: ${f.task.id}</sub>`,
+      );
+      const links = await db.query.externalLinkTable.findMany();
+      expect(links).toHaveLength(1);
+      expect(links[0]!.taskId).not.toBe(f.task.id);
+      expect(await db.query.taskTable.findMany()).toHaveLength(2);
+    });
+
+    it("admits only matching repository issues and deduplicates concurrent webhooks", async () => {
+      const f = await setup(type);
+      await receive(f, ["other"]);
       expect(await db.query.externalLinkTable.findMany()).toHaveLength(0);
-      await Promise.all([receive(["export"]), receive(["export"])]);
+      await Promise.all([receive(f, ["export"]), receive(f, ["export"])]);
       const links = await db.query.externalLinkTable.findMany();
       expect(links).toHaveLength(1);
       expect(links[0]!.externalId).toBe("99");

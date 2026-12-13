@@ -72,6 +72,13 @@ vi.mock("../../../../../apps/api/src/plugins/sync/eligibility", () => ({
   canSyncTask: async () => true,
 }));
 
+vi.mock(
+  "../../../../../apps/api/src/plugins/github/services/detached-issue",
+  () => ({
+    isDetachedGithubIssue: async () => false,
+  }),
+);
+
 vi.mock("../../../../../apps/api/src/database", () => ({
   default: mocks.mockDb,
 }));

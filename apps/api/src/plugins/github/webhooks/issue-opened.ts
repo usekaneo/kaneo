@@ -2,6 +2,7 @@ import { acceptsIssue } from "../../sync/rules";
 import { importIssueLabels } from "../../sync/issue-labels";
 import { canSyncTask } from "../../sync/eligibility";
 import { createIssueWrite } from "../../sync/dispatch-issue-write";
+import { waitForIssueCreation } from "../../sync/wait-for-issue-creation";
 import { and, eq } from "drizzle-orm";
 import db from "../../../database";
 import { publishEvent } from "../../../events";
@@ -13,6 +14,7 @@ import {
 } from "../../../database/schema";
 import { claimTaskNumber } from "../../../task/controllers/claim-task-numbers";
 import type { GitHubConfig } from "../config";
+import { isDetachedGithubIssue } from "../services/detached-issue";
 import { createExternalLink, findExternalLink } from "../services/link-manager";
 import { confirmedFieldLabels } from "../../sync/field-labels";
 import { findAllIntegrationsByRepo } from "../services/task-service";
@@ -81,6 +83,7 @@ export async function handleIssueOpened(
     const priority = extractIssuePriority(issue.labels);
     const status = extractIssueStatus(issue.labels);
 
+    await waitForIssueCreation(integration.id, issue.body);
     const result = await db.transaction(async (tx) => {
       // Use the same integration lock as resumable imports before checking the
       // link. The task and link must either both commit or both roll back.
@@ -97,7 +100,16 @@ export async function handleIssueOpened(
         String(issue.number),
         tx,
       );
-      if (existingLink) return null;
+      if (
+        existingLink ||
+        (await isDetachedGithubIssue(
+          tx,
+          integration.project.workspaceId,
+          repository.id,
+          issue.number,
+        ))
+      )
+        return null;
       const targetStatus = await resolveTargetStatus(
         projectId,
         closed ? "issue_closed" : "issue_opened",

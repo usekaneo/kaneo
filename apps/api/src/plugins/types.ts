@@ -2,6 +2,7 @@ export type PluginContext = {
   integrationId: string;
   projectId: string;
   config: Record<string, unknown>;
+  restoreOnly?: boolean;
 };
 
 export type TaskCreatedEvent = {

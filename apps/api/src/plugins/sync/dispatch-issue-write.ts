@@ -3,6 +3,7 @@ import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import db from "../../database";
 import { labelTable, taskTable } from "../../database/schema";
 import { withIntegrationLink } from "../github/services/with-integration-link";
+import { isTaskInFinalState } from "../github/services/task-service";
 import { canSyncTask } from "./eligibility";
 import { readSyncRules } from "./rules";
 import { sameConfig } from "./same-config";
@@ -12,7 +13,7 @@ export async function dispatchIssueWrite<T>(
   link: { id: string; taskId: string; integrationId: string | null },
   expectedConfig: string | undefined,
   send: () => Promise<T>,
-  options: { issueState?: boolean } = {},
+  options: { issueState?: boolean; expectedState?: string } = {},
 ): Promise<{ value: T } | undefined> {
   if (!link.integrationId) return;
   const integration = await db.query.integrationTable.findFirst({
@@ -54,9 +55,15 @@ export async function dispatchIssueWrite<T>(
         if (options.issueState) {
           const task = await tx.query.taskTable.findFirst({
             where: eq(taskTable.id, link.taskId),
-            columns: { status: true },
+            columns: { status: true, projectId: true, columnId: true },
           });
           if (!task || isStateSyncPaused(task.status)) return;
+          if (options.expectedState !== undefined) {
+            const current = (await isTaskInFinalState(task, tx))
+              ? "closed"
+              : "open";
+            if (current !== options.expectedState) return;
+          }
         }
         // Start the request while pause/rule/label writes are excluded. Settle it
         // after commit so provider latency never holds these row locks.
