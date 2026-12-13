@@ -2,7 +2,11 @@ import { createHash, randomUUID } from "node:crypto";
 import { createId } from "@paralleldrive/cuid2";
 import { and, eq, gt } from "drizzle-orm";
 import db from "../database";
-import { sessionTable, userTable } from "../database/schema";
+import {
+  mcpOauthStateTable,
+  sessionTable,
+  userTable,
+} from "../database/schema";
 import { notBannedCondition } from "../utils/user-ban";
 import { consumeState, getState, putState } from "./oauth-store";
 
@@ -28,8 +32,12 @@ export type AuthorizationRequest = {
   state?: string;
 };
 
-// Clients re-register on invalid_client, so the TTL only bounds table growth.
-const clientTtlMs = 30 * 24 * 60 * 60 * 1000;
+// Keep unauthenticated registrations short enough to limit table-fill abuse
+// while still outliving the 30-day access token, then extend to a year once a
+// user actually authorizes the client in exchangeCode.
+export const ACCESS_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60;
+export const CLIENT_TTL_MS = 60 * 24 * 60 * 60 * 1000;
+export const AUTHORIZED_CLIENT_TTL_MS = 365 * 24 * 60 * 60 * 1000;
 const codeTtlMs = 5 * 60 * 1000;
 const requestTtlMs = 10 * 60 * 1000;
 
@@ -54,7 +62,7 @@ export async function registerClient(params: {
     "client",
     clientId,
     client,
-    new Date(Date.now() + clientTtlMs),
+    new Date(Date.now() + CLIENT_TTL_MS),
   );
   return client;
 }
@@ -149,7 +157,7 @@ export async function exchangeCode(
     if (!approver || approver.expiresAt <= new Date()) return null;
 
     const sessionToken = randomUUID();
-    const expiresIn = 30 * 24 * 60 * 60;
+    const expiresIn = ACCESS_TOKEN_TTL_SECONDS;
     await tx.insert(sessionTable).values({
       id: createId(),
       token: sessionToken,
@@ -158,6 +166,15 @@ export async function exchangeCode(
       createdAt: new Date(),
       updatedAt: new Date(),
     });
+    await tx
+      .update(mcpOauthStateTable)
+      .set({ expiresAt: new Date(Date.now() + AUTHORIZED_CLIENT_TTL_MS) })
+      .where(
+        and(
+          eq(mcpOauthStateTable.kind, "client"),
+          eq(mcpOauthStateTable.key, stored.clientId),
+        ),
+      );
     return { accessToken: sessionToken, expiresIn };
   });
 }
