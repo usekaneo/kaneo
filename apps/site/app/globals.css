@@ -5,6 +5,10 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --color-brand-navy: var(--brand-navy);
+  --color-brand-body: var(--brand-body);
+  --color-brand-tint: var(--brand-tint);
+  --color-brand-line: var(--brand-line);
   --animate-skeleton: skeleton 2s -1s infinite linear;
   --font-sans: var(--font-sans);
   --font-heading: var(--font-heading);
@@ -62,6 +66,10 @@
 }
 
 :root {
+  --brand-navy: #0e1c44;
+  --brand-body: #4b5672;
+  --brand-tint: #f1f6fd;
+  --brand-line: #e3e8f2;
   --font-sans:
     "Geist Variable",
     ui-sans-serif,
@@ -79,26 +87,26 @@
     "Courier New",
     monospace;
   --radius: 0.625rem;
-  --accent: --alpha(var(--color-black) / 4%);
-  --accent-foreground: var(--color-neutral-800);
+  --accent: #e8effb;
+  --accent-foreground: var(--brand-navy);
   --background: var(--color-white);
-  --border: --alpha(var(--color-black) / 8%);
+  --border: var(--brand-line);
   --card: var(--color-white);
-  --card-foreground: var(--color-neutral-800);
+  --card-foreground: var(--brand-navy);
   --destructive: var(--color-red-500);
   --destructive-foreground: var(--color-red-700);
-  --foreground: var(--color-neutral-800);
+  --foreground: var(--brand-navy);
   --info: var(--color-blue-500);
   --info-foreground: var(--color-blue-700);
   --input: --alpha(var(--color-black) / 10%);
-  --muted: --alpha(var(--color-black) / 4%);
-  --muted-foreground: color-mix(in srgb, var(--color-neutral-500) 90%, var(--color-black));
+  --muted: var(--brand-tint);
+  --muted-foreground: var(--brand-body);
   --popover: var(--color-white);
-  --popover-foreground: var(--color-neutral-800);
-  --primary: var(--color-neutral-800);
+  --popover-foreground: var(--brand-navy);
+  --primary: var(--brand-navy);
   --primary-foreground: var(--color-neutral-50);
-  --ring: var(--color-neutral-400);
-  --secondary: --alpha(var(--color-black) / 4%);
+  --ring: #5874ae;
+  --secondary: var(--brand-tint);
   --secondary-foreground: var(--color-neutral-800);
   --success: var(--color-emerald-500);
   --success-foreground: var(--color-emerald-700);
@@ -109,7 +117,7 @@
   --chart-3: var(--color-cyan-900);
   --chart-4: var(--color-amber-400);
   --chart-5: var(--color-amber-500);
-  --sidebar: var(--color-neutral-50);
+  --sidebar: var(--brand-tint);
   --sidebar-foreground: color-mix(
     in srgb,
     var(--color-neutral-800) 64%,
@@ -129,26 +137,22 @@
 .dark {
   --accent: --alpha(var(--color-white) / 4%);
   --accent-foreground: var(--color-neutral-100);
-  --background: color-mix(
-    in srgb,
-    var(--color-neutral-950) 96%,
-    var(--color-white)
-  );
+  --background: #0b1327;
   --border: --alpha(var(--color-white) / 6%);
   --card: color-mix(in srgb, var(--background) 98%, var(--color-white));
   --card-foreground: var(--color-neutral-100);
   --destructive: color-mix(in srgb, var(--color-red-500) 90%, var(--color-white));
   --destructive-foreground: var(--color-red-400);
-  --foreground: var(--color-neutral-100);
+  --foreground: #eef4ff;
   --info: var(--color-blue-500);
   --info-foreground: var(--color-blue-400);
   --input: --alpha(var(--color-white) / 8%);
   --muted: --alpha(var(--color-white) / 4%);
-  --muted-foreground: color-mix(in srgb, var(--color-neutral-500) 90%, var(--color-white));
+  --muted-foreground: #b5c3df;
   --popover: color-mix(in srgb, var(--background) 98%, var(--color-white));
   --popover-foreground: var(--color-neutral-100);
-  --primary: var(--color-neutral-100);
-  --primary-foreground: var(--color-neutral-800);
+  --primary: #e0ebff;
+  --primary-foreground: var(--brand-navy);
   --ring: var(--color-neutral-500);
   --secondary: --alpha(var(--color-white) / 4%);
   --secondary-foreground: var(--color-neutral-100);
@@ -161,11 +165,7 @@
   --chart-3: var(--color-amber-500);
   --chart-4: var(--color-purple-500);
   --chart-5: var(--color-rose-500);
-  --sidebar: color-mix(
-    in srgb,
-    var(--color-neutral-950) 97%,
-    var(--color-white)
-  );
+  --sidebar: #131f3b;
   --sidebar-foreground: color-mix(
     in srgb,
     var(--color-neutral-100) 64%,

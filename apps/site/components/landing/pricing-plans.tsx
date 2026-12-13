@@ -2,7 +2,7 @@
 
 import NumberFlow from "@number-flow/react";
 import { ArrowRight, Check } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 const APP_URL = "https://cloud.kaneo.app";
@@ -91,118 +91,119 @@ const plans: Plan[] = [
   },
 ];
 
-export function PricingPlans() {
+export function PricingPlans({ intro }: { intro: ReactNode }) {
   const [interval, setInterval] = useState<Interval>("annual");
 
   return (
     <div>
-      <div className="inline-flex rounded-lg border bg-sidebar p-1 text-sm">
-        {(["monthly", "annual"] as const).map((value) => (
-          <button
-            key={value}
-            type="button"
-            onClick={() => setInterval(value)}
-            aria-pressed={interval === value}
-            className={`inline-flex min-h-10 items-center gap-2 rounded-md px-3 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 sm:px-4 ${
-              interval === value
-                ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <span className="capitalize">{value}</span>
-            {value === "annual" && (
-              <span className="whitespace-nowrap rounded-sm bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary">
-                2 months free
-              </span>
-            )}
-          </button>
-        ))}
+      <div className="flex flex-col items-start gap-6 md:flex-row md:items-end md:justify-between">
+        {intro}
+        <div className="flex shrink-0 rounded-full border bg-sidebar p-1 text-sm">
+          {(["monthly", "annual"] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setInterval(value)}
+              aria-pressed={interval === value}
+              className={`inline-flex min-h-10 items-center gap-2 rounded-full px-3 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 sm:px-4 ${
+                interval === value
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <span className="capitalize">{value}</span>
+              {value === "annual" && (
+                <span className="whitespace-nowrap rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary">
+                  2 months free
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="mt-8 overflow-hidden rounded-xl border bg-background">
-        <div className="grid grid-cols-1 divide-y divide-border lg:grid-cols-3 lg:divide-x lg:divide-y-0">
-          {plans.map((plan) => {
-            const price = interval === "monthly" ? plan.monthly : plan.annual;
-            const href = plan.checkout
-              ? `${APP_URL}/auth/sign-up?checkout=${plan.checkout}-${interval}`
-              : plan.cta.href;
-            return (
-              <article
-                key={plan.name}
-                id={plan.id}
-                className={`flex min-w-0 scroll-mt-24 flex-col p-6 lg:p-8 ${
-                  plan.highlighted ? "bg-sidebar" : "bg-background"
-                }`}
-              >
-                <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-medium text-base">{plan.name}</h2>
-                  {plan.highlighted ? (
-                    <span className="rounded-md border bg-background px-2 py-1 text-xs text-muted-foreground">
-                      Most popular
-                    </span>
-                  ) : null}
-                </div>
-                <p className="mt-1 text-muted-foreground text-sm">
-                  {plan.tagline}
-                </p>
-
-                <div className="mt-8 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                  <NumberFlow
-                    value={price.price}
-                    locales="en-US"
-                    format={{
-                      style: "currency",
-                      currency: "USD",
-                      maximumFractionDigits: 0,
-                    }}
-                    transformTiming={{
-                      duration: 250,
-                      easing: "cubic-bezier(0.23, 1, 0.32, 1)",
-                    }}
-                    opacityTiming={{
-                      duration: 150,
-                      easing: "cubic-bezier(0.23, 1, 0.32, 1)",
-                    }}
-                    respectMotionPreference
-                    className="text-5xl font-medium tracking-tight tabular-nums"
-                  />
-                  <span className="text-muted-foreground text-sm">
-                    {price.suffix}
+      <div className="mt-9 grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-5">
+        {plans.map((plan) => {
+          const price = interval === "monthly" ? plan.monthly : plan.annual;
+          const href = plan.checkout
+            ? `${APP_URL}/auth/sign-up?checkout=${plan.checkout}-${interval}`
+            : plan.cta.href;
+          return (
+            <article
+              key={plan.name}
+              id={plan.id}
+              className={`flex min-w-0 scroll-mt-24 flex-col rounded-[22px] p-6 sm:p-8 ${
+                plan.highlighted
+                  ? "bg-brand-navy text-white [--foreground:#fff] [--muted-foreground:#cfdbf4] [--primary:#fff] [--primary-foreground:var(--brand-navy)]"
+                  : "border bg-card"
+              }`}
+            >
+              <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
+                <h2 className="font-semibold text-xl">{plan.name}</h2>
+                {plan.highlighted ? (
+                  <span className="rounded-full bg-white/12 px-3 py-1 text-xs font-medium text-white">
+                    Most popular
                   </span>
-                </div>
-                <p className="mt-1.5 text-muted-foreground text-sm">
-                  {price.note}
-                </p>
+                ) : null}
+              </div>
+              <p className="mt-1 text-muted-foreground text-sm">
+                {plan.tagline}
+              </p>
 
-                <ul className="mt-8 flex-1 space-y-3 text-sm">
-                  {plan.features.map((feature) => (
-                    <li key={feature} className="flex items-start gap-2.5">
-                      <Check
-                        aria-hidden="true"
-                        className="mt-0.5 h-4 w-4 shrink-0 text-primary"
-                      />
-                      <span className="text-foreground/90">{feature}</span>
-                    </li>
-                  ))}
-                </ul>
+              <div className="mt-6 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <NumberFlow
+                  value={price.price}
+                  locales="en-US"
+                  format={{
+                    style: "currency",
+                    currency: "USD",
+                    maximumFractionDigits: 0,
+                  }}
+                  transformTiming={{
+                    duration: 250,
+                    easing: "cubic-bezier(0.23, 1, 0.32, 1)",
+                  }}
+                  opacityTiming={{
+                    duration: 150,
+                    easing: "cubic-bezier(0.23, 1, 0.32, 1)",
+                  }}
+                  respectMotionPreference
+                  className="text-5xl font-semibold tracking-tight tabular-nums"
+                />
+                <span className="text-muted-foreground text-sm">
+                  {price.suffix}
+                </span>
+              </div>
+              <p className="mt-1.5 text-muted-foreground text-sm">
+                {price.note}
+              </p>
 
-                <Button
-                  variant={plan.highlighted ? "default" : "outline"}
-                  size="lg"
-                  className={`mt-8 h-12 w-full gap-3 px-4 text-sm sm:h-12 ${
-                    plan.cta.event
-                      ? `plausible-event-name=${plan.cta.event}`
-                      : ""
-                  }`}
-                  render={<a href={href} />}
-                >
-                  {plan.cta.label}
-                  <ArrowRight aria-hidden="true" className="size-4" />
-                </Button>
-              </article>
-            );
-          })}
-        </div>
+              <Button
+                variant={plan.highlighted ? "default" : "outline"}
+                size="lg"
+                className={`mt-6 h-12 w-full gap-3 rounded-full px-4 text-sm sm:h-12 ${
+                  plan.cta.event ? `plausible-event-name=${plan.cta.event}` : ""
+                }`}
+                render={<a href={href} />}
+              >
+                {plan.cta.label}
+                <ArrowRight aria-hidden="true" className="size-4" />
+              </Button>
+
+              <ul className="mt-6 flex-1 space-y-3 border-t border-current/15 pt-6 text-sm">
+                {plan.features.map((feature) => (
+                  <li key={feature} className="flex items-start gap-2.5">
+                    <Check
+                      aria-hidden="true"
+                      className="mt-0.5 h-4 w-4 shrink-0 text-primary"
+                    />
+                    <span className="text-foreground/90">{feature}</span>
+                  </li>
+                ))}
+              </ul>
+            </article>
+          );
+        })}
       </div>
     </div>
   );

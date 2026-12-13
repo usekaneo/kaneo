@@ -1,3 +1,4 @@
+import { SitePage } from "@/components/landing/site-page";
 import { formatBlogDate } from "@/lib/blog/format";
 import type { BlogPost } from "@/lib/blog/types";
 import { blogCategoryPath, blogPath } from "@/lib/blog/types";
@@ -6,9 +7,7 @@ import { BlogCta } from "./blog-cta";
 import { BlogPostCard } from "./blog-post-card";
 import { BlogToc } from "./blog-toc";
 import { FadeIn } from "./fade-in";
-import { Footer } from "./footer";
 import { breadcrumbJsonLd, JsonLd } from "./json-ld";
-import { Navbar } from "./navbar";
 import { PageIntro } from "./page-intro";
 import { SectionSeparator } from "./section-separator";
 
@@ -40,7 +39,7 @@ export function BlogPostPage({
   const [opening, remainder] = splitBeforeHeading(post.html, 3);
 
   return (
-    <>
+    <SitePage>
       <JsonLd
         data={breadcrumbJsonLd([
           { name: "Kaneo", path: "/" },
@@ -79,113 +78,106 @@ export function BlogPostPage({
           },
         }}
       />
-      <Navbar />
-      <main className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
-        <section className="px-6 pt-14 pb-10 md:pt-20 md:pb-16 lg:pt-24">
-          <div className="mx-auto w-full max-w-6xl">
-            <PageIntro
-              eyebrow={
-                <div className="flex flex-wrap items-center gap-2">
-                  <a
-                    className="hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4"
-                    href="/blog"
-                  >
-                    Blog
-                  </a>
-                  <span aria-hidden="true">/</span>
-                  <a
-                    className="hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4"
-                    href={blogCategoryPath(post.category.slug)}
-                  >
-                    {post.category.name}
-                  </a>
-                </div>
-              }
-              title={post.title}
-              description={post.description}
-            >
-              <FadeIn delay={180}>
-                <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-3">
-                  <BlogByline author={post.author} />
-                  <span
-                    aria-hidden="true"
-                    className="h-4 w-px bg-border max-sm:hidden"
+      <section className="px-6 pt-14 pb-10 md:pt-16 md:pb-16 ">
+        <div className="mx-auto w-full max-w-[1200px]">
+          <PageIntro
+            align="start"
+            eyebrow={
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  className="hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4"
+                  href="/blog"
+                >
+                  Blog
+                </a>
+                <span aria-hidden="true">/</span>
+                <a
+                  className="hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4"
+                  href={blogCategoryPath(post.category.slug)}
+                >
+                  {post.category.name}
+                </a>
+              </div>
+            }
+            title={post.title}
+            description={post.description}
+          >
+            <FadeIn delay={180}>
+              <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-3">
+                <BlogByline author={post.author} />
+                <span
+                  aria-hidden="true"
+                  className="h-4 w-px bg-border max-sm:hidden"
+                />
+                <p className="text-foreground/50 text-sm">
+                  <time dateTime={post.date}>{formatBlogDate(post.date)}</time>
+                  {" · "}
+                  {post.readingTimeMinutes} min read
+                </p>
+              </div>
+            </FadeIn>
+          </PageIntro>
+        </div>
+      </section>
+
+      <SectionSeparator>
+        <section className="px-6 py-12 md:py-16">
+          <div className="mx-auto w-full max-w-[1200px] lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-12">
+            <article className="mx-auto w-full max-w-3xl lg:mx-0">
+              <div
+                className="blog-prose"
+                // eslint-disable-next-line react/no-danger -- post bodies are trusted markdown files in this repository, rendered to HTML at build time.
+                dangerouslySetInnerHTML={{ __html: opening }}
+              />
+
+              {remainder ? (
+                <>
+                  <div className="mt-12">
+                    <BlogCta />
+                  </div>
+                  <div
+                    className="blog-prose mt-12"
+                    // eslint-disable-next-line react/no-danger -- post bodies are trusted markdown files in this repository, rendered to HTML at build time.
+                    dangerouslySetInnerHTML={{ __html: remainder }}
                   />
-                  <p className="text-foreground/50 text-sm">
-                    <time dateTime={post.date}>
-                      {formatBlogDate(post.date)}
-                    </time>
-                    {" · "}
-                    {post.readingTimeMinutes} min read
-                  </p>
-                </div>
-              </FadeIn>
-            </PageIntro>
+                </>
+              ) : null}
+
+              <div className="mt-14 lg:hidden">
+                <BlogCta compact />
+              </div>
+
+              {post.updatedOn ? (
+                <p className="mt-8 text-foreground/50 text-xs">
+                  Last updated {formatBlogDate(post.updatedOn)}.
+                </p>
+              ) : null}
+            </article>
+
+            <aside className="max-lg:hidden">
+              <div className="sticky top-24 space-y-8">
+                <BlogCta compact />
+                <BlogToc entries={post.toc} />
+              </div>
+            </aside>
           </div>
         </section>
+      </SectionSeparator>
 
+      {related.length > 0 ? (
         <SectionSeparator>
           <section className="px-6 py-12 md:py-16">
-            <div className="mx-auto w-full max-w-6xl lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-12">
-              <article className="mx-auto w-full max-w-3xl lg:mx-0">
-                <div
-                  className="blog-prose"
-                  // eslint-disable-next-line react/no-danger -- post bodies are trusted markdown files in this repository, rendered to HTML at build time.
-                  dangerouslySetInnerHTML={{ __html: opening }}
-                />
-
-                {remainder ? (
-                  <>
-                    <div className="mt-12">
-                      <BlogCta />
-                    </div>
-                    <div
-                      className="blog-prose mt-12"
-                      // eslint-disable-next-line react/no-danger -- post bodies are trusted markdown files in this repository, rendered to HTML at build time.
-                      dangerouslySetInnerHTML={{ __html: remainder }}
-                    />
-                  </>
-                ) : null}
-
-                <div className="mt-14 lg:hidden">
-                  <BlogCta compact />
-                </div>
-
-                {post.updatedOn ? (
-                  <p className="mt-8 text-foreground/50 text-xs">
-                    Last updated {formatBlogDate(post.updatedOn)}.
-                  </p>
-                ) : null}
-              </article>
-
-              <aside className="max-lg:hidden">
-                <div className="sticky top-24 space-y-8">
-                  <BlogCta compact />
-                  <BlogToc entries={post.toc} />
-                </div>
-              </aside>
+            <div className="mx-auto w-full max-w-[1200px]">
+              <h2 className="text-2xl font-medium md:text-3xl">Keep reading</h2>
+              <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {related.map((item) => (
+                  <BlogPostCard key={item.slug} post={item} />
+                ))}
+              </div>
             </div>
           </section>
         </SectionSeparator>
-
-        {related.length > 0 ? (
-          <SectionSeparator>
-            <section className="px-6 py-12 md:py-16">
-              <div className="mx-auto w-full max-w-6xl">
-                <h2 className="text-2xl font-medium md:text-3xl">
-                  Keep reading
-                </h2>
-                <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                  {related.map((item) => (
-                    <BlogPostCard key={item.slug} post={item} />
-                  ))}
-                </div>
-              </div>
-            </section>
-          </SectionSeparator>
-        ) : null}
-      </main>
-      <Footer />
-    </>
+      ) : null}
+    </SitePage>
   );
 }

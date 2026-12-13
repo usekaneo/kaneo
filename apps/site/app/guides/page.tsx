@@ -1,13 +1,12 @@
+import { landing } from "@/lib/landing";
+import { SitePage } from "@/components/landing/site-page";
 import type { Metadata } from "next";
 import { BlogPostCard } from "@/components/landing/blog-post-card";
 import { ContentCard } from "@/components/landing/content-card";
-import { Footer } from "@/components/landing/footer";
 import { breadcrumbJsonLd, JsonLd } from "@/components/landing/json-ld";
-import { Navbar } from "@/components/landing/navbar";
 import { PageIntro } from "@/components/landing/page-intro";
 import { SectionSeparator } from "@/components/landing/section-separator";
 import { getPosts } from "@/lib/blog";
-import { formatBlogDateShort } from "@/lib/blog/format";
 import { guidePath } from "@/lib/guides";
 import { guideGroups } from "@/lib/guides/groups";
 import { withSocialMetadata } from "@/lib/metadata";
@@ -23,7 +22,7 @@ export default function Page() {
   const posts = getPosts().slice(0, 3);
 
   return (
-    <>
+    <SitePage>
       <JsonLd
         data={breadcrumbJsonLd([
           { name: "Kaneo", path: "/" },
@@ -45,37 +44,43 @@ export default function Page() {
             })),
         }}
       />
-      <Navbar />
-      <main className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
-        <section className="px-6 pt-14 pb-16 md:pt-20 md:pb-20 lg:pt-24">
-          <div className="mx-auto w-full max-w-6xl">
-            <PageIntro
-              eyebrow="Guides"
-              title={<>Straight answers about project tools</>}
-              description="The questions people actually ask before choosing a project manager, answered without pretending Kaneo is the answer to all of them."
-            />
+      <section className="px-6 py-12 md:py-20">
+        <div className="mx-auto w-full max-w-[1200px]">
+          <PageIntro
+            title={landing.interior.guidesTitle}
+            description={landing.interior.guidesLead}
+          />
 
-            <div className="mt-12 space-y-14">
+          <div className="mt-10 grid items-start gap-10 lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-12">
+            <nav
+              aria-label={landing.interior.guidesNavigation}
+              className="flex flex-col rounded-[20px] border bg-sidebar px-5 py-3 lg:sticky lg:top-6"
+            >
+              {guideGroups.map((group) => (
+                <a
+                  key={group.id}
+                  href={`#${group.id}`}
+                  className="flex min-h-11 items-center rounded-sm px-1 text-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  {group.title}
+                </a>
+              ))}
+            </nav>
+            <div className="space-y-12">
               {guideGroups.map((group) => (
                 <section aria-labelledby={group.id} key={group.id}>
                   <h2
-                    className="scroll-mt-24 font-medium text-2xl md:text-3xl"
+                    className="scroll-mt-8 text-2xl font-semibold md:text-3xl"
                     id={group.id}
                   >
                     {group.title}
                   </h2>
-                  <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="mt-4 grid gap-x-8 sm:grid-cols-2">
                     {group.guides.map((guide) => (
                       <ContentCard
                         body={guide.summary}
                         href={guidePath(guide.slug)}
                         key={guide.slug}
-                        meta={[
-                          "Guide",
-                          <time dateTime={guide.updatedOn} key="updated">
-                            Updated {formatBlogDateShort(guide.updatedOn)}
-                          </time>,
-                        ]}
                         title={guide.question}
                       />
                     ))}
@@ -84,34 +89,33 @@ export default function Page() {
               ))}
             </div>
           </div>
-        </section>
+        </div>
+      </section>
 
-        {posts.length > 0 ? (
-          <SectionSeparator>
-            <section className="px-6 py-12 md:py-16">
-              <div className="mx-auto w-full max-w-6xl">
-                <div className="flex flex-wrap items-baseline justify-between gap-4">
-                  <h2 className="font-medium text-2xl md:text-3xl">
-                    Latest from the blog
-                  </h2>
-                  <a
-                    className="text-muted-foreground text-sm transition-colors hover:text-foreground"
-                    href="/blog"
-                  >
-                    All posts
-                  </a>
-                </div>
-                <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                  {posts.map((post) => (
-                    <BlogPostCard key={post.slug} post={post} />
-                  ))}
-                </div>
+      {posts.length > 0 ? (
+        <SectionSeparator>
+          <section className="px-6 py-12 md:py-16">
+            <div className="mx-auto w-full max-w-[1200px]">
+              <div className="flex flex-wrap items-baseline justify-between gap-4">
+                <h2 className="font-medium text-2xl md:text-3xl">
+                  Latest from the blog
+                </h2>
+                <a
+                  className="text-muted-foreground text-sm transition-colors hover:text-foreground"
+                  href="/blog"
+                >
+                  All posts
+                </a>
               </div>
-            </section>
-          </SectionSeparator>
-        ) : null}
-      </main>
-      <Footer />
-    </>
+              <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {posts.map((post) => (
+                  <BlogPostCard key={post.slug} post={post} />
+                ))}
+              </div>
+            </div>
+          </section>
+        </SectionSeparator>
+      ) : null}
+    </SitePage>
   );
 }

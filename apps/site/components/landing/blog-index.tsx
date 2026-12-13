@@ -2,7 +2,6 @@ import type { BlogCategory, BlogPost } from "@/lib/blog/types";
 import { blogCategoryPath } from "@/lib/blog/types";
 import { cn } from "@/lib/utils";
 import { BlogPostCard } from "./blog-post-card";
-import { FadeIn } from "./fade-in";
 import { PageIntro } from "./page-intro";
 
 export function BlogCategoryFilter({
@@ -13,10 +12,10 @@ export function BlogCategoryFilter({
   activeSlug?: string;
 }) {
   const chip =
-    "inline-flex min-h-11 items-center rounded-lg border px-4 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4";
+    "inline-flex min-h-11 items-center rounded-full border px-4 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4";
 
   return (
-    <nav aria-label="Blog categories" className="flex flex-wrap gap-2">
+    <nav aria-label="Blog categories" className="flex shrink-0 flex-wrap gap-2">
       <a
         className={cn(
           chip,
@@ -66,39 +65,40 @@ export function BlogIndex({
   posts: BlogPost[];
 }) {
   return (
-    <section className="px-6 pt-14 pb-16 md:pt-20 md:pb-20 lg:pt-24">
-      <div className="mx-auto w-full max-w-6xl">
-        <PageIntro eyebrow={eyebrow} title={title} description={description} />
-
-        <FadeIn delay={180}>
-          <div className="mt-10">
-            <BlogCategoryFilter
-              activeSlug={activeSlug}
-              categories={categories}
-            />
-          </div>
-        </FadeIn>
+    <section className="px-6 py-12 md:py-20">
+      <div className="mx-auto w-full max-w-[1200px]">
+        <div className="flex flex-col items-start gap-6 md:flex-row md:items-end md:justify-between">
+          <PageIntro
+            eyebrow={activeSlug ? eyebrow : undefined}
+            title={title}
+            description={description}
+          />
+          <BlogCategoryFilter activeSlug={activeSlug} categories={categories} />
+        </div>
 
         {featured || posts.length > 0 ? (
           <h2 className="sr-only">Posts</h2>
         ) : null}
 
-        {featured ? (
-          <div className="mt-10">
-            <BlogPostCard featured post={featured} />
-          </div>
-        ) : null}
-
-        {posts.length > 0 ? (
-          <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {posts.map((post) => (
-              <BlogPostCard key={post.slug} post={post} />
-            ))}
-          </div>
-        ) : null}
+        <div
+          className={cn(
+            "mt-10",
+            featured &&
+              "grid gap-8 lg:grid-cols-[7fr_5fr] lg:items-start lg:gap-12",
+          )}
+        >
+          {featured ? <BlogPostCard featured post={featured} /> : null}
+          {posts.length > 0 ? (
+            <div className={cn(!featured && "grid gap-x-10 md:grid-cols-2")}>
+              {posts.map((post) => (
+                <BlogPostCard key={post.slug} post={post} />
+              ))}
+            </div>
+          ) : null}
+        </div>
 
         {!featured && posts.length === 0 ? (
-          <p className="mt-10 text-muted-foreground">
+          <p className="text-muted-foreground">
             Nothing here yet. Check back soon.
           </p>
         ) : null}
