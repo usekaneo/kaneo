@@ -12,7 +12,7 @@ import {
 } from "../plugins/generic-webhook/config";
 import { sendDueDateReminder } from "../plugins/generic-webhook/events";
 import { reminderDueCondition } from "./reminder-due-condition";
-import { isReminderDue } from "./reminder-timing";
+import { isReminderDue, remainingLeadMinutes } from "./reminder-timing";
 import { activeIntegrationCondition } from "../plugins/active-integration-condition";
 
 export async function checkProjectWebhookReminders(): Promise<{
@@ -94,7 +94,7 @@ export async function checkProjectWebhookReminders(): Promise<{
           config,
           task.id,
           integration.projectId,
-          leadTimeMinutes,
+          remainingLeadMinutes(task.dueDate, sentAt),
           task.dueDate,
         );
 

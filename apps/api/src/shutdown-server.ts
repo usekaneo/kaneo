@@ -33,20 +33,40 @@ export async function shutdownServer(
   };
   const socketTimer = setTimeout(terminateSockets, 1_000);
 
+  const pending = new Set<string>();
+  let complete = true;
+  async function phase(name: string, run: () => Promise<unknown>) {
+    pending.add(name);
+    try {
+      if ((await run()) === false) {
+        console.warn("Shutdown did not finish", { phase: name });
+        complete = false;
+      }
+    } catch (error) {
+      console.warn("Shutdown step failed", {
+        phase: name,
+        error: error instanceof Error ? error.constructor.name : typeof error,
+      });
+      complete = false;
+    } finally {
+      pending.delete(name);
+    }
+  }
+
   const drain = async () => {
-    // The worker only consumes durable deliveries. An outbound call should
-    // never hold up event handlers, email or the socket adapter.
-    const worker = Promise.allSettled([stopWebhookWorker()]);
-    const stopped = await Promise.allSettled([closed, stopActiveImports()]);
-    await shutdownEventBus();
-    const flushed = await Promise.allSettled([
-      shutdownWebSocketAdapter(),
-      drainPasswordResetDeliveries(),
-      drainSignInEmails(),
+    const worker = phase("webhook worker", stopWebhookWorker);
+    await Promise.all([
+      phase("HTTP server", () => closed),
+      phase("imports", stopActiveImports),
     ]);
-    return [...stopped, ...flushed, ...(await worker)].every(
-      (result) => result.status === "fulfilled" && result.value !== false,
-    );
+    await phase("event handlers", shutdownEventBus);
+    await Promise.all([
+      phase("WebSocket adapter", shutdownWebSocketAdapter),
+      phase("password resets", drainPasswordResetDeliveries),
+      phase("sign-in emails", drainSignInEmails),
+      worker,
+    ]);
+    return complete;
   };
 
   let deadline: ReturnType<typeof setTimeout> | undefined;
@@ -55,6 +75,7 @@ export async function shutdownServer(
       drain(),
       new Promise<false>((resolve) => {
         deadline = setTimeout(() => {
+          console.warn("Shutdown deadline exceeded", { pending: [...pending] });
           terminateSockets();
           if ("closeAllConnections" in server) server.closeAllConnections();
           resolve(false);

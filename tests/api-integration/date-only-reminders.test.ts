@@ -229,7 +229,7 @@ describe("API integration: date-only reminders", () => {
       expect.any(Object),
       task.id,
       task.projectId,
-      840,
+      600,
       task.dueDate,
     );
     expect(await db.select().from(taskReminderSentTable)).toHaveLength(2);

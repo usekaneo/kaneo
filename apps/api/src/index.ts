@@ -45,7 +45,7 @@ import { prepareDatabaseStartup } from "./database/prepare-database-startup";
 import { waitForDatabase } from "./database/wait-for-database";
 import discordIntegration from "./discord-integration";
 import { eventContext } from "./events";
-import { trackEventWork } from "./events/pending";
+import { serverRequests } from "./server-requests";
 import externalLink from "./external-link";
 import genericWebhookIntegration from "./generic-webhook-integration";
 import giteaIntegration, { handleGiteaWebhookRoute } from "./gitea-integration";
@@ -1083,12 +1083,11 @@ export async function startServer(
     process.exit(1);
   }
 
-  let shuttingDown = false;
+  const requests = serverRequests(app.fetch);
 
   const server = serve(
     {
-      // A disconnected client can release the socket while its write is in flight.
-      fetch: (...args) => trackEventWork(Promise.resolve(app.fetch(...args))),
+      fetch: requests.fetch,
       port,
     },
     () => {
@@ -1102,17 +1101,19 @@ export async function startServer(
   const stopWebhookWorker = startWebhookWorker();
 
   const gracefulShutdown = async () => {
-    if (shuttingDown) return;
-    shuttingDown = true;
+    if (!requests.stop()) return;
 
     console.log("🛑 Shutting down gracefully...");
     const complete = await shutdownServer(
       server,
       webSocketServer,
       stopWebhookWorker,
-    ).catch(() => false);
-    if (!complete)
-      console.warn("Server shutdown failed or exceeded its deadline");
+    ).catch((error: unknown) => {
+      console.warn("Server shutdown could not start", {
+        error: error instanceof Error ? error.constructor.name : typeof error,
+      });
+      return false;
+    });
     process.exit(complete ? 0 : 1);
   };
 

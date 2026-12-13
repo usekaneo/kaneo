@@ -1,5 +1,5 @@
 import { once } from "node:events";
-import type { AddressInfo } from "node:net";
+import { createConnection, type AddressInfo } from "node:net";
 import { serve } from "@hono/node-server";
 import { createNodeWebSocket } from "@hono/node-ws";
 import { Hono } from "hono";
@@ -9,6 +9,7 @@ import {
   shutdownEventBus,
   subscribeToEvent,
 } from "../../apps/api/src/events";
+import { serverRequests } from "../../apps/api/src/server-requests";
 import { shutdownServer } from "../../apps/api/src/shutdown-server";
 import { shutdownWebSocketAdapter } from "../../apps/api/src/ws";
 
@@ -23,6 +24,7 @@ vi.mock("../../apps/api/src/ws", () => ({
 afterEach(async () => {
   await shutdownEventBus();
   vi.clearAllMocks();
+  vi.restoreAllMocks();
 });
 
 it("closes upgraded sockets and drains requests, handlers and deliveries in order", async () => {
@@ -85,14 +87,79 @@ it("bounds the whole shutdown when a worker never settles", async () => {
   const server = serve({ fetch: app.fetch, hostname: "127.0.0.1", port: 0 });
   await once(server, "listening");
   const worker = Promise.withResolvers<void>();
+  const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
   try {
     expect(await shutdownServer(server, wss, () => worker.promise, 25)).toBe(
       false,
     );
     expect(server.listening).toBe(false);
     expect(shutdownWebSocketAdapter).toHaveBeenCalledOnce();
+    expect(warning).toHaveBeenCalledWith("Shutdown deadline exceeded", {
+      pending: ["webhook worker"],
+    });
   } finally {
     worker.resolve();
     if (server.listening) server.close();
   }
+});
+
+it("finishes an active request and refuses a later request on the same connection", async () => {
+  const started = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const handler = vi.fn(async () => {
+    started.resolve();
+    await finish.promise;
+    return new Response("saved");
+  });
+  const requests = serverRequests(handler);
+  const server = serve({
+    fetch: requests.fetch,
+    hostname: "127.0.0.1",
+    port: 0,
+  });
+  await once(server, "listening");
+  const client = createConnection(
+    (server.address() as AddressInfo).port,
+    "127.0.0.1",
+  );
+  const request = "GET /task HTTP/1.1\r\nHost: localhost\r\n\r\n";
+  let responses = "";
+  client.on("data", (chunk) => {
+    responses += chunk.toString();
+  });
+  try {
+    client.write(request);
+    await started.promise;
+    expect(requests.stop()).toBe(true);
+    expect(requests.stop()).toBe(false);
+    server.close();
+    const ended = once(client, "end");
+    client.write(request);
+    finish.resolve();
+    await ended;
+    expect(handler).toHaveBeenCalledOnce();
+    expect(responses).toMatch(
+      /200 OK[\s\S]*saved[\s\S]*503 Service Unavailable/i,
+    );
+    expect(responses).toMatch(/Connection: close/i);
+  } finally {
+    finish.resolve();
+    client.destroy();
+    if (server.listening) server.close();
+  }
+});
+
+it("identifies a rejected shutdown step without logging provider messages", async () => {
+  const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const app = new Hono();
+  const { wss } = createNodeWebSocket({ app });
+  const server = serve({ fetch: app.fetch, hostname: "127.0.0.1", port: 0 });
+  await once(server, "listening");
+  const complete = await shutdownServer(server, wss, async () => {
+    throw new TypeError("private message");
+  });
+  expect(complete).toBe(false);
+  expect(warning.mock.calls).toEqual([
+    ["Shutdown step failed", { phase: "webhook worker", error: "TypeError" }],
+  ]);
 });
