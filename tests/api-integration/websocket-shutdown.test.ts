@@ -84,7 +84,10 @@ it("delivers a queued update and the last request's update before disconnecting 
     await entered.promise;
     queue("queued");
     requests.stop();
-    const stopping = shutdownServer(server, sockets.wss, async () => {}, 2_000);
+    const stopping = shutdownServer(server, sockets.wss, async () => {}, {
+      timeoutMs: 2_000,
+      drainUpgrades: requests.drainUpgrades,
+    });
     commit.resolve();
     expect(await (await response).text()).toBe("saved");
     expect((await closed)[0].code).toBe(1001);

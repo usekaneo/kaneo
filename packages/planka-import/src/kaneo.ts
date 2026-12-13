@@ -16,10 +16,40 @@ const MAX_RATE_LIMIT_RETRIES = 3;
 type LimitKind = "rate" | "quota";
 type LimitHandler = (waitMs: number, kind: LimitKind) => void;
 
+// A proxy can return headers immediately but leave the 429 body open.
+// Only inspect a short, complete diagnostic. Otherwise trust the headers.
+async function limitMessage(response: Response) {
+  const reader = response.body?.getReader();
+  if (!reader) return "";
+  const timer = setTimeout(() => {
+    void reader.cancel().catch(() => {});
+  }, 250);
+  const decoder = new TextDecoder();
+  let text = "";
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return (text + decoder.decode()).trim();
+      size += value.byteLength;
+      if (size > 4096) {
+        void reader.cancel().catch(() => {});
+        return "";
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+  } catch {
+    return "";
+  } finally {
+    clearTimeout(timer);
+    reader.releaseLock();
+  }
+}
+
 async function limitKind(response: Response): Promise<LimitKind | "unknown"> {
   const { headers } = response;
   // A quota denial can also carry headers for the key's separate rate window.
-  const text = (await response.text().catch(() => "")).trim();
+  const text = await limitMessage(response);
   let message: unknown = text;
   try {
     message = JSON.parse(text)?.message;
@@ -182,8 +212,9 @@ export class KaneoClient {
     for (let attempt = 0; ; attempt++) {
       const res = await this.send(path, init);
       if (res.status !== 429) return this.parse<T>(path, res);
+      const received = Date.now();
+      const waitMs = retryAfterMs(res.headers.get("Retry-After"), received);
       const kind = await limitKind(res);
-      const waitMs = retryAfterMs(res.headers.get("Retry-After"));
       const tooLong = waitMs !== null && waitMs > MAX_RATE_LIMIT_WAIT_MS;
       if (waitMs === null || tooLong || attempt >= MAX_RATE_LIMIT_RETRIES) {
         // Older servers only distinguished long quota waits by the absence of rate headers.
@@ -204,7 +235,8 @@ export class KaneoClient {
         );
       }
       this.onRateLimit(waitMs, kind === "quota" ? "quota" : "rate");
-      await sleep(waitMs);
+      const remaining = waitMs - Math.max(0, Date.now() - received);
+      if (remaining > 0) await sleep(remaining);
     }
   }
 

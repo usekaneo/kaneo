@@ -61,6 +61,41 @@ describe("KaneoClient rate limiting", () => {
     expect(onRateLimit).toHaveBeenCalledWith(30_000, "rate");
   });
 
+  it.each([0, 8192])(
+    "cancels a stalled 429 body after %i bytes without delaying a short retry",
+    async (length) => {
+      const cancel = vi.fn();
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          if (length) controller.enqueue(new Uint8Array(length));
+        },
+        cancel,
+      });
+      fetchMock
+        .mockResolvedValueOnce(
+          new Response(body, {
+            status: 429,
+            headers: { "Retry-After": "1", "X-RateLimit-Remaining": "0" },
+          }),
+        )
+        .mockResolvedValueOnce(ok([]));
+      const onRateLimit = vi.fn();
+      const client = new KaneoClient({
+        baseUrl: "https://kaneo.test",
+        apiKey: "key",
+        onRateLimit,
+      });
+      const result = client.listWorkspaces();
+      await vi.advanceTimersByTimeAsync(999);
+      expect(cancel).toHaveBeenCalledOnce();
+      expect(fetchMock).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      await expect(result).resolves.toEqual([]);
+      expect(onRateLimit).toHaveBeenCalledWith(1000, "rate");
+    },
+  );
+
   it("fails fast when Retry-After is a long usage quota", async () => {
     fetchMock.mockResolvedValueOnce(
       limited(String(6 * 3600), undefined, "API key usage limit exceeded"),
