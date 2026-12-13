@@ -21,7 +21,7 @@ import { useCachedProject } from "@/hooks/queries/task/use-cached-project";
 
 export function useBulkActions(
   selectedTaskIds: Set<string>,
-  clearSelection: () => void,
+  removeFromSelection: (taskIds: readonly string[]) => void,
 ) {
   const { t } = useTranslation();
   const project = useCachedProject();
@@ -51,18 +51,18 @@ export function useBulkActions(
   }, [workspaceLabels]);
 
   const count = selectedTaskIds.size;
-  const taskIds = () => Array.from(selectedTaskIds);
 
   const run = async (
-    action: () => Promise<unknown>,
+    action: (taskIds: string[]) => Promise<unknown>,
     success: string,
     icon: ToastIcon,
     error: string,
   ) => {
     try {
-      await action();
+      const taskIds = Array.from(selectedTaskIds);
+      await action(taskIds);
       toast.success(success, { icon });
-      clearSelection();
+      removeFromSelection(taskIds);
     } catch (_error) {
       toast.error(error);
     }
@@ -81,14 +81,14 @@ export function useBulkActions(
     },
     changeStatus: (status: string) =>
       run(
-        () => operations.bulkChangeStatus({ taskIds: taskIds(), status }),
+        (taskIds) => operations.bulkChangeStatus({ taskIds, status }),
         t("tasks:bulk.updateSuccess", { count }),
         CircleDotIcon,
         t("tasks:bulk.updateError"),
       ),
     setPriority: (priority: string) =>
       run(
-        () => operations.bulkPriority({ taskIds: taskIds(), priority }),
+        (taskIds) => operations.bulkPriority({ taskIds, priority }),
         t("tasks:bulk.updateSuccess", { count }),
         ({ className }) =>
           createElement(PriorityGlyph, { priority, className }),
@@ -96,23 +96,23 @@ export function useBulkActions(
       ),
     assign: (userId: string) =>
       run(
-        () => operations.bulkAssign({ taskIds: taskIds(), userId }),
+        (taskIds) => operations.bulkAssign({ taskIds, userId }),
         t("tasks:bulk.assignSuccess", { count }),
         UserRoundIcon,
         t("tasks:bulk.assignError"),
       ),
     addLabel: (labelId: string) =>
       run(
-        () => operations.bulkAddLabel({ taskIds: taskIds(), labelId }),
+        (taskIds) => operations.bulkAddLabel({ taskIds, labelId }),
         t("tasks:bulk.addLabelSuccess", { count }),
         TagIcon,
         t("tasks:bulk.addLabelError"),
       ),
     setDueDate: (date: Date | undefined) =>
       run(
-        () =>
+        (taskIds) =>
           operations.bulkDueDate({
-            taskIds: taskIds(),
+            taskIds,
             dueDate: date?.toISOString() ?? null,
           }),
         t("tasks:bulk.updateSuccess", { count }),
@@ -121,21 +121,21 @@ export function useBulkActions(
       ),
     moveToBacklog: () =>
       run(
-        () => operations.bulkMoveToBacklog(taskIds()),
+        operations.bulkMoveToBacklog,
         t("tasks:bulk.moveToBacklogSuccess", { count }),
         SquircleDashedIcon,
         t("tasks:bulk.moveToBacklogError"),
       ),
     moveToBoard: (status: string) =>
       run(
-        () => operations.bulkMoveToBoard({ taskIds: taskIds(), status }),
+        (taskIds) => operations.bulkMoveToBoard({ taskIds, status }),
         t("tasks:bulk.moveToBoardSuccess", { count }),
         SquareKanbanIcon,
         t("tasks:bulk.moveToBoardError"),
       ),
     archive: () =>
       run(
-        () => operations.bulkArchive(taskIds()),
+        operations.bulkArchive,
         t("tasks:bulk.archiveSuccess", { count }),
         ArchiveIcon,
         t("tasks:bulk.archiveError"),
@@ -146,7 +146,7 @@ export function useBulkActions(
       pending: operations.isDeleting,
       request: () => {
         if (deleteTaskIds || count === 0) return;
-        const targets = taskIds();
+        const targets = Array.from(selectedTaskIds);
         setDeleteTaskIds(targets);
         setLastDeleteCount(targets.length);
       },
@@ -162,7 +162,7 @@ export function useBulkActions(
             { icon: Trash2Icon },
           );
           setDeleteTaskIds(null);
-          clearSelection();
+          removeFromSelection(deleteTaskIds);
         } catch (_error) {
           toast.error(t("tasks:bulk.deleteError"));
         }

@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { removeFromSelection } from "./remove-from-selection";
 
 interface BulkSelectionState {
   selectedTaskIds: Set<string>;
@@ -14,6 +15,7 @@ interface BulkSelectionState {
   setSelectionAnchor: (taskId: string) => void;
   selectRange: (taskId: string) => void;
   clearSelection: () => void;
+  removeFromSelection: (taskIds: readonly string[]) => void;
   selectAll: () => void;
   selectTasks: (taskIds: string[]) => void;
   setAvailableTasks: (taskIds: string[]) => void;
@@ -80,6 +82,9 @@ const useBulkSelectionStore = create<BulkSelectionState>((set, get) => ({
           start < 0 || end < 0 ? taskId : state.selectionAnchorId,
       };
     }),
+
+  removeFromSelection: (taskIds) =>
+    set((state) => removeFromSelection(state, taskIds)),
 
   clearSelection: () =>
     set({

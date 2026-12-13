@@ -21,14 +21,33 @@ const expectedColumn = {
 };
 
 it.each(["success", "conflict", "partial"])(
-  "waits for the confirmed board and refreshes the other relation endpoint on %s",
+  "refreshes this workspace and waits only for the confirmed board on %s",
   async (outcome) => {
     const client = new QueryClient({
       defaultOptions: { queries: { refetchOnMount: false, retry: false } },
     });
     const key = ["tasks", "p"];
     client.setQueryData(key, "old");
-    client.setQueryData(["tasks", "other"], "other");
+    const peer = ["tasks", "peer"];
+    const idle = ["tasks", "idle"];
+    const other = ["tasks", "other"];
+    const matches = ["tasks", "peer", "description-matches", "draft"];
+    const current = { workspaceId: "w", columns: [] };
+    client.setQueryData(peer, current);
+    client.setQueryData(idle, current);
+    client.setQueryData(other, { workspaceId: "another-workspace" });
+    client.setQueryData(matches, current);
+    const history = ["activities", "a", { limit: 5 }];
+    const reloadHistory = vi.fn(async () => ["archived"]);
+    client.setQueryDefaults(history, { queryFn: reloadHistory });
+    client.setQueryData(history, ["done"]);
+    let finishPeer!: (board: typeof current) => void;
+    const fetchPeer = vi.fn(
+      () =>
+        new Promise<typeof current>((resolve) => {
+          finishPeer = resolve;
+        }),
+    );
     const related = ["task-relations", "parent"];
     const reload = vi.fn().mockResolvedValue([
       {
@@ -65,6 +84,7 @@ it.each(["success", "conflict", "partial"])(
     const { result, unmount } = renderHook(
       () => {
         useQuery({ queryKey: key, queryFn: fetchBoard, staleTime: Infinity });
+        useQuery({ queryKey: peer, queryFn: fetchPeer, staleTime: Infinity });
         return useBulkArchiveTasks();
       },
       {
@@ -91,9 +111,11 @@ it.each(["success", "conflict", "partial"])(
       await waitFor(() => expect(fetchBoard).toHaveBeenCalledOnce());
       expect(onSettled).not.toHaveBeenCalled();
       expect(reload).toHaveBeenCalledOnce();
-      expect(client.getQueryState(["tasks", "other"])?.isInvalidated).toBe(
-        false,
-      );
+      expect(reloadHistory).toHaveBeenCalledOnce();
+      expect(fetchPeer).toHaveBeenCalledOnce();
+      expect(client.getQueryState(idle)?.isInvalidated).toBe(true);
+      expect(client.getQueryState(other)?.isInvalidated).toBe(false);
+      expect(client.getQueryState(matches)?.isInvalidated).toBe(false);
       for (const queryKey of untouched)
         expect(client.getQueryState(queryKey)?.isInvalidated).toBe(false);
       act(() => finish("fresh"));
@@ -107,12 +129,55 @@ it.each(["success", "conflict", "partial"])(
             : "Not all requested tasks were archived",
         );
     } finally {
+      finishPeer?.(current);
       finish?.("fresh");
       unmount();
       client.clear();
     }
   },
 );
+
+it("checks workspace membership after a peer’s first board load", async () => {
+  const client = new QueryClient();
+  const peer = ["tasks", "peer"];
+  const other = ["tasks", "other"];
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const fetchBoard = async (workspaceId: string) => {
+    await pending;
+    return { workspaceId, columns: [] };
+  };
+  const inFlight = [
+    client.fetchQuery({ queryKey: peer, queryFn: () => fetchBoard("w") }),
+    client.fetchQuery({
+      queryKey: other,
+      queryFn: () => fetchBoard("foreign"),
+    }),
+  ];
+  const { result, unmount } = renderHook(useBulkArchiveTasks, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+  try {
+    archive.mockResolvedValueOnce({ success: true, updatedCount: 1 });
+    await act(async () => {
+      await result.current.mutateAsync({ taskIds: ["a"], expectedColumn });
+    });
+    finish();
+    await Promise.all(inFlight);
+    await waitFor(() =>
+      expect(client.getQueryState(peer)?.isInvalidated).toBe(true),
+    );
+    expect(client.getQueryState(other)?.isInvalidated).toBe(false);
+  } finally {
+    finish();
+    unmount();
+    client.clear();
+  }
+});
 
 it("uses a fixed number of cache scans and preserves unscoped archive refreshes", async () => {
   const client = new QueryClient();

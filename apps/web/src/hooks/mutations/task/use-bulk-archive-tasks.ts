@@ -34,7 +34,7 @@ export function useBulkArchiveTasks() {
         : invalidateBulkTaskStatus(
             queryClient,
             selection.taskIds,
-            selection.expectedColumn.projectId,
+            selection.expectedColumn,
           ),
   });
 }

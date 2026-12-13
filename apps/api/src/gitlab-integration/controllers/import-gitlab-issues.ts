@@ -62,6 +62,7 @@ const MAX_PAGES = 50;
 
 export async function importGitlabIssues(
   projectId: string,
+  currentUserId?: string,
 ): Promise<ProviderImportResult> {
   const project = await db.query.projectTable.findFirst({
     where: eq(projectTable.id, projectId),
@@ -126,6 +127,7 @@ export async function importGitlabIssues(
           project.workspaceId,
           config,
           client,
+          currentUserId,
         );
       },
     },
@@ -155,6 +157,7 @@ async function importSingleIssue(
   workspaceId: string,
   config: GitlabConfig,
   client: GitlabClient,
+  currentUserId?: string,
 ): Promise<"imported" | "updated" | "skipped"> {
   const existingLink = await findExternalLink(
     integrationId,
@@ -318,6 +321,7 @@ async function importSingleIssue(
     ...createdTask,
     taskId: createdTask.id,
     userId: createdTask.userId ?? "",
+    currentUserId,
     type: "task",
     content: null,
     source: "gitlab-import",

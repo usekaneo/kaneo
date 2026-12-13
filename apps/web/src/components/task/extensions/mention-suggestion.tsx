@@ -1,3 +1,4 @@
+import { shift, size } from "@floating-ui/dom";
 import { Extension } from "@tiptap/core";
 import { PluginKey } from "@tiptap/pm/state";
 import { ReactRenderer } from "@tiptap/react";
@@ -29,6 +30,26 @@ export const MentionSuggestion = Extension.create<MentionSuggestionOptions>({
       char: "@",
       pluginKey: new PluginKey("kaneoMentionSuggestion"),
       allowSpaces: false,
+      floatingUi: {
+        middleware: [
+          shift({ padding: 4 }),
+          size({
+            padding: 4,
+            apply({ elements, availableHeight, availableWidth }) {
+              // The list can mount after the popup when matches arrive.
+              const { style } = elements.floating;
+              style.setProperty(
+                "--mention-max-height",
+                `${Math.max(0, availableHeight)}px`,
+              );
+              style.setProperty(
+                "--mention-max-width",
+                `${Math.max(0, availableWidth)}px`,
+              );
+            },
+          }),
+        ],
+      },
       items: ({ query }) => {
         const q = query.toLowerCase();
         return getMembers()
