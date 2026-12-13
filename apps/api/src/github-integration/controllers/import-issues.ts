@@ -1,3 +1,8 @@
+import {
+  assertAssetsAvailable,
+  extractAssetIds,
+  scheduleOrphanedAssetCleanup,
+} from "../../storage/cleanup-assets";
 import { confirmedFieldLabels } from "../../plugins/sync/field-labels";
 import { acceptsIssue, readSyncRules } from "../../plugins/sync/rules";
 import { canSyncTask } from "../../plugins/sync/eligibility";
@@ -546,11 +551,18 @@ async function importIssue(
       .where(eq(externalLinkTable.id, link.id))
       .for("update");
     if (!linked) return null;
+    const description = formatTaskDescriptionFromIssue(issue.body, task.id);
+    await scheduleOrphanedAssetCleanup(
+      tx,
+      task.id,
+      task.description,
+      description,
+    );
     const [updated] = await tx
       .update(taskTable)
       .set({
         title: issue.title,
-        description: formatTaskDescriptionFromIssue(issue.body, task.id),
+        description,
         ...(await resolveImportedStatus(tx, projectId, status, task.status)),
         ...(priority ? { priority } : {}),
       })
@@ -637,7 +649,12 @@ async function importComments(
       externalSource: "github",
       externalUrl: comment.url,
     }));
-  if (values.length)
+  if (values.length) {
+    await assertAssetsAvailable(
+      tx,
+      taskId,
+      values.flatMap(({ content }) => [...extractAssetIds(content)]),
+    );
     await tx
       .insert(activityTable)
       .values(values)
@@ -648,6 +665,7 @@ async function importComments(
           activityTable.externalUrl,
         ],
       });
+  }
 }
 async function linkPull(
   tx: Transaction,

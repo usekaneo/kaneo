@@ -8,9 +8,10 @@ import {
 } from "../../../database/schema";
 import { activeIntegrationCondition } from "../../active-integration-condition";
 
-export type IntegrationDatabase =
-  | typeof db
-  | Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type IntegrationTransaction = Parameters<
+  Parameters<typeof db.transaction>[0]
+>[0];
+export type IntegrationDatabase = typeof db | IntegrationTransaction;
 type IntegrationScope = {
   id: string;
   projectId: string;
@@ -23,7 +24,7 @@ export async function withIntegrationTask<T>(
   taskId: string | null,
   integration: IntegrationScope,
   apply: (
-    database: IntegrationDatabase,
+    database: IntegrationTransaction,
     afterCommit: (effect: () => Promise<void>) => void,
   ) => Promise<T>,
   expectedBinding?: {
