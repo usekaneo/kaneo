@@ -3120,7 +3120,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Задачата наскоро доспева",
-				"content": "{{taskTitle}} доспева за {{leadTime}}"
+				"content": "{{taskTitle}} доспева за {{leadTime}}",
+				"contentSoon": "Рокот за „{{taskTitle}}“ наскоро истекува"
 			},
 			"task_overdue": {
 				"title": "Задачата е задоцнета",

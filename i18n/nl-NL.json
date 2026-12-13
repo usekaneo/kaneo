@@ -3120,7 +3120,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Taak vervalt binnenkort",
-				"content": "{{taskTitle}} vervalt over {{leadTime}}"
+				"content": "{{taskTitle}} vervalt over {{leadTime}}",
+				"contentSoon": "De deadline voor {{taskTitle}} nadert"
 			},
 			"task_overdue": {
 				"title": "Taak te laat",

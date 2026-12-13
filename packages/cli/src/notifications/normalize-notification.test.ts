@@ -75,6 +75,17 @@ describe("normalizeNotification", () => {
     ).toBe("Someone mentioned you");
   });
 
+  it("avoids a zero-minute countdown for an imminent deadline", () => {
+    expect(
+      normalizeNotification(
+        raw({
+          type: "due_date_reminder",
+          eventData: { taskTitle: "Ship it", leadTimeMinutes: 0 },
+        }),
+      ).message,
+    ).toBe("Ship it is due soon");
+  });
+
   it.each([
     [120, "2 hours"],
     [119, "1 hour, 59 minutes"],

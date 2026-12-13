@@ -25,8 +25,10 @@ export function devApiUrl(
   // Match the API's interpolation precedence on a copy. Source runs must
   // never select an installed CLI endpoint, credential or profile.
   let processEnv: Record<string, string> = { ...parsed };
-  for (const [key, value] of Object.entries(devEnvironment(env, "", ""))) {
-    if (value) processEnv[key] = value;
+  const protectedSettings = devEnvironment({}, "", "");
+  for (const [key, value] of Object.entries(env)) {
+    if (value !== undefined && !Object.hasOwn(protectedSettings, key))
+      processEnv[key] = value;
   }
   expand({ parsed, processEnv });
   if (processEnv.KANEO_API_URL === undefined) {

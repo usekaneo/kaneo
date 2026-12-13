@@ -110,8 +110,12 @@ async function main(): Promise<number> {
     baseUrl: args.kaneoUrl ?? DEFAULT_KANEO_URL,
     apiKey: kaneoApiKey ?? "",
     onRateLimit: (waitMs, kind) => {
-      const limit = kind === "quota" ? "API key usage limit" : "rate limit";
-      log(`Kaneo ${limit} reached, waiting ${formatWait(waitMs)}…`);
+      const reason = {
+        quota: "API key usage limit reached",
+        rate: "rate limit reached",
+        unknown: "returned HTTP 429",
+      }[kind];
+      log(`Kaneo ${reason}, waiting ${formatWait(waitMs)}…`);
     },
   });
 

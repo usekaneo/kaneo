@@ -13,10 +13,9 @@ export function getEventDataRecord(
 }
 
 function getReminderLeadTime(
-  eventData: Record<string, unknown>,
+  minutes: number,
   t: (key: string, options?: Record<string, unknown>) => string,
 ) {
-  const minutes = Number(eventData.leadTimeMinutes ?? 1440);
   if (!Number.isSafeInteger(minutes) || minutes < 0) return "";
   const days = Math.floor(minutes / 1440);
   const hours = Math.floor((minutes % 1440) / 60);
@@ -143,7 +142,13 @@ export function getNotificationContent(
           defaultValue: notification.content ?? "",
         });
       case "due_date_reminder": {
-        const leadTime = getReminderLeadTime(eventData, t);
+        const minutes = Number(eventData.leadTimeMinutes ?? 1440);
+        if (minutes === 0)
+          return t("notifications:events.due_date_reminder.contentSoon", {
+            ...eventData,
+            defaultValue: notification.content ?? "",
+          });
+        const leadTime = getReminderLeadTime(minutes, t);
         if (!leadTime) return notification.content ?? "";
         return t("notifications:events.due_date_reminder.content", {
           ...eventData,

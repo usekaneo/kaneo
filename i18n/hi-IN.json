@@ -3123,7 +3123,8 @@
 			},
 			"due_date_reminder": {
 				"title": "कार्य जल्द ही देय है",
-				"content": "{{taskTitle}} {{leadTime}} में देय है"
+				"content": "{{taskTitle}} {{leadTime}} में देय है",
+				"contentSoon": "{{taskTitle}} की समय-सीमा जल्द ही समाप्त होगी"
 			},
 			"task_overdue": {
 				"title": "कार्य अतिदेय है",

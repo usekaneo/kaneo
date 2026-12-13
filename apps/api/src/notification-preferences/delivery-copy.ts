@@ -145,13 +145,15 @@ export function getLocalizedDeliveryContent(
       newStatus: statusLabel(bundle, eventData.newStatus),
     };
   } else if (type === "due_date_reminder") {
-    vars = {
-      ...eventData,
-      leadTime: formatReminderLeadTime(
-        Number(eventData.leadTimeMinutes ?? 1440),
-        resolved,
-      ),
-    };
+    const minutes = Number(eventData.leadTimeMinutes ?? 1440);
+    if (minutes === 0) {
+      content = copy.contentSoon;
+    } else {
+      vars = {
+        ...eventData,
+        leadTime: formatReminderLeadTime(minutes, resolved),
+      };
+    }
   } else if (type === "time_entry_created") {
     content = eventData.taskTitle
       ? copy.contentWithTask

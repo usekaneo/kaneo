@@ -3170,7 +3170,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Échéance proche",
-				"content": "{{taskTitle}} arrive à échéance dans {{leadTime}}"
+				"content": "{{taskTitle}} arrive à échéance dans {{leadTime}}",
+				"contentSoon": "L’échéance de « {{taskTitle}} » approche"
 			},
 			"task_overdue": {
 				"title": "Tâche en retard",

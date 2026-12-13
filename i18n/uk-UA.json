@@ -3222,7 +3222,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Наближається термін завдання",
-				"content": "Термін виконання завдання {{taskTitle}} спливає через {{leadTime}}"
+				"content": "Термін виконання завдання {{taskTitle}} спливає через {{leadTime}}",
+				"contentSoon": "Наближається термін виконання завдання «{{taskTitle}}»"
 			},
 			"task_overdue": {
 				"title": "Завдання прострочено",
