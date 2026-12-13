@@ -8,8 +8,9 @@ export default function formatDuration(
   if (seconds < 60) {
     return t("tasks:timeTracking.durationSeconds", { seconds });
   }
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
+  const totalMinutes = Math.round(seconds / 60);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
   return hours > 0
     ? t("tasks:timeTracking.durationHoursMinutes", { hours, minutes })
     : t("tasks:timeTracking.durationMinutes", { minutes });

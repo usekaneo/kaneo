@@ -1,14 +1,21 @@
-import { and, eq, inArray, like } from "drizzle-orm";
+import { and, eq, gt, ilike, like, lte, sql } from "drizzle-orm";
+import { HTTPException } from "hono/http-exception";
 import db from "../database";
 import {
   activityTable,
   assetTable,
   commentTable,
+  jobLeaseTable,
   taskTable,
 } from "../database/schema";
-import { deleteS3Object } from "./s3";
+
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 const ASSET_URL_PATTERN = /\/api\/asset\/([a-z0-9]+)/gi;
+const ORPHAN_LEASE_PREFIX = "storage-orphan:";
+const REMOVED_LEASE_PREFIX = "storage-removed:";
+const utcNow = sql`timezone('UTC', clock_timestamp())`;
+const nextCleanup = sql`${utcNow} + interval '5 minutes'`;
 
 export function extractAssetIds(
   content: string | null | undefined,
@@ -35,141 +42,144 @@ export function contentReferencesAsset(
   return extractAssetIds(content).has(assetId);
 }
 
-export interface AssetCleanupScope {
-  taskId: string;
+export function orphanLeaseName(objectKey: string) {
+  return `${ORPHAN_LEASE_PREFIX}${objectKey}`;
 }
 
-/**
- * Check whether an asset ID is still referenced in any content belonging to
- * the same task (description, comments, or activity comments).
- */
-async function isAssetReferencedElsewhere(
-  assetId: string,
+// A writer queued behind the worker can acquire the task only after the asset
+// is gone. Reject just those newly added links known to have lost that race.
+export async function assertAssetsAvailable(
+  tx: Transaction,
   taskId: string,
-): Promise<boolean> {
-  const pattern = `%/api/asset/${assetId}%`;
-
-  const [taskRef] = await db
-    .select({ description: taskTable.description })
-    .from(taskTable)
-    .where(and(eq(taskTable.id, taskId), like(taskTable.description, pattern)))
+  addedIds: string[],
+) {
+  if (!addedIds.length) return;
+  const names = addedIds.map((id) => `${REMOVED_LEASE_PREFIX}${id}`);
+  const [removed] = await tx
+    .select({ name: jobLeaseTable.name })
+    .from(jobLeaseTable)
+    .where(
+      and(
+        sql`${jobLeaseTable.name} = ANY(${sql.param(names)}::text[])`,
+        eq(jobLeaseTable.owner, taskId),
+        gt(jobLeaseTable.expiresAt, utcNow),
+      ),
+    )
     .limit(1);
-
-  if (contentReferencesAsset(taskRef?.description, assetId)) return true;
-
-  const commentRefs = await db
-    .select({ content: commentTable.content })
-    .from(commentTable)
-    .where(
-      and(eq(commentTable.taskId, taskId), like(commentTable.content, pattern)),
-    );
-
-  if (commentRefs.some((ref) => contentReferencesAsset(ref.content, assetId))) {
-    return true;
-  }
-
-  const activityRefs = await db
-    .select({ content: activityTable.content })
-    .from(activityTable)
-    .where(
-      and(
-        eq(activityTable.taskId, taskId),
-        like(activityTable.content, pattern),
-      ),
-    );
-
-  if (
-    activityRefs.some((ref) => contentReferencesAsset(ref.content, assetId))
-  ) {
-    return true;
-  }
-
-  return false;
+  if (removed)
+    throw new HTTPException(400, {
+      message: "An attachment was removed. Upload it again before saving.",
+    });
 }
 
-export async function deleteOrphanedAssets(
+// Keep the asset readable for at least one cleanup interval. The lease belongs
+// to this asset ID, so a replacement at the same key cannot inherit deletion.
+export async function scheduleOrphanedAssetCleanup(
+  tx: Transaction,
+  taskId: string,
   oldContent: string | null | undefined,
-  newContent: string | null | undefined,
-  scope: AssetCleanupScope,
-): Promise<void> {
-  const oldIds = extractAssetIds(oldContent);
-  const newIds = extractAssetIds(newContent);
+  newContent: string | null,
+  detachedIds: string[] = [],
+) {
+  const removed = extractAssetIds(oldContent);
+  const current = extractAssetIds(newContent);
+  await assertAssetsAvailable(
+    tx,
+    taskId,
+    [...current].filter((id) => !removed.has(id)),
+  );
+  for (const id of detachedIds) removed.add(id);
+  for (const id of current) removed.delete(id);
+  if (!removed.size) return;
 
-  const removedIds = [...oldIds].filter((id) => !newIds.has(id));
-  if (removedIds.length === 0) return;
+  await tx.execute(sql`
+    INSERT INTO job_lease (name, owner, expires_at)
+    SELECT ${ORPHAN_LEASE_PREFIX} || object_key, id, ${nextCleanup}
+    FROM asset
+    WHERE task_id = ${taskId} AND id = ANY(${sql.param([...removed])}::text[])
+    ON CONFLICT (name) DO UPDATE
+    SET owner = excluded.owner, expires_at = excluded.expires_at
+  `);
+}
 
-  const assets = await db
-    .select({ id: assetTable.id, objectKey: assetTable.objectKey })
-    .from(assetTable)
+export async function pendingOrphanedAssets() {
+  await db
+    .delete(jobLeaseTable)
     .where(
       and(
-        inArray(assetTable.id, removedIds),
-        eq(assetTable.taskId, scope.taskId),
+        like(jobLeaseTable.name, `${REMOVED_LEASE_PREFIX}%`),
+        lte(jobLeaseTable.expiresAt, utcNow),
       ),
     );
-
-  const assetsToDelete: typeof assets = [];
-  for (const asset of assets) {
-    const stillReferenced = await isAssetReferencedElsewhere(
-      asset.id,
-      scope.taskId,
-    );
-    if (!stillReferenced) {
-      assetsToDelete.push(asset);
-    }
-  }
-
-  if (assetsToDelete.length === 0) return;
-
-  const deleteResults = await deleteS3Keys(
-    assetsToDelete.map((asset) => asset.objectKey),
-  );
-
-  const deletedAssetIds = assetsToDelete
-    .filter((_, index) => deleteResults[index]?.status === "fulfilled")
-    .map((asset) => asset.id);
-
-  if (deletedAssetIds.length === 0) return;
-
-  await db.delete(assetTable).where(inArray(assetTable.id, deletedAssetIds));
+  const leases = await db
+    .select({ name: jobLeaseTable.name, assetId: jobLeaseTable.owner })
+    .from(jobLeaseTable)
+    .where(
+      and(
+        like(jobLeaseTable.name, `${ORPHAN_LEASE_PREFIX}%`),
+        lte(jobLeaseTable.expiresAt, utcNow),
+      ),
+    )
+    .orderBy(jobLeaseTable.expiresAt, jobLeaseTable.name)
+    .limit(100);
+  return leases.map(({ name, assetId }) => ({
+    objectKey: name.slice(ORPHAN_LEASE_PREFIX.length),
+    assetId,
+  }));
 }
 
-export async function getTaskAssetKeys(taskId: string): Promise<string[]> {
-  const assets = await db
-    .select({ objectKey: assetTable.objectKey })
-    .from(assetTable)
-    .where(eq(assetTable.taskId, taskId));
+// The caller holds the storage object lock. Serialize the final reference
+// check with description and comment edits, then release the task before S3.
+export async function deleteOrphanedAsset(
+  tx: Transaction,
+  { assetId, objectKey }: { assetId: string; objectKey: string },
+) {
+  const [task] = await tx
+    .select({ id: taskTable.id, description: taskTable.description })
+    .from(taskTable)
+    .innerJoin(assetTable, eq(assetTable.taskId, taskTable.id))
+    .where(and(eq(assetTable.id, assetId), eq(assetTable.objectKey, objectKey)))
+    .for("update", { of: taskTable });
 
-  return assets.map((a) => a.objectKey);
-}
+  // An edit may have renewed the grace period while we waited for the task.
+  const [claimed] = await tx
+    .delete(jobLeaseTable)
+    .where(
+      and(
+        eq(jobLeaseTable.name, orphanLeaseName(objectKey)),
+        eq(jobLeaseTable.owner, assetId),
+        lte(jobLeaseTable.expiresAt, utcNow),
+      ),
+    )
+    .returning({ owner: jobLeaseTable.owner });
+  if (!claimed || !task || contentReferencesAsset(task.description, assetId))
+    return false;
 
-export async function deleteS3Keys(
-  keys: string[],
-): Promise<PromiseSettledResult<void>[]> {
-  const deleteResults = await Promise.allSettled(
-    keys.map((key) => deleteS3Object(key)),
-  );
-
-  const failedDeletions = keys
-    .map((key, index) => ({ key, result: deleteResults[index] }))
-    .filter(
-      (
-        deletion,
-      ): deletion is {
-        key: string;
-        result: PromiseRejectedResult;
-      } => deletion.result?.status === "rejected",
-    );
-
-  if (failedDeletions.length > 0) {
-    console.error(
-      "Failed to delete S3 objects",
-      failedDeletions.map(({ key, result }) => ({
-        key,
-        reason: result.reason,
-      })),
-    );
+  const pattern = `%/api/asset/${assetId}%`;
+  for (const table of [commentTable, activityTable]) {
+    const references = await tx
+      .select({ content: table.content })
+      .from(table)
+      .where(and(eq(table.taskId, task.id), ilike(table.content, pattern)));
+    if (references.some((ref) => contentReferencesAsset(ref.content, assetId)))
+      return false;
   }
 
-  return deleteResults;
+  const [deleted] = await tx
+    .delete(assetTable)
+    .where(
+      and(
+        eq(assetTable.id, assetId),
+        eq(assetTable.taskId, task.id),
+        eq(assetTable.objectKey, objectKey),
+      ),
+    )
+    .returning({ id: assetTable.id });
+  if (!deleted) return false;
+  await tx.insert(jobLeaseTable).values({
+    name: `${REMOVED_LEASE_PREFIX}${assetId}`,
+    owner: task.id,
+    expiresAt: nextCleanup,
+  });
+  return true;
 }
