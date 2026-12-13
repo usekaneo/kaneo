@@ -24,7 +24,7 @@ function chip(label: string): HTMLSpanElement {
 export function domNodeViews(
   serverUrl: string,
   attachmentLabel: string,
-  loadImage: (uri: string) => Promise<string | null>,
+  loadImage: (uri: string, id: string) => Promise<string | null>,
   images: ReturnType<typeof createEditorImages>,
 ) {
   return {
@@ -97,7 +97,7 @@ export function domNodeViews(
           }
           return {
             dom,
-            destroy: images.observe(dom, () => loadImage(src)),
+            destroy: images.observe(dom, (id) => loadImage(src, id)),
             // Rendering a temporary data URL must not alter the saved source.
             ignoreMutation: (mutation) => mutation.type === "attributes",
           };
