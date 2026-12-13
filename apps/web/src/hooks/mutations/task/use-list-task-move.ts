@@ -1,9 +1,10 @@
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { canReplayMove } from "@/components/kanban-board/can-replay-move";
 import type { moveBoardTask } from "@/components/kanban-board/move-task";
-import { selectReorderBoard } from "@/components/kanban-board/select-reorder-board";
 import { useBoardMoveQueue } from "@/components/kanban-board/use-board-move-queue";
 import { markBoardCacheChanged } from "@/lib/board-cache-version";
+import { MAX_REORDER_TASKS } from "@/lib/task-reorder-limits";
 import { toast } from "@/lib/toast";
 import useProjectStore from "@/store/project";
 import type { ProjectWithTasks } from "@/types/project";
@@ -25,21 +26,32 @@ export function useListTaskMove({
   const { mutate: reorder, isPending: isReordering } = useReorderTasks();
   const isFetching =
     useIsFetching({ queryKey: ["tasks", projectId], exact: true }) > 0;
+  const onCancel = () => toast.error(t("tasks:board.reorderFailed"));
   const { queueMove, pendingMoves } = useBoardMoveQueue({
     projectId,
     waiting: isReordering || isFetching,
     disabled,
-    onMove: ({ activeId, overId }, onSettled) => {
+    onMove: (queued, onSettled) => {
       const queryKey = ["tasks", projectId];
-      const previousBoard = selectReorderBoard(
-        projectId,
-        activeId,
-        queryClient.getQueryData<ProjectWithTasks>(queryKey),
-        completeProject,
-      );
-      const moved = previousBoard && move(previousBoard, activeId, overId);
-      if (!previousBoard || !moved || !moved.tasks.length) {
+      // The store may still contain rows removed by the completed refresh.
+      const previousBoard =
+        queryClient.getQueryData<ProjectWithTasks>(queryKey) ?? completeProject;
+      if (
+        previousBoard?.id !== projectId ||
+        !canReplayMove(previousBoard, queued)
+      ) {
+        onSettled(true);
+        onCancel();
+        return;
+      }
+      const moved = move(previousBoard, queued.activeId, queued.overId);
+      if (!moved || !moved.tasks.length) {
         onSettled();
+        return;
+      }
+      if (moved.tasks.length > MAX_REORDER_TASKS) {
+        onSettled(true);
+        onCancel();
         return;
       }
       for (const task of moved.tasks)
@@ -56,17 +68,19 @@ export function useListTaskMove({
         { onSettled: (_result, error) => onSettled(Boolean(error)) },
       );
     },
-    onCancel: () => toast.error(t("tasks:board.reorderFailed")),
+    onCancel,
   });
 
   return {
-    moveTask: (activeId: string, overId: string) =>
-      queueMove({ activeId, overId }),
+    moveTask: (activeId: string, overId: string, expectedGroupId?: string) =>
+      queueMove({ activeId, overId, expectedGroupId }),
     // A second shortcut must target the next neighbour after the queued move.
     withPendingMoves: (project: ProjectWithTasks) =>
       pendingMoves.reduce(
-        (board, { activeId, overId }) =>
-          move(board, activeId, overId)?.project ?? board,
+        (board, queued) =>
+          canReplayMove(board, queued)
+            ? (move(board, queued.activeId, queued.overId)?.project ?? board)
+            : board,
         project,
       ),
   };

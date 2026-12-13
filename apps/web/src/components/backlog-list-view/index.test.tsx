@@ -341,6 +341,48 @@ it("moves a filtered backlog row by keyboard without overwriting hidden tasks", 
   );
 });
 
+it.each([1, 2])(
+  "cancels a queued keyboard sort if %i of its rows leave the original group",
+  async (count) => {
+    const key = ["tasks", project.id];
+    queryClient.setQueryData(key, project);
+    let finish!: (board: ProjectWithTasks) => void;
+    void queryClient.prefetchQuery({
+      queryKey: key,
+      queryFn: () =>
+        new Promise<ProjectWithTasks>((resolve) => {
+          finish = resolve;
+        }),
+    });
+    render(<BacklogListView project={project} />, { wrapper: Providers });
+    fireEvent.keyDown(document.body, { key: "j", code: "KeyJ" });
+    fireEvent.keyDown(document.body, {
+      key: "ArrowDown",
+      code: "ArrowDown",
+      altKey: true,
+    });
+    expect(reorder).not.toHaveBeenCalled();
+    const refreshed = {
+      ...project,
+      plannedTasks: project.plannedTasks.slice(0, -count),
+      archivedTasks: [
+        ...project.archivedTasks,
+        ...project.plannedTasks.slice(-count).map((task, index) => ({
+          ...task,
+          status: "archived",
+          position: project.archivedTasks.length + index,
+        })),
+      ],
+    };
+    act(() => finish(refreshed));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("tasks:board.reorderFailed"),
+    );
+    expect(reorder).not.toHaveBeenCalled();
+    expect(queryClient.getQueryData(key)).toEqual(refreshed);
+  },
+);
+
 it("applies two keyboard moves in order after the board refreshes", async () => {
   const key = ["tasks", project.id];
   const full = { ...project, plannedTasks: makeTasks("planned", 3) };
@@ -384,6 +426,25 @@ function drop(activeId: string, overId: string) {
     } as DragEndEvent),
   );
 }
+
+it("rejects an oversized write before mutating a filtered backlog", () => {
+  const plannedTasks = makeTasks("planned", 10_001);
+  const full = { ...project, plannedTasks };
+  const key = ["tasks", project.id];
+  queryClient.setQueryData(key, full);
+  const first = plannedTasks[0];
+  const last = plannedTasks.at(-1)!;
+  render(
+    <BacklogListView project={{ ...project, plannedTasks: [first, last] }} />,
+    { wrapper: Providers },
+  );
+
+  // Moving the last task before zero requires rewriting every integer position.
+  drop(last.id, first.id);
+  expect(toast.error).toHaveBeenCalledWith("tasks:board.reorderFailed");
+  expect(queryClient.getQueryData(key)).toBe(full);
+  expect(reorder).not.toHaveBeenCalled();
+});
 
 it("rolls back a failed backlog drop, keeps newer edits and cancels queued moves", async () => {
   const key = ["tasks", project.id];

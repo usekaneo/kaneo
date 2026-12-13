@@ -58,6 +58,16 @@ describe("placeMovedTask", () => {
     expect(positions(tasks)).toEqual([0, 1, 2, 3]);
   });
 
+  it("shifts only the nearby rows when the whole column exceeds the write limit", () => {
+    const tasks = Array.from({ length: 10_001 }, (_, position) => ({
+      position,
+    }));
+    const [moving] = tasks.splice(10, 1);
+    tasks.splice(20, 0, moving);
+    placeMovedTask(tasks, 20);
+    expect(tasks.every((task, index) => task.position === index)).toBe(true);
+  });
+
   it("spaces out a long dense column once so later drops touch one task", () => {
     const tasks = column(99, ...Array.from({ length: 40 }, (_, i) => i));
     placeMovedTask(tasks, 0);

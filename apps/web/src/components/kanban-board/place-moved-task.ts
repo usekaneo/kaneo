@@ -1,3 +1,5 @@
+import { MAX_REORDER_TASKS } from "@/lib/task-reorder-limits";
+
 type Positioned = { position?: number | null };
 
 const SPACING = 1024;
@@ -64,7 +66,11 @@ function placeInGap(tasks: Positioned[], index: number) {
   }
   const before = costBefore(tasks, index);
   const after = costAfter(tasks, index);
-  if (Math.min(before, after) <= MAX_SHIFT) {
+  // Spacing out a large column could exceed the atomic write limit.
+  if (
+    Math.min(before, after) <= MAX_SHIFT ||
+    tasks.length > MAX_REORDER_TASKS
+  ) {
     if (before < after) shiftBefore(tasks, index);
     else shiftAfter(tasks, index);
     return;
