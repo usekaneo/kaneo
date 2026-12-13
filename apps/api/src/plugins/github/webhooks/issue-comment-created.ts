@@ -1,3 +1,7 @@
+import {
+  assertAssetsAvailable,
+  extractAssetIds,
+} from "../../../storage/cleanup-assets";
 import { withIntegrationLink } from "../services/with-integration-link";
 import { activityTable } from "../../../database/schema";
 import { findExternalLink } from "../services/link-manager";
@@ -57,6 +61,9 @@ export async function handleIssueCommentCreated(
       existingLink,
       integration,
       async (db, _afterCommit, existingLink) => {
+        await assertAssetsAvailable(db, existingLink.taskId, [
+          ...extractAssetIds(comment.body),
+        ]);
         await db
           .insert(activityTable)
           .values({

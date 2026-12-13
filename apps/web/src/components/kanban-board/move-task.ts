@@ -30,17 +30,9 @@ export function moveBoardTask(
     const sourceIndex = from.tasks.findIndex((task) => task.id === activeId);
     const [task] = from.tasks.splice(sourceIndex, 1);
     task.status = to.slug;
-    if (appendOnly) {
-      task.position =
-        Math.max(-1, ...to.tasks.map((task) => task.position ?? -1)) + 1;
-      to.tasks.push(task);
-      return;
-    }
-    let index =
-      overId === to.id
-        ? to.tasks.length
-        : to.tasks.findIndex((task) => task.id === overId);
-    if (overId !== to.id) {
+    let index = to.tasks.length;
+    if (!appendOnly && overId !== to.id) {
+      index = to.tasks.findIndex((task) => task.id === overId);
       if (insertAfterTarget !== undefined) {
         index += insertAfterTarget ? 1 : 0;
       } else if (from.id !== to.id || sourceIndex <= index) {
@@ -48,7 +40,7 @@ export function moveBoardTask(
       }
     }
     to.tasks.splice(index, 0, task);
-    if (withPositions) placeMovedTask(to.tasks, index);
+    if (withPositions) placeMovedTask(to.tasks, index, appendOnly);
   });
   const previous = new Map(
     project.columns

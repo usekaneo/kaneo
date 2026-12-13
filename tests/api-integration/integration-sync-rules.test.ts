@@ -2,7 +2,6 @@ import { createHash, randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import * as events from "../../apps/api/src/events";
-import * as assets from "../../apps/api/src/storage/cleanup-assets";
 import { handleGitlabIssueReopened } from "../../apps/api/src/plugins/gitlab/webhooks/issue-reopened";
 import db, { getDatabase, schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
@@ -1689,10 +1688,23 @@ describe("reviewed sync resume", () => {
   });
   it("runs mention notifications and asset cleanup when adopting repository text", async () => {
     vi.spyOn(events, "publishEvent").mockResolvedValue(undefined);
-    const cleanup = vi
-      .spyOn(assets, "deleteOrphanedAssets")
-      .mockResolvedValue(undefined);
     const f = await paused();
+    const [asset] = await db
+      .insert(schema.assetTable)
+      .values({
+        workspaceId: f.workspace.id,
+        projectId: f.project.id,
+        taskId: f.task.id,
+        objectKey: "repository-image.png",
+        filename: "image.png",
+        mimeType: "image/png",
+        size: 1,
+      })
+      .returning();
+    await db
+      .update(schema.taskTable)
+      .set({ description: `![image](/api/asset/${asset.id})` })
+      .where(eq(schema.taskTable.id, f.task.id));
     provider.read.mockResolvedValue({
       title: "Repository title",
       description: `<kaneo-mention id="${f.user.id}">Team member</kaneo-mention>`,
@@ -1713,11 +1725,11 @@ describe("reviewed sync resume", () => {
       "provider",
       f.workspace.id,
     );
-    expect(cleanup).toHaveBeenCalledWith(
-      "Kaneo body",
-      review.remote.description,
-      { taskId: f.task.id },
-    );
+    expect(
+      await db.query.jobLeaseTable.findFirst({
+        where: eq(schema.jobLeaseTable.owner, asset.id),
+      }),
+    ).toMatchObject({ name: `storage-orphan:${asset.objectKey}` });
     expect(
       await db.query.notificationTable.findFirst({
         where: and(

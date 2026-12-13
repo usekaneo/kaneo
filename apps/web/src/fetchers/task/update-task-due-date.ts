@@ -7,6 +7,9 @@ async function updateTaskDueDate(taskId: string, task: Task) {
     param: { id: taskId },
     json: {
       dueDate: task.dueDate || "",
+      dueDateTimeZone: task.dueDate
+        ? Intl.DateTimeFormat().resolvedOptions().timeZone
+        : undefined,
     },
   });
 

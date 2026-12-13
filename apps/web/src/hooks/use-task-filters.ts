@@ -5,6 +5,7 @@ import type Task from "@/types/task";
 import { taskMatchesFilters } from "@/lib/task-filters/task-matches-filters";
 
 export type BoardFilters = {
+  multiselectVersion?: 2;
   status: string[] | null;
   priority: string[] | null;
   assignee: string[] | null;
@@ -27,7 +28,7 @@ const DEFAULT_FILTERS: BoardFilters = {
   customFields: null,
 };
 
-const FILTER_KEYS: Array<keyof BoardFilters> = [
+const FILTER_KEYS: Array<Exclude<keyof BoardFilters, "multiselectVersion">> = [
   "status",
   "priority",
   "assignee",

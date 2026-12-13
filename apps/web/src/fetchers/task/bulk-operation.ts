@@ -21,7 +21,14 @@ async function bulkOperation({
   value?: string | null;
 }) {
   const response = await client.task.bulk.$patch({
-    json: { taskIds, operation, value },
+    json: {
+      taskIds,
+      operation,
+      value,
+      ...(operation === "updateDueDate" && value
+        ? { dueDateTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }
+        : {}),
+    },
   });
 
   if (!response.ok) {

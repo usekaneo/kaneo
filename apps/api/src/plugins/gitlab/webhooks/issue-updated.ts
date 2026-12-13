@@ -1,3 +1,4 @@
+import { scheduleOrphanedAssetCleanup } from "../../../storage/cleanup-assets";
 import { resumeLabelChanges } from "../../sync/resume-label-changes";
 import { acceptsIssue, readSyncRules } from "../../sync/rules";
 import { handleGitlabIssueOpened } from "./issue-opened";
@@ -234,6 +235,12 @@ export async function handleGitlabIssueUpdated(
                 !isEchoOf(metadata.lastSync?.description, "kaneo", issueBody)
               ) {
                 const description = taskDescriptionFromIssue(issue.description);
+                await scheduleOrphanedAssetCleanup(
+                  db,
+                  task.id,
+                  task.description,
+                  description,
+                );
                 updateData.description = description;
                 lastSync.description = {
                   timestamp: now,

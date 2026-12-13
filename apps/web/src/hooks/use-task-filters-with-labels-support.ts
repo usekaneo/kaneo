@@ -18,6 +18,7 @@ import type { BoardFilters } from "./use-task-filters";
 import { useStoredState } from "./use-stored-state";
 
 const DEFAULT_FILTERS: BoardFilters = {
+  multiselectVersion: 2,
   status: null,
   priority: null,
   assignee: null,
@@ -30,7 +31,7 @@ const DEFAULT_FILTERS: BoardFilters = {
 
 const NO_IGNORED_FILTERS: ReadonlyArray<keyof BoardFilters> = [];
 
-const FILTER_KEYS: Array<keyof BoardFilters> = [
+const FILTER_KEYS: Array<Exclude<keyof BoardFilters, "multiselectVersion">> = [
   "status",
   "priority",
   "assignee",
@@ -75,6 +76,8 @@ function normalizeFilters(raw: unknown): BoardFilters {
     }
   }
 
+  if (normalized.customFields && candidate.multiselectVersion !== 2)
+    delete normalized.multiselectVersion;
   return normalized;
 }
 

@@ -1,5 +1,5 @@
 import { queueStorageCleanup } from "../../storage/cleanup-queue";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import {
@@ -17,6 +17,8 @@ import { removeLabelFromGitea } from "../../plugins/gitea/utils/sync-label-to-gi
 import { removeLabelFromGitHub } from "../../plugins/github/utils/sync-label-to-github";
 import { removeLabelFromGitlab } from "../../plugins/gitlab/utils/sync-label-to-gitlab";
 import { assertAssignableUser } from "../../utils/assert-assignable-user";
+import { validateAndParseDate } from "../../utils/validate-dates";
+import { dueDateResolver } from "./resolve-due-date";
 import { publishTaskMutation } from "./task-mutation-effects";
 import { getSubtaskParentProjects } from "../get-subtask-parent-projects";
 import {
@@ -37,11 +39,13 @@ async function bulkUpdateTasks({
   taskIds,
   operation,
   value,
+  dueDateTimeZone,
   userId,
 }: {
   taskIds: string[];
   operation: BulkOperation;
   value?: string | null;
+  dueDateTimeZone?: string;
   userId: string;
 }) {
   const tasks = await db
@@ -465,15 +469,7 @@ async function bulkUpdateTasks({
     }
 
     case "updateDueDate": {
-      let parsedDate: Date | null = null;
-      if (value) {
-        parsedDate = new Date(value);
-        if (Number.isNaN(parsedDate.getTime())) {
-          throw new HTTPException(400, {
-            message: `Invalid date value "${value}"`,
-          });
-        }
-      }
+      const parsedDate = value ? validateAndParseDate(value, "dueDate") : null;
 
       const { updatedTasks, beforeById } = await db.transaction(async (tx) => {
         const before = await tx
@@ -481,6 +477,7 @@ async function bulkUpdateTasks({
             id: taskTable.id,
             projectId: taskTable.projectId,
             dueDate: taskTable.dueDate,
+            startDate: taskTable.startDate,
           })
           .from(taskTable)
           .where(inArray(taskTable.id, foundIds))
@@ -498,9 +495,14 @@ async function bulkUpdateTasks({
           throw new HTTPException(409, {
             message: "Tasks changed projects; retry the operation",
           });
+        const resolveDate = dueDateResolver(parsedDate, dueDateTimeZone);
         const beforeById = new Map(before.map((task) => [task.id, task]));
         const changedIds = before
-          .filter((task) => task.dueDate?.getTime() !== parsedDate?.getTime())
+          .filter(
+            (task) =>
+              task.dueDate?.getTime() !==
+              resolveDate(task.startDate)?.getTime(),
+          )
           .map((task) => task.id);
         if (changedIds.length)
           await tx
@@ -508,7 +510,14 @@ async function bulkUpdateTasks({
             .where(inArray(taskReminderSentTable.taskId, changedIds));
         const updatedTasks = await tx
           .update(taskTable)
-          .set({ dueDate: parsedDate })
+          .set({
+            // All rows passed the calendar check above. Only clamp the rows
+            // that start later on the selected day. Clearing stays null.
+            dueDate:
+              parsedDate && dueDateTimeZone
+                ? sql`greatest(${taskTable.startDate}, ${sql.param(parsedDate, taskTable.dueDate)}::timestamp)`
+                : parsedDate,
+          })
           .where(inArray(taskTable.id, foundIds))
           .returning({
             id: taskTable.id,

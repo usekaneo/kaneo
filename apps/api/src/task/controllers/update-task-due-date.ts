@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { taskTable } from "../../database/schema";
+import { dueDateResolver } from "./resolve-due-date";
 import {
   publishTaskMutation,
   recordTaskMutation,
@@ -9,11 +10,13 @@ import {
 
 async function updateTaskDueDate({
   id,
-  dueDate,
+  dueDate: input,
+  dueDateTimeZone,
   currentUserId,
 }: {
   id: string;
   dueDate: Date | null;
+  dueDateTimeZone?: string;
   currentUserId: string;
 }) {
   let existingTask = await db.query.taskTable.findFirst({
@@ -33,6 +36,7 @@ async function updateTaskDueDate({
       .where(eq(taskTable.id, id))
       .for("update");
     if (!locked) throw new HTTPException(404, { message: "Task not found" });
+    const dueDate = dueDateResolver(input, dueDateTimeZone)(locked.startDate);
     existingTask = locked;
 
     const [task] = await tx
