@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useFilterSubjects } from "@/components/project/task-filters/use-filter-subjects";
 import { useTaskFilterOptions } from "@/components/project/task-filters/use-task-filter-options";
 import { useDescriptionMatches } from "@/hooks/queries/task/use-description-matches";
 import type { BoardFilters } from "@/hooks/use-task-filters";
 import { useTaskFiltersWithLabelsSupport } from "@/hooks/use-task-filters-with-labels-support";
+import { expandMultiselectFilters } from "@/lib/task-filters/expand-multiselect-filters";
 import type { ProjectWithTasks } from "@/types/project";
 import { scopeTasks } from "./scope-tasks";
 
@@ -37,6 +38,17 @@ export function useProjectTaskView({
     ignore,
   );
   const options = useTaskFilterOptions(projectId, workspaceId);
+  const { setFilters, filters: saved } = filters;
+  useEffect(() => {
+    const changes = expandMultiselectFilters(saved, options.customFields);
+    if (!changes) return;
+    setFilters((current) =>
+      current.customFields === saved.customFields &&
+      current.negated === saved.negated
+        ? { ...current, ...changes }
+        : current,
+    );
+  }, [saved, options.customFields, setFilters]);
   const tasks = useMemo(
     () =>
       scopeTasks(project, scope).filter(
