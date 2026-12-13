@@ -1,5 +1,5 @@
 import { createId } from "@paralleldrive/cuid2";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import {
   isChoiceType,
@@ -215,12 +215,22 @@ async function duplicateTask({
     );
     if (!permitted.has(userId)) userId = null;
   }
-  const column = await db.query.columnTable.findFirst({
+  const columns = await db.query.columnTable.findMany({
+    columns: { id: true },
     where: and(
       eq(columnTable.projectId, sourceTask.projectId),
       eq(columnTable.slug, status),
+      occurrence ? eq(columnTable.isFinal, false) : undefined,
     ),
+    orderBy: asc(columnTable.position),
   });
+  if (occurrence && !columns.length) return null;
+  // An occurrence starts in the first open column. A manual copy keeps its
+  // source column, leaving an ambiguous legacy status unassigned.
+  const column =
+    occurrence || columns.length === 1
+      ? columns[0]
+      : columns.find(({ id }) => id === sourceTask.columnId);
 
   const fieldDefinitions = await db
     .select()

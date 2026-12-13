@@ -24,6 +24,8 @@ vi.mock("../../apps/api/src/events", async (original) => ({
 
 import db, { schema } from "../../apps/api/src/database";
 import { getSubtaskCounts } from "../../apps/api/src/task/get-subtask-counts";
+import { createNextOccurrence } from "../../apps/api/src/task/recurrence/create-next-occurrence";
+import getTaskRelations from "../../apps/api/src/task-relation/controllers/get-task-relations";
 import { createApp } from "../../apps/api/src/index";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
@@ -310,6 +312,97 @@ describe("API integration: task duplication", () => {
       number: 1,
       position: 1,
     });
+  });
+
+  it.each(["open", "final", "missing", "stale"] as const)(
+    "keeps subtask progress for an ambiguous status with a %s column ID",
+    async (source) => {
+      const { user, workspace } = await createWorkspaceMember();
+      const { project, columns } = await createProjectFixture({
+        workspaceId: workspace.id,
+      });
+      const [open] = await db
+        .insert(schema.columnTable)
+        .values({
+          projectId: project.id,
+          name: "Needs review",
+          slug: columns.done.slug,
+          isFinal: false,
+        })
+        .returning();
+      const parent = await seedTask({
+        projectId: project.id,
+        columnId: columns.todo.id,
+      });
+      const columnId = {
+        open: open.id,
+        final: columns.done.id,
+        missing: null,
+        stale: columns.inProgress.id,
+      }[source];
+      const child = await seedTask({
+        projectId: project.id,
+        columnId,
+        overrides: { number: 2, status: columns.done.slug },
+      });
+      await db.insert(schema.taskRelationTable).values({
+        sourceTaskId: parent.id,
+        targetTaskId: child.id,
+        relationType: "subtask",
+      });
+      mockAuthenticatedSession(user);
+      const response = await requestDuplicate(createApp().app, child.id);
+      expect(response.status).toBe(200);
+      const { id } = (await response.json()) as { id: string };
+      const copy = await db.query.taskTable.findFirst({
+        where: eq(schema.taskTable.id, id),
+      });
+      const completed = source === "final";
+      const relations = await getTaskRelations(
+        parent.id,
+        workspace.id,
+        user.id,
+      );
+      expect(
+        relations.map((relation) => relation.targetTask?.isCompleted),
+      ).toEqual([completed, completed]);
+      const progress = await getSubtaskCounts(
+        db,
+        [parent.id],
+        workspace.id,
+        false,
+        user.id,
+      );
+      expect(progress.get(parent.id)).toEqual({
+        completed: completed ? 2 : 0,
+        total: 2,
+      });
+      expect(copy).toMatchObject({
+        columnId: source === "stale" ? null : columnId,
+        status: child.status,
+      });
+    },
+  );
+
+  it("starts a recurrence in the open column even when it shares the completed task's status", async () => {
+    const { user, workspace } = await createWorkspaceMember();
+    const { project, columns } = await createProjectFixture({
+      workspaceId: workspace.id,
+    });
+    await db
+      .update(schema.columnTable)
+      .set({ slug: columns.done.slug })
+      .where(eq(schema.columnTable.id, columns.todo.id));
+    const task = await seedTask({
+      projectId: project.id,
+      columnId: columns.done.id,
+      overrides: {
+        status: columns.done.slug,
+        recurrence: { frequency: "weekly", interval: 1, timeZone: "UTC" },
+      },
+    });
+    const next = await createNextOccurrence(task.id, user.id);
+    expect(next?.columnId).toBe(columns.todo.id);
   });
 
   it.each([true, false])(

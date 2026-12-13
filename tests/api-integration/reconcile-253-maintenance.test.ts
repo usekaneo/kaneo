@@ -43,7 +43,11 @@ const seed = `
     ('t', 'p', 'Task', 'done', 'done', 1), ('old', 'p', 'Old archive', 'archived', null, 2);
   INSERT INTO label(id, workspace_id, task_id, name, color) VALUES
     ('root', 'w', null, 'Bug', 'red'), ('assigned', 'w', 't', 'Bug', 'blue'),
+    ('remote', 'w', 'old', 'Bug', 'red'),
     ('provider', 'w', 't', 'Local', 'red'), ('foreign', 'other', null, 'Local', 'red');
+  INSERT INTO external_link(id, task_id, resource_type, external_id, url, metadata) VALUES
+    ('issue', 'old', 'issue', '1', 'https://example.test/issues/1', 'legacy metadata'),
+    ('pull', 't', 'pull_request', '2', 'https://example.test/pulls/2', null);
   INSERT INTO apikey(id, reference_id, key, created_at, updated_at, rate_limit_enabled, last_request, request_count) VALUES
     ('active', 'u', 'active-hash', now(), now(), true, timestamp '2026-09-10 01:00:10', 3),
     ('disabled', 'u', 'disabled-hash', now(), now(), false, timestamp '2026-09-10 01:00:10', 0);
@@ -129,6 +133,7 @@ it.each(["2.52", "2.53", "main"])(
       ).toEqual([
         { id: "assigned", workspace_label_id: "root" },
         { id: "provider", workspace_label_id: null },
+        { id: "remote", workspace_label_id: null },
       ]);
       expect(
         await read("SELECT issue_number, paused FROM detached_github_issue"),

@@ -201,11 +201,14 @@ export function useUserWebSocket() {
             message.workspaceId
           ) {
             const queryKey = ["labels", message.workspaceId];
-            const state = queryClient.getQueryState(queryKey);
-            // Invalidation alone reuses an in-flight initial request.
-            if (state?.fetchStatus === "fetching" && state.data === undefined)
-              void queryClient.resetQueries({ queryKey, exact: true });
-            else void queryClient.invalidateQueries({ queryKey, exact: true });
+            // Calendar pickers share the workspace prefix. Invalidation alone
+            // would reuse initial requests started before the label changed.
+            void queryClient.resetQueries({
+              queryKey,
+              predicate: ({ state }) =>
+                state.fetchStatus === "fetching" && state.data === undefined,
+            });
+            void queryClient.invalidateQueries({ queryKey });
           }
           if (message.type === "NOTIFICATION_CREATED") {
             queryClient.invalidateQueries({ queryKey: ["notifications"] });

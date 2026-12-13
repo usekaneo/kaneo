@@ -55,6 +55,21 @@ BEGIN
       AND task.id = assignment.task_id
       AND project.id = task.project_id
       AND project.workspace_id = definition.workspace_id
+      -- A task label may predate the catalog entry. Issue sync can also
+      -- reuse a catalog color without creating an attachment. Legacy rows
+      -- carry no label origin, so leave those tasks' assignments independent.
+      AND assignment.created_at >= definition.created_at
+      AND NOT EXISTS (
+        SELECT 1 FROM external_link AS link
+        WHERE link.task_id = task.id AND link.resource_type = 'issue'
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM detached_github_issue AS detached WHERE detached.task_id = task.id
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM activity
+        WHERE activity.task_id = task.id AND activity.external_source IN ('github', 'gitea', 'gitlab')
+      )
       AND (definition.deletion_started_at IS NULL OR assignment.created_at <= definition.deletion_started_at);
   END IF;
   IF NOT EXISTS (
