@@ -121,6 +121,43 @@ describe("WorkspacesSection", () => {
     ).toBeTruthy();
   });
 
+  it.each([
+    ["that is paused", { isActive: false }, true],
+    ["without an enabled channel", { emailEnabled: false }, false],
+    [
+      "with only a paused channel",
+      { emailEnabled: false, gotifyEnabled: true },
+      false,
+    ],
+    [
+      "without any selected projects",
+      { projectMode: "selected" as const },
+      false,
+    ],
+  ] as const)("does not report sending for a rule %s", (_, changes, paused) => {
+    render(
+      <WorkspacesSection
+        preferences={{
+          ...preferences,
+          workspaces: preferences.workspaces.map((rule) => ({
+            ...rule,
+            ...changes,
+          })),
+        }}
+      />,
+    );
+
+    expect(
+      screen.queryByText("settings:notificationsPage.statusSending"),
+    ).toBeNull();
+    expect(
+      screen.getAllByText("settings:notificationsPage.onlyInKaneo"),
+    ).toHaveLength(2);
+    expect(
+      screen.queryByText("settings:notificationsPage.statusPaused") !== null,
+    ).toBe(paused);
+  });
+
   it("sets up a rule with only available channels and selected projects", async () => {
     render(<WorkspacesSection preferences={preferences} />);
 

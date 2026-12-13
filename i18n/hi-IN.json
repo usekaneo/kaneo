@@ -647,7 +647,7 @@
 			"webhookSecretHintOptional": "सीक्रेट सेट होने पर Kaneo अनुरोध बॉडी पर हस्ताक्षर करता है।",
 			"connectWebhook": "वेबहुक कनेक्ट करें",
 			"eventPreferencesTitle": "इन विषयों पर सूचित करें",
-			"eventPreferencesDescription": "आपकी अपनी टिप्पणियों, उल्लेखों और स्थिति परिवर्तनों की सूचना आपको कभी नहीं मिलती।",
+			"eventPreferencesDescription": "आपको अपने किए गए कार्य आवंटन, टिप्पणियों, उल्लेखों या स्थिति में बदलाव की सूचनाएँ नहीं मिलेंगी।",
 			"eventTaskAssignments": "असाइनमेंट",
 			"eventComments": "टिप्पणियाँ और उल्लेख",
 			"eventCommentsHint": "आपके कार्यों पर नई टिप्पणियाँ, और जब कोई आपको @mention करे।",
@@ -682,7 +682,7 @@
 			"toastRuleRemovedGeneric": "वर्कस्पेस सूचना नियम हटाया गया",
 			"channelNotConnected": "कनेक्ट नहीं है",
 			"channelOff": "बंद",
-			"channelsDescription": "सूचनाएँ हमेशा Kaneo में दिखती हैं। उन्हें कहीं और भी पाने के लिए कोई चैनल कनेक्ट करें।",
+			"channelsDescription": "Kaneo के बाहर सूचनाएँ पाने के लिए एक चैनल कनेक्ट करें और नीचे अपने वर्कस्पेस सेट अप करें।",
 			"channelsTitle": "चैनल",
 			"configure": "कॉन्फ़िगर करें",
 			"configureChannel": "{{channel}} कॉन्फ़िगर करें",
@@ -726,7 +726,7 @@
 			"stopSending": "भेजना बंद करें",
 			"stopSendingDescription": "इस वर्कस्पेस की सूचनाएँ केवल Kaneo में दिखेंगी।",
 			"stopSendingTitle": "{{workspaceName}} से भेजना बंद करें?",
-			"workspacesDescription": "चुनें कि कौन से वर्कस्पेस और प्रोजेक्ट आपके चैनल उपयोग कर सकते हैं।",
+			"workspacesDescription": "Kaneo के बाहर सूचनाएँ पाने के लिए हर वर्कस्पेस के लिए चैनल चुनें और एक नियम सहेजें।",
 			"workspacesTitle": "वर्कस्पेस"
 		},
 		"preferencesPage": {

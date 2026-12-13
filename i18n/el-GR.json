@@ -671,7 +671,7 @@
 			"toastRuleSavedGeneric": "Ο κανόνας ειδοποιήσεων χώρου εργασίας αποθηκεύτηκε",
 			"toastRuleRemovedGeneric": "Ο κανόνας ειδοποιήσεων χώρου εργασίας αφαιρέθηκε",
 			"eventPreferencesTitle": "Να ειδοποιούμαι για",
-			"eventPreferencesDescription": "Τα δικά σας σχόλια, οι αναφορές και οι αλλαγές κατάστασης δεν σας ειδοποιούν ποτέ.",
+			"eventPreferencesDescription": "Δεν θα λαμβάνετε ειδοποιήσεις για αναθέσεις, σχόλια, αναφορές ή αλλαγές κατάστασης που κάνετε εσείς.",
 			"eventTaskAssignments": "Αναθέσεις",
 			"eventComments": "Σχόλια και αναφορές",
 			"eventCommentsHint": "Νέα σχόλια στις εργασίες σας και όποτε κάποιος σας αναφέρει με @.",
@@ -682,7 +682,7 @@
 			"saveEventPreferences": "Αποθήκευση τύπων ειδοποιήσεων",
 			"channelNotConnected": "Μη συνδεδεμένο",
 			"channelOff": "Ανενεργό",
-			"channelsDescription": "Οι ειδοποιήσεις εμφανίζονται πάντα στο Kaneo. Συνδέστε ένα κανάλι για να τις λαμβάνετε και αλλού.",
+			"channelsDescription": "Για να λαμβάνετε ειδοποιήσεις εκτός Kaneo, συνδέστε ένα κανάλι και ρυθμίστε τους χώρους εργασίας σας παρακάτω.",
 			"channelsTitle": "Κανάλια",
 			"configure": "Ρύθμιση",
 			"configureChannel": "Ρύθμιση {{channel}}",
@@ -726,7 +726,7 @@
 			"stopSending": "Διακοπή αποστολής",
 			"stopSendingDescription": "Οι ειδοποιήσεις από αυτόν τον χώρο εργασίας θα εμφανίζονται μόνο στο Kaneo.",
 			"stopSendingTitle": "Διακοπή αποστολής από το {{workspaceName}};",
-			"workspacesDescription": "Επιλέξτε ποιοι χώροι εργασίας και ποια έργα μπορούν να χρησιμοποιούν τα κανάλια σας.",
+			"workspacesDescription": "Για να λαμβάνετε ειδοποιήσεις εκτός Kaneo, επιλέξτε κανάλια και αποθηκεύστε έναν κανόνα για κάθε χώρο εργασίας.",
 			"workspacesTitle": "Χώροι εργασίας"
 		},
 		"preferencesPage": {

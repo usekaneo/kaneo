@@ -21,6 +21,7 @@ export function WorkspaceRuleRow({
 }: WorkspaceRuleRowProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const summary = getWorkspaceRuleSummary(rule, availability, t);
   const initial = Array.from(workspace.name.trim())[0]?.toUpperCase() ?? "";
 
   return (
@@ -33,15 +34,17 @@ export function WorkspaceRuleRow({
         }
         title={workspace.name}
         badge={
-          rule ? (
-            <StatusBadge tone={rule.isActive ? "success" : "warning"}>
-              {rule.isActive
-                ? t("settings:notificationsPage.statusSending")
-                : t("settings:notificationsPage.statusPaused")}
+          summary ? (
+            <StatusBadge tone="success">
+              {t("settings:notificationsPage.statusSending")}
+            </StatusBadge>
+          ) : rule && !rule.isActive ? (
+            <StatusBadge tone="warning">
+              {t("settings:notificationsPage.statusPaused")}
             </StatusBadge>
           ) : null
         }
-        description={getWorkspaceRuleSummary(rule, availability, t)}
+        description={summary ?? t("settings:notificationsPage.onlyInKaneo")}
       >
         <Button
           aria-label={
