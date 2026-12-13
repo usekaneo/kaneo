@@ -12,16 +12,23 @@ type WorkspaceRuleRowProps = {
   workspace: { id: string; name: string };
   rule: WorkspaceRule | undefined;
   availability: ChannelAvailabilityMap;
+  hasSmtp: boolean;
 };
 
 export function WorkspaceRuleRow({
   workspace,
   rule,
   availability,
+  hasSmtp,
 }: WorkspaceRuleRowProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const summary = getWorkspaceRuleSummary(rule, availability, t);
+  // An SMTP outage must not clear the saved email preference in the editor.
+  const summary = getWorkspaceRuleSummary(
+    rule,
+    hasSmtp ? availability : { ...availability, email: "notConnected" },
+    t,
+  );
   const initial = Array.from(workspace.name.trim())[0]?.toUpperCase() ?? "";
 
   return (
