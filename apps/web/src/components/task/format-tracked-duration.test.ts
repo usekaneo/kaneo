@@ -15,6 +15,7 @@ describe("formatDuration", () => {
     expect(formatDuration(-1, i18n.t)).toBe("0s");
     expect(formatDuration(5, i18n.t)).toBe("5s");
     expect(formatDuration(60, i18n.t)).toBe("1m");
+    expect(formatDuration(119, i18n.t)).toBe("2m");
     expect(formatDuration(4500, i18n.t)).toBe("1h 15m");
 
     await i18n.changeLanguage("de-DE");

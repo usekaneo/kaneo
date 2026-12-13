@@ -9,7 +9,7 @@ export default function formatDuration(
     return t("tasks:timeTracking.durationSeconds", { seconds });
   }
   const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
+  const minutes = Math.round((seconds % 3600) / 60);
   return hours > 0
     ? t("tasks:timeTracking.durationHoursMinutes", { hours, minutes })
     : t("tasks:timeTracking.durationMinutes", { minutes });
