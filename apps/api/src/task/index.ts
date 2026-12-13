@@ -467,7 +467,7 @@ const patchTaskRoute = createRoute({
   tags: ["Tasks"],
   summary: "Update selected task fields",
   description:
-    "Apply all supplied fields together. Omitted fields retain their values. Send null to clear an assignee, description, or date.",
+    "Apply all supplied fields together. Omitted fields retain their values. Send null to clear an assignee, description, or date. When only dates change, the response omits descriptions larger than 64 KiB and sets descriptionDeferred to true. Use the task detail or description pages for the full text.",
   middleware: [
     workspaceAccess.fromTask(),
     requireWorkspacePermission({ task: ["update"] }),
