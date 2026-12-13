@@ -1,3 +1,4 @@
+import type { RestoreAttempt } from "../github/services/restore-issue-job";
 import type { IssueWrite } from "./issue-write";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import db from "../../database";
@@ -13,7 +14,11 @@ export async function dispatchIssueWrite<T>(
   link: { id: string; taskId: string; integrationId: string | null },
   expectedConfig: string | undefined,
   send: () => Promise<T>,
-  options: { issueState?: boolean; expectedState?: string } = {},
+  options: {
+    issueState?: boolean;
+    expectedState?: string;
+    restore?: RestoreAttempt;
+  } = {},
 ): Promise<{ value: T } | undefined> {
   if (!link.integrationId) return;
   const integration = await db.query.integrationTable.findFirst({
@@ -48,7 +53,13 @@ export async function dispatchIssueWrite<T>(
             .for("share");
         }
         if (
-          !(await canSyncTask(link.taskId, integration.id, tx, expectedConfig))
+          !(await canSyncTask(
+            link.taskId,
+            integration.id,
+            tx,
+            expectedConfig,
+            options.restore,
+          ))
         )
           return;
         // An open/closed write must not start once the task is archived.
@@ -79,6 +90,7 @@ export async function dispatchIssueWrite<T>(
           (expectedConfig === undefined ||
             sameConfig(binding.config, expectedConfig)),
       },
+      options.restore,
     );
   } catch (error) {
     if (!request) throw error;
@@ -98,9 +110,12 @@ export async function dispatchIssueWrite<T>(
 export function createIssueWrite(
   link: Parameters<typeof dispatchIssueWrite>[0],
   expectedConfig: string | undefined,
+  restore?: RestoreAttempt,
 ): IssueWrite {
   return async (send) => {
-    const result = await dispatchIssueWrite(link, expectedConfig, send);
+    const result = await dispatchIssueWrite(link, expectedConfig, send, {
+      restore,
+    });
     if (!result) throw new Error("Issue sync scope changed");
     return result.value;
   };

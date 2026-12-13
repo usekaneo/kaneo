@@ -34,3 +34,8 @@ export function exportIntentKey(
 ) {
   return `sync-export:${integrationId}:${taskId}:${scope}`;
 }
+
+// Keep the receipt name and numeric owner compatible with import and replay.
+export function exportTextKey(receiptName: string) {
+  return `sync-export-text:${receiptName.slice("sync-export:".length)}`;
+}

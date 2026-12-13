@@ -3,7 +3,11 @@ export type PluginContext = {
   projectId: string;
   config: Record<string, unknown>;
   restoreOnly?: boolean;
-  expectedIssueReceipt?: { name: string; owner: string };
+  expectedIssueReceipt?: {
+    name: string;
+    owner: string;
+    initialization?: { linkId: string; type: string };
+  };
 };
 
 export type TaskCreatedEvent = {

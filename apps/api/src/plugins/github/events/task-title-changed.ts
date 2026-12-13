@@ -1,3 +1,4 @@
+import { deferRestoredTaskText } from "../services/defer-restored-task-text";
 import { canSyncTask } from "../../sync/eligibility";
 import { syncLatestTaskValue } from "../services/sync-latest-task-value";
 import db from "../../../database";
@@ -15,11 +16,13 @@ export async function handleTaskTitleChanged(
   context: PluginContext,
 ): Promise<void> {
   if (
+    event.projectId !== context.projectId ||
     !(await canSyncTask(
       event.taskId,
       context.integrationId,
       undefined,
       JSON.stringify(context.config),
+      "restore-reservation",
     ))
   )
     return;
@@ -64,6 +67,23 @@ export async function handleTaskTitleChanged(
         console.log("Skipping title sync - already synced from GitHub");
         return;
       }
+    }
+
+    if (
+      metadata.syncRestored === true &&
+      metadata.syncInitializationPending === true
+    ) {
+      if (event.sourceIntegrationId || event.oldTitle === event.newTitle)
+        return;
+      if (
+        (await deferRestoredTaskText(
+          issueLink,
+          context,
+          "title",
+          event.newTitle,
+        )) !== "ready"
+      )
+        return;
     }
 
     const octokit = await getVerifiedInstallationOctokit(config);

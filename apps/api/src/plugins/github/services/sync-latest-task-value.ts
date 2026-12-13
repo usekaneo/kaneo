@@ -1,5 +1,6 @@
 import { dispatchIssueWrite } from "../../sync/dispatch-issue-write";
 import { canSyncTask } from "../../sync/eligibility";
+import { sameConfig } from "../../sync/same-config";
 import { deferTaskSync } from "./defer-issue-edit";
 import { randomUUID } from "node:crypto";
 import db from "../../../database";
@@ -17,6 +18,7 @@ import {
 import { findExternalLinksByTask, updateExternalLink } from "./link-manager";
 import { isTaskInFinalState } from "./task-service";
 import { isStateSyncPaused } from "../../sync/state-sync-paused";
+import type { RestoreAttempt } from "./restore-issue-job";
 import { reconcileIssueState } from "./reconcile-issue-state";
 
 // Provider requests may complete out of order across API instances. Every late
@@ -33,6 +35,7 @@ export async function syncLatestTaskValue(
     type?: string;
     config?: string;
     requireCurrentState?: boolean;
+    restore?: RestoreAttempt;
   },
   repair = false,
 ) {
@@ -55,7 +58,8 @@ export async function syncLatestTaskValue(
           (identity?.type !== undefined &&
             binding.integration.type !== identity.type) ||
           (identity?.config !== undefined &&
-            binding.integration.config !== identity.config)))
+            binding.integration.config !== identity.config &&
+            !sameConfig(binding.integration.config, identity.config))))
     ) {
       // The old request cannot identify deliveries from the retained new binding.
       // Retire only its UUID, preserving newer intents and current field metadata.
@@ -71,6 +75,7 @@ export async function syncLatestTaskValue(
         link.integrationId ?? "",
         undefined,
         identity?.config,
+        identity?.restore,
       ))
     )
       return;
@@ -103,6 +108,7 @@ export async function syncLatestTaskValue(
         binding.integration,
         value,
         identity,
+        identity?.restore,
       );
     }
     identity ??= binding.integration
@@ -136,6 +142,7 @@ export async function syncLatestTaskValue(
         () => write(value),
         {
           issueState: field === "state",
+          restore: identity?.restore,
           ...(field === "state" && identity?.requireCurrentState
             ? { expectedState: value }
             : {}),
