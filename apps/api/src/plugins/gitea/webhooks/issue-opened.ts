@@ -3,6 +3,11 @@ import { acceptsIssue } from "../../sync/rules";
 import { importIssueLabels } from "../../sync/issue-labels";
 import { canSyncTask } from "../../sync/eligibility";
 import { createIssueWrite } from "../../sync/dispatch-issue-write";
+import {
+  deferBusyIssueOpen,
+  type DeferredOpen,
+  matchesDeferredOpen,
+} from "../../sync/wait-for-issue-creation";
 import { and, eq } from "drizzle-orm";
 import db from "../../../database";
 import {
@@ -54,6 +59,7 @@ type IssueOpenedPayload = {
 export async function handleGiteaIssueOpened(
   payload: IssueOpenedPayload,
   integrationId?: string,
+  deferred?: DeferredOpen,
 ) {
   const { issue, repository } = payload;
 
@@ -75,6 +81,7 @@ export async function handleGiteaIssueOpened(
   }
 
   for (const integration of integrations) {
+    if (deferred && !matchesDeferredOpen(integration, deferred)) continue;
     if (!acceptsIssue(integration.config, issue.labels)) continue;
     let config: GiteaConfig;
     try {
@@ -100,6 +107,7 @@ export async function handleGiteaIssueOpened(
         .for("update");
       if (
         !current?.isActive ||
+        current.projectId !== integration.projectId ||
         current.config !== integration.config ||
         !acceptsIssue(current.config, issue.labels)
       )
@@ -112,6 +120,8 @@ export async function handleGiteaIssueOpened(
           tx,
         )
       )
+        return null;
+      if (await deferBusyIssueOpen(tx, integration, issue.number, issue.body))
         return null;
       const resolvedStatus = await resolveTargetStatus(
         projectId,

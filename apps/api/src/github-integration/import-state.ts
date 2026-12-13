@@ -16,6 +16,7 @@ export type GitHubImportState = {
     number: number;
     taskId: string;
     isNewTask?: boolean;
+    linkId?: string;
     labelCursor: string | null;
     commentCursor: string | null;
     moreComments: boolean;

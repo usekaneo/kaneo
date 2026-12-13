@@ -1,4 +1,15 @@
 import {
+  creationHint,
+  issueCreationPending,
+} from "../../plugins/sync/wait-for-issue-creation";
+import { issueCreationScope } from "../../plugins/sync/issue-creation-scope";
+import { SyncLeaseBusyError } from "../../plugins/sync/lease-busy-error";
+import {
+  assertAssetsAvailable,
+  extractAssetIds,
+  scheduleOrphanedAssetCleanup,
+} from "../../storage/cleanup-assets";
+import {
   importNumberedProviderCollections,
   type ProviderImportResult,
 } from "../../import/numbered-provider-import";
@@ -42,6 +53,7 @@ type GitlabClient = ReturnType<typeof createGitlabClient>;
 const PER_PAGE = 100;
 import {
   type IntegrationDatabase,
+  type IntegrationTransaction,
   linkedTaskScope,
   withIntegrationTask,
 } from "../../plugins/github/services/integration-task-scope";
@@ -164,8 +176,12 @@ async function importSingleIssue(
       { id: integrationId, projectId, project: { workspaceId } },
       async (database, afterCommit) => {
         const [linked] = await database
-          .select({ id: externalLinkTable.id })
+          .select({
+            id: externalLinkTable.id,
+            description: taskTable.description,
+          })
           .from(externalLinkTable)
+          .innerJoin(taskTable, eq(taskTable.id, externalLinkTable.taskId))
           .where(
             and(
               eq(externalLinkTable.id, existingLink.id),
@@ -173,16 +189,23 @@ async function importSingleIssue(
               eq(externalLinkTable.integrationId, integrationId),
             ),
           )
-          .for("update");
+          .for("update", { of: externalLinkTable });
         if (
           !linked ||
           !(await canSyncTask(existingLink.taskId, integrationId, database))
         )
           return "skipped" as const;
 
+        const description = taskDescriptionFromIssue(issue.description);
+        await scheduleOrphanedAssetCleanup(
+          database,
+          existingLink.taskId,
+          linked.description,
+          description,
+        );
         const updateData: Record<string, unknown> = {
           title: issue.title,
-          description: taskDescriptionFromIssue(issue.description),
+          description,
         };
 
         if (priority) updateData.priority = priority;
@@ -232,6 +255,17 @@ async function importSingleIssue(
         (await findExternalLink(integrationId, "issue", String(issue.iid), tx))
       )
         return null;
+      const pendingTask = creationHint(issue.description);
+      if (
+        await issueCreationPending(
+          tx,
+          integrationId,
+          pendingTask,
+          issueCreationScope(projectId, config, "gitlab"),
+          issue.iid,
+        )
+      )
+        throw new SyncLeaseBusyError();
       const number = await claimTaskNumber(projectId, tx);
 
       const taskValues: typeof taskTable.$inferInsert = {
@@ -363,7 +397,7 @@ async function importNotesForTask(
   issue: GitlabIssue,
   notes: GitlabNote[],
   taskId: string,
-  database: IntegrationDatabase,
+  database: IntegrationTransaction,
 ): Promise<void> {
   for (const note of notes) {
     // Skip system notes (label/state changes) and internal notes.
@@ -373,6 +407,9 @@ async function importNotesForTask(
 
     const username = note.author?.username ?? note.author?.name ?? "";
 
+    await assertAssetsAvailable(database, taskId, [
+      ...extractAssetIds(note.body),
+    ]);
     await database
       .insert(activityTable)
       .values({

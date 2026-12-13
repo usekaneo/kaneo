@@ -1,4 +1,10 @@
-import { fireEvent, render, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { type Editor, Extension } from "@tiptap/core";
 import TaskItem from "@tiptap/extension-task-item";
 import { EditorView } from "@tiptap/pm/view";
@@ -11,7 +17,15 @@ const mocks = vi.hoisted(() => ({
   t: (key: string) => key,
   save: vi.fn(),
   editor: null as Editor | null,
-  tasks: new Map<string, { id: string; description: string }>(),
+  tasks: new Map<
+    string,
+    {
+      id: string;
+      description: string;
+      projectId?: string;
+      workspaceId?: string;
+    }
+  >(),
 }));
 
 // Only the extensions that pull in browser-only machinery are replaced, and
@@ -55,16 +69,31 @@ vi.mock("@/hooks/queries/task/use-get-task", () => ({
   default: (taskId: string) => ({ data: mocks.tasks.get(taskId) }),
 }));
 vi.mock("@/hooks/queries/workspace/use-active-workspace", () => ({
-  default: () => ({ data: undefined }),
+  default: () => ({ data: { id: "workspace-1" } }),
 }));
 vi.mock(
   "@/hooks/queries/workspace-users/use-get-active-workspace-users",
   () => ({
-    useGetActiveWorkspaceUsers: () => ({ data: undefined }),
+    useGetActiveWorkspaceUsers: () => ({
+      data: { members: [{ userId: "other", user: { name: "Other user" } }] },
+    }),
   }),
 );
 vi.mock("@/hooks/queries/workspace-users/use-get-project-members", () => ({
-  default: () => ({ data: undefined }),
+  default: ({
+    projectId,
+    workspaceId,
+  }: {
+    projectId: string;
+    workspaceId: string;
+  }) => ({
+    data:
+      projectId === "project-1" && workspaceId === "workspace-1"
+        ? [{ id: "ada", name: "Ada" }]
+        : projectId === "project-2" && workspaceId === "workspace-2"
+          ? [{ id: "bob", name: "Bob" }]
+          : [],
+  }),
 }));
 vi.mock("@/hooks/mutations/task/use-update-task-description", () => ({
   useUpdateTaskDescription: () => ({ mutateAsync: mocks.save }),
@@ -86,6 +115,103 @@ vi.mock("@/lib/shiki-highlighter", () => ({
 }));
 
 describe("TaskDescription", () => {
+  it("offers members of the task's project even under another workspace's route", async () => {
+    const coords = vi
+      .spyOn(EditorView.prototype, "coordsAtPos")
+      .mockReturnValue({
+        left: 0,
+        right: 0,
+        top: 0,
+        bottom: 0,
+      });
+    const taskId = "mention-picker";
+    mocks.tasks.set(taskId, {
+      id: taskId,
+      description: "",
+      projectId: "project-1",
+      workspaceId: "workspace-1",
+    });
+    mocks.editor = null;
+    mocks.save.mockClear();
+    const { unmount, rerender } = render(<TaskDescription taskId={taskId} />);
+    try {
+      await waitFor(() => expect(mocks.editor?.isDestroyed).toBe(false));
+      await new Promise(requestAnimationFrame);
+      act(() => {
+        mocks.editor!.commands.insertContent("@");
+      });
+      const member = await screen.findByText("Ada");
+      expect(screen.queryByText("Other user")).toBeNull();
+      fireEvent.click(member);
+      await waitFor(() =>
+        expect(mocks.save.mock.calls.at(-1)?.[0].description).toContain(
+          '<kaneo-mention id="ada" label="Ada"></kaneo-mention>',
+        ),
+      );
+      const previousEditor = mocks.editor;
+      mocks.tasks.set("another-project", {
+        id: "another-project",
+        description: "",
+        projectId: "project-2",
+        workspaceId: "workspace-2",
+      });
+      rerender(<TaskDescription taskId="another-project" />);
+      await new Promise(requestAnimationFrame);
+      expect(mocks.editor).toBe(previousEditor);
+      act(() => {
+        mocks.editor!.commands.insertContent("@");
+      });
+      const nextMember = await screen.findByText("Bob");
+      expect(screen.queryByText("Ada")).toBeNull();
+      expect(screen.queryByText("Other user")).toBeNull();
+      fireEvent.click(nextMember);
+      await waitFor(() =>
+        expect(mocks.save).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            id: "another-project",
+            description: expect.stringContaining('<kaneo-mention id="bob"'),
+          }),
+        ),
+      );
+    } finally {
+      unmount();
+      coords.mockRestore();
+    }
+  });
+
+  it.each([
+    ['<kaneo-mention id="user-1" label="Ada"></kaneo-mention>', "Ada"],
+    ['<kaneo-mention id="user-1">Team member</kaneo-mention>', "Team member"],
+  ])(
+    "keeps a stored mention when editing the surrounding text (%s)",
+    async (tag, name) => {
+      const taskId = `mention-${name}`;
+      mocks.tasks.set(taskId, {
+        id: taskId,
+        description: `Ping ${tag} about this.`,
+      });
+      mocks.editor = null;
+      mocks.save.mockClear();
+      const { container, unmount } = render(
+        <TaskDescription taskId={taskId} />,
+      );
+      await waitFor(() => expect(mocks.editor?.isDestroyed).toBe(false));
+      await new Promise(requestAnimationFrame);
+      expect(container.querySelector(".kaneo-mention")?.textContent).toBe(
+        `@${name}`,
+      );
+      act(() => {
+        mocks.editor!.commands.insertContent("!");
+      });
+      await waitFor(() =>
+        expect(mocks.save.mock.calls.at(-1)?.[0].description).toContain(
+          `<kaneo-mention id="user-1" label="${name}"></kaneo-mention>`,
+        ),
+      );
+      unmount();
+    },
+  );
+
   it("pastes Markdown after a language change recreates the editor (#2037)", async () => {
     const taskId = "markdown-recreated-task";
     mocks.editor = null;
@@ -364,58 +490,5 @@ describe("TaskDescription", () => {
     });
     expect(popup.className).toContain("w-auto");
     expect(popup.className).not.toContain("w-full");
-  });
-
-  it("preserves @mentions when hydrating, editing and saving (#2322)", async () => {
-    const taskId = "mention-task";
-    const description =
-      'Ping <kaneo-mention id="user-1" label="Ada"></kaneo-mention> about this.';
-    mocks.save.mockClear();
-    mocks.save.mockResolvedValue(undefined);
-    mocks.tasks.set(taskId, { id: taskId, description });
-    const { container, unmount } = render(<TaskDescription taskId={taskId} />);
-    await waitFor(() =>
-      expect(
-        container.querySelector('[contenteditable="true"]'),
-      ).not.toBeNull(),
-    );
-    await new Promise(requestAnimationFrame);
-    // Hydration keeps the mention instead of dropping the tag (#2322).
-    expect(container.querySelector(".kaneo-mention")?.textContent).toBe("@Ada");
-    // A real edit triggers autosave; the saved Markdown must keep the tag,
-    // otherwise the next hydration would erase the mention for good.
-    mocks.editor!.commands.insertContent("!");
-    await waitFor(() => expect(mocks.save).toHaveBeenCalled());
-    const saved = mocks.save.mock.calls.at(-1)![0].description as string;
-    expect(saved).toContain('<kaneo-mention id="user-1" label="Ada">');
-    unmount();
-  });
-
-  it("recovers the name of an id-only mention stored with inner text (#2322)", async () => {
-    const taskId = "mention-no-label-task";
-    // Integration-adopted descriptions store mentions as id-only tags with
-    // the display name as inner text; the label attribute is absent.
-    const description =
-      'Ping <kaneo-mention id="user-1">Team member</kaneo-mention> about this.';
-    mocks.save.mockClear();
-    mocks.save.mockResolvedValue(undefined);
-    mocks.tasks.set(taskId, { id: taskId, description });
-    const { container, unmount } = render(<TaskDescription taskId={taskId} />);
-    await waitFor(() =>
-      expect(
-        container.querySelector('[contenteditable="true"]'),
-      ).not.toBeNull(),
-    );
-    await new Promise(requestAnimationFrame);
-    // Hydration recovers the name from the tag's inner text instead of
-    // rendering a bare "@".
-    expect(container.querySelector(".kaneo-mention")?.textContent).toBe(
-      "@Team member",
-    );
-    mocks.editor!.commands.insertContent("!");
-    await waitFor(() => expect(mocks.save).toHaveBeenCalled());
-    const saved = mocks.save.mock.calls.at(-1)![0].description as string;
-    expect(saved).toContain('<kaneo-mention id="user-1" label="Team member">');
-    unmount();
   });
 });

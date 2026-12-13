@@ -77,6 +77,22 @@ describe("createBaseExtensions", () => {
     expect(instance.getMarkdown()).toBe(MARKDOWN);
   });
 
+  it("preserves quoted names and literal entities when reloading mentions", () => {
+    const instance = createEditor();
+    const attrs = { id: 'user"1', label: 'Ada "B" & <Bob> &amp;' };
+    instance.commands.insertContent({ type: "kaneoMention", attrs });
+    const markdown = instance.getMarkdown();
+    expect(markdown).toContain(
+      '<kaneo-mention id="user&quot;1" label="Ada &quot;B&quot; &amp; &lt;Bob&gt; &amp;amp;"></kaneo-mention>',
+    );
+
+    instance.commands.setContent(markdown, { contentType: "markdown" });
+    expect(instance.getJSON().content?.[0]?.content?.[0]).toMatchObject({
+      type: "kaneoMention",
+      attrs,
+    });
+  });
+
   it("serializes custom node attributes into markdown", () => {
     const instance = createEditor();
     instance.commands.setContent({

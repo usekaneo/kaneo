@@ -10,6 +10,11 @@ import {
 import { publishEvent } from "../../events";
 import createNotification from "../../notification/controllers/create-notification";
 import { findInaccessibleProjectIds } from "../../project-access/find-inaccessible-project-ids";
+import {
+  assertAssetsAvailable,
+  extractAssetIds,
+} from "../../storage/cleanup-assets";
+import { lockTaskUpdateAccess } from "../../task/controllers/lock-task-update-access";
 import { parseMentionIds } from "../../utils/parse-mentions";
 
 async function createComment(
@@ -23,6 +28,7 @@ async function createComment(
 ) {
   const { external, workspaceId } = options ?? {};
   const { task, activity, user } = await db.transaction(async (tx) => {
+    if (workspaceId) await lockTaskUpdateAccess(tx, workspaceId, userId);
     // Lock the project first, as project and task moves do. The comment and
     // its event must use the same scope even when a move is waiting.
     const [task] = await tx
@@ -48,6 +54,7 @@ async function createComment(
       });
     }
 
+    await assertAssetsAvailable(tx, taskId, [...extractAssetIds(content)]);
     const [activity] = await tx
       .insert(activityTable)
       .values({
@@ -87,7 +94,9 @@ async function createComment(
   }
 
   // Notify any workspace members @mentioned in the comment (not the author).
-  const mentionedIds = parseMentionIds(content).filter((id) => id !== userId);
+  const mentionedIds = (parseMentionIds(content) ?? []).filter(
+    (id) => id !== userId,
+  );
   for (const mentionedId of mentionedIds) {
     try {
       await createNotification({

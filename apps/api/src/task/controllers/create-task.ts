@@ -1,4 +1,5 @@
 import { extractAssetIds } from "../../storage/cleanup-assets";
+import { notifyDescriptionMentions } from "../notify-description-mentions";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -261,6 +262,13 @@ async function createTask({
     currentUserId: currentUserId,
     type: "created",
     content: null,
+  });
+
+  await notifyDescriptionMentions({
+    task: createdTask,
+    previousDescription: null,
+    description: createdTask.description,
+    mentionerId: currentUserId,
   });
 
   return {

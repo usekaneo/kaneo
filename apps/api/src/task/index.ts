@@ -422,7 +422,9 @@ const moveTaskRoute = createRoute({
       "No access to the project, or missing task:update permission",
     ),
     404: errorResponse("Task or destination project not found"),
-    409: errorResponse("Task or project moved concurrently; retry the move"),
+    409: errorResponse(
+      "Concurrent move or GitHub issue synchronization. Retry the move shortly.",
+    ),
   },
 });
 

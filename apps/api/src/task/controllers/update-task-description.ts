@@ -2,7 +2,10 @@ import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { withLockedTask } from "./with-locked-task";
 import { taskTable } from "../../database/schema";
-import { publishTaskMutation } from "./task-mutation-effects";
+import {
+  publishTaskMutation,
+  recordTaskMutation,
+} from "./task-mutation-effects";
 
 async function updateTaskDescription({
   id,
@@ -17,7 +20,7 @@ async function updateTaskDescription({
     before: existingTask,
     after: updatedTask,
     workspaceId,
-  } = await withLockedTask(id, async (tx) => {
+  } = await withLockedTask(id, async (tx, before) => {
     const [updatedTask] = await tx
       .update(taskTable)
       .set({ description })
@@ -30,6 +33,7 @@ async function updateTaskDescription({
       });
     }
 
+    await recordTaskMutation(tx, before, { description }, currentUserId);
     return updatedTask;
   });
 

@@ -1,5 +1,6 @@
 import type { InferSelectModel } from "drizzle-orm";
 import { and, eq } from "drizzle-orm";
+import type { ExternalActor } from "../../../activity/external-actor";
 import db from "../../../database";
 import {
   columnTable,
@@ -64,6 +65,7 @@ export async function updateTaskStatus(
   taskId: string,
   newStatus: string,
   database: IntegrationDatabase = db,
+  externalActor?: ExternalActor,
 ): Promise<UpdateTaskStatusResult> {
   const task = await database.query.taskTable.findFirst({
     where: eq(taskTable.id, taskId),
@@ -106,7 +108,9 @@ export async function updateTaskStatus(
       return { applied: false };
     }
 
-    await recordTaskMutation(executor, task, { status: newStatus });
+    await recordTaskMutation(executor, task, { status: newStatus }, undefined, {
+      externalActor,
+    });
 
     return { applied: true, before: task, after };
   };

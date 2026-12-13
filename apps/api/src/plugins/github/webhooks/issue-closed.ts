@@ -19,6 +19,7 @@ import {
 } from "../services/task-service";
 import { parseLinkMetadata } from "../utils/parse-link-metadata";
 import { resolveTargetStatus } from "../utils/resolve-column";
+import { type GitHubWebhookSender, githubActor } from "../utils/webhook-actor";
 
 type IssueClosedPayload = {
   action: string;
@@ -29,6 +30,7 @@ type IssueClosedPayload = {
     state: string;
     updated_at?: string;
   };
+  sender?: GitHubWebhookSender;
   installation?: { id: number };
   repository: {
     id: number;
@@ -128,6 +130,7 @@ export async function handleIssueClosed(payload: IssueClosedPayload) {
                 task.id,
                 targetStatus,
                 db,
+                githubActor(payload.sender),
               );
               if (
                 statusResult.applied &&
