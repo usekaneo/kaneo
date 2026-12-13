@@ -71,6 +71,7 @@ async function fixture() {
       projectId: project.id,
       columnId: columns.todo.id,
       title: "Private task",
+      createdAt: new Date(Date.now() - 2 * DUE_DATE_DURATION_MS),
       userId: member.user.id,
     })
     .returning();

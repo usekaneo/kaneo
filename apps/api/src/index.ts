@@ -1,7 +1,6 @@
 import { startWebhookWorker } from "./admin/webhooks/start-webhook-worker";
 import integrationSync from "./integration-sync";
 import { syncWorkspaceAccess } from "./ws/workspace-access";
-import { drainPasswordResetDeliveries } from "./utils/password-reset-delivery";
 import "./instrument";
 
 import { dirname } from "node:path";
@@ -46,6 +45,7 @@ import { prepareDatabaseStartup } from "./database/prepare-database-startup";
 import { waitForDatabase } from "./database/wait-for-database";
 import discordIntegration from "./discord-integration";
 import { eventContext } from "./events";
+import { trackEventWork } from "./events/pending";
 import externalLink from "./external-link";
 import genericWebhookIntegration from "./generic-webhook-integration";
 import giteaIntegration, { handleGiteaWebhookRoute } from "./gitea-integration";
@@ -56,7 +56,6 @@ import gitlabIntegration, {
   handleGitlabWebhookRoute,
 } from "./gitlab-integration";
 import importRoutes from "./import";
-import { stopActiveImports } from "./import/runs/stop-active-imports";
 import getInstanceStatus from "./instance/controllers/get-instance-status";
 import invitation from "./invitation";
 import label from "./label";
@@ -72,7 +71,8 @@ import { migrateGitHubIntegration } from "./plugins/github/migration";
 import project from "./project";
 import { assertProjectAccess } from "./project-access/assert-project-access";
 import { getPublicProject } from "./project/controllers/get-public-project";
-import { initializeScheduler, shutdownScheduler } from "./scheduler";
+import { initializeScheduler } from "./scheduler";
+import { shutdownServer } from "./shutdown-server";
 import search from "./search";
 import slackIntegration from "./slack-integration";
 import { getPrivateObject } from "./storage/s3";
@@ -108,7 +108,6 @@ import { migrateSessionColumn } from "./utils/migrate-session-column";
 import { migrateWorkspaceUserEmail } from "./utils/migrate-workspace-user-email";
 import { normalizeApiServerUrl } from "./utils/openapi-spec";
 import { seedDefaultWorkspaceRoles } from "./utils/seed-default-workspace-roles";
-import { drainSignInEmails } from "./utils/sign-in-email-tasks";
 import { validateWorkspaceAccess } from "./utils/validate-workspace-access";
 import { requireWorkspacePermission } from "./utils/require-workspace-permission";
 import { PROJECT_READ_PERMISSIONS } from "./ws/project-read-permissions";
@@ -122,7 +121,6 @@ import {
   initializeWebSocketAdapter,
   removeConnection,
   removeUserConnection,
-  shutdownWebSocketAdapter,
 } from "./ws";
 import {
   assertWebSocketOrigin,
@@ -990,6 +988,7 @@ export function createApp() {
     app,
     api,
     injectWebSocket,
+    webSocketServer: nodeWs.wss,
     activityApi,
     billingApi,
     columnApi,
@@ -1067,7 +1066,14 @@ export async function runStartupTasks() {
 }
 
 export async function startServer(
-  injectWebSocket: ReturnType<typeof createNodeWebSocket>["injectWebSocket"],
+  {
+    app,
+    injectWebSocket,
+    webSocketServer,
+  }: Pick<
+    ReturnType<typeof createApp>,
+    "app" | "injectWebSocket" | "webSocketServer"
+  >,
   port = 1337,
 ) {
   try {
@@ -1081,7 +1087,8 @@ export async function startServer(
 
   const server = serve(
     {
-      fetch: app.fetch,
+      // A disconnected client can release the socket while its write is in flight.
+      fetch: (...args) => trackEventWork(Promise.resolve(app.fetch(...args))),
       port,
     },
     () => {
@@ -1099,19 +1106,14 @@ export async function startServer(
     shuttingDown = true;
 
     console.log("🛑 Shutting down gracefully...");
-    shutdownScheduler();
-    await stopWebhookWorker();
-    await shutdownWebSocketAdapter();
-    server.close();
-    const [, signInEmailsDrained] = await Promise.all([
-      drainPasswordResetDeliveries(),
-      drainSignInEmails(),
-      stopActiveImports(),
-    ]);
-    if (!signInEmailsDrained) {
-      console.warn("Timed out waiting for pending sign-in emails");
-    }
-    process.exit(0);
+    const complete = await shutdownServer(
+      server,
+      webSocketServer,
+      stopWebhookWorker,
+    ).catch(() => false);
+    if (!complete)
+      console.warn("Server shutdown failed or exceeded its deadline");
+    process.exit(complete ? 0 : 1);
   };
 
   process.on("SIGTERM", () => {
@@ -1126,7 +1128,6 @@ export async function startServer(
 const createdApp = createApp();
 const {
   app,
-  injectWebSocket,
   activityApi,
   billingApi,
   columnApi,
@@ -1172,7 +1173,7 @@ const isMainModule =
   import.meta.url === pathToFileURL(entrypoint).href;
 
 if (isMainModule) {
-  void startServer(injectWebSocket);
+  void startServer(createdApp);
 }
 
 export type AppType =
