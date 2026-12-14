@@ -3,6 +3,7 @@ import {
   FolderGit,
   GitMerge,
   GitPullRequest,
+  GitPullRequestClosed,
   Link,
   X,
 } from "lucide-react";
@@ -32,6 +33,7 @@ import useCreateExternalLink from "@/hooks/mutations/external-link/use-create-ex
 import useDeleteExternalLink from "@/hooks/mutations/external-link/use-delete-external-link";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { cn } from "@/lib/cn";
+import { getPullRequestStatus } from "@/lib/pull-request";
 import type { ExternalLink } from "@/types/external-link";
 import { linkHost } from "./link-host";
 
@@ -123,8 +125,6 @@ export function ExternalLinksAccordion({
   };
 
   const getStatusBadge = (link: ExternalLink) => {
-    const isMerged = link.metadata?.merged === true;
-    const isDraft = link.metadata?.draft === true;
     const isPR = link.resourceType === "pull_request";
     const isIssue = link.resourceType === "issue";
     const isBranch = link.resourceType === "branch";
@@ -155,7 +155,9 @@ export function ExternalLinksAccordion({
 
     if (!isPR) return null;
 
-    if (isMerged) {
+    const status = getPullRequestStatus(link);
+
+    if (status === "merged") {
       return (
         <span className="flex items-center gap-1 font-medium text-info-foreground text-xs">
           <GitMerge className="size-3" />
@@ -164,7 +166,16 @@ export function ExternalLinksAccordion({
       );
     }
 
-    if (isDraft) {
+    if (status === "closed") {
+      return (
+        <span className="flex items-center gap-1 font-medium text-destructive-foreground text-xs">
+          <GitPullRequestClosed className="size-3" />
+          {t("tasks:pr.closed")}
+        </span>
+      );
+    }
+
+    if (status === "draft") {
       return (
         <span className="text-xs font-medium text-muted-foreground flex items-center gap-1">
           <GitPullRequest className="size-3" />

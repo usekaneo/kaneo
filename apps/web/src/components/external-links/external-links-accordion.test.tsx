@@ -238,3 +238,41 @@ describe("removing manual resources", () => {
     expect(invalidate).not.toHaveBeenCalled();
   });
 });
+
+describe("pull request status badges", () => {
+  const basePr: ExternalLink = {
+    ...manualLink,
+    id: "pr-1",
+    resourceType: "pull_request",
+    externalId: "42",
+    url: "https://forgejo.example.com/org/repo/pulls/42",
+    title: "ABC-1: test",
+  };
+
+  it("shows closed for a pull request closed without merging", () => {
+    renderResources([
+      { ...basePr, metadata: { state: "closed", merged: false } },
+    ]);
+    expect(screen.getByText("tasks:pr.closed")).toBeTruthy();
+    expect(screen.queryByText("settings:externalLinks.open")).toBeNull();
+  });
+
+  it("shows closed for a draft pull request closed without merging", () => {
+    renderResources([
+      { ...basePr, metadata: { state: "closed", merged: false, draft: true } },
+    ]);
+    expect(screen.getByText("tasks:pr.closed")).toBeTruthy();
+    expect(screen.queryByText("settings:externalLinks.draft")).toBeNull();
+  });
+
+  it("shows merged, draft, and open badges for their respective states", () => {
+    renderResources([
+      { ...basePr, id: "pr-merged", metadata: { state: "closed", merged: true } },
+      { ...basePr, id: "pr-draft", metadata: { state: "open", draft: true } },
+      { ...basePr, id: "pr-open", metadata: { state: "open", merged: false } },
+    ]);
+    expect(screen.getByText("settings:externalLinks.merged")).toBeTruthy();
+    expect(screen.getByText("settings:externalLinks.draft")).toBeTruthy();
+    expect(screen.getByText("settings:externalLinks.open")).toBeTruthy();
+  });
+});
