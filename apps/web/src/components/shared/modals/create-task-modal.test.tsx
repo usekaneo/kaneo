@@ -1014,4 +1014,40 @@ describe("CreateTaskModal custom fields", () => {
       ),
     );
   });
+
+  it("allows changing status via the status dropdown when opened without an initial status", async () => {
+    projectColumns = [
+      { id: "todo", slug: "to-do", name: "To Do", isFinal: false },
+      {
+        id: "in-progress",
+        slug: "in-progress",
+        name: "In Progress",
+        isFinal: false,
+      },
+      { id: "done", slug: "done", name: "Done", isFinal: true },
+    ];
+    render(<CreateTaskModal open onClose={vi.fn()} projectId="project-2" />, {
+      wrapper: createWrapper(),
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "tasks:status.label" }),
+    );
+    fireEvent.click(await screen.findByText("In Progress"));
+    expect(
+      screen.getByRole("button", { name: "tasks:status.label" }),
+    ).toHaveTextContent("In Progress");
+
+    enterTitle("Working on this now");
+    submit();
+
+    await vi.waitFor(() =>
+      expect(createTask).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Working on this now",
+          status: "in-progress",
+        }),
+      ),
+    );
+  });
 });
