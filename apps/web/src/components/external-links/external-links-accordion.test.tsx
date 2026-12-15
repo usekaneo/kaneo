@@ -267,7 +267,11 @@ describe("pull request status badges", () => {
 
   it("shows merged, draft, and open badges for their respective states", () => {
     renderResources([
-      { ...basePr, id: "pr-merged", metadata: { state: "closed", merged: true } },
+      {
+        ...basePr,
+        id: "pr-merged",
+        metadata: { state: "closed", merged: true },
+      },
       { ...basePr, id: "pr-draft", metadata: { state: "open", draft: true } },
       { ...basePr, id: "pr-open", metadata: { state: "open", merged: false } },
     ]);
@@ -276,3 +280,4 @@ describe("pull request status badges", () => {
     expect(screen.getByText("settings:externalLinks.open")).toBeTruthy();
   });
 });
+
