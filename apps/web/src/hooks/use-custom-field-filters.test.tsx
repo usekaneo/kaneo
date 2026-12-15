@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import {
   afterEach,
@@ -80,7 +80,10 @@ beforeEach(() => {
   window.localStorage.clear();
   vi.resetAllMocks();
 });
-afterEach(() => window.localStorage.clear());
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+});
 
 function saveFilter(negated = false) {
   window.localStorage.setItem(
