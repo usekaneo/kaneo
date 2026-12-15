@@ -1030,9 +1030,7 @@ describe("CreateTaskModal custom fields", () => {
       wrapper: createWrapper(),
     });
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "tasks:status.label" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "tasks:status.label" }));
     fireEvent.click(await screen.findByText("In Progress"));
     expect(
       screen.getByRole("button", { name: "tasks:status.label" }),
