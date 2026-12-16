@@ -3,6 +3,7 @@ import { Check } from "lucide-react";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { isEditableTarget } from "@/lib/shortcuts/registry";
+import { isComposing } from "@/lib/is-composing";
 import type { OptionMenuItem } from "./option-menu-item";
 
 type OptionMenuProps = {
@@ -31,9 +32,20 @@ export function OptionMenu({
     (option) => option.pinned || option.label.toLowerCase().includes(needle),
   );
 
-  const selectByNumber = (key: string) => {
-    if (query || !/^[1-9]$/.test(key)) return false;
-    const option = filtered[Number(key) - 1];
+  const selectByNumber = (event: KeyboardEvent) => {
+    if (
+      query ||
+      status ||
+      event.defaultPrevented ||
+      event.repeat ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      isComposing(event) ||
+      !/^[1-9]$/.test(event.key)
+    )
+      return false;
+    const option = filtered[Number(event.key) - 1];
     if (!option) return false;
     onSelect(option.value);
     return true;
@@ -41,7 +53,7 @@ export function OptionMenu({
 
   const handleEarlyKey = useEffectEvent((event: KeyboardEvent) => {
     if (isEditableTarget(event.target)) return;
-    if (selectByNumber(event.key)) {
+    if (selectByNumber(event)) {
       event.preventDefault();
       event.stopPropagation();
     }
@@ -77,7 +89,7 @@ export function OptionMenu({
           aria-label={label}
           placeholder={placeholder}
           onKeyDown={(event) => {
-            if (selectByNumber(event.key)) event.preventDefault();
+            if (selectByNumber(event.nativeEvent)) event.preventDefault();
           }}
           className="h-full min-w-0 flex-1 bg-transparent px-3 text-[13px] text-foreground outline-none placeholder:text-muted-foreground"
         />

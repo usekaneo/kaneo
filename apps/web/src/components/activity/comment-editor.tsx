@@ -1,3 +1,4 @@
+import { isComposing } from "@/lib/is-composing";
 import { ShortcutKeys } from "@/components/shortcuts/shortcut-keys";
 import {
   richTextCommands,
@@ -611,6 +612,7 @@ export default function CommentEditor({
           return true;
         },
         handleKeyDown: (view, event) => {
+          if (isComposing(event)) return false;
           const slashMenu = slashMenuRef.current;
           const filteredSlashCommands = filteredSlashCommandsRef.current;
           const readOnly = readOnlyRef.current;
@@ -1144,6 +1146,7 @@ export default function CommentEditor({
     if (!embedComposer) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (isComposing(event)) return;
       if (!embedComposer) return;
       event.stopPropagation();
       event.stopImmediatePropagation();
