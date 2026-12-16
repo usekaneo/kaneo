@@ -7,6 +7,7 @@ import {
   readHiddenOptions,
   readOptions,
 } from "./choice-options";
+import { normalizeDefault } from "./normalize-default";
 
 export type CurrentCustomField = {
   name: string;
@@ -55,10 +56,7 @@ function resolveDefault(
   type: string,
   requested: string | null | undefined,
 ) {
-  if (requested !== undefined) {
-    if (requested === null || requested.trim() === "") return null;
-    return type === "date" ? requested.trim() : requested;
-  }
+  if (requested !== undefined) return normalizeDefault(type, requested);
 
   if (
     field.defaultValue === null ||
