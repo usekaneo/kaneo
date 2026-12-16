@@ -24,6 +24,18 @@ function task(id: string, dueDate: Date | null): AssignedTask {
 }
 
 describe("buildWeek", () => {
+  it("keeps date-only tasks on their local day and skips invalid dates", () => {
+    const week = buildWeek(
+      [
+        { ...task("today", null), dueDate: "2026-10-02" },
+        { ...task("bad", null), dueDate: "invalid" },
+      ],
+      now,
+    );
+    expect(week[3].tasks.map((item) => item.id)).toEqual(["today"]);
+    expect(week.flatMap((day) => day.tasks)).toHaveLength(1);
+  });
+
   it("spans three days either side of today", () => {
     const week = buildWeek([], now);
 

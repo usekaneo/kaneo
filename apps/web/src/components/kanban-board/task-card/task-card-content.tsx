@@ -61,7 +61,7 @@ function TaskCardContent({
   const projectId = useCachedProject((project) => project.id);
   const projectSlug = useCachedProject((project) => project.slug);
   const taskIsCompleted =
-    isFinalColumn ?? isTaskCompleted(task.status, columns);
+    isFinalColumn ?? isTaskCompleted(task.status, columns, task.columnId);
   const hasPriority = Boolean(task.priority) && task.priority !== "no-priority";
   const { data: workspace } = useActiveWorkspace();
   const workspaceId = workspace?.id ?? "";

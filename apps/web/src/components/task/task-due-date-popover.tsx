@@ -8,6 +8,7 @@ import {
 import { useUpdateTaskDueDate } from "@/hooks/mutations/task/use-update-task-due-date";
 import { useUpdateTaskRecurrence } from "@/hooks/mutations/task/use-update-task-recurrence";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
+import { parseTaskDate } from "@/lib/task-schedule";
 import { toast } from "@/lib/toast";
 import type Task from "@/types/task";
 import type { TaskRecurrence } from "@/types/task/recurrence";
@@ -29,12 +30,9 @@ export default function TaskDueDatePopover({
   const { canUpdateTasks, canCreateTasks } = useWorkspacePermission();
   const canEdit = canUpdateTasks();
   const recurrence = task.recurrence ?? null;
-  const dueDate = useMemo(
-    () => (task.dueDate ? new Date(task.dueDate) : null),
-    [task.dueDate],
-  );
+  const dueDate = useMemo(() => parseTaskDate(task.dueDate), [task.dueDate]);
   const startDate = useMemo(
-    () => (task.startDate ? new Date(task.startDate) : undefined),
+    () => parseTaskDate(task.startDate) ?? undefined,
     [task.startDate],
   );
 
