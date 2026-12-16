@@ -5,6 +5,7 @@ import {
   type TaskFilterContext,
   taskMatchesFilters,
 } from "./task-matches-filters";
+import { UNASSIGNED_ASSIGNEE_ID } from "./unassigned-assignee";
 
 const noFilters: BoardFilters = {
   status: null,
@@ -235,6 +236,36 @@ it("combines both date fields with assignee, priority and labels", () => {
     taskMatchesFilters(
       task({ startDate: "2026-10-01", dueDate: null }),
       filters,
+      context,
+    ),
+  ).toBe(false);
+});
+
+it("matches unassigned tasks positively and when negated", () => {
+  const unassignedTask = task({ userId: null });
+  const assignedTask = task({ userId: "u1" });
+  expect(
+    taskMatchesFilters(
+      unassignedTask,
+      { ...noFilters, assignee: [UNASSIGNED_ASSIGNEE_ID] },
+      context,
+    ),
+  ).toBe(true);
+  expect(
+    taskMatchesFilters(
+      assignedTask,
+      { ...noFilters, assignee: [UNASSIGNED_ASSIGNEE_ID] },
+      context,
+    ),
+  ).toBe(false);
+  expect(
+    taskMatchesFilters(
+      unassignedTask,
+      {
+        ...noFilters,
+        assignee: [UNASSIGNED_ASSIGNEE_ID],
+        negated: ["assignee"],
+      },
       context,
     ),
   ).toBe(false);

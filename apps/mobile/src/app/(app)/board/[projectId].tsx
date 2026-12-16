@@ -9,6 +9,7 @@ import {
   List,
   ListFilter,
   Plus,
+  Users,
 } from "lucide-react-native";
 import { useMemo, useRef, useState } from "react";
 import {
@@ -22,7 +23,7 @@ import {
 } from "react-native";
 import { LinearGradientFallback } from "@/features/board/fade";
 
-import { Avatar, AvatarStack } from "@/components/avatar";
+import { Avatar } from "@/components/avatar";
 import { ProjectIcon, StatusIcon } from "@/components/icons";
 import { ListGroupHeader } from "@/components/rows";
 import {
@@ -38,6 +39,13 @@ import { OptionSheet } from "@/components/sheet";
 import { Txt } from "@/components/text";
 import { IconButton, Touch } from "@/components/ui";
 import {
+  AssigneeListView,
+  AssigneeQuickBar,
+  AssigneeSwimlanesView,
+} from "@/features/board/assignee-board";
+import {
+  assigneeLanes as buildAssigneeLanes,
+  assigneeTaskCounts,
   emptyFilters,
   endPosition,
   filterCount,
@@ -75,6 +83,10 @@ export default function BoardScreen() {
   const { run } = useAction();
 
   const [view, setView] = useState<"board" | "list">("board");
+  const [groupBy, setGroupBy] = useState<"status" | "assignee">("status");
+  const [collapsedAssignees, setCollapsedAssignees] = useState<
+    Record<string, boolean>
+  >({});
   const [filters, setFilters] = useState<BoardFilters>(emptyFilters);
   const [showPlanned, setShowPlanned] = useState(true);
   const [showArchived, setShowArchived] = useState(false);
@@ -121,6 +133,40 @@ export default function BoardScreen() {
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- buildLanes resolves virtual lane labels through i18n.
     [board.data, filters, showPlanned, showArchived, t],
   );
+  const unfilteredLanes = useMemo(
+    () =>
+      board.data
+        ? buildLanes(
+            board.data,
+            { ...filters, assignees: [] },
+            showPlanned,
+            showArchived,
+          )
+        : [],
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- buildLanes resolves virtual lane labels through i18n.
+    [board.data, filters, showPlanned, showArchived, t],
+  );
+  const assigneeCounts = useMemo(
+    () => assigneeTaskCounts(unfilteredLanes),
+    [unfilteredLanes],
+  );
+  const userLanes = useMemo(
+    () =>
+      groupBy === "assignee"
+        ? buildAssigneeLanes(lanes, members.data ?? [], filters.assignees)
+        : [],
+    [groupBy, lanes, members.data, filters.assignees],
+  );
+  const totalUnfilteredMatching = unfilteredLanes.reduce(
+    (n, l) => n + l.tasks.length,
+    0,
+  );
+  const toggleQuickAssignee = (id: string) => {
+    const next = filters.assignees.includes(id)
+      ? filters.assignees.filter((x) => x !== id)
+      : [...filters.assignees, id];
+    setFilters({ ...filters, assignees: next });
+  };
   const laneWidth = Math.min(width - inset * 2 - 36, 360);
   const current = lanes[Math.min(page, Math.max(0, lanes.length - 1))];
   const matching = lanes.reduce((n, l) => n + l.tasks.length, 0);
@@ -238,6 +284,31 @@ export default function BoardScreen() {
               );
             })}
           </View>
+          <Touch
+            onPress={() =>
+              setGroupBy((g) => (g === "assignee" ? "status" : "assignee"))
+            }
+            accessibilityLabel={
+              groupBy === "assignee"
+                ? t("mobile:board.groupByStatus")
+                : t("mobile:board.groupByAssignee")
+            }
+            accessibilityState={{ selected: groupBy === "assignee" }}
+            style={{
+              width: 32,
+              height: 32,
+              borderRadius: 8,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: groupBy === "assignee" ? c.primary : c.fill,
+            }}
+          >
+            <Users
+              size={15}
+              color={groupBy === "assignee" ? c.onPrimary : c.ink2}
+              strokeWidth={2}
+            />
+          </Touch>
           <IconButton
             label={t("mobile:board.more")}
             onPress={() => setMenu(true)}
@@ -274,8 +345,15 @@ export default function BoardScreen() {
             style={{ marginTop: 4 }}
           />
         </Touch>
-        <AvatarStack people={(members.data ?? []).slice(0, 3)} />
       </View>
+      <AssigneeQuickBar
+        members={members.data ?? []}
+        selectedAssignees={filters.assignees}
+        counts={assigneeCounts}
+        totalCount={totalUnfilteredMatching}
+        onClear={() => setFilters({ ...filters, assignees: [] })}
+        onToggle={toggleQuickAssignee}
+      />
     </View>
   );
 
@@ -337,7 +415,48 @@ export default function BoardScreen() {
         onRetry={() => void board.refetch()}
       />
     );
-  else if (view === "board") {
+  else if (groupBy === "assignee" && view === "board") {
+    const emptyTitle =
+      activeFilters || filters.query
+        ? t("mobile:board.noTasksMatch")
+        : t("mobile:board.noTasksYet");
+    body = (
+      <AssigneeSwimlanesView
+        userLanes={userLanes}
+        collapsedAssignees={collapsedAssignees}
+        onToggleCollapse={(id) =>
+          setCollapsedAssignees((prev) => ({ ...prev, [id]: !prev[id] }))
+        }
+        width={width}
+        bottom={bottom}
+        refreshing={board.isRefetching}
+        onRefresh={() => void board.refetch()}
+        emptyTitle={emptyTitle}
+        projectId={projectId}
+        workspaceId={workspaceId}
+        slug={slug}
+        onOpenTask={openTask}
+        onQuickTask={(taskItem, lane) => setQuick({ task: taskItem, lane })}
+      />
+    );
+  } else if (groupBy === "assignee" && view === "list") {
+    const emptyTitle =
+      activeFilters || filters.query
+        ? t("mobile:board.noTasksMatch")
+        : t("mobile:board.noTasksYet");
+    body = (
+      <AssigneeListView
+        userLanes={userLanes}
+        bottom={bottom}
+        refreshing={board.isRefetching}
+        onRefresh={() => void board.refetch()}
+        emptyTitle={emptyTitle}
+        slug={slug}
+        onOpenTask={openTask}
+        onQuickTask={(taskItem, lane) => setQuick({ task: taskItem, lane })}
+      />
+    );
+  } else if (view === "board") {
     body = (
       <>
         {statusTabs}
@@ -710,6 +829,13 @@ export default function BoardScreen() {
         onClose={() => setMenu(false)}
         title={board.data?.name ?? t("mobile:board.board")}
         options={[
+          {
+            value: "groupBy",
+            label:
+              groupBy === "assignee"
+                ? t("mobile:board.groupByStatus")
+                : t("mobile:board.groupByAssignee"),
+          },
           { value: "settings", label: t("mobile:board.projectSettings") },
           {
             value: "planned",
@@ -726,6 +852,8 @@ export default function BoardScreen() {
           { value: "refresh", label: t("mobile:board.refresh") },
         ]}
         onSelect={(v) => {
+          if (v === "groupBy")
+            setGroupBy((g) => (g === "assignee" ? "status" : "assignee"));
           if (v === "settings")
             router.push({
               pathname: "/project/[projectId]/settings",

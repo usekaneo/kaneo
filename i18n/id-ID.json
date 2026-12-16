@@ -3669,7 +3669,15 @@
 		},
 		"kanban": {
 			"addTask": "Tambah tugas",
-			"automaticallySortedHint": "Diurutkan otomatis berdasarkan {{sort}}"
+			"automaticallySortedHint": "Diurutkan otomatis berdasarkan {{sort}}",
+			"groupByAssignee": "Group by assignee",
+			"quickFilterByAssignee": "Filter by assignee",
+			"allAssignees": "All",
+			"collapseLane": "Collapse {{name}}",
+			"expandLane": "Expand {{name}}",
+			"expandAllLanes": "Expand all",
+			"collapseAllLanes": "Collapse all",
+			"noTasksInLane": "No tasks"
 		},
 		"pr": {
 			"merged": "Digabung",
@@ -3822,7 +3830,12 @@
 			"projectBackground": "Latar belakang proyek",
 			"layout": "Tata letak",
 			"includeSubtasks": "Sertakan subtugas",
-			"useProjectDefault": "Gunakan pengaturan bawaan proyek"
+			"useProjectDefault": "Gunakan pengaturan bawaan proyek",
+			"groupBy": "Group by",
+			"groupByOptions": {
+				"none": "None",
+				"assignee": "Assignee"
+			}
 		},
 		"filterBar": {
 			"label": "Filter aktif",
@@ -4687,7 +4700,11 @@
 			"sendToTopOfColumn": "Pindahkan ke atas kolom",
 			"sendToBottomOfColumn": "Pindahkan ke bawah kolom",
 			"openTask": "Buka tugas",
-			"searchPeople": "Cari orang"
+			"searchPeople": "Cari orang",
+			"groupByAssignee": "Group by assignee",
+			"groupByStatus": "Group by status",
+			"allMembers": "All",
+			"noTasksInStatus": "No tasks"
 		},
 		"projectSettings": {
 			"deleteNamedTitle": "Hapus “{{name}}”?",

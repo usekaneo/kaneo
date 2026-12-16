@@ -3787,7 +3787,15 @@
 		},
 		"kanban": {
 			"addTask": "Aggiungi attività",
-			"automaticallySortedHint": "Ordinamento automatico per {{sort}}"
+			"automaticallySortedHint": "Ordinamento automatico per {{sort}}",
+			"groupByAssignee": "Group by assignee",
+			"quickFilterByAssignee": "Filter by assignee",
+			"allAssignees": "All",
+			"collapseLane": "Collapse {{name}}",
+			"expandLane": "Expand {{name}}",
+			"expandAllLanes": "Expand all",
+			"collapseAllLanes": "Collapse all",
+			"noTasksInLane": "No tasks"
 		},
 		"pr": {
 			"merged": "Unito",
@@ -3960,7 +3968,12 @@
 			"projectBackground": "Sfondo del progetto",
 			"layout": "Layout",
 			"includeSubtasks": "Includi sottoattività",
-			"useProjectDefault": "Usa il valore predefinito del progetto"
+			"useProjectDefault": "Usa il valore predefinito del progetto",
+			"groupBy": "Group by",
+			"groupByOptions": {
+				"none": "None",
+				"assignee": "Assignee"
+			}
 		},
 		"filterBar": {
 			"label": "Filtri attivi",
@@ -4847,7 +4860,11 @@
 			"openTask": "Apri attività",
 			"searchPeople": "Cerca persone",
 			"dueDateOverdue_many": "{{date}}, {{count}} g di ritardo",
-			"showTasks_many": "Mostra {{count}} attività"
+			"showTasks_many": "Mostra {{count}} attività",
+			"groupByAssignee": "Group by assignee",
+			"groupByStatus": "Group by status",
+			"allMembers": "All",
+			"noTasksInStatus": "No tasks"
 		},
 		"projectSettings": {
 			"deleteNamedTitle": "Eliminare “{{name}}”?",

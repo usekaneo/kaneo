@@ -3728,7 +3728,15 @@
 		},
 		"kanban": {
 			"addTask": "Додади задача",
-			"automaticallySortedHint": "Автоматски подредено според {{sort}}"
+			"automaticallySortedHint": "Автоматски подредено според {{sort}}",
+			"groupByAssignee": "Group by assignee",
+			"quickFilterByAssignee": "Filter by assignee",
+			"allAssignees": "All",
+			"collapseLane": "Collapse {{name}}",
+			"expandLane": "Expand {{name}}",
+			"expandAllLanes": "Expand all",
+			"collapseAllLanes": "Collapse all",
+			"noTasksInLane": "No tasks"
 		},
 		"pr": {
 			"merged": "Споен",
@@ -3891,7 +3899,12 @@
 			"projectBackground": "Позадина на проектот",
 			"layout": "Распоред",
 			"includeSubtasks": "Вклучи подзадачи",
-			"useProjectDefault": "Користи ја стандардната поставка на проектот"
+			"useProjectDefault": "Користи ја стандардната поставка на проектот",
+			"groupBy": "Group by",
+			"groupByOptions": {
+				"none": "None",
+				"assignee": "Assignee"
+			}
 		},
 		"filterBar": {
 			"label": "Активни филтри",
@@ -4767,7 +4780,11 @@
 			"sendToTopOfColumn": "На врвот на колоната",
 			"sendToBottomOfColumn": "На дното на колоната",
 			"openTask": "Отвори задача",
-			"searchPeople": "Пребарај луѓе"
+			"searchPeople": "Пребарај луѓе",
+			"groupByAssignee": "Group by assignee",
+			"groupByStatus": "Group by status",
+			"allMembers": "All",
+			"noTasksInStatus": "No tasks"
 		},
 		"projectSettings": {
 			"deleteNamedTitle": "Да се избрише „{{name}}“?",

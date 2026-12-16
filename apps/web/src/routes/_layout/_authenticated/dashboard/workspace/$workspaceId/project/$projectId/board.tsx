@@ -14,6 +14,7 @@ import { BoardRefreshError } from "@/components/project/board-refresh-error";
 import { DisplaySection } from "@/components/project/display/display-section";
 import { TaskDisplayOptions } from "@/components/project/display/task-display-options";
 import { ActiveFiltersBar } from "@/components/project/task-filters/active-filters-bar";
+import { QuickAssigneeBar } from "@/components/project/task-filters/quick-assignee-bar";
 import { ProjectToolbar } from "@/components/project/toolbar/project-toolbar";
 import { TaskCount } from "@/components/project/toolbar/task-count";
 import { useProjectTaskView } from "@/components/project/toolbar/use-project-task-view";
@@ -104,6 +105,12 @@ function RouteComponent() {
     refetch: retryBoard,
   } = useGetTasks(projectId);
   const defaultView = useUserPreferencesStore((state) => state.viewMode);
+  const boardGroupBy = useUserPreferencesStore(
+    (state) => state.boardGroupBy ?? "none",
+  );
+  const setBoardGroupBy = useUserPreferencesStore(
+    (state) => state.setBoardGroupBy,
+  );
   const viewMode = layout ?? defaultView;
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
   const { sort, setSort } = useBoardSort(projectId);
@@ -180,11 +187,33 @@ function RouteComponent() {
         />
       }
       filterBar={
-        <ActiveFiltersBar
-          subjects={view.subjects}
-          onClear={filters.clearFilters}
-          customFieldValues={filters.customFieldValues}
-        />
+        <>
+          {viewMode === "board" && (
+            <QuickAssigneeBar
+              members={view.members ?? []}
+              tasks={view.tasks ?? []}
+              selectedAssignees={filters.filters?.assignee ?? null}
+              isNegated={
+                filters.filters?.negated?.includes("assignee") ?? false
+              }
+              onToggleAssignee={(assigneeId) =>
+                filters.toggleFilter("assignee", assigneeId)
+              }
+              onClearAssignee={() => filters.updateFilter("assignee", null)}
+              groupBy={boardGroupBy}
+              onToggleGroupBy={() =>
+                setBoardGroupBy?.(
+                  boardGroupBy === "assignee" ? "none" : "assignee",
+                )
+              }
+            />
+          )}
+          <ActiveFiltersBar
+            subjects={view.subjects}
+            onClear={filters.clearFilters}
+            customFieldValues={filters.customFieldValues}
+          />
+        </>
       }
     >
       <PageTitle
@@ -241,6 +270,12 @@ function RouteComponent() {
                 }
                 sortedByNumber={sort.field === "number"}
                 sortedByPriority={sort.field === "priority"}
+                groupBy={boardGroupBy}
+                members={view.members ?? []}
+                selectedAssignees={filters.filters?.assignee ?? null}
+                isAssigneeNegated={
+                  filters.filters?.negated?.includes("assignee") ?? false
+                }
               />
             ) : (
               <ListView

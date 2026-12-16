@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { BoardData, BoardTask } from "@/lib/api/types";
+import type { BoardData, BoardTask, WorkspaceMember } from "@/lib/api/types";
 import {
+  assigneeLanes,
+  assigneeTaskCounts,
   emptyFilters,
   endPosition,
   filterCount,
@@ -153,5 +155,72 @@ describe("endPosition", () => {
     expect(endPosition(data, "done")).toBe(0);
     expect(endPosition(data, "planned")).toBe(1);
     expect(endPosition(data, "archived")).toBe(0);
+  });
+});
+
+describe("assigneeLanes", () => {
+  const members: WorkspaceMember[] = [
+    { id: "u1", name: "Alice", email: "a@test.com", role: "member" },
+    { id: "u2", name: "Bob", email: "b@test.com", role: "member" },
+  ];
+  const data: BoardData = {
+    id: "p1",
+    name: "Kaneo",
+    slug: "kan",
+    workspaceId: "w1",
+    columns: [
+      {
+        id: "c1",
+        slug: "to-do",
+        name: "To do",
+        tasks: [
+          task({ id: "t1", assigneeId: "u2", assigneeName: "Bob" }),
+          task({ id: "t2", assigneeId: null }),
+        ],
+      },
+      {
+        id: "c2",
+        slug: "done",
+        name: "Done",
+        isFinal: true,
+        tasks: [
+          task({
+            id: "t3",
+            status: "done",
+            assigneeId: "u1",
+            assigneeName: "Alice",
+          }),
+        ],
+      },
+    ],
+    plannedTasks: [],
+    archivedTasks: [],
+  };
+
+  it("groups tasks by assignee with the same status columns and counts", () => {
+    const statusLanes = lanes(data, emptyFilters, false, false);
+    expect(assigneeTaskCounts(statusLanes)).toEqual({
+      u2: 1,
+      u1: 1,
+      [UNASSIGNED]: 1,
+    });
+
+    const grouped = assigneeLanes(statusLanes, members);
+    expect(grouped.map((g) => g.id)).toEqual(["u1", "u2", UNASSIGNED]);
+    expect(grouped[0].statuses.map((s) => s.status)).toEqual(["to-do", "done"]);
+    expect(grouped[0].statuses[1].tasks.map((t) => t.id)).toEqual(["t3"]);
+    expect(grouped[2].isUnassigned).toBe(true);
+    expect(grouped[2].statuses[0].tasks.map((t) => t.id)).toEqual(["t2"]);
+  });
+
+  it("narrows assignee lanes when assignees filter is active", () => {
+    const statusLanes = lanes(
+      data,
+      { ...emptyFilters, assignees: ["u2"] },
+      false,
+      false,
+    );
+    const grouped = assigneeLanes(statusLanes, members, ["u2"]);
+    expect(grouped.map((g) => g.id)).toEqual(["u2"]);
   });
 });

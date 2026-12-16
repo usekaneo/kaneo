@@ -3680,7 +3680,15 @@
 		},
 		"kanban": {
 			"addTask": "タスクを追加",
-			"automaticallySortedHint": "{{sort}}で自動的に並べ替え"
+			"automaticallySortedHint": "{{sort}}で自動的に並べ替え",
+			"groupByAssignee": "Group by assignee",
+			"quickFilterByAssignee": "Filter by assignee",
+			"allAssignees": "All",
+			"collapseLane": "Collapse {{name}}",
+			"expandLane": "Expand {{name}}",
+			"expandAllLanes": "Expand all",
+			"collapseAllLanes": "Collapse all",
+			"noTasksInLane": "No tasks"
 		},
 		"pr": {
 			"merged": "マージ済み",
@@ -3822,7 +3830,12 @@
 			"projectBackground": "プロジェクトの背景",
 			"layout": "レイアウト",
 			"includeSubtasks": "サブタスクを含める",
-			"useProjectDefault": "プロジェクトの既定値を使用"
+			"useProjectDefault": "プロジェクトの既定値を使用",
+			"groupBy": "Group by",
+			"groupByOptions": {
+				"none": "None",
+				"assignee": "Assignee"
+			}
 		},
 		"filterBar": {
 			"label": "適用中のフィルター",
@@ -4494,7 +4507,11 @@
 			"showTasks_other": "{{count}}件のタスクを表示",
 			"switchProject": "プロジェクトを切り替え",
 			"tasksNotOnTheBoardYet": "まだボードにないタスク",
-			"unassigned": "未割り当て"
+			"unassigned": "未割り当て",
+			"groupByAssignee": "Group by assignee",
+			"groupByStatus": "Group by status",
+			"allMembers": "All",
+			"noTasksInStatus": "No tasks"
 		},
 		"common": {
 			"cancel": "キャンセル",

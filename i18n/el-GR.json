@@ -3728,7 +3728,15 @@
 		},
 		"kanban": {
 			"addTask": "Προσθήκη εργασίας",
-			"automaticallySortedHint": "Αυτόματη ταξινόμηση κατά {{sort}}"
+			"automaticallySortedHint": "Αυτόματη ταξινόμηση κατά {{sort}}",
+			"groupByAssignee": "Group by assignee",
+			"quickFilterByAssignee": "Filter by assignee",
+			"allAssignees": "All",
+			"collapseLane": "Collapse {{name}}",
+			"expandLane": "Expand {{name}}",
+			"expandAllLanes": "Expand all",
+			"collapseAllLanes": "Collapse all",
+			"noTasksInLane": "No tasks"
 		},
 		"pr": {
 			"merged": "Συγχωνευμένο",
@@ -3891,7 +3899,12 @@
 			"projectBackground": "Φόντο έργου",
 			"layout": "Διάταξη",
 			"includeSubtasks": "Συμπερίληψη υποεργασιών",
-			"useProjectDefault": "Χρήση προεπιλογής έργου"
+			"useProjectDefault": "Χρήση προεπιλογής έργου",
+			"groupBy": "Group by",
+			"groupByOptions": {
+				"none": "None",
+				"assignee": "Assignee"
+			}
 		},
 		"filterBar": {
 			"label": "Ενεργά φίλτρα",
@@ -4767,7 +4780,11 @@
 			"sendToTopOfColumn": "Στην κορυφή της στήλης",
 			"sendToBottomOfColumn": "Στο τέλος της στήλης",
 			"openTask": "Άνοιγμα εργασίας",
-			"searchPeople": "Αναζήτηση ατόμων"
+			"searchPeople": "Αναζήτηση ατόμων",
+			"groupByAssignee": "Group by assignee",
+			"groupByStatus": "Group by status",
+			"allMembers": "All",
+			"noTasksInStatus": "No tasks"
 		},
 		"projectSettings": {
 			"deleteNamedTitle": "Διαγραφή «{{name}}»;",

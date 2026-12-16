@@ -3731,7 +3731,15 @@
 		},
 		"kanban": {
 			"addTask": "Add task",
-			"automaticallySortedHint": "Automatically sorted by {{sort}}"
+			"automaticallySortedHint": "Automatically sorted by {{sort}}",
+			"groupByAssignee": "Group by assignee",
+			"quickFilterByAssignee": "Filter by assignee",
+			"allAssignees": "All",
+			"collapseLane": "Collapse {{name}}",
+			"expandLane": "Expand {{name}}",
+			"expandAllLanes": "Expand all",
+			"collapseAllLanes": "Collapse all",
+			"noTasksInLane": "No tasks"
 		},
 		"pr": {
 			"merged": "Merged",
@@ -3871,6 +3879,11 @@
 		"display": {
 			"title": "Display",
 			"sortBy": "Sort by",
+			"groupBy": "Group by",
+			"groupByOptions": {
+				"none": "None",
+				"assignee": "Assignee"
+			},
 			"showOnCards": "Show on cards",
 			"showOnRows": "Show on rows",
 			"checklistProgress": "Checklist progress",
@@ -4767,7 +4780,11 @@
 			"sendToTopOfColumn": "Send to top of column",
 			"sendToBottomOfColumn": "Send to bottom of column",
 			"openTask": "Open task",
-			"searchPeople": "Search people"
+			"searchPeople": "Search people",
+			"groupByAssignee": "Group by assignee",
+			"groupByStatus": "Group by status",
+			"allMembers": "All",
+			"noTasksInStatus": "No tasks"
 		},
 		"projectSettings": {
 			"deleteNamedTitle": "Delete “{{name}}”?",
