@@ -1,4 +1,5 @@
 import { client } from "@kaneo/libs";
+import { requireRecordList } from "@/fetchers/require-record-list";
 import { HttpError } from "@/lib/http-error";
 import { getApiUrl } from "./get-api-url";
 
@@ -7,13 +8,13 @@ const endpoint = client["calendar-feed"].project[":projectId"];
 export async function getCalendarFeeds(projectId: string) {
   const response = await endpoint.$get({ param: { projectId } });
   if (!response.ok) throw await HttpError.fromResponse(response);
-  return response.json();
+  return requireRecordList(await response.json());
 }
 
 export async function getCalendarLabels(projectId: string) {
   const response = await endpoint.labels.$get({ param: { projectId } });
   if (!response.ok) throw await HttpError.fromResponse(response);
-  return response.json();
+  return requireRecordList(await response.json());
 }
 
 export async function createCalendarFeed(

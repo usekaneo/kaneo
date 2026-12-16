@@ -1,5 +1,5 @@
 import { client } from "@kaneo/libs";
-
+import { requireRecordList } from "@/fetchers/require-record-list";
 import { HttpError } from "@/lib/http-error";
 
 async function getTaskRelations(taskId: string) {
@@ -11,9 +11,7 @@ async function getTaskRelations(taskId: string) {
     throw await HttpError.fromResponse(response);
   }
 
-  const data = await response.json();
-
-  return data;
+  return requireRecordList(await response.json());
 }
 
 export default getTaskRelations;

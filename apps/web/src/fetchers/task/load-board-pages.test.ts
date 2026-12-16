@@ -58,6 +58,63 @@ function page(number: number, totalPages = 3) {
   };
 }
 describe("complete board loading through bounded pages", () => {
+  it.each([
+    ["labels", {}],
+    ["externalLinks", [null]],
+    ["labels", [{ id: "incomplete" }]],
+    ["externalLinks", "not a list"],
+  ] as const)(
+    "rejects malformed %s before publishing a broken snapshot",
+    async (key, value) => {
+      const invalid = page(1, 1);
+      Object.assign(invalid.data.columns[0].tasks[0], { [key]: value });
+      const progress = vi.fn();
+      await expect(
+        loadBoardPages(async () => invalid, undefined, progress),
+      ).rejects.toThrow();
+      expect(progress).not.toHaveBeenCalled();
+    },
+  );
+
+  it("checks virtual lists on later pages before merging them", async () => {
+    const invalid = page(2, 2);
+    Object.assign(invalid.data.plannedTasks[0], { labels: {} });
+    const progress = vi.fn();
+    await expect(
+      loadBoardPages(
+        async (n) => (n === 1 ? page(1, 2) : invalid),
+        undefined,
+        progress,
+      ),
+    ).rejects.toThrow();
+    expect(progress).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a repeated page instead of returning an incomplete board", async () => {
+    const load = vi.fn(async () => page(1, 2));
+    await expect(loadBoardPages(load)).rejects.toThrow();
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("retains the private column ID on every page without exposing public page keys as IDs", async () => {
+    const board = await loadBoardPages(async (number) => {
+      const current = page(number, 2);
+      current.data.columns[0].columnId = "assigned";
+      current.data.columns.push({
+        ...current.data.columns[0],
+        columnId: undefined,
+        pageKey: "opaque",
+        tasks: [task("other")],
+      });
+      return current;
+    });
+    expect(board.columns[0].tasks.map((item) => item.columnId)).toEqual([
+      "assigned",
+      "assigned",
+    ]);
+    expect(board.columns[1].tasks[0].columnId).toBeUndefined();
+  });
+
   it("publishes the first page before a slow continuation and keeps snapshots immutable", async () => {
     let finish!: (value: ReturnType<typeof page>) => void;
     const snapshots: ProjectWithTasks[] = [];
@@ -195,9 +252,10 @@ describe("complete board loading through bounded pages", () => {
     expect(load).toHaveBeenCalledTimes(2);
   });
   it("uses the first page's work boundary and deduplicates tasks moved across pages", async () => {
-    const load = vi.fn(async (number: number) =>
-      page(1, number === 1 ? 2 : 100000),
-    );
+    const load = vi.fn(async (number: number) => ({
+      ...page(number, number === 1 ? 2 : 100000),
+      data: board("same-task"),
+    }));
     const result = await loadBoardPages(load);
     expect(load).toHaveBeenCalledTimes(2);
     expect(result.columns[0].tasks).toHaveLength(1);

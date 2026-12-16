@@ -1,5 +1,5 @@
 import { client } from "@kaneo/libs";
-
+import { requireRecordList } from "@/fetchers/require-record-list";
 import { HttpError } from "@/lib/http-error";
 
 type SearchParams = {
@@ -31,7 +31,7 @@ async function globalSearch(params: SearchParams) {
   }
 
   const data = await response.json();
-
+  requireRecordList(data.results);
   return data;
 }
 
