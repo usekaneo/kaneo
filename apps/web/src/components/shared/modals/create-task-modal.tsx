@@ -42,6 +42,8 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { DatePickerMenu } from "@/components/common/date-picker/date-picker-menu";
+import { OptionMenu } from "@/components/common/option-menu/option-menu";
+import { statusMenuOptions } from "@/components/task/menus/status-menu-options";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -253,6 +255,10 @@ function CreateTaskModalContent({
   const [startDateOpen, setStartDateOpen] = useState(false);
   const [dueDateOpen, setDueDateOpen] = useState(false);
   const [projectOpen, setProjectOpen] = useState(false);
+  const [statusOpen, setStatusOpen] = useState(false);
+  const [selectedStatus, setSelectedStatus] = useState<string | undefined>(
+    undefined,
+  );
   const [priorityOpen, setPriorityOpen] = useState(false);
   const [assigneeOpen, setAssigneeOpen] = useState(false);
   const [createMore, setCreateMore] = useState(false);
@@ -315,14 +321,18 @@ function CreateTaskModalContent({
     refetch: refetchColumns,
     isFetching: columnsFetching,
   } = useGetColumns(open ? resolvedProjectId : "", { refreshOnMount: true });
-  const initialColumn = getInitialTaskColumn(projectColumns, status);
-  const taskStatus = status ?? initialColumn?.slug ?? "planned";
+  useEffect(() => {
+    setSelectedStatus(undefined);
+  }, [status]);
+  const activeStatus = selectedStatus ?? status;
+  const initialColumn = getInitialTaskColumn(projectColumns, activeStatus);
+  const taskStatus = activeStatus ?? initialColumn?.slug ?? "planned";
   const canSetRecurrence = !initialColumn?.isFinal;
   useEffect(() => {
     if (!canSetRecurrence) setRecurrence(null);
   }, [canSetRecurrence]);
   const awaitingColumns =
-    !status &&
+    !activeStatus &&
     Boolean(resolvedProjectId) &&
     (!projectColumns || columnsFetching || columnsError);
 
@@ -562,7 +572,7 @@ function CreateTaskModalContent({
     const description = descriptionRef.current.trim();
     try {
       let submitStatus = taskStatus;
-      if (!status) {
+      if (!activeStatus) {
         const workflow = await refetchColumns();
         if (!activeRef.current) return;
         if (workflow.isError || !workflow.data)
@@ -627,6 +637,7 @@ function CreateTaskModalContent({
       if (createMore) {
         setTitle("");
         descriptionRef.current = "";
+        setSelectedStatus(undefined);
         setPriority("no-priority");
         setAssigneeId("");
         setStartDate(undefined);
@@ -914,6 +925,7 @@ function CreateTaskModalContent({
                               !submittingRef.current
                             ) {
                               setSelectedProjectId(workspaceProject.id);
+                              setSelectedStatus(undefined);
                               setProjectOpen(false);
                             }
                           }}
@@ -930,14 +942,37 @@ function CreateTaskModalContent({
                   </PopoverContent>
                 </Popover>
               )}
-              <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-accent/50 text-foreground rounded-md text-xs font-medium border border-border">
-                {getColumnIcon(
-                  taskStatus,
-                  initialColumn?.isFinal,
-                  initialColumn?.icon,
-                )}
-                {statusLabel}
-              </div>
+              <Popover open={statusOpen} onOpenChange={setStatusOpen}>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    disabled={!resolvedProjectId || !projectColumns?.length}
+                    aria-label={t("tasks:status.label")}
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 bg-accent/50 text-foreground rounded-md text-xs font-medium border border-border transition-colors hover:bg-accent/70 disabled:opacity-50 disabled:pointer-events-none"
+                  >
+                    {getColumnIcon(
+                      taskStatus,
+                      initialColumn?.isFinal,
+                      initialColumn?.icon,
+                    )}
+                    <span>{statusLabel}</span>
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent className="w-60 p-0" align="start">
+                  <OptionMenu
+                    label={t("tasks:status.label")}
+                    placeholder={t("tasks:bulk.statusPlaceholder")}
+                    options={statusMenuOptions(
+                      projectColumns ?? [],
+                      taskStatus,
+                    )}
+                    onSelect={(value) => {
+                      setSelectedStatus(value);
+                      setStatusOpen(false);
+                    }}
+                  />
+                </PopoverContent>
+              </Popover>
 
               <Popover open={startDateOpen} onOpenChange={setStartDateOpen}>
                 <PopoverTrigger asChild>
