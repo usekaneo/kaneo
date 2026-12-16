@@ -87,6 +87,16 @@ describe("parseFieldValue", () => {
     );
   });
 
+  it("supports a single option containing commas while keeping comma-separated lists working", () => {
+    const region = field("multiselect", ["Paris, France", "London", "Berlin"]);
+    expect(parseFieldValue(region, "Paris, France", now)).toEqual(
+      Result.succeed('["Paris, France"]'),
+    );
+    expect(parseFieldValue(region, "London,Berlin", now)).toEqual(
+      Result.succeed('["London","Berlin"]'),
+    );
+  });
+
   it("refuses an empty value and points at --clear", () => {
     const result = parseFieldValue(field("text"), "   ", now);
     expect(Result.isFailure(result) && result.failure.hint).toBe(
@@ -96,6 +106,13 @@ describe("parseFieldValue", () => {
 });
 
 describe("fieldValueJson and formatFieldValue", () => {
+  it("does not erase literal brackets from text or choice values", () => {
+    expect(fieldValueJson("text", "[]")).toBe("[]");
+    expect(formatFieldValue("dropdown", "[]")).toBe("[]");
+    expect(fieldValueJson("multiselect", "[ ]")).toBeNull();
+    expect(fieldValueJson("multiselect", '["[]"]')).toEqual(["[]"]);
+  });
+
   it("gives scripts typed values", () => {
     expect(fieldValueJson("number", "2.5")).toBe(2.5);
     expect(fieldValueJson("boolean", "false")).toBe(false);

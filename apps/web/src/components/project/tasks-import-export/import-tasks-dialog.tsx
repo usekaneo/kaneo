@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, Upload, UploadIcon } from "lucide-react";
 import { type ChangeEvent, type DragEvent, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -46,33 +45,35 @@ export function ImportTasksDialog({
   onOpenChange,
 }: ImportTasksDialogProps) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
+  const importing = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { mutateAsync: importTasks, isPending } = useImportTasks();
 
   const importFile = async (file: File) => {
+    if (importing.current) return;
+    importing.current = true;
+    let progress: string | undefined;
     try {
       const tasks = parseTasksImport(await file.text());
 
-      if (!tasks) {
+      if (!tasks?.length) {
         toast.error(t("settings:tasksImportExport.invalidFormat"));
         return;
       }
 
-      toast.loading(t("settings:tasksImportExport.importing"));
+      progress = toast.loading(t("settings:tasksImportExport.importing"));
 
       const result = await importTasks({ projectId, tasks });
 
-      queryClient.invalidateQueries({ queryKey: ["project", projectId] });
-
-      onOpenChange(false);
-      toast.dismiss();
-      toast.success(
-        t("settings:tasksImportExport.importSuccess", {
-          count: result.results.successful,
-        }),
-        { icon: UploadIcon },
-      );
+      if (result.results.successful > 0) {
+        onOpenChange(false);
+        toast.success(
+          t("settings:tasksImportExport.importSuccess", {
+            count: result.results.successful,
+          }),
+          { icon: UploadIcon },
+        );
+      }
 
       if (result.results.failed > 0) {
         toast.error(
@@ -81,10 +82,11 @@ export function ImportTasksDialog({
           }),
         );
       }
-    } catch (error) {
-      toast.dismiss();
+    } catch {
       toast.error(t("settings:tasksImportExport.importError"));
-      console.error(error);
+    } finally {
+      if (progress) toast.dismiss(progress);
+      importing.current = false;
     }
   };
 
