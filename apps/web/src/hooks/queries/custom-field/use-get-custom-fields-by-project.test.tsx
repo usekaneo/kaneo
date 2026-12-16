@@ -19,9 +19,11 @@ function renderFields() {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  return renderHook(() => useGetCustomFieldsByProject("project-1"), {
-    wrapper,
-  });
+  const { result } = renderHook(
+    () => useGetCustomFieldsByProject("project-1"),
+    { wrapper },
+  );
+  return { client, result };
 }
 
 it("returns the project's custom fields", async () => {
@@ -37,8 +39,10 @@ it("returns the project's custom fields", async () => {
 it("returns an empty list when the response is not a list", async () => {
   getFields.mockResolvedValue({});
 
-  const { result } = renderFields();
+  const { client, result } = renderFields();
 
   await waitFor(() => expect(result.current.isSuccess).toBe(true));
   expect(result.current.data).toEqual([]);
+  // The create and update mutations read the cached list directly.
+  expect(client.getQueryData(["custom-fields", "project-1"])).toEqual([]);
 });
