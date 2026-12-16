@@ -14,6 +14,7 @@ import { findAllIntegrationsByGitlabProject } from "../services/integration-look
 import { extractTaskNumberFromBranchGitlab } from "../utils/branch-matcher";
 import type { GitlabWebhookProject } from "../utils/payload";
 import { resolveTargetStatus } from "../utils/resolve-column";
+import { gitlabActor } from "../utils/webhook-actor";
 import { baseUrlFromProjectWebUrl } from "../utils/webhook-project";
 
 type PushPayload = {
@@ -25,6 +26,9 @@ type PushPayload = {
     timestamp?: string;
     author?: { name?: string };
   }>;
+  user_name?: string;
+  user_username?: string;
+  user_avatar?: string | null;
   project: GitlabWebhookProject;
 };
 
@@ -174,6 +178,11 @@ export async function handleGitlabPush(
                 taskId: statusResult.after.id,
                 projectId: statusResult.after.projectId,
                 userId: null,
+                externalActor: gitlabActor({
+                  name: payload.user_name,
+                  username: payload.user_username,
+                  avatar_url: payload.user_avatar,
+                }),
                 oldStatus: statusResult.before.status,
                 newStatus: statusResult.after.status,
                 title: statusResult.after.title,

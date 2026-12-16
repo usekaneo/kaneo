@@ -430,7 +430,7 @@ function Activity({
     : null;
 
   const isExternalComment = Boolean(activity.externalSource);
-  const actorName = user?.user?.name || t("common:people.someone");
+  const memberName = user?.user?.name;
 
   if (isCommentActivity(activity)) {
     const commentUser = isExternalComment
@@ -458,7 +458,7 @@ function Activity({
             createdAt={activity.createdAt}
             importedBy={
               activity.userId && activity.externalSource !== "github"
-                ? actorName
+                ? memberName || t("common:people.someone")
                 : undefined
             }
             externalSource={activity.externalSource}
@@ -470,6 +470,8 @@ function Activity({
   }
 
   const isCreated = ["create", "created", "task"].includes(activity.type);
+  const actorName =
+    memberName || activity.externalUserName || t("common:people.someone");
 
   return (
     <TimelineItem

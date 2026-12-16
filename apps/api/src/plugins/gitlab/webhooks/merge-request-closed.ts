@@ -9,8 +9,9 @@ import {
   updateTaskStatus,
 } from "../../github/services/task-service";
 import { findAllIntegrationsByGitlabProject } from "../services/integration-lookup";
-import type { GitlabWebhookProject } from "../utils/payload";
+import type { GitlabWebhookProject, GitlabWebhookUser } from "../utils/payload";
 import { resolveTargetStatus } from "../utils/resolve-column";
+import { gitlabActor } from "../utils/webhook-actor";
 import { baseUrlFromProjectWebUrl } from "../utils/webhook-project";
 
 type MergeRequestClosedPayload = {
@@ -22,6 +23,7 @@ type MergeRequestClosedPayload = {
     action?: string;
     source_branch?: string;
   };
+  user?: GitlabWebhookUser | null;
   project: GitlabWebhookProject;
 };
 
@@ -165,6 +167,7 @@ export async function handleGitlabMergeRequestClosed(
                 taskId: statusResult.after.id,
                 projectId: statusResult.after.projectId,
                 userId: null,
+                externalActor: gitlabActor(payload.user),
                 oldStatus: statusResult.before.status,
                 newStatus: statusResult.after.status,
                 title: statusResult.after.title,

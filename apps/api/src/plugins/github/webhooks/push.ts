@@ -13,6 +13,7 @@ import {
 } from "../services/task-service";
 import { extractTaskNumberFromBranch } from "../utils/branch-matcher";
 import { resolveTargetStatus } from "../utils/resolve-column";
+import { type GitHubWebhookSender, githubActor } from "../utils/webhook-actor";
 
 type PushPayload = {
   after?: string;
@@ -23,6 +24,7 @@ type PushPayload = {
     author?: { name: string };
     timestamp: string;
   };
+  sender?: GitHubWebhookSender;
   installation?: { id: number };
   repository: {
     id: number;
@@ -177,6 +179,7 @@ export async function handlePush(payload: PushPayload) {
                 taskId: statusResult.after.id,
                 projectId: statusResult.after.projectId,
                 userId: null,
+                externalActor: githubActor(payload.sender),
                 oldStatus: statusResult.before.status,
                 newStatus: statusResult.after.status,
                 title: statusResult.after.title,

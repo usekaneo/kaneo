@@ -20,6 +20,7 @@ import { findAllIntegrationsByGitlabProject } from "../services/integration-look
 import { resolveMergeRequestTask } from "../services/resolve-merge-request-task";
 import type { GitlabWebhookProject, GitlabWebhookUser } from "../utils/payload";
 import { resolveTargetStatus } from "../utils/resolve-column";
+import { gitlabActor } from "../utils/webhook-actor";
 import { baseUrlFromProjectWebUrl } from "../utils/webhook-project";
 
 type MergeRequestOpenedPayload = {
@@ -207,6 +208,7 @@ export async function handleGitlabMergeRequestOpened(
               taskId: statusResult.after.id,
               projectId: statusResult.after.projectId,
               userId: null,
+              externalActor: gitlabActor(payload.user),
               oldStatus: statusResult.before.status,
               newStatus: statusResult.after.status,
               title: statusResult.after.title,

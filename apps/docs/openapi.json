@@ -1829,7 +1829,7 @@
               "string",
               "null"
             ],
-            "description": "Set when the activity was imported from another tool."
+            "description": "Name of the person outside Kaneo behind the activity: the author of an imported or synced comment, or the forge user whose push, pull request, or issue change moved the task."
           },
           "externalUserAvatar": {
             "type": [
@@ -1842,7 +1842,7 @@
               "string",
               "null"
             ],
-            "description": "The tool it was imported from: planka, trello, jira, plane, linear, kaneo, or a connected forge such as github."
+            "description": "The tool it came from: planka, trello, jira, plane, linear, kaneo, or a connected forge such as github, gitea, or gitlab."
           },
           "externalUrl": {
             "type": [

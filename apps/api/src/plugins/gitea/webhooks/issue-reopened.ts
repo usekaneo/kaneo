@@ -31,6 +31,7 @@ import {
   parseIssueUpdatedAtMs,
 } from "../utils/outbound-echo";
 import { resolveTargetStatus } from "../utils/resolve-column";
+import { type GiteaWebhookSender, giteaActor } from "../utils/webhook-actor";
 import { baseUrlFromRepositoryHtmlUrl } from "../utils/webhook-repo";
 
 type IssueReopenedPayload = {
@@ -42,6 +43,7 @@ type IssueReopenedPayload = {
     state: string;
     updated_at?: string;
   };
+  sender?: GiteaWebhookSender;
   repository: {
     owner: { login?: string; username?: string };
     name: string;
@@ -173,6 +175,7 @@ export async function handleGiteaIssueReopened(
                       taskId: statusResult.after.id,
                       projectId: statusResult.after.projectId,
                       userId: null,
+                      externalActor: giteaActor(payload.sender),
                       oldStatus: statusResult.before.status,
                       newStatus: statusResult.after.status,
                       title: statusResult.after.title,
