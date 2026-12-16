@@ -5,6 +5,13 @@ export type PullRequest = ExternalLink & { href: string };
 
 export type PullRequestStatus = "merged" | "draft" | "open" | "closed";
 
+export const pullRequestStatusLabels = {
+  merged: "tasks:pr.merged",
+  draft: "tasks:pr.draft",
+  open: "tasks:pr.open",
+  closed: "tasks:pr.closed",
+} as const satisfies Record<PullRequestStatus, string>;
+
 export function getPullRequests(
   externalLinks: ExternalLink[] | null | undefined,
 ): PullRequest[] {

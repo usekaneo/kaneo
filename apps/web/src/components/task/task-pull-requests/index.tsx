@@ -11,6 +11,7 @@ import {
   getPullRequestStatus,
   getPullRequests,
   getPullRequestsStatus,
+  pullRequestStatusLabels,
 } from "@/lib/pull-request";
 import type { ExternalLink } from "@/types/external-link";
 import { PullRequestRow } from "./pull-request-row";
@@ -34,6 +35,9 @@ export function TaskPullRequests({
   if (pullRequests.length === 0) return null;
 
   const single = pullRequests.length === 1 ? pullRequests[0] : null;
+  const status = single
+    ? getPullRequestStatus(single)
+    : getPullRequestsStatus(pullRequests);
   const badgeClassName = cn(
     "inline-flex h-5.5 items-center gap-1.5 rounded border border-border/70 bg-muted/55 px-2 py-1 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-muted",
     className,
@@ -50,14 +54,15 @@ export function TaskPullRequests({
             {...stopCardEvents}
             className={badgeClassName}
           >
-            <PullRequestStatusIcon status={getPullRequestStatus(single)} />
+            <PullRequestStatusIcon status={status} />
+            <span className="sr-only">
+              {t(pullRequestStatusLabels[status])}
+            </span>
             <span>#{single.externalId}</span>
           </a>
         ) : (
           <button type="button" {...stopCardEvents} className={badgeClassName}>
-            <PullRequestStatusIcon
-              status={getPullRequestsStatus(pullRequests)}
-            />
+            <PullRequestStatusIcon status={status} />
             <span>{t("tasks:pr.count", { count: pullRequests.length })}</span>
           </button>
         )}
