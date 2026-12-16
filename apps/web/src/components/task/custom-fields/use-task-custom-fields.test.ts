@@ -8,10 +8,11 @@ const field = {
   id: "customer",
   projectId: "project-1",
   name: "Customer",
-  type: "text",
+  type: "text" as const,
   required: false,
   defaultValue: null,
   options: null,
+  hiddenOptions: [],
   position: 0,
   createdAt: "",
   updatedAt: "",
@@ -42,10 +43,44 @@ vi.mock("@/lib/toast", () => ({
 }));
 
 afterEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
 });
 
 describe("useTaskCustomFields", () => {
+  it("keeps the newer edit when a previous save fails", async () => {
+    let reject!: (error: Error) => void;
+    mutateAsync
+      .mockReturnValueOnce(
+        new Promise((_, fail) => {
+          reject = fail;
+        }),
+      )
+      .mockResolvedValueOnce({});
+    const { result } = renderHook(() =>
+      useTaskCustomFields("task-1", "project-1"),
+    );
+    let first!: Promise<void>;
+    act(() => {
+      first = result.current.save(field, "First");
+    });
+    await act(async () => {
+      await result.current.save(field, "Latest");
+      reject(new Error("First save failed"));
+      await first;
+    });
+    expect(result.current.values.customer).toBe("Latest");
+  });
+
+  it("matches the trimmed value persisted by the API", async () => {
+    const { result } = renderHook(() =>
+      useTaskCustomFields("task-1", "project-1"),
+    );
+    await act(async () => {
+      await result.current.save(field, "  Updated  ");
+    });
+    expect(result.current.values.customer).toBe("Updated");
+  });
+
   it("shows the new value while saving", async () => {
     let finish: () => void = () => {};
     mutateAsync.mockReturnValue(
@@ -61,10 +96,8 @@ describe("useTaskCustomFields", () => {
     });
     expect(result.current.values.customer).toBe("Globex");
     expect(mutateAsync).toHaveBeenCalledWith({
-      taskId: "task-1",
       fieldId: "customer",
       value: "Globex",
-      projectId: "project-1",
     });
     await act(async () => finish());
   });

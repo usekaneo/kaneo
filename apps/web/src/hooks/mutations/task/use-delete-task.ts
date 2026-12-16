@@ -1,31 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { invalidateMyWork } from "@/lib/invalidate-my-work";
 import deleteTask from "@/fetchers/task/delete-task";
-import type { ProjectWithTasks } from "@/types/project";
-import { removeTaskFromProject } from "./remove-task-from-project";
-import { removeTasksFromRelations } from "./remove-task-from-relations";
+import { reconcileDeletedTasks } from "./reconcile-deleted-tasks";
 
 export function useDeleteTask() {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: deleteTask,
-    onSuccess: (deletedTask) => {
-      invalidateMyWork(queryClient);
-      void queryClient.invalidateQueries({ queryKey: ["projects"] });
-      queryClient.setQueryData<ProjectWithTasks | undefined>(
-        ["tasks", deletedTask.projectId],
-        (project) =>
-          project ? removeTaskFromProject(project, deletedTask.id) : project,
-      );
-      queryClient.removeQueries({
-        queryKey: ["task", deletedTask.id],
-        exact: true,
-      });
-      removeTasksFromRelations(queryClient, [deletedTask.id]);
-      void queryClient.invalidateQueries({
-        queryKey: ["tasks", deletedTask.projectId],
-      });
-    },
+    onSuccess: (deletedTask) =>
+      reconcileDeletedTasks(queryClient, [deletedTask]),
   });
 }
