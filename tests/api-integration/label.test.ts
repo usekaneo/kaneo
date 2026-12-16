@@ -1,5 +1,6 @@
-import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { eq, sql } from "drizzle-orm";
+import { Client } from "pg";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
@@ -216,6 +217,203 @@ describe("API integration: labels", () => {
     });
 
     expect(persisted).toBeUndefined();
+  });
+
+  describe("creating a label for a task", () => {
+    async function createTask(workspaceId: string) {
+      const { project, columns } = await createProjectFixture({ workspaceId });
+      const [task] = await db
+        .insert(schema.taskTable)
+        .values({
+          projectId: project.id,
+          columnId: columns.todo.id,
+          status: "to-do",
+          title: "Task",
+          number: 1,
+        })
+        .returning();
+      return task;
+    }
+
+    async function fixture(role?: string) {
+      const member = await createWorkspaceMember({ role });
+      const task = await createTask(member.workspace.id);
+      mockAuthenticatedSession(member.user);
+      const { app } = createApp();
+      const createLabel = (body: {
+        name: string;
+        color: string;
+        taskId: string;
+      }) =>
+        app.request("/api/label", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ ...body, workspaceId: member.workspace.id }),
+        });
+      const workspaceLabels = () =>
+        db.query.labelTable.findMany({
+          where: eq(schema.labelTable.workspaceId, member.workspace.id),
+        });
+      return { member, task, app, createLabel, workspaceLabels };
+    }
+
+    it("also adds the label to the workspace labels", async () => {
+      const { task, createLabel, workspaceLabels } = await fixture();
+
+      const response = await createLabel({
+        name: "Bug",
+        color: "#ef4444",
+        taskId: task.id,
+      });
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        name: "Bug",
+        color: "#ef4444",
+        taskId: task.id,
+      });
+      const labels = await workspaceLabels();
+      expect(labels).toHaveLength(2);
+      expect(labels).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            name: "Bug",
+            color: "#ef4444",
+            taskId: null,
+          }),
+          expect.objectContaining({
+            name: "Bug",
+            color: "#ef4444",
+            taskId: task.id,
+          }),
+        ]),
+      );
+    });
+
+    it("gives the task the color of an existing workspace label", async () => {
+      const { member, task, createLabel, workspaceLabels } = await fixture();
+      const [workspaceLabel] = await db
+        .insert(schema.labelTable)
+        .values({
+          workspaceId: member.workspace.id,
+          name: "Bug",
+          color: "#123456",
+        })
+        .returning();
+
+      const response = await createLabel({
+        name: "Bug",
+        color: "#ef4444",
+        taskId: task.id,
+      });
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        name: "Bug",
+        color: "#123456",
+        taskId: task.id,
+      });
+      const labels = await workspaceLabels();
+      expect(labels).toHaveLength(2);
+      expect(labels).toContainEqual(workspaceLabel);
+    });
+
+    it("adds no workspace label when the task is in another workspace", async () => {
+      const { createLabel, workspaceLabels } = await fixture();
+      const otherMember = await createWorkspaceMember();
+      const otherTask = await createTask(otherMember.workspace.id);
+
+      const response = await createLabel({
+        name: "Bug",
+        color: "#ef4444",
+        taskId: otherTask.id,
+      });
+
+      expect(response.status).toBe(404);
+      expect(await workspaceLabels()).toEqual([]);
+    });
+
+    it("keeps the task label in step with a workspace label edited at the same time", async () => {
+      const { member, task, app, createLabel, workspaceLabels } =
+        await fixture("admin");
+      const [workspaceLabel] = await db
+        .insert(schema.labelTable)
+        .values({
+          workspaceId: member.workspace.id,
+          name: "Bug",
+          color: "#123456",
+        })
+        .returning();
+      const control = new Client({
+        connectionString: process.env.DATABASE_URL,
+      });
+      await control.connect();
+      await control.query("BEGIN");
+      await control.query("SELECT pg_advisory_xact_lock(2342, 1)");
+      let gateHeld = true;
+      let creating: Promise<Response> | undefined;
+      let updating: Promise<Response> | undefined;
+      await db.execute(sql`CREATE FUNCTION pause_task_label_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN PERFORM pg_advisory_xact_lock(2342, 1); RETURN NEW; END $$`);
+      await db.execute(sql`CREATE TRIGGER aaa_pause_task_label_insert BEFORE INSERT ON label
+        FOR EACH ROW WHEN (NEW.task_id IS NOT NULL) EXECUTE FUNCTION pause_task_label_insert()`);
+      try {
+        creating = createLabel({
+          name: "Bug",
+          color: "#ef4444",
+          taskId: task.id,
+        });
+        await vi.waitFor(async () => {
+          await control.query("SELECT pg_stat_clear_snapshot()");
+          const waiting = await control.query(
+            "SELECT 1 FROM pg_stat_activity WHERE wait_event = 'advisory' AND query LIKE 'insert into \"label\"%'",
+          );
+          expect(waiting.rowCount).toBe(1);
+        });
+        let updated = false;
+        updating = app
+          .request(`/api/label/${workspaceLabel.id}`, {
+            method: "PUT",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ name: "Bug", color: "#22c55e" }),
+          })
+          .finally(() => {
+            updated = true;
+          });
+        await vi.waitFor(async () => {
+          if (updated) return;
+          await control.query("SELECT pg_stat_clear_snapshot()");
+          const waiting = await control.query(
+            "SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE 'update \"label\"%'",
+          );
+          expect(waiting.rowCount).toBe(1);
+        });
+        await control.query("COMMIT");
+        gateHeld = false;
+
+        const [created, edited] = await Promise.all([creating, updating]);
+        expect(created.status).toBe(200);
+        expect(edited.status).toBe(200);
+        const labels = await workspaceLabels();
+        expect(
+          labels.map(({ taskId, name, color }) => ({ taskId, name, color })),
+        ).toEqual(
+          expect.arrayContaining([
+            { taskId: null, name: "Bug", color: "#22c55e" },
+            { taskId: task.id, name: "Bug", color: "#22c55e" },
+          ]),
+        );
+        expect(labels).toHaveLength(2);
+      } finally {
+        if (gateHeld) await control.query("ROLLBACK");
+        await Promise.allSettled([creating, updating]);
+        await db.execute(
+          sql`DROP TRIGGER aaa_pause_task_label_insert ON label`,
+        );
+        await db.execute(sql`DROP FUNCTION pause_task_label_insert()`);
+        await control.end();
+      }
+    });
   });
 
   describe("deletion cascade", () => {
