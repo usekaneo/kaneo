@@ -1,3 +1,4 @@
+import type { SelectionTokens } from "@/store/remove-from-selection";
 import {
   ArchiveIcon,
   CalendarDaysIcon,
@@ -20,8 +21,8 @@ import { type ToastIcon, toast } from "@/lib/toast";
 import { useCachedProject } from "@/hooks/queries/task/use-cached-project";
 
 export function useBulkActions(
-  selectedTaskIds: Set<string>,
-  clearSelection: () => void,
+  selectionTokens: SelectionTokens,
+  removeFromSelection: (submitted: SelectionTokens) => void,
 ) {
   const { t } = useTranslation();
   const project = useCachedProject();
@@ -36,7 +37,8 @@ export function useBulkActions(
   );
   const { canUpdateTasks, canDeleteTasks, canAssignTasks, canUpdateLabels } =
     useWorkspacePermission();
-  const [deleteTaskIds, setDeleteTaskIds] = useState<string[] | null>(null);
+  const [deleteSelection, setDeleteSelection] =
+    useState<SelectionTokens | null>(null);
   const [lastDeleteCount, setLastDeleteCount] = useState(0);
 
   const labels = useMemo(() => {
@@ -50,19 +52,19 @@ export function useBulkActions(
     return Array.from(byName.values());
   }, [workspaceLabels]);
 
-  const count = selectedTaskIds.size;
-  const taskIds = () => Array.from(selectedTaskIds);
+  const count = selectionTokens.size;
 
   const run = async (
-    action: () => Promise<unknown>,
+    action: (taskIds: string[]) => Promise<unknown>,
     success: string,
     icon: ToastIcon,
     error: string,
   ) => {
     try {
-      await action();
+      const taskIds = Array.from(selectionTokens.keys());
+      await action(taskIds);
       toast.success(success, { icon });
-      clearSelection();
+      removeFromSelection(selectionTokens);
     } catch (_error) {
       toast.error(error);
     }
@@ -81,14 +83,14 @@ export function useBulkActions(
     },
     changeStatus: (status: string) =>
       run(
-        () => operations.bulkChangeStatus({ taskIds: taskIds(), status }),
+        (taskIds) => operations.bulkChangeStatus({ taskIds, status }),
         t("tasks:bulk.updateSuccess", { count }),
         CircleDotIcon,
         t("tasks:bulk.updateError"),
       ),
     setPriority: (priority: string) =>
       run(
-        () => operations.bulkPriority({ taskIds: taskIds(), priority }),
+        (taskIds) => operations.bulkPriority({ taskIds, priority }),
         t("tasks:bulk.updateSuccess", { count }),
         ({ className }) =>
           createElement(PriorityGlyph, { priority, className }),
@@ -96,23 +98,23 @@ export function useBulkActions(
       ),
     assign: (userId: string) =>
       run(
-        () => operations.bulkAssign({ taskIds: taskIds(), userId }),
+        (taskIds) => operations.bulkAssign({ taskIds, userId }),
         t("tasks:bulk.assignSuccess", { count }),
         UserRoundIcon,
         t("tasks:bulk.assignError"),
       ),
     addLabel: (labelId: string) =>
       run(
-        () => operations.bulkAddLabel({ taskIds: taskIds(), labelId }),
+        (taskIds) => operations.bulkAddLabel({ taskIds, labelId }),
         t("tasks:bulk.addLabelSuccess", { count }),
         TagIcon,
         t("tasks:bulk.addLabelError"),
       ),
     setDueDate: (date: Date | undefined) =>
       run(
-        () =>
+        (taskIds) =>
           operations.bulkDueDate({
-            taskIds: taskIds(),
+            taskIds,
             dueDate: date?.toISOString() ?? null,
           }),
         t("tasks:bulk.updateSuccess", { count }),
@@ -121,48 +123,47 @@ export function useBulkActions(
       ),
     moveToBacklog: () =>
       run(
-        () => operations.bulkMoveToBacklog(taskIds()),
+        operations.bulkMoveToBacklog,
         t("tasks:bulk.moveToBacklogSuccess", { count }),
         SquircleDashedIcon,
         t("tasks:bulk.moveToBacklogError"),
       ),
     moveToBoard: (status: string) =>
       run(
-        () => operations.bulkMoveToBoard({ taskIds: taskIds(), status }),
+        (taskIds) => operations.bulkMoveToBoard({ taskIds, status }),
         t("tasks:bulk.moveToBoardSuccess", { count }),
         SquareKanbanIcon,
         t("tasks:bulk.moveToBoardError"),
       ),
     archive: () =>
       run(
-        () => operations.bulkArchive(taskIds()),
+        operations.bulkArchive,
         t("tasks:bulk.archiveSuccess", { count }),
         ArchiveIcon,
         t("tasks:bulk.archiveError"),
       ),
     deleteConfirm: {
-      open: deleteTaskIds !== null,
-      count: deleteTaskIds?.length ?? lastDeleteCount,
+      open: deleteSelection !== null,
+      count: deleteSelection?.size ?? lastDeleteCount,
       pending: operations.isDeleting,
       request: () => {
-        if (deleteTaskIds || count === 0) return;
-        const targets = taskIds();
-        setDeleteTaskIds(targets);
-        setLastDeleteCount(targets.length);
+        if (deleteSelection || count === 0) return;
+        setDeleteSelection(selectionTokens);
+        setLastDeleteCount(count);
       },
       onOpenChange: (open: boolean) => {
-        if (!open) setDeleteTaskIds(null);
+        if (!open) setDeleteSelection(null);
       },
       confirm: async () => {
-        if (!deleteTaskIds) return;
+        if (!deleteSelection) return;
         try {
-          await operations.bulkDelete(deleteTaskIds);
+          await operations.bulkDelete(Array.from(deleteSelection.keys()));
           toast.success(
-            t("tasks:bulk.deleteSuccess", { count: deleteTaskIds.length }),
+            t("tasks:bulk.deleteSuccess", { count: deleteSelection.size }),
             { icon: Trash2Icon },
           );
-          setDeleteTaskIds(null);
-          clearSelection();
+          setDeleteSelection(null);
+          removeFromSelection(deleteSelection);
         } catch (_error) {
           toast.error(t("tasks:bulk.deleteError"));
         }

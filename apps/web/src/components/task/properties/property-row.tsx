@@ -21,8 +21,8 @@ export function PropertyRow({
     >
       <span
         className={cn(
-          "w-21 shrink-0 truncate pl-2 text-muted-foreground text-xs",
-          align === "start" && "flex h-8 items-center",
+          "line-clamp-2 w-21 shrink-0 hyphens-auto break-words pl-2 text-muted-foreground text-xs",
+          align === "start" && "mt-2",
         )}
       >
         {label}

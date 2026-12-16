@@ -21,18 +21,17 @@ export function useBulkArchiveTasks() {
         operation: "updateStatus",
         value: "archived",
       });
-      if (
-        !Array.isArray(selection) &&
-        (!result.success || result.updatedCount !== selection.taskIds.length)
-      )
+      if (!result.success || result.updatedCount !== request.taskIds.length)
         throw new Error("Not all requested tasks were archived");
       return result;
     },
-    onSettled: (_result, _error, selection) => {
-      invalidateBulkTaskStatus(
-        queryClient,
-        Array.isArray(selection) ? selection : selection.taskIds,
-      );
-    },
+    onSettled: (_result, _error, selection) =>
+      Array.isArray(selection)
+        ? invalidateBulkTaskStatus(queryClient, selection)
+        : invalidateBulkTaskStatus(
+            queryClient,
+            selection.taskIds,
+            selection.expectedColumn,
+          ),
   });
 }

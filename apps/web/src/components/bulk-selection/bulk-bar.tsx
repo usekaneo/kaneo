@@ -1,3 +1,4 @@
+import type { SelectionTokens } from "@/store/remove-from-selection";
 import {
   Archive,
   ArrowDownToLine,
@@ -34,8 +35,9 @@ import { useToolbarPresence } from "./use-toolbar-presence";
 
 type BulkBarProps = {
   variant: "board" | "backlog";
-  selectedTaskIds: Set<string>;
+  selectionTokens: SelectionTokens;
   clearSelection: () => void;
+  removeFromSelection: (submitted: SelectionTokens) => void;
   selectAll: () => void;
   getFocusedTaskId: () => string | null;
 };
@@ -54,13 +56,14 @@ const toCommandItems = (
 
 export function BulkBar({
   variant,
-  selectedTaskIds,
+  selectionTokens,
   clearSelection,
+  removeFromSelection,
   selectAll,
   getFocusedTaskId,
 }: BulkBarProps) {
   const { t } = useTranslation();
-  const actions = useBulkActions(selectedTaskIds, clearSelection);
+  const actions = useBulkActions(selectionTokens, removeFromSelection);
   const options = useBulkOptions(actions);
   const { mounted, hidden, displayCount } = useToolbarPresence(actions.count);
   const [commandOpen, setCommandOpen] = useState(false);
@@ -93,8 +96,8 @@ export function BulkBar({
     release();
     if (
       temporaryTaskId &&
-      selectedTaskIds.size === 1 &&
-      selectedTaskIds.has(temporaryTaskId)
+      selectionTokens.size === 1 &&
+      selectionTokens.has(temporaryTaskId)
     )
       clearSelection();
   };
