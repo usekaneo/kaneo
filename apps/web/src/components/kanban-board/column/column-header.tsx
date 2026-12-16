@@ -14,6 +14,7 @@ type ColumnHeaderProps = {
   archiveTasks: ProjectWithTasks["columns"][number]["tasks"];
   column: ProjectWithTasks["columns"][number];
   disableCollectionActions?: boolean;
+  disableTaskCreation?: boolean;
 };
 
 export function ColumnHeader({
@@ -22,6 +23,7 @@ export function ColumnHeader({
   column,
   archiveTasks,
   disableCollectionActions = false,
+  disableTaskCreation = false,
 }: ColumnHeaderProps) {
   const { t } = useTranslation();
   const { canUpdateTasks, canCreateTasks } = useWorkspacePermission();
@@ -62,7 +64,7 @@ export function ColumnHeader({
             <Archive className="size-3.5" />
           </button>
         )}
-        {canCreate && (
+        {canCreate && !disableTaskCreation && (
           <button
             type="button"
             onClick={() => setIsTaskModalOpen(true)}

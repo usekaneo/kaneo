@@ -29,6 +29,8 @@ import useGetProjectTaskRelations from "@/hooks/queries/task-relation/use-get-pr
 import { useTaskViewShortcuts } from "@/components/project/task-view-keys/use-task-view-shortcuts";
 import { useCollapsedSections } from "@/hooks/use-collapsed-sections";
 import { cn } from "@/lib/cn";
+import { boardTaskProject, findBoardTask } from "@/lib/board-task";
+import { useBulkSelectionEnabled } from "@/hooks/use-bulk-selection-enabled";
 import {
   readExpandedRows,
   writeExpandedRows,
@@ -42,6 +44,9 @@ import { useArchiveTasks } from "../shared/modals/use-archive-tasks";
 import CreateTaskModal from "../shared/modals/create-task-modal";
 import ListColumnSection from "./list-column-section";
 
+type ListTask = ProjectWithTasks["columns"][number]["tasks"][number];
+type ListColumn = ProjectWithTasks["columns"][number];
+
 type ListViewProps = {
   project: ProjectWithTasks;
   /** Where nested subtasks are looked up; defaults to `project`. */
@@ -49,6 +54,12 @@ type ListViewProps = {
   completeProject?: ProjectWithTasks;
   disableDragDrop?: boolean;
   disableCollectionActions?: boolean;
+  disableTaskCreation?: boolean;
+  disableBulkActions?: boolean;
+  /** Cross-project boards have no project relations to nest subtasks by. */
+  disableSubtasks?: boolean;
+  /** See KanbanBoard: cross-project boards only change a task's status. */
+  onTaskStatusChange?: (task: ListTask, column: ListColumn) => void;
 };
 
 function ListView({
@@ -57,6 +68,10 @@ function ListView({
   completeProject = project,
   disableDragDrop = false,
   disableCollectionActions = false,
+  disableTaskCreation = false,
+  disableBulkActions = false,
+  disableSubtasks = false,
+  onTaskStatusChange,
 }: ListViewProps) {
   const { t } = useTranslation();
   const reduceMotion = useReducedMotion();
@@ -87,7 +102,7 @@ function ListView({
     isLoading: relationsLoading,
     isError: relationsFailed,
     refetch: refetchRelations,
-  } = useGetProjectTaskRelations(project?.id ?? "");
+  } = useGetProjectTaskRelations(disableSubtasks ? "" : (project?.id ?? ""));
 
   const subtaskChildren = useMemo(
     () => buildSubtaskChildren(relations ?? []),
@@ -193,6 +208,8 @@ function ListView({
     clearFocus();
   }, [clearFocus]);
 
+  useBulkSelectionEnabled(!disableBulkActions);
+
   const sensors = useSensors(
     useSensor(MouseSensor, {
       activationConstraint: { distance: disableDragDrop ? 999999 : 8 },
@@ -221,12 +238,27 @@ function ListView({
     setOverColumnId(target ? columnKey(target) : null);
   };
 
-  const { moveTask, withPendingMoves } = useListTaskMove({
+  const { moveTask: reorderTask, withPendingMoves } = useListTaskMove({
     projectId,
     completeProject,
     disabled: disableDragDrop,
     move: moveBoardTask,
   });
+  const moveTask = (
+    activeTaskId: string,
+    overId: string,
+    expectedGroupId?: string,
+  ) => {
+    if (!onTaskStatusChange) {
+      reorderTask(activeTaskId, overId, expectedGroupId);
+      return;
+    }
+    if (disableDragDrop) return;
+    const task = findBoardTask(project, activeTaskId);
+    const target = findTaskColumn(project, overId);
+    if (task && target && target.slug !== task.status)
+      onTaskStatusChange(task, target);
+  };
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     setActiveId(null);
@@ -267,6 +299,7 @@ function ListView({
       }));
     },
     project,
+    resolveTaskProject: (taskId) => boardTaskProject(project, taskId),
     enabled: activeId === null,
     canMove: !disableDragDrop,
     onMove: moveTask,
@@ -335,6 +368,7 @@ function ListView({
                 Boolean(activeId) && overColumnId === columnKey(column)
               }
               disableCollectionActions={disableCollectionActions}
+              disableTaskCreation={disableTaskCreation}
               onToggle={toggleSection}
               onAddTask={handleAddTask}
               onArchive={openArchive}
@@ -365,7 +399,8 @@ function ListView({
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5">
                   <span className="text-[10px] font-mono text-muted-foreground">
-                    {project?.slug}-{activeTask.number}
+                    {activeTask.projectSlug ?? project?.slug}-
+                    {activeTask.number}
                   </span>
                   <span className="text-xs text-foreground truncate">
                     {activeTask.title}
@@ -385,7 +420,7 @@ function ListView({
       />
       <ArchiveTasksModal {...archiveModal} />
 
-      <BulkToolbar />
+      {!disableBulkActions && <BulkToolbar />}
     </DndContext>
   );
 }

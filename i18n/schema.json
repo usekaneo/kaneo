@@ -12145,6 +12145,9 @@
 						},
 						"invitePeople": {
 							"type": "string"
+						},
+						"tasks": {
+							"type": "string"
 						}
 					},
 					"required": [
@@ -12156,7 +12159,8 @@
 						"home",
 						"inbox",
 						"myTasks",
-						"invitePeople"
+						"invitePeople",
+						"tasks"
 					]
 				},
 				"projectList": {
@@ -12442,6 +12446,9 @@
 								"goToMyTasks": {
 									"type": "string"
 								},
+								"goToWorkspaceTasks": {
+									"type": "string"
+								},
 								"goToProjects": {
 									"type": "string"
 								},
@@ -12700,6 +12707,7 @@
 								"goToHome",
 								"goToInbox",
 								"goToMyTasks",
+								"goToWorkspaceTasks",
 								"goToProjects",
 								"goToSettings",
 								"goToTasks",
@@ -15022,6 +15030,9 @@
 								},
 								"labels": {
 									"type": "string"
+								},
+								"project": {
+									"type": "string"
 								}
 							},
 							"required": [
@@ -15029,8 +15040,33 @@
 								"priority",
 								"assignee",
 								"dueDate",
-								"labels"
+								"labels",
+								"project"
 							]
+						},
+						"unassigned": {
+							"type": "string"
+						},
+						"quickFilterLabel": {
+							"type": "string"
+						},
+						"moreMembers_one": {
+							"type": "string"
+						},
+						"moreMembers_zero": {
+							"type": "string"
+						},
+						"moreMembers_two": {
+							"type": "string"
+						},
+						"moreMembers_few": {
+							"type": "string"
+						},
+						"moreMembers_many": {
+							"type": "string"
+						},
+						"moreMembers_other": {
+							"type": "string"
 						},
 						"operators": {
 							"type": "object",
@@ -15074,6 +15110,8 @@
 						"noCustomFieldValues",
 						"allCustomFieldValues",
 						"subjects",
+						"unassigned",
+						"quickFilterLabel",
 						"operators"
 					]
 				},
@@ -17167,6 +17205,58 @@
 						}
 					},
 					"required": ["title", "description", "otherWorkspaces", "manage"]
+				},
+				"tasks": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"pageTitle": {
+							"type": "string"
+						},
+						"showCompleted": {
+							"type": "string"
+						},
+						"allWorkspaces": {
+							"type": "string"
+						},
+						"empty": {
+							"type": "string"
+						},
+						"emptyDescription": {
+							"type": "string"
+						},
+						"emptyFiltered": {
+							"type": "string"
+						},
+						"loadError": {
+							"type": "string"
+						},
+						"retry": {
+							"type": "string"
+						},
+						"moveNotAvailable": {
+							"type": "string"
+						},
+						"moveFailed": {
+							"type": "string"
+						},
+						"truncated": {
+							"type": "string"
+						}
+					},
+					"required": [
+						"pageTitle",
+						"showCompleted",
+						"allWorkspaces",
+						"empty",
+						"emptyDescription",
+						"emptyFiltered",
+						"loadError",
+						"retry",
+						"moveNotAvailable",
+						"moveFailed",
+						"truncated"
+					]
 				}
 			},
 			"required": [
@@ -17176,7 +17266,8 @@
 				"home",
 				"myWork",
 				"myTasks",
-				"archived"
+				"archived",
+				"tasks"
 			]
 		},
 		"team": {

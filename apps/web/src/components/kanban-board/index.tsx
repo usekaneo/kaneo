@@ -15,7 +15,16 @@ import {
 } from "@dnd-kit/core";
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import { MAX_REORDER_TASKS } from "@/lib/task-reorder-limits";
+import type { SortField } from "@/lib/sort-tasks";
 import { toast } from "@/lib/toast";
+import {
+  type BoardColumn,
+  type BoardTask,
+  boardTaskProject,
+  findBoardTask,
+} from "@/lib/board-task";
+import { useBulkSelectionEnabled } from "@/hooks/use-bulk-selection-enabled";
+import { useSortFieldLabels } from "@/components/project/display/use-sort-field-labels";
 import { useTranslation } from "react-i18next";
 import { canReplayMove, captureBoardMove } from "./can-replay-move";
 import { columnKey, duplicateStatuses } from "./column-key";
@@ -46,8 +55,15 @@ type KanbanBoardProps = {
   projectTasks?: (tasks: Task[]) => Task[];
   disableDragDrop?: boolean;
   disableCollectionActions?: boolean;
-  sortedByNumber?: boolean;
-  sortedByPriority?: boolean;
+  disableTaskCreation?: boolean;
+  disableBulkActions?: boolean;
+  /** Columns keep the server order; a drop only changes the column. */
+  automaticSort?: SortField;
+  /**
+   * Cross-project boards cannot reorder, so a drop or keyboard move only
+   * changes the task's status. When set, moves never reach the reorder request.
+   */
+  onTaskStatusChange?: (task: BoardTask, column: BoardColumn) => void;
 };
 
 function KanbanBoard({
@@ -56,10 +72,12 @@ function KanbanBoard({
   projectTasks,
   disableDragDrop = false,
   disableCollectionActions = false,
-  sortedByNumber = false,
-  sortedByPriority = false,
+  disableTaskCreation = false,
+  disableBulkActions = false,
+  automaticSort,
+  onTaskStatusChange,
 }: KanbanBoardProps) {
-  const isAutomaticallySorted = sortedByNumber || sortedByPriority;
+  const isAutomaticallySorted = automaticSort !== undefined;
   const queryClient = useQueryClient();
   const isFetching =
     useIsFetching({ queryKey: ["tasks", project.id], exact: true }) > 0;
@@ -78,6 +96,7 @@ function KanbanBoard({
     move: BoardMove;
   } | null>(null);
   const { t } = useTranslation();
+  const sortFieldLabels = useSortFieldLabels();
   const { mutate: reorder, isPending: isReordering } = useReorderTasks();
   const background = useProjectBackground({
     backgroundVersion: project.backgroundVersion,
@@ -106,6 +125,8 @@ function KanbanBoard({
   useEffect(() => {
     clearFocus();
   }, [clearFocus]);
+
+  useBulkSelectionEnabled(!disableBulkActions);
 
   const sensors = useSensors(
     useSensor(MouseSensor, {
@@ -167,6 +188,16 @@ function KanbanBoard({
   ) => {
     const { activeId, overId, insertAfterTarget } = queued;
     if (!project?.columns || disableDragDrop) {
+      onSettled();
+      return;
+    }
+    if (onTaskStatusChange) {
+      const task = findBoardTask(project, String(activeId));
+      const target = findTaskColumn(project, overId);
+      if (task && target && target.slug !== task.status)
+        onTaskStatusChange(task, target);
+      // The status change keeps its own optimistic state and rollback, so the
+      // queue does not need to hold the move until the server answers.
       onSettled();
       return;
     }
@@ -278,6 +309,7 @@ function KanbanBoard({
         taskIds: column.tasks.map((task) => task.id),
       })),
     project,
+    resolveTaskProject: (taskId) => boardTaskProject(project, taskId),
     enabled: activeId === null,
     canMove: !disableDragDrop,
     onMove: (activeId, overId, expectedGroupId) =>
@@ -388,13 +420,9 @@ function KanbanBoard({
                       : null
                   }
                   sortHint={
-                    columnKey(column) === sortHintColumnId
+                    columnKey(column) === sortHintColumnId && automaticSort
                       ? t("tasks:kanban.automaticallySortedHint", {
-                          sort: t(
-                            sortedByNumber
-                              ? "tasks:sort.fields.number"
-                              : "tasks:sort.fields.priority",
-                          ),
+                          sort: sortFieldLabels[automaticSort],
                         })
                       : undefined
                   }
@@ -404,6 +432,7 @@ function KanbanBoard({
                   disableSorting={isAutomaticallySorted}
                   disableCollectionActions={disableCollectionActions}
                   animateEntries={!isLoadingPages}
+                  disableTaskCreation={disableTaskCreation}
                 />
               </div>
             ))}
@@ -429,7 +458,7 @@ function KanbanBoard({
         ) : null}
       </DragOverlay>
 
-      <BulkToolbar />
+      {!disableBulkActions && <BulkToolbar />}
     </DndContext>
   );
 }

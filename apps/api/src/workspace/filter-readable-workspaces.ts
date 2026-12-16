@@ -1,7 +1,10 @@
 import { and, inArray } from "drizzle-orm";
 import db from "../database";
 import { workspaceRoleTable } from "../database/schema";
-import type { StoredRolePermission } from "../utils/role-permissions";
+import type {
+  PermissionMap,
+  StoredRolePermission,
+} from "../utils/role-permissions";
 import { splitRoles } from "../utils/split-roles";
 import { canReadWorkspace, type WorkspaceAccess } from "./can-read-workspace";
 
@@ -36,9 +39,9 @@ async function loadStoredRoles(rows: (WorkspaceAccess & { id: string })[]) {
 
 export async function filterReadableWorkspaces<
   T extends WorkspaceAccess & { id: string },
->(rows: T[]): Promise<T[]> {
+>(rows: T[], permissions?: PermissionMap): Promise<T[]> {
   const storedRoles = await loadStoredRoles(rows);
   return rows.filter((row) =>
-    canReadWorkspace(row, storedRoles.get(row.id) ?? []),
+    canReadWorkspace(row, storedRoles.get(row.id) ?? [], permissions),
   );
 }

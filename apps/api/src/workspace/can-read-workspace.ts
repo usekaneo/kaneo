@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { userTable, workspaceUserTable } from "../database/schema";
 import { instanceAdminRoleSql } from "../utils/instance-admin-role";
 import {
+  type PermissionMap,
   rolesAllow,
   type StoredRolePermission,
 } from "../utils/role-permissions";
@@ -20,9 +21,8 @@ export type WorkspaceAccess = {
 export function canReadWorkspace(
   access: WorkspaceAccess,
   storedRoles: readonly StoredRolePermission[],
+  permissions: PermissionMap = { workspace: ["read"] },
 ) {
   if (access.instanceAdmin) return true;
-  return rolesAllow(splitRoles(access.role), storedRoles, {
-    workspace: ["read"],
-  });
+  return rolesAllow(splitRoles(access.role), storedRoles, permissions);
 }
