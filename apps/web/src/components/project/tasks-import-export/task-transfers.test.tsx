@@ -7,6 +7,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
+import { HttpError } from "@/lib/http-error";
 import { toast } from "@/lib/toast";
 import type { ProjectWithTasks } from "@/types/project";
 import { ExportTasksRow } from "./export-tasks-row";
@@ -31,10 +32,13 @@ vi.mock("react-i18next", async (original) => ({
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.clearAllMocks();
 });
 
-function openImport() {
+function openImport(
+  read = async () => '{"tasks":[{"title":"Test","status":"planned"}]}',
+) {
   const client = new QueryClient();
   client.setQueryData(["tasks", "p"], {});
   client.setQueryData(["tasks", "other"], {});
@@ -51,13 +55,71 @@ function openImport() {
           {
             type: "application/json",
             name: "tasks.json",
-            text: async () => '{"tasks":[{"title":"Test","status":"planned"}]}',
+            text: read,
           },
         ],
       },
     });
   return { client, onOpenChange, drop };
 }
+
+it.each([
+  [
+    "read",
+    async (): Promise<string> => {
+      throw new Error("private filename");
+    },
+    "Error",
+  ],
+  ["parse", async (): Promise<string> => "private task data", "SyntaxError"],
+] as const)(
+  "identifies a file %s failure without logging imported data",
+  async (stage, read, errorName) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { drop, onOpenChange } = openImport(read);
+    drop();
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "settings:tasksImportExport.importError",
+      ),
+    );
+    expect(log).toHaveBeenCalledWith(
+      "Task import failed",
+      expect.objectContaining({ stage, errorName }),
+    );
+    expect(JSON.stringify(log.mock.calls)).not.toContain("private");
+    expect(mocks.send).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(toast.loading).not.toHaveBeenCalled();
+  },
+);
+
+it("reports the import status and API code without logging the rejected task", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  mocks.send.mockRejectedValueOnce(
+    new HttpError(422, "private task details", {
+      code: "VALIDATION_ERROR",
+      issues: [{ path: "tasks.0.title", message: "private title" }],
+    }),
+  );
+  const { drop, onOpenChange } = openImport();
+  drop();
+  await waitFor(() => expect(toast.dismiss).toHaveBeenCalledWith("progress"));
+  expect(log).toHaveBeenCalledWith(
+    "Task import failed",
+    expect.objectContaining({
+      stage: "request",
+      errorName: "HttpError",
+      status: 422,
+      code: "VALIDATION_ERROR",
+    }),
+  );
+  expect(JSON.stringify(log.mock.calls)).not.toContain("private");
+  expect(toast.error).toHaveBeenCalledWith(
+    "settings:tasksImportExport.importError",
+  );
+  expect(onOpenChange).not.toHaveBeenCalled();
+});
 
 it("submits a dropped file once and refreshes the imported board", async () => {
   mocks.send.mockResolvedValue({ results: { successful: 1, failed: 0 } });
@@ -94,12 +156,20 @@ it("dismisses the correct loading notification after exporting", async () => {
 });
 
 it("releases the import after a failed request and keeps partial success visible on retry", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
   mocks.send
     .mockRejectedValueOnce(new Error("network"))
     .mockResolvedValueOnce({ results: { successful: 1, failed: 1 } });
   const { drop, onOpenChange } = openImport();
   drop();
   await waitFor(() => expect(toast.dismiss).toHaveBeenCalledWith("progress"));
+  expect(log).toHaveBeenCalledWith(
+    "Task import failed",
+    expect.objectContaining({
+      stage: "request",
+      errorName: "Error",
+    }),
+  );
   expect(toast.success).not.toHaveBeenCalled();
   expect(onOpenChange).not.toHaveBeenCalled();
   drop();

@@ -17,6 +17,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import useImportTasks from "@/hooks/mutations/task/use-import-tasks";
+import { HttpError } from "@/lib/http-error";
 import { toast } from "@/lib/toast";
 
 const EXAMPLE_FORMAT = `{
@@ -53,8 +54,11 @@ export function ImportTasksDialog({
     if (importing.current) return;
     importing.current = true;
     let progress: string | undefined;
+    let stage = "read";
     try {
-      const tasks = parseTasksImport(await file.text());
+      const content = await file.text();
+      stage = "parse";
+      const tasks = parseTasksImport(content);
 
       if (!tasks?.length) {
         toast.error(t("settings:tasksImportExport.invalidFormat"));
@@ -63,6 +67,7 @@ export function ImportTasksDialog({
 
       progress = toast.loading(t("settings:tasksImportExport.importing"));
 
+      stage = "request";
       const result = await importTasks({ projectId, tasks });
 
       if (result.results.successful > 0) {
@@ -82,7 +87,16 @@ export function ImportTasksDialog({
           }),
         );
       }
-    } catch {
+    } catch (error) {
+      // Parser messages and API validation errors can contain private task data.
+      console.error("Task import failed", {
+        stage,
+        errorName: error instanceof Error ? error.name : "UnknownError",
+        ...(error instanceof HttpError && {
+          status: error.status,
+          code: error.code,
+        }),
+      });
       toast.error(t("settings:tasksImportExport.importError"));
     } finally {
       if (progress) toast.dismiss(progress);
