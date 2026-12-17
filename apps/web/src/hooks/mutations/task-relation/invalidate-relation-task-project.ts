@@ -8,7 +8,9 @@ export function invalidateRelationTaskProject(
 ) {
   return queryClient.invalidateQueries({
     queryKey: ["tasks"],
-    predicate: ({ state }) => {
+    predicate: ({ queryKey, state }) => {
+      // Description search results share the board prefix but contain only IDs.
+      if (queryKey.length !== 2) return false;
       const project = state.data as ProjectWithTasks | undefined;
       return Boolean(
         project?.columns.some((column) =>

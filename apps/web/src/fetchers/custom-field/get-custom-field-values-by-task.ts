@@ -1,5 +1,6 @@
 import { client } from "@kaneo/libs";
-
+import { requireRecordList } from "@/fetchers/require-record-list";
+import { isFieldValue } from "./is-field-value";
 import { HttpError } from "@/lib/http-error";
 
 async function getCustomFieldValuesByTask({ taskId }: { taskId: string }) {
@@ -11,7 +12,7 @@ async function getCustomFieldValuesByTask({ taskId }: { taskId: string }) {
     throw await HttpError.fromResponse(response);
   }
 
-  return response.json();
+  return requireRecordList(await response.json(), isFieldValue);
 }
 
 export default getCustomFieldValuesByTask;

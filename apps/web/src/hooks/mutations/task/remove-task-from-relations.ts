@@ -6,16 +6,15 @@ type Relation = { sourceTaskId: string; targetTaskId: string };
 // or a parent keeps showing a subtask that no longer exists.
 export function removeTasksFromRelations(
   queryClient: QueryClient,
-  taskIds: string[],
+  deleted: ReadonlySet<string>,
 ) {
-  const deleted = new Set(taskIds);
-
-  for (const taskId of taskIds) {
-    queryClient.removeQueries({
-      queryKey: ["task-relations", taskId],
-      exact: true,
-    });
-  }
+  queryClient.removeQueries({
+    queryKey: ["task-relations"],
+    predicate: ({ queryKey }) =>
+      queryKey.length === 2 &&
+      typeof queryKey[1] === "string" &&
+      deleted.has(queryKey[1]),
+  });
 
   queryClient.setQueriesData<Relation[]>(
     { queryKey: ["task-relations"] },

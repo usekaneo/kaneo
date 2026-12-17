@@ -1,4 +1,4 @@
-import { differenceInCalendarDays, isSameYear } from "date-fns";
+import { differenceInCalendarDays, isSameYear, parseISO } from "date-fns";
 
 export type RelativeDueDate =
   | { kind: "overdue"; days: number; weeks: number }
@@ -11,7 +11,7 @@ export function getRelativeDueDate(
   dueDate: string | Date,
   now: Date = new Date(),
 ): RelativeDueDate {
-  const due = new Date(dueDate);
+  const due = typeof dueDate === "string" ? parseISO(dueDate) : dueDate;
   const days = differenceInCalendarDays(due, now);
 
   if (days < 0) {

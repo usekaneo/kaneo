@@ -62,7 +62,12 @@ function date(
   return Result.flatMap(nullableText(fields, key, where), (value) => {
     if (typeof value !== "string") return Result.succeed(value);
     if (value.trim() === "") return Result.succeed(null);
-    return Number.isNaN(Date.parse(value))
+    const day = /^\d{4}-\d{2}-\d{2}/u.exec(value.trim())?.[0];
+    const invalidDay =
+      day &&
+      (Number.isNaN(Date.parse(day)) ||
+        new Date(day).toISOString().slice(0, 10) !== day);
+    return Number.isNaN(Date.parse(value)) || invalidDay
       ? Result.fail(invalid(`${where} has an invalid ${key} "${value}".`))
       : Result.succeed(value);
   });
@@ -105,7 +110,7 @@ export function parseImportDocument(
 ): Result.Result<ImportCandidate[], InvalidArgument> {
   let document: unknown;
   try {
-    document = JSON.parse(content);
+    document = JSON.parse(content.replace(/^\uFEFF/u, ""));
   } catch {
     return Result.fail(invalid(`${source} is not valid JSON.`));
   }
@@ -122,6 +127,14 @@ export function parseImportDocument(
   for (const [index, item] of items.entries()) {
     const parsed = parseTask(item, index);
     if (Result.isFailure(parsed)) return Result.fail(parsed.failure);
+    const { startDate, dueDate } = parsed.success;
+    if (startDate && dueDate && Date.parse(startDate) > Date.parse(dueDate)) {
+      return Result.fail(
+        invalid(
+          `Task ${index + 1} (${parsed.success.title}) starts after its due date.`,
+        ),
+      );
+    }
     tasks.push(parsed.success);
   }
   return Result.succeed(tasks);

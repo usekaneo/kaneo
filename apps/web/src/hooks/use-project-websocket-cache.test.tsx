@@ -743,15 +743,25 @@ it("reads affected task names through the authorized API without a loaded board"
 });
 
 it.each(["TASK_CREATED", "TASK_DELETED", "TASK_MOVED"])(
-  "refreshes sync previews for %s during a board fetch",
+  "refreshes sync previews and field filters for %s during a board fetch",
   async (type) => {
     mocks.client.getQueryState.mockReturnValue({ fetchStatus: "fetching" });
     renderHook(() => useProjectWebSocket("p"));
     Socket.current.message(type, { taskId: "a" });
-    for (const prefix of ["integration-sync", "integration-sync-preview"])
+    for (const prefix of [
+      "integration-sync",
+      "integration-sync-preview",
+      "custom-field-values",
+      "custom-field-filter-values",
+    ])
       expect(mocks.client.invalidateQueries).toHaveBeenCalledWith({
         queryKey: [prefix, "p"],
       });
+    if (type === "TASK_MOVED") {
+      expect(mocks.client.invalidateQueries).toHaveBeenCalledWith({
+        queryKey: ["custom-field-values", "a"],
+      });
+    }
   },
 );
 

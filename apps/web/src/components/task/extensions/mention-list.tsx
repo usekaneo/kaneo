@@ -1,3 +1,4 @@
+import { isComposing } from "@/lib/is-composing";
 import {
   forwardRef,
   useEffect,
@@ -51,7 +52,7 @@ const MentionList = forwardRef<MentionListRef, MentionListProps>(
 
     useImperativeHandle(ref, () => ({
       onKeyDown: ({ event }) => {
-        if (items.length === 0) return false;
+        if (isComposing(event) || items.length === 0) return false;
         if (event.key === "ArrowUp") {
           moveSelection(-1);
           return true;

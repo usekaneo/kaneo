@@ -1,4 +1,5 @@
 import { client } from "@kaneo/libs";
+import { requireRecordList } from "@/fetchers/require-record-list";
 import type { InferRequestType } from "hono/client";
 import { HttpError } from "@/lib/http-error";
 
@@ -20,9 +21,11 @@ async function getProjects({
     throw await HttpError.fromResponse(response);
   }
 
-  const data = await response.json();
-
-  return data;
+  return requireRecordList(
+    await response.json(),
+    (project) =>
+      typeof project.id === "string" && typeof project.name === "string",
+  );
 }
 
 export default getProjects;

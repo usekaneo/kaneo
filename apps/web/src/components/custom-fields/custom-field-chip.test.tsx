@@ -79,6 +79,25 @@ describe("CustomFieldChip", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it("waits for the next Enter after confirming an IME candidate", async () => {
+    const onChange = vi.fn();
+    render(
+      <CustomFieldChip
+        field={field({ name: "Customer" })}
+        value=""
+        onChange={onChange}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Customer/ }));
+    const input = await screen.findByLabelText("Customer");
+    fireEvent.change(input, { target: { value: "東京" } });
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("東京");
+  });
+
   it("never empties a required multiselect", async () => {
     const onChange = vi.fn();
     render(

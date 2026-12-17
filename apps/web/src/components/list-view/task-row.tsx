@@ -94,7 +94,11 @@ function TaskRow({
   });
 
   const project = useCachedProject();
-  const taskIsCompleted = isTaskCompleted(task.status, project?.columns);
+  const taskIsCompleted = isTaskCompleted(
+    task.status,
+    project?.columns,
+    task.columnId,
+  );
   const { data: workspace } = useActiveWorkspace();
   const [isDeleteTaskModalOpen, setIsDeleteTaskModalOpen] = useState<
     boolean | null

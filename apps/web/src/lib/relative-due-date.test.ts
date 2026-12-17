@@ -4,6 +4,10 @@ import { getRelativeDueDate } from "./relative-due-date";
 const now = new Date(2026, 9, 14, 9, 30);
 
 describe("getRelativeDueDate", () => {
+  it("keeps date-only deadlines on the given calendar day", () => {
+    expect(getRelativeDueDate("2026-10-14", now)).toEqual({ kind: "today" });
+  });
+
   it("counts calendar days, not 24 hour blocks", () => {
     expect(getRelativeDueDate(new Date(2026, 9, 13, 23, 59), now)).toEqual({
       kind: "overdue",

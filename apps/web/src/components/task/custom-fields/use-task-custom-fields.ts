@@ -24,9 +24,12 @@ export function useTaskCustomFields(taskId: string, projectId: string) {
   ) as {
     data: StoredValue[] | undefined;
   };
-  const { mutateAsync: setCustomFieldValue } = useSetCustomFieldValue();
+  const { mutateAsync: setCustomFieldValue } = useSetCustomFieldValue(
+    taskId,
+    projectId,
+  );
   const { canUpdateTasks } = useWorkspacePermission();
-  const [pending, setPending] = useState<Record<string, string>>({});
+  const [pending, setPending] = useState<Record<string, { value: string }>>({});
   const [seenStored, setSeenStored] = useState(stored);
 
   const storedValues = useMemo(
@@ -42,29 +45,31 @@ export function useTaskCustomFields(taskId: string, projectId: string) {
     setPending((current) =>
       Object.fromEntries(
         Object.entries(current).filter(
-          ([fieldId, value]) => storedValues[fieldId] !== value,
+          ([fieldId, edit]) => storedValues[fieldId] !== edit.value,
         ),
       ),
     );
   }
 
-  const values = useMemo(
-    () => ({ ...storedValues, ...pending }),
-    [storedValues, pending],
-  );
+  const values = useMemo(() => {
+    const result = { ...storedValues };
+    for (const [id, edit] of Object.entries(pending)) result[id] = edit.value;
+    return result;
+  }, [storedValues, pending]);
 
-  const save = async (field: CustomFieldDefinition, value: string) => {
+  const save = async (field: CustomFieldDefinition, input: string) => {
+    const value = input.trim();
     if (!taskId || value === (values[field.id] ?? "")) return;
-    setPending((current) => ({ ...current, [field.id]: value }));
+    const edit = { value };
+    setPending((current) => ({ ...current, [field.id]: edit }));
     try {
-      await setCustomFieldValue({
-        taskId,
-        fieldId: field.id,
-        value,
-        projectId,
-      });
+      await setCustomFieldValue({ fieldId: field.id, value });
     } catch (error) {
-      setPending(({ [field.id]: _, ...rest }) => rest);
+      setPending((current) => {
+        if (current[field.id] !== edit) return current;
+        const { [field.id]: _, ...rest } = current;
+        return rest;
+      });
       toast.error(
         error instanceof Error
           ? error.message

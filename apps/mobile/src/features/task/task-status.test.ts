@@ -65,6 +65,24 @@ describe("taskStatus", () => {
     });
   });
 
+  it("ignores the former final column after moving back to planning", () => {
+    expect(
+      taskStatus({ ...task, status: "planned", columnId: final.id }, [final]),
+    ).toMatchObject({
+      column: undefined,
+      overdue: true,
+    });
+  });
+
+  it("keeps archived tasks neutral regardless of the workflow", () => {
+    const archived = { ...task, status: "archived" };
+    expect(taskStatus(archived, [open, final])).toMatchObject({
+      late: 0,
+      overdue: false,
+    });
+    expect(taskStatus(archived, [])).toMatchObject({ late: 0, overdue: false });
+  });
+
   it("keeps an open task due today out of overdue", () => {
     expect(
       taskStatus({ ...task, dueDate: "2026-03-09" }, [open]),

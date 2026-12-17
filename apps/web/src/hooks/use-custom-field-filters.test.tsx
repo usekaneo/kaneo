@@ -200,6 +200,40 @@ describe("custom-field filters with project queries", () => {
     expect(result.current.filterTasks([task])).toEqual([task]);
   });
 
+  it("sends rapid edits to the same task in input order", async () => {
+    const { wrapper } = setup();
+    const first = {
+      id: value.id,
+      taskId: task.id,
+      fieldId: "size",
+      value: "S",
+    };
+    const second = { ...first, value: "M" };
+    let finish!: () => void;
+    const save = vi
+      .mocked(setCustomFieldValue)
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          finish = () => resolve(first);
+        }),
+      )
+      .mockResolvedValueOnce(second);
+    const { result } = renderHook(
+      () => useSetCustomFieldValue(task.id, task.projectId),
+      { wrapper },
+    );
+    await act(async () => {
+      const one = result.current.mutateAsync({ fieldId: "size", value: "S" });
+      const two = result.current.mutateAsync({ fieldId: "size", value: "M" });
+      await waitFor(() => expect(save).toHaveBeenCalled());
+      const beforeFirstFinished = save.mock.calls.length;
+      finish();
+      await Promise.all([one, two]);
+      expect(beforeFirstFinished).toBe(1);
+    });
+    expect(save.mock.calls.map(([args]) => args.value)).toEqual(["S", "M"]);
+  });
+
   it("refetches the shared project values after a value mutation and updates matches", async () => {
     saveFilter();
     const { client, wrapper } = setup();
@@ -216,7 +250,7 @@ describe("custom-field filters with project queries", () => {
     const { result } = renderHook(
       () => ({
         filters: useTaskFiltersWithLabelsSupport(null, "project-1"),
-        mutation: useSetCustomFieldValue(),
+        mutation: useSetCustomFieldValue(task.id, task.projectId),
       }),
       { wrapper },
     );
@@ -224,10 +258,8 @@ describe("custom-field filters with project queries", () => {
 
     await act(async () => {
       await result.current.mutation.mutateAsync({
-        taskId: task.id,
         fieldId: "size",
         value: "S",
-        projectId: "project-1",
       });
     });
     await waitFor(() =>

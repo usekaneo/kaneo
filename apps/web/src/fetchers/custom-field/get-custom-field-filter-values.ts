@@ -1,5 +1,8 @@
 import { client } from "@kaneo/libs";
-
+import {
+  isStringList,
+  requireRecordList,
+} from "@/fetchers/require-record-list";
 import { HttpError } from "@/lib/http-error";
 
 async function getCustomFieldFilterValues({
@@ -17,7 +20,10 @@ async function getCustomFieldFilterValues({
     throw await HttpError.fromResponse(response);
   }
 
-  return response.json();
+  return requireRecordList(
+    await response.json(),
+    (field) => typeof field.fieldId === "string" && isStringList(field.values),
+  );
 }
 
 export default getCustomFieldFilterValues;

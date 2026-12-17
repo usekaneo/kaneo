@@ -1,3 +1,4 @@
+import { requireRecordList } from "@/fetchers/require-record-list";
 import { authClient } from "@/lib/auth-client";
 
 export type GetActiveWorkspaceUsersRequest = {
@@ -17,7 +18,11 @@ async function getActiveWorkspaceUsers({
     throw new Error(error.message || "Failed to fetch workspace users");
   }
 
-  return data || [];
+  requireRecordList(
+    data.members,
+    (member) => typeof member.userId === "string",
+  );
+  return data;
 }
 
 export default getActiveWorkspaceUsers;

@@ -7,8 +7,15 @@ export function parseInstant(value?: string | null): Date | null {
   if (!value) return null;
   // `new Date("2026-03-09")` is UTC midnight, which is the previous day west of UTC.
   const bare = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (bare)
-    return new Date(Number(bare[1]), Number(bare[2]) - 1, Number(bare[3]));
+  if (bare) {
+    const day = {
+      y: Number(bare[1]),
+      m: Number(bare[2]) - 1,
+      d: Number(bare[3]),
+    };
+    const date = dayToDate(day);
+    return sameDay(day, toDay(date)) ? date : null;
+  }
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
 }
@@ -27,11 +34,15 @@ export function today(): Day {
 }
 
 export function dayToDate(day: Day): Date {
-  return new Date(day.y, day.m, day.d);
+  // The multi-argument constructor adds 1900 to years below 100.
+  const date = new Date(0);
+  date.setFullYear(day.y, day.m, day.d);
+  date.setHours(0, 0, 0, 0);
+  return date;
 }
 
 export function addDays(day: Day, n: number): Day {
-  return toDay(new Date(day.y, day.m, day.d + n));
+  return toDay(dayToDate({ ...day, d: day.d + n }));
 }
 
 export function compareDays(a: Day, b: Day): number {
@@ -49,7 +60,7 @@ export function toApiDate(day: Day): string {
 
 /** `YYYY-MM-DD`, used for custom date fields. */
 export function toIsoDay(day: Day): string {
-  return `${day.y}-${String(day.m + 1).padStart(2, "0")}-${String(day.d).padStart(2, "0")}`;
+  return `${String(day.y).padStart(4, "0")}-${String(day.m + 1).padStart(2, "0")}-${String(day.d).padStart(2, "0")}`;
 }
 
 export function monthName(m: number, long = false) {

@@ -1,3 +1,4 @@
+import { isComposing } from "@/lib/is-composing";
 import { useSlashMenuFlip } from "@/components/editor/use-slash-menu-flip";
 import { ShortcutKeys } from "@/components/shortcuts/shortcut-keys";
 import {
@@ -543,6 +544,7 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
           return true;
         },
         handleKeyDown: (view, event) => {
+          if (isComposing(event)) return false;
           const mod = event.metaKey || event.ctrlKey;
           const key = event.key.toLowerCase();
           if (mod && !event.altKey && key === "k") {
@@ -904,6 +906,7 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (isComposing(event)) return;
       if (embedComposer) {
         event.stopPropagation();
         event.stopImmediatePropagation();

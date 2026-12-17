@@ -1,5 +1,4 @@
 import { useLocation, useParams } from "@tanstack/react-router";
-import { produce } from "immer";
 import {
   CalendarIcon,
   CircleAlert,
@@ -57,8 +56,6 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { useGetColumns } from "@/hooks/queries/column/use-get-columns";
-import { getColumnIcon } from "@/lib/column";
-import { getStatusDisplayLabel } from "@/lib/i18n/domain";
 import useCreateLabel from "@/hooks/mutations/label/use-create-label";
 import useCreateTask from "@/hooks/mutations/task/use-create-task";
 import useGetCustomFieldsByProject from "@/hooks/queries/custom-field/use-get-custom-fields-by-project";
@@ -80,9 +77,13 @@ import { useAutoGrowTextarea } from "@/hooks/use-auto-grow-textarea";
 import { stripLineBreaks } from "@/lib/strip-line-breaks";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ProjectWithTasks } from "@/types/project";
-import type Task from "@/types/task";
+import { addCreatedTask } from "./add-created-task";
 import type { TaskRecurrence } from "@/types/task/recurrence";
-import { getInitialTaskColumn } from "./initial-task-column";
+import { CreateTaskStatusPicker } from "./create-task-status-picker";
+import {
+  getInitialTaskColumn,
+  selectableTaskColumns,
+} from "@/lib/initial-task-column";
 
 type CreateTaskModalProps = {
   open: boolean;
@@ -119,27 +120,6 @@ type Label = {
 };
 
 type PopoverStep = "select" | "color";
-
-function normalizeTask(
-  task: Partial<Task> &
-    Pick<Task, "id" | "title" | "status" | "projectId" | "createdAt">,
-): Task {
-  return {
-    ...task,
-    number: task.number ?? null,
-    description: task.description ?? null,
-    priority: task.priority ?? null,
-    startDate: task.startDate ?? null,
-    dueDate: task.dueDate ?? null,
-    position: task.position ?? 0,
-    userId: task.userId ?? null,
-    assigneeId: task.assigneeId ?? task.userId ?? null,
-    assigneeName: task.assigneeName ?? null,
-    assigneeImage: task.assigneeImage ?? null,
-    labels: task.labels ?? [],
-    externalLinks: task.externalLinks ?? [],
-  };
-}
 
 function CreateTaskModalContent({
   open,
@@ -315,14 +295,26 @@ function CreateTaskModalContent({
     refetch: refetchColumns,
     isFetching: columnsFetching,
   } = useGetColumns(open ? resolvedProjectId : "", { refreshOnMount: true });
-  const initialColumn = getInitialTaskColumn(projectColumns, status);
-  const taskStatus = status ?? initialColumn?.slug ?? "planned";
-  const canSetRecurrence = !initialColumn?.isFinal;
+  const [chosenStatus, setChosenStatus] = useState<{
+    slug: string;
+    columnId?: string;
+  }>();
+  const columns = useMemo(
+    () => selectableTaskColumns(projectColumns),
+    [projectColumns],
+  );
+  const taskStatus =
+    chosenStatus?.slug ??
+    status ??
+    columns.find((column) => !column.isFinal)?.slug ??
+    "planned";
+  const currentColumn = columns.find((column) => column.slug === taskStatus);
+  const canSetRecurrence = !currentColumn?.isFinal;
   useEffect(() => {
     if (!canSetRecurrence) setRecurrence(null);
   }, [canSetRecurrence]);
   const awaitingColumns =
-    !status &&
+    (!status || !!chosenStatus) &&
     Boolean(resolvedProjectId) &&
     (!projectColumns || columnsFetching || columnsError);
 
@@ -438,6 +430,7 @@ function CreateTaskModalContent({
       startDate ||
       dueDate ||
       recurrence ||
+      chosenStatus ||
       selectedProjectId ||
       labels.length > 0 ||
       stagedAssetsRef.current.length > 0 ||
@@ -451,64 +444,6 @@ function CreateTaskModalContent({
 
     closeAndReset();
   };
-
-  const syncTaskIntoProject = useCallback(
-    (task: Task) => {
-      if (!activeRef.current) return;
-      const key = ["tasks", task.projectId];
-      const project = queryClient.getQueryData<ProjectWithTasks>(key);
-      if (!project) return;
-
-      const updatedProject = produce(project, (draft) => {
-        let existingTask:
-          | (typeof draft.columns)[number]["tasks"][number]
-          | undefined;
-
-        for (const column of draft.columns ?? []) {
-          const taskIndex = column.tasks.findIndex(
-            (columnTask) => columnTask.id === task.id,
-          );
-
-          if (taskIndex !== -1) {
-            existingTask = column.tasks[taskIndex];
-            column.tasks.splice(taskIndex, 1);
-            break;
-          }
-        }
-
-        if (task.status === "planned" || task.status === "archived") {
-          return;
-        }
-
-        const targetColumn = draft.columns?.find(
-          (column) => column.id === task.status,
-        );
-        if (!targetColumn) return;
-
-        targetColumn.tasks.push({
-          ...existingTask,
-          ...task,
-          assigneeId: task.userId,
-          assigneeName:
-            workspaceUsers?.members?.find(
-              (member) => member.userId === task.userId,
-            )?.user?.name ??
-            existingTask?.assigneeName ??
-            null,
-          assigneeImage:
-            workspaceUsers?.members?.find(
-              (member) => member.userId === task.userId,
-            )?.user?.image ??
-            existingTask?.assigneeImage ??
-            null,
-          position: task.position ?? 0,
-        });
-      });
-
-      queryClient.setQueryData(key, updatedProject);
-    },
-    [queryClient, workspaceUsers?.members],
-  );
 
   const stageAsset = useCallback(
     async (file: File) => {
@@ -562,42 +497,61 @@ function CreateTaskModalContent({
     const description = descriptionRef.current.trim();
     try {
       let submitStatus = taskStatus;
-      if (!status) {
+      if (!status || chosenStatus) {
         const workflow = await refetchColumns();
         if (!activeRef.current) return;
         if (workflow.isError || !workflow.data)
           throw new Error(t("common:modals.createTask.statusLoadError"));
-        submitStatus = getInitialTaskColumn(workflow.data)?.slug ?? "planned";
+        if (!chosenStatus) {
+          submitStatus = getInitialTaskColumn(workflow.data)?.slug ?? "planned";
+        } else if (chosenStatus.slug !== "planned") {
+          const target = selectableTaskColumns(workflow.data).find(
+            (column) => column.slug === chosenStatus.slug,
+          );
+          if (
+            !target ||
+            target.id !== chosenStatus.columnId ||
+            (target.isFinal && recurrence)
+          ) {
+            setChosenStatus(undefined);
+            throw new Error(t("common:modals.createTask.statusLoadError"));
+          }
+        }
       }
       didSubmitRef.current = true;
-      const savedTask = normalizeTask(
-        await createTask({
-          title: title.trim(),
-          description,
-          userId: selectedUser?.id ?? "",
-          priority,
-          projectId: resolvedProjectId,
-          startDate: startDate ? startDate.toISOString() : undefined,
-          dueDate: dueDate ? dueDate.toISOString() : undefined,
-          recurrence: canSetRecurrence ? (recurrence ?? undefined) : undefined,
-          status: submitStatus,
-          draftAssetIds: stagedAssetsRef.current.filter((id) =>
-            description.includes(`/asset/${id}`),
-          ),
-          customFields: customFields
-            .filter(
-              (field) =>
-                !isCustomFieldValueEmpty(
-                  field.type,
-                  customFieldValues[field.id] ?? "",
-                ),
-            )
-            .map((field) => ({
-              fieldId: field.id,
-              value: customFieldValues[field.id] ?? "",
-            })),
-        }),
-      );
+      const savedTask = await createTask({
+        title: title.trim(),
+        description,
+        userId: selectedUser?.id ?? "",
+        priority,
+        projectId: resolvedProjectId,
+        startDate: startDate ? startDate.toISOString() : undefined,
+        dueDate: dueDate ? dueDate.toISOString() : undefined,
+        recurrence: canSetRecurrence ? (recurrence ?? undefined) : undefined,
+        status: submitStatus,
+        draftAssetIds: stagedAssetsRef.current.filter((id) =>
+          description.includes(`/asset/${id}`),
+        ),
+        customFields: customFields
+          .filter(
+            (field) =>
+              !isCustomFieldValueEmpty(
+                field.type,
+                customFieldValues[field.id] ?? "",
+              ),
+          )
+          .map((field) => ({
+            fieldId: field.id,
+            value: customFieldValues[field.id] ?? "",
+          })),
+      });
+
+      if (activeRef.current) {
+        queryClient.setQueryData<ProjectWithTasks>(
+          ["tasks", savedTask.projectId],
+          (board) => addCreatedTask(board, savedTask, selectedUser),
+        );
+      }
 
       let labelAssignmentFailed = !canAddTaskLabels && labels.length > 0;
       for (const label of canAddTaskLabels ? labels : []) {
@@ -615,7 +569,6 @@ function CreateTaskModalContent({
 
       stagedAssetsRef.current = [];
       if (!activeRef.current) return;
-      syncTaskIntoProject(savedTask);
       toast.success(t("common:modals.createTask.successCreated"), {
         icon: SquarePlusIcon,
       });
@@ -675,7 +628,6 @@ function CreateTaskModalContent({
 
   const selectedPriority = priorityOptions.find((p) => p.value === priority);
 
-  const statusLabel = getStatusDisplayLabel(taskStatus, initialColumn?.name);
   useEffect(() => {
     if (labelsOpen && labelsStep === "select" && searchInputRef.current) {
       setTimeout(() => searchInputRef.current?.focus(), 100);
@@ -717,25 +669,14 @@ function CreateTaskModalContent({
     setTimeout(resetLabelsPopover, 200);
   };
 
-  const toggleLabel = (labelName: string) => {
-    const existingLabel = labels.find((l) => l.name === labelName);
-    if (existingLabel) {
-      setLabels(labels.filter((l) => l.name !== labelName));
+  const toggleLabel = (label: (typeof workspaceLabels)[number]) => {
+    if (labels.some((item) => item.name === label.name)) {
+      removeLabel(label.name);
     } else {
-      const workspaceLabel = workspaceLabels.find((l) => l.name === labelName);
-      if (workspaceLabel) {
-        setLabels([
-          ...labels,
-          {
-            id: workspaceLabel.id,
-            name: workspaceLabel.name,
-            color: workspaceLabel.color,
-            taskId: null,
-            workspaceId: workspaceLabel.workspaceId || "",
-            createdAt: workspaceLabel.createdAt,
-          },
-        ]);
-      }
+      setLabels([
+        ...labels,
+        { ...label, taskId: null, workspaceId: label.workspaceId ?? "" },
+      ]);
     }
   };
 
@@ -913,6 +854,8 @@ function CreateTaskModalContent({
                               stagedAssetsRef.current.length === 0 &&
                               !submittingRef.current
                             ) {
+                              if (workspaceProject.id !== resolvedProjectId)
+                                setChosenStatus(undefined);
                               setSelectedProjectId(workspaceProject.id);
                               setProjectOpen(false);
                             }
@@ -930,14 +873,23 @@ function CreateTaskModalContent({
                   </PopoverContent>
                 </Popover>
               )}
-              <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-accent/50 text-foreground rounded-md text-xs font-medium border border-border">
-                {getColumnIcon(
-                  taskStatus,
-                  initialColumn?.isFinal,
-                  initialColumn?.icon,
-                )}
-                {statusLabel}
-              </div>
+              <CreateTaskStatusPicker
+                columns={columns}
+                status={taskStatus}
+                disabled={
+                  !resolvedProjectId ||
+                  columnsFetching ||
+                  columnsError ||
+                  isSubmitting
+                }
+                onSelect={(slug) =>
+                  setChosenStatus({
+                    slug,
+                    columnId: columns.find((column) => column.slug === slug)
+                      ?.id,
+                  })
+                }
+              />
 
               <Popover open={startDateOpen} onOpenChange={setStartDateOpen}>
                 <PopoverTrigger asChild>
@@ -1187,7 +1139,7 @@ function CreateTaskModalContent({
                             key={label.id}
                             type="button"
                             className="w-full flex items-center gap-2 px-2 py-1.5 text-xs hover:bg-accent/50 text-left"
-                            onClick={() => toggleLabel(label.name)}
+                            onClick={() => toggleLabel(label)}
                           >
                             <div className="flex-shrink-0 w-3 flex justify-center">
                               {labels.some((l) => l.name === label.name) && (

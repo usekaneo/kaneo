@@ -1,32 +1,25 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { SetCustomFieldValueRequest } from "@/fetchers/custom-field/set-custom-field-value";
 import setCustomFieldValue from "@/fetchers/custom-field/set-custom-field-value";
+import { invalidateProjectFieldValues } from "@/lib/invalidate-project-field-values";
 
-type SetCustomFieldValueArgs = SetCustomFieldValueRequest & {
-  projectId?: string;
-};
+type FieldEdit = Pick<SetCustomFieldValueRequest, "fieldId" | "value">;
 
-function useSetCustomFieldValue() {
+function useSetCustomFieldValue(taskId: string, projectId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ taskId, fieldId, value }: SetCustomFieldValueArgs) =>
+    // Both the property panel and the task chips can edit the same field.
+    scope: { id: `custom-field-values:${taskId}` },
+    mutationFn: ({ fieldId, value }: FieldEdit) =>
       setCustomFieldValue({ taskId, fieldId, value }),
-    onSuccess: (_data, variables: SetCustomFieldValueArgs) => {
+    onSuccess: () => {
+      invalidateProjectFieldValues(queryClient, projectId);
       void queryClient.invalidateQueries({
-        queryKey: ["custom-field-values"],
+        queryKey: ["custom-field-values", taskId],
       });
-      if (variables.projectId) {
-        void queryClient.invalidateQueries({
-          queryKey: ["tasks", variables.projectId],
-        });
-        void queryClient.invalidateQueries({
-          queryKey: ["custom-field-filter-values", variables.projectId],
-        });
-      }
-      void queryClient.invalidateQueries({
-        queryKey: ["task", variables.taskId],
-      });
+      void queryClient.invalidateQueries({ queryKey: ["tasks", projectId] });
+      void queryClient.invalidateQueries({ queryKey: ["task", taskId] });
     },
   });
 }

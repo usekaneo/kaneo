@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { requireRecordList } from "@/fetchers/require-record-list";
 import { authClient } from "@/lib/auth-client";
 
 type GetWorkspaceUsersRequest = {
@@ -46,7 +47,10 @@ function useGetWorkspaceUsers({
         throw new Error(error.message || "Failed to get workspace users");
       }
 
-      return data.members;
+      return requireRecordList(
+        data.members,
+        (member) => typeof member.userId === "string",
+      );
     },
   });
 }

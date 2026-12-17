@@ -28,6 +28,32 @@ vi.mock("@kaneo/libs", () => ({
 beforeEach(() => vi.resetAllMocks());
 
 describe("deferred descriptions", () => {
+  it.each([undefined, "1", 0.5])(
+    "stops at a malformed next offset %j",
+    async (nextOffset) => {
+      const load = vi
+        .fn()
+        .mockResolvedValueOnce({ content: "partial", version: "1", nextOffset })
+        .mockResolvedValueOnce({
+          content: "again",
+          version: "1",
+          nextOffset: null,
+        });
+      await expect(loadDescriptionPages(load)).rejects.toThrow();
+      expect(load).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("does not keep requesting pages when the search cursor cycles", async () => {
+    for (const cursor of ["a", "b", "a", null]) {
+      matchRequest.mockResolvedValueOnce(
+        Response.json({ ids: ["task"], nextCursor: cursor }),
+      );
+    }
+    await expect(getDescriptionMatches("project", "text")).rejects.toThrow();
+    expect(matchRequest).toHaveBeenCalledTimes(3);
+  });
+
   it("assembles full public text and forwards the first version plus cancellation on every page", async () => {
     descriptionRequest
       .mockResolvedValueOnce(

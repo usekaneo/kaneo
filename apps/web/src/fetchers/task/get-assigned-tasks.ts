@@ -1,5 +1,7 @@
 import { client } from "@kaneo/libs";
 import type { InferResponseType } from "hono/client";
+import { isLabel } from "@/fetchers/label/is-label";
+import { requireRecordList } from "@/fetchers/require-record-list";
 import { HttpError } from "@/lib/http-error";
 
 export type AssignedTasks = InferResponseType<
@@ -18,7 +20,11 @@ async function getAssignedTasks(workspaceId: string, countOnly = false) {
     throw await HttpError.fromResponse(response);
   }
 
-  return response.json();
+  const data = await response.json();
+  for (const task of requireRecordList(data.tasks)) {
+    requireRecordList(task.labels, isLabel);
+  }
+  return data;
 }
 
 export default getAssignedTasks;

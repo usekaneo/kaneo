@@ -84,6 +84,8 @@ vi.mock("@/lib/toast", () => ({
 }));
 
 beforeEach(() => {
+  mocks.createTask.mockReset();
+  mocks.createRelation.mockReset();
   mocks.getRelations.mockReturnValue({ data: [] });
   mocks.canCreateTasks.mockReturnValue(true);
   mocks.canUpdateTasks.mockReturnValue(true);
@@ -102,6 +104,104 @@ afterEach(() => {
 });
 
 describe("TaskSubtasks", () => {
+  function startSubtask() {
+    render(
+      <TaskSubtasks
+        taskId="parent"
+        projectId="project"
+        workspaceId="workspace"
+        parentStatus="in-progress"
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "tasks:subtasks.addAction tasks:subtasks.title",
+      }),
+    );
+    const input = screen.getByPlaceholderText(
+      "tasks:subtasks.inputPlaceholder",
+    );
+    fireEvent.change(input, { target: { value: "設計" } });
+    return input;
+  }
+
+  it("creates only once while the task and then its parent link are saving", async () => {
+    let finishTask!: (task: { id: string }) => void;
+    let finishLink!: () => void;
+    mocks.createTask.mockReturnValue(
+      new Promise((resolve) => {
+        finishTask = resolve;
+      }),
+    );
+    mocks.createRelation.mockReturnValue(
+      new Promise<void>((resolve) => {
+        finishLink = resolve;
+      }),
+    );
+    const input = startSubtask();
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    finishTask({ id: "child" });
+    await waitFor(() => expect(mocks.createRelation).toHaveBeenCalled());
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.click(
+      screen.getByRole("button", { name: "tasks:subtasks.addAction" }),
+    );
+    finishLink();
+    await waitFor(() => expect(input).not.toBeInTheDocument());
+    expect(mocks.createTask).toHaveBeenCalledOnce();
+    expect(mocks.createRelation).toHaveBeenCalledOnce();
+  });
+
+  it("does not submit or discard while choosing an IME candidate", () => {
+    const input = startSubtask();
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
+    fireEvent.keyDown(input, { key: "Escape", isComposing: true });
+    expect(mocks.createTask).not.toHaveBeenCalled();
+    expect(input).toBeInTheDocument();
+  });
+
+  it("keeps the draft editable if creating a subtask fails", async () => {
+    mocks.createTask
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({ id: "child" });
+    mocks.createRelation.mockResolvedValue({});
+    const input = startSubtask();
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalled());
+    expect(input).toHaveValue("設計");
+    expect(input).not.toHaveAttribute("readonly");
+    expect(mocks.createRelation).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: "Updated" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(input).not.toBeInTheDocument());
+    expect(mocks.createTask).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: "Updated" }),
+    );
+    expect(mocks.createRelation).toHaveBeenCalledOnce();
+  });
+
+  it("retries the link without making another task after a link failure", async () => {
+    mocks.createTask.mockResolvedValue({ id: "child" });
+    mocks.createRelation
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue({});
+    const input = startSubtask();
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalled());
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(input).not.toBeInTheDocument());
+    expect(mocks.createTask).toHaveBeenCalledOnce();
+    expect(mocks.createRelation).toHaveBeenCalledTimes(2);
+    expect(mocks.createRelation).toHaveBeenLastCalledWith({
+      sourceTaskId: "parent",
+      targetTaskId: "child",
+      relationType: "subtask",
+      confirmExisting: true,
+    });
+  });
+
   it("creates a subtask as planned when its parent is planned", async () => {
     mocks.createTask.mockResolvedValue({ id: "subtask-1" });
     mocks.createRelation.mockResolvedValue({});

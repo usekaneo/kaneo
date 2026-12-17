@@ -4,7 +4,11 @@ import useGetProject from "@/hooks/queries/project/use-get-project";
 import useGetProjects from "@/hooks/queries/project/use-get-projects";
 import useGetTask from "@/hooks/queries/task/use-get-task";
 import { useGetActiveWorkspaceUsers } from "@/hooks/queries/workspace-users/use-get-active-workspace-users";
-import { getDueDateStatus, isTaskCompleted } from "@/lib/due-date-status";
+import {
+  getDueDateStatus,
+  isTaskCompleted,
+  resolveTaskColumn,
+} from "@/lib/due-date-status";
 import { getStatusDisplayLabel } from "@/lib/i18n/domain";
 
 export function useTaskProperties(
@@ -19,8 +23,10 @@ export function useTaskProperties(
   const { data: labels = [] } = useGetLabelsByTask(taskId);
   const { data: workspaceProjects = [] } = useGetProjects({ workspaceId });
 
-  const statusColumn = columns.find(
-    (column) => column.slug === task?.status || column.id === task?.status,
+  const statusColumn = resolveTaskColumn(
+    task?.status ?? "",
+    columns,
+    task?.columnId,
   );
 
   return {
@@ -37,7 +43,7 @@ export function useTaskProperties(
     ),
     dueStatus: getDueDateStatus(
       task?.dueDate ?? null,
-      isTaskCompleted(task?.status ?? "", columns),
+      isTaskCompleted(task?.status ?? "", columns, task?.columnId),
     ),
     canMoveTask:
       Boolean(task) &&

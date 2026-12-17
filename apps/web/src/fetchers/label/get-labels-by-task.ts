@@ -1,6 +1,8 @@
 import { client } from "@kaneo/libs";
+import { requireRecordList } from "@/fetchers/require-record-list";
 import type { InferRequestType } from "hono/client";
 import { HttpError } from "@/lib/http-error";
+import { isLabel } from "./is-label";
 
 export type GetLabelsByTaskRequest = InferRequestType<
   (typeof client)["label"]["task"][":taskId"]["$get"]
@@ -17,8 +19,7 @@ async function getLabelsByTask({ taskId }: GetLabelsByTaskRequest) {
     throw await HttpError.fromResponse(response);
   }
 
-  const data = await response.json();
-  return data;
+  return requireRecordList(await response.json(), isLabel);
 }
 
 export default getLabelsByTask;

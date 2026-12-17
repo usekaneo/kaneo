@@ -48,7 +48,10 @@ describe("removeTaskFromProject", () => {
       archivedTasks: [task("delete-me", "archived")],
     };
 
-    const updatedProject = removeTaskFromProject(baseProject, "delete-me");
+    const updatedProject = removeTaskFromProject(
+      baseProject,
+      new Set(["delete-me"]),
+    );
 
     expect(updatedProject.columns[0]?.tasks.map(({ id }) => id)).toEqual([
       "keep-me",
