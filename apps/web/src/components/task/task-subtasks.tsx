@@ -3,6 +3,7 @@ import { AnimatePresence } from "motion/react";
 import { Link2, Trash2Icon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import CreateTaskModal from "@/components/shared/modals/create-task-modal";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -25,7 +26,6 @@ import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { toast } from "@/lib/toast";
 import queryClient from "@/query-client";
 import type Task from "@/types/task";
-import { AddSubtask } from "./add-subtask";
 import { SectionAddButton } from "./sections/section-add-button";
 import { SectionHeader } from "./sections/section-header";
 import { useProjectSlugs } from "./sections/use-project-slugs";
@@ -165,6 +165,7 @@ export default function TaskSubtasks({
     if (!container || totalCount === 0) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (isAdding || isLinking || deleteTaskId) return;
       const target = e.target as HTMLElement | null;
       if (
         target?.closest(
@@ -238,6 +239,9 @@ export default function TaskSubtasks({
     return () => document.removeEventListener("keydown", handleKeyDown, true);
   }, [
     focusedIndex,
+    isAdding,
+    isLinking,
+    deleteTaskId,
     totalCount,
     subtasks,
     hasSelection,
@@ -390,21 +394,22 @@ export default function TaskSubtasks({
           </AnimatePresence>
         </div>
 
-        {isAdding && canEdit && canCreate && (
-          <AddSubtask
-            taskId={taskId}
-            projectId={projectId}
-            status={subtaskStatus}
-            onClose={() => setIsAdding(false)}
-          />
-        )}
-
-        {!isAdding && totalCount === 0 && (
+        {totalCount === 0 && (
           <p className="px-2 py-1 text-muted-foreground text-xs">
             {t("tasks:subtasks.empty")}
           </p>
         )}
       </section>
+
+      {isAdding && canEdit && canCreate && (
+        <CreateTaskModal
+          open
+          parentTaskId={taskId}
+          projectId={projectId}
+          status={subtaskStatus}
+          onClose={() => setIsAdding(false)}
+        />
+      )}
 
       {isLinking && (
         <SubtaskLinkPicker

@@ -217,6 +217,33 @@ vi.mock("react-i18next", () => ({
 }));
 
 describe("CreateTaskModal", () => {
+  it("creates each subtask with its parent and planned status", async () => {
+    render(
+      <CreateTaskModal
+        open
+        projectId="project-1"
+        parentTaskId="parent-1"
+        status="planned"
+        onClose={vi.fn()}
+      />,
+      { wrapper: createWrapper(createTestQueryClient()) },
+    );
+    fireEvent.click(screen.getByText("common:modals.createTask.createMore"));
+    enterTitle();
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledOnce());
+    enterTitle("Second");
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledTimes(2));
+    expect(createTask).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        projectId: "project-1",
+        parentTaskId: "parent-1",
+        status: "planned",
+      }),
+    );
+  });
+
   it("adds a planned task to the cached backlog when chosen from the status menu", async () => {
     const client = createTestQueryClient();
     const key = ["tasks", "project-1"];

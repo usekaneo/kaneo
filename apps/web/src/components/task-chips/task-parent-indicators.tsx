@@ -18,7 +18,7 @@ export function TaskParentIndicators({
   if (!parents?.length) return null;
 
   return (
-    <div className="mt-2 flex flex-wrap gap-1">
+    <>
       {parents.map((parent) => {
         const label = t("tasks:subtasks.parentIndicator", {
           title: parent.title,
@@ -49,6 +49,6 @@ export function TaskParentIndicators({
           </Tooltip>
         );
       })}
-    </div>
+    </>
   );
 }
