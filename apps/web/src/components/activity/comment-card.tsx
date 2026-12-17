@@ -12,6 +12,7 @@ import CommentEditor from "@/components/activity/comment-editor";
 import { GithubIcon } from "@/components/icons/github-icon";
 import { GitlabIcon } from "@/components/icons/gitlab-icon";
 import { useAuth } from "@/components/providers/auth-provider/hooks/use-auth";
+import { ConfirmDialog } from "@/components/settings/confirm-dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -73,6 +74,7 @@ export default function CommentCard({
   const { t } = useTranslation();
   const { user: currentUser } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [editedContent, setEditedContent] = useState(content);
   const { mutateAsync: updateComment, isPending } = useUpdateComment();
   const { mutate: deleteComment, isPending: isDeleting } =
@@ -113,6 +115,19 @@ export default function CommentCard({
     setEditedContent(content);
     setIsEditing(false);
   }, [content]);
+
+  const handleDelete = () => {
+    deleteComment(
+      { activityId: commentId },
+      {
+        onSuccess: () => {
+          setIsDeleteOpen(false);
+          toast.success(t("activity:comment.deleted"));
+        },
+        onError: () => toast.error(t("activity:comment.failedToDelete")),
+      },
+    );
+  };
 
   const handleSave = useCallback(async () => {
     if (!editedContent.trim()) {
@@ -270,7 +285,8 @@ export default function CommentCard({
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => deleteComment({ activityId: commentId })}
+                  aria-label={t("common:actions.delete")}
+                  onClick={() => setIsDeleteOpen(true)}
                   disabled={isDeleting}
                   className="h-6 w-6 rounded-md p-0 text-muted-foreground hover:text-destructive"
                 >
@@ -302,6 +318,20 @@ export default function CommentCard({
             onCancelShortcut={isEditing ? handleCancel : undefined}
           />
         </div>
+        {canEdit && (
+          <ConfirmDialog
+            open={isDeleteOpen}
+            onOpenChange={(open) => {
+              if (!isDeleting) setIsDeleteOpen(open);
+            }}
+            title={t("activity:comment.deleteTitle")}
+            description={t("activity:comment.deleteDescription")}
+            confirmLabel={t("common:actions.delete")}
+            pendingLabel={t("common:actions.deleting")}
+            pending={isDeleting}
+            onConfirm={handleDelete}
+          />
+        )}
 
         {isEditing && (
           <div className="flex items-center justify-end gap-2 border-border/70 border-t bg-card/60 px-3 py-2">

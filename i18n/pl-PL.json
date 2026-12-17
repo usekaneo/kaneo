@@ -1264,7 +1264,11 @@
 			"viewGithubProfile": "Wyświetl profil GitHub",
 			"importedFrom": "Imported from {{source}}",
 			"importedBy": "Imported by {{name}}",
-			"commentedOnForge": "commented on {{forge}}"
+			"commentedOnForge": "commented on {{forge}}",
+			"deleted": "Comment deleted",
+			"deleteDescription": "This comment will be permanently deleted.",
+			"deleteTitle": "Delete comment?",
+			"failedToDelete": "Failed to delete comment"
 		},
 		"created": "utworzył(a) to zadanie",
 		"githubUser": "Użytkownik GitHub",

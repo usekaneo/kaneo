@@ -3321,7 +3321,11 @@
 			},
 			"importedFrom": "从 {{source}} 导入",
 			"importedBy": "由 {{name}} 导入",
-			"commentedOnForge": "在 {{forge}} 上评论"
+			"commentedOnForge": "在 {{forge}} 上评论",
+			"deleted": "Comment deleted",
+			"deleteDescription": "This comment will be permanently deleted.",
+			"deleteTitle": "Delete comment?",
+			"failedToDelete": "Failed to delete comment"
 		},
 		"movedFromOtherProject": "将任务从其它项目移动到「{{to}}」"
 	},

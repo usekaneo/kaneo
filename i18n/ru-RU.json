@@ -3435,7 +3435,11 @@
 			},
 			"importedFrom": "Импортировано из {{source}}",
 			"importedBy": "Импортировано пользователем {{name}}",
-			"commentedOnForge": "прокомментировал на {{forge}}"
+			"commentedOnForge": "прокомментировал на {{forge}}",
+			"deleted": "Comment deleted",
+			"deleteDescription": "This comment will be permanently deleted.",
+			"deleteTitle": "Delete comment?",
+			"failedToDelete": "Failed to delete comment"
 		},
 		"moved": "переместил задачу из «{{from}}» в «{{to}}»",
 		"created": "создал эту задачу",
