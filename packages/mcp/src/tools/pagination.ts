@@ -65,19 +65,25 @@ export function summarizeListTasksPayload(payload: BoardPayload): {
   counts: {
     returned: number;
     byBucket: Record<string, number>;
-    hasMorePages: boolean;
+    /** null when the payload carried no pagination block (unknown). */
+    hasMorePages: boolean | null;
     nextPage: number | null;
   };
 } {
   const pagination = payload.pagination ?? null;
   const counted = boardBuckets(payload);
-  const byBucket: Record<string, number> = {};
+  // Null-prototype map: column slugs are user-controlled (`constructor`
+  // is a valid slug), and a plain object would read inherited keys.
+  const byBucket: Record<string, number> = Object.create(null);
   for (const { bucket } of counted) {
     byBucket[bucket] = (byBucket[bucket] ?? 0) + 1;
   }
+  // Without a pagination block we cannot know whether more pages exist
+  // (a full page only hints at it), so report unknown instead of guessing
+  // hasMorePages=true with a null nextPage.
   const hasMorePages = pagination
     ? pagination.page < pagination.totalPages
-    : counted.length >= 50;
+    : null;
   return {
     pagination,
     counts: {
@@ -107,9 +113,12 @@ export function listTasksResult(payload: BoardPayload): CallToolResult {
     nextPage: counts.nextPage,
     returned: counts.returned,
     byBucket: counts.byBucket,
-    hint: counts.hasMorePages
-      ? `More task pages exist: call list_tasks again with page=${counts.nextPage} (totalPages=${pagination?.totalPages}, total=${pagination?.total}). Page order is by position, so early pages can be mostly archived/planned tasks with few column tasks.`
-      : "This is the last task page (pagination.totalPages reached).",
+    hint:
+      counts.hasMorePages === true
+        ? `More task pages exist: call list_tasks again with page=${counts.nextPage} (totalPages=${pagination?.totalPages}, total=${pagination?.total}). Page order is by position, so early pages can be mostly archived/planned tasks with few column tasks.`
+        : counts.hasMorePages === false
+          ? "This is the last task page (pagination.totalPages reached)."
+          : "This response carried no pagination block, so whether more pages exist is unknown. Call again with the next page number and compare returned counts before concluding the listing is complete.",
     data: payload.data ?? null,
     // Back-compat mirror: scripts that (incorrectly) read pagination from
     // inside `data` now find totalPages there too. The board body is

@@ -51,6 +51,52 @@ describe("summarizeListTasksPayload", () => {
     });
     expect(pagination).toBeNull();
     expect(counts.returned).toBe(2);
+    // Unknown, not guessed: a missing block must not claim completion
+    // (or a nextPage=null continuation) either way.
+    expect(counts.hasMorePages).toBeNull();
+    expect(counts.nextPage).toBeNull();
+  });
+
+  it("counts a column literally named constructor as a number", () => {
+    const payload = {
+      data: {
+        columns: [
+          { slug: "constructor", tasks: [{ id: "t9", title: "Nine" }] },
+        ],
+        archivedTasks: [],
+        plannedTasks: [],
+      },
+      pagination: board.pagination,
+    };
+    const { counts } = summarizeListTasksPayload(payload);
+    expect(counts.byBucket.constructor).toBe(1);
+    expect(typeof counts.byBucket.constructor).toBe("number");
+  });
+
+  it("missing-pagination hint never interpolates page=null", () => {
+    const full = {
+      data: {
+        columns: [
+          {
+            slug: "to-do",
+            tasks: Array.from({ length: 50 }, (_, i) => ({
+              id: `t${i}`,
+              title: `T${i}`,
+            })),
+          },
+        ],
+        archivedTasks: [],
+        plannedTasks: [],
+      },
+    };
+    const result = listTasksResult(full);
+    const parsed = JSON.parse(result.content[0]!.text) as {
+      hasMorePages: boolean | null;
+      hint: string;
+    };
+    expect(parsed.hasMorePages).toBeNull();
+    expect(parsed.hint).not.toContain("page=null");
+    expect(parsed.hint).toContain("unknown");
   });
 });
 
