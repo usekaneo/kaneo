@@ -3581,7 +3581,20 @@
 			"deleteAction": "Eliminar tarea",
 			"completeAria": "Marcar subtarea como completada",
 			"progress": "{{completed}} de {{total}} subtareas completadas",
-			"noCompletionColumn": "Este proyecto no tiene una columna compatible para completar o reabrir esta subtarea."
+			"noCompletionColumn": "Este proyecto no tiene una columna compatible para completar o reabrir esta subtarea.",
+			"removeChild": "Unlink subtask {{title}}",
+			"removeParent": "Unlink parent {{title}}",
+			"unlink": "Unlink",
+			"unlinkError": "Failed to unlink task",
+			"addExisting": "Link existing subtask",
+			"chooseParent": "Link parent task",
+			"create": "Create subtask",
+			"linkError": "Failed to link task",
+			"loading": "Loading tasks...",
+			"searchError": "Failed to load tasks",
+			"searchPlaceholder": "Search tasks...",
+			"searchPrompt": "Type to search tasks",
+			"parentIndicator": "Subtask of {{title}}"
 		},
 		"properties": {
 			"title": "Propiedades",

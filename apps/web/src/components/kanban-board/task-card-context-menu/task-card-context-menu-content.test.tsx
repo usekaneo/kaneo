@@ -5,12 +5,27 @@ import TaskCardContextMenuContent from "./task-card-context-menu-content";
 
 const duplicateTask = vi.fn();
 const canCreateTasks = vi.fn(() => true);
+const canUpdateTasks = vi.fn(() => true);
+vi.mock("@/components/shared/modals/create-task-modal", () => ({
+  default: ({
+    parentTaskId,
+    projectId,
+  }: {
+    parentTaskId?: string;
+    projectId?: string;
+  }) => (
+    <div data-testid="create-subtask-modal">
+      {parentTaskId}:{projectId}
+    </div>
+  ),
+}));
 vi.mock("@/hooks/mutations/task/use-duplicate-task", () => ({
   useDuplicateTask: () => ({ mutate: duplicateTask }),
 }));
 
 afterEach(() => {
   canCreateTasks.mockReturnValue(true);
+  canUpdateTasks.mockReturnValue(true);
   cleanup();
   vi.clearAllMocks();
 });
@@ -110,7 +125,7 @@ vi.mock("@/hooks/mutations/task/use-update-task-title", () => ({
 vi.mock("@/hooks/use-workspace-permission", () => ({
   useWorkspacePermission: () => ({
     canCreateTasks,
-    canUpdateTasks: () => true,
+    canUpdateTasks,
     canDeleteTasks: () => true,
     canAssignTasks: () => true,
   }),
@@ -161,6 +176,28 @@ function renderTask(taskToRender: Task) {
 }
 
 describe("TaskCardContextMenuContent", () => {
+  it("opens the create dialog with this task as parent", () => {
+    renderTask(task);
+    fireEvent.click(
+      screen.getByRole("button", { name: "tasks:subtasks.create" }),
+    );
+    expect(screen.getByTestId("create-subtask-modal")).toHaveTextContent(
+      "task-1:project-1",
+    );
+  });
+
+  it.each(["create", "update"])(
+    "hides subtask creation without %s permission",
+    (permission) => {
+      if (permission === "create") canCreateTasks.mockReturnValue(false);
+      else canUpdateTasks.mockReturnValue(false);
+      renderTask(task);
+      expect(
+        screen.queryByText("tasks:subtasks.create"),
+      ).not.toBeInTheDocument();
+    },
+  );
+
   it("hides Mark as planned for planned tasks", () => {
     renderTask({
       ...task,

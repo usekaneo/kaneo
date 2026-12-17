@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   retryStorageCleanup: vi.fn(),
   publishEvent: vi.fn(),
   getProjectSubtaskParentProjects: vi.fn(),
+  getProjectSubtaskChildProjects: vi.fn(),
 }));
 vi.mock("../../../apps/api/src/database", () => ({
   default: {
@@ -24,6 +25,7 @@ vi.mock("../../../apps/api/src/events", () => ({
 }));
 vi.mock("../../../apps/api/src/task/get-subtask-parent-projects", () => ({
   getProjectSubtaskParentProjects: mocks.getProjectSubtaskParentProjects,
+  getProjectSubtaskChildProjects: mocks.getProjectSubtaskChildProjects,
 }));
 import deleteProject from "../../../apps/api/src/project/controllers/delete-project";
 function seed(backgroundObjectKey: string | null, assets: string[] = []) {
@@ -56,6 +58,10 @@ describe("deleteProject", () => {
     mocks.getProjectSubtaskParentProjects.mockResolvedValue([
       { projectId: "parent-project" },
     ]);
+    mocks.getProjectSubtaskChildProjects.mockResolvedValue([
+      { projectId: "child-project" },
+      { projectId: "parent-project" },
+    ]);
     mocks.retryStorageCleanup.mockResolvedValue({ degraded: false });
   });
   it("queues all attachment keys and the background before the cascade", async () => {
@@ -70,7 +76,10 @@ describe("deleteProject", () => {
       mocks.delete.mock.invocationCallOrder[0],
     );
     expect(mocks.publishEvent).toHaveBeenCalledWith("subtask-parents.refresh", {
-      projects: [{ projectId: "parent-project" }],
+      projects: [
+        { projectId: "parent-project" },
+        { projectId: "child-project" },
+      ],
     });
   });
   it("still succeeds while durable cleanup waits for storage recovery", async () => {

@@ -1,6 +1,8 @@
 import { motion, useReducedMotion } from "motion/react";
+import { Unlink } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import TaskCardContextMenuContent from "@/components/kanban-board/task-card-context-menu/task-card-context-menu-content";
+import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { cn } from "@/lib/cn";
 import { getColumnIcon } from "@/lib/column";
@@ -28,6 +30,8 @@ type SubtaskRowProps = {
   onToggleComplete: () => void;
   onNavigate: () => void;
   onDeleteClick: () => void;
+  onUnlink: () => void;
+  unlinkPending: boolean;
 };
 
 export default function SubtaskRow({
@@ -46,6 +50,8 @@ export default function SubtaskRow({
   onToggleComplete,
   onNavigate,
   onDeleteClick,
+  onUnlink,
+  unlinkPending,
 }: SubtaskRowProps) {
   const reduceMotion = useReducedMotion();
   const { t } = useTranslation();
@@ -100,6 +106,23 @@ export default function SubtaskRow({
                 name={assignee?.user?.name ?? task.assigneeName}
                 image={assignee?.user?.image}
               />
+            }
+            action={
+              canEdit && (
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  data-subtask-unlink
+                  title={t("tasks:subtasks.unlink")}
+                  aria-label={t("tasks:subtasks.removeChild", {
+                    title: task.title,
+                  })}
+                  disabled={unlinkPending}
+                  onClick={onUnlink}
+                >
+                  <Unlink className="size-3" />
+                </Button>
+              )
             }
           />
         </ContextMenuTrigger>

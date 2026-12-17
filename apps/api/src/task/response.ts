@@ -127,6 +127,18 @@ export const boardTaskSchema = z
         description:
           "Direct subtasks in the workspace. Completion follows the child's final columns and is preserved on archive. Public boards count only children in public projects.",
       }),
+    subtaskParents: z
+      .array(
+        z.object({
+          id: z.string(),
+          title: z.string(),
+          projectId: z.string(),
+        }),
+      )
+      .optional()
+      .openapi({
+        description: "Accessible parent tasks; omitted from public boards.",
+      }),
     labels: z.array(taskLabelSchema),
     externalLinks: z.array(taskExternalLinkSchema),
   })

@@ -3527,7 +3527,20 @@
 			"deleteAction": "Taak verwijderen",
 			"completeAria": "Markeer subtaak als voltooid",
 			"progress": "{{completed}} van {{total}} subtaken voltooid",
-			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask."
+			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask.",
+			"removeChild": "Unlink subtask {{title}}",
+			"removeParent": "Unlink parent {{title}}",
+			"unlink": "Unlink",
+			"unlinkError": "Failed to unlink task",
+			"addExisting": "Link existing subtask",
+			"chooseParent": "Link parent task",
+			"create": "Create subtask",
+			"linkError": "Failed to link task",
+			"loading": "Loading tasks...",
+			"searchError": "Failed to load tasks",
+			"searchPlaceholder": "Search tasks...",
+			"searchPrompt": "Type to search tasks",
+			"parentIndicator": "Subtask of {{title}}"
 		},
 		"properties": {
 			"title": "Eigenschappen",

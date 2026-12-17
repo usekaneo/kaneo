@@ -60,6 +60,9 @@ vi.mock("@kaneo/libs", () => ({ windowId: "local-test" }));
 vi.mock("@/lib/evict-project-cache", () => ({
   evictProjectCache: evictProject,
 }));
+vi.mock("@/lib/refresh-parent-indicators", () => ({
+  refreshParentIndicators: vi.fn(),
+}));
 const cachedProjects = vi.fn(
   (_client: unknown, _workspaceId: string): { id: string }[] => [],
 );

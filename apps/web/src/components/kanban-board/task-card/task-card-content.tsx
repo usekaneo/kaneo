@@ -22,6 +22,7 @@ import { DueDateChip } from "@/components/task-chips/due-date-chip";
 import { LabelChips } from "@/components/task-chips/label-chips";
 import { PriorityChip } from "@/components/task-chips/priority-chip";
 import { SubtasksChip } from "@/components/task-chips/subtasks-chip";
+import { TaskParentIndicators } from "@/components/task-chips/task-parent-indicators";
 import { taskChipClass } from "@/components/task-chips/task-chip-class";
 import { useTaskCardFields } from "@/components/custom-fields/use-task-card-fields";
 import { useDeleteTask } from "@/hooks/mutations/task/use-delete-task";
@@ -194,6 +195,11 @@ function TaskCardContent({
             >
               {task.title}
             </div>
+
+            <TaskParentIndicators
+              parents={task.subtaskParents}
+              workspaceId={workspaceId}
+            />
 
             {!taskIsCompleted && (
               <div className="mt-2.5 flex flex-wrap items-center gap-1 empty:hidden">

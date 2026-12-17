@@ -110,6 +110,9 @@ export const createTaskBody = z.object({
     .optional()
     .openapi({ description: "Omit to create a task that does not repeat." }),
   draftAssetIds: z.array(z.string()).max(100).optional(),
+  parentTaskId: z.string().min(1).optional().openapi({
+    description: "Create a subtask of this task in the same project.",
+  }),
   customFields: z
     .array(z.object({ fieldId: z.string(), value: z.string() }))
     .optional(),

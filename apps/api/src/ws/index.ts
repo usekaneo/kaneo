@@ -26,7 +26,8 @@ import {
 } from "../utils/instance-admin-role";
 import { isRedisConfigured } from "../redis";
 import {
-  getRelationSourceProject,
+  getRelationTaskProject,
+  getSubtaskChildProjects,
   getSubtaskParentProjects,
 } from "../task/get-subtask-parent-projects";
 import type {
@@ -1088,6 +1089,7 @@ subscribeToEvent<{
     initiatorId,
   );
   refreshParentBoards(await getSubtaskParentProjects([taskId]), toProjectId);
+  refreshParentBoards(await getSubtaskChildProjects(taskId));
 });
 
 subscribeToEvent<{
@@ -1275,11 +1277,31 @@ for (const eventName of taskUpdateEvents) {
     else broadcastToProject(projectId, message, initiatorId);
     if (eventName === "task.status_changed" && !data.skipSubtaskParentRefresh) {
       refreshParentBoards(await getSubtaskParentProjects([taskId]), projectId);
-    } else if (eventName === "task-relation.deleted" && data.sourceTaskId) {
-      refreshParentBoards(
-        await getRelationSourceProject(data.sourceTaskId),
-        projectId,
-      );
+    } else if (
+      eventName === "task-relation.created" ||
+      eventName === "task-relation.deleted"
+    ) {
+      if (eventName === "task-relation.deleted" && data.sourceTaskId) {
+        refreshParentBoards(
+          await getRelationTaskProject(data.sourceTaskId),
+          projectId,
+        );
+      }
+      if (data.targetTaskId) {
+        const targets = await getRelationTaskProject(data.targetTaskId);
+        for (const target of targets) {
+          if (target.projectId === projectId) continue;
+          broadcastToProject(target.projectId, {
+            type: "TASK_RELATION_UPDATED",
+            projectId: target.projectId,
+            taskId: data.targetTaskId,
+            targetTaskId: data.targetTaskId,
+          });
+        }
+      }
+    }
+    if (eventName === "task.title_changed" || data.titleChanged) {
+      refreshParentBoards(await getSubtaskChildProjects(taskId));
     }
   });
 }

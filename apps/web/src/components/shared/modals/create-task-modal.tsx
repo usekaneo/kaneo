@@ -91,6 +91,7 @@ type CreateTaskModalProps = {
   status?: string;
   projectId?: string;
   instant?: boolean;
+  parentTaskId?: string;
 };
 
 type Priority = "no-priority" | "low" | "medium" | "high" | "urgent";
@@ -127,6 +128,7 @@ function CreateTaskModalContent({
   status,
   projectId,
   instant = false,
+  parentTaskId,
 }: CreateTaskModalProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -217,7 +219,8 @@ function CreateTaskModalContent({
   const { canCreateTasks, canCreateLabels, canUpdateTasks } =
     useWorkspacePermission();
   const canAddTaskLabels = canCreateLabels() && canUpdateTasks();
-  const canCreateTaskCapability = canCreateTasks();
+  const canCreateTaskCapability =
+    canCreateTasks() && (!parentTaskId || canUpdateTasks());
   const canCreateLabelCapability = canCreateLabels();
 
   const [title, setTitle] = useState("");
@@ -525,6 +528,7 @@ function CreateTaskModalContent({
         userId: selectedUser?.id ?? "",
         priority,
         projectId: resolvedProjectId,
+        parentTaskId,
         startDate: startDate ? startDate.toISOString() : undefined,
         dueDate: dueDate ? dueDate.toISOString() : undefined,
         recurrence: canSetRecurrence ? (recurrence ?? undefined) : undefined,
@@ -746,7 +750,9 @@ function CreateTaskModalContent({
                 </BreadcrumbItem>
                 <BreadcrumbSeparator />
                 <BreadcrumbItem className="text-foreground font-medium text-sm">
-                  {t("common:modals.createTask.title")}
+                  {parentTaskId
+                    ? t("tasks:subtasks.create")
+                    : t("common:modals.createTask.title")}
                 </BreadcrumbItem>
               </BreadcrumbList>
             </Breadcrumb>

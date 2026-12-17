@@ -22,6 +22,9 @@ const mocks = vi.hoisted(() => ({
   canUpdateTasks: vi.fn(),
   createTask: vi.fn(),
   createRelation: vi.fn(),
+  deleteRelation: vi.fn(),
+  deleteTask: vi.fn(),
+  unlinkPending: false,
   getColumns: vi.fn(),
   getRelations: vi.fn(),
   fetchColumns: vi.fn(),
@@ -49,8 +52,14 @@ vi.mock("@/hooks/mutations/task/use-create-task", () => ({
 vi.mock("@/hooks/mutations/task-relation/use-create-task-relation", () => ({
   default: () => ({ mutateAsync: mocks.createRelation }),
 }));
+vi.mock("@/hooks/mutations/task-relation/use-delete-task-relation", () => ({
+  default: () => ({
+    mutateAsync: mocks.deleteRelation,
+    isPending: mocks.unlinkPending,
+  }),
+}));
 vi.mock("@/hooks/mutations/task/use-delete-task", () => ({
-  useDeleteTask: () => ({ mutateAsync: vi.fn() }),
+  useDeleteTask: () => ({ mutateAsync: mocks.deleteTask }),
 }));
 vi.mock("@/hooks/mutations/task/use-update-task-status", () => ({
   useUpdateTaskStatus: () => ({ mutateAsync: mocks.updateStatus }),
@@ -86,6 +95,9 @@ vi.mock("@/lib/toast", () => ({
 beforeEach(() => {
   mocks.createTask.mockReset();
   mocks.createRelation.mockReset();
+  mocks.deleteRelation.mockReset();
+  mocks.deleteTask.mockReset();
+  mocks.unlinkPending = false;
   mocks.getRelations.mockReturnValue({ data: [] });
   mocks.canCreateTasks.mockReturnValue(true);
   mocks.canUpdateTasks.mockReturnValue(true);
@@ -361,6 +373,63 @@ function renderCrossProjectChild(
   );
 }
 describe("cross-project subtask progress", () => {
+  it("unlinks the relation without deleting the child task", async () => {
+    mocks.deleteRelation.mockResolvedValue({});
+    renderCrossProjectChild(false);
+    fireEvent.click(
+      screen.getByRole("button", { name: "tasks:subtasks.removeChild" }),
+    );
+    await waitFor(() =>
+      expect(mocks.deleteRelation).toHaveBeenCalledWith("relation"),
+    );
+    expect(mocks.deleteTask).not.toHaveBeenCalled();
+  });
+
+  it("hides unlink without update permission and disables it while saving", () => {
+    mocks.canUpdateTasks.mockReturnValue(false);
+    const view = renderCrossProjectChild(false);
+    expect(
+      screen.queryByRole("button", { name: "tasks:subtasks.removeChild" }),
+    ).not.toBeInTheDocument();
+    mocks.canUpdateTasks.mockReturnValue(true);
+    mocks.unlinkPending = true;
+    view.rerender(
+      <TaskSubtasks
+        taskId="parent"
+        projectId="parent-project"
+        workspaceId="workspace-1"
+        parentStatus="to-do"
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "tasks:subtasks.removeChild" }),
+    ).toBeDisabled();
+  });
+
+  it("reports an unlink failure without deleting the child", async () => {
+    mocks.deleteRelation.mockRejectedValue(new Error("offline"));
+    renderCrossProjectChild(false);
+    fireEvent.click(
+      screen.getByRole("button", { name: "tasks:subtasks.removeChild" }),
+    );
+    await waitFor(() =>
+      expect(mocks.toastError).toHaveBeenCalledWith("offline"),
+    );
+    expect(mocks.deleteTask).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Child" })).toBeInTheDocument();
+  });
+
+  it("does not intercept keyboard activation of the unlink button", () => {
+    renderCrossProjectChild(false);
+    const button = screen.getByRole("button", {
+      name: "tasks:subtasks.removeChild",
+    });
+    fireEvent.mouseDown(button);
+    button.focus();
+    expect(fireEvent.keyDown(button, { key: "Enter" })).toBe(true);
+    expect(fireEvent.keyDown(button, { key: " " })).toBe(true);
+    expect(mocks.navigate).not.toHaveBeenCalled();
+  });
   it.each([true, false])(
     "displays archived completion=%s without restoring the child on toggle",
     (completed) => {
