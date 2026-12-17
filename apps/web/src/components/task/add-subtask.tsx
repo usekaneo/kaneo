@@ -48,6 +48,7 @@ export function AddSubtask({
         sourceTaskId: taskId,
         targetTaskId: childId,
         relationType: "subtask",
+        confirmExisting: true,
       });
       onClose();
     } catch {

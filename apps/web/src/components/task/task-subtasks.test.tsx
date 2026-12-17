@@ -198,6 +198,7 @@ describe("TaskSubtasks", () => {
       sourceTaskId: "parent",
       targetTaskId: "child",
       relationType: "subtask",
+      confirmExisting: true,
     });
   });
 
