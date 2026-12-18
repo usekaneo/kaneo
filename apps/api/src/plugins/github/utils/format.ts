@@ -18,6 +18,13 @@ export function formatIssueBody(
 <sub>Task: ${taskId}</sub>`;
 }
 
+export function extractTaskIdFromIssueBody(
+  issueBody: string | null | undefined,
+): string | null {
+  const match = /<sub>Task: ([\w-]{1,64})<\/sub>\s*$/.exec(issueBody ?? "");
+  return match?.[1] ?? null;
+}
+
 export function formatSyncComment(taskId: string): string {
   return `Task: ${taskId}`;
 }

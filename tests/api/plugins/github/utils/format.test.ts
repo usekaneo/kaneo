@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  extractTaskIdFromIssueBody,
   formatIssueBody,
   formatIssueTitle,
   formatSyncComment,
@@ -49,6 +50,20 @@ describe("github format helpers", () => {
     expect(
       formatTaskDescriptionFromIssue(formatIssueBody("Imported", "task_123")),
     ).toBe(formatIssueBody("Imported", "task_123"));
+  });
+
+  it("reads the task id only from a footer at the end of the body", () => {
+    expect(
+      extractTaskIdFromIssueBody(formatIssueBody("Text", "task_123")),
+    ).toBe("task_123");
+    expect(
+      extractTaskIdFromIssueBody("Text\n\n---\n<sub>Task: task_123</sub>\n"),
+    ).toBe("task_123");
+    expect(
+      extractTaskIdFromIssueBody("<sub>Task: task_123</sub>\nMore text"),
+    ).toBeNull();
+    expect(extractTaskIdFromIssueBody(null)).toBeNull();
+    expect(extractTaskIdFromIssueBody(undefined)).toBeNull();
   });
 
   it("builds labels while skipping no-priority", () => {
