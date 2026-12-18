@@ -60,6 +60,17 @@ Kaneo is open source. If you find it useful, consider [sponsoring the project](h
 ### Partners
 
 <p>
+  <a href="https://neon.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="apps/site/public/images/neon-logo-dark.svg" />
+      <img src="apps/site/public/images/neon-logo-light.svg" alt="Neon" width="246" />
+    </picture>
+  </a>
+</p>
+
+Sponsored by [Neon](https://neon.com).
+
+<p>
   <img src="apps/site/public/images/blacksmith-powered.png" alt="CI powered by Blacksmith" width="368" />
 </p>
 
