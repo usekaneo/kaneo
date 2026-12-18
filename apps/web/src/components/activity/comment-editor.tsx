@@ -735,7 +735,15 @@ export default function CommentEditor({
         },
       },
       onUpdate: ({ editor: activeEditor }) => {
-        if (readOnly || disabled || !onChange || isSyncingRef.current) return;
+        if (
+          readOnly ||
+          disabled ||
+          !onChange ||
+          isSyncingRef.current ||
+          activeEditor.view.composing
+        ) {
+          return;
+        }
         const markdown = normalizeCommentMarkdown(activeEditor.getMarkdown());
         latestValueRef.current = markdown;
         onChange(markdown);
@@ -901,7 +909,7 @@ export default function CommentEditor({
       return;
     }
 
-    if (incoming === latestValueRef.current) return;
+    if (incoming === latestValueRef.current || editor.view.composing) return;
     isSyncingRef.current = true;
     editor.commands.setContent(incoming, {
       emitUpdate: false,
@@ -912,6 +920,22 @@ export default function CommentEditor({
       isSyncingRef.current = false;
     });
   }, [editor, value]);
+
+  useEffect(() => {
+    if (!editor || readOnly || disabled || !onChange) return;
+    const dom = editor.view.dom;
+    const handleCompositionEnd = () => {
+      if (isSyncingRef.current) return;
+      const markdown = normalizeCommentMarkdown(editor.getMarkdown());
+      if (markdown === latestValueRef.current) return;
+      latestValueRef.current = markdown;
+      onChange(markdown);
+    };
+    dom.addEventListener("compositionend", handleCompositionEnd);
+    return () => {
+      dom.removeEventListener("compositionend", handleCompositionEnd);
+    };
+  }, [editor, readOnly, disabled, onChange]);
 
   const [isEditingLink, setIsEditingLink] = useState(false);
 
