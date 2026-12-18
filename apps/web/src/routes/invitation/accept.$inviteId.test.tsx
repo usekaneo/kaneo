@@ -119,6 +119,13 @@ describe("signed-out invitee", () => {
       search: { invitationId: "invitation-1", email: "invitee@kaneo.test" },
     });
   });
+  it("lets the translated create-account button wrap for signed-out invitees", () => {
+    render(<AcceptInvitation />);
+    const button = screen.getByRole("button", {
+      name: "auth:invitation.createAccount",
+    });
+    expect(button).toHaveClass("whitespace-normal", "h-auto", "sm:h-auto");
+  });
 });
 
 describe("signed-in invitee", () => {
