@@ -1,4 +1,13 @@
 {
 	"$schema": "./schema.json",
-	"plugins": []
+	"plugins": [
+		{
+			"package": "kaneo-plugin-goals",
+			"repository": "https://github.com/dlepaux/kaneo-plugin-goals",
+			"description": "A Goals page: your epics, the cards that serve them and their subtasks, across every board of a workspace, with their progress.",
+			"maintainers": ["dlepaux"],
+			"kaneo": ">=2.50.0 <3",
+			"addedAt": "2026-12-01"
+		}
+	]
 }
