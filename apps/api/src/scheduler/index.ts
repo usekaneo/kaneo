@@ -1,6 +1,8 @@
+import { tickAutomations } from "../agent/automation/tick";
 import { retryStorageCleanup } from "../storage/cleanup-queue";
 import { trackEventWork } from "../events/pending";
 import { cleanupDraftUploads } from "./draft-upload-cleanup";
+import { cleanupPendingAgentUploads } from "../agent/cleanup-pending-uploads";
 import { replayGithubMoves } from "../plugins/github/services/replay-github-moves";
 import { replayDeferredIssueOpens } from "../plugins/sync/replay-deferred-issue-opens";
 import { replayDeferredIssueEdits } from "../plugins/github/services/deferred-issue-edits";
@@ -80,6 +82,13 @@ export function initializeScheduler(): void {
   jobs.push(
     new Cron(
       "* * * * *",
+      { protect: true },
+      withCheckIn("agent-automations", tickAutomations),
+    ),
+  );
+  jobs.push(
+    new Cron(
+      "* * * * *",
       withCheckIn("deferred-issue-edits", replayDeferredIssueEdits),
     ),
   );
@@ -102,6 +111,13 @@ export function initializeScheduler(): void {
       "31 * * * *",
       { protect: true },
       withCheckIn("draft-upload-cleanup", cleanupDraftUploads),
+    ),
+  );
+  jobs.push(
+    new Cron(
+      "41 * * * *",
+      { protect: true },
+      withCheckIn("agent-upload-cleanup", cleanupPendingAgentUploads),
     ),
   );
   jobs.push(

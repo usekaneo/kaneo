@@ -79,6 +79,7 @@ const mocks = vi.hoisted(() => {
     db,
     publishEvent: vi.fn(),
     createNotification: vi.fn(),
+    dispatchNotification: vi.fn(),
     findInaccessibleProjectIds: vi.fn(),
     parseMentionIds: vi.fn(),
   };
@@ -94,6 +95,7 @@ vi.mock("../../events", () => ({
 
 vi.mock("../../notification/controllers/create-notification", () => ({
   default: mocks.createNotification,
+  dispatchNotification: mocks.dispatchNotification,
 }));
 
 vi.mock("../../project-access/find-inaccessible-project-ids", () => ({
@@ -104,7 +106,7 @@ vi.mock("../../utils/parse-mentions", () => ({
   parseMentionIds: mocks.parseMentionIds,
 }));
 
-import createComment from "./create-comment";
+import createComment, { publishCommentCreated } from "./create-comment";
 
 beforeEach(() => {
   mocks.state.failUserLookup = false;
@@ -169,5 +171,26 @@ describe("createComment", () => {
       ["Failed to create mention notification"],
       ["Failed to create assignee notification"],
     ]);
+  });
+});
+
+describe("publishCommentCreated", () => {
+  it("propagates delivery failures to the Assistant's retry path", async () => {
+    const notification = { id: "notification-1", userId: "assignee-1" };
+    const recorded = {
+      activity: mocks.state.activity as typeof activityTable.$inferSelect,
+      projectId: "project-1",
+      workspaceId: "workspace-1",
+      summary: "Comment summary",
+      notifications: [notification],
+    };
+    mocks.dispatchNotification.mockRejectedValueOnce(
+      new Error("delivery down"),
+    );
+
+    await expect(publishCommentCreated(recorded)).rejects.toThrow(
+      "delivery down",
+    );
+    expect(mocks.dispatchNotification).toHaveBeenCalledWith(notification);
   });
 });

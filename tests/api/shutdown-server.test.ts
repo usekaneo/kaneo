@@ -355,3 +355,23 @@ it("identifies a rejected shutdown step without logging provider messages", asyn
     ["Shutdown step failed", { phase: "webhook worker", error: "TypeError" }],
   ]);
 });
+
+it("drains events published while the Assistant worker stops", async () => {
+  const app = new Hono();
+  const { wss } = createNodeWebSocket({ app });
+  const server = serve({ fetch: app.fetch, hostname: "127.0.0.1", port: 0 });
+  await once(server, "listening");
+  const delivered = vi.fn();
+  await subscribeToEvent("test.assistant-shutdown", async () => {
+    delivered();
+  });
+  const complete = await shutdownServer(server, wss, async () => {}, {
+    timeoutMs: 2_000,
+    stopAgentWorker: async () => {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      await publishEvent("test.assistant-shutdown", {});
+    },
+  });
+  expect(complete).toBe(true);
+  expect(delivered).toHaveBeenCalledOnce();
+});

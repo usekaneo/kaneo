@@ -100,6 +100,9 @@ export async function resetTestDatabase() {
   // Notification handlers can still be reading several tables after a request
   // returns. Let them finish before TRUNCATE takes exclusive locks.
   await drainEventWork();
+  const { invalidateInstanceSettings } =
+    await import("../../../apps/api/src/instance-settings/get-instance-settings");
+  invalidateInstanceSettings();
   await ensureTestDatabaseMigrated();
 
   const tableNames = await listPublicTableNames();

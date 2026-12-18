@@ -20,6 +20,7 @@ const project = vi.hoisted(() => ({
   },
 }));
 
+const agentConfig = vi.hoisted(() => ({ enabled: false }));
 const router = vi.hoisted(() => ({
   navigate:
     vi.fn<
@@ -80,6 +81,7 @@ vi.mock("@/components/common/layout", () => {
   Layout.Content = ({ children }: { children: ReactNode }) => (
     <main>{children}</main>
   );
+  Layout.Aside = ({ children }: { children: ReactNode }) => <>{children}</>;
   return { default: Layout };
 });
 vi.mock("@/components/ui/sidebar", () => ({ SidebarTrigger: () => null }));
@@ -96,6 +98,13 @@ vi.mock("@/components/shared/modals/create-project-modal", () => ({
   default: () => null,
 }));
 vi.mock("@/components/page-title", () => ({ default: () => null }));
+vi.mock("@/hooks/queries/agent/use-agent-config", () => ({
+  default: () => ({ data: agentConfig }),
+}));
+vi.mock("@/components/agent/agent-button", () => ({
+  AgentButton: () => <button type="button">Agent</button>,
+}));
+vi.mock("@/components/agent/agent-panel", () => ({ AgentPanel: () => null }));
 
 const PLUGIN_PATH =
   "/dashboard/workspace/$workspaceId/project/$projectId/plugin/$pluginId/$viewId";
@@ -113,6 +122,7 @@ const timeline: ProjectPluginView = {
 
 afterEach(() => {
   cleanup();
+  agentConfig.enabled = false;
   plugin.views = [];
   router.navigate.mockReset();
   useUserPreferencesStore.setState({ taskLayout: "board", viewMode: "board" });
@@ -184,6 +194,25 @@ describe("ProjectLayout access states", () => {
     expect(backlog.getAttribute("aria-current")).toBeNull();
     expect(backlog).toHaveAttribute("href", `${BACKLOG_PATH}?returnTo=board`);
   });
+
+  it("shows the agent button only when the agent is enabled", () => {
+    project.current = { data: { name: "Alpha" }, error: null };
+    renderLayout();
+    expect(screen.queryByRole("button", { name: "Agent" })).toBeNull();
+
+    cleanup();
+    agentConfig.enabled = true;
+    renderLayout();
+    expect(screen.getByRole("button", { name: "Agent" })).toBeVisible();
+  });
+
+  it("hides the agent button when the project is unavailable", () => {
+    agentConfig.enabled = true;
+    project.current = { data: undefined, error: new HttpError(403, "denied") };
+    renderLayout();
+    expect(screen.queryByRole("button", { name: "Agent" })).toBeNull();
+  });
+
   it("treats an open plugin layout as a tasks layout", () => {
     project.current = { data: { name: "Alpha" }, error: null };
     plugin.views = [timeline];

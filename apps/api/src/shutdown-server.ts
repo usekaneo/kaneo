@@ -18,8 +18,10 @@ export async function shutdownServer(
   {
     timeoutMs = 9_000,
     drainUpgrades,
+    stopAgentWorker,
   }: {
     timeoutMs?: number;
+    stopAgentWorker?: () => Promise<void>;
     drainUpgrades?: (graceMs: number) => Promise<void>;
   } = {},
 ) {
@@ -74,6 +76,7 @@ export async function shutdownServer(
         phase("WebSocket handshakes", () =>
           drainUpgrades(Math.min(250, timeoutMs / 2)),
         ),
+      ...(stopAgentWorker ? [phase("Assistant worker", stopAgentWorker)] : []),
     ]);
     const clients = phase(
       "WebSocket server",

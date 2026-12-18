@@ -1,5 +1,19 @@
 import { publishEvent } from "../../events";
-import { mutateComment } from "./mutate-comment";
+import { mutateComment, recordCommentMutation } from "./mutate-comment";
+
+export async function publishCommentDeleted(
+  {
+    comment,
+    projectId,
+  }: {
+    comment: Awaited<ReturnType<typeof recordCommentMutation>>["activity"];
+    projectId: string | null;
+  },
+  userId: string,
+) {
+  if (projectId)
+    await publishEvent("comment.deleted", { ...comment, projectId, userId });
+}
 
 async function deleteComment(userId: string, id: string, workspaceId: string) {
   const { activity, projectId } = await mutateComment(
@@ -8,7 +22,7 @@ async function deleteComment(userId: string, id: string, workspaceId: string) {
     null,
     workspaceId,
   );
-  await publishEvent("comment.deleted", { ...activity, projectId, userId });
+  await publishCommentDeleted({ comment: activity, projectId }, userId);
   return activity;
 }
 

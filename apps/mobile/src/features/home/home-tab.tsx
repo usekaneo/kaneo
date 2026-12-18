@@ -1,6 +1,7 @@
+import { useAgentConfig } from "@/features/agent/queries";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { ChevronDown, Plus, Search } from "lucide-react-native";
+import { ChevronDown, Plus, Search, Sparkles } from "lucide-react-native";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
@@ -44,6 +45,7 @@ export function WorkspaceHeader({
   const { t } = useTranslation(["mobile"]);
   const c = useColors();
   const me = useMe();
+  const agent = useAgentConfig(workspace.id);
   return (
     <View
       style={{
@@ -76,6 +78,19 @@ export function WorkspaceHeader({
         <ChevronDown size={14} color={c.faint} strokeWidth={2} />
       </Touch>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        {agent.data?.enabled && (
+          <IconButton
+            label={t("mobile:agent.title")}
+            onPress={() =>
+              router.push({
+                pathname: "/agent",
+                params: { workspaceId: workspace.id },
+              })
+            }
+          >
+            <Sparkles size={18} color={c.ink2} strokeWidth={2} />
+          </IconButton>
+        )}
         <IconButton
           label={t("mobile:home.search")}
           onPress={() =>
