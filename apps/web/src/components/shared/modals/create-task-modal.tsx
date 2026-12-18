@@ -92,6 +92,7 @@ type CreateTaskModalProps = {
   projectId?: string;
   instant?: boolean;
   parentTaskId?: string;
+  parentTaskTitle?: string;
 };
 
 type Priority = "no-priority" | "low" | "medium" | "high" | "urgent";
@@ -129,6 +130,7 @@ function CreateTaskModalContent({
   projectId,
   instant = false,
   parentTaskId,
+  parentTaskTitle,
 }: CreateTaskModalProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -767,6 +769,13 @@ function CreateTaskModalContent({
           className="flex flex-col flex-1 min-h-0 space-y-6"
         >
           <div className="flex-1 min-h-0 overflow-y-auto space-y-6 px-6">
+            {parentTaskTitle && (
+              <p className="text-sm text-muted-foreground">
+                {t("tasks:subtasks.parentIndicator", {
+                  title: parentTaskTitle,
+                })}
+              </p>
+            )}
             <textarea
               ref={titleRef}
               rows={1}

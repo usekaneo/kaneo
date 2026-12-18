@@ -38,6 +38,7 @@ type TaskSubtasksProps = {
   projectId: string;
   workspaceId: string;
   parentStatus: string;
+  parentTaskTitle: string;
 };
 
 export default function TaskSubtasks({
@@ -45,6 +46,7 @@ export default function TaskSubtasks({
   projectId,
   workspaceId,
   parentStatus,
+  parentTaskTitle,
 }: TaskSubtasksProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -405,6 +407,7 @@ export default function TaskSubtasks({
         <CreateTaskModal
           open
           parentTaskId={taskId}
+          parentTaskTitle={parentTaskTitle}
           projectId={projectId}
           status={subtaskStatus}
           onClose={() => setIsAdding(false)}

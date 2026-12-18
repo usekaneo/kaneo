@@ -199,7 +199,9 @@ vi.mock("@/lib/toast", () => ({
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string) => {
+    t: (key: string, options?: { title?: string }) => {
+      if (key === "tasks:subtasks.parentIndicator" && options?.title)
+        return `${key}|${options.title}`;
       if (key === "tasks:popover.dueDate.clear")
         return enUS.tasks.popover.dueDate.clear;
       // Keep the real source bundle involved so a deleted clear label fails.
@@ -223,11 +225,15 @@ describe("CreateTaskModal", () => {
         open
         projectId="project-1"
         parentTaskId="parent-1"
+        parentTaskTitle="Parent task"
         status="planned"
         onClose={vi.fn()}
       />,
       { wrapper: createWrapper(createTestQueryClient()) },
     );
+    expect(
+      screen.getByText("tasks:subtasks.parentIndicator|Parent task"),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByText("common:modals.createTask.createMore"));
     enterTitle();
     submit();

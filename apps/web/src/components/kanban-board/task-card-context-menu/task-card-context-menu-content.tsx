@@ -39,7 +39,6 @@ import { getPriorityLabel } from "@/lib/i18n/domain";
 import { getPriorityIcon } from "@/lib/priority";
 import { getTaskPath } from "@/lib/task-link";
 import { toast } from "@/lib/toast";
-import { useCachedProject } from "@/hooks/queries/task/use-cached-project";
 import type Task from "@/types/task";
 import { PriorityGlyph } from "@/components/task-chips/priority-glyph";
 import CreateTaskModal from "@/components/shared/modals/create-task-modal";
@@ -64,26 +63,17 @@ export default function TaskCardContextMenuContent({
 }: TaskCardContextMenuContentProps) {
   const { t } = useTranslation();
   const [createSubtaskOpen, setCreateSubtaskOpen] = useState(false);
-  const project = useCachedProject();
   const queryClient = useQueryClient();
-  const { data: columnsData = [] } = useGetColumns(taskCardContext.projectId);
-  const columns =
-    project?.columns && project.columns.length > 0
-      ? project.columns.map((col) => ({
-          slug: col.id,
-          name: col.name,
-          icon: col.icon,
-          isFinal: col.isFinal,
-        }))
-      : columnsData.map((col) => ({
-          slug: col.slug,
-          name: col.name,
-          icon: col.icon,
-          isFinal: col.isFinal,
-        }));
+  const { data: columnsData = [] } = useGetColumns(task.projectId);
+  const columns = columnsData.map((col) => ({
+    slug: col.slug,
+    name: col.name,
+    icon: col.icon,
+    isFinal: col.isFinal,
+  }));
   const { data: projectMembers } = useGetProjectMembers({
     workspaceId: taskCardContext.worskpaceId,
-    projectId: taskCardContext.projectId,
+    projectId: task.projectId,
   });
   const { mutateAsync: updateTask } = useUpdateTask();
   const { mutateAsync: updateTaskPriority } = useUpdateTaskPriority();
@@ -115,7 +105,7 @@ export default function TaskCardContextMenuContent({
         id: taskCardContext.worskpaceId,
         slug: taskCardContext.workspaceSlug,
       },
-      projectId: taskCardContext.projectId,
+      projectId: task.projectId,
       workspaceProjects: queryClient.getQueryData<
         Awaited<ReturnType<typeof getProjects>>
       >(["projects", taskCardContext.worskpaceId]),
@@ -359,6 +349,7 @@ export default function TaskCardContextMenuContent({
           open
           projectId={task.projectId}
           parentTaskId={task.id}
+          parentTaskTitle={task.title}
           onClose={() => setCreateSubtaskOpen(false)}
         />
       )}

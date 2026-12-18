@@ -49,17 +49,19 @@ vi.mock("react-i18next", () => ({
 vi.mock("@/components/shared/modals/create-task-modal", () => ({
   default: ({
     parentTaskId,
+    parentTaskTitle,
     projectId,
     status,
     onClose,
   }: {
     parentTaskId: string;
+    parentTaskTitle: string;
     projectId: string;
     status: string;
     onClose: () => void;
   }) => (
     <div role="dialog" aria-label="Create subtask">
-      {parentTaskId}:{projectId}:{status}
+      {parentTaskId}:{projectId}:{status}:{parentTaskTitle}
       <button type="button" onClick={onClose}>
         Close
       </button>
@@ -148,6 +150,7 @@ describe("TaskSubtasks", () => {
           projectId="project"
           workspaceId="workspace"
           parentStatus={parentStatus}
+          parentTaskTitle="Parent task"
         />,
       );
       fireEvent.click(
@@ -157,7 +160,7 @@ describe("TaskSubtasks", () => {
       );
       expect(
         screen.getByRole("dialog", { name: "Create subtask" }),
-      ).toHaveTextContent(`parent:project:${status}`);
+      ).toHaveTextContent(`parent:project:${status}:Parent task`);
       fireEvent.click(screen.getByRole("button", { name: "Close" }));
       expect(
         screen.queryByRole("dialog", { name: "Create subtask" }),
@@ -174,6 +177,7 @@ describe("TaskSubtasks", () => {
         projectId="project-1"
         workspaceId="workspace-1"
         parentStatus="in-progress"
+        parentTaskTitle="Parent task"
       />,
     );
 
@@ -193,6 +197,7 @@ describe("TaskSubtasks", () => {
         projectId="project-1"
         workspaceId="workspace-1"
         parentStatus="planned"
+        parentTaskTitle="Parent task"
       />,
     );
 
@@ -251,6 +256,7 @@ function renderCrossProjectChild(
         projectId="parent-project"
         workspaceId="workspace-1"
         parentStatus="to-do"
+        parentTaskTitle="Parent task"
       />
     </>,
   );
@@ -282,6 +288,7 @@ describe("cross-project subtask progress", () => {
         projectId="parent-project"
         workspaceId="workspace-1"
         parentStatus="to-do"
+        parentTaskTitle="Parent task"
       />,
     );
     expect(

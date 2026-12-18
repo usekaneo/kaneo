@@ -9,13 +9,15 @@ const canUpdateTasks = vi.fn(() => true);
 vi.mock("@/components/shared/modals/create-task-modal", () => ({
   default: ({
     parentTaskId,
+    parentTaskTitle,
     projectId,
   }: {
     parentTaskId?: string;
+    parentTaskTitle?: string;
     projectId?: string;
   }) => (
     <div data-testid="create-subtask-modal">
-      {parentTaskId}:{projectId}
+      {parentTaskId}:{projectId}:{parentTaskTitle}
     </div>
   ),
 }));
@@ -71,8 +73,23 @@ vi.mock("@/components/ui/context-menu", () => ({
 }));
 
 vi.mock("@/hooks/queries/column/use-get-columns", () => ({
-  useGetColumns: () => ({
-    data: [],
+  useGetColumns: (projectId: string) => ({
+    data:
+      projectId === "project-2"
+        ? [
+            {
+              slug: "child-only",
+              name: "Child project status",
+              isFinal: false,
+            },
+          ]
+        : [
+            {
+              slug: "parent-only",
+              name: "Parent project status",
+              isFinal: false,
+            },
+          ],
   }),
 }));
 
@@ -182,8 +199,15 @@ describe("TaskCardContextMenuContent", () => {
       screen.getByRole("button", { name: "tasks:subtasks.create" }),
     );
     expect(screen.getByTestId("create-subtask-modal")).toHaveTextContent(
-      "task-1:project-1",
+      "task-1:project-1:Test task",
     );
+  });
+
+  it("uses the subtask project's columns for its status options", () => {
+    renderTask({ ...task, projectId: "project-2" });
+
+    expect(screen.getByText("Child project status")).toBeInTheDocument();
+    expect(screen.queryByText("Parent project status")).not.toBeInTheDocument();
   });
 
   it.each(["create", "update"])(
