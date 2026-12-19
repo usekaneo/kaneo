@@ -154,7 +154,10 @@
 					"sky": "Ουρανός"
 				},
 				"statusLoadError": "Project statuses couldn’t be loaded.",
-				"retryUnchanged": "The previous subtask may have been created. Restore the original values and retry, or check the board before closing."
+				"retryUnchanged": "Η προηγούμενη δευτερεύουσα εργασία ενδέχεται να δημιουργήθηκε. Επαναφέρετε τις αρχικές τιμές και προσπαθήστε ξανά ή ελέγξτε τον πίνακα πριν κλείσετε.",
+				"retryChangeTitle": "Νέα προσπάθεια για τη δευτερεύουσα εργασία;",
+				"retryChangeDescription": "Η προηγούμενη εργασία μπορεί να έχει ήδη δημιουργηθεί ή να βρίσκεται ακόμη υπό επεξεργασία. Μια νέα προσπάθεια μπορεί να δημιουργήσει διπλότυπο. Ελέγξτε πρώτα τον πίνακα.",
+				"retryChangeConfirm": "???????? ????????????"
 			}
 		},
 		"plugins": {
@@ -3529,19 +3532,19 @@
 			"completeAria": "Επισήμανση υποεργασίας ως ολοκληρωμένης",
 			"progress": "Ολοκληρώθηκαν {{completed}} από {{total}} υποεργασίες",
 			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask.",
-			"removeChild": "Unlink subtask {{title}}",
-			"removeParent": "Unlink parent {{title}}",
-			"unlink": "Unlink",
-			"unlinkError": "Failed to unlink task",
-			"addExisting": "Link existing subtask",
-			"chooseParent": "Link parent task",
-			"create": "Create subtask",
-			"linkError": "Failed to link task",
-			"loading": "Loading tasks...",
-			"searchError": "Failed to load tasks",
-			"searchPlaceholder": "Search tasks...",
-			"searchPrompt": "Type to search tasks",
-			"parentIndicator": "Subtask of {{title}}"
+			"removeChild": "Αποσύνδεση δευτερεύουσας εργασίας {{title}}",
+			"removeParent": "Αποσύνδεση κύριας εργασίας {{title}}",
+			"unlink": "Αποσύνδεση",
+			"unlinkError": "Αποτυχία αποσύνδεσης εργασίας",
+			"addExisting": "Σύνδεση υπάρχουσας δευτερεύουσας εργασίας",
+			"chooseParent": "Σύνδεση κύριας εργασίας",
+			"create": "Δημιουργία δευτερεύουσας εργασίας",
+			"linkError": "Αποτυχία σύνδεσης εργασίας",
+			"loading": "Φόρτωση εργασιών...",
+			"searchError": "Αποτυχία φόρτωσης εργασιών",
+			"searchPlaceholder": "Αναζήτηση εργασιών...",
+			"searchPrompt": "Πληκτρολογήστε για αναζήτηση εργασιών",
+			"parentIndicator": "Δευτερεύουσα εργασία της {{title}}"
 		},
 		"properties": {
 			"title": "Ιδιότητες",

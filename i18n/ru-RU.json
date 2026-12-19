@@ -154,7 +154,10 @@
 					"sky": "Небо"
 				},
 				"statusLoadError": "Не удалось загрузить статусы проекта.",
-				"retryUnchanged": "The previous subtask may have been created. Restore the original values and retry, or check the board before closing."
+				"retryUnchanged": "Предыдущая подзадача могла быть создана. Восстановите исходные значения и повторите попытку или проверьте доску перед закрытием.",
+				"retryChangeTitle": "Начать новую попытку создания подзадачи?",
+				"retryChangeDescription": "Предыдущая подзадача уже могла быть создана или ещё обрабатывается. Новая попытка может создать дубликат. Сначала проверьте доску.",
+				"retryChangeConfirm": "?????????? ??????????????"
 			}
 		},
 		"plugins": {
@@ -3645,19 +3648,19 @@
 			"completeAria": "Отметить подзадачу выполненной",
 			"progress": "Выполнено подзадач: {{completed}} из {{total}}",
 			"noCompletionColumn": "В этом проекте нет подходящей колонки для завершения или повторного открытия этой подзадачи.",
-			"removeChild": "Unlink subtask {{title}}",
-			"removeParent": "Unlink parent {{title}}",
-			"unlink": "Unlink",
-			"unlinkError": "Failed to unlink task",
-			"addExisting": "Link existing subtask",
-			"chooseParent": "Link parent task",
-			"create": "Create subtask",
-			"linkError": "Failed to link task",
-			"loading": "Loading tasks...",
-			"searchError": "Failed to load tasks",
-			"searchPlaceholder": "Search tasks...",
-			"searchPrompt": "Type to search tasks",
-			"parentIndicator": "Subtask of {{title}}"
+			"removeChild": "Отвязать подзадачу {{title}}",
+			"removeParent": "Отвязать родительскую задачу {{title}}",
+			"unlink": "Отвязать",
+			"unlinkError": "Не удалось отвязать задачу",
+			"addExisting": "Связать существующую подзадачу",
+			"chooseParent": "Связать родительскую задачу",
+			"create": "Создать подзадачу",
+			"linkError": "Не удалось связать задачу",
+			"loading": "Загрузка задач...",
+			"searchError": "Не удалось загрузить задачи",
+			"searchPlaceholder": "Поиск задач...",
+			"searchPrompt": "Введите текст для поиска задач",
+			"parentIndicator": "Подзадача задачи {{title}}"
 		},
 		"properties": {
 			"title": "Свойства",

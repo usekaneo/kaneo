@@ -6,6 +6,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from "@testing-library/react";
 import type { ReactNode } from "react";
 import {
@@ -272,17 +273,60 @@ describe("CreateTaskModal", () => {
 
     enterTitle("Changed");
     submit();
-    await vi.waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith(
-        "common:modals.createTask.retryUnchanged",
+    expect(
+      await screen.findByText("common:modals.createTask.retryChangeTitle"),
+    ).toBeInTheDocument();
+    expect(createTask).toHaveBeenCalledOnce();
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByText(
+        "common:actions.cancel",
       ),
     );
-    expect(createTask).toHaveBeenCalledOnce();
 
     enterTitle();
     submit();
     await vi.waitFor(() => expect(createTask).toHaveBeenCalledTimes(2));
     expect(createTask.mock.calls[1][0].creationId).toBe(first.creationId);
+  });
+
+  it("requires confirmation before replacing an uncertain subtask attempt", async () => {
+    createTask
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockRejectedValueOnce(new HttpError(400, "Invalid task"));
+    render(
+      <CreateTaskModal
+        open
+        projectId="project-1"
+        parentTaskId="parent-1"
+        status="planned"
+        onClose={vi.fn()}
+      />,
+      { wrapper: createWrapper() },
+    );
+    enterTitle();
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledOnce());
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledTimes(2));
+    expect(createTask.mock.calls[1][0].creationId).toBe(
+      createTask.mock.calls[0][0].creationId,
+    );
+    enterTitle("Changed");
+    submit();
+    expect(
+      await screen.findByText(
+        "common:modals.createTask.retryChangeDescription",
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByText("common:modals.createTask.retryChangeConfirm"),
+    );
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledTimes(3));
+    expect(createTask.mock.calls[2][0]).toMatchObject({ title: "Changed" });
+    expect(createTask.mock.calls[2][0].creationId).not.toBe(
+      createTask.mock.calls[0][0].creationId,
+    );
   });
 
   it("allows edits after a definite first-attempt validation error", async () => {

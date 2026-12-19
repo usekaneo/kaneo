@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { ProjectWithTasks } from "@/types/project";
 import type Task from "@/types/task";
+import { markBoardCacheChanged } from "./board-cache-version";
 
 export async function refreshParentIndicators(
   client: QueryClient,
@@ -15,6 +16,10 @@ export async function refreshParentIndicators(
   });
   const clear = (task: Task): Task =>
     task.subtaskParents?.length ? { ...task, subtaskParents: [] } : task;
+  for (const board of boards) {
+    const projectId = board.queryKey[1];
+    if (typeof projectId === "string") markBoardCacheChanged(client, projectId);
+  }
   for (const board of boards) {
     await client.cancelQueries({ queryKey: board.queryKey, exact: true });
     client.setQueryData<ProjectWithTasks>(board.queryKey, (project) =>

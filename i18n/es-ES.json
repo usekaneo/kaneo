@@ -154,7 +154,10 @@
 					"sky": "Cielo"
 				},
 				"statusLoadError": "No se pudieron cargar los estados del proyecto.",
-				"retryUnchanged": "The previous subtask may have been created. Restore the original values and retry, or check the board before closing."
+				"retryUnchanged": "Es posible que la subtarea anterior se haya creado. Restaura los valores originales y vuelve a intentarlo, o revisa el tablero antes de cerrar.",
+				"retryChangeTitle": "¿Iniciar un nuevo intento de subtarea?",
+				"retryChangeDescription": "La subtarea anterior puede haberse creado o seguir procesándose. Un nuevo intento puede crear un duplicado. Revisa primero el tablero.",
+				"retryChangeConfirm": "Seguir editando"
 			}
 		},
 		"plugins": {
@@ -3583,19 +3586,19 @@
 			"completeAria": "Marcar subtarea como completada",
 			"progress": "{{completed}} de {{total}} subtareas completadas",
 			"noCompletionColumn": "Este proyecto no tiene una columna compatible para completar o reabrir esta subtarea.",
-			"removeChild": "Unlink subtask {{title}}",
-			"removeParent": "Unlink parent {{title}}",
-			"unlink": "Unlink",
-			"unlinkError": "Failed to unlink task",
-			"addExisting": "Link existing subtask",
-			"chooseParent": "Link parent task",
-			"create": "Create subtask",
-			"linkError": "Failed to link task",
-			"loading": "Loading tasks...",
-			"searchError": "Failed to load tasks",
-			"searchPlaceholder": "Search tasks...",
-			"searchPrompt": "Type to search tasks",
-			"parentIndicator": "Subtask of {{title}}"
+			"removeChild": "Desvincular subtarea {{title}}",
+			"removeParent": "Desvincular tarea principal {{title}}",
+			"unlink": "Desvincular",
+			"unlinkError": "No se pudo desvincular la tarea",
+			"addExisting": "Vincular subtarea existente",
+			"chooseParent": "Vincular tarea principal",
+			"create": "Crear subtarea",
+			"linkError": "No se pudo vincular la tarea",
+			"loading": "Cargando tareas...",
+			"searchError": "No se pudieron cargar las tareas",
+			"searchPlaceholder": "Buscar tareas...",
+			"searchPrompt": "Escribe para buscar tareas",
+			"parentIndicator": "Subtarea de {{title}}"
 		},
 		"properties": {
 			"title": "Propiedades",

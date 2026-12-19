@@ -27,6 +27,7 @@ import {
 import { isRedisConfigured } from "../redis";
 import {
   getRelationTaskProject,
+  getSubtaskChildren,
   getSubtaskChildProjects,
   getSubtaskParentProjects,
 } from "../task/get-subtask-parent-projects";
@@ -934,7 +935,7 @@ export function broadcastToProject(
     projectBroadcastQueues.set(projectId, new Map());
   }
 
-  const messageKey = `${message.type === "TASKS_REORDERED" ? `${message.type}:${crypto.randomUUID()}` : message.type}:${message.taskId ?? ""}:${message.sourceTaskId ?? ""}:${message.targetTaskId ?? ""}`;
+  const messageKey = `${message.type === "TASKS_REORDERED" ? `${message.type}:${crypto.randomUUID()}` : message.type}:${message.taskId ?? ""}:${message.sourceTaskId ?? ""}:${message.targetTaskId ?? ""}:${message.parentIndicatorOnly ? "parent-indicator" : ""}`;
   const previous = projectBroadcastQueues.get(projectId)?.get(messageKey);
   projectBroadcastQueues.get(projectId)?.set(messageKey, {
     message: {
@@ -1032,6 +1033,24 @@ function refreshParentBoards(
     });
   }
 }
+
+function refreshChildIndicators(children: { id: string; projectId: string }[]) {
+  for (const child of children) {
+    broadcastToProject(child.projectId, {
+      type: "TASK_UPDATED",
+      projectId: child.projectId,
+      taskId: child.id,
+      parentIndicatorOnly: true,
+    });
+  }
+}
+
+subscribeToEvent<{ children: { id: string; projectId: string }[] }>(
+  "subtask-children.refresh",
+  async ({ children }) => {
+    refreshChildIndicators(children);
+  },
+);
 
 subscribeToEvent<{ projects: { projectId: string }[] }>(
   "subtask-parents.refresh",
@@ -1301,7 +1320,7 @@ for (const eventName of taskUpdateEvents) {
       }
     }
     if (eventName === "task.title_changed" || data.titleChanged) {
-      refreshParentBoards(await getSubtaskChildProjects(taskId));
+      refreshChildIndicators(await getSubtaskChildren([taskId]));
     }
   });
 }

@@ -6,6 +6,8 @@ import TaskCardContextMenuContent from "./task-card-context-menu-content";
 const duplicateTask = vi.fn();
 const canCreateTasks = vi.fn(() => true);
 const canUpdateTasks = vi.fn(() => true);
+const getColumns = vi.fn();
+const getQueryData = vi.fn();
 vi.mock("@/components/shared/modals/create-task-modal", () => ({
   default: ({
     parentTaskId,
@@ -28,6 +30,8 @@ vi.mock("@/hooks/mutations/task/use-duplicate-task", () => ({
 afterEach(() => {
   canCreateTasks.mockReturnValue(true);
   canUpdateTasks.mockReturnValue(true);
+  getColumns.mockReset();
+  getQueryData.mockReset();
   cleanup();
   vi.clearAllMocks();
 });
@@ -73,24 +77,25 @@ vi.mock("@/components/ui/context-menu", () => ({
 }));
 
 vi.mock("@/hooks/queries/column/use-get-columns", () => ({
-  useGetColumns: (projectId: string) => ({
-    data:
-      projectId === "project-2"
-        ? [
-            {
-              slug: "child-only",
-              name: "Child project status",
-              isFinal: false,
-            },
-          ]
-        : [
-            {
-              slug: "parent-only",
-              name: "Parent project status",
-              isFinal: false,
-            },
-          ],
-  }),
+  useGetColumns: (projectId: string) =>
+    getColumns(projectId) ?? {
+      data:
+        projectId === "project-2"
+          ? [
+              {
+                slug: "child-only",
+                name: "Child project status",
+                isFinal: false,
+              },
+            ]
+          : [
+              {
+                slug: "parent-only",
+                name: "Parent project status",
+                isFinal: false,
+              },
+            ],
+    },
 }));
 
 vi.mock(
@@ -108,7 +113,7 @@ vi.mock("@/hooks/queries/workspace-users/use-get-project-members", () => ({
 
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-query")>()),
-  useQueryClient: () => ({ getQueryData: () => [] }),
+  useQueryClient: () => ({ getQueryData }),
 }));
 
 vi.mock("@/hooks/mutations/task/use-update-task", () => ({
@@ -209,6 +214,35 @@ describe("TaskCardContextMenuContent", () => {
     expect(screen.getByText("Child project status")).toBeInTheDocument();
     expect(screen.queryByText("Parent project status")).not.toBeInTheDocument();
   });
+
+  it("uses the task project's cached board columns while its workflow is unavailable", () => {
+    getColumns.mockReturnValue({ data: undefined, isError: true });
+    getQueryData.mockImplementation((key: unknown[]) =>
+      key[0] === "tasks" && key[1] === "project-2"
+        ? {
+            columns: [
+              { slug: "cached", name: "Cached status", isFinal: false },
+            ],
+          }
+        : [],
+    );
+    renderTask({ ...task, projectId: "project-2" });
+    expect(screen.getByText("Cached status")).toBeInTheDocument();
+    expect(getQueryData).toHaveBeenCalledWith(["tasks", "project-2"]);
+  });
+
+  it.each([
+    [false, "common:empty.loading"],
+    [true, "common:modals.createTask.statusLoadError"],
+  ])(
+    "shows workflow loading or failure when no board is cached",
+    (isError, label) => {
+      getColumns.mockReturnValue({ data: undefined, isError });
+      getQueryData.mockReturnValue(undefined);
+      renderTask(task);
+      expect(screen.getByText(label)).toBeInTheDocument();
+    },
+  );
 
   it.each(["create", "update"])(
     "hides subtask creation without %s permission",

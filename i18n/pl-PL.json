@@ -154,7 +154,10 @@
 					"sky": "Niebo"
 				},
 				"statusLoadError": "Project statuses couldn’t be loaded.",
-				"retryUnchanged": "The previous subtask may have been created. Restore the original values and retry, or check the board before closing."
+				"retryUnchanged": "Poprzednie podzadanie mogło zostać utworzone. Przywróć pierwotne wartości i spróbuj ponownie albo sprawdź tablicę przed zamknięciem.",
+				"retryChangeTitle": "Rozpocząć nową próbę utworzenia podzadania?",
+				"retryChangeDescription": "Poprzednie podzadanie mogło już zostać utworzone lub nadal jest przetwarzane. Nowa próba może utworzyć duplikat. Najpierw sprawdź tablicę.",
+				"retryChangeConfirm": "Kontynuuj edycj?"
 			}
 		},
 		"plugins": {
@@ -4232,19 +4235,19 @@
 			"title": "Podzadania",
 			"progress": "Ukończone podzadania: {{completed}} z {{total}}",
 			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask.",
-			"removeChild": "Unlink subtask {{title}}",
-			"removeParent": "Unlink parent {{title}}",
-			"unlink": "Unlink",
-			"unlinkError": "Failed to unlink task",
-			"addExisting": "Link existing subtask",
-			"chooseParent": "Link parent task",
-			"create": "Create subtask",
-			"linkError": "Failed to link task",
-			"loading": "Loading tasks...",
-			"searchError": "Failed to load tasks",
-			"searchPlaceholder": "Search tasks...",
-			"searchPrompt": "Type to search tasks",
-			"parentIndicator": "Subtask of {{title}}"
+			"removeChild": "Odłącz podzadanie {{title}}",
+			"removeParent": "Odłącz zadanie nadrzędne {{title}}",
+			"unlink": "Odłącz",
+			"unlinkError": "Nie udało się odłączyć zadania",
+			"addExisting": "Połącz istniejące podzadanie",
+			"chooseParent": "Połącz zadanie nadrzędne",
+			"create": "Utwórz podzadanie",
+			"linkError": "Nie udało się połączyć zadania",
+			"loading": "Ładowanie zadań...",
+			"searchError": "Nie udało się załadować zadań",
+			"searchPlaceholder": "Szukaj zadań...",
+			"searchPrompt": "Wpisz tekst, aby wyszukać zadania",
+			"parentIndicator": "Podzadanie zadania {{title}}"
 		},
 		"update": {
 			"error": "Nie udało się zaktualizować zadania"

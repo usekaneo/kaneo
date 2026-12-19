@@ -154,7 +154,10 @@
 					"sky": "Xanh da trời"
 				},
 				"statusLoadError": "Project statuses couldn’t be loaded.",
-				"retryUnchanged": "The previous subtask may have been created. Restore the original values and retry, or check the board before closing."
+				"retryUnchanged": "Tác vụ phụ trước đó có thể đã được tạo. Khôi phục các giá trị ban đầu và thử lại hoặc kiểm tra bảng trước khi đóng.",
+				"retryChangeTitle": "Bắt đầu lần thử mới cho tác vụ phụ?",
+				"retryChangeDescription": "Tác vụ phụ trước đó có thể đã được tạo hoặc vẫn đang được xử lý. Lần thử mới có thể tạo bản trùng lặp. Hãy kiểm tra bảng trước.",
+				"retryChangeConfirm": "Ti?p t?c ch?nh s?a"
 			}
 		},
 		"plugins": {
@@ -3475,19 +3478,19 @@
 			"completeAria": "Đánh dấu hoàn thành công việc con",
 			"progress": "Đã hoàn thành {{completed}} trên {{total}} công việc con",
 			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask.",
-			"removeChild": "Unlink subtask {{title}}",
-			"removeParent": "Unlink parent {{title}}",
-			"unlink": "Unlink",
-			"unlinkError": "Failed to unlink task",
-			"addExisting": "Link existing subtask",
-			"chooseParent": "Link parent task",
-			"create": "Create subtask",
-			"linkError": "Failed to link task",
-			"loading": "Loading tasks...",
-			"searchError": "Failed to load tasks",
-			"searchPlaceholder": "Search tasks...",
-			"searchPrompt": "Type to search tasks",
-			"parentIndicator": "Subtask of {{title}}"
+			"removeChild": "Hủy liên kết tác vụ phụ {{title}}",
+			"removeParent": "Hủy liên kết tác vụ chính {{title}}",
+			"unlink": "Hủy liên kết",
+			"unlinkError": "Không thể hủy liên kết tác vụ",
+			"addExisting": "Liên kết tác vụ phụ hiện có",
+			"chooseParent": "Liên kết tác vụ chính",
+			"create": "Tạo tác vụ phụ",
+			"linkError": "Không thể liên kết tác vụ",
+			"loading": "Đang tải tác vụ...",
+			"searchError": "Không thể tải tác vụ",
+			"searchPlaceholder": "Tìm tác vụ...",
+			"searchPrompt": "Nhập để tìm tác vụ",
+			"parentIndicator": "Tác vụ phụ của {{title}}"
 		},
 		"properties": {
 			"title": "Thuộc tính",

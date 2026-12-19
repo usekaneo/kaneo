@@ -37,6 +37,7 @@ export function createProjectMessageHandler({
   const titleVersions = new Map<string, number>();
   const refreshingTasks = new Set<string>();
   const parentCountVersions = new Map<string, number>();
+  const parentIndicatorVersions = new Map<string, number>();
   let requestSequence = 0;
 
   function invalidateDetails(message: ProjectBroadcastMessage) {
@@ -120,6 +121,65 @@ export function createProjectMessageHandler({
     message: ProjectBroadcastMessage,
     isCurrent: () => boolean,
   ) {
+    if (
+      message.type === "TASK_UPDATED" &&
+      message.parentIndicatorOnly &&
+      message.taskId
+    ) {
+      const taskId = message.taskId;
+      const key = ["tasks", projectId];
+      if (queryClient.getQueryState(key)?.fetchStatus === "fetching") {
+        pendingMessages.set(`parent-indicator:${taskId}`, message);
+        return;
+      }
+      const board = queryClient.getQueryData<ProjectWithTasks>(key);
+      if (
+        !board ||
+        ![
+          ...board.columns.flatMap((column) => column.tasks),
+          ...board.plannedTasks,
+          ...board.archivedTasks,
+        ].some((task) => task.id === taskId)
+      )
+        return;
+      markBoardCacheChanged(queryClient, projectId, taskId);
+      const boardVersion = getBoardCacheVersion(queryClient, projectId, taskId);
+      const version = (parentIndicatorVersions.get(taskId) ?? 0) + 1;
+      parentIndicatorVersions.set(taskId, version);
+      void getTask(taskId, "board")
+        .then((task) => {
+          if (!isCurrent() || parentIndicatorVersions.get(taskId) !== version)
+            return;
+          if (
+            getBoardCacheVersion(queryClient, projectId, taskId) !==
+            boardVersion
+          ) {
+            void queryClient.invalidateQueries({ queryKey: key });
+            return;
+          }
+          queryClient.setQueryData<ProjectWithTasks>(key, (board) => {
+            if (!board) return board;
+            const update = (item: ProjectWithTasks["plannedTasks"][number]) =>
+              item.id === taskId
+                ? { ...item, subtaskParents: task.subtaskParents }
+                : item;
+            return {
+              ...board,
+              columns: board.columns.map((column) => ({
+                ...column,
+                tasks: column.tasks.map(update),
+              })),
+              plannedTasks: board.plannedTasks.map(update),
+              archivedTasks: board.archivedTasks.map(update),
+            };
+          });
+        })
+        .catch(() => {
+          if (isCurrent())
+            void queryClient.invalidateQueries({ queryKey: key });
+        });
+      return;
+    }
     if (message.type === "PROJECT_MEMBERS_UPDATED") {
       void queryClient.invalidateQueries({
         predicate: (query) =>

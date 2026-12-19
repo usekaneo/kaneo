@@ -169,6 +169,8 @@ export default function TaskSubtasks({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isAdding || isLinking || deleteTaskId) return;
       const target = e.target as HTMLElement | null;
+      const dialog = target?.closest('[role="dialog"], [role="alertdialog"]');
+      if (dialog && !dialog.contains(container)) return;
       if (
         target?.closest(
           "input, textarea, [contenteditable='true'], .ProseMirror",

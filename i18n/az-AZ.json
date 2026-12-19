@@ -154,7 +154,10 @@
 					"sky": "Səma mavisi"
 				},
 				"statusLoadError": "Project statuses couldn’t be loaded.",
-				"retryUnchanged": "The previous subtask may have been created. Restore the original values and retry, or check the board before closing."
+				"retryUnchanged": "Əvvəlki alt tapşırıq yaradılmış ola bilər. İlkin dəyərləri bərpa edib yenidən cəhd edin və ya bağlamadan əvvəl lövhəni yoxlayın.",
+				"retryChangeTitle": "Alt tapşırıq üçün yeni cəhd başlansın?",
+				"retryChangeDescription": "Əvvəlki alt tapşırıq artıq yaradılmış və ya hələ işlənməkdə ola bilər. Yeni cəhd dublikat yarada bilər. Əvvəlcə lövhəni yoxlayın.",
+				"retryChangeConfirm": "Redakt?y? davam et"
 			}
 		},
 		"plugins": {
@@ -3529,19 +3532,19 @@
 			"completeAria": "Alt tapşırığı tamamlanmış kimi işarələ",
 			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask.",
 			"progress": "{{completed}} of {{total}} subtasks completed",
-			"removeChild": "Unlink subtask {{title}}",
-			"removeParent": "Unlink parent {{title}}",
-			"unlink": "Unlink",
-			"unlinkError": "Failed to unlink task",
-			"addExisting": "Link existing subtask",
-			"chooseParent": "Link parent task",
-			"create": "Create subtask",
-			"linkError": "Failed to link task",
-			"loading": "Loading tasks...",
-			"searchError": "Failed to load tasks",
-			"searchPlaceholder": "Search tasks...",
-			"searchPrompt": "Type to search tasks",
-			"parentIndicator": "Subtask of {{title}}"
+			"removeChild": "{{title}} alt tapşırığının əlaqəsini kəs",
+			"removeParent": "{{title}} əsas tapşırığının əlaqəsini kəs",
+			"unlink": "Əlaqəni kəs",
+			"unlinkError": "Tapşırığın əlaqəsini kəsmək mümkün olmadı",
+			"addExisting": "Mövcud alt tapşırığı əlaqələndir",
+			"chooseParent": "Əsas tapşırığı əlaqələndir",
+			"create": "Alt tapşırıq yarat",
+			"linkError": "Tapşırığı əlaqələndirmək mümkün olmadı",
+			"loading": "Tapşırıqlar yüklənir...",
+			"searchError": "Tapşırıqları yükləmək mümkün olmadı",
+			"searchPlaceholder": "Tapşırıqları axtar...",
+			"searchPrompt": "Axtarmaq üçün yazın",
+			"parentIndicator": "{{title}} tapşırığının alt tapşırığı"
 		},
 		"properties": {
 			"title": "Xüsusiyyətlər",

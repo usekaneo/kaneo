@@ -1459,6 +1459,29 @@
                   "total"
                 ]
               },
+              "subtaskParents": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "projectId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "projectId"
+                  ]
+                },
+                "description": "Accessible parent tasks in the compact board view."
+              },
               "parentSubtaskCounts": {
                 "type": "array",
                 "items": {

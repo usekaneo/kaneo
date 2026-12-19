@@ -334,6 +334,19 @@ describe("cross-project subtask progress", () => {
     expect(fireEvent.keyDown(close, { key: "Escape" })).toBe(true);
     expect(mocks.navigate).not.toHaveBeenCalled();
   });
+  it("does not intercept a nested context-menu dialog", () => {
+    renderCrossProjectChild(false);
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Child" }));
+    render(
+      <div role="dialog" aria-label="Nested create dialog">
+        <button type="button">Create task</button>
+      </div>,
+    );
+    const create = screen.getByRole("button", { name: "Create task" });
+    create.focus();
+    expect(fireEvent.keyDown(create, { key: "Enter" })).toBe(true);
+    expect(mocks.navigate).not.toHaveBeenCalled();
+  });
   it.each([true, false])(
     "displays archived completion=%s without restoring the child on toggle",
     (completed) => {

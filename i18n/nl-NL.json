@@ -154,7 +154,10 @@
 					"sky": "Hemel"
 				},
 				"statusLoadError": "Project statuses couldn’t be loaded.",
-				"retryUnchanged": "The previous subtask may have been created. Restore the original values and retry, or check the board before closing."
+				"retryUnchanged": "De vorige subtaak is mogelijk aangemaakt. Herstel de oorspronkelijke waarden en probeer opnieuw, of controleer het bord voordat je sluit.",
+				"retryChangeTitle": "Een nieuwe poging voor de subtaak starten?",
+				"retryChangeDescription": "De vorige subtaak is mogelijk al aangemaakt of wordt nog verwerkt. Een nieuwe poging kan een duplicaat maken. Controleer eerst het bord.",
+				"retryChangeConfirm": "Doorgaan met bewerken"
 			}
 		},
 		"plugins": {
@@ -3529,19 +3532,19 @@
 			"completeAria": "Markeer subtaak als voltooid",
 			"progress": "{{completed}} van {{total}} subtaken voltooid",
 			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask.",
-			"removeChild": "Unlink subtask {{title}}",
-			"removeParent": "Unlink parent {{title}}",
-			"unlink": "Unlink",
-			"unlinkError": "Failed to unlink task",
-			"addExisting": "Link existing subtask",
-			"chooseParent": "Link parent task",
-			"create": "Create subtask",
-			"linkError": "Failed to link task",
-			"loading": "Loading tasks...",
-			"searchError": "Failed to load tasks",
-			"searchPlaceholder": "Search tasks...",
-			"searchPrompt": "Type to search tasks",
-			"parentIndicator": "Subtask of {{title}}"
+			"removeChild": "Subtaak {{title}} ontkoppelen",
+			"removeParent": "Bovenliggende taak {{title}} ontkoppelen",
+			"unlink": "Ontkoppelen",
+			"unlinkError": "Taak ontkoppelen mislukt",
+			"addExisting": "Bestaande subtaak koppelen",
+			"chooseParent": "Bovenliggende taak koppelen",
+			"create": "Subtaak aanmaken",
+			"linkError": "Taak koppelen mislukt",
+			"loading": "Taken laden...",
+			"searchError": "Taken laden mislukt",
+			"searchPlaceholder": "Taken zoeken...",
+			"searchPrompt": "Typ om taken te zoeken",
+			"parentIndicator": "Subtaak van {{title}}"
 		},
 		"properties": {
 			"title": "Eigenschappen",

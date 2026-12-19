@@ -154,7 +154,10 @@
 					"sky": "天空蓝"
 				},
 				"statusLoadError": "项目状态加载失败。",
-				"retryUnchanged": "The previous subtask may have been created. Restore the original values and retry, or check the board before closing."
+				"retryUnchanged": "之前的子任务可能已创建。请恢复原始值并重试，或在关闭前检查看板。",
+				"retryChangeTitle": "开始新的子任务创建尝试？",
+				"retryChangeDescription": "之前的子任务可能已经创建或仍在处理中。新的尝试可能产生重复任务，请先检查看板。",
+				"retryChangeConfirm": "????"
 			}
 		},
 		"plugins": {
@@ -3529,19 +3532,19 @@
 			"completeAria": "将子任务标记为完成",
 			"progress": "已完成 {{completed}}/{{total}} 个子任务",
 			"noCompletionColumn": "此项目没有可用于完成或重新打开该子任务的列。",
-			"removeChild": "Unlink subtask {{title}}",
-			"removeParent": "Unlink parent {{title}}",
-			"unlink": "Unlink",
-			"unlinkError": "Failed to unlink task",
-			"addExisting": "Link existing subtask",
-			"chooseParent": "Link parent task",
-			"create": "Create subtask",
-			"linkError": "Failed to link task",
-			"loading": "Loading tasks...",
-			"searchError": "Failed to load tasks",
-			"searchPlaceholder": "Search tasks...",
-			"searchPrompt": "Type to search tasks",
-			"parentIndicator": "Subtask of {{title}}"
+			"removeChild": "取消关联子任务 {{title}}",
+			"removeParent": "取消关联父任务 {{title}}",
+			"unlink": "取消关联",
+			"unlinkError": "无法取消关联任务",
+			"addExisting": "关联现有子任务",
+			"chooseParent": "关联父任务",
+			"create": "创建子任务",
+			"linkError": "无法关联任务",
+			"loading": "正在加载任务...",
+			"searchError": "无法加载任务",
+			"searchPlaceholder": "搜索任务...",
+			"searchPrompt": "输入内容以搜索任务",
+			"parentIndicator": "{{title}} 的子任务"
 		},
 		"properties": {
 			"title": "属性",

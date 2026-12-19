@@ -154,7 +154,10 @@
 					"sky": "Cielo"
 				},
 				"statusLoadError": "Project statuses couldn’t be loaded.",
-				"retryUnchanged": "The previous subtask may have been created. Restore the original values and retry, or check the board before closing."
+				"retryUnchanged": "La sottoattività precedente potrebbe essere stata creata. Ripristina i valori originali e riprova oppure controlla la bacheca prima di chiudere.",
+				"retryChangeTitle": "Avviare un nuovo tentativo per la sottoattività?",
+				"retryChangeDescription": "La sottoattività precedente potrebbe essere già stata creata o essere ancora in elaborazione. Un nuovo tentativo può creare un duplicato. Controlla prima la bacheca.",
+				"retryChangeConfirm": "Continua a modificare"
 			}
 		},
 		"plugins": {
@@ -3583,19 +3586,19 @@
 			"completeAria": "Segna sotto-attività come completata",
 			"progress": "{{completed}} di {{total}} sottoattività completate",
 			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask.",
-			"removeChild": "Unlink subtask {{title}}",
-			"removeParent": "Unlink parent {{title}}",
-			"unlink": "Unlink",
-			"unlinkError": "Failed to unlink task",
-			"addExisting": "Link existing subtask",
-			"chooseParent": "Link parent task",
-			"create": "Create subtask",
-			"linkError": "Failed to link task",
-			"loading": "Loading tasks...",
-			"searchError": "Failed to load tasks",
-			"searchPlaceholder": "Search tasks...",
-			"searchPrompt": "Type to search tasks",
-			"parentIndicator": "Subtask of {{title}}"
+			"removeChild": "Scollega sottoattività {{title}}",
+			"removeParent": "Scollega attività principale {{title}}",
+			"unlink": "Scollega",
+			"unlinkError": "Impossibile scollegare l'attività",
+			"addExisting": "Collega sottoattività esistente",
+			"chooseParent": "Collega attività principale",
+			"create": "Crea sottoattività",
+			"linkError": "Impossibile collegare l'attività",
+			"loading": "Caricamento attività...",
+			"searchError": "Impossibile caricare le attività",
+			"searchPlaceholder": "Cerca attività...",
+			"searchPrompt": "Digita per cercare attività",
+			"parentIndicator": "Sottoattività di {{title}}"
 		},
 		"properties": {
 			"title": "Proprietà",

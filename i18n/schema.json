@@ -453,6 +453,15 @@
 								"retryUnchanged": {
 									"type": "string"
 								},
+								"retryChangeTitle": {
+									"type": "string"
+								},
+								"retryChangeDescription": {
+									"type": "string"
+								},
+								"retryChangeConfirm": {
+									"type": "string"
+								},
 								"priority": {
 									"type": "string"
 								},
@@ -591,6 +600,9 @@
 								"successUpdated",
 								"createError",
 								"retryUnchanged",
+								"retryChangeTitle",
+								"retryChangeDescription",
+								"retryChangeConfirm",
 								"priority",
 								"statusFallback",
 								"startDate",

@@ -154,7 +154,10 @@
 					"sky": "スカイ"
 				},
 				"statusLoadError": "Project statuses couldn’t be loaded.",
-				"retryUnchanged": "The previous subtask may have been created. Restore the original values and retry, or check the board before closing."
+				"retryUnchanged": "前のサブタスクは作成された可能性があります。元の値に戻して再試行するか、閉じる前にボードを確認してください。",
+				"retryChangeTitle": "サブタスクの新しい試行を開始しますか？",
+				"retryChangeDescription": "前のサブタスクは既に作成されたか、まだ処理中の可能性があります。新しい試行では重複が作成される場合があります。先にボードを確認してください。",
+				"retryChangeConfirm": "??????"
 			}
 		},
 		"plugins": {
@@ -3475,19 +3478,19 @@
 			"completeAria": "サブタスクを完了にする",
 			"progress": "サブタスク {{total}} 件中 {{completed}} 件完了",
 			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask.",
-			"removeChild": "Unlink subtask {{title}}",
-			"removeParent": "Unlink parent {{title}}",
-			"unlink": "Unlink",
-			"unlinkError": "Failed to unlink task",
-			"addExisting": "Link existing subtask",
-			"chooseParent": "Link parent task",
-			"create": "Create subtask",
-			"linkError": "Failed to link task",
-			"loading": "Loading tasks...",
-			"searchError": "Failed to load tasks",
-			"searchPlaceholder": "Search tasks...",
-			"searchPrompt": "Type to search tasks",
-			"parentIndicator": "Subtask of {{title}}"
+			"removeChild": "サブタスク {{title}} の関連付けを解除",
+			"removeParent": "親タスク {{title}} の関連付けを解除",
+			"unlink": "関連付けを解除",
+			"unlinkError": "タスクの関連付けを解除できませんでした",
+			"addExisting": "既存のサブタスクを関連付け",
+			"chooseParent": "親タスクを関連付け",
+			"create": "サブタスクを作成",
+			"linkError": "タスクを関連付けられませんでした",
+			"loading": "タスクを読み込み中...",
+			"searchError": "タスクを読み込めませんでした",
+			"searchPlaceholder": "タスクを検索...",
+			"searchPrompt": "入力してタスクを検索",
+			"parentIndicator": "{{title}} のサブタスク"
 		},
 		"properties": {
 			"title": "プロパティ",

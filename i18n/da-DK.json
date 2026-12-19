@@ -154,7 +154,10 @@
 					"lagoon": "Lagune",
 					"orchid": "Orkidé"
 				},
-				"retryUnchanged": "The previous subtask may have been created. Restore the original values and retry, or check the board before closing."
+				"retryUnchanged": "Den forrige underopgave kan være oprettet. Gendan de oprindelige værdier og prøv igen, eller tjek tavlen før du lukker.",
+				"retryChangeTitle": "Start et nyt forsøg på underopgaven?",
+				"retryChangeDescription": "Den forrige underopgave kan allerede være oprettet eller stadig være under behandling. Et nyt forsøg kan oprette en dublet. Tjek tavlen først.",
+				"retryChangeConfirm": "Forts?t redigering"
 			}
 		},
 		"plugins": {
@@ -3516,19 +3519,19 @@
 			"deleteDialogDescription": "Dette fjerner opgaven og alle dens data permanent. Handlingen kan ikke fortrydes.",
 			"deleteAction": "Slet opgave",
 			"completeAria": "Markér underopgaven som fuldført",
-			"removeChild": "Unlink subtask {{title}}",
-			"removeParent": "Unlink parent {{title}}",
-			"unlink": "Unlink",
-			"unlinkError": "Failed to unlink task",
-			"addExisting": "Link existing subtask",
-			"chooseParent": "Link parent task",
-			"create": "Create subtask",
-			"linkError": "Failed to link task",
-			"loading": "Loading tasks...",
-			"searchError": "Failed to load tasks",
-			"searchPlaceholder": "Search tasks...",
-			"searchPrompt": "Type to search tasks",
-			"parentIndicator": "Subtask of {{title}}"
+			"removeChild": "Fjern tilknytning til underopgaven {{title}}",
+			"removeParent": "Fjern tilknytning til den overordnede opgave {{title}}",
+			"unlink": "Fjern tilknytning",
+			"unlinkError": "Kunne ikke fjerne tilknytningen",
+			"addExisting": "Tilknyt eksisterende underopgave",
+			"chooseParent": "Tilknyt overordnet opgave",
+			"create": "Opret underopgave",
+			"linkError": "Kunne ikke tilknytte opgaven",
+			"loading": "Indlæser opgaver...",
+			"searchError": "Kunne ikke indlæse opgaver",
+			"searchPlaceholder": "Søg efter opgaver...",
+			"searchPrompt": "Skriv for at søge efter opgaver",
+			"parentIndicator": "Underopgave til {{title}}"
 		},
 		"properties": {
 			"title": "Egenskaber",

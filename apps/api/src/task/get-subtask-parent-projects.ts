@@ -1,7 +1,8 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import db from "../database";
 import { taskRelationTable, taskTable } from "../database/schema";
+import type { TaskReadDatabase } from "./bounded-read";
 
 /** Find boards whose counters depend on a child, including other projects. */
 export async function getSubtaskParentProjects(taskIds: string[]) {
@@ -34,6 +35,23 @@ export async function getSubtaskChildProjects(parentId: string) {
     .where(
       and(
         eq(taskRelationTable.sourceTaskId, parentId),
+        eq(taskRelationTable.relationType, "subtask"),
+      ),
+    );
+}
+
+export async function getSubtaskChildren(
+  parentIds: string[],
+  database: Pick<TaskReadDatabase, "selectDistinct"> = db,
+) {
+  if (parentIds.length === 0) return [];
+  return database
+    .selectDistinct({ id: taskTable.id, projectId: taskTable.projectId })
+    .from(taskRelationTable)
+    .innerJoin(taskTable, eq(taskRelationTable.targetTaskId, taskTable.id))
+    .where(
+      and(
+        inArray(taskRelationTable.sourceTaskId, parentIds),
         eq(taskRelationTable.relationType, "subtask"),
       ),
     );

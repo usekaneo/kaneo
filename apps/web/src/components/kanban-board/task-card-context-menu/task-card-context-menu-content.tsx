@@ -32,6 +32,7 @@ import type getProjects from "@/fetchers/project/get-projects";
 import { useGetColumns } from "@/hooks/queries/column/use-get-columns";
 import useGetProjectMembers from "@/hooks/queries/workspace-users/use-get-project-members";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
+import type { ProjectWithTasks } from "@/types/project";
 import { getColumnIcon } from "@/lib/column";
 import { generateLink } from "@/lib/generate-link";
 import { getInitials } from "@/lib/get-initials";
@@ -64,8 +65,14 @@ export default function TaskCardContextMenuContent({
   const { t } = useTranslation();
   const [createSubtaskOpen, setCreateSubtaskOpen] = useState(false);
   const queryClient = useQueryClient();
-  const { data: columnsData = [] } = useGetColumns(task.projectId);
-  const columns = columnsData.map((col) => ({
+  const { data: columnsData, isError: columnsError } = useGetColumns(
+    task.projectId,
+  );
+  const cachedBoard = queryClient.getQueryData<ProjectWithTasks>([
+    "tasks",
+    task.projectId,
+  ]);
+  const columns = (columnsData ?? cachedBoard?.columns ?? []).map((col) => ({
     slug: col.slug,
     name: col.name,
     icon: col.icon,
@@ -212,6 +219,13 @@ export default function TaskCardContextMenuContent({
               <span>{t("tasks:status.label")}</span>
             </ContextMenuSubTrigger>
             <ContextMenuSubContent className="w-48">
+              {!columnsData && !cachedBoard?.columns && (
+                <ContextMenuItem disabled>
+                  {columnsError
+                    ? t("common:modals.createTask.statusLoadError")
+                    : t("common:empty.loading")}
+                </ContextMenuItem>
+              )}
               {columns.map((col) => (
                 <ContextMenuCheckboxItem
                   key={col.slug}

@@ -154,7 +154,10 @@
 					"sky": "Biru Langit"
 				},
 				"statusLoadError": "Project statuses couldn’t be loaded.",
-				"retryUnchanged": "The previous subtask may have been created. Restore the original values and retry, or check the board before closing."
+				"retryUnchanged": "Subtugas sebelumnya mungkin sudah dibuat. Pulihkan nilai awal dan coba lagi, atau periksa papan sebelum menutup.",
+				"retryChangeTitle": "Mulai percobaan subtugas baru?",
+				"retryChangeDescription": "Subtugas sebelumnya mungkin sudah dibuat atau masih diproses. Percobaan baru dapat membuat duplikat. Periksa papan terlebih dahulu.",
+				"retryChangeConfirm": "Lanjutkan mengedit"
 			}
 		},
 		"plugins": {
@@ -3475,19 +3478,19 @@
 			"completeAria": "Tandai subtugas selesai",
 			"progress": "{{completed}} dari {{total}} subtugas selesai",
 			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask.",
-			"removeChild": "Unlink subtask {{title}}",
-			"removeParent": "Unlink parent {{title}}",
-			"unlink": "Unlink",
-			"unlinkError": "Failed to unlink task",
-			"addExisting": "Link existing subtask",
-			"chooseParent": "Link parent task",
-			"create": "Create subtask",
-			"linkError": "Failed to link task",
-			"loading": "Loading tasks...",
-			"searchError": "Failed to load tasks",
-			"searchPlaceholder": "Search tasks...",
-			"searchPrompt": "Type to search tasks",
-			"parentIndicator": "Subtask of {{title}}"
+			"removeChild": "Hapus tautan subtugas {{title}}",
+			"removeParent": "Hapus tautan tugas induk {{title}}",
+			"unlink": "Hapus tautan",
+			"unlinkError": "Gagal menghapus tautan tugas",
+			"addExisting": "Tautkan subtugas yang ada",
+			"chooseParent": "Tautkan tugas induk",
+			"create": "Buat subtugas",
+			"linkError": "Gagal menautkan tugas",
+			"loading": "Memuat tugas...",
+			"searchError": "Gagal memuat tugas",
+			"searchPlaceholder": "Cari tugas...",
+			"searchPrompt": "Ketik untuk mencari tugas",
+			"parentIndicator": "Subtugas dari {{title}}"
 		},
 		"properties": {
 			"title": "Properti",

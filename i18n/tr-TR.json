@@ -154,7 +154,10 @@
 					"sky": "Gökyüzü"
 				},
 				"statusLoadError": "Project statuses couldn’t be loaded.",
-				"retryUnchanged": "The previous subtask may have been created. Restore the original values and retry, or check the board before closing."
+				"retryUnchanged": "Önceki alt görev oluşturulmuş olabilir. İlk değerleri geri yükleyip yeniden deneyin veya kapatmadan önce panoyu kontrol edin.",
+				"retryChangeTitle": "Alt görev için yeni bir deneme başlatılsın mı?",
+				"retryChangeDescription": "Önceki alt görev oluşturulmuş veya hâlâ işleniyor olabilir. Yeni bir deneme yinelenen bir görev oluşturabilir. Önce panoyu kontrol edin.",
+				"retryChangeConfirm": "D?zenlemeye devam et"
 			}
 		},
 		"plugins": {
@@ -3529,19 +3532,19 @@
 			"completeAria": "Alt talebi tamamlandı olarak işaretle",
 			"progress": "{{total}} alt görevin {{completed}} tanesi tamamlandı",
 			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask.",
-			"removeChild": "Unlink subtask {{title}}",
-			"removeParent": "Unlink parent {{title}}",
-			"unlink": "Unlink",
-			"unlinkError": "Failed to unlink task",
-			"addExisting": "Link existing subtask",
-			"chooseParent": "Link parent task",
-			"create": "Create subtask",
-			"linkError": "Failed to link task",
-			"loading": "Loading tasks...",
-			"searchError": "Failed to load tasks",
-			"searchPlaceholder": "Search tasks...",
-			"searchPrompt": "Type to search tasks",
-			"parentIndicator": "Subtask of {{title}}"
+			"removeChild": "{{title}} alt görevinin bağlantısını kaldır",
+			"removeParent": "{{title}} üst görevinin bağlantısını kaldır",
+			"unlink": "Bağlantıyı kaldır",
+			"unlinkError": "Görev bağlantısı kaldırılamadı",
+			"addExisting": "Mevcut alt görevi bağla",
+			"chooseParent": "Üst görevi bağla",
+			"create": "Alt görev oluştur",
+			"linkError": "Görev bağlanamadı",
+			"loading": "Görevler yükleniyor...",
+			"searchError": "Görevler yüklenemedi",
+			"searchPlaceholder": "Görevlerde ara...",
+			"searchPrompt": "Görev aramak için yazın",
+			"parentIndicator": "{{title}} görevinin alt görevi"
 		},
 		"properties": {
 			"title": "Özellikler",

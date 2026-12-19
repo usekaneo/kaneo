@@ -1,6 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { refreshParentIndicators } from "./refresh-parent-indicators";
+import { getBoardCacheVersion } from "./board-cache-version";
 
 describe("refreshParentIndicators", () => {
   it("removes cached parent titles in the affected workspace and invalidates its boards", async () => {
@@ -24,8 +25,12 @@ describe("refreshParentIndicators", () => {
     });
     client.setQueryData(["tasks", "affected"], makeBoard("workspace"));
     client.setQueryData(["tasks", "other"], makeBoard("other-workspace"));
+    const previousVersion = getBoardCacheVersion(client, "affected", "child");
     const invalidate = vi.spyOn(client, "invalidateQueries");
     await refreshParentIndicators(client, "workspace");
+    expect(getBoardCacheVersion(client, "affected", "child")).not.toBe(
+      previousVersion,
+    );
     expect(client.getQueryData(["tasks", "affected"])).toMatchObject({
       columns: [{ tasks: [{ subtaskParents: [] }] }],
     });

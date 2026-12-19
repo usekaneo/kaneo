@@ -51,6 +51,18 @@ export const taskWithAssigneeSchema = taskSchema
     subtaskCounts: z
       .object({ completed: z.number(), total: z.number() })
       .optional(),
+    subtaskParents: z
+      .array(
+        z.object({
+          id: z.string(),
+          title: z.string(),
+          projectId: z.string(),
+        }),
+      )
+      .optional()
+      .openapi({
+        description: "Accessible parent tasks in the compact board view.",
+      }),
     parentSubtaskCounts: z
       .array(
         z.object({

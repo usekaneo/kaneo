@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import updateColumn from "../../apps/api/src/column/controllers/update-column";
 import db, { schema } from "../../apps/api/src/database";
-import { eventContext } from "../../apps/api/src/events";
+import { eventContext, publishEvent } from "../../apps/api/src/events";
 import { createApp } from "../../apps/api/src/index";
 import deleteProject from "../../apps/api/src/project/controllers/delete-project";
 import { getPublicProject } from "../../apps/api/src/project/controllers/get-public-project";
@@ -17,6 +17,7 @@ import * as subtaskParents from "../../apps/api/src/task/get-subtask-parent-proj
 import getTaskRelations from "../../apps/api/src/task-relation/controllers/get-task-relations";
 import {
   addConnection,
+  broadcastToProject,
   initializeWebSocketAdapter,
   removeConnection,
   shutdownWebSocketAdapter,
@@ -763,4 +764,180 @@ it("returns bounded board refresh descriptions and current parent progress", asy
     parentSubtaskCounts: [{ taskId: parent.id, completed: 1, total: 1 }],
   });
   expect(body).not.toHaveProperty("workspaceId");
+});
+
+it("returns only accessible parents on authenticated board card refreshes", async () => {
+  await resetTestDatabase();
+  const member = await createWorkspaceMember();
+  const visible = await createProjectFixture({
+    workspaceId: member.workspace.id,
+  });
+  const hidden = await createProjectFixture({
+    workspaceId: member.workspace.id,
+  });
+  const child = await addTask(visible.project.id);
+  const allowedParent = await addTask(visible.project.id);
+  const hiddenParent = await addTask(hidden.project.id);
+  await relate(allowedParent.id, child.id);
+  await relate(hiddenParent.id, child.id);
+  await db.insert(schema.workspaceMemberAccessTable).values({
+    workspaceId: member.workspace.id,
+    userId: member.user.id,
+    projectAccess: "selected",
+  });
+  await db.insert(schema.workspaceMemberProjectTable).values({
+    workspaceId: member.workspace.id,
+    userId: member.user.id,
+    projectId: visible.project.id,
+  });
+  mockAuthenticatedSession(member.user);
+  const response = await createApp().app.request(
+    `/api/task/${child.id}?view=board`,
+  );
+  expect(response.status).toBe(200);
+  expect((await response.json()).subtaskParents).toEqual([
+    {
+      id: allowedParent.id,
+      title: allowedParent.title,
+      projectId: visible.project.id,
+    },
+  ]);
+  expect(await getTask(child.id, true)).not.toHaveProperty("subtaskParents");
+});
+
+it("sends a targeted child update when a parent title changes", async () => {
+  await resetTestDatabase();
+  const member = await createWorkspaceMember();
+  const parentProject = await createProjectFixture({
+    workspaceId: member.workspace.id,
+  });
+  const childProject = await createProjectFixture({
+    workspaceId: member.workspace.id,
+  });
+  const parent = await addTask(parentProject.project.id);
+  const child = await addTask(childProject.project.id);
+  await relate(parent.id, child.id);
+  await initializeWebSocketAdapter();
+  const send = vi.fn();
+  const connection = addConnection(
+    childProject.project.id,
+    { send } as never,
+    member.user.id,
+    "viewer",
+    member.workspace.id,
+  );
+  try {
+    await publishEvent(
+      "task.title_changed",
+      {
+        taskId: parent.id,
+        projectId: parentProject.project.id,
+        workspaceId: member.workspace.id,
+      },
+      { waitForHandlers: true },
+    );
+    await vi.waitFor(() => expect(send).toHaveBeenCalled());
+    expect(JSON.parse(send.mock.calls[0][0])).toEqual({
+      type: "TASK_UPDATED",
+      projectId: childProject.project.id,
+      taskId: child.id,
+      parentIndicatorOnly: true,
+    });
+  } finally {
+    removeConnection(childProject.project.id, connection);
+    await shutdownWebSocketAdapter();
+  }
+});
+
+it("refreshes surviving children when parents are deleted in bulk", async () => {
+  await resetTestDatabase();
+  const member = await createWorkspaceMember({ role: "owner" });
+  const parentProject = await createProjectFixture({
+    workspaceId: member.workspace.id,
+  });
+
+  const childProject = await createProjectFixture({
+    workspaceId: member.workspace.id,
+  });
+  const parent = await addTask(parentProject.project.id);
+  const child = await addTask(childProject.project.id);
+  await relate(parent.id, child.id);
+  await initializeWebSocketAdapter();
+  const send = vi.fn();
+  const connection = addConnection(
+    childProject.project.id,
+    { send } as never,
+    member.user.id,
+    "viewer",
+    member.workspace.id,
+  );
+  try {
+    mockAuthenticatedSession(member.user);
+    const response = await createApp().app.request("/api/task/bulk", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ taskIds: [parent.id], operation: "delete" }),
+    });
+    expect(response.status).toBe(200);
+    await vi.waitFor(() => expect(send).toHaveBeenCalled());
+    expect(JSON.parse(send.mock.calls[0][0])).toEqual({
+      type: "TASK_UPDATED",
+      projectId: childProject.project.id,
+      taskId: child.id,
+      parentIndicatorOnly: true,
+    });
+    expect(
+      (await getTask(child.id, true, member.user.id)).subtaskParents,
+    ).toEqual([]);
+  } finally {
+    removeConnection(childProject.project.id, connection);
+    await shutdownWebSocketAdapter();
+  }
+});
+
+it("keeps a child update and its parent indicator refresh in the same broadcast batch", async () => {
+  await resetTestDatabase();
+  const member = await createWorkspaceMember();
+  const { project } = await createProjectFixture({
+    workspaceId: member.workspace.id,
+  });
+  const child = await addTask(project.id);
+  await initializeWebSocketAdapter();
+  const send = vi.fn();
+  const connection = addConnection(
+    project.id,
+    { send } as never,
+    member.user.id,
+    "viewer",
+    member.workspace.id,
+  );
+  try {
+    broadcastToProject(project.id, {
+      type: "TASK_UPDATED",
+      projectId: project.id,
+      taskId: child.id,
+    });
+    broadcastToProject(project.id, {
+      type: "TASK_UPDATED",
+      projectId: project.id,
+      taskId: child.id,
+      parentIndicatorOnly: true,
+    });
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    const messages = send.mock.calls.map(([message]) => JSON.parse(message));
+    expect(messages).toEqual(
+      expect.arrayContaining([
+        { type: "TASK_UPDATED", projectId: project.id, taskId: child.id },
+        {
+          type: "TASK_UPDATED",
+          projectId: project.id,
+          taskId: child.id,
+          parentIndicatorOnly: true,
+        },
+      ]),
+    );
+  } finally {
+    removeConnection(project.id, connection);
+    await shutdownWebSocketAdapter();
+  }
 });

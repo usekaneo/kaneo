@@ -247,6 +247,7 @@ function CreateTaskModalContent({
   const [createMore, setCreateMore] = useState(false);
   const [labels, setLabels] = useState<Label[]>([]);
   const [discardConfirmationOpen, setDiscardConfirmationOpen] = useState(false);
+  const [retryConfirmationOpen, setRetryConfirmationOpen] = useState(false);
 
   const [labelsOpen, setLabelsOpen] = useState(false);
   const [labelsStep, setLabelsStep] = useState<PopoverStep>("select");
@@ -562,7 +563,8 @@ function CreateTaskModalContent({
         const pending = pendingSubtaskRef.current;
         firstSubtaskAttempt = !pending;
         if (pending && pending.payload !== payload) {
-          throw new Error(t("common:modals.createTask.retryUnchanged"));
+          setRetryConfirmationOpen(true);
+          return;
         }
         creationId =
           pending?.id ??
@@ -675,6 +677,7 @@ function CreateTaskModalContent({
       if (
         !open ||
         discardConfirmationOpen ||
+        retryConfirmationOpen ||
         isComposing(e) ||
         e.target === titleRef.current
       )
@@ -685,7 +688,7 @@ function CreateTaskModalContent({
         titleRef.current?.form?.requestSubmit();
       }
     },
-    [open, discardConfirmationOpen, titleRef],
+    [open, discardConfirmationOpen, retryConfirmationOpen, titleRef],
   );
 
   useEffect(() => {
@@ -1397,6 +1400,39 @@ function CreateTaskModalContent({
               onClick={closeAndReset}
             >
               {t("common:modals.createTask.discardButton")}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog
+        open={retryConfirmationOpen}
+        onOpenChange={setRetryConfirmationOpen}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t("common:modals.createTask.retryChangeTitle")}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("common:modals.createTask.retryChangeDescription")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogClose
+              render={<Button type="button" variant="outline" size="sm" />}
+            >
+              {t("common:actions.cancel")}
+            </AlertDialogClose>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={() => {
+                pendingSubtaskRef.current = null;
+                setRetryConfirmationOpen(false);
+              }}
+            >
+              {t("common:modals.createTask.retryChangeConfirm")}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
