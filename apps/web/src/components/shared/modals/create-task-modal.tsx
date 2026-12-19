@@ -89,6 +89,7 @@ type CreateTaskModalProps = {
   open: boolean;
   onClose: () => void;
   status?: string;
+  initialColumnId?: string | null;
   projectId?: string;
   instant?: boolean;
 };
@@ -125,6 +126,7 @@ function CreateTaskModalContent({
   open,
   onClose,
   status,
+  initialColumnId,
   projectId,
   instant = false,
 }: CreateTaskModalProps) {
@@ -314,7 +316,7 @@ function CreateTaskModalContent({
     if (!canSetRecurrence) setRecurrence(null);
   }, [canSetRecurrence]);
   const awaitingColumns =
-    (!status || !!chosenStatus) &&
+    (!status || !!chosenStatus || initialColumnId !== undefined) &&
     Boolean(resolvedProjectId) &&
     (!projectColumns || columnsFetching || columnsError);
 
@@ -497,20 +499,28 @@ function CreateTaskModalContent({
     const description = descriptionRef.current.trim();
     try {
       let submitStatus = taskStatus;
-      if (!status || chosenStatus) {
+      if (!status || chosenStatus || initialColumnId !== undefined) {
         const workflow = await refetchColumns();
         if (!activeRef.current) return;
         if (workflow.isError || !workflow.data)
           throw new Error(t("common:modals.createTask.statusLoadError"));
-        if (!chosenStatus) {
+        const selectedColumn =
+          chosenStatus ??
+          (initialColumnId !== undefined && status
+            ? { slug: status, columnId: initialColumnId }
+            : undefined);
+        if (!selectedColumn) {
           submitStatus = getInitialTaskColumn(workflow.data)?.slug ?? "planned";
-        } else if (chosenStatus.slug !== "planned") {
+        } else if (
+          selectedColumn.slug !== "planned" ||
+          (!chosenStatus && initialColumnId !== undefined)
+        ) {
           const target = selectableTaskColumns(workflow.data).find(
-            (column) => column.slug === chosenStatus.slug,
+            (column) => column.slug === selectedColumn.slug,
           );
           if (
             !target ||
-            target.id !== chosenStatus.columnId ||
+            target.id !== selectedColumn.columnId ||
             (target.isFinal && recurrence)
           ) {
             setChosenStatus(undefined);

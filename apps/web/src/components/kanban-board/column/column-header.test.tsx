@@ -26,9 +26,6 @@ vi.mock("@/hooks/use-workspace-permission", () => ({
     canCreateTasks: () => true,
   }),
 }));
-vi.mock("@/components/shared/modals/create-task-modal", () => ({
-  default: () => null,
-}));
 vi.mock("../../shared/modals/archive-tasks-modal", () => ({
   ArchiveTasksModal: (props: typeof m.archive) => {
     m.archive = props;
@@ -54,6 +51,7 @@ it("prevents archive confirmation while the board is partial and includes hidden
       workspaceId="w"
       column={column}
       archiveTasks={column.tasks}
+      onCreateTask={vi.fn()}
     />,
   );
   fireEvent.click(screen.getByTitle(/archiveAllTooltip/));
@@ -63,6 +61,7 @@ it("prevents archive confirmation while the board is partial and includes hidden
       workspaceId="w"
       column={column}
       archiveTasks={[{ ...column.tasks[0], id: "swap" }]}
+      onCreateTask={vi.fn()}
     />,
   );
   expect(m.archive.disabled).toBe(true);
@@ -76,6 +75,7 @@ it("prevents archive confirmation while the board is partial and includes hidden
       workspaceId="w"
       column={column}
       archiveTasks={column.tasks}
+      onCreateTask={vi.fn()}
       disableCollectionActions
     />,
   );
@@ -97,6 +97,7 @@ it("prevents archive confirmation while the board is partial and includes hidden
       workspaceId="w"
       column={column}
       archiveTasks={complete.tasks}
+      onCreateTask={vi.fn()}
     />,
   );
   expect(m.archive.disabled).toBe(true);

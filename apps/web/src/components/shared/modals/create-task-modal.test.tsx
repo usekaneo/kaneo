@@ -17,6 +17,7 @@ import {
   vi,
 } from "vite-plus/test";
 
+import { toast } from "@/lib/toast";
 import CreateTaskModal from "./create-task-modal";
 
 function createTestQueryClient() {
@@ -908,6 +909,58 @@ describe("CreateTaskModal", () => {
         expect.objectContaining({ status: "planned" }),
       ),
     );
+  });
+
+  it("creates in the requested board column after confirming its identity", async () => {
+    render(
+      <CreateTaskModal
+        open
+        projectId="project-1"
+        status="to-do"
+        initialColumnId="todo"
+        onClose={vi.fn()}
+      />,
+      { wrapper: createWrapper() },
+    );
+    enterTitle();
+    submit();
+    await vi.waitFor(() =>
+      expect(createTask).toHaveBeenCalledWith(
+        expect.objectContaining({ projectId: "project-1", status: "to-do" }),
+      ),
+    );
+  });
+
+  it("does not create in an ambiguous or replaced board column", async () => {
+    projectColumns = [
+      { id: "todo", slug: "to-do", name: "To Do", isFinal: false },
+      { id: "other", slug: "to-do", name: "Other", isFinal: false },
+    ];
+    render(
+      <CreateTaskModal
+        open
+        projectId="project-1"
+        status="to-do"
+        initialColumnId="todo"
+        onClose={vi.fn()}
+      />,
+      { wrapper: createWrapper() },
+    );
+    enterTitle();
+    submit();
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "common:modals.createTask.statusLoadError",
+      ),
+    );
+    expect(createTask).not.toHaveBeenCalled();
+
+    projectColumns = [
+      { id: "replacement", slug: "to-do", name: "To Do", isFinal: false },
+    ];
+    submit();
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
+    expect(createTask).not.toHaveBeenCalled();
   });
 
   it("hides the picker when a project is in scope from the route", () => {
