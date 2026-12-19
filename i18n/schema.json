@@ -450,6 +450,9 @@
 								"createError": {
 									"type": "string"
 								},
+								"retryUnchanged": {
+									"type": "string"
+								},
 								"priority": {
 									"type": "string"
 								},
@@ -587,6 +590,7 @@
 								"successCreated",
 								"successUpdated",
 								"createError",
+								"retryUnchanged",
 								"priority",
 								"statusFallback",
 								"startDate",

@@ -68,6 +68,7 @@ async function createTask({
   customFields,
   draftAssetIds,
   parentTaskId,
+  creationId,
 }: {
   projectId: string;
   currentUserId: string;
@@ -82,6 +83,7 @@ async function createTask({
   customFields?: CustomFieldInput[];
   draftAssetIds?: string[];
   parentTaskId?: string;
+  creationId?: string;
 }) {
   const resolvedStatus = status || "to-do";
   const resolvedPriority = priority || "no-priority";
@@ -195,6 +197,7 @@ async function createTask({
       const [task] = await tx
         .insert(taskTable)
         .values({
+          id: creationId,
           projectId,
           userId: normalizedUserId ?? null,
           title: title || "",
@@ -208,7 +211,14 @@ async function createTask({
           number: taskNumber,
           position: nextPosition,
         })
+        .onConflictDoNothing({ target: taskTable.id })
         .returning();
+
+      if (!task) {
+        throw new HTTPException(409, {
+          message: "The supplied creation ID is already in use",
+        });
+      }
 
       if (task && draftAssetIds?.length) {
         const referenced = extractAssetIds(description);

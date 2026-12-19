@@ -118,6 +118,7 @@
 				"successCreated": "Task created successfully",
 				"successUpdated": "Task updated successfully",
 				"createError": "Failed to create task",
+				"retryUnchanged": "The previous subtask may have been created. Restore the original values and retry, or check the board before closing.",
 				"priority": "Priority",
 				"statusFallback": "In Progress",
 				"startDate": "Start date",

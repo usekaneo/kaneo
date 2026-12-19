@@ -13622,6 +13622,11 @@
                     "minLength": 1,
                     "description": "Create a subtask of this task in the same project."
                   },
+                  "creationId": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{32}$",
+                    "description": "Client-generated 128-bit hexadecimal task ID for safely retrying subtask creation. Requires parentTaskId; reusing an existing ID returns 409."
+                  },
                   "customFields": {
                     "type": "array",
                     "items": {
@@ -13694,6 +13699,16 @@
           },
           "404": {
             "description": "Project not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The supplied creation ID is already in use",
             "content": {
               "application/json": {
                 "schema": {

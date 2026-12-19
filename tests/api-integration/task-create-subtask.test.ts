@@ -42,7 +42,7 @@ async function setup(role = "member") {
   return { ...member, project, parent };
 }
 
-function create(projectId: string, parentTaskId?: string) {
+function create(projectId: string, parentTaskId?: string, creationId?: string) {
   return createApp().app.request(`/api/task/${projectId}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -52,6 +52,7 @@ function create(projectId: string, parentTaskId?: string) {
       status: "to-do",
       priority: "no-priority",
       parentTaskId,
+      creationId,
     }),
   });
 }
@@ -80,6 +81,36 @@ describe("atomic subtask creation", () => {
         targetTaskId: child.id,
       }),
     );
+  });
+
+  it("rejects repeated and concurrent creation IDs without creating extra tasks", async () => {
+    const ctx = await setup();
+    const creationId = "a".repeat(32);
+    const responses = await Promise.all([
+      create(ctx.project.id, ctx.parent.id, creationId),
+      create(ctx.project.id, ctx.parent.id, creationId),
+    ]);
+    expect(responses.map((response) => response.status).sort()).toEqual([
+      200, 409,
+    ]);
+    expect(
+      (await create(ctx.project.id, ctx.parent.id, creationId)).status,
+    ).toBe(409);
+    expect(await db.query.taskTable.findMany()).toHaveLength(2);
+    expect(await db.query.taskRelationTable.findMany()).toHaveLength(1);
+    expect(
+      await db.query.projectTable.findFirst({
+        where: eq(schema.projectTable.id, ctx.project.id),
+      }),
+    ).toMatchObject({ lastTaskNumber: 2 });
+  });
+
+  it("rejects a creation ID without a parent", async () => {
+    const ctx = await setup();
+    expect(
+      (await create(ctx.project.id, undefined, "a".repeat(32))).status,
+    ).toBe(400);
+    expect(await db.query.taskTable.findMany()).toHaveLength(1);
   });
 
   it("rolls back the task and number for a missing or other-project parent", async () => {

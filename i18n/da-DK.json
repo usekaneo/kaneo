@@ -153,7 +153,8 @@
 					"sky": "Himmel",
 					"lagoon": "Lagune",
 					"orchid": "Orkidé"
-				}
+				},
+				"retryUnchanged": "The previous subtask may have been created. Restore the original values and retry, or check the board before closing."
 			}
 		},
 		"plugins": {

@@ -18,6 +18,8 @@ import {
 } from "vite-plus/test";
 
 import CreateTaskModal from "./create-task-modal";
+import { toast } from "@/lib/toast";
+import { HttpError } from "@/lib/http-error";
 
 function createTestQueryClient() {
   return new QueryClient({
@@ -247,6 +249,65 @@ describe("CreateTaskModal", () => {
         parentTaskId: "parent-1",
         status: "planned",
       }),
+    );
+  });
+
+  it("reuses the subtask creation ID only for the unchanged failed submission", async () => {
+    createTask.mockRejectedValueOnce(new Error("offline"));
+    render(
+      <CreateTaskModal
+        open
+        projectId="project-1"
+        parentTaskId="parent-1"
+        status="planned"
+        onClose={vi.fn()}
+      />,
+      { wrapper: createWrapper() },
+    );
+    enterTitle();
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledOnce());
+    const first = createTask.mock.calls[0][0];
+    expect(first.creationId).toMatch(/^[a-f0-9]{32}$/);
+
+    enterTitle("Changed");
+    submit();
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "common:modals.createTask.retryUnchanged",
+      ),
+    );
+    expect(createTask).toHaveBeenCalledOnce();
+
+    enterTitle();
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledTimes(2));
+    expect(createTask.mock.calls[1][0].creationId).toBe(first.creationId);
+  });
+
+  it("allows edits after a definite first-attempt validation error", async () => {
+    createTask.mockRejectedValueOnce(new HttpError(400, "Invalid task"));
+    render(
+      <CreateTaskModal
+        open
+        projectId="project-1"
+        parentTaskId="parent-1"
+        status="planned"
+        onClose={vi.fn()}
+      />,
+      { wrapper: createWrapper() },
+    );
+    enterTitle();
+    submit();
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Invalid task"),
+    );
+    enterTitle("Changed");
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledTimes(2));
+    expect(createTask.mock.calls[1][0]).toMatchObject({ title: "Changed" });
+    expect(createTask.mock.calls[1][0].creationId).not.toBe(
+      createTask.mock.calls[0][0].creationId,
     );
   });
 

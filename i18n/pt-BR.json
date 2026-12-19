@@ -153,7 +153,8 @@
 					"orchid": "Orquídea",
 					"sky": "Céu"
 				},
-				"statusLoadError": "Não foi possível carregar os status dos projetos."
+				"statusLoadError": "Não foi possível carregar os status dos projetos.",
+				"retryUnchanged": "The previous subtask may have been created. Restore the original values and retry, or check the board before closing."
 			}
 		},
 		"plugins": {

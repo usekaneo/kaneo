@@ -1,6 +1,8 @@
 import { client } from "@kaneo/libs";
 import type { InferRequestType } from "hono/client";
 import { HttpError } from "@/lib/http-error";
+import getTask from "./get-task";
+import getTaskRelations from "../task-relation/get-task-relations";
 
 export type CreateTaskRequest = InferRequestType<
   (typeof client)["task"][":projectId"]["$post"]
@@ -20,6 +22,7 @@ async function createTask(
   draftAssetIds?: string[],
   recurrence?: CreateTaskRequest["recurrence"],
   parentTaskId?: string,
+  creationId?: string,
 ) {
   if (!projectId) {
     throw new Error("No project selected for task creation");
@@ -38,9 +41,26 @@ async function createTask(
       customFields,
       draftAssetIds,
       parentTaskId,
+      creationId,
     },
     param: { projectId },
   });
+
+  if (response.status === 409 && creationId && parentTaskId) {
+    const task = await getTask(creationId);
+    const relations = await getTaskRelations(creationId);
+    if (
+      task.projectId === projectId &&
+      relations.some(
+        (relation) =>
+          relation.sourceTaskId === parentTaskId &&
+          relation.targetTaskId === creationId &&
+          relation.relationType === "subtask",
+      )
+    ) {
+      return task;
+    }
+  }
 
   if (!response.ok) {
     throw await HttpError.fromResponse(response);

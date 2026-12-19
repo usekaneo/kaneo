@@ -153,7 +153,8 @@
 					"orchid": "Орхидея",
 					"sky": "Небо"
 				},
-				"statusLoadError": "Не удалось загрузить статусы проекта."
+				"statusLoadError": "Не удалось загрузить статусы проекта.",
+				"retryUnchanged": "The previous subtask may have been created. Restore the original values and retry, or check the board before closing."
 			}
 		},
 		"plugins": {

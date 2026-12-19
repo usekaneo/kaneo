@@ -23,6 +23,7 @@ function useCreateTask() {
       draftAssetIds,
       recurrence,
       parentTaskId,
+      creationId,
     }: CreateTaskRequest) =>
       createTask(
         title,
@@ -37,6 +38,7 @@ function useCreateTask() {
         draftAssetIds,
         recurrence,
         parentTaskId,
+        creationId,
       ),
     onSuccess: (_data, variables) => {
       invalidateMyWork(queryClient);

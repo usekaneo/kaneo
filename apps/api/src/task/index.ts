@@ -318,6 +318,7 @@ const createTaskRoute = createRoute({
       "No access to the project, missing task:create, or missing task:update when linking a parent",
     ),
     404: errorResponse("Project not found"),
+    409: errorResponse("The supplied creation ID is already in use"),
   },
 });
 
@@ -998,6 +999,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       customFields,
       draftAssetIds,
       parentTaskId,
+      creationId,
     } = c.req.valid("json");
 
     if (
@@ -1034,6 +1036,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       customFields,
       draftAssetIds,
       parentTaskId,
+      creationId,
     });
 
     return c.json(task, 200);

@@ -153,7 +153,8 @@
 					"orchid": "Orchidee",
 					"sky": "Himmel"
 				},
-				"statusLoadError": "Die Projektstatus konnten nicht geladen werden."
+				"statusLoadError": "Die Projektstatus konnten nicht geladen werden.",
+				"retryUnchanged": "Die vorherige Unteraufgabe wurde möglicherweise erstellt. Stelle die ursprünglichen Werte wieder her und versuche es erneut oder überprüfe das Board vor dem Schließen."
 			}
 		},
 		"plugins": {
