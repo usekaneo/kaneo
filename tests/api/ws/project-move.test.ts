@@ -33,12 +33,12 @@ const m = vi.hoisted(() => ({
   publish: vi.fn(),
   on: vi.fn(),
   relationTaskProject: vi.fn(),
-  childProjects: vi.fn(),
+  children: vi.fn(),
 }));
 vi.mock("../../../apps/api/src/task/get-subtask-parent-projects", () => ({
   getRelationTaskProject: m.relationTaskProject,
   getSubtaskParentProjects: vi.fn(async () => []),
-  getSubtaskChildProjects: m.childProjects,
+  getSubtaskChildren: m.children,
 }));
 vi.mock(
   "../../../apps/api/src/ws/workspace-access",
@@ -141,7 +141,7 @@ beforeEach(() => {
   m.relationTaskProject.mockImplementation(async (id: string) => [
     { projectId: id === "parent" ? "parent-project" : "child-project" },
   ]);
-  m.childProjects.mockResolvedValue([]);
+  m.children.mockResolvedValue([]);
 });
 afterEach(async () => {
   await shutdownWebSocketAdapter();
@@ -175,7 +175,7 @@ describe("cross-project relation deletion", () => {
     vi.useFakeTimers();
     await initializeWebSocketAdapter();
     const child = connect("child-project");
-    m.childProjects.mockResolvedValue([{ projectId: "child-project" }]);
+    m.children.mockResolvedValue([{ id: "child", projectId: "child-project" }]);
     await titleChanged({
       projectId: "parent-project",
       taskId: "parent",
@@ -184,11 +184,13 @@ describe("cross-project relation deletion", () => {
     await vi.advanceTimersByTimeAsync(100);
     expect(child.send).toHaveBeenCalledWith(
       JSON.stringify({
-        type: "TASK_RELATION_UPDATED",
+        type: "TASK_UPDATED",
         projectId: "child-project",
-        taskId: "",
+        taskId: "child",
+        parentIndicatorOnly: true,
       }),
     );
+    expect(child.send.mock.calls[0][0]).not.toContain("Private parent title");
   });
 });
 describe("project move revocation", () => {
