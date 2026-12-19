@@ -153,7 +153,8 @@
 					"orchid": "ऑर्किड",
 					"sky": "आकाश"
 				},
-				"statusLoadError": "Project statuses couldn’t be loaded."
+				"statusLoadError": "Project statuses couldn’t be loaded.",
+				"statusChangedError": "The selected status is unavailable or has changed. Choose a status again."
 			}
 		},
 		"plugins": {

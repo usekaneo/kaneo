@@ -931,10 +931,106 @@ describe("CreateTaskModal", () => {
     );
   });
 
-  it("does not create in an ambiguous or replaced board column", async () => {
+  it.each([null, undefined])(
+    "keeps the supplied status when the board column has no ID (%s)",
+    async (initialColumnId) => {
+      projectColumns = undefined;
+      columnsFetching = true;
+      render(
+        <CreateTaskModal
+          open
+          projectId="project-1"
+          status="to-do"
+          initialColumnId={initialColumnId}
+          onClose={vi.fn()}
+        />,
+        { wrapper: createWrapper() },
+      );
+      enterTitle();
+      submit();
+      await vi.waitFor(() =>
+        expect(createTask).toHaveBeenCalledWith(
+          expect.objectContaining({ status: "to-do" }),
+        ),
+      );
+      expect(refetchColumns).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    {
+      name: "ambiguous",
+      status: "to-do",
+      columnId: "todo",
+      columns: [
+        { id: "todo", slug: "to-do", name: "To Do", isFinal: false },
+        { id: "other", slug: "to-do", name: "Other", isFinal: false },
+      ],
+    },
+    {
+      name: "replaced",
+      status: "to-do",
+      columnId: "todo",
+      columns: [
+        { id: "replacement", slug: "to-do", name: "To Do", isFinal: false },
+      ],
+    },
+    {
+      name: "reserved planned",
+      status: "planned",
+      columnId: "planned-column",
+      columns: [
+        {
+          id: "planned-column",
+          slug: "planned",
+          name: "Planned column",
+          isFinal: false,
+        },
+      ],
+    },
+  ])("lets the user recover from an $name board column", async (scenario) => {
     projectColumns = [
-      { id: "todo", slug: "to-do", name: "To Do", isFinal: false },
-      { id: "other", slug: "to-do", name: "Other", isFinal: false },
+      ...scenario.columns,
+      { id: "ready", slug: "ready", name: "Ready", isFinal: false },
+    ];
+    render(
+      <CreateTaskModal
+        open
+        projectId="project-1"
+        status={scenario.status}
+        initialColumnId={scenario.columnId}
+        onClose={vi.fn()}
+      />,
+      { wrapper: createWrapper() },
+    );
+    enterTitle();
+    submit();
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "common:modals.createTask.statusChangedError",
+      ),
+    );
+    expect(createTask).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "common:modals.createTask.statusChangedError",
+    );
+    expect(
+      screen.getByText("common:modals.createTask.createButton"),
+    ).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: /tasks:status.label/ }));
+    fireEvent.click(await screen.findByText("Ready"));
+    submit();
+    await vi.waitFor(() =>
+      expect(createTask).toHaveBeenCalledWith(
+        expect.objectContaining({ status: "ready" }),
+      ),
+    );
+  });
+
+  it("allows explicitly selecting a replacement column with the same status", async () => {
+    projectColumns = [
+      { id: "replacement", slug: "to-do", name: "To Do", isFinal: false },
     ];
     render(
       <CreateTaskModal
@@ -948,19 +1044,51 @@ describe("CreateTaskModal", () => {
     );
     enterTitle();
     submit();
-    await vi.waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith(
-        "common:modals.createTask.statusLoadError",
-      ),
-    );
+    await screen.findByRole("alert");
     expect(createTask).not.toHaveBeenCalled();
 
-    projectColumns = [
-      { id: "replacement", slug: "to-do", name: "To Do", isFinal: false },
-    ];
+    fireEvent.click(screen.getByRole("button", { name: /tasks:status.label/ }));
+    fireEvent.click((await screen.findAllByText("To Do")).at(-1)!);
     submit();
-    await vi.waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() =>
+      expect(createTask).toHaveBeenCalledWith(
+        expect.objectContaining({ status: "to-do" }),
+      ),
+    );
+  });
+
+  it("allows selecting the planned backlog after rejecting a planned column", async () => {
+    projectColumns = [
+      {
+        id: "planned-column",
+        slug: "planned",
+        name: "Planned",
+        isFinal: false,
+      },
+    ];
+    render(
+      <CreateTaskModal
+        open
+        projectId="project-1"
+        status="planned"
+        initialColumnId="planned-column"
+        onClose={vi.fn()}
+      />,
+      { wrapper: createWrapper() },
+    );
+    enterTitle();
+    submit();
+    await screen.findByRole("alert");
     expect(createTask).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: /tasks:status.label/ }));
+    fireEvent.click(await screen.findByText("tasks:status.planned"));
+    submit();
+    await vi.waitFor(() =>
+      expect(createTask).toHaveBeenCalledWith(
+        expect.objectContaining({ status: "planned" }),
+      ),
+    );
   });
 
   it("hides the picker when a project is in scope from the route", () => {

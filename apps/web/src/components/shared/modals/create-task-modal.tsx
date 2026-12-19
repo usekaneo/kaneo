@@ -301,6 +301,7 @@ function CreateTaskModalContent({
     slug: string;
     columnId?: string;
   }>();
+  const [requiresStatusSelection, setRequiresStatusSelection] = useState(false);
   const columns = useMemo(
     () => selectableTaskColumns(projectColumns),
     [projectColumns],
@@ -316,7 +317,7 @@ function CreateTaskModalContent({
     if (!canSetRecurrence) setRecurrence(null);
   }, [canSetRecurrence]);
   const awaitingColumns =
-    (!status || !!chosenStatus || initialColumnId !== undefined) &&
+    (!status || !!chosenStatus || initialColumnId != null) &&
     Boolean(resolvedProjectId) &&
     (!projectColumns || columnsFetching || columnsError);
 
@@ -477,6 +478,7 @@ function CreateTaskModalContent({
       pendingUploadsRef.current > 0 ||
       !canCreateTaskCapability ||
       awaitingColumns ||
+      requiresStatusSelection ||
       !title.trim() ||
       !resolvedProjectId ||
       assigneeUnconfirmed ||
@@ -499,21 +501,21 @@ function CreateTaskModalContent({
     const description = descriptionRef.current.trim();
     try {
       let submitStatus = taskStatus;
-      if (!status || chosenStatus || initialColumnId !== undefined) {
+      if (!status || chosenStatus || initialColumnId != null) {
         const workflow = await refetchColumns();
         if (!activeRef.current) return;
         if (workflow.isError || !workflow.data)
           throw new Error(t("common:modals.createTask.statusLoadError"));
         const selectedColumn =
           chosenStatus ??
-          (initialColumnId !== undefined && status
+          (initialColumnId != null && status
             ? { slug: status, columnId: initialColumnId }
             : undefined);
         if (!selectedColumn) {
           submitStatus = getInitialTaskColumn(workflow.data)?.slug ?? "planned";
         } else if (
           selectedColumn.slug !== "planned" ||
-          (!chosenStatus && initialColumnId !== undefined)
+          (!chosenStatus && initialColumnId != null)
         ) {
           const target = selectableTaskColumns(workflow.data).find(
             (column) => column.slug === selectedColumn.slug,
@@ -524,7 +526,8 @@ function CreateTaskModalContent({
             (target.isFinal && recurrence)
           ) {
             setChosenStatus(undefined);
-            throw new Error(t("common:modals.createTask.statusLoadError"));
+            setRequiresStatusSelection(true);
+            throw new Error(t("common:modals.createTask.statusChangedError"));
           }
         }
       }
@@ -892,13 +895,14 @@ function CreateTaskModalContent({
                   columnsError ||
                   isSubmitting
                 }
-                onSelect={(slug) =>
+                onSelect={(slug) => {
                   setChosenStatus({
                     slug,
                     columnId: columns.find((column) => column.slug === slug)
                       ?.id,
-                  })
-                }
+                  });
+                  setRequiresStatusSelection(false);
+                }}
               />
 
               <Popover open={startDateOpen} onOpenChange={setStartDateOpen}>
@@ -1281,6 +1285,11 @@ function CreateTaskModalContent({
               </Button>
             </div>
           )}
+          {requiresStatusSelection && (
+            <p role="alert" className="px-6 py-2 text-sm text-destructive">
+              {t("common:modals.createTask.statusChangedError")}
+            </p>
+          )}
           <DialogFooter className="flex-shrink-0 border-t border-border bg-background px-6 py-4">
             <div className="flex items-center gap-3 mr-auto">
               <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer hover:text-foreground transition-colors">
@@ -1322,6 +1331,7 @@ function CreateTaskModalContent({
                 assigneeUnconfirmed ||
                 isSubmitting ||
                 awaitingColumns ||
+                requiresStatusSelection ||
                 isPreparingDraft
               }
               aria-busy={isPreparingDraft || isSubmitting}
