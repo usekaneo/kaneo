@@ -153,7 +153,8 @@
 					"orchid": "Орхидея",
 					"sky": "Небо"
 				},
-				"statusLoadError": "Не удалось загрузить статусы проекта."
+				"statusLoadError": "Не удалось загрузить статусы проекта.",
+				"retryUnchanged": "The previous subtask may have been created. Restore the original values and retry, or check the board before closing."
 			}
 		},
 		"plugins": {
@@ -3643,7 +3644,20 @@
 			"deleteAction": "Удалить задачу",
 			"completeAria": "Отметить подзадачу выполненной",
 			"progress": "Выполнено подзадач: {{completed}} из {{total}}",
-			"noCompletionColumn": "В этом проекте нет подходящей колонки для завершения или повторного открытия этой подзадачи."
+			"noCompletionColumn": "В этом проекте нет подходящей колонки для завершения или повторного открытия этой подзадачи.",
+			"removeChild": "Unlink subtask {{title}}",
+			"removeParent": "Unlink parent {{title}}",
+			"unlink": "Unlink",
+			"unlinkError": "Failed to unlink task",
+			"addExisting": "Link existing subtask",
+			"chooseParent": "Link parent task",
+			"create": "Create subtask",
+			"linkError": "Failed to link task",
+			"loading": "Loading tasks...",
+			"searchError": "Failed to load tasks",
+			"searchPlaceholder": "Search tasks...",
+			"searchPrompt": "Type to search tasks",
+			"parentIndicator": "Subtask of {{title}}"
 		},
 		"properties": {
 			"title": "Свойства",

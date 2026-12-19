@@ -153,7 +153,8 @@
 					"sky": "Himmel",
 					"lagoon": "Lagune",
 					"orchid": "Orkidé"
-				}
+				},
+				"retryUnchanged": "The previous subtask may have been created. Restore the original values and retry, or check the board before closing."
 			}
 		},
 		"plugins": {
@@ -3514,7 +3515,20 @@
 			"deleteDialogTitle": "Slet opgave?",
 			"deleteDialogDescription": "Dette fjerner opgaven og alle dens data permanent. Handlingen kan ikke fortrydes.",
 			"deleteAction": "Slet opgave",
-			"completeAria": "Markér underopgaven som fuldført"
+			"completeAria": "Markér underopgaven som fuldført",
+			"removeChild": "Unlink subtask {{title}}",
+			"removeParent": "Unlink parent {{title}}",
+			"unlink": "Unlink",
+			"unlinkError": "Failed to unlink task",
+			"addExisting": "Link existing subtask",
+			"chooseParent": "Link parent task",
+			"create": "Create subtask",
+			"linkError": "Failed to link task",
+			"loading": "Loading tasks...",
+			"searchError": "Failed to load tasks",
+			"searchPlaceholder": "Search tasks...",
+			"searchPrompt": "Type to search tasks",
+			"parentIndicator": "Subtask of {{title}}"
 		},
 		"properties": {
 			"title": "Egenskaber",

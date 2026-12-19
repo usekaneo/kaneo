@@ -153,7 +153,8 @@
 					"orchid": "兰花紫",
 					"sky": "天空蓝"
 				},
-				"statusLoadError": "项目状态加载失败。"
+				"statusLoadError": "项目状态加载失败。",
+				"retryUnchanged": "The previous subtask may have been created. Restore the original values and retry, or check the board before closing."
 			}
 		},
 		"plugins": {
@@ -3527,7 +3528,20 @@
 			"deleteAction": "删除任务",
 			"completeAria": "将子任务标记为完成",
 			"progress": "已完成 {{completed}}/{{total}} 个子任务",
-			"noCompletionColumn": "此项目没有可用于完成或重新打开该子任务的列。"
+			"noCompletionColumn": "此项目没有可用于完成或重新打开该子任务的列。",
+			"removeChild": "Unlink subtask {{title}}",
+			"removeParent": "Unlink parent {{title}}",
+			"unlink": "Unlink",
+			"unlinkError": "Failed to unlink task",
+			"addExisting": "Link existing subtask",
+			"chooseParent": "Link parent task",
+			"create": "Create subtask",
+			"linkError": "Failed to link task",
+			"loading": "Loading tasks...",
+			"searchError": "Failed to load tasks",
+			"searchPlaceholder": "Search tasks...",
+			"searchPrompt": "Type to search tasks",
+			"parentIndicator": "Subtask of {{title}}"
 		},
 		"properties": {
 			"title": "属性",

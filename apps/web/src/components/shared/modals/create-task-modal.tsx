@@ -73,6 +73,7 @@ import { isComposing } from "@/lib/is-composing";
 import { resolveLabelColor } from "@/lib/label-color";
 import { getPriorityIcon } from "@/lib/priority";
 import { toast } from "@/lib/toast";
+import { HttpError } from "@/lib/http-error";
 import { useAutoGrowTextarea } from "@/hooks/use-auto-grow-textarea";
 import { stripLineBreaks } from "@/lib/strip-line-breaks";
 import { useQueryClient } from "@tanstack/react-query";
@@ -91,6 +92,8 @@ type CreateTaskModalProps = {
   status?: string;
   projectId?: string;
   instant?: boolean;
+  parentTaskId?: string;
+  parentTaskTitle?: string;
 };
 
 type Priority = "no-priority" | "low" | "medium" | "high" | "urgent";
@@ -127,9 +130,14 @@ function CreateTaskModalContent({
   status,
   projectId,
   instant = false,
+  parentTaskId,
+  parentTaskTitle,
 }: CreateTaskModalProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const pendingSubtaskRef = useRef<{ id: string; payload: string } | null>(
+    null,
+  );
 
   const labelColors = useMemo(
     () =>
@@ -217,7 +225,8 @@ function CreateTaskModalContent({
   const { canCreateTasks, canCreateLabels, canUpdateTasks } =
     useWorkspacePermission();
   const canAddTaskLabels = canCreateLabels() && canUpdateTasks();
-  const canCreateTaskCapability = canCreateTasks();
+  const canCreateTaskCapability =
+    canCreateTasks() && (!parentTaskId || canUpdateTasks());
   const canCreateLabelCapability = canCreateLabels();
 
   const [title, setTitle] = useState("");
@@ -495,6 +504,7 @@ function CreateTaskModalContent({
     submittingRef.current = true;
     setIsSubmitting(true);
     const description = descriptionRef.current.trim();
+    let firstSubtaskAttempt = false;
     try {
       let submitStatus = taskStatus;
       if (!status || chosenStatus) {
@@ -519,12 +529,13 @@ function CreateTaskModalContent({
         }
       }
       didSubmitRef.current = true;
-      const savedTask = await createTask({
+      const taskInput = {
         title: title.trim(),
         description,
         userId: selectedUser?.id ?? "",
         priority,
         projectId: resolvedProjectId,
+        parentTaskId,
         startDate: startDate ? startDate.toISOString() : undefined,
         dueDate: dueDate ? dueDate.toISOString() : undefined,
         recurrence: canSetRecurrence ? (recurrence ?? undefined) : undefined,
@@ -544,7 +555,24 @@ function CreateTaskModalContent({
             fieldId: field.id,
             value: customFieldValues[field.id] ?? "",
           })),
-      });
+      };
+      let creationId: string | undefined;
+      if (parentTaskId) {
+        const payload = JSON.stringify(taskInput);
+        const pending = pendingSubtaskRef.current;
+        firstSubtaskAttempt = !pending;
+        if (pending && pending.payload !== payload) {
+          throw new Error(t("common:modals.createTask.retryUnchanged"));
+        }
+        creationId =
+          pending?.id ??
+          Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+            byte.toString(16).padStart(2, "0"),
+          ).join("");
+        pendingSubtaskRef.current = { id: creationId, payload };
+      }
+      const savedTask = await createTask({ ...taskInput, creationId });
+      pendingSubtaskRef.current = null;
 
       if (activeRef.current) {
         queryClient.setQueryData<ProjectWithTasks>(
@@ -600,6 +628,14 @@ function CreateTaskModalContent({
         closeAndReset();
       }
     } catch (error) {
+      if (
+        firstSubtaskAttempt &&
+        error instanceof HttpError &&
+        error.status < 500 &&
+        error.status !== 409
+      ) {
+        pendingSubtaskRef.current = null;
+      }
       didSubmitRef.current = false;
       if (!activeRef.current) {
         return;
@@ -746,7 +782,9 @@ function CreateTaskModalContent({
                 </BreadcrumbItem>
                 <BreadcrumbSeparator />
                 <BreadcrumbItem className="text-foreground font-medium text-sm">
-                  {t("common:modals.createTask.title")}
+                  {parentTaskId
+                    ? t("tasks:subtasks.create")
+                    : t("common:modals.createTask.title")}
                 </BreadcrumbItem>
               </BreadcrumbList>
             </Breadcrumb>
@@ -761,6 +799,13 @@ function CreateTaskModalContent({
           className="flex flex-col flex-1 min-h-0 space-y-6"
         >
           <div className="flex-1 min-h-0 overflow-y-auto space-y-6 px-6">
+            {parentTaskTitle && (
+              <p className="text-sm text-muted-foreground">
+                {t("tasks:subtasks.parentIndicator", {
+                  title: parentTaskTitle,
+                })}
+              </p>
+            )}
             <textarea
               ref={titleRef}
               rows={1}

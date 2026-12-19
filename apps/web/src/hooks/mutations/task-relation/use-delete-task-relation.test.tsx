@@ -12,6 +12,31 @@ vi.mock("@/fetchers/task-relation/delete-task-relation", () => ({
 afterEach(cleanup);
 
 describe("useDeleteTaskRelation", () => {
+  it("refreshes both boards after unlinking a cross-project subtask", async () => {
+    const client = new QueryClient();
+    const parentKey = ["tasks", "parent-project"];
+    const childKey = ["tasks", "child-project"];
+    client.setQueryData(parentKey, {
+      columns: [{ tasks: [{ id: "parent" }] }],
+    });
+    client.setQueryData(childKey, { columns: [{ tasks: [{ id: "child" }] }] });
+    vi.mocked(deleteTaskRelation).mockResolvedValueOnce({
+      sourceTaskId: "parent",
+      targetTaskId: "child",
+      relationType: "subtask",
+    } as Awaited<ReturnType<typeof deleteTaskRelation>>);
+    const { result } = renderHook(() => useDeleteTaskRelation("parent"), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+    await act(async () => {
+      await result.current.mutateAsync("relation");
+    });
+    expect(client.getQueryState(parentKey)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(childKey)?.isInvalidated).toBe(true);
+  });
+
   it("refreshes the other task's cached relations while it is closed", async () => {
     const client = new QueryClient({
       defaultOptions: { queries: { refetchOnMount: false } },
