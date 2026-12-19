@@ -3375,7 +3375,11 @@
 			},
 			"importedFrom": "Importado de {{source}}",
 			"importedBy": "Importado por {{name}}",
-			"commentedOnForge": "comentou no {{forge}}"
+			"commentedOnForge": "comentou no {{forge}}",
+			"deleted": "Comment deleted",
+			"deleteDescription": "This comment will be permanently deleted.",
+			"deleteTitle": "Delete comment?",
+			"failedToDelete": "Failed to delete comment"
 		},
 		"movedFromOtherProject": "moveu a tarefa de outro projeto para \"{{to}}\""
 	},

@@ -3322,7 +3322,11 @@
 				}
 			},
 			"importedFrom": "Importeret fra {{source}}",
-			"importedBy": "Importeret af {{name}}"
+			"importedBy": "Importeret af {{name}}",
+			"deleted": "Comment deleted",
+			"deleteDescription": "This comment will be permanently deleted.",
+			"deleteTitle": "Delete comment?",
+			"failedToDelete": "Failed to delete comment"
 		}
 	},
 	"tasks": {
