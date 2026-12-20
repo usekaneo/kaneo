@@ -1,13 +1,14 @@
 import { execFileSync } from "node:child_process";
 import { setTimeout } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
+import { releaseBranch } from "../release/release-branch.mjs";
 
-export function assessRuns(runs, sha) {
+export function assessRuns(runs, sha, branch = "main") {
   const latest = runs
     .filter(
       (run) =>
         run.head_sha === sha &&
-        run.head_branch === "main" &&
+        run.head_branch === branch &&
         ["push", "workflow_dispatch"].includes(run.event),
     )
     .sort(
@@ -20,11 +21,15 @@ export function assessRuns(runs, sha) {
 async function main() {
   const repo = process.env.GITHUB_REPOSITORY;
   const sha = process.env.GITHUB_SHA;
+  const branch = releaseBranch(process.env.GITHUB_REF)?.name;
   if (
     !/^[\w.-]+\/[\w.-]+$/.test(repo ?? "") ||
-    !/^[a-f0-9]{40}$/.test(sha ?? "")
+    !/^[a-f0-9]{40}$/.test(sha ?? "") ||
+    !branch
   ) {
-    throw new Error("Expected GitHub repository and full release source SHA");
+    throw new Error(
+      "Expected GitHub repository, release branch, and full source SHA",
+    );
   }
   const deadline = Date.now() + 30 * 60_000;
   while (Date.now() < deadline) {
@@ -33,21 +38,21 @@ async function main() {
         "gh",
         [
           "api",
-          `repos/${repo}/actions/workflows/ci.yml/runs?head_sha=${sha}&branch=main&per_page=100`,
+          `repos/${repo}/actions/workflows/ci.yml/runs?head_sha=${sha}&branch=${encodeURIComponent(branch)}&per_page=100`,
         ],
         { encoding: "utf8", timeout: 30_000 },
       ),
     );
-    const state = assessRuns(result.workflow_runs, sha);
+    const state = assessRuns(result.workflow_runs, sha, branch);
     if (state === "success") {
       console.log(`CI passed for release source ${sha}`);
       return;
     }
     if (state === "failure")
       throw new Error(
-        `Latest main CI run failed for ${sha}; fix or rerun CI before releasing`,
+        `Latest ${branch} CI run failed for ${sha}; fix or rerun CI before releasing`,
       );
-    console.log(`Waiting for main CI on ${sha}`);
+    console.log(`Waiting for ${branch} CI on ${sha}`);
     await setTimeout(20_000);
   }
   throw new Error(

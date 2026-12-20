@@ -38,10 +38,15 @@ jobs:
     outputs:
       version: ${{ steps.plan.outputs.version }}
     steps:
-      - name: Enforce dispatch from main
+      - name: Enforce release branch and bump
+        env:
+          RELEASE_TYPE: ${{ inputs.release_type }}
         run: |
-          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
-            echo "::error::Release must be dispatched from main (current ref: $GITHUB_REF)."
+          if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+            exit 0
+          fi
+          if [[ ! "$GITHUB_REF" =~ ^refs/heads/maintenance/(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ || "$RELEASE_TYPE" != "patch" ]]; then
+            echo "::error::Run this workflow from main or select patch on a maintenance branch."
             exit 1
           fi
 
@@ -70,6 +75,16 @@ jobs:
         run: |
           set -o pipefail
           pnpm exec semantic-release --dry-run 2>&1 | tee /tmp/release-plan.log
+
+      - name: Verify the planned version and resolve publication tags
+        id: targets
+        if: steps.plan.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          node scripts/security/verify-release-source.mjs planned "$VERSION"
+          node scripts/release/release-targets.mjs "$VERSION"
 
       - name: Summarise the plan
         env:
@@ -110,7 +125,7 @@ jobs:
         with:
           node-version: 24.23.0
           package-manager-cache: false
-      - name: Wait for successful main CI on this exact commit
+      - name: Wait for successful release branch CI on this exact commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/ci/require-ci.mjs
@@ -174,6 +189,15 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Recheck release targets
+        id: targets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          node scripts/security/verify-release-source.mjs planned "$VERSION"
+          node scripts/release/release-targets.mjs "$VERSION"
+
       # A release created with GITHUB_TOKEN does not trigger other workflows,
       # which would silence release-notify.yml.
       - name: Release
@@ -182,13 +206,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
           RELEASE_TYPE: ${{ inputs.release_type }}
           PLANNED_VERSION: ${{ needs.plan.outputs.version }}
+          PROMOTE_LATEST: ${{ steps.targets.outputs.latest }}
           GIT_AUTHOR_NAME: github-actions[bot]
           GIT_AUTHOR_EMAIL: github-actions[bot]@users.noreply.github.com
           GIT_COMMITTER_NAME: github-actions[bot]
           GIT_COMMITTER_EMAIL: github-actions[bot]@users.noreply.github.com
-        run: |
-          node scripts/security/verify-release-source.mjs planned "$PLANNED_VERSION"
-          pnpm exec semantic-release
+        run: pnpm exec semantic-release
 
       - name: Verify the released version matches the built images
         env:
@@ -209,34 +232,47 @@ jobs:
       contents: read
       packages: write
     steps:
+      - name: Checkout release workflow
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check current release tags before moving aliases
+        id: targets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: node scripts/release/release-targets.mjs "$VERSION" --promote
+
       - name: Log in to GitHub Container Registry
+        if: steps.targets.outputs.minor != ''
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GH_PACKAGE_TOKEN }}
 
-      # Copies the published manifest, so the floating tags are the exact bytes
-      # released. Releases only come from main, so the newest version always
-      # owns its :major and :major.minor tags.
-      - name: Tag images as latest, major and major.minor
+      # Copy the published manifest so all aliases refer to the tested image.
+      - name: Promote eligible image tags
+        if: steps.targets.outputs.minor != ''
         env:
           OWNER: ${{ github.repository_owner }}
           VERSION: ${{ needs.plan.outputs.version }}
+          PROMOTE_LATEST: ${{ steps.targets.outputs.latest }}
+          MAJOR: ${{ steps.targets.outputs.major }}
+          MINOR: ${{ steps.targets.outputs.minor }}
         run: |
-          if [[ ! "$VERSION" =~ ^([0-9]+)\.([0-9]+)\.[0-9]+$ ]]; then
-            echo "::error::Expected a major.minor.patch version, got '$VERSION'."
-            exit 1
-          fi
-          major="${BASH_REMATCH[1]}"
-          minor="${major}.${BASH_REMATCH[2]}"
           for image in kaneo web api; do
             ref="ghcr.io/${OWNER,,}/${image}"
-            docker buildx imagetools create \
-              --tag "${ref}:latest" \
-              --tag "${ref}:${major}" \
-              --tag "${ref}:${minor}" \
-              "${ref}:${VERSION}"
+            tags=(--tag "${ref}:${MINOR}")
+            if [[ -n "$MAJOR" ]]; then
+              tags+=(--tag "${ref}:${MAJOR}")
+            fi
+            if [[ "$PROMOTE_LATEST" == "true" ]]; then
+              tags+=(--tag "${ref}:latest")
+            fi
+            docker buildx imagetools create "${tags[@]}" "${ref}:${VERSION}"
           done
 
   chart-publish:
@@ -274,10 +310,14 @@ jobs:
           node-version: 24.23.0
           package-manager-cache: false
 
-      - name: Verify npm publication source
+      - name: Verify npm publication source and targets
+        id: targets
         env:
+          GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.plan.outputs.version }}
-        run: node scripts/security/verify-release-source.mjs planned "$VERSION"
+        run: |
+          node scripts/security/verify-release-source.mjs planned "$VERSION"
+          node scripts/release/release-targets.mjs "$VERSION"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -295,8 +335,14 @@ jobs:
       - name: Publish @kaneo/plugin-sdk and @kaneo/config
         env:
           VERSION: ${{ needs.plan.outputs.version }}
+          MINOR: ${{ steps.targets.outputs.minor }}
+          PROMOTE_LATEST: ${{ steps.targets.outputs.latest }}
         run: |
           set -euo pipefail
+          tag=latest
+          if [[ "$PROMOTE_LATEST" != "true" ]]; then
+            tag="maintenance-$MINOR"
+          fi
           pending_packages=()
           for package in plugin-sdk config; do
             name="@kaneo/$package"
@@ -315,5 +361,5 @@ jobs:
           for package in "${pending_packages[@]}"; do
             npm pkg set "kaneoReleaseCommit=$GITHUB_SHA" --prefix "packages/$package"
             pnpm --dir "packages/$package" pack --pack-destination "$RUNNER_TEMP/npm"
-            npm publish "$RUNNER_TEMP/npm/kaneo-$package-$VERSION.tgz" --access public --provenance --ignore-scripts
+            npm publish "$RUNNER_TEMP/npm/kaneo-$package-$VERSION.tgz" --tag "$tag" --access public --provenance --ignore-scripts
           done

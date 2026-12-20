@@ -7,6 +7,10 @@ on:
         description: "docker/metadata-action tag directives, one per line"
         required: true
         type: string
+      latest:
+        description: "Also tag a rebuild of the current stable release as latest"
+        type: boolean
+        default: false
       version:
         description: "Release version to verify or stamp, according to source_mode (blank only for nightly)"
         required: false
@@ -31,7 +35,7 @@ on:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || (startsWith(github.ref, 'refs/heads/maintenance/') && (inputs.source_mode == 'planned' || inputs.source_mode == 'released'))
     name: ${{ matrix.name }}
     timeout-minutes: 45
     runs-on: blacksmith-4vcpu-ubuntu-2404
@@ -67,6 +71,18 @@ jobs:
           RELEASE_VERSION: ${{ inputs.version }}
         run: node scripts/security/verify-release-source.mjs "$SOURCE_MODE" "$RELEASE_VERSION"
 
+      - name: Confirm the requested version is the current stable release
+        if: inputs.source_mode == 'released' && inputs.latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [[ "v$VERSION" != "$latest" ]]; then
+            echo "::error::Only the current stable version can be rebuilt as latest."
+            exit 1
+          fi
+
       - name: Checkout verified source
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
         with:
@@ -101,7 +117,9 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
           images: ${{ matrix.image }}
-          tags: ${{ inputs.tags }}
+          tags: |
+            ${{ inputs.tags }}
+            type=raw,value=latest,enable=${{ inputs.source_mode == 'released' && inputs.latest }}
 
       - name: Prepare Sentry auth token for source-map upload
         if: matrix.name == 'web'
