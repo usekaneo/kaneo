@@ -15,7 +15,10 @@ import { cn } from "@/lib/cn";
 import { useBackgroundStore } from "@/store/background";
 import type { ProjectWithTasks } from "@/types/project";
 import { columnKey } from "../column-key";
-import { guardBoardContextMenu } from "../guard-board-context-menu";
+import {
+  guardBoardContextMenu,
+  openBoardContextMenu,
+} from "../guard-board-context-menu";
 import ColumnDropzone from "./column-dropzone";
 import { ColumnHeader } from "./column-header";
 import { ColumnSortHint } from "./column-sort-hint";
@@ -97,6 +100,7 @@ function Column({
         <ContextMenuTrigger
           asChild
           onContextMenu={guardBoardContextMenu}
+          onKeyDown={canCreate ? openBoardContextMenu : undefined}
           onTouchStart={guardBoardContextMenu}
         >
           <div

@@ -37,7 +37,10 @@ import useBulkSelectionStore from "@/store/bulk-selection";
 import { useCachedProject } from "@/hooks/queries/task/use-cached-project";
 import { useUserPreferencesStore } from "@/store/user-preferences";
 import type Task from "@/types/task";
-import { guardBoardContextMenu } from "../guard-board-context-menu";
+import {
+  guardBoardContextMenu,
+  openBoardContextMenu,
+} from "../guard-board-context-menu";
 import TaskCardContextMenuContent from "../task-card-context-menu/task-card-context-menu-content";
 import { useTaskCardClick } from "./use-task-card-click";
 import { useTouchDragMenu } from "./use-touch-drag-menu";
@@ -134,7 +137,10 @@ function TaskCardContent({
           data-shortcut-surface={attributes ? true : undefined}
           onContextMenu={guardBoardContextMenu}
           onTouchStart={guardBoardContextMenu}
-          onKeyDown={handleKeyDown}
+          onKeyDown={(event) => {
+            handleKeyDown(event);
+            openBoardContextMenu(event);
+          }}
           onFocus={(event) => {
             if (event.target !== event.currentTarget) return;
             setFocusedTask(isKeyboardFocus(event) ? task.id : null);
