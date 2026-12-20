@@ -3322,10 +3322,10 @@
 			"importedFrom": "Imported from {{source}}",
 			"importedBy": "Imported by {{name}}",
 			"commentedOnForge": "{{forge}}'da yorum yaptı",
-			"deleted": "Comment deleted",
-			"deleteDescription": "This comment will be permanently deleted.",
-			"deleteTitle": "Delete comment?",
-			"failedToDelete": "Failed to delete comment"
+			"deleted": "Yorum silindi",
+			"deleteDescription": "Bu yorum kalıcı olarak silinecek.",
+			"deleteTitle": "Yorum silinsin mi?",
+			"failedToDelete": "Yorum silinemedi"
 		},
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},

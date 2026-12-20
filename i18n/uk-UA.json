@@ -3428,10 +3428,10 @@
 			"importedFrom": "Imported from {{source}}",
 			"importedBy": "Imported by {{name}}",
 			"commentedOnForge": "прокоментував на {{forge}}",
-			"deleted": "Comment deleted",
-			"deleteDescription": "This comment will be permanently deleted.",
-			"deleteTitle": "Delete comment?",
-			"failedToDelete": "Failed to delete comment"
+			"deleted": "Коментар видалено",
+			"deleteDescription": "Цей коментар буде видалено назавжди.",
+			"deleteTitle": "Видалити коментар?",
+			"failedToDelete": "Не вдалося видалити коментар"
 		},
 		"moved": "перемістив завдання з «{{from}}» до «{{to}}»",
 		"created": "створив це завдання",

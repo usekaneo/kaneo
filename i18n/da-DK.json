@@ -3323,10 +3323,10 @@
 			},
 			"importedFrom": "Importeret fra {{source}}",
 			"importedBy": "Importeret af {{name}}",
-			"deleted": "Comment deleted",
-			"deleteDescription": "This comment will be permanently deleted.",
-			"deleteTitle": "Delete comment?",
-			"failedToDelete": "Failed to delete comment"
+			"deleted": "Kommentaren er slettet",
+			"deleteDescription": "Denne kommentar slettes permanent.",
+			"deleteTitle": "Slet kommentar?",
+			"failedToDelete": "Kommentaren kunne ikke slettes"
 		}
 	},
 	"tasks": {

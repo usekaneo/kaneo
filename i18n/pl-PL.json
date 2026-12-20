@@ -1265,10 +1265,10 @@
 			"importedFrom": "Imported from {{source}}",
 			"importedBy": "Imported by {{name}}",
 			"commentedOnForge": "commented on {{forge}}",
-			"deleted": "Comment deleted",
-			"deleteDescription": "This comment will be permanently deleted.",
-			"deleteTitle": "Delete comment?",
-			"failedToDelete": "Failed to delete comment"
+			"deleted": "Usunięto komentarz",
+			"deleteDescription": "Ten komentarz zostanie trwale usunięty.",
+			"deleteTitle": "Usunąć komentarz?",
+			"failedToDelete": "Nie udało się usunąć komentarza"
 		},
 		"created": "utworzył(a) to zadanie",
 		"githubUser": "Użytkownik GitHub",
