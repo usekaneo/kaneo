@@ -1,7 +1,9 @@
 import { ShortcutKeys } from "@/components/shortcuts/shortcut-keys";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { AgentButton } from "@/components/agent/agent-button";
+import { AgentPanel } from "@/components/agent/agent-panel";
 import MobileProjectNav from "@/components/common/header/mobile-project-nav";
 import ProjectCrumbSelect from "@/components/common/header/project-crumb-select";
 import WorkspaceCrumbSelect from "@/components/common/header/workspace-crumb-select";
@@ -24,6 +26,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import useAgentConfig from "@/hooks/queries/agent/use-agent-config";
 import useGetProject from "@/hooks/queries/project/use-get-project";
 import { useProjectWebSocket } from "@/hooks/use-project-websocket";
 import { cn } from "@/lib/cn";
@@ -31,6 +34,7 @@ import { pluginLayoutId } from "@/lib/plugins/plugin-layout-id";
 import { usePluginViewShortcuts } from "@/lib/plugins/runtime/use-plugin-view-shortcuts";
 import { useProjectPluginViews } from "@/lib/plugins/runtime/use-project-plugin-views";
 import { getProjectUnavailableReason } from "@/lib/project-unavailable-reason";
+import { useAgentPanelStore } from "@/store/agent-panel";
 import { useBackgroundStore } from "@/store/background";
 import {
   type TaskLayout,
@@ -75,6 +79,11 @@ export default function ProjectLayout({
     useState(false);
   const { background } = useBackgroundStore();
   const viewMode = useUserPreferencesStore((state) => state.viewMode);
+  const { data: agentConfig } = useAgentConfig(workspaceId);
+  const agentEnabled = agentConfig?.enabled === true && !unavailableReason;
+  const agentOpen = useAgentPanelStore((state) => state.open);
+  const setAgentOpen = useAgentPanelStore((state) => state.setOpen);
+  const agentButton = useRef<HTMLButtonElement>(null);
   const pluginViews = useProjectPluginViews(workspaceId, projectId);
   const backlogReturnView = useTasksView(pluginViews, tasksReturnTo);
 
@@ -155,6 +164,12 @@ export default function ProjectLayout({
               onAddProject={() => setIsCreateProjectModalOpen(true)}
             />
           </div>
+
+          {agentEnabled && (
+            <div className="ml-auto flex shrink-0 items-center gap-1.5">
+              <AgentButton ref={agentButton} />
+            </div>
+          )}
         </div>
       </Layout.Header>
 
@@ -196,6 +211,21 @@ export default function ProjectLayout({
           children
         )}
       </Layout.Content>
+
+      {agentEnabled && agentOpen && (
+        <Layout.Aside>
+          <AgentPanel
+            key={projectId}
+            workspaceId={workspaceId}
+            projectId={projectId}
+            projectName={project?.name}
+            onClose={() => {
+              setAgentOpen(false);
+              agentButton.current?.focus();
+            }}
+          />
+        </Layout.Aside>
+      )}
 
       <CreateProjectModal
         open={isCreateProjectModalOpen}

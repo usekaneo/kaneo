@@ -575,6 +575,76 @@
       "when": 1797178246224,
       "tag": "0081_reconcile_253_maintenance",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1797178246225,
+      "tag": "0082_agent_assistant",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1797178246226,
+      "tag": "0083_agent_attachments",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1797178246227,
+      "tag": "0084_agent_conversation_sharing",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1797178246228,
+      "tag": "0085_agent_run_touched_projects",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1797178246229,
+      "tag": "0086_agent_automations",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1797178246230,
+      "tag": "0087_agent_coding_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1797178246231,
+      "tag": "0088_purple_madrox",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1797178246232,
+      "tag": "0089_tricky_magik",
+      "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1797178246233,
+      "tag": "0090_real_scarecrow",
+      "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1797178246234,
+      "tag": "0091_agent_admin_code_permission",
+      "breakpoints": true
     }
   ]
 }
