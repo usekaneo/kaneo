@@ -3728,7 +3728,15 @@
 		},
 		"kanban": {
 			"addTask": "कार्य जोड़ें",
-			"automaticallySortedHint": "{{sort}} के अनुसार स्वचालित रूप से क्रमबद्ध"
+			"automaticallySortedHint": "{{sort}} के अनुसार स्वचालित रूप से क्रमबद्ध",
+			"groupByAssignee": "Group by assignee",
+			"quickFilterByAssignee": "Filter by assignee",
+			"allAssignees": "All",
+			"collapseLane": "Collapse {{name}}",
+			"expandLane": "Expand {{name}}",
+			"expandAllLanes": "Expand all",
+			"collapseAllLanes": "Collapse all",
+			"noTasksInLane": "No tasks"
 		},
 		"pr": {
 			"merged": "मर्ज किया",
@@ -3891,7 +3899,12 @@
 			"projectBackground": "प्रोजेक्ट पृष्ठभूमि",
 			"layout": "लेआउट",
 			"includeSubtasks": "उपकार्य शामिल करें",
-			"useProjectDefault": "प्रोजेक्ट का डिफ़ॉल्ट इस्तेमाल करें"
+			"useProjectDefault": "प्रोजेक्ट का डिफ़ॉल्ट इस्तेमाल करें",
+			"groupBy": "Group by",
+			"groupByOptions": {
+				"none": "None",
+				"assignee": "Assignee"
+			}
 		},
 		"filterBar": {
 			"label": "सक्रिय फ़िल्टर",
@@ -4767,7 +4780,11 @@
 			"sendToTopOfColumn": "कॉलम में सबसे ऊपर भेजें",
 			"sendToBottomOfColumn": "कॉलम में सबसे नीचे भेजें",
 			"openTask": "कार्य खोलें",
-			"searchPeople": "लोगों को खोजें"
+			"searchPeople": "लोगों को खोजें",
+			"groupByAssignee": "Group by assignee",
+			"groupByStatus": "Group by status",
+			"allMembers": "All",
+			"noTasksInStatus": "No tasks"
 		},
 		"projectSettings": {
 			"deleteNamedTitle": "“{{name}}” हटाएँ?",

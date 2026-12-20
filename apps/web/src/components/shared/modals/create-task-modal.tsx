@@ -88,6 +88,7 @@ type CreateTaskModalProps = {
   onClose: () => void;
   status?: string;
   projectId?: string;
+  initialAssigneeId?: string;
   instant?: boolean;
 };
 
@@ -145,6 +146,7 @@ function CreateTaskModalContent({
   onClose,
   status,
   projectId,
+  initialAssigneeId,
   instant = false,
 }: CreateTaskModalProps) {
   const { t } = useTranslation();
@@ -243,7 +245,7 @@ function CreateTaskModalContent({
   const titleRef = useAutoGrowTextarea(title);
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState<Priority>("no-priority");
-  const [assigneeId, setAssigneeId] = useState("");
+  const [assigneeId, setAssigneeId] = useState(initialAssigneeId ?? "");
   const [startDate, setStartDate] = useState<Date | undefined>(undefined);
   const [dueDate, setDueDate] = useState<Date | undefined>(undefined);
   const [recurrence, setRecurrence] = useState<TaskRecurrence | null>(null);
@@ -410,7 +412,7 @@ function CreateTaskModalContent({
     title.trim() ||
     description.trim() ||
     priority !== "no-priority" ||
-    assigneeId ||
+    assigneeId !== (initialAssigneeId ?? "") ||
     startDate ||
     dueDate ||
     recurrence ||
@@ -624,7 +626,7 @@ function CreateTaskModalContent({
         setTitle("");
         setDescription("");
         setPriority("no-priority");
-        setAssigneeId("");
+        setAssigneeId(initialAssigneeId ?? "");
         setStartDate(undefined);
         setDueDate(undefined);
         setRecurrence(null);

@@ -15355,9 +15355,44 @@
 						},
 						"automaticallySortedHint": {
 							"type": "string"
+						},
+						"groupByAssignee": {
+							"type": "string"
+						},
+						"quickFilterByAssignee": {
+							"type": "string"
+						},
+						"allAssignees": {
+							"type": "string"
+						},
+						"collapseLane": {
+							"type": "string"
+						},
+						"expandLane": {
+							"type": "string"
+						},
+						"expandAllLanes": {
+							"type": "string"
+						},
+						"collapseAllLanes": {
+							"type": "string"
+						},
+						"noTasksInLane": {
+							"type": "string"
 						}
 					},
-					"required": ["addTask", "automaticallySortedHint"]
+					"required": [
+						"addTask",
+						"automaticallySortedHint",
+						"groupByAssignee",
+						"quickFilterByAssignee",
+						"allAssignees",
+						"collapseLane",
+						"expandLane",
+						"expandAllLanes",
+						"collapseAllLanes",
+						"noTasksInLane"
+					]
 				},
 				"pr": {
 					"type": "object",
@@ -16108,6 +16143,22 @@
 						"sortBy": {
 							"type": "string"
 						},
+						"groupBy": {
+							"type": "string"
+						},
+						"groupByOptions": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"none": {
+									"type": "string"
+								},
+								"assignee": {
+									"type": "string"
+								}
+							},
+							"required": ["none", "assignee"]
+						},
 						"showOnCards": {
 							"type": "string"
 						},
@@ -16133,6 +16184,8 @@
 					"required": [
 						"title",
 						"sortBy",
+						"groupBy",
+						"groupByOptions",
 						"showOnCards",
 						"showOnRows",
 						"checklistProgress",
@@ -19771,6 +19824,18 @@
 						},
 						"searchPeople": {
 							"type": "string"
+						},
+						"groupByAssignee": {
+							"type": "string"
+						},
+						"groupByStatus": {
+							"type": "string"
+						},
+						"allMembers": {
+							"type": "string"
+						},
+						"noTasksInStatus": {
+							"type": "string"
 						}
 					},
 					"required": [
@@ -19813,7 +19878,11 @@
 						"sendToTopOfColumn",
 						"sendToBottomOfColumn",
 						"openTask",
-						"searchPeople"
+						"searchPeople",
+						"groupByAssignee",
+						"groupByStatus",
+						"allMembers",
+						"noTasksInStatus"
 					]
 				},
 				"projectSettings": {

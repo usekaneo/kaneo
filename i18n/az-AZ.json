@@ -3739,7 +3739,15 @@
 		},
 		"kanban": {
 			"addTask": "Tapşırıq əlavə et",
-			"automaticallySortedHint": "Avtomatik olaraq {{sort}} üzrə sıralanıb"
+			"automaticallySortedHint": "Avtomatik olaraq {{sort}} üzrə sıralanıb",
+			"groupByAssignee": "Group by assignee",
+			"quickFilterByAssignee": "Filter by assignee",
+			"allAssignees": "All",
+			"collapseLane": "Collapse {{name}}",
+			"expandLane": "Expand {{name}}",
+			"expandAllLanes": "Expand all",
+			"collapseAllLanes": "Collapse all",
+			"noTasksInLane": "No tasks"
 		},
 		"pr": {
 			"merged": "Birləşdirilib",
@@ -3891,7 +3899,12 @@
 			"projectBackground": "Layihə fonu",
 			"layout": "Düzən",
 			"includeSubtasks": "Alt tapşırıqları daxil et",
-			"useProjectDefault": "Layihənin standart ayarından istifadə et"
+			"useProjectDefault": "Layihənin standart ayarından istifadə et",
+			"groupBy": "Group by",
+			"groupByOptions": {
+				"none": "None",
+				"assignee": "Assignee"
+			}
 		},
 		"filterBar": {
 			"label": "Aktiv süzgəclər",
@@ -4574,7 +4587,11 @@
 			"showTasks_other": "{{count}} tapşırığı göstər",
 			"switchProject": "Layihəni dəyiş",
 			"tasksNotOnTheBoardYet": "Hələ lövhədə olmayan tapşırıqlar",
-			"unassigned": "Təyin olunmayıb"
+			"unassigned": "Təyin olunmayıb",
+			"groupByAssignee": "Group by assignee",
+			"groupByStatus": "Group by status",
+			"allMembers": "All",
+			"noTasksInStatus": "No tasks"
 		},
 		"common": {
 			"cancel": "Ləğv et",

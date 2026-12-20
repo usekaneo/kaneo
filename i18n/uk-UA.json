@@ -3846,7 +3846,15 @@
 		},
 		"kanban": {
 			"addTask": "Додати завдання",
-			"automaticallySortedHint": "Автоматично відсортовано за полем «{{sort}}»"
+			"automaticallySortedHint": "Автоматично відсортовано за полем «{{sort}}»",
+			"groupByAssignee": "Group by assignee",
+			"quickFilterByAssignee": "Filter by assignee",
+			"allAssignees": "All",
+			"collapseLane": "Collapse {{name}}",
+			"expandLane": "Expand {{name}}",
+			"expandAllLanes": "Expand all",
+			"collapseAllLanes": "Collapse all",
+			"noTasksInLane": "No tasks"
 		},
 		"pr": {
 			"merged": "Змерджено",
@@ -4029,7 +4037,12 @@
 			"projectBackground": "Фон проєкту",
 			"layout": "Макет",
 			"includeSubtasks": "Включати підзавдання",
-			"useProjectDefault": "Використовувати типове налаштування проєкту"
+			"useProjectDefault": "Використовувати типове налаштування проєкту",
+			"groupBy": "Group by",
+			"groupByOptions": {
+				"none": "None",
+				"assignee": "Assignee"
+			}
 		},
 		"filterBar": {
 			"label": "Активні фільтри",
@@ -4927,7 +4940,11 @@
 			"sendToTopOfColumn": "На початок колонки",
 			"sendToBottomOfColumn": "У кінець колонки",
 			"openTask": "Відкрити завдання",
-			"searchPeople": "Пошук людей"
+			"searchPeople": "Пошук людей",
+			"groupByAssignee": "Group by assignee",
+			"groupByStatus": "Group by status",
+			"allMembers": "All",
+			"noTasksInStatus": "No tasks"
 		},
 		"projectSettings": {
 			"deleteNamedTitle": "Видалити «{{name}}»?",

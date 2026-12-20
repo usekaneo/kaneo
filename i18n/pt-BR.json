@@ -3787,7 +3787,15 @@
 		},
 		"kanban": {
 			"addTask": "Adicionar tarefa",
-			"automaticallySortedHint": "Ordenado automaticamente por {{sort}}"
+			"automaticallySortedHint": "Ordenado automaticamente por {{sort}}",
+			"groupByAssignee": "Group by assignee",
+			"quickFilterByAssignee": "Filter by assignee",
+			"allAssignees": "All",
+			"collapseLane": "Collapse {{name}}",
+			"expandLane": "Expand {{name}}",
+			"expandAllLanes": "Expand all",
+			"collapseAllLanes": "Collapse all",
+			"noTasksInLane": "No tasks"
 		},
 		"pr": {
 			"merged": "Mesclado",
@@ -3960,7 +3968,12 @@
 			"projectBackground": "Fundo do projeto",
 			"layout": "Layout",
 			"includeSubtasks": "Incluir subtarefas",
-			"useProjectDefault": "Usar o padrão do projeto"
+			"useProjectDefault": "Usar o padrão do projeto",
+			"groupBy": "Group by",
+			"groupByOptions": {
+				"none": "None",
+				"assignee": "Assignee"
+			}
 		},
 		"filterBar": {
 			"label": "Filtros ativos",
@@ -4654,7 +4667,11 @@
 			"showTasks_other": "Mostrar {{count}} tarefas",
 			"switchProject": "Trocar de projeto",
 			"tasksNotOnTheBoardYet": "Tarefas que ainda não estão no quadro",
-			"unassigned": "Não atribuído"
+			"unassigned": "Não atribuído",
+			"groupByAssignee": "Group by assignee",
+			"groupByStatus": "Group by status",
+			"allMembers": "All",
+			"noTasksInStatus": "No tasks"
 		},
 		"common": {
 			"cancel": "Cancelar",
