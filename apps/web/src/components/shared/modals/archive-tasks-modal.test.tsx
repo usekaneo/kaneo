@@ -55,6 +55,7 @@ it("submits the entire confirmed column once when Archive All is clicked twice",
         projectId="p"
         workspaceId="w"
         archiveTasks={tasks}
+        onCreateTask={vi.fn()}
       />
     </QueryClientProvider>
   );

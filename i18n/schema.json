@@ -429,6 +429,9 @@
 								"statusLoadError": {
 									"type": "string"
 								},
+								"statusChangedError": {
+									"type": "string"
+								},
 								"taskTitlePlaceholder": {
 									"type": "string"
 								},
@@ -580,6 +583,7 @@
 								"title",
 								"description",
 								"statusLoadError",
+								"statusChangedError",
 								"taskTitlePlaceholder",
 								"descriptionPlaceholder",
 								"chooseProjectForImages",

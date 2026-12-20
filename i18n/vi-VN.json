@@ -153,7 +153,8 @@
 					"orchid": "Tím phong lan",
 					"sky": "Xanh da trời"
 				},
-				"statusLoadError": "Project statuses couldn’t be loaded."
+				"statusLoadError": "Project statuses couldn’t be loaded.",
+				"statusChangedError": "Trạng thái đã chọn không khả dụng hoặc đã thay đổi. Hãy chọn lại trạng thái."
 			}
 		},
 		"plugins": {

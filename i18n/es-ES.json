@@ -153,7 +153,8 @@
 					"orchid": "Orquídea",
 					"sky": "Cielo"
 				},
-				"statusLoadError": "No se pudieron cargar los estados del proyecto."
+				"statusLoadError": "No se pudieron cargar los estados del proyecto.",
+				"statusChangedError": "El estado seleccionado no está disponible o ha cambiado. Vuelve a elegir un estado."
 			}
 		},
 		"plugins": {

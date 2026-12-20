@@ -153,7 +153,8 @@
 					"orchid": "ऑर्किड",
 					"sky": "आकाश"
 				},
-				"statusLoadError": "Project statuses couldn’t be loaded."
+				"statusLoadError": "Project statuses couldn’t be loaded.",
+				"statusChangedError": "चुनी गई स्थिति उपलब्ध नहीं है या बदल गई है। फिर से कोई स्थिति चुनें।"
 			}
 		},
 		"plugins": {
