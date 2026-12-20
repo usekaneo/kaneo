@@ -101,6 +101,7 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
           images: ${{ matrix.image }}
+          flavor: latest=false
           tags: ${{ inputs.tags }}
 
       - name: Prepare Sentry auth token for source-map upload
