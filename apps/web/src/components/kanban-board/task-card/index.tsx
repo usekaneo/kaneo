@@ -40,7 +40,12 @@ function TaskCard({
   });
   // The context menu trigger inside the card stops touchstart from bubbling,
   // so the TouchSensor listens on that trigger instead of this wrapper.
-  const { onTouchStart, ...dragListeners } = listeners ?? {};
+  // Enter and Space belong to the board shortcuts, including range selection.
+  const {
+    onTouchStart,
+    onKeyDown: _onKeyDown,
+    ...dragListeners
+  } = listeners ?? {};
   const touchStartRef = useRef(onTouchStart);
   useEffect(() => {
     touchStartRef.current = onTouchStart;
