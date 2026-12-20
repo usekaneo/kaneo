@@ -3267,7 +3267,11 @@
 			},
 			"importedFrom": "Imported from {{source}}",
 			"importedBy": "Imported by {{name}}",
-			"commentedOnForge": "berkomentar di {{forge}}"
+			"commentedOnForge": "berkomentar di {{forge}}",
+			"deleted": "Komentar dihapus",
+			"deleteDescription": "Komentar ini akan dihapus secara permanen.",
+			"deleteTitle": "Hapus komentar?",
+			"failedToDelete": "Gagal menghapus komentar"
 		},
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},
