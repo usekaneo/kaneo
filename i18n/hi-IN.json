@@ -3322,7 +3322,11 @@
 			},
 			"importedFrom": "Imported from {{source}}",
 			"importedBy": "Imported by {{name}}",
-			"commentedOnForge": "{{forge}} पर टिप्पणी की"
+			"commentedOnForge": "{{forge}} पर टिप्पणी की",
+			"deleted": "टिप्पणी हटा दी गई",
+			"deleteDescription": "यह टिप्पणी हमेशा के लिए हटा दी जाएगी।",
+			"deleteTitle": "टिप्पणी हटाएँ?",
+			"failedToDelete": "टिप्पणी हटाने में विफल"
 		},
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},

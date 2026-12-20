@@ -3268,7 +3268,11 @@
 			},
 			"importedFrom": "匯入自 {{source}}",
 			"importedBy": "由 {{name}} 匯入",
-			"commentedOnForge": "在 {{forge}} 上留言"
+			"commentedOnForge": "在 {{forge}} 上留言",
+			"deleted": "留言已刪除",
+			"deleteDescription": "這則留言將永久刪除。",
+			"deleteTitle": "要刪除留言嗎？",
+			"failedToDelete": "刪除留言失敗"
 		},
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},

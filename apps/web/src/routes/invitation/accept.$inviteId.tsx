@@ -140,7 +140,7 @@ function AcceptInvitation() {
             />
             <Button
               size="lg"
-              className="w-full"
+              className="h-auto min-h-10 w-full wrap-anywhere whitespace-normal text-center sm:h-auto sm:min-h-9"
               onClick={() => goToAuth("/auth/sign-up")}
             >
               {t("auth:invitation.createAccount")}

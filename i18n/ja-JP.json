@@ -3268,7 +3268,11 @@
 			},
 			"importedFrom": "Imported from {{source}}",
 			"importedBy": "Imported by {{name}}",
-			"commentedOnForge": "{{forge}} でコメント"
+			"commentedOnForge": "{{forge}} でコメント",
+			"deleted": "コメントを削除しました",
+			"deleteDescription": "このコメントは完全に削除されます。",
+			"deleteTitle": "コメントを削除しますか？",
+			"failedToDelete": "コメントの削除に失敗しました"
 		},
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},

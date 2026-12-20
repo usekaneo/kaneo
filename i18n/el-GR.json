@@ -3322,7 +3322,11 @@
 			},
 			"importedFrom": "Imported from {{source}}",
 			"importedBy": "Imported by {{name}}",
-			"commentedOnForge": "σχολίασε στο {{forge}}"
+			"commentedOnForge": "σχολίασε στο {{forge}}",
+			"deleted": "Το σχόλιο διαγράφηκε",
+			"deleteDescription": "Αυτό το σχόλιο θα διαγραφεί οριστικά.",
+			"deleteTitle": "Διαγραφή σχολίου;",
+			"failedToDelete": "Αποτυχία διαγραφής σχολίου"
 		},
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},
