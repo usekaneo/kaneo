@@ -58,7 +58,6 @@ function fixture(run) {
       "scripts/security/verify-release-source.mjs",
       "scripts/security/validate-release-version.mjs",
       "scripts/release/emit-version.mjs",
-      "scripts/release/release-branch.mjs",
     ])
       copyFileSync(resolve(root, file), resolve(dir, file));
     versions();
@@ -209,13 +208,16 @@ test("semantic-release rejects version drift at verifyRelease before emitting ou
   }));
 
 test("maintenance publishes only 2.51 patches from its exact tip and excludes unreleased main commits", () =>
-  fixture(({ git, commit, first, verify }) => {
+  fixture(({ git, commit, first, versions, verify }) => {
     const branch = "maintenance/2.51";
     const env = { GITHUB_REF: `refs/heads/${branch}` };
     const remoteRef = `refs/remotes/origin/${branch}`;
     git("tag", "v2.51.0", first);
-    const main = commit("unreleased main work");
-    git("update-ref", "refs/remotes/origin/main", main);
+    git("checkout", "-b", "topic");
+    const topic = commit("unreleased work");
+    git("checkout", "main");
+    git("merge", "--no-ff", "--no-edit", topic);
+    git("update-ref", "refs/remotes/origin/main", git("rev-parse", "HEAD"));
     git("checkout", "-b", branch, first);
     const patch = commit("production patch");
     git("update-ref", remoteRef, patch);
@@ -226,16 +228,23 @@ test("maintenance publishes only 2.51 patches from its exact tip and excludes un
     assert.notEqual(verify("planned", "2.52.0", env).status, 0);
     assert.notEqual(verify("nightly", "", env).status, 0);
 
+    versions("2.51.1");
     const advanced = commit();
     git("update-ref", remoteRef, advanced);
     git("checkout", "--detach", patch);
     assert.notEqual(verify("planned", "2.51.1", env).status, 0);
 
+    git("tag", "v2.51.1", advanced);
+    assert.equal(verify("promote", "2.51.1", env).status, 0);
+    git("tag", "v2.51.2", advanced);
+    assert.notEqual(verify("promote", "2.51.1", env).status, 0);
+    assert.equal(verify("released", "2.51.1", env).status, 0);
+
     git("checkout", branch);
-    git("merge", "--no-edit", main);
+    git("merge", "--no-edit", topic);
     git("update-ref", remoteRef, git("rev-parse", "HEAD"));
     assert.match(
-      verify("planned", "2.51.1", env).stderr,
+      verify("planned", "2.51.3", env).stderr,
       /Maintenance patches cannot include unreleased main commits/,
     );
   }));

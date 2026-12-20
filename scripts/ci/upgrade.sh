@@ -5,12 +5,14 @@ ref=${GITHUB_REF:-}
 branch=${GITHUB_BASE_REF:-${ref#refs/heads/}}
 if [[ "$branch" =~ ^maintenance/([0-9]+\.[0-9]+)$ ]]; then
   line=${BASH_REMATCH[1]}
-  version=$(node -p "require('./package.json').version")
-  if [[ "${version%.*}" != "$line" ]]; then
-    echo "Expected a package version in the $line release line" >&2
+  tag=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+    --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' |
+    awk -F. -v series="v$line" 'NF == 3 && $1 "." $2 == series && $3 ~ /^(0|[1-9][0-9]*)$/' |
+    sort -Vr | sed -n '1p')
+  if [[ -z "$tag" ]]; then
+    echo "No published stable release found for $line" >&2
     exit 1
   fi
-  tag="v$version"
 else
   # The latest GitHub release excludes prereleases and package-only releases.
   tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)

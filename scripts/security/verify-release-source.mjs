@@ -1,12 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
-import {
-  latestStableTag,
-  releaseBranch,
-  stableVersion,
-} from "../release/release-branch.mjs";
 
-// Run from the workflow's release-branch checkout BEFORE checking out a release
+// Run from the workflow's release branch checkout BEFORE checking out a release
 // tag. Never execute verification code taken from an unverified tag.
 const [mode, version = ""] = process.argv.slice(2);
 const git = (...args) =>
@@ -15,62 +10,31 @@ const git = (...args) =>
     stdio: ["ignore", "pipe", "pipe"],
   }).trim();
 const source = process.env.GITHUB_SHA;
-const branch = releaseBranch(process.env.GITHUB_REF);
-if (!branch || !/^[0-9a-f]{40}$/.test(source ?? "")) {
+const ref = process.env.GITHUB_REF;
+const maintenance = ref === "refs/heads/maintenance/2.51";
+if (
+  (ref !== "refs/heads/main" && !maintenance) ||
+  !/^[0-9a-f]{40}$/.test(source ?? "")
+) {
   throw new Error(
-    "Publication must use a release-branch workflow with a full source SHA",
+    "Publication must use an approved release branch and a full source SHA",
   );
 }
-const remoteRef = `refs/remotes/origin/${branch.name}`;
+const branch = maintenance ? "maintenance/2.51" : "main";
+const remoteRef = `refs/remotes/origin/${branch}`;
 if (git("rev-parse", "HEAD") !== source)
   throw new Error("Checkout does not match the workflow source");
 git("merge-base", "--is-ancestor", source, remoteRef);
-
-if (branch.line) {
-  if (
-    mode === "nightly" ||
-    !stableVersion.test(version) ||
-    !version.startsWith(`${branch.line}.`)
-  )
-    throw new Error(
-      `The maintenance branch can only publish the ${branch.line} release line`,
-    );
-  if (mode === "planned") {
-    const baseline = latestStableTag(git, `v${branch.line}.*`);
-    if (!baseline)
-      throw new Error("Maintenance patches require a published baseline tag");
-    git("merge-base", "--is-ancestor", baseline, source);
-    const patch = BigInt(baseline.split(".")[2]) + 1n;
-    if (version !== `${branch.line}.${patch}`)
-      throw new Error("Maintenance releases must advance by one patch");
-    // A maintenance tag may be merged into main during a cutover. Reject
-    // main's own unreleased commits without rejecting those merged tags.
-    const mainCommits = new Set(
-      git(
-        "rev-list",
-        "--first-parent",
-        "refs/remotes/origin/main",
-        `^${baseline}`,
-      )
-        .split("\n")
-        .filter(Boolean),
-    );
-    if (
-      git("rev-list", source, `^${baseline}`)
-        .split("\n")
-        .some((sha) => mainCommits.has(sha))
-    )
-      throw new Error(
-        "Maintenance patches cannot include unreleased main commits",
-      );
-  }
-}
 
 let approved = source;
 if (mode === "nightly") {
   if (version !== "")
     throw new Error("Nightly builds cannot claim a release version");
-} else if (mode === "planned" || mode === "released") {
+} else if (
+  mode === "planned" ||
+  mode === "released" ||
+  (maintenance && mode === "promote")
+) {
   execFileSync(
     process.execPath,
     ["scripts/security/validate-release-version.mjs", version, "--new-version"],
@@ -80,7 +44,7 @@ if (mode === "nightly") {
   if (mode === "planned") {
     if (git("rev-parse", remoteRef) !== source) {
       throw new Error(
-        `Release branch ${branch.name} advanced since planning; start a new release run`,
+        `Release branch ${branch} advanced since planning; start a new release run`,
       );
     }
     let exists = false;
@@ -110,6 +74,37 @@ if (mode === "nightly") {
   }
 } else {
   throw new Error("Unknown publication source mode");
+}
+
+if (maintenance) {
+  const stable = /^2\.51\.(0|[1-9][0-9]*)$/;
+  if (mode === "nightly" || !stable.test(version))
+    throw new Error("The maintenance branch can only publish 2.51 patches");
+  const patch = BigInt(version.split(".")[2]);
+  const baseline = `v2.51.${patch > 0n ? patch - 1n : 0n}`;
+  const latest = git("tag", "--list", "v2.51.*", "--sort=-version:refname")
+    .split("\n")
+    .find((tag) => stable.test(tag.slice(1)));
+  if (mode === "planned" && (patch === 0n || latest !== baseline))
+    throw new Error("Maintenance releases must advance by one patch");
+  if (mode === "promote" && latest !== `v${version}`) {
+    throw new Error(
+      "Only the newest stable patch can update the 2.51 image tag",
+    );
+  }
+  if (mode === "promote") git("merge-base", "--is-ancestor", source, approved);
+  git("merge-base", "--is-ancestor", baseline, approved);
+  // Check every shared ancestor, including work merged via a side branch.
+  const shared = git(
+    "merge-base",
+    "--all",
+    approved,
+    "refs/remotes/origin/main",
+  ).split("\n");
+  if (git("rev-list", "--max-count=1", ...shared, `^${baseline}`))
+    throw new Error(
+      "Maintenance patches cannot include unreleased main commits",
+    );
 }
 
 if (process.env.GITHUB_OUTPUT)

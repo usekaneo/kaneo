@@ -7,11 +7,6 @@ on:
         description: "Existing released version to rebuild from its reviewed vX.Y.Z tag"
         required: true
         type: string
-      latest:
-        description: "Also tag as latest"
-        required: false
-        type: boolean
-        default: false
 
 concurrency:
   group: release
@@ -20,27 +15,7 @@ concurrency:
 permissions: {}
 
 jobs:
-  verify-latest:
-    if: github.ref == 'refs/heads/maintenance/2.51'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - name: Confirm the requested version is the current stable release
-        if: inputs.latest
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
-        run: |
-          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
-          if [[ "v$VERSION" != "$latest" ]]; then
-            echo "::error::Only the current stable version can be rebuilt as latest."
-            exit 1
-          fi
-
   build:
-    needs: verify-latest
     if: github.ref == 'refs/heads/maintenance/2.51'
     permissions:
       contents: read
@@ -53,6 +28,4 @@ jobs:
     with:
       source_mode: released
       version: ${{ inputs.version }}
-      tags: |
-        type=raw,value=${{ inputs.version }}
-        type=raw,value=latest,enable=${{ inputs.latest }}
+      tags: type=raw,value=${{ inputs.version }}

@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 
 // semantic-release treats the sole configured branch as the default release
-// branch. Pick GitHub's latest release explicitly for maintenance patches.
+// branch. Keep GitHub's latest release on the current line.
 export function publish(_, { nextRelease, env }) {
   const { gitTag, notes } = nextRelease;
   const url = execFileSync(
@@ -17,7 +17,7 @@ export function publish(_, { nextRelease, env }) {
       gitTag,
       "--notes-file",
       "-",
-      `--latest=${env.PROMOTE_LATEST === "true"}`,
+      "--latest=false",
     ],
     {
       input: notes,
