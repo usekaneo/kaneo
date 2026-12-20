@@ -22,22 +22,6 @@ if (
 }
 const branch = maintenance ? "maintenance/2.53" : "main";
 const remoteRef = `refs/remotes/origin/${branch}`;
-if (maintenance) {
-  if (mode === "nightly" || !/^2\.53\.(0|[1-9][0-9]*)$/.test(version)) {
-    throw new Error(
-      "The maintenance branch can only publish the 2.53 release line",
-    );
-  }
-  const baseline = git("rev-parse", "refs/tags/v2.52.0^{commit}");
-  const mainRef = "refs/remotes/origin/main";
-  const sharedBaseline = git("merge-base", "--all", baseline, mainRef);
-  git("merge-base", "--is-ancestor", baseline, source);
-  if (git("merge-base", "--all", source, mainRef) !== sharedBaseline) {
-    throw new Error(
-      "Maintenance cannot include main commits outside the v2.52.0 baseline",
-    );
-  }
-}
 if (git("rev-parse", "HEAD") !== source)
   throw new Error("Checkout does not match the workflow source");
 git("merge-base", "--is-ancestor", source, remoteRef);
@@ -46,7 +30,11 @@ let approved = source;
 if (mode === "nightly") {
   if (version !== "")
     throw new Error("Nightly builds cannot claim a release version");
-} else if (mode === "planned" || mode === "released") {
+} else if (
+  mode === "planned" ||
+  mode === "released" ||
+  (maintenance && mode === "promote")
+) {
   execFileSync(
     process.execPath,
     ["scripts/security/validate-release-version.mjs", version, "--new-version"],
@@ -86,6 +74,37 @@ if (mode === "nightly") {
   }
 } else {
   throw new Error("Unknown publication source mode");
+}
+
+if (maintenance) {
+  const stable = /^2\.53\.(0|[1-9][0-9]*)$/;
+  if (mode === "nightly" || !stable.test(version))
+    throw new Error("The maintenance branch can only publish 2.53 patches");
+  const patch = BigInt(version.split(".")[2]);
+  const baseline = `v2.53.${patch > 0n ? patch - 1n : 0n}`;
+  const latest = git("tag", "--list", "v2.53.*", "--sort=-version:refname")
+    .split("\n")
+    .find((tag) => stable.test(tag.slice(1)));
+  if (mode === "planned" && (patch === 0n || latest !== baseline))
+    throw new Error("Maintenance releases must advance by one patch");
+  if (mode === "promote" && latest !== `v${version}`) {
+    throw new Error(
+      "Only the newest stable patch can update the 2.53 image tag",
+    );
+  }
+  if (mode === "promote") git("merge-base", "--is-ancestor", source, approved);
+  git("merge-base", "--is-ancestor", baseline, approved);
+  // Check every shared ancestor, including work merged via a side branch.
+  const shared = git(
+    "merge-base",
+    "--all",
+    approved,
+    "refs/remotes/origin/main",
+  ).split("\n");
+  if (git("rev-list", "--max-count=1", ...shared, `^${baseline}`))
+    throw new Error(
+      "Maintenance patches cannot include unreleased main commits",
+    );
 }
 
 // Backports can renumber migrations without changing the tables they create.
