@@ -7,15 +7,16 @@ on:
         description: "Existing released version to rebuild from its reviewed vX.Y.Z tag"
         required: true
         type: string
-      latest:
-        description: "Also tag as latest"
-        required: false
-        type: boolean
-        default: false
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions: {}
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/maintenance/2.50' && !inputs.latest
+    if: github.ref == 'refs/heads/maintenance/2.50'
     permissions:
       contents: read
       packages: write
@@ -27,6 +28,4 @@ jobs:
     with:
       source_mode: released
       version: ${{ inputs.version }}
-      tags: |
-        type=raw,value=${{ inputs.version }}
-        type=raw,value=latest,enable=${{ inputs.latest }}
+      tags: type=raw,value=${{ inputs.version }}
