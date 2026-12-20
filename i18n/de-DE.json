@@ -3325,7 +3325,11 @@
 			},
 			"importedFrom": "Importiert aus {{source}}",
 			"importedBy": "Importiert von {{name}}",
-			"commentedOnForge": "hat auf {{forge}} kommentiert"
+			"commentedOnForge": "hat auf {{forge}} kommentiert",
+			"deleted": "Kommentar gelöscht",
+			"deleteDescription": "Dieser Kommentar wird dauerhaft gelöscht.",
+			"deleteTitle": "Kommentar löschen?",
+			"failedToDelete": "Kommentar konnte nicht gelöscht werden"
 		},
 		"movedFromOtherProject": "hat die Aufgabe aus einem anderen Projekt nach „{{to}}“ verschoben"
 	},

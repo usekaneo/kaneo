@@ -601,7 +601,12 @@ describe("CreateTaskModal", () => {
     render(<CreateTaskModal open projectId="project-1" onClose={vi.fn()} />, {
       wrapper: createWrapper(),
     });
+    const createMore = screen.getByRole("switch", {
+      name: "common:modals.createTask.createMore",
+    });
+    expect(createMore).not.toBeChecked();
     fireEvent.click(screen.getByText("common:modals.createTask.createMore"));
+    expect(createMore).toBeChecked();
     enterTitle("First");
     fireEvent.change(screen.getByTestId("description-editor"), {
       target: { value: "First description" },
@@ -615,6 +620,8 @@ describe("CreateTaskModal", () => {
     expect(createTask).toHaveBeenLastCalledWith(
       expect.objectContaining({ title: "Second", description: "" }),
     );
+    fireEvent.click(createMore);
+    expect(createMore).not.toBeChecked();
   });
 
   it("keeps unsaved input while discard confirmation is open", async () => {

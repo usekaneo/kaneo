@@ -3271,7 +3271,11 @@
 			},
 			"importedFrom": "Imported from {{source}}",
 			"importedBy": "Imported by {{name}}",
-			"commentedOnForge": "đã bình luận trên {{forge}}"
+			"commentedOnForge": "đã bình luận trên {{forge}}",
+			"deleted": "Đã xóa bình luận",
+			"deleteDescription": "Bình luận này sẽ bị xóa vĩnh viễn.",
+			"deleteTitle": "Xóa bình luận?",
+			"failedToDelete": "Không thể xóa bình luận"
 		},
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},

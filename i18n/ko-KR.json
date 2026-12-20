@@ -3271,7 +3271,11 @@
 			},
 			"importedFrom": "Imported from {{source}}",
 			"importedBy": "Imported by {{name}}",
-			"commentedOnForge": "{{forge}}에 댓글을 남김"
+			"commentedOnForge": "{{forge}}에 댓글을 남김",
+			"deleted": "댓글이 삭제되었습니다",
+			"deleteDescription": "이 댓글은 영구적으로 삭제됩니다.",
+			"deleteTitle": "댓글을 삭제할까요?",
+			"failedToDelete": "댓글 삭제에 실패했습니다"
 		},
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},
