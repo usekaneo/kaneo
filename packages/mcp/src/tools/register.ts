@@ -4,11 +4,7 @@ import { encodeCustomFieldValue } from "../kaneo/custom-field-value.js";
 import { buildFullTaskUpdateBody } from "../kaneo/task-helpers.js";
 import { errorResult, textResult } from "../utils/mcp-result.js";
 import { getCurrentUser } from "./get-current-user.js";
-import {
-  isBoardPayload,
-  listTasksResult,
-  type BoardPayload,
-} from "./pagination.js";
+import { withTaskPagination } from "./pagination.js";
 
 export type ToolClient = {
   readonly usingApiKey?: boolean;
@@ -241,7 +237,7 @@ export function registerTools(
     {
       ...readOnly,
       description:
-        "List a bounded page of tasks for a project (50 by default, maximum 100). The result is a summary object: pagination and totalPages are at the TOP LEVEL next to data (data.pagination does not exist), plus hasMorePages/nextPage, returned count, and byBucket counts. Always check hasMorePages/totalPages before concluding the project is empty or fully listed — pages are ordered by position, so early pages can be mostly archivedTasks/plannedTasks with zero column tasks. Filters and sorting apply before pagination. For every task page, also follow relatedPage through pagination.relatedTotalPages for complete labels, links and column metadata. Custom field values are not included; use get_task_custom_field_values.",
+        "List a bounded page of tasks for a project (50 by default, maximum 100). Read totalPages and nextPage at the top level, alongside data and pagination. While hasMorePages is true, call list_tasks with page set to nextPage, even if the current page contains only archived or planned tasks. Filters and sorting apply before pagination. For every task page, also follow relatedPage through pagination.relatedTotalPages for complete labels, links and column metadata. Custom field values are not included; use get_task_custom_field_values.",
       inputSchema: listTasksSchema,
     },
     async (args) => {
@@ -255,22 +251,9 @@ export function registerTools(
       }
       const q = qs.toString();
       const path = `/api/task/tasks/${encodeURIComponent(projectId)}${q ? `?${q}` : ""}`;
-      return (async () => {
-        try {
-          const payload = await client.json<BoardPayload>(path, {
-            method: "GET",
-          });
-          // Promote pagination to the top level next to `data` (see
-          // pagination.ts): agents repeatedly read data.totalPages, which
-          // does not exist, and concluded there were no further pages.
-          // Non-board payloads (arrays/strings from older APIs) pass through.
-          return isBoardPayload(payload)
-            ? listTasksResult(payload)
-            : textResult(payload);
-        } catch (e: unknown) {
-          return errorResult(e instanceof Error ? e.message : String(e));
-        }
-      })();
+      return run(() =>
+        client.json(path, { method: "GET" }).then(withTaskPagination),
+      );
     },
   );
 
