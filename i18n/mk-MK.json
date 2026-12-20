@@ -3321,7 +3321,11 @@
 			},
 			"importedFrom": "Imported from {{source}}",
 			"importedBy": "Imported by {{name}}",
-			"commentedOnForge": "коментираше на {{forge}}"
+			"commentedOnForge": "коментираше на {{forge}}",
+			"deleted": "Коментарот е избришан",
+			"deleteDescription": "Овој коментар ќе биде трајно избришан.",
+			"deleteTitle": "Да се избрише коментарот?",
+			"failedToDelete": "Неуспешно бришење на коментарот"
 		},
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},
