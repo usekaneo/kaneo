@@ -57,6 +57,13 @@ const press = (
 };
 
 describe("shortcut registry", () => {
+  it("does not run global commands on Safari's composition-confirming keydown", () => {
+    const { handler } = add("c");
+    const event = press("c", "KeyC", { keyCode: 229 });
+    expect(handler).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
+  });
+
   it("runs single keys and prevents the default action", () => {
     const { handler } = add("c");
     const event = press("c", "KeyC");

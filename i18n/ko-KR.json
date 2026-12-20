@@ -153,7 +153,8 @@
 					"orchid": "오키드",
 					"sky": "스카이"
 				},
-				"statusLoadError": "Project statuses couldn’t be loaded."
+				"statusLoadError": "Project statuses couldn’t be loaded.",
+				"statusChangedError": "선택한 상태를 사용할 수 없거나 상태가 변경되었습니다. 상태를 다시 선택하세요."
 			}
 		},
 		"plugins": {
@@ -3340,7 +3341,11 @@
 			},
 			"importedFrom": "Imported from {{source}}",
 			"importedBy": "Imported by {{name}}",
-			"commentedOnForge": "{{forge}}에 댓글을 남김"
+			"commentedOnForge": "{{forge}}에 댓글을 남김",
+			"deleted": "댓글이 삭제되었습니다",
+			"deleteDescription": "이 댓글은 영구적으로 삭제됩니다.",
+			"deleteTitle": "댓글을 삭제할까요?",
+			"failedToDelete": "댓글 삭제에 실패했습니다"
 		},
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},

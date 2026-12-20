@@ -153,7 +153,8 @@
 					"orchid": "Orchidee",
 					"sky": "Hemel"
 				},
-				"statusLoadError": "Project statuses couldn’t be loaded."
+				"statusLoadError": "Project statuses couldn’t be loaded.",
+				"statusChangedError": "De gekozen status is niet beschikbaar of is gewijzigd. Kies opnieuw een status."
 			}
 		},
 		"plugins": {
@@ -3394,7 +3395,11 @@
 			},
 			"importedFrom": "Imported from {{source}}",
 			"importedBy": "Imported by {{name}}",
-			"commentedOnForge": "heeft gereageerd op {{forge}}"
+			"commentedOnForge": "heeft gereageerd op {{forge}}",
+			"deleted": "Reactie verwijderd",
+			"deleteDescription": "Deze reactie wordt permanent verwijderd.",
+			"deleteTitle": "Reactie verwijderen?",
+			"failedToDelete": "Verwijderen van reactie mislukt"
 		},
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},

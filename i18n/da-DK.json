@@ -153,7 +153,8 @@
 					"sky": "Himmel",
 					"lagoon": "Lagune",
 					"orchid": "Orkidé"
-				}
+				},
+				"statusChangedError": "Den valgte status er ikke tilgængelig eller er blevet ændret. Vælg en status igen."
 			}
 		},
 		"plugins": {
@@ -3395,7 +3396,11 @@
 				}
 			},
 			"importedFrom": "Importeret fra {{source}}",
-			"importedBy": "Importeret af {{name}}"
+			"importedBy": "Importeret af {{name}}",
+			"deleted": "Kommentaren er slettet",
+			"deleteDescription": "Denne kommentar slettes permanent.",
+			"deleteTitle": "Slet kommentar?",
+			"failedToDelete": "Kommentaren kunne ikke slettes"
 		}
 	},
 	"tasks": {

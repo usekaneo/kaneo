@@ -153,7 +153,8 @@
 					"orchid": "蘭花紫",
 					"sky": "天空藍"
 				},
-				"statusLoadError": "無法載入專案狀態。"
+				"statusLoadError": "無法載入專案狀態。",
+				"statusChangedError": "所選的狀態無法使用或已變更。請重新選擇狀態。"
 			}
 		},
 		"plugins": {
@@ -3340,7 +3341,11 @@
 			},
 			"importedFrom": "匯入自 {{source}}",
 			"importedBy": "由 {{name}} 匯入",
-			"commentedOnForge": "在 {{forge}} 上留言"
+			"commentedOnForge": "在 {{forge}} 上留言",
+			"deleted": "留言已刪除",
+			"deleteDescription": "這則留言將永久刪除。",
+			"deleteTitle": "要刪除留言嗎？",
+			"failedToDelete": "刪除留言失敗"
 		},
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},

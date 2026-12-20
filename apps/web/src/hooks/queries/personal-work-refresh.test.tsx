@@ -235,6 +235,7 @@ describe("personal work refresh", () => {
       { wrapper },
     );
     await waitFor(() => expect(result.current.projects.isSuccess).toBe(true));
+    client.setQueryData(["custom-field-filter-values", "project"], []);
     mocks.projects.mockResolvedValue([
       { id: "project", statistics: { totalTasks: 2 } },
     ]);
@@ -245,12 +246,17 @@ describe("personal work refresh", () => {
         description: "",
         status: "to-do",
         priority: "no-priority",
+        customFields: [{ fieldId: "text", value: "New option" }],
       });
     });
     await waitFor(() =>
       expect(result.current.projects.data?.[0].statistics.totalTasks).toBe(2),
     );
     expect(mocks.projects).toHaveBeenCalledTimes(2);
+    expect(
+      client.getQueryState(["custom-field-filter-values", "project"])
+        ?.isInvalidated,
+    ).toBe(true);
     client.clear();
   });
 

@@ -50,6 +50,15 @@ const task = {
 } as unknown as Task;
 
 describe("TaskPullRequests", () => {
+  it("announces a closed pull request in the card link", () => {
+    const closed = {
+      ...pullRequest("42", "Fix it"),
+      metadata: { state: "closed" },
+    };
+    render(<TaskPullRequests externalLinks={[closed]} />);
+    expect(screen.getByRole("link")).toHaveAccessibleName(/Closed.*#42/);
+  });
+
   it("links a single pull request without activating its parent", () => {
     render(<TaskPullRequests externalLinks={[pullRequest("42", "Fix it")]} />);
 

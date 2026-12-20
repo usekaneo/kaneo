@@ -153,7 +153,8 @@
 					"orchid": "Orxideya rəngi",
 					"sky": "Səma mavisi"
 				},
-				"statusLoadError": "Project statuses couldn’t be loaded."
+				"statusLoadError": "Project statuses couldn’t be loaded.",
+				"statusChangedError": "Seçilmiş vəziyyət əlçatan deyil və ya dəyişib. Yenidən vəziyyət seçin."
 			}
 		},
 		"plugins": {
@@ -3394,7 +3395,11 @@
 			},
 			"importedFrom": "Imported from {{source}}",
 			"importedBy": "Imported by {{name}}",
-			"commentedOnForge": "{{forge}}-da şərh yazdı"
+			"commentedOnForge": "{{forge}}-da şərh yazdı",
+			"deleted": "Şərh silindi",
+			"deleteDescription": "Bu şərh həmişəlik silinəcək.",
+			"deleteTitle": "Şərh silinsin?",
+			"failedToDelete": "Şərhi silmək alınmadı"
 		},
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},

@@ -5,8 +5,16 @@ export function isChoiceType(type: string): type is ChoiceType {
 }
 
 export function readOptions(options: unknown): string[] {
-  if (!Array.isArray(options)) return [];
-  return options.filter(
+  let decoded = options;
+  if (typeof options === "string") {
+    try {
+      decoded = JSON.parse(options);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(decoded)) return [];
+  return decoded.filter(
     (option): option is string => typeof option === "string",
   );
 }

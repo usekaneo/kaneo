@@ -56,7 +56,11 @@ const BacklogTaskRow = memo(function BacklogTaskRow({
   const projectId = useCachedProject((project) => project.id);
   const projectSlug = useCachedProject((project) => project.slug);
   const projectColumns = useCachedProject((project) => project.columns);
-  const taskIsCompleted = isTaskCompleted(task.status, projectColumns);
+  const taskIsCompleted = isTaskCompleted(
+    task.status,
+    projectColumns,
+    task.columnId,
+  );
   const { data: workspace } = useActiveWorkspace();
   const [isDeleteTaskModalOpen, setIsDeleteTaskModalOpen] = useState(false);
   const { mutateAsync: deleteTask } = useDeleteTask();

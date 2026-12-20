@@ -153,7 +153,8 @@
 					"orchid": "Orchidea",
 					"sky": "Niebo"
 				},
-				"statusLoadError": "Project statuses couldn’t be loaded."
+				"statusLoadError": "Project statuses couldn’t be loaded.",
+				"statusChangedError": "Wybrany status jest niedostępny lub uległ zmianie. Wybierz status ponownie."
 			}
 		},
 		"plugins": {
@@ -1266,7 +1267,11 @@
 			"viewGithubProfile": "Wyświetl profil GitHub",
 			"importedFrom": "Imported from {{source}}",
 			"importedBy": "Imported by {{name}}",
-			"commentedOnForge": "commented on {{forge}}"
+			"commentedOnForge": "commented on {{forge}}",
+			"deleted": "Usunięto komentarz",
+			"deleteDescription": "Ten komentarz zostanie trwale usunięty.",
+			"deleteTitle": "Usunąć komentarz?",
+			"failedToDelete": "Nie udało się usunąć komentarza"
 		},
 		"created": "utworzył(a) to zadanie",
 		"githubUser": "Użytkownik GitHub",

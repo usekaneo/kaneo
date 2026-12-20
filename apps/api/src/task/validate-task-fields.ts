@@ -1,5 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
+import { readOptions } from "../custom-field/choice-options";
+import { parseValidDate } from "../utils/parse-valid-date";
 import db from "../database";
 import { columnTable, customFieldDefinitionTable } from "../database/schema";
 
@@ -50,38 +52,13 @@ export function validateCustomFieldValue(
       return `Custom field "${fieldName}" expects a date in YYYY-MM-DD or ISO 8601 format, got "${value}".`;
     }
 
-    const timestamp = Date.parse(value);
-    if (Number.isNaN(timestamp)) {
-      return `Custom field "${fieldName}" expects a valid ISO 8601 date, got "${value}".`;
-    }
-
-    const year = Number(isoMatch[1]);
-    const month = Number(isoMatch[2]);
-    const day = Number(isoMatch[3]);
-
-    const calendarDate = new Date(0);
-    calendarDate.setUTCFullYear(year, month - 1, day);
-    calendarDate.setUTCHours(0, 0, 0, 0);
-
-    if (
-      calendarDate.getUTCFullYear() !== year ||
-      calendarDate.getUTCMonth() !== month - 1 ||
-      calendarDate.getUTCDate() !== day
-    ) {
+    if (!parseValidDate(value)) {
       return `Custom field "${fieldName}" expects a valid ISO 8601 date, got "${value}".`;
     }
   }
 
   if (type === "dropdown") {
-    let parsedOptions: string[] = Array.isArray(options) ? options : [];
-
-    if (typeof options === "string") {
-      try {
-        parsedOptions = JSON.parse(options);
-      } catch {
-        return `Custom field "${fieldName}" has invalid dropdown options.`;
-      }
-    }
+    const parsedOptions = readOptions(options);
 
     if (!parsedOptions.includes(value.trim())) {
       return `Custom field "${fieldName}" expects one of: ${parsedOptions.join(", ")}, got "${value}".`;
@@ -89,15 +66,7 @@ export function validateCustomFieldValue(
   }
 
   if (type === "multiselect") {
-    let parsedOptions: string[] = Array.isArray(options) ? options : [];
-
-    if (typeof options === "string") {
-      try {
-        parsedOptions = JSON.parse(options);
-      } catch {
-        return `Custom field "${fieldName}" has invalid multiselect options.`;
-      }
-    }
+    const parsedOptions = readOptions(options);
 
     let selectedValues: unknown;
     try {

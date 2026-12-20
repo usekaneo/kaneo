@@ -4,6 +4,7 @@ import { encodeCustomFieldValue } from "../kaneo/custom-field-value.js";
 import { buildFullTaskUpdateBody } from "../kaneo/task-helpers.js";
 import { errorResult, textResult } from "../utils/mcp-result.js";
 import { getCurrentUser } from "./get-current-user.js";
+import { withTaskPagination } from "./pagination.js";
 
 export type ToolClient = {
   readonly usingApiKey?: boolean;
@@ -236,7 +237,7 @@ export function registerTools(
     {
       ...readOnly,
       description:
-        "List a bounded page of tasks for a project (50 by default, maximum 100). Use pagination.totalPages and page to retrieve the rest; filters and sorting apply before pagination. For every task page, also follow relatedPage through pagination.relatedTotalPages for complete labels, links and column metadata. Custom field values are not included; use get_task_custom_field_values.",
+        "List a bounded page of tasks for a project (50 by default, maximum 100). Read totalPages and nextPage at the top level, alongside data and pagination. While hasMorePages is true, call list_tasks with page set to nextPage, even if the current page contains only archived or planned tasks. Filters and sorting apply before pagination. For every task page, also follow relatedPage through pagination.relatedTotalPages for complete labels, links and column metadata. Custom field values are not included; use get_task_custom_field_values.",
       inputSchema: listTasksSchema,
     },
     async (args) => {
@@ -250,7 +251,9 @@ export function registerTools(
       }
       const q = qs.toString();
       const path = `/api/task/tasks/${encodeURIComponent(projectId)}${q ? `?${q}` : ""}`;
-      return run(() => client.json(path, { method: "GET" }));
+      return run(() =>
+        client.json(path, { method: "GET" }).then(withTaskPagination),
+      );
     },
   );
 

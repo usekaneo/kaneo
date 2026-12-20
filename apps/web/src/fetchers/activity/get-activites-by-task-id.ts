@@ -1,4 +1,5 @@
 import { client } from "@kaneo/libs";
+import { requireRecordList } from "@/fetchers/require-record-list";
 import type { InferRequestType } from "hono/client";
 import { HttpError } from "@/lib/http-error";
 
@@ -19,7 +20,7 @@ async function getActivitesByTaskId({
     throw await HttpError.fromResponse(response);
   }
 
-  return response.json();
+  return requireRecordList(await response.json());
 }
 
 export default getActivitesByTaskId;

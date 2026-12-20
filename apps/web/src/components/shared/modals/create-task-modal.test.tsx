@@ -17,6 +17,7 @@ import {
   vi,
 } from "vite-plus/test";
 
+import { toast } from "@/lib/toast";
 import CreateTaskModal from "./create-task-modal";
 
 function createTestQueryClient() {
@@ -29,9 +30,7 @@ function createTestQueryClient() {
   });
 }
 
-function createWrapper() {
-  const queryClient = createTestQueryClient();
-
+function createWrapper(queryClient = createTestQueryClient()) {
   return function Wrapper({ children }: { children: ReactNode }) {
     return (
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
@@ -55,6 +54,11 @@ let uploadAsset: ((file: File) => Promise<unknown>) | undefined;
 const stageUpload = vi.fn();
 const renderDescription = vi.fn();
 let customFieldDefs: unknown[] | undefined;
+let workspaceLabels: unknown[] = [];
+const assignLabel = vi.fn(async (input: Record<string, unknown>) => ({
+  ...input,
+  id: "assignment",
+}));
 let projectMembers:
   | { id: string; name: string; image: string | null }[]
   | undefined;
@@ -70,6 +74,7 @@ beforeEach(() => {
     { id: "project-2", name: "Beta", slug: "bet" },
   ];
   customFieldDefs = undefined;
+  workspaceLabels = [];
   projectMembers = undefined;
   columnsError = false;
   columnsFetching = false;
@@ -126,8 +131,8 @@ vi.mock("@/components/task/task-description-editor", () => ({
   },
 }));
 
-vi.mock("@/hooks/mutations/label/use-create-label", () => ({
-  default: () => ({ mutateAsync: vi.fn() }),
+vi.mock("@/fetchers/label/create-label", () => ({
+  default: (input: Record<string, unknown>) => assignLabel(input),
 }));
 
 vi.mock("@/hooks/mutations/task/use-create-task", () => ({
@@ -143,7 +148,7 @@ vi.mock("@/hooks/mutations/task/use-update-task", () => ({
 }));
 
 vi.mock("@/hooks/queries/label/use-get-labels-by-workspace", () => ({
-  default: () => ({ data: [] }),
+  default: () => ({ data: workspaceLabels }),
 }));
 
 vi.mock("@/hooks/queries/workspace/use-active-workspace", () => ({
@@ -213,6 +218,119 @@ vi.mock("react-i18next", () => ({
 }));
 
 describe("CreateTaskModal", () => {
+  it("adds a planned task to the cached backlog when chosen from the status menu", async () => {
+    const client = createTestQueryClient();
+    const key = ["tasks", "project-1"];
+    client.setQueryData(key, {
+      id: "project-1",
+      columns: [],
+      plannedTasks: [],
+      archivedTasks: [],
+    });
+    const onClose = vi.fn();
+    projectColumns = [
+      { id: "a", slug: "ready", name: "Ready", isFinal: false },
+    ];
+    render(<CreateTaskModal open projectId="project-1" onClose={onClose} />, {
+      wrapper: createWrapper(client),
+    });
+    fireEvent.click(screen.getByText("Ready"));
+    fireEvent.click(await screen.findByText("tasks:status.planned"));
+    enterTitle();
+    submit();
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(client.getQueryData(key)).toMatchObject({
+      plannedTasks: [
+        { id: "task-1", title: "Private task", status: "planned" },
+      ],
+    });
+  });
+
+  it("keeps the newer task if a board refresh won the race with creation", async () => {
+    const client = createTestQueryClient();
+    const key = ["tasks", "project-1"];
+    const updated = {
+      id: "task-1",
+      title: "Already edited",
+      status: "to-do",
+      labels: [{ id: "label", name: "Bug", color: "red" }],
+    };
+    client.setQueryData(key, {
+      id: "project-1",
+      columns: [{ id: "to-do", slug: "to-do", tasks: [updated] }],
+      plannedTasks: [],
+      archivedTasks: [],
+    });
+    const onClose = vi.fn();
+    render(<CreateTaskModal open projectId="project-1" onClose={onClose} />, {
+      wrapper: createWrapper(client),
+    });
+    enterTitle();
+    submit();
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(client.getQueryData(key)).toMatchObject({
+      columns: [{ tasks: [updated] }],
+    });
+  });
+
+  it("shows assigned labels on the new card and sends the displayed definition color", async () => {
+    workspaceLabels = [
+      { id: "old", name: "Bug", color: "blue", taskId: "older-task" },
+      { id: "current", name: "Bug", color: "red", taskId: null },
+    ];
+    const client = createTestQueryClient();
+    const key = ["tasks", "project-1"];
+    client.setQueryData(key, {
+      id: "project-1",
+      columns: [{ id: "to-do", slug: "to-do", tasks: [] }],
+      plannedTasks: [],
+      archivedTasks: [],
+    });
+    const onClose = vi.fn();
+    render(<CreateTaskModal open projectId="project-1" onClose={onClose} />, {
+      wrapper: createWrapper(client),
+    });
+    enterTitle();
+    fireEvent.click(screen.getByText("common:modals.createTask.labels"));
+    fireEvent.click(await screen.findByText("Bug"));
+    submit();
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(assignLabel).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Bug", color: "red", taskId: "task-1" }),
+    );
+    expect(client.getQueryData(key)).toMatchObject({
+      columns: [
+        { tasks: [{ id: "task-1", labels: [{ name: "Bug", color: "red" }] }] },
+      ],
+    });
+  });
+
+  it("does not submit into a new column reusing a selected slug on a live update", async () => {
+    projectColumns = [
+      { id: "a", slug: "ready", name: "Ready", isFinal: false },
+      { id: "b", slug: "testing", name: "Testing", isFinal: false },
+    ];
+    const onClose = vi.fn();
+    const view = render(
+      <CreateTaskModal open projectId="project-1" onClose={onClose} />,
+      { wrapper: createWrapper() },
+    );
+    fireEvent.click(screen.getByText("Ready"));
+    fireEvent.click(await screen.findByText("Testing"));
+    projectColumns = [
+      projectColumns[0],
+      { ...projectColumns[1], id: "replacement" },
+    ];
+    view.rerender(
+      <CreateTaskModal open projectId="project-1" onClose={onClose} />,
+    );
+    enterTitle();
+    submit();
+    await vi.waitFor(() => expect(refetchColumns).toHaveBeenCalledOnce());
+    expect(createTask).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("allows creating a task without offering labels when task updates are denied", async () => {
     canUpdateTasks = false;
     render(<CreateTaskModal open onClose={vi.fn()} />, {
@@ -346,7 +464,12 @@ describe("CreateTaskModal", () => {
     render(<CreateTaskModal open projectId="project-1" onClose={vi.fn()} />, {
       wrapper: createWrapper(),
     });
+    const createMore = screen.getByRole("switch", {
+      name: "common:modals.createTask.createMore",
+    });
+    expect(createMore).not.toBeChecked();
     fireEvent.click(screen.getByText("common:modals.createTask.createMore"));
+    expect(createMore).toBeChecked();
     enterTitle("First");
     fireEvent.change(screen.getByTestId("description-editor"), {
       target: { value: "First description" },
@@ -360,6 +483,8 @@ describe("CreateTaskModal", () => {
     expect(createTask).toHaveBeenLastCalledWith(
       expect.objectContaining({ title: "Second", description: "" }),
     );
+    fireEvent.click(createMore);
+    expect(createMore).not.toBeChecked();
   });
 
   it("keeps unsaved input while discard confirmation is open", async () => {
@@ -545,6 +670,79 @@ describe("CreateTaskModal", () => {
     );
   });
 
+  it("creates a task in the selected column from the project shortcut", async () => {
+    useLocation.mockReturnValue({
+      pathname: "/dashboard/workspace/workspace-1/project/project-1/board",
+    });
+    projectColumns = [
+      { id: "a", slug: "ready", name: "Ready", isFinal: false },
+      { id: "b", slug: "in-review", name: "In review", isFinal: false },
+    ];
+    render(<CreateTaskModal open onClose={vi.fn()} />, {
+      wrapper: createWrapper(),
+    });
+    fireEvent.click(screen.getByText("Ready"));
+    fireEvent.click(await screen.findByText("In review"));
+    enterTitle();
+    submit();
+    await vi.waitFor(() =>
+      expect(createTask).toHaveBeenCalledWith(
+        expect.objectContaining({
+          projectId: "project-1",
+          status: "in-review",
+        }),
+      ),
+    );
+  });
+
+  it("resets a chosen status when switching projects and omits ambiguous columns", async () => {
+    projectColumns = [
+      { id: "a", slug: "ready", name: "Ready", isFinal: false },
+      { id: "b", slug: "testing", name: "Testing", isFinal: false },
+      { id: "c", slug: "duplicate", name: "Ambiguous", isFinal: false },
+      { id: "d", slug: "duplicate", name: "Also ambiguous", isFinal: true },
+    ];
+    render(<CreateTaskModal open onClose={vi.fn()} />, {
+      wrapper: createWrapper(),
+    });
+    await chooseBeta();
+    fireEvent.click(screen.getByText("Ready"));
+    const testing = await screen.findByText("Testing");
+    expect(screen.queryByText("Ambiguous")).toBeNull();
+    fireEvent.click(testing);
+    fireEvent.click(screen.getByText("Beta"));
+    fireEvent.click(await screen.findByText("Alpha"));
+    expect(screen.getByText("Ready")).toBeInTheDocument();
+    enterTitle();
+    submit();
+    await vi.waitFor(() =>
+      expect(createTask).toHaveBeenCalledWith(
+        expect.objectContaining({ projectId: "project-1", status: "ready" }),
+      ),
+    );
+  });
+
+  it("does not silently move a task to another column if its chosen one disappeared", async () => {
+    projectColumns = [
+      { id: "a", slug: "ready", name: "Ready", isFinal: false },
+      { id: "b", slug: "testing", name: "Testing", isFinal: false },
+    ];
+    refetchColumns.mockResolvedValue({
+      data: projectColumns.slice(0, 1),
+      isError: false,
+    });
+    render(<CreateTaskModal open onClose={vi.fn()} />, {
+      wrapper: createWrapper(),
+    });
+    await chooseBeta();
+    fireEvent.click(screen.getByText("Ready"));
+    fireEvent.click(await screen.findByText("Testing"));
+    enterTitle();
+    submit();
+    await vi.waitFor(() => expect(refetchColumns).toHaveBeenCalledOnce());
+    expect(createTask).not.toHaveBeenCalled();
+  });
+
   it("creates a repeating task from the due date picker", async () => {
     render(<CreateTaskModal open onClose={vi.fn()} />, {
       wrapper: createWrapper(),
@@ -712,6 +910,186 @@ describe("CreateTaskModal", () => {
     });
     await chooseBeta();
     enterTitle();
+    submit();
+    await vi.waitFor(() =>
+      expect(createTask).toHaveBeenCalledWith(
+        expect.objectContaining({ status: "planned" }),
+      ),
+    );
+  });
+
+  it("creates in the requested board column after confirming its identity", async () => {
+    render(
+      <CreateTaskModal
+        open
+        projectId="project-1"
+        status="to-do"
+        initialColumnId="todo"
+        onClose={vi.fn()}
+      />,
+      { wrapper: createWrapper() },
+    );
+    enterTitle();
+    submit();
+    await vi.waitFor(() =>
+      expect(createTask).toHaveBeenCalledWith(
+        expect.objectContaining({ projectId: "project-1", status: "to-do" }),
+      ),
+    );
+  });
+
+  it.each([null, undefined])(
+    "keeps the supplied status when the board column has no ID (%s)",
+    async (initialColumnId) => {
+      projectColumns = undefined;
+      columnsFetching = true;
+      render(
+        <CreateTaskModal
+          open
+          projectId="project-1"
+          status="to-do"
+          initialColumnId={initialColumnId}
+          onClose={vi.fn()}
+        />,
+        { wrapper: createWrapper() },
+      );
+      enterTitle();
+      submit();
+      await vi.waitFor(() =>
+        expect(createTask).toHaveBeenCalledWith(
+          expect.objectContaining({ status: "to-do" }),
+        ),
+      );
+      expect(refetchColumns).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    {
+      name: "ambiguous",
+      status: "to-do",
+      columnId: "todo",
+      columns: [
+        { id: "todo", slug: "to-do", name: "To Do", isFinal: false },
+        { id: "other", slug: "to-do", name: "Other", isFinal: false },
+      ],
+    },
+    {
+      name: "replaced",
+      status: "to-do",
+      columnId: "todo",
+      columns: [
+        { id: "replacement", slug: "to-do", name: "To Do", isFinal: false },
+      ],
+    },
+    {
+      name: "reserved planned",
+      status: "planned",
+      columnId: "planned-column",
+      columns: [
+        {
+          id: "planned-column",
+          slug: "planned",
+          name: "Planned column",
+          isFinal: false,
+        },
+      ],
+    },
+  ])("lets the user recover from an $name board column", async (scenario) => {
+    projectColumns = [
+      ...scenario.columns,
+      { id: "ready", slug: "ready", name: "Ready", isFinal: false },
+    ];
+    render(
+      <CreateTaskModal
+        open
+        projectId="project-1"
+        status={scenario.status}
+        initialColumnId={scenario.columnId}
+        onClose={vi.fn()}
+      />,
+      { wrapper: createWrapper() },
+    );
+    enterTitle();
+    submit();
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "common:modals.createTask.statusChangedError",
+      ),
+    );
+    expect(createTask).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "common:modals.createTask.statusChangedError",
+    );
+    expect(
+      screen.getByText("common:modals.createTask.createButton"),
+    ).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: /tasks:status.label/ }));
+    fireEvent.click(await screen.findByText("Ready"));
+    submit();
+    await vi.waitFor(() =>
+      expect(createTask).toHaveBeenCalledWith(
+        expect.objectContaining({ status: "ready" }),
+      ),
+    );
+  });
+
+  it("allows explicitly selecting a replacement column with the same status", async () => {
+    projectColumns = [
+      { id: "replacement", slug: "to-do", name: "To Do", isFinal: false },
+    ];
+    render(
+      <CreateTaskModal
+        open
+        projectId="project-1"
+        status="to-do"
+        initialColumnId="todo"
+        onClose={vi.fn()}
+      />,
+      { wrapper: createWrapper() },
+    );
+    enterTitle();
+    submit();
+    await screen.findByRole("alert");
+    expect(createTask).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: /tasks:status.label/ }));
+    fireEvent.click((await screen.findAllByText("To Do")).at(-1)!);
+    submit();
+    await vi.waitFor(() =>
+      expect(createTask).toHaveBeenCalledWith(
+        expect.objectContaining({ status: "to-do" }),
+      ),
+    );
+  });
+
+  it("allows selecting the planned backlog after rejecting a planned column", async () => {
+    projectColumns = [
+      {
+        id: "planned-column",
+        slug: "planned",
+        name: "Planned",
+        isFinal: false,
+      },
+    ];
+    render(
+      <CreateTaskModal
+        open
+        projectId="project-1"
+        status="planned"
+        initialColumnId="planned-column"
+        onClose={vi.fn()}
+      />,
+      { wrapper: createWrapper() },
+    );
+    enterTitle();
+    submit();
+    await screen.findByRole("alert");
+    expect(createTask).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: /tasks:status.label/ }));
+    fireEvent.click(await screen.findByText("tasks:status.planned"));
     submit();
     await vi.waitFor(() =>
       expect(createTask).toHaveBeenCalledWith(

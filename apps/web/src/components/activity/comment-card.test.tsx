@@ -1,5 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
 import { cloneElement, isValidElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -7,12 +14,27 @@ import CommentCard from "./comment-card";
 
 afterEach(cleanup);
 
+const mocks = vi.hoisted(() => ({
+  user: null as { id: string } | null,
+  deleteComment: vi.fn(),
+  error: vi.fn(),
+  success: vi.fn(),
+}));
+
 vi.mock("@/components/activity/comment-editor", () => ({
   default: ({ value }: { value: string }) => <div>{value}</div>,
 }));
 
 vi.mock("@/components/providers/auth-provider/hooks/use-auth", () => ({
-  useAuth: () => ({ user: null }),
+  useAuth: () => ({ user: mocks.user }),
+}));
+
+vi.mock("@/fetchers/comment/delete-comment", () => ({
+  default: mocks.deleteComment,
+}));
+
+vi.mock("@/lib/toast", () => ({
+  toast: { error: mocks.error, success: mocks.success },
 }));
 
 vi.mock("@/hooks/mutations/comment/use-update-comment", () => ({
@@ -125,6 +147,11 @@ function renderCommentCard(externalSource?: string, importedBy?: string) {
 }
 
 describe("CommentCard", () => {
+  afterEach(() => {
+    mocks.user = null;
+    vi.clearAllMocks();
+  });
+
   it.each(["planka", "trello", "jira", "github"])(
     "visibly identifies %s authors as imported without hovering",
     (source) => {
@@ -158,5 +185,63 @@ describe("CommentCard", () => {
 
     fireEvent.focus(trigger);
     expect(await screen.findByText("Apr 5, 2026, 11:38 AM")).toBeVisible();
+  });
+
+  it("only deletes after confirmation and allows cancellation", async () => {
+    mocks.user = { id: "user-1" };
+    mocks.deleteComment.mockResolvedValueOnce(undefined);
+    renderCommentCard();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "common:actions.delete" }),
+    );
+    let dialog = await screen.findByRole("alertdialog");
+    expect(mocks.deleteComment).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "common:actions.cancel" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+    );
+    expect(mocks.deleteComment).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "common:actions.delete" }),
+    );
+    dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "common:actions.delete" }),
+    );
+    await waitFor(() =>
+      expect(mocks.deleteComment).toHaveBeenCalledWith(
+        { activityId: "comment-1" },
+        expect.anything(),
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+    );
+    expect(mocks.success).toHaveBeenCalledWith("activity:comment.deleted");
+  });
+
+  it("keeps the confirmation open and reports deletion errors", async () => {
+    mocks.user = { id: "user-1" };
+    mocks.deleteComment.mockRejectedValueOnce(new Error("network error"));
+    renderCommentCard();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "common:actions.delete" }),
+    );
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "common:actions.delete" }),
+    );
+
+    await waitFor(() =>
+      expect(mocks.error).toHaveBeenCalledWith(
+        "activity:comment.failedToDelete",
+      ),
+    );
+    expect(screen.getByRole("alertdialog")).toBeVisible();
   });
 });

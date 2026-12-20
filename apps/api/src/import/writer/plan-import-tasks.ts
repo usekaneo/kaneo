@@ -4,6 +4,7 @@ import type {
   ImportedTask,
 } from "@kaneo/importers";
 import { VALID_PRIORITIES } from "../../task/validate-task-fields";
+import { parseValidDate } from "../../utils/parse-valid-date";
 
 export type BoardColumn = { id: string; slug: string };
 
@@ -41,9 +42,8 @@ const MAX_YEAR = 9999;
 
 export function parseImportDate(value: string | undefined): Date | null {
   if (!value) return null;
-  const time = Date.parse(value);
-  if (Number.isNaN(time)) return null;
-  const date = new Date(time);
+  const date = parseValidDate(value);
+  if (!date) return null;
   const year = date.getUTCFullYear();
   return year >= MIN_YEAR && year <= MAX_YEAR ? date : null;
 }

@@ -142,6 +142,7 @@ describe("planImportTasks", () => {
 describe("parseImportDate", () => {
   it("rejects dates Postgres cannot store", () => {
     expect(parseImportDate("-010000-01-01T00:00:00Z")).toBeNull();
+    expect(parseImportDate("2026-02-29T08:00:00Z")).toBeNull();
     expect(parseImportDate(undefined)).toBeNull();
     expect(parseImportDate("2024-02-29")).toEqual(
       new Date("2024-02-29T00:00:00.000Z"),

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { getDueDateStatus, isTaskCompleted } from "./due-date-status";
 
 const YESTERDAY = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
@@ -8,6 +8,23 @@ const NEXT_MONTH = new Date(
 ).toISOString();
 
 describe("getDueDateStatus", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("uses the local date even when midnight was only a minute ago", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 9, 14, 0, 1));
+    expect(getDueDateStatus(new Date(2026, 9, 13, 23, 59).toISOString())).toBe(
+      "overdue",
+    );
+    expect(getDueDateStatus(new Date(2026, 9, 17, 23, 59).toISOString())).toBe(
+      "due-soon",
+    );
+    expect(getDueDateStatus("2026-10-18")).toBe("far-future");
+    expect(getDueDateStatus("invalid")).toBe("no-due-date");
+  });
+
   it("flags overdue and due-soon dates for open tasks", () => {
     expect(getDueDateStatus(YESTERDAY)).toBe("overdue");
     expect(getDueDateStatus(TOMORROW)).toBe("due-soon");
@@ -30,6 +47,28 @@ describe("isTaskCompleted", () => {
   it("uses the column isFinal flag when columns are available", () => {
     expect(isTaskCompleted("shipped", columns)).toBe(true);
     expect(isTaskCompleted("to-do", columns)).toBe(false);
+  });
+
+  it("keeps the virtual archive neutral while the workflow is loaded", () => {
+    expect(isTaskCompleted("archived", columns)).toBe(true);
+  });
+
+  it("ignores a previous final column when a task goes back to planning", () => {
+    const final = { id: "last", slug: "shipped", isFinal: true };
+    expect(isTaskCompleted("planned", [final], final.id)).toBe(false);
+  });
+
+  it("uses column IDs and the assigned-task fallback when slugs repeat", () => {
+    const open = { id: "open", slug: "review", isFinal: false };
+    const final = { id: "final", slug: "review", isFinal: true };
+    expect(isTaskCompleted("review", [open, final], "final")).toBe(true);
+    expect(isTaskCompleted("review", [final, open], "open")).toBe(false);
+    expect(isTaskCompleted("review", [open, final])).toBe(true);
+    const board = [
+      { columnId: "final", slug: "review", isFinal: true },
+      { columnId: "open", slug: "review", isFinal: false },
+    ];
+    expect(isTaskCompleted("review", board, "open")).toBe(false);
   });
 
   it("does not assume a column named done is final", () => {

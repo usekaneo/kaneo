@@ -12,6 +12,7 @@ import type { ResumePreview } from "@/fetchers/integration-sync/types";
 import { patchBoardTask } from "@/lib/patch-board-task";
 import { isPerTaskRelationQuery } from "@/lib/relation-query-keys";
 import { invalidateTaskRelations } from "@/lib/invalidate-task-relations";
+import { invalidateProjectFieldValues } from "@/lib/invalidate-project-field-values";
 import type { ProjectWithTasks } from "@/types/project";
 import {
   hasSyncTaskSample,
@@ -175,6 +176,7 @@ export function createProjectMessageHandler({
         .catch(() => {});
     }
     if (["TASK_CREATED", "TASK_DELETED", "TASK_MOVED"].includes(message.type)) {
+      invalidateProjectFieldValues(queryClient, projectId);
       queryClient.invalidateQueries({
         queryKey: ["integration-sync", projectId],
       });
@@ -224,6 +226,9 @@ export function createProjectMessageHandler({
 
     if (message.type === "TASK_MOVED" && message.taskId) {
       void invalidateTaskRelations(queryClient, message.taskId);
+      void queryClient.invalidateQueries({
+        queryKey: ["custom-field-values", message.taskId],
+      });
     }
 
     const boardIsLoading =

@@ -12,6 +12,7 @@ import {
 import { createElement, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useBulkOperations } from "@/hooks/mutations/task/use-bulk-operations";
+import { BulkDeleteError } from "@/hooks/mutations/task/bulk-delete-error";
 import useGetLabelsByWorkspace from "@/hooks/queries/label/use-get-labels-by-workspace";
 import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
 import useGetProjectMembers from "@/hooks/queries/workspace-users/use-get-project-members";
@@ -155,7 +156,7 @@ export function useBulkActions(
         if (!open) setDeleteSelection(null);
       },
       confirm: async () => {
-        if (!deleteSelection) return;
+        if (!deleteSelection || operations.isDeleting) return;
         try {
           await operations.bulkDelete(Array.from(deleteSelection.keys()));
           toast.success(
@@ -164,7 +165,20 @@ export function useBulkActions(
           );
           setDeleteSelection(null);
           removeFromSelection(deleteSelection);
-        } catch (_error) {
+        } catch (error) {
+          if (error instanceof BulkDeleteError && error.deleted.length) {
+            const remaining = new Map(deleteSelection);
+            const removed = new Map<string, symbol>();
+            for (const { id } of error.deleted) {
+              const token = remaining.get(id);
+              if (token) removed.set(id, token);
+              remaining.delete(id);
+            }
+            removeFromSelection(removed);
+            setDeleteSelection((current) =>
+              current === deleteSelection ? remaining : current,
+            );
+          }
           toast.error(t("tasks:bulk.deleteError"));
         }
       },

@@ -188,6 +188,8 @@ describe("CustomFieldDialog", () => {
       name: "settings:customFields.addOption",
     });
     fireEvent.change(addOption, { target: { value: "Android" } });
+    fireEvent.keyDown(addOption, { key: "Enter", keyCode: 229 });
+    expect(addOption).toHaveValue("Android");
     fireEvent.keyDown(addOption, { key: "Enter" });
 
     fireEvent.click(

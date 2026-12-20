@@ -1,4 +1,5 @@
 import { differenceInCalendarDays } from "date-fns";
+import { parseTaskDate } from "@/lib/task-schedule";
 
 export const DUE_BUCKETS = [
   "overdue",
@@ -15,9 +16,10 @@ export function getDueBucket(
   dueDate: string | null,
   now = new Date(),
 ): DueBucket {
-  if (!dueDate) return "noDueDate";
+  const due = parseTaskDate(dueDate);
+  if (!due) return "noDueDate";
 
-  const days = differenceInCalendarDays(new Date(dueDate), now);
+  const days = differenceInCalendarDays(due, now);
   if (days < 0) return "overdue";
   if (days === 0) return "today";
   if (days <= 7) return "thisWeek";

@@ -4,6 +4,10 @@ import db from "../../database";
 import { columnTable, projectTable, taskTable } from "../../database/schema";
 import createActivities from "../../activity/controllers/create-activities";
 import { publishEvent } from "../../events";
+import {
+  validateAndParseDate,
+  validateDateRange,
+} from "../../utils/validate-dates";
 import { filterUsersWithProjectAccess } from "../../project-access/filter-users-with-project-access";
 import {
   NO_PROJECT_ACCESS,
@@ -77,6 +81,32 @@ async function importTasks(
       continue;
     }
 
+    if (!taskData.title.trim()) {
+      results.push({
+        success: false,
+        error: "Task title cannot be empty",
+        task: taskData,
+      });
+      continue;
+    }
+
+    let startDate: Date | null;
+    let dueDate: Date | null;
+    try {
+      startDate = taskData.startDate
+        ? validateAndParseDate(taskData.startDate, "startDate")
+        : null;
+      dueDate = taskData.dueDate
+        ? validateAndParseDate(taskData.dueDate, "dueDate")
+        : null;
+      validateDateRange(startDate, dueDate);
+    } catch (error) {
+      if (!(error instanceof HTTPException) || error.status !== 400)
+        throw error;
+      results.push({ success: false, error: error.message, task: taskData });
+      continue;
+    }
+
     try {
       const resolved = resolveImportTaskStatus(taskData.status, columns);
       if ("error" in resolved) {
@@ -128,8 +158,8 @@ async function importTasks(
             title: taskData.title,
             status,
             columnId: column?.id ?? null,
-            startDate: taskData.startDate ? new Date(taskData.startDate) : null,
-            dueDate: taskData.dueDate ? new Date(taskData.dueDate) : null,
+            startDate,
+            dueDate,
             description: taskData.description || "",
             priority,
             number: taskNumber,

@@ -153,7 +153,8 @@
 					"orchid": "兰花紫",
 					"sky": "天空蓝"
 				},
-				"statusLoadError": "项目状态加载失败。"
+				"statusLoadError": "项目状态加载失败。",
+				"statusChangedError": "所选状态不可用或已更改。请重新选择状态。"
 			}
 		},
 		"plugins": {
@@ -3394,7 +3395,11 @@
 			},
 			"importedFrom": "从 {{source}} 导入",
 			"importedBy": "由 {{name}} 导入",
-			"commentedOnForge": "在 {{forge}} 上评论"
+			"commentedOnForge": "在 {{forge}} 上评论",
+			"deleted": "评论已删除",
+			"deleteDescription": "这条评论将被永久删除。",
+			"deleteTitle": "删除评论？",
+			"failedToDelete": "删除评论失败"
 		},
 		"movedFromOtherProject": "将任务从其它项目移动到「{{to}}」"
 	},
