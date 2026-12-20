@@ -154,7 +154,7 @@
 					"sky": "Xanh da trời"
 				},
 				"statusLoadError": "Project statuses couldn’t be loaded.",
-				"statusChangedError": "The selected status is unavailable or has changed. Choose a status again."
+				"statusChangedError": "Trạng thái đã chọn không khả dụng hoặc đã thay đổi. Hãy chọn lại trạng thái."
 			}
 		},
 		"plugins": {

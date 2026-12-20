@@ -11,10 +11,8 @@ import {
 import useBulkSelectionStore from "@/store/bulk-selection";
 import type Task from "@/types/task";
 import TaskCardContent from "./task-card-content";
-import { useTaskCardClick } from "./use-task-card-click";
 import { useTaskHoverPrefetch } from "@/hooks/use-task-hover-prefetch";
 import { EASE_OUT_CSS } from "@/lib/motion";
-import { isKeyboardFocus } from "@/lib/is-keyboard-focus";
 
 type TaskCardProps = {
   task: Task;
@@ -51,9 +49,7 @@ function TaskCard({
     (event: TouchEvent<HTMLElement>) => touchStartRef.current?.(event),
     [],
   );
-  const { handleKeyDown } = useTaskCardClick(task);
   const hoverPrefetch = useTaskHoverPrefetch(task.id);
-  const setFocusedTask = useBulkSelectionStore((state) => state.setFocusedTask);
   useRestoreTaskFocus(task.id, useBulkSelectionStore);
 
   const style: CSSProperties = {
@@ -69,22 +65,13 @@ function TaskCard({
       ref={setNodeRef}
       style={style}
       data-kaneo-sortable
-      data-task-id={task.id}
-      data-shortcut-surface
-      {...attributes}
       {...dragListeners}
       {...hoverPrefetch}
-      role="button"
-      tabIndex={0}
-      onKeyDown={handleKeyDown}
-      onFocus={(event) => {
-        if (event.target !== event.currentTarget) return;
-        setFocusedTask(isKeyboardFocus(event) ? task.id : null);
-      }}
-      className="select-none outline-none"
+      className="select-none"
     >
       <TaskCardContent
         task={task}
+        attributes={attributes}
         disableDragDrop={disableDragDrop}
         isFinalColumn={isFinalColumn}
         isDragging={isDragging}

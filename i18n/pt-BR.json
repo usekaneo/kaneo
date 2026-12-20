@@ -154,7 +154,7 @@
 					"sky": "Céu"
 				},
 				"statusLoadError": "Não foi possível carregar os status dos projetos.",
-				"statusChangedError": "The selected status is unavailable or has changed. Choose a status again."
+				"statusChangedError": "O status selecionado não está disponível ou foi alterado. Selecione um status novamente."
 			}
 		},
 		"plugins": {

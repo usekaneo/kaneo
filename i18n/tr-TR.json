@@ -154,7 +154,7 @@
 					"sky": "Gökyüzü"
 				},
 				"statusLoadError": "Project statuses couldn’t be loaded.",
-				"statusChangedError": "The selected status is unavailable or has changed. Choose a status again."
+				"statusChangedError": "Seçtiğiniz durum kullanılamıyor veya değişti. Yeniden bir durum seçin."
 			}
 		},
 		"plugins": {

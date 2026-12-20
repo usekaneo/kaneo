@@ -154,7 +154,7 @@
 					"sky": "天空蓝"
 				},
 				"statusLoadError": "项目状态加载失败。",
-				"statusChangedError": "The selected status is unavailable or has changed. Choose a status again."
+				"statusChangedError": "所选状态不可用或已更改。请重新选择状态。"
 			}
 		},
 		"plugins": {

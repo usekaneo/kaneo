@@ -154,7 +154,7 @@
 					"sky": "आकाश"
 				},
 				"statusLoadError": "Project statuses couldn’t be loaded.",
-				"statusChangedError": "The selected status is unavailable or has changed. Choose a status again."
+				"statusChangedError": "चुनी गई स्थिति उपलब्ध नहीं है या बदल गई है। फिर से कोई स्थिति चुनें।"
 			}
 		},
 		"plugins": {

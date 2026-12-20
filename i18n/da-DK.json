@@ -154,7 +154,7 @@
 					"lagoon": "Lagune",
 					"orchid": "Orkidé"
 				},
-				"statusChangedError": "The selected status is unavailable or has changed. Choose a status again."
+				"statusChangedError": "Den valgte status er ikke tilgængelig eller er blevet ændret. Vælg en status igen."
 			}
 		},
 		"plugins": {

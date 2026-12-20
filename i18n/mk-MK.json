@@ -154,7 +154,7 @@
 					"sky": "Небо"
 				},
 				"statusLoadError": "Project statuses couldn’t be loaded.",
-				"statusChangedError": "The selected status is unavailable or has changed. Choose a status again."
+				"statusChangedError": "Избраниот статус не е достапен или е променет. Избери статус повторно."
 			}
 		},
 		"plugins": {

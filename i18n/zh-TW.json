@@ -154,7 +154,7 @@
 					"sky": "天空藍"
 				},
 				"statusLoadError": "無法載入專案狀態。",
-				"statusChangedError": "The selected status is unavailable or has changed. Choose a status again."
+				"statusChangedError": "所選的狀態無法使用或已變更。請重新選擇狀態。"
 			}
 		},
 		"plugins": {

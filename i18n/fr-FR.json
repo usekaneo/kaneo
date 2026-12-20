@@ -154,7 +154,7 @@
 					"sky": "Ciel"
 				},
 				"statusLoadError": "Impossible de charger les statuts du projet.",
-				"statusChangedError": "The selected status is unavailable or has changed. Choose a status again."
+				"statusChangedError": "Le statut sélectionné est indisponible ou a changé. Sélectionnez à nouveau un statut."
 			}
 		},
 		"plugins": {
