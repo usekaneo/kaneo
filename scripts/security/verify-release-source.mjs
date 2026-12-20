@@ -43,23 +43,15 @@ if (branch.line) {
     const patch = BigInt(baseline.split(".")[2]) + 1n;
     if (version !== `${branch.line}.${patch}`)
       throw new Error("Maintenance releases must advance by one patch");
-    // A maintenance tag may be merged into main during a cutover. Reject
-    // main's own unreleased commits without rejecting those merged tags.
-    const mainCommits = new Set(
-      git(
-        "rev-list",
-        "--first-parent",
-        "refs/remotes/origin/main",
-        `^${baseline}`,
-      )
-        .split("\n")
-        .filter(Boolean),
-    );
-    if (
-      git("rev-list", source, `^${baseline}`)
-        .split("\n")
-        .some((sha) => mainCommits.has(sha))
-    )
+    // A published patch may already be in main. Reject any other shared
+    // history, including commits merged through a side branch.
+    const shared = git(
+      "merge-base",
+      "--all",
+      "refs/remotes/origin/main",
+      source,
+    ).split("\n");
+    if (git("rev-list", "--max-count=1", ...shared, `^${baseline}`))
       throw new Error(
         "Maintenance patches cannot include unreleased main commits",
       );
