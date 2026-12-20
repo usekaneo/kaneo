@@ -9,12 +9,10 @@ on:
       release_type:
         description: "Version bump"
         required: true
-        default: auto
+        default: patch
         type: choice
         options:
-          - auto
           - patch
-          - minor
       dry_run:
         description: "Preview the version and notes without releasing anything"
         required: false
@@ -37,10 +35,12 @@ jobs:
     outputs:
       version: ${{ steps.plan.outputs.version }}
     steps:
-      - name: Enforce maintenance dispatch
+      - name: Enforce maintenance branch and patch bump
+        env:
+          RELEASE_TYPE: ${{ inputs.release_type }}
         run: |
-          if [ "$GITHUB_REF" != "refs/heads/maintenance/2.52" ]; then
-            echo "::error::Run this workflow from maintenance/2.52."
+          if [[ "$GITHUB_REF" != "refs/heads/maintenance/2.52" || "$RELEASE_TYPE" != "patch" ]]; then
+            echo "::error::Select the patch bump on maintenance/2.52."
             exit 1
           fi
 
@@ -48,21 +48,6 @@ jobs:
         uses: useblacksmith/checkout@2b9fe87d796feea153b455ec2f3125b471a7b0e7 # v1
         with:
           fetch-depth: 0
-
-      - name: Verify the current stable release is on the maintenance branch
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TYPE: ${{ inputs.release_type }}
-        run: |
-          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
-          case "$latest:$RELEASE_TYPE" in
-            v2.51.*:minor | v2.52.*:auto | v2.52.*:patch) ;;
-            *)
-              echo "::error::Choose minor to promote 2.51 to 2.52, or auto or patch for an existing 2.52 release."
-              exit 1
-              ;;
-          esac
-          git merge-base --is-ancestor "refs/tags/$latest" "$GITHUB_SHA"
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -233,6 +218,18 @@ jobs:
       contents: read
       packages: write
     steps:
+      - name: Fetch current release tags
+        uses: useblacksmith/checkout@2b9fe87d796feea153b455ec2f3125b471a7b0e7 # v1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+
+      - name: Verify this is still the newest 2.52 patch
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: node scripts/security/verify-release-source.mjs promote "$VERSION"
+
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
@@ -240,27 +237,14 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GH_PACKAGE_TOKEN }}
 
-      # Copies the published manifest, so the floating tags are the exact bytes
-      # released. Planning verifies the current stable release is in this branch’s history,
-      # and Release runs share the same concurrency group across branches.
-      - name: Tag images as latest, major and major.minor
+      - name: Promote the 2.52 image tag
         env:
           OWNER: ${{ github.repository_owner }}
           VERSION: ${{ needs.plan.outputs.version }}
         run: |
-          if [[ ! "$VERSION" =~ ^([0-9]+)\.([0-9]+)\.[0-9]+$ ]]; then
-            echo "::error::Expected a major.minor.patch version, got '$VERSION'."
-            exit 1
-          fi
-          major="${BASH_REMATCH[1]}"
-          minor="${major}.${BASH_REMATCH[2]}"
           for image in kaneo web api; do
             ref="ghcr.io/${OWNER,,}/${image}"
-            docker buildx imagetools create \
-              --tag "${ref}:latest" \
-              --tag "${ref}:${major}" \
-              --tag "${ref}:${minor}" \
-              "${ref}:${VERSION}"
+            docker buildx imagetools create --tag "${ref}:2.52" "${ref}:${VERSION}"
           done
 
   chart-publish:
