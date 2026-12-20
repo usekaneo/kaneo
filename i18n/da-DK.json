@@ -154,7 +154,7 @@
 					"lagoon": "Lagune",
 					"orchid": "Orkidé"
 				},
-				"retryUnchanged": "Den forrige underopgave kan være oprettet. Gendan de oprindelige værdier og prøv igen, eller tjek tavlen før du lukker.",
+				"statusChangedError": "Den valgte status er ikke tilgængelig eller er blevet ændret. Vælg en status igen.",
 				"retryChangeTitle": "Start et nyt forsøg på underopgaven?",
 				"retryChangeDescription": "Den forrige underopgave kan allerede være oprettet eller stadig være under behandling. Et nyt forsøg kan oprette en dublet. Tjek tavlen først.",
 				"retryChangeConfirm": "Forts?t redigering"

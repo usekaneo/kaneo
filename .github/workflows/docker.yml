@@ -13,9 +13,15 @@ on:
         type: boolean
         default: false
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions: {}
+
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/maintenance/')
     permissions:
       contents: read
       packages: write
@@ -27,6 +33,5 @@ jobs:
     with:
       source_mode: released
       version: ${{ inputs.version }}
-      tags: |
-        type=raw,value=${{ inputs.version }}
-        type=raw,value=latest,enable=${{ inputs.latest }}
+      latest: ${{ inputs.latest }}
+      tags: type=raw,value=${{ inputs.version }}

@@ -154,7 +154,7 @@
 					"sky": "Niebo"
 				},
 				"statusLoadError": "Project statuses couldn’t be loaded.",
-				"retryUnchanged": "Poprzednie podzadanie mogło zostać utworzone. Przywróć pierwotne wartości i spróbuj ponownie albo sprawdź tablicę przed zamknięciem.",
+				"statusChangedError": "Wybrany status jest niedostępny lub uległ zmianie. Wybierz status ponownie.",
 				"retryChangeTitle": "Rozpocząć nową próbę utworzenia podzadania?",
 				"retryChangeDescription": "Poprzednie podzadanie mogło już zostać utworzone lub nadal jest przetwarzane. Nowa próba może utworzyć duplikat. Najpierw sprawdź tablicę.",
 				"retryChangeConfirm": "Kontynuuj edycj?"

@@ -154,7 +154,7 @@
 					"sky": "Ciel"
 				},
 				"statusLoadError": "Impossible de charger les statuts du projet.",
-				"retryUnchanged": "La sous-tâche précédente a peut-être été créée. Rétablissez les valeurs initiales et réessayez, ou vérifiez le tableau avant de fermer.",
+				"statusChangedError": "Le statut sélectionné est indisponible ou a changé. Sélectionnez à nouveau un statut.",
 				"retryChangeTitle": "Démarrer une nouvelle tentative de sous-tâche ?",
 				"retryChangeDescription": "La sous-tâche précédente a peut-être déjà été créée ou est encore en cours de traitement. Une nouvelle tentative peut créer un doublon. Vérifiez d'abord le tableau.",
 				"retryChangeConfirm": "Continuer la modification"

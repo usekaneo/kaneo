@@ -154,7 +154,7 @@
 					"sky": "Xanh da trời"
 				},
 				"statusLoadError": "Project statuses couldn’t be loaded.",
-				"retryUnchanged": "Tác vụ phụ trước đó có thể đã được tạo. Khôi phục các giá trị ban đầu và thử lại hoặc kiểm tra bảng trước khi đóng.",
+				"statusChangedError": "Trạng thái đã chọn không khả dụng hoặc đã thay đổi. Hãy chọn lại trạng thái.",
 				"retryChangeTitle": "Bắt đầu lần thử mới cho tác vụ phụ?",
 				"retryChangeDescription": "Tác vụ phụ trước đó có thể đã được tạo hoặc vẫn đang được xử lý. Lần thử mới có thể tạo bản trùng lặp. Hãy kiểm tra bảng trước.",
 				"retryChangeConfirm": "Ti?p t?c ch?nh s?a"

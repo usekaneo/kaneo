@@ -154,7 +154,7 @@
 					"sky": "Céu"
 				},
 				"statusLoadError": "Não foi possível carregar os status dos projetos.",
-				"retryUnchanged": "A subtarefa anterior pode ter sido criada. Restaure os valores originais e tente novamente ou confira o quadro antes de fechar.",
+				"statusChangedError": "O status selecionado não está disponível ou foi alterado. Selecione um status novamente.",
 				"retryChangeTitle": "Iniciar uma nova tentativa de subtarefa?",
 				"retryChangeDescription": "A subtarefa anterior pode já ter sido criada ou ainda estar sendo processada. Uma nova tentativa pode criar uma duplicata. Confira o quadro primeiro.",
 				"retryChangeConfirm": "Continuar editando"

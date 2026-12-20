@@ -154,7 +154,7 @@
 					"sky": "Gökyüzü"
 				},
 				"statusLoadError": "Project statuses couldn’t be loaded.",
-				"retryUnchanged": "Önceki alt görev oluşturulmuş olabilir. İlk değerleri geri yükleyip yeniden deneyin veya kapatmadan önce panoyu kontrol edin.",
+				"statusChangedError": "Seçtiğiniz durum kullanılamıyor veya değişti. Yeniden bir durum seçin.",
 				"retryChangeTitle": "Alt görev için yeni bir deneme başlatılsın mı?",
 				"retryChangeDescription": "Önceki alt görev oluşturulmuş veya hâlâ işleniyor olabilir. Yeni bir deneme yinelenen bir görev oluşturabilir. Önce panoyu kontrol edin.",
 				"retryChangeConfirm": "D?zenlemeye devam et"

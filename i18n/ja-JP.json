@@ -154,7 +154,7 @@
 					"sky": "スカイ"
 				},
 				"statusLoadError": "Project statuses couldn’t be loaded.",
-				"retryUnchanged": "前のサブタスクは作成された可能性があります。元の値に戻して再試行するか、閉じる前にボードを確認してください。",
+				"statusChangedError": "選択したステータスは利用できないか、変更されています。もう一度ステータスを選択してください。",
 				"retryChangeTitle": "サブタスクの新しい試行を開始しますか？",
 				"retryChangeDescription": "前のサブタスクは既に作成されたか、まだ処理中の可能性があります。新しい試行では重複が作成される場合があります。先にボードを確認してください。",
 				"retryChangeConfirm": "??????"

@@ -6,6 +6,7 @@ import TaskCardContextMenuContent from "./task-card-context-menu-content";
 const duplicateTask = vi.fn();
 const canCreateTasks = vi.fn(() => true);
 const canUpdateTasks = vi.fn(() => true);
+const canUpdateLabels = vi.fn(() => true);
 const getColumns = vi.fn();
 const getQueryData = vi.fn();
 vi.mock("@/components/shared/modals/create-task-modal", () => ({
@@ -30,6 +31,7 @@ vi.mock("@/hooks/mutations/task/use-duplicate-task", () => ({
 afterEach(() => {
   canCreateTasks.mockReturnValue(true);
   canUpdateTasks.mockReturnValue(true);
+  canUpdateLabels.mockReturnValue(true);
   getColumns.mockReset();
   getQueryData.mockReset();
   cleanup();
@@ -150,6 +152,7 @@ vi.mock("@/hooks/use-workspace-permission", () => ({
     canUpdateTasks,
     canDeleteTasks: () => true,
     canAssignTasks: () => true,
+    canUpdateLabels,
   }),
 }));
 
@@ -271,6 +274,14 @@ describe("TaskCardContextMenuContent", () => {
     renderTask(task);
 
     expect(screen.getByText("tasks:actions.markAsPlanned")).toBeInTheDocument();
+  });
+
+  it("only offers labels when the user can update them", () => {
+    canUpdateLabels.mockReturnValue(false);
+    renderTask(task);
+    expect(
+      screen.queryByText("tasks:properties.labels"),
+    ).not.toBeInTheDocument();
   });
 });
 

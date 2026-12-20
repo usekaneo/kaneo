@@ -154,7 +154,7 @@
 					"sky": "Himmel"
 				},
 				"statusLoadError": "Die Projektstatus konnten nicht geladen werden.",
-				"retryUnchanged": "Die vorherige Unteraufgabe wurde möglicherweise erstellt. Stelle die ursprünglichen Werte wieder her und versuche es erneut oder überprüfe das Board vor dem Schließen.",
+				"statusChangedError": "Der ausgewählte Status ist nicht verfügbar oder wurde geändert. Wähle erneut einen Status.",
 				"retryChangeTitle": "Neuen Versuch für die Teilaufgabe starten?",
 				"retryChangeDescription": "Die vorherige Teilaufgabe wurde möglicherweise bereits erstellt oder wird noch verarbeitet. Ein neuer Versuch kann ein Duplikat erzeugen. Überprüfe zuerst das Board.",
 				"retryChangeConfirm": "Bearbeitung fortsetzen"

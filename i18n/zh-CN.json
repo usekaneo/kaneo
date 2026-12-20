@@ -154,7 +154,7 @@
 					"sky": "天空蓝"
 				},
 				"statusLoadError": "项目状态加载失败。",
-				"retryUnchanged": "之前的子任务可能已创建。请恢复原始值并重试，或在关闭前检查看板。",
+				"statusChangedError": "所选状态不可用或已更改。请重新选择状态。",
 				"retryChangeTitle": "开始新的子任务创建尝试？",
 				"retryChangeDescription": "之前的子任务可能已经创建或仍在处理中。新的尝试可能产生重复任务，请先检查看板。",
 				"retryChangeConfirm": "????"

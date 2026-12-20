@@ -1,7 +1,5 @@
 import { Archive, Plus } from "lucide-react";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import CreateTaskModal from "@/components/shared/modals/create-task-modal";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { getColumnIcon } from "@/lib/column";
 import type { ProjectWithTasks } from "@/types/project";
@@ -13,6 +11,7 @@ type ColumnHeaderProps = {
   workspaceId: string;
   archiveTasks: ProjectWithTasks["columns"][number]["tasks"];
   column: ProjectWithTasks["columns"][number];
+  onCreateTask: () => void;
   disableCollectionActions?: boolean;
 };
 
@@ -21,6 +20,7 @@ export function ColumnHeader({
   workspaceId,
   column,
   archiveTasks,
+  onCreateTask,
   disableCollectionActions = false,
 }: ColumnHeaderProps) {
   const { t } = useTranslation();
@@ -33,8 +33,6 @@ export function ColumnHeader({
     [{ ...column, tasks: archiveTasks }],
     disableCollectionActions || !canTask,
   );
-  const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
-
   return (
     <div className="flex h-8 items-center justify-between gap-2">
       <div className="flex min-w-0 items-center gap-2">
@@ -65,7 +63,7 @@ export function ColumnHeader({
         {canCreate && (
           <button
             type="button"
-            onClick={() => setIsTaskModalOpen(true)}
+            onClick={onCreateTask}
             className="flex size-6 cursor-pointer items-center justify-center rounded-md text-chip-icon transition-colors hover:bg-chip-hover hover:text-board-title"
             title={t("tasks:kanban.addTask")}
           >
@@ -73,13 +71,6 @@ export function ColumnHeader({
           </button>
         )}
       </div>
-
-      <CreateTaskModal
-        open={isTaskModalOpen}
-        onClose={() => setIsTaskModalOpen(false)}
-        projectId={projectId}
-        status={column.id}
-      />
 
       <ArchiveTasksModal {...archiveModal} />
     </div>

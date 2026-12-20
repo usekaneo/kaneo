@@ -154,7 +154,7 @@
 					"sky": "Hemel"
 				},
 				"statusLoadError": "Project statuses couldn’t be loaded.",
-				"retryUnchanged": "De vorige subtaak is mogelijk aangemaakt. Herstel de oorspronkelijke waarden en probeer opnieuw, of controleer het bord voordat je sluit.",
+				"statusChangedError": "De gekozen status is niet beschikbaar of is gewijzigd. Kies opnieuw een status.",
 				"retryChangeTitle": "Een nieuwe poging voor de subtaak starten?",
 				"retryChangeDescription": "De vorige subtaak is mogelijk al aangemaakt of wordt nog verwerkt. Een nieuwe poging kan een duplicaat maken. Controleer eerst het bord.",
 				"retryChangeConfirm": "Doorgaan met bewerken"

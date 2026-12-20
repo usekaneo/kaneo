@@ -154,7 +154,7 @@
 					"sky": "Səma mavisi"
 				},
 				"statusLoadError": "Project statuses couldn’t be loaded.",
-				"retryUnchanged": "Əvvəlki alt tapşırıq yaradılmış ola bilər. İlkin dəyərləri bərpa edib yenidən cəhd edin və ya bağlamadan əvvəl lövhəni yoxlayın.",
+				"statusChangedError": "Seçilmiş vəziyyət əlçatan deyil və ya dəyişib. Yenidən vəziyyət seçin.",
 				"retryChangeTitle": "Alt tapşırıq üçün yeni cəhd başlansın?",
 				"retryChangeDescription": "Əvvəlki alt tapşırıq artıq yaradılmış və ya hələ işlənməkdə ola bilər. Yeni cəhd dublikat yarada bilər. Əvvəlcə lövhəni yoxlayın.",
 				"retryChangeConfirm": "Redakt?y? davam et"

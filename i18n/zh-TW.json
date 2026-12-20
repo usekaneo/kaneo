@@ -154,7 +154,7 @@
 					"sky": "天空藍"
 				},
 				"statusLoadError": "無法載入專案狀態。",
-				"retryUnchanged": "先前的子任務可能已建立。請還原原始值並重試，或在關閉前檢查看板。",
+				"statusChangedError": "所選的狀態無法使用或已變更。請重新選擇狀態。",
 				"retryChangeTitle": "開始新的子任務建立嘗試？",
 				"retryChangeDescription": "先前的子任務可能已建立或仍在處理中。新的嘗試可能產生重複任務，請先檢查看板。",
 				"retryChangeConfirm": "????"

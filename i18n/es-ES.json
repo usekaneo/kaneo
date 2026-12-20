@@ -154,7 +154,7 @@
 					"sky": "Cielo"
 				},
 				"statusLoadError": "No se pudieron cargar los estados del proyecto.",
-				"retryUnchanged": "Es posible que la subtarea anterior se haya creado. Restaura los valores originales y vuelve a intentarlo, o revisa el tablero antes de cerrar.",
+				"statusChangedError": "El estado seleccionado no está disponible o ha cambiado. Vuelve a elegir un estado.",
 				"retryChangeTitle": "¿Iniciar un nuevo intento de subtarea?",
 				"retryChangeDescription": "La subtarea anterior puede haberse creado o seguir procesándose. Un nuevo intento puede crear un duplicado. Revisa primero el tablero.",
 				"retryChangeConfirm": "Seguir editando"

@@ -154,7 +154,7 @@
 					"sky": "Cielo"
 				},
 				"statusLoadError": "Project statuses couldn’t be loaded.",
-				"retryUnchanged": "La sottoattività precedente potrebbe essere stata creata. Ripristina i valori originali e riprova oppure controlla la bacheca prima di chiudere.",
+				"statusChangedError": "Lo stato selezionato non è disponibile o è cambiato. Seleziona di nuovo uno stato.",
 				"retryChangeTitle": "Avviare un nuovo tentativo per la sottoattività?",
 				"retryChangeDescription": "La sottoattività precedente potrebbe essere già stata creata o essere ancora in elaborazione. Un nuovo tentativo può creare un duplicato. Controlla prima la bacheca.",
 				"retryChangeConfirm": "Continua a modificare"

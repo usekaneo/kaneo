@@ -429,6 +429,9 @@
 								"statusLoadError": {
 									"type": "string"
 								},
+								"statusChangedError": {
+									"type": "string"
+								},
 								"taskTitlePlaceholder": {
 									"type": "string"
 								},
@@ -448,9 +451,6 @@
 									"type": "string"
 								},
 								"createError": {
-									"type": "string"
-								},
-								"retryUnchanged": {
 									"type": "string"
 								},
 								"retryChangeTitle": {
@@ -592,6 +592,7 @@
 								"title",
 								"description",
 								"statusLoadError",
+								"statusChangedError",
 								"taskTitlePlaceholder",
 								"descriptionPlaceholder",
 								"chooseProjectForImages",
@@ -599,7 +600,6 @@
 								"successCreated",
 								"successUpdated",
 								"createError",
-								"retryUnchanged",
 								"retryChangeTitle",
 								"retryChangeDescription",
 								"retryChangeConfirm",

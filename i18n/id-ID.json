@@ -154,7 +154,7 @@
 					"sky": "Biru Langit"
 				},
 				"statusLoadError": "Project statuses couldn’t be loaded.",
-				"retryUnchanged": "Subtugas sebelumnya mungkin sudah dibuat. Pulihkan nilai awal dan coba lagi, atau periksa papan sebelum menutup.",
+				"statusChangedError": "Status yang dipilih tidak tersedia atau telah berubah. Pilih kembali status.",
 				"retryChangeTitle": "Mulai percobaan subtugas baru?",
 				"retryChangeDescription": "Subtugas sebelumnya mungkin sudah dibuat atau masih diproses. Percobaan baru dapat membuat duplikat. Periksa papan terlebih dahulu.",
 				"retryChangeConfirm": "Lanjutkan mengedit"
