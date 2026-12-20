@@ -9,17 +9,27 @@ export function useToggleTaskCompletion() {
   const { t } = useTranslation();
   const { mutateAsync: updateTaskStatus } = useUpdateTaskStatus();
 
-  return async (task: Task) => {
+  return async (task: Task, isCompleted: boolean) => {
+    if (task.status === "archived") return;
     try {
       const columns = await queryClient.fetchQuery({
         queryKey: ["columns", task.projectId],
         queryFn: () => getColumns(task.projectId),
         staleTime: 0,
       });
-      const completed = columns.some(
-        (column) => column.slug === task.status && column.isFinal,
+      // The status endpoint accepts a slug, so it cannot target a duplicate.
+      const counts = new Map<string, number>();
+      for (const { slug } of columns) {
+        counts.set(slug, (counts.get(slug) ?? 0) + 1);
+      }
+      const nextColumn = columns.find(
+        ({ isFinal, slug }) =>
+          isFinal === !isCompleted &&
+          slug.trim() &&
+          slug !== "archived" &&
+          slug !== "planned" &&
+          counts.get(slug) === 1,
       );
-      const nextColumn = columns.find((column) => column.isFinal !== completed);
       if (!nextColumn) {
         toast.error(t("tasks:subtasks.noCompletionColumn"));
         return;

@@ -2,7 +2,11 @@ import { createHash, randomUUID } from "node:crypto";
 import { createId } from "@paralleldrive/cuid2";
 import { and, eq, gt } from "drizzle-orm";
 import db from "../database";
-import { sessionTable, userTable } from "../database/schema";
+import {
+  mcpOauthStateTable,
+  sessionTable,
+  userTable,
+} from "../database/schema";
 import { notBannedCondition } from "../utils/user-ban";
 import { consumeState, getState, putState } from "./oauth-store";
 
@@ -28,8 +32,8 @@ export type AuthorizationRequest = {
   state?: string;
 };
 
-// Clients re-register on invalid_client, so the TTL only bounds table growth.
-const clientTtlMs = 30 * 24 * 60 * 60 * 1000;
+const accessTokenTtlSeconds = 30 * 24 * 60 * 60;
+const clientTtlMs = accessTokenTtlSeconds * 1000;
 const codeTtlMs = 5 * 60 * 1000;
 const requestTtlMs = 10 * 60 * 1000;
 
@@ -148,16 +152,32 @@ export async function exchangeCode(
       .for("update");
     if (!approver || approver.expiresAt <= new Date()) return null;
 
+    // Clients reuse their registration when a token expires. Only successful
+    // exchanges earn another renewal period in the bounded registration store.
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + accessTokenTtlSeconds * 1000);
+    const [client] = await tx
+      .update(mcpOauthStateTable)
+      .set({ expiresAt: new Date(expiresAt.getTime() + clientTtlMs) })
+      .where(
+        and(
+          eq(mcpOauthStateTable.kind, "client"),
+          eq(mcpOauthStateTable.key, clientId),
+          gt(mcpOauthStateTable.expiresAt, now),
+        ),
+      )
+      .returning({ id: mcpOauthStateTable.id });
+    if (!client) return null;
+
     const sessionToken = randomUUID();
-    const expiresIn = 30 * 24 * 60 * 60;
     await tx.insert(sessionTable).values({
       id: createId(),
       token: sessionToken,
       userId: stored.userId,
-      expiresAt: new Date(Date.now() + expiresIn * 1000),
-      createdAt: new Date(),
-      updatedAt: new Date(),
+      expiresAt,
+      createdAt: now,
+      updatedAt: now,
     });
-    return { accessToken: sessionToken, expiresIn };
+    return { accessToken: sessionToken, expiresIn: accessTokenTtlSeconds };
   });
 }

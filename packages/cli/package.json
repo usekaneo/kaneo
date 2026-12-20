@@ -36,7 +36,7 @@
 	"scripts": {
 		"build": "vp run compile",
 		"prepublishOnly": "pnpm run build",
-		"dev": "tsx src/bin.ts",
+		"dev": "tsx src/dev/run.ts",
 		"lint": "vp check .",
 		"test": "vp run test:run",
 		"test:watch": "vp test --config vitest.config.ts",
@@ -51,6 +51,9 @@
 		"@kaneo/typescript-config": "workspace:*",
 		"@types/node": "^26.6.5",
 		"@types/semver": "^7.8.0",
+		"dotenv": "17.4.2",
+		"dotenv-expand": "12.0.3",
+		"dotenv-mono": "1.5.1",
 		"effect": "4.0.7",
 		"jpeg-js": "0.4.4",
 		"pngjs": "7.0.0",

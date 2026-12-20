@@ -5,7 +5,8 @@ import { GitHub } from "./github.mjs";
 import { statusContext } from "./policy.mjs";
 
 const sha = "a".repeat(40);
-const policy = { vouchedContributors: [], exemptBots: [] };
+const policy = { maintainers: [], vouchedContributors: [], exemptBots: [] };
+const maintainer = { id: 987, login: "maintainer" };
 const pull = {
   number: 1,
   node_id: "PR_test_1",
@@ -95,8 +96,10 @@ function fixture(options = {}) {
       });
       data = { id: comments.length };
     } else if (path.includes("/collaborators/")) {
-      status = options.permissionStatus ?? (options.permission ? 200 : 404);
-      data = options.permission ?? {};
+      const login = path.split("/").at(-2);
+      const permission = options.permissions?.[login] ?? options.permission;
+      status = options.permissionStatus ?? (permission ? 200 : 404);
+      data = permission ?? {};
     } else if (path === "/graphql") {
       if (body.query.includes("convertPullRequestToDraft")) {
         if (options.conversionStatus) {
@@ -124,6 +127,18 @@ function fixture(options = {}) {
         });
       }
       const pageIndex = body.variables.after ? Number(body.variables.after) : 0;
+      if (body.query.includes("timelineItems")) {
+        const timelineItems = options.timelinePages?.[pageIndex] ?? {
+          nodes: (options.readyActors?.[body.variables.number] ?? []).map(
+            (actor) => ({ actor }),
+          ),
+          pageInfo: { hasNextPage: false, endCursor: null },
+        };
+        assert.match(body.query, /itemTypes: \[READY_FOR_REVIEW_EVENT\]/);
+        return Response.json({
+          data: { repository: { pullRequest: { timelineItems } } },
+        });
+      }
       const page = options.linkPages?.[pageIndex] ?? {
         nodes: options.links ?? [
           {
@@ -164,7 +179,7 @@ function fixture(options = {}) {
   return { github, requests, statuses, conversions, comments };
 }
 
-test("ineligible PRs become drafts once and are re-drafted if marked ready", async () => {
+test("ineligible PRs become drafts once and are re-drafted if their author marks them ready", async () => {
   const options = { links: [] };
   const { github, conversions, statuses, comments } = fixture(options);
   await reconcile(github, async () => policy);
@@ -185,9 +200,79 @@ test("ineligible PRs become drafts once and are re-drafted if marked ready", asy
   assert.equal(comments.length, 1);
 
   options.current = { draft: false };
+  options.readyActors = { [pull.number]: [pull.user] };
   await reconcile(github, async () => policy);
   assert.deepEqual(conversions, [pull.node_id, pull.node_id]);
   assert.equal(comments.length, 2);
+});
+
+test("a core maintainer marking a converted draft ready approves that PR on future runs and pushes", async () => {
+  const second = {
+    ...pull,
+    number: 2,
+    node_id: "PR_test_2",
+    head: { sha: "b".repeat(40) },
+  };
+  const options = { links: [], pulls: [{ ...pull }] };
+  const { github, conversions, statuses, comments } = fixture(options);
+  const loadPolicy = async () => ({
+    ...policy,
+    maintainers: [{ ...maintainer, login: "old-name", reason: "Core team." }],
+  });
+
+  await reconcile(github, loadPolicy);
+  assert.deepEqual(conversions, [pull.node_id]);
+
+  options.current = { draft: false };
+  options.readyActors = { [pull.number]: [maintainer] };
+  await reconcile(github, loadPolicy);
+  assert.equal(statuses.at(-1).state, "success");
+  assert.match(statuses.at(-1).description, /maintainer marked/);
+  assert.deepEqual(conversions, [pull.node_id]);
+  assert.equal(comments.length, 1);
+
+  const newHead = "c".repeat(40);
+  options.pulls[0].head = { sha: newHead };
+  options.pulls.push(second);
+  await reconcile(github, loadPolicy);
+  assert.equal(
+    statuses.findLast((status) => status.sha === newHead).state,
+    "success",
+  );
+  assert.equal(
+    statuses.findLast((status) => status.sha === second.head.sha).state,
+    "failure",
+  );
+  assert.deepEqual(conversions, [pull.node_id, second.node_id]);
+});
+
+test("ready events require a maintainer identity and can be found on later timeline pages", async () => {
+  for (const [permission, role_name, id, eligible] of [
+    ["admin", "admin", maintainer.id, true],
+    ["write", "maintain", maintainer.id, true],
+    ["write", "write", maintainer.id, false],
+    ["admin", "admin", 999, false],
+  ]) {
+    const { github, conversions, statuses } = fixture({
+      links: [],
+      timelinePages: [
+        {
+          nodes: [{ actor: pull.user }, { actor: {} }, { actor: null }],
+          pageInfo: { hasNextPage: true, endCursor: "1" },
+        },
+        {
+          nodes: [{ actor: maintainer }],
+          pageInfo: { hasNextPage: false, endCursor: null },
+        },
+      ],
+      permissions: {
+        [maintainer.login]: { permission, role_name, user: { id } },
+      },
+    });
+    await reconcile(github, async () => policy);
+    assert.equal(statuses.at(-1).state, eligible ? "success" : "failure");
+    assert.deepEqual(conversions, eligible ? [] : [pull.node_id]);
+  }
 });
 
 test("eligible PRs and existing drafts keep their draft status", async () => {

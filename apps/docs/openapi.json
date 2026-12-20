@@ -154,6 +154,14 @@
             "type": "string",
             "description": "The column slug, same as `slug`."
           },
+          "pageKey": {
+            "type": "string",
+            "description": "Opaque key for matching a public board column across pages. Omitted on private responses."
+          },
+          "columnId": {
+            "type": "string",
+            "description": "Persistent column ID for board updates. Omitted on public boards."
+          },
           "slug": {
             "type": "string"
           },
@@ -300,7 +308,7 @@
               "completed",
               "total"
             ],
-            "description": "Direct subtasks in the workspace; completed means a final column in the child project. Public boards count only children in public projects."
+            "description": "Direct subtasks in the workspace. Completion follows the child's final columns and is preserved on archive. Public boards count only children in public projects."
           },
           "labels": {
             "type": "array",
@@ -1829,7 +1837,7 @@
               "string",
               "null"
             ],
-            "description": "Set when the activity was imported from another tool."
+            "description": "External author of an imported or synced comment. For a status change, the display name includes the provider and the person who moved the task."
           },
           "externalUserAvatar": {
             "type": [
@@ -1842,7 +1850,7 @@
               "string",
               "null"
             ],
-            "description": "The tool it was imported from: planka, trello, jira, plane, linear, kaneo, or a connected forge such as github."
+            "description": "Source of the activity, such as planka, trello, jira, plane, linear, kaneo, github, gitea, or gitlab."
           },
           "externalUrl": {
             "type": [
@@ -4107,7 +4115,7 @@
           },
           "isCompleted": {
             "type": "boolean",
-            "description": "Whether the task is in a final column of its own project."
+            "description": "Whether the task is in a final column of its own project. An archived subtask target retains its completion state from before archiving."
           },
           "priority": {
             "type": [
@@ -10856,7 +10864,7 @@
           "Authentication"
         ],
         "summary": "Get OAuth id token",
-        "description": "Get the id_token for the current user's custom OAuth account. Returns null when the user signed in another way.",
+        "description": "Get the ID token for the current user's custom OAuth logout. Requires a browser cookie session. Returns null when no custom OAuth account exists.",
         "responses": {
           "200": {
             "description": "The id_token if available",
@@ -10870,6 +10878,16 @@
           },
           "401": {
             "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A browser cookie session is required",
             "content": {
               "application/json": {
                 "schema": {
@@ -12120,7 +12138,7 @@
           "Calendar feeds"
         ],
         "summary": "Create a calendar feed",
-        "description": "Create a calendar subscription matching any selected label, or all project tasks when no labels are selected. Tasks need a start or due date. All-day dates use the supplied time zone. Creating a missing workspace label definition also requires label:create permission.",
+        "description": "Create a calendar subscription matching any selected label, or all project tasks when no labels are selected. Tasks need a start or due date. All-day dates use the supplied time zone. Use label IDs from the project calendar label list.",
         "parameters": [
           {
             "schema": {
@@ -12189,7 +12207,109 @@
             }
           },
           "403": {
-            "description": "No access to the project, missing project:share permission, or missing label:create permission for a new workspace label definition",
+            "description": "No access to the project, or missing project sharing permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/calendar-feed/project/{projectId}/labels": {
+      "get": {
+        "operationId": "listCalendarFeedLabels",
+        "tags": [
+          "Calendar feeds"
+        ],
+        "summary": "List available calendar labels",
+        "description": "Workspace labels follow their definition. Project-only labels match unlinked assignments with the same name in this project.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Calendar labels",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "color": {
+                        "type": "string"
+                      },
+                      "scope": {
+                        "type": "string",
+                        "enum": [
+                          "workspace",
+                          "project"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "color",
+                      "scope"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No access to the project, or missing project sharing permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -12801,6 +12921,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "dueDateTimeZone": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "For calendar-day due date edits, send the picker's time zone alongside its timestamp. A same-day selection before the start time uses the start time. Omit for exact instants."
+                  },
                   "taskIds": {
                     "type": "array",
                     "items": {
@@ -12826,6 +12951,38 @@
                       "null"
                     ],
                     "description": "The new value for the chosen operation. Unused by `delete`; null clears an assignee or due date."
+                  },
+                  "expectedColumn": {
+                    "type": "object",
+                    "properties": {
+                      "workspaceId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "slug": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "projectId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "columnId": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "workspaceId",
+                      "name",
+                      "slug",
+                      "projectId",
+                      "columnId"
+                    ],
+                    "description": "For updateStatus, require planned tasks and the first open column with a unique status slug, or archive tasks from the confirmed final column. Return 409 on a stale selection or workflow. Repeated IDs count once."
                   }
                 },
                 "required": [
@@ -12888,7 +13045,7 @@
             }
           },
           "409": {
-            "description": "Tasks changed projects or labels changed concurrently; retry the operation. If a label is being deleted, finish its deletion before assigning it again",
+            "description": "Tasks changed projects, the confirmed selection or workflow changed, or labels changed concurrently. Retry the operation. If a label is being deleted, finish its deletion before assigning it again",
             "content": {
               "application/json": {
                 "schema": {
@@ -13160,7 +13317,7 @@
           "Tasks"
         ],
         "summary": "Reorder or move cards",
-        "description": "Atomically update positions and optional column status for cards in one project. Other task fields are preserved.",
+        "description": "Atomically update positions and optional column status for cards in one project. Other task fields are preserved. Each array is limited to 10,000 entries.",
         "requestBody": {
           "required": true,
           "content": {
@@ -13172,32 +13329,68 @@
                     "type": "string"
                   },
                   "expectedTasks": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "position": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": -2147483648,
+                              "maximum": 2147483647
+                            },
+                            "status": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "position",
+                            "status"
+                          ]
                         },
-                        "position": {
-                          "type": [
-                            "integer",
-                            "null"
-                          ],
-                          "minimum": -2147483648,
-                          "maximum": 2147483647
-                        },
-                        "status": {
-                          "type": "string"
-                        }
+                        "maxItems": 10000
                       },
-                      "required": [
-                        "id",
-                        "position",
-                        "status"
-                      ]
-                    },
-                    "description": "Previous complete contents of the affected columns; stale snapshots return 409"
+                      {
+                        "type": "object",
+                        "properties": {
+                          "statuses": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 1024
+                            },
+                            "minItems": 1,
+                            "maxItems": 2
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$",
+                            "description": "SHA-256 of the UTF-8 snapshot. JSON-stringify each [id, position, status] tuple without spaces, sort the strings by UTF-16 code unit and join with a single newline, without a trailing newline."
+                          }
+                        },
+                        "required": [
+                          "statuses",
+                          "count",
+                          "sha256"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ],
+                    "description": "Complete previous contents of affected columns or their digest for a large move. Stale snapshots return 409."
                   },
                   "tasks": {
                     "type": "array",
@@ -13221,7 +13414,8 @@
                         "position"
                       ]
                     },
-                    "minItems": 1
+                    "minItems": 1,
+                    "maxItems": 10000
                   }
                 },
                 "required": [
@@ -13303,7 +13497,17 @@
             }
           },
           "409": {
-            "description": "Board changed or task moved; refresh before reordering",
+            "description": "Board changed, task moved, or the requested status matches more than one destination",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 2 MiB",
             "content": {
               "application/json": {
                 "schema": {
@@ -13898,6 +14102,16 @@
               }
             }
           },
+          "409": {
+            "description": "Task moved or changed order, or the status matches multiple destinations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "429": {
             "$ref": "#/components/responses/ApiKeyRateLimited"
           }
@@ -13909,7 +14123,7 @@
           "Tasks"
         ],
         "summary": "Update selected task fields",
-        "description": "Apply all supplied fields together. Omitted fields retain their values. Send null to clear an assignee, description, or date.",
+        "description": "Apply all supplied fields together. Omitted fields retain their values. Send null to clear an assignee, description, or date. When only dates change, the response omits descriptions larger than 64 KiB and sets descriptionDeferred to true. Use the task detail or description pages for the full text.",
         "parameters": [
           {
             "schema": {
@@ -14024,7 +14238,7 @@
             }
           },
           "409": {
-            "description": "Task changed projects; retry the update",
+            "description": "Task changed projects or the status matches multiple destinations",
             "content": {
               "application/json": {
                 "schema": {
@@ -14204,7 +14418,7 @@
             }
           },
           "409": {
-            "description": "Task or project moved concurrently; retry the move",
+            "description": "Concurrent move or GitHub issue synchronization. Retry the move shortly.",
             "content": {
               "application/json": {
                 "schema": {
@@ -14505,6 +14719,16 @@
               }
             }
           },
+          "409": {
+            "description": "The status matches multiple destinations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "429": {
             "$ref": "#/components/responses/ApiKeyRateLimited"
           }
@@ -14735,6 +14959,11 @@
                 "properties": {
                   "dueDate": {
                     "type": "string"
+                  },
+                  "dueDateTimeZone": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "For calendar-day due date edits, send the picker's time zone alongside its timestamp. A same-day selection before the start time uses the start time. Omit for exact instants."
                   }
                 }
               }
@@ -17117,7 +17346,7 @@
           "Labels"
         ],
         "summary": "Create label",
-        "description": "Create a new label in a workspace",
+        "description": "Create or reuse a workspace label by name. With taskId, attach the label in its workspace color and return the task assignment. This requires task:update permission and, when changing an existing assignment, label:update permission.",
         "requestBody": {
           "required": true,
           "content": {
@@ -17135,7 +17364,8 @@
                     "type": "string"
                   },
                   "taskId": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1
                   }
                 },
                 "required": [
@@ -17179,7 +17409,7 @@
             }
           },
           "403": {
-            "description": "Missing label:create permission",
+            "description": "No access to the project, or missing label:create, task:update or label:update permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -17199,7 +17429,7 @@
             }
           },
           "409": {
-            "description": "The label or its task assignment is being deleted",
+            "description": "The label or its task assignment is being deleted, or labels changed concurrently",
             "content": {
               "application/json": {
                 "schema": {
@@ -17284,7 +17514,7 @@
           "Labels"
         ],
         "summary": "Update label",
-        "description": "Update an existing label",
+        "description": "Update an existing label. Requires task:update permission. Editing a workspace-wide label also requires access to all projects.",
         "parameters": [
           {
             "schema": {
@@ -17349,7 +17579,7 @@
             }
           },
           "403": {
-            "description": "No access to the project, or missing label:update permission",
+            "description": "No access to the project, or missing label:update or task:update permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -17369,7 +17599,7 @@
             }
           },
           "409": {
-            "description": "The label is being deleted or changed concurrently; retry the update",
+            "description": "The label is being deleted, the name conflicts with another label, or labels changed concurrently",
             "content": {
               "application/json": {
                 "schema": {
@@ -17389,7 +17619,7 @@
           "Labels"
         ],
         "summary": "Delete label",
-        "description": "Delete a label by ID. Large workspace cascades remove at most 25 task copies per request. Repeat DELETE with the same ID after HTTP 202 until HTTP 200 completes the operation. The persisted start boundary allows safe resumption after a disconnect. HTTP 429 asks the caller to retry later.",
+        "description": "Delete a label by ID. Requires task:update permission. Deleting a workspace-wide label also requires access to all projects. Large workspace cascades remove at most 25 task copies per request. Repeat DELETE with the same ID after HTTP 202 until HTTP 200 completes the operation. The persisted start boundary allows safe resumption after a disconnect. HTTP 429 asks the caller to retry later.",
         "parameters": [
           {
             "schema": {
@@ -17432,7 +17662,7 @@
             }
           },
           "403": {
-            "description": "No access to the project, or missing label:delete permission",
+            "description": "No access to the project, or missing label:delete or task:update permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -17471,7 +17701,7 @@
           "Labels"
         ],
         "summary": "Attach label to task",
-        "description": "Attach an existing label to a task",
+        "description": "Attach an existing label to a task. Requires task:update permission.",
         "parameters": [
           {
             "schema": {
@@ -17532,7 +17762,7 @@
             }
           },
           "403": {
-            "description": "No access to the project, or missing label:update permission",
+            "description": "No access to the project, or missing label:update or task:update permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -17552,7 +17782,7 @@
             }
           },
           "409": {
-            "description": "The label or its task assignment is being deleted",
+            "description": "The label or its task assignment is being deleted, or labels changed concurrently",
             "content": {
               "application/json": {
                 "schema": {
@@ -17572,7 +17802,7 @@
           "Labels"
         ],
         "summary": "Detach label from task",
-        "description": "Detach a label from its current task",
+        "description": "Detach a label from its current task. Requires task:update permission.",
         "parameters": [
           {
             "schema": {
@@ -17615,7 +17845,7 @@
             }
           },
           "403": {
-            "description": "No access to the project, or missing label:update permission",
+            "description": "No access to the project, or missing label:update or task:update permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -28441,7 +28671,7 @@
           "Admin"
         ],
         "summary": "Email a password reset link",
-        "description": "Email the user a single-use link to choose a new password, using the regular reset lifetime. The link is never returned to the administrator. Requires the `users:credentials` instance permission; API keys are rejected.",
+        "description": "Email the user a single-use link to choose a new password, using the regular reset lifetime. The link is never returned to the administrator. Requires the `users:credentials` instance permission. Cookie-authenticated requests require a trusted origin. API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -28537,7 +28767,7 @@
           "Admin"
         ],
         "summary": "Email a verification link",
-        "description": "Email the user a link, valid for 24 hours, that confirms their email address. The link is never returned to the administrator. Requires the `users:credentials` instance permission; API keys are rejected.",
+        "description": "Email the user a link, valid for 24 hours, that confirms their email address. The link is never returned to the administrator. Requires the `users:credentials` instance permission. Cookie-authenticated requests require a trusted origin. API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -28886,7 +29116,7 @@
           "Admin"
         ],
         "summary": "Update a user",
-        "description": "Change a user's name, email, or instance role. A new email must be verified again. You can't change your own role or remove the last administrator. Requires the `users:update` instance permission; API keys are rejected.",
+        "description": "Change a user's name, email, or instance role. Only instance administrators can change a login email, and the new address must be verified again. You can't change your own role or remove the last administrator. Requires the `users:update` instance permission; API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -29757,7 +29987,7 @@
         ],
         "operationId": "listInstanceWebhooks",
         "summary": "List instance webhooks",
-        "description": "Returns configuration without signing secrets. Requires the instance:settings instance permission and a user session. API keys are rejected.",
+        "description": "Returns configuration without signing secrets. Requires both the instance:settings and audit:read instance permissions and a user session. API keys are rejected.",
         "responses": {
           "200": {
             "description": "Instance webhooks",
@@ -29780,7 +30010,7 @@
             }
           },
           "403": {
-            "description": "The caller lacks instance:settings or used an API key",
+            "description": "The caller lacks instance:settings or audit:read, or used an API key",
             "content": {
               "application/json": {
                 "schema": {
@@ -29810,7 +30040,7 @@
         ],
         "operationId": "createInstanceWebhook",
         "summary": "Create an instance webhook",
-        "description": "The signing secret is returned once. URLs must resolve to public addresses (HTTPS in production). Requires the instance:settings instance permission and a user session. API keys are rejected.",
+        "description": "The signing secret is returned once. URLs must resolve to public addresses (HTTPS in production). Requires both the instance:settings and audit:read instance permissions and a user session. API keys are rejected.",
         "requestBody": {
           "required": true,
           "content": {
@@ -29886,7 +30116,7 @@
             }
           },
           "403": {
-            "description": "The caller lacks instance:settings or used an API key",
+            "description": "The caller lacks instance:settings or audit:read, or used an API key",
             "content": {
               "application/json": {
                 "schema": {
@@ -29928,7 +30158,7 @@
         ],
         "operationId": "updateInstanceWebhook",
         "summary": "Update an instance webhook",
-        "description": "Requires the instance:settings instance permission and a user session. API keys are rejected.",
+        "description": "Requires both the instance:settings and audit:read instance permissions and a user session. API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -30015,7 +30245,7 @@
             }
           },
           "403": {
-            "description": "The caller lacks instance:settings or used an API key",
+            "description": "The caller lacks instance:settings or audit:read, or used an API key",
             "content": {
               "application/json": {
                 "schema": {
@@ -30045,7 +30275,7 @@
         ],
         "operationId": "deleteInstanceWebhook",
         "summary": "Delete an instance webhook",
-        "description": "Requires the instance:settings instance permission and a user session. API keys are rejected.",
+        "description": "Requires both the instance:settings and audit:read instance permissions and a user session. API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -30079,7 +30309,7 @@
             }
           },
           "403": {
-            "description": "The caller lacks instance:settings or used an API key",
+            "description": "The caller lacks instance:settings or audit:read, or used an API key",
             "content": {
               "application/json": {
                 "schema": {
@@ -30111,7 +30341,7 @@
         ],
         "operationId": "rotateInstanceWebhookSecret",
         "summary": "Rotate a webhook signing secret",
-        "description": "Returns the new secret once. Queued deliveries use the new secret. Requires the instance:settings instance permission and a user session. API keys are rejected.",
+        "description": "Returns the new secret once. Queued deliveries use the new secret. Requires both the instance:settings and audit:read instance permissions and a user session. API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -30145,7 +30375,7 @@
             }
           },
           "403": {
-            "description": "The caller lacks instance:settings or used an API key",
+            "description": "The caller lacks instance:settings or audit:read, or used an API key",
             "content": {
               "application/json": {
                 "schema": {
@@ -30187,7 +30417,7 @@
         ],
         "operationId": "testInstanceWebhook",
         "summary": "Queue a test webhook delivery",
-        "description": "Queues a webhook.test event regardless of selected categories. Requires the instance:settings instance permission and a user session. API keys are rejected.",
+        "description": "Queues a webhook.test event regardless of selected categories. Requires both the instance:settings and audit:read instance permissions and a user session. API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -30221,7 +30451,7 @@
             }
           },
           "403": {
-            "description": "The caller lacks instance:settings or used an API key",
+            "description": "The caller lacks instance:settings or audit:read, or used an API key",
             "content": {
               "application/json": {
                 "schema": {
@@ -30263,7 +30493,7 @@
         ],
         "operationId": "listInstanceWebhookDeliveries",
         "summary": "List recent webhook deliveries",
-        "description": "The latest 20 deliveries, without payloads, URLs, secrets or response bodies. Requires the instance:settings instance permission and a user session. API keys are rejected.",
+        "description": "The latest 20 deliveries, without payloads, URLs, secrets or response bodies. Requires both the instance:settings and audit:read instance permissions and a user session. API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -30300,7 +30530,7 @@
             }
           },
           "403": {
-            "description": "The caller lacks instance:settings or used an API key",
+            "description": "The caller lacks instance:settings or audit:read, or used an API key",
             "content": {
               "application/json": {
                 "schema": {

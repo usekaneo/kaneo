@@ -12,6 +12,7 @@ import type { ResumePreview } from "@/fetchers/integration-sync/types";
 import { patchBoardTask } from "@/lib/patch-board-task";
 import { isPerTaskRelationQuery } from "@/lib/relation-query-keys";
 import { invalidateTaskRelations } from "@/lib/invalidate-task-relations";
+import { invalidateProjectFieldValues } from "@/lib/invalidate-project-field-values";
 import type { ProjectWithTasks } from "@/types/project";
 import {
   hasSyncTaskSample,
@@ -175,6 +176,7 @@ export function createProjectMessageHandler({
         .catch(() => {});
     }
     if (["TASK_CREATED", "TASK_DELETED", "TASK_MOVED"].includes(message.type)) {
+      invalidateProjectFieldValues(queryClient, projectId);
       queryClient.invalidateQueries({
         queryKey: ["integration-sync", projectId],
       });
@@ -224,6 +226,9 @@ export function createProjectMessageHandler({
 
     if (message.type === "TASK_MOVED" && message.taskId) {
       void invalidateTaskRelations(queryClient, message.taskId);
+      void queryClient.invalidateQueries({
+        queryKey: ["custom-field-values", message.taskId],
+      });
     }
 
     const boardIsLoading =
@@ -288,22 +293,26 @@ export function createProjectMessageHandler({
         ...board.plannedTasks.map((task) => task.id),
         ...board.archivedTasks.map((task) => task.id),
       ]);
-      const statuses = new Set([
-        "planned",
-        "archived",
-        ...board.columns.map((column) => column.slug),
+      const destinations = new Map([
+        ["planned", 1],
+        ["archived", 1],
       ]);
+      for (const { slug } of board.columns)
+        destinations.set(slug, (destinations.get(slug) ?? 0) + 1);
       if (
         message.tasks.some(
           (change: { id: string; status?: string }) =>
             !knownTasks.has(change.id) ||
-            (change.status && !statuses.has(change.status)),
+            (change.status !== undefined &&
+              destinations.get(change.status) !== 1),
         )
       ) {
         markBoardCacheChanged(queryClient, projectId);
         void queryClient.invalidateQueries({
           queryKey: ["tasks", projectId],
         });
+        // A slug alone cannot identify one of several matching columns.
+        return;
       }
       queryClient.setQueryData(
         ["tasks", projectId],
@@ -383,31 +392,33 @@ export function createProjectMessageHandler({
               if (task.projectId === projectId)
                 patchSyncTaskTitles(queryClient, projectId, taskId, task.title);
               const { subtaskCounts, ...taskFields } = task;
+              const queryKey = ["tasks", projectId];
+              const board =
+                queryClient.getQueryData<ProjectWithTasks>(queryKey);
+              if (!board) return;
+              const updated = patchBoardTask(board, taskId, {
+                ...taskFields,
+                ...(!staleOwnCounts ? { subtaskCounts } : {}),
+                labels,
+                externalLinks: externalLinks.map((link) => ({
+                  ...link,
+                  metadata:
+                    link.metadata &&
+                    typeof link.metadata === "object" &&
+                    !Array.isArray(link.metadata)
+                      ? link.metadata
+                      : null,
+                })),
+              });
+              if (!updated) {
+                markBoardCacheChanged(queryClient, projectId);
+                void queryClient.invalidateQueries({ queryKey });
+                return;
+              }
+              queryClient.setQueryData(queryKey, updated);
               if (staleOwnCounts)
-                void queryClient.invalidateQueries({
-                  queryKey: ["tasks", projectId],
-                });
+                void queryClient.invalidateQueries({ queryKey });
               else parentCountVersions.set(taskId, sequence);
-              queryClient.setQueryData<ProjectWithTasks>(
-                ["tasks", projectId],
-                (board) =>
-                  board
-                    ? (patchBoardTask(board, taskId, {
-                        ...taskFields,
-                        ...(!staleOwnCounts ? { subtaskCounts } : {}),
-                        labels,
-                        externalLinks: externalLinks.map((link) => ({
-                          ...link,
-                          metadata:
-                            link.metadata &&
-                            typeof link.metadata === "object" &&
-                            !Array.isArray(link.metadata)
-                              ? link.metadata
-                              : null,
-                        })),
-                      }) ?? board)
-                    : board,
-              );
               for (const progress of task.parentSubtaskCounts ?? []) {
                 if (
                   (parentCountVersions.get(progress.taskId) ?? 0) > sequence

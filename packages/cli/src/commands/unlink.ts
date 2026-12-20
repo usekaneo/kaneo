@@ -43,7 +43,7 @@ export const runUnlink = Effect.fn("command.unlink")(function* (options: {
 }) {
   const environment = yield* CliEnvironment;
   const output = yield* Output;
-  const path = linkFilePath(environment.cwd);
+  const path = environment.repoConfigPath ?? linkFilePath(environment.cwd);
   const existing = yield* readRepoConfigObject(path);
 
   if (!path || !existing || !hasRepoLink(existing)) {

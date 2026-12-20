@@ -11,8 +11,9 @@ import { Txt } from "@/components/text";
 import { LabelDot, Touch } from "@/components/ui";
 import { api } from "@/lib/api/endpoints";
 import type { WorkspaceMember } from "@/lib/api/types";
-import { daysOverdue, formatDate, isOverdue, toApiDate } from "@/lib/format";
+import { formatDate, toApiDate } from "@/lib/format";
 import { useAction } from "@/lib/query";
+import { useWorkspaceCapabilities } from "@/lib/use-workspace-capabilities";
 import {
   PRIORITIES,
   priorityLabel,
@@ -22,6 +23,7 @@ import {
 import { useColors } from "@/theme";
 
 import { LabelPickerSheet } from "./label-picker";
+import { taskStatus } from "./task-status";
 import { statusName, type TaskDetail } from "./use-task";
 
 type Picker =
@@ -40,7 +42,7 @@ function PropChip({
   dashed,
 }: {
   children: ReactNode;
-  onPress: () => void;
+  onPress?: () => void;
   danger?: boolean;
   dashed?: boolean;
 }) {
@@ -48,6 +50,7 @@ function PropChip({
   return (
     <Touch
       onPress={onPress}
+      disabled={!onPress}
       style={{
         flexDirection: "row",
         alignItems: "center",
@@ -86,13 +89,14 @@ export function Properties({
   const { run } = useAction();
   const [picker, setPicker] = useState<Picker>(null);
   const { task, columns, labels } = detail;
+  const { data: capabilities } = useWorkspaceCapabilities(workspaceId ?? "");
+  const canChangeLabels =
+    capabilities?.updateTasks && capabilities.updateLabels;
   const assignee = members.find(
     (m) => m.id === (task.assigneeId ?? task.userId),
   );
   const assigneeName = assignee?.name ?? task.assigneeName;
-  const overdue = isOverdue(task.dueDate);
-  const late = daysOverdue(task.dueDate);
-  const column = columns.find((col) => col.slug === task.status);
+  const { column, late, overdue } = taskStatus(task, columns);
   const close = () => setPicker(null);
 
   return (
@@ -105,7 +109,7 @@ export function Properties({
           size={14}
         />
         <Txt variant="meta" weight="medium">
-          {statusName(task.status, columns)}
+          {statusName(task.status, column)}
         </Txt>
       </PropChip>
       <PropChip
@@ -164,7 +168,10 @@ export function Properties({
           {assigneeName ?? t("mobile:taskFields.assignee")}
         </Txt>
       </PropChip>
-      <PropChip onPress={() => setPicker("labels")} dashed={!labels.length}>
+      <PropChip
+        onPress={canChangeLabels ? () => setPicker("labels") : undefined}
+        dashed={!labels.length}
+      >
         {labels.length ? (
           labels.map((l) => (
             <View
@@ -294,21 +301,8 @@ export function Properties({
         onClose={close}
         title={t("mobile:taskFields.startDate")}
         value={task.startDate}
-        // Start date has no dedicated route; the full update replaces every field, so send them all.
         onPick={(day) =>
-          run(() =>
-            api.updateTask(task.id, {
-              title: task.title,
-              description: null,
-              startDate: day ? toApiDate(day) : null,
-              dueDate: task.dueDate ?? null,
-              priority: task.priority || "no-priority",
-              status: task.status,
-              projectId: task.projectId,
-              position: Math.max(0, Math.floor(task.position ?? 0)),
-              userId: task.userId ?? null,
-            }),
-          )
+          run(() => api.updateStartDate(task.id, day ? toApiDate(day) : null))
         }
       />
       <LabelPickerSheet

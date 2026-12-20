@@ -5,7 +5,6 @@ import { getWorkspaceRuleSummary } from "./get-workspace-rule-summary";
 import type { WorkspaceRule } from "./workspace-rule-state";
 
 const english: Record<string, string> = {
-  "settings:notificationsPage.onlyInKaneo": "Only in Kaneo",
   "settings:notificationsPage.allProjects": "All projects",
   "settings:notificationsPage.emailTitle": "Email",
   "settings:notificationsPage.gotifyTitle": "Gotify",
@@ -43,10 +42,8 @@ const rule: WorkspaceRule = {
 };
 
 describe("getWorkspaceRuleSummary", () => {
-  it("says only in Kaneo when there is no rule", () => {
-    expect(getWorkspaceRuleSummary(undefined, availability, t)).toBe(
-      "Only in Kaneo",
-    );
+  it("returns no summary when there is no rule", () => {
+    expect(getWorkspaceRuleSummary(undefined, availability, t)).toBeNull();
   });
 
   it("lists channels in a fixed order with the project scope", () => {
@@ -92,7 +89,7 @@ describe("getWorkspaceRuleSummary", () => {
     ).toBe("Email · All projects");
   });
 
-  it("says only in Kaneo when no usable channel is left", () => {
+  it("returns no summary when no usable channel is left", () => {
     expect(
       getWorkspaceRuleSummary(
         {
@@ -104,6 +101,6 @@ describe("getWorkspaceRuleSummary", () => {
         availability,
         t,
       ),
-    ).toBe("Only in Kaneo");
+    ).toBeNull();
   });
 });

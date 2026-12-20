@@ -17,18 +17,12 @@ const mockRemoveLabelFromGitHub = vi.fn();
 const mockRemoveLabelFromGitea = vi.fn();
 const mockSyncLabelToGitHub = vi.fn();
 const mockSyncLabelToGitea = vi.fn();
-const mockAssertProjectAccess = vi.fn();
 
 function createMockTxContext() {
   return {
+    select: (...args: unknown[]) => mockSelect(...args),
     insert: (...args: unknown[]) => mockInsert(...args),
     delete: (...args: unknown[]) => mockDelete(...args),
-    query: {
-      taskTable: { findFirst: async () => ({ projectId: "proj-1" }) },
-      labelTable: {
-        findFirst: (...args: unknown[]) => mockFindFirst(...args),
-      },
-    },
   };
 }
 
@@ -55,10 +49,6 @@ vi.mock("../../../apps/api/src/events", () => ({
   publishEvent: (...args: unknown[]) => mockPublishEvent(...args),
 }));
 
-vi.mock("../../../apps/api/src/project-access/assert-project-access", () => ({
-  assertProjectAccess: (...args: unknown[]) => mockAssertProjectAccess(...args),
-}));
-
 vi.mock(
   "../../../apps/api/src/plugins/github/utils/sync-label-to-github",
   () => ({
@@ -82,6 +72,7 @@ import unassignLabelFromTask from "../../../apps/api/src/label/controllers/unass
 
 const WORKSPACE_LABEL = {
   id: "label-ws-1",
+  workspaceLabelId: null,
   name: "bug",
   color: "EF4444",
   createdAt: new Date(),
@@ -92,6 +83,7 @@ const WORKSPACE_LABEL = {
 
 const TASK_LABEL = {
   id: "label-task-1",
+  workspaceLabelId: WORKSPACE_LABEL.id,
   name: "bug",
   color: "EF4444",
   createdAt: new Date(),
@@ -111,9 +103,21 @@ function makeSelectMock(rows: unknown[]) {
     from: vi.fn(() => chain),
     innerJoin: vi.fn(() => chain),
     where: vi.fn(() => chain),
+    orderBy: vi.fn(() => chain),
+    for: vi.fn(() => Promise.resolve(rows)),
     limit: vi.fn(() => Promise.resolve(rows)),
   };
   return chain;
+}
+
+function mockAssignmentReads(
+  label?: typeof WORKSPACE_LABEL | typeof TASK_LABEL,
+) {
+  mockSelect
+    .mockReturnValueOnce(makeSelectMock([{ ...TASK, allowed: true }]))
+    .mockReturnValueOnce(makeSelectMock(label ? [label] : []));
+  if (label?.workspaceLabelId)
+    mockSelect.mockReturnValueOnce(makeSelectMock([WORKSPACE_LABEL]));
 }
 
 function makeDeleteMock(deletedRow: unknown) {
@@ -204,8 +208,7 @@ describe("assignLabelToTask", () => {
   });
 
   it("creates a task-level copy without mutating the workspace definition", async () => {
-    mockFindFirst.mockResolvedValue(WORKSPACE_LABEL);
-    mockSelect.mockReturnValue(makeSelectMock([TASK]));
+    mockAssignmentReads(WORKSPACE_LABEL);
     const insertedCopy = { ...TASK_LABEL, id: "label-task-2" };
     const insertChain = makeInsertMock(insertedCopy);
     mockInsert.mockReturnValue(insertChain);
@@ -216,6 +219,12 @@ describe("assignLabelToTask", () => {
 
     expect(result).toEqual(insertedCopy);
     expect(mockInsert).toHaveBeenCalledTimes(1);
+    expect(insertChain.values).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workspaceLabelId: WORKSPACE_LABEL.id,
+        taskId: TASK.id,
+      }),
+    );
     expect(mockDelete).not.toHaveBeenCalled();
     expect(insertChain.onConflict).toHaveBeenCalledWith({
       target: [expect.anything(), expect.anything()],
@@ -241,8 +250,7 @@ describe("assignLabelToTask", () => {
   });
 
   it("is idempotent when the same label is already attached to the same task", async () => {
-    mockFindFirst.mockResolvedValueOnce({ ...TASK_LABEL, taskId: "task-1" });
-    mockSelect.mockReturnValue(makeSelectMock([TASK]));
+    mockAssignmentReads(TASK_LABEL);
 
     const result = await assignLabelToTask("label-task-1", "task-1", "user-1");
 
@@ -254,8 +262,10 @@ describe("assignLabelToTask", () => {
 
   it("removes the stale task copy when moving the label to a different task", async () => {
     const stale = { ...TASK_LABEL, taskId: "task-old" };
-    mockFindFirst.mockResolvedValue(stale);
-    mockSelect.mockReturnValue(makeSelectMock([TASK]));
+    mockAssignmentReads(stale);
+    mockSelect.mockReturnValueOnce(
+      makeSelectMock([{ ...TASK, id: "task-old", allowed: true }]),
+    );
     mockDelete.mockReturnValue(makeDeleteMock(stale));
     const insertedCopy = { ...TASK_LABEL, id: "label-task-2" };
     const insertChain = makeInsertMock(insertedCopy);
@@ -287,12 +297,10 @@ describe("assignLabelToTask", () => {
   });
 
   it("is idempotent when the workspace label is re-attached to the same task", async () => {
-    mockFindFirst.mockResolvedValueOnce(WORKSPACE_LABEL);
-    mockSelect.mockReturnValue(makeSelectMock([TASK]));
+    mockAssignmentReads(WORKSPACE_LABEL);
+    mockSelect.mockReturnValueOnce(makeSelectMock([TASK_LABEL]));
     const insertChain = makeInsertMock(undefined);
     mockInsert.mockReturnValue(insertChain);
-    mockFindFirst.mockResolvedValueOnce(WORKSPACE_LABEL);
-    mockFindFirst.mockResolvedValueOnce(TASK_LABEL);
 
     const result = await assignLabelToTask("label-ws-1", "task-1", "user-1");
 
@@ -304,12 +312,10 @@ describe("assignLabelToTask", () => {
   });
 
   it("falls back to the existing task label when the workspace insert returns no row", async () => {
-    mockFindFirst.mockResolvedValueOnce(WORKSPACE_LABEL);
-    mockSelect.mockReturnValue(makeSelectMock([TASK]));
+    mockAssignmentReads(WORKSPACE_LABEL);
+    mockSelect.mockReturnValueOnce(makeSelectMock([TASK_LABEL]));
     const insertChain = makeInsertMock(undefined);
     mockInsert.mockReturnValue(insertChain);
-    mockFindFirst.mockResolvedValueOnce(WORKSPACE_LABEL);
-    mockFindFirst.mockResolvedValueOnce(TASK_LABEL);
 
     const result = await assignLabelToTask("label-ws-1", "task-1", "user-1");
 
@@ -317,25 +323,23 @@ describe("assignLabelToTask", () => {
     expect(result.taskId).toBe("task-1");
     expect(mockTransaction).toHaveBeenCalledTimes(1);
     expect(mockInsert).toHaveBeenCalledTimes(1);
-    expect(mockFindFirst).toHaveBeenCalledTimes(3);
+    expect(mockSelect).toHaveBeenCalledTimes(3);
     expect(mockDelete).not.toHaveBeenCalled();
     expect(mockSyncLabelToGitHub).not.toHaveBeenCalled();
     expect(mockSyncLabelToGitea).not.toHaveBeenCalled();
     expect(mockPublishEvent).not.toHaveBeenCalled();
   });
 
-  it("throws HTTP 500 when the insert and fallback lookup both return no row", async () => {
-    mockFindFirst.mockResolvedValueOnce(WORKSPACE_LABEL);
-    mockSelect.mockReturnValue(makeSelectMock([TASK]));
+  it("returns a retryable conflict when the existing assignment disappears during a concurrent attach", async () => {
+    mockAssignmentReads(WORKSPACE_LABEL);
+    mockSelect.mockReturnValueOnce(makeSelectMock([]));
     const insertChain = makeInsertMock(undefined);
     mockInsert.mockReturnValue(insertChain);
-    mockFindFirst.mockResolvedValueOnce(WORKSPACE_LABEL);
-    mockFindFirst.mockResolvedValueOnce(undefined);
 
     await expect(
       assignLabelToTask("label-ws-1", "task-1", "user-1"),
     ).rejects.toMatchObject({
-      status: 500,
+      status: 409,
     });
 
     expect(mockSyncLabelToGitHub).not.toHaveBeenCalled();
@@ -344,9 +348,7 @@ describe("assignLabelToTask", () => {
   });
 
   it("throws HTTP 404 when the label is removed before the transaction begins", async () => {
-    mockFindFirst.mockResolvedValueOnce(WORKSPACE_LABEL);
-    mockFindFirst.mockResolvedValueOnce(undefined);
-    mockSelect.mockReturnValue(makeSelectMock([TASK]));
+    mockAssignmentReads();
 
     await expect(
       assignLabelToTask("label-ws-1", "task-1", "user-1"),
@@ -359,20 +361,16 @@ describe("assignLabelToTask", () => {
   });
 
   it("rejects a target task in a project the caller cannot access", async () => {
-    mockFindFirst.mockResolvedValue(WORKSPACE_LABEL);
-    mockSelect.mockReturnValue(makeSelectMock([TASK]));
-    mockAssertProjectAccess.mockRejectedValue(
-      Object.assign(new Error("You don't have access to this project"), {
-        status: 403,
-      }),
+    mockSelect.mockReturnValueOnce(
+      makeSelectMock([{ ...TASK, allowed: false }]),
     );
 
     await expect(
       assignLabelToTask("label-ws-1", "task-1", "user-1"),
     ).rejects.toMatchObject({ status: 403 });
 
-    expect(mockAssertProjectAccess).toHaveBeenCalledWith("user-1", "proj-1");
-    expect(mockTransaction).not.toHaveBeenCalled();
+    expect(mockTransaction).toHaveBeenCalledTimes(1);
+    expect(mockSelect).toHaveBeenCalledTimes(1);
     expect(mockInsert).not.toHaveBeenCalled();
     expect(mockPublishEvent).not.toHaveBeenCalled();
   });

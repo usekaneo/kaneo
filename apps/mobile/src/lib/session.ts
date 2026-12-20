@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "expo-secure-store";
 import { useState, useSyncExternalStore } from "react";
+import { isSecureServerUrl } from "./secure-server-url";
 
 export type CredentialType = "bearer" | "apiKey";
 
@@ -77,6 +78,11 @@ export const sessionStore = {
         : defaultPrefs;
     } catch {
       prefs = defaultPrefs;
+    }
+    if (session && !isSecureServerUrl(session.serverUrl)) {
+      session = null;
+      prefs = { ...prefs, lastWorkspaceId: null };
+      await secure.remove(SESSION_KEY).catch(() => {});
     }
     set({ ready: true, session, prefs });
   },

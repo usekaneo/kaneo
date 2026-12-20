@@ -1,5 +1,6 @@
 import { pagingNumber, z } from "../openapi";
 import { MAX_TASK_POSITION } from "./controllers/next-task-position";
+import { isTimeZone } from "./is-time-zone";
 import { taskRecurrenceSchema } from "./recurrence/schema";
 import { TICKET_ID_PATTERN } from "./ticket-id";
 import { VALID_PRIORITIES } from "./validate-task-fields";
@@ -57,7 +58,26 @@ export const listTasksQuery = z.object({
   dueAfter: z.string().optional(),
 });
 
+export const expectedColumnSchema = z.object({
+  workspaceId: z.string().min(1),
+  name: z.string(),
+  slug: z.string().min(1),
+  projectId: z.string().min(1),
+  columnId: z.string().min(1),
+});
+
+const dueDateTimeZone = z
+  .string()
+  .max(100)
+  .refine(isTimeZone, { message: "Unknown time zone" })
+  .optional()
+  .openapi({
+    description:
+      "For calendar-day due date edits, send the picker's time zone alongside its timestamp. A same-day selection before the start time uses the start time. Omit for exact instants.",
+  });
+
 export const bulkUpdateBody = z.object({
+  dueDateTimeZone,
   taskIds: z.array(z.string()).min(1),
   operation: z.enum([
     "updateStatus",
@@ -71,6 +91,10 @@ export const bulkUpdateBody = z.object({
   value: z.string().nullable().optional().openapi({
     description:
       "The new value for the chosen operation. Unused by `delete`; null clears an assignee or due date.",
+  }),
+  expectedColumn: expectedColumnSchema.optional().openapi({
+    description:
+      "For updateStatus, require planned tasks and the first open column with a unique status slug, or archive tasks from the confirmed final column. Return 409 on a stale selection or workflow. Repeated IDs count once.",
   }),
 });
 
@@ -152,7 +176,10 @@ export const updatePriorityBody = z.object({ priority });
 export const updateAssigneeBody = z.object({
   userId: z.string().nullable().openapi({ description: "Null unassigns." }),
 });
-export const updateDueDateBody = z.object({ dueDate: z.string().optional() });
+export const updateDueDateBody = z.object({
+  dueDate: z.string().optional(),
+  dueDateTimeZone,
+});
 export const updateRecurrenceBody = z.object({
   recurrence: z
     .union([taskRecurrenceSchema, z.null()])
@@ -203,25 +230,41 @@ export const finalizeStagedImageUploadBody = finalizeImageUploadBody.extend({
   surface: z.literal("description"),
 });
 
+const MAX_REORDER_TASKS = 10_000;
+
 export const reorderTasksBody = z.object({
   projectId: z.string(),
   expectedTasks: z
-    .array(
-      z.object({
-        id: z.string(),
-        // A snapshot can include positions saved before the write limit existed.
-        position: z
-          .number()
-          .int()
-          .min(-2_147_483_648)
-          .max(2_147_483_647)
-          .nullable(),
-        status: z.string(),
+    .union([
+      z
+        .array(
+          z.object({
+            id: z.string(),
+            // A snapshot can include positions saved before the write limit existed.
+            position: z
+              .number()
+              .int()
+              .min(-2_147_483_648)
+              .max(2_147_483_647)
+              .nullable(),
+            status: z.string(),
+          }),
+        )
+        .max(MAX_REORDER_TASKS),
+      z.strictObject({
+        statuses: z.array(z.string().min(1).max(1024)).min(1).max(2),
+        count: z.number().int().min(1).max(2_147_483_647),
+        sha256: z
+          .string()
+          .regex(/^[0-9a-f]{64}$/)
+          .describe(
+            "SHA-256 of the UTF-8 snapshot. JSON-stringify each [id, position, status] tuple without spaces, sort the strings by UTF-16 code unit and join with a single newline, without a trailing newline.",
+          ),
       }),
-    )
+    ])
     .optional()
     .describe(
-      "Previous complete contents of the affected columns; stale snapshots return 409",
+      "Complete previous contents of affected columns or their digest for a large move. Stale snapshots return 409.",
     ),
   tasks: z
     .array(
@@ -231,5 +274,6 @@ export const reorderTasksBody = z.object({
         status: z.string().optional(),
       }),
     )
-    .min(1),
+    .min(1)
+    .max(MAX_REORDER_TASKS),
 });

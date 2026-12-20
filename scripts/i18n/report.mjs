@@ -7,15 +7,17 @@ import {
   getValueAtKey,
   loadLocales,
   PLURAL_CATEGORIES,
-  pruneLocale,
   repoRoot,
-  writeJson,
 } from "./shared.mjs";
 
 const pluralForms = ["_zero", "_one", "_two", "_few", "_many", "_other"];
 
-const args = process.argv.slice(2);
-const shouldFix = args.includes("--fix");
+if (process.argv.slice(2).includes("--fix")) {
+  console.error(
+    "--fix is disabled because the web scan cannot verify all shared catalog usage. Run pnpm i18n:report for a read-only report.",
+  );
+  process.exit(1);
+}
 
 const { locales, reference } = await loadLocales();
 const localeKeys = flattenLocale(reference.data);
@@ -31,7 +33,7 @@ const { staticKeys, dynamicCalls, dynamicPrefixes } = await collectUsedKeys(
 const missing = new Set(
   [...staticKeys].filter((key) => !isRepresentedByLocaleKeys(key, localeKeys)),
 );
-const unused = new Set(
+const withoutWebReference = new Set(
   [...localeKeys].filter(
     (key) =>
       !isLocaleKeyUsed(key, staticKeys) &&
@@ -85,7 +87,7 @@ for (const locale of locales) {
 
 if (
   missing.size === 0 &&
-  unused.size === 0 &&
+  withoutWebReference.size === 0 &&
   dynamicCalls.length === 0 &&
   untranslated.size === 0
 ) {
@@ -98,9 +100,9 @@ if (
     }
   }
 
-  if (unused.size > 0) {
-    console.log("Unused keys:");
-    for (const key of formatKeyList(unused)) {
+  if (withoutWebReference.size > 0) {
+    console.log("Keys with no detected web reference (review only):");
+    for (const key of formatKeyList(withoutWebReference)) {
       console.log(`  - ${key}`);
     }
   }
@@ -123,30 +125,9 @@ if (
   }
 }
 
-if (shouldFix) {
-  if (unused.size === 0) {
-    console.log("No unused keys to remove.");
-  } else {
-    const allowedKeys = new Set(
-      [...localeKeys].filter((key) => !unused.has(key)),
-    );
-
-    for (const locale of locales) {
-      const nextLocale = pruneLocale(locale.data, allowedKeys, reference.data);
-      await writeJson(locale.path, nextLocale);
-    }
-
-    console.log(
-      `Removed ${unused.size} unused key(s) from ${defaultLocale} and other locales.`,
-    );
-  }
-}
-
 if (missing.size > 0 || dynamicCalls.length > 0) {
-  process.exit(1);
+  process.exitCode = 1;
 }
-
-process.exit(0);
 
 async function collectSourceFiles(rootDir) {
   const entries = await fs.readdir(rootDir, { withFileTypes: true });

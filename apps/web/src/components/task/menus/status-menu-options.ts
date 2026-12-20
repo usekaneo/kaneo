@@ -2,7 +2,7 @@ import type { OptionMenuItem } from "@/components/common/option-menu/option-menu
 import { getColumnIcon } from "@/lib/column";
 import { getStatusDisplayLabel } from "@/lib/i18n/domain";
 
-type StatusColumn = {
+export type StatusColumn = {
   slug: string;
   name: string;
   icon?: string | null;

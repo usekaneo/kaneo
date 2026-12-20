@@ -27,6 +27,14 @@ describe("parseDay", () => {
     expect(parseDay(null)).toBeNull();
     expect(parseDay("")).toBeNull();
   });
+
+  it("does not roll an impossible date into the next month", () => {
+    expect(parseDay("2026-02-29")).toBeNull();
+    expect(parseDay("2026-13-01")).toBeNull();
+    expect(parseDay("2024-02-29")).toEqual({ y: 2024, m: 1, d: 29 });
+    expect(parseDay("0099-12-31")).toEqual({ y: 99, m: 11, d: 31 });
+    expect(toIsoDay({ y: 99, m: 11, d: 31 })).toBe("0099-12-31");
+  });
 });
 
 describe("addDays", () => {

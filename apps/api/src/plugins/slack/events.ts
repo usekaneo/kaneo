@@ -171,7 +171,7 @@ export async function handleTaskCreated(
   const data = await getSlackEventData(
     event.taskId,
     event.projectId,
-    event.userId,
+    event.currentUserId ?? null,
   );
   if (!data) return;
 

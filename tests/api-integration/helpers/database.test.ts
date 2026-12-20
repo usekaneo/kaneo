@@ -1,11 +1,20 @@
 import { randomUUID } from "node:crypto";
+import { setImmediate } from "node:timers/promises";
 import { sql } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
-import db, { schema } from "../../../apps/api/src/database";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
+import db, { getDatabasePool, schema } from "../../../apps/api/src/database";
 import {
   mcpOauthStateTable,
   taskReminderSentTable,
 } from "../../../apps/api/src/database/schema";
+import { trackEventWork } from "../../../apps/api/src/events/pending";
 import { resetTestDatabase } from "./database";
 
 async function seedMcpOauthStateRow(): Promise<string> {
@@ -98,6 +107,21 @@ describe("resetTestDatabase", () => {
 
   afterEach(async () => {
     await resetTestDatabase();
+  });
+
+  it("finishes a pending event write before resetting the database", async () => {
+    const release = Promise.withResolvers<void>();
+    const write = trackEventWork(release.promise.then(seedMcpOauthStateRow));
+    const query = vi.spyOn(getDatabasePool(), "query");
+    const reset = resetTestDatabase();
+    await setImmediate();
+    const queriesBeforeRelease = query.mock.calls.length;
+    query.mockRestore();
+    release.resolve();
+    const [id] = await Promise.all([write, reset]);
+
+    expect(queriesBeforeRelease).toBe(0);
+    expect(await rowExists("mcp_oauth_state", id)).toBe(false);
   });
 
   it("truncates mcp_oauth_state rows", async () => {

@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
 import { router, useLocalSearchParams } from "expo-router";
 import { Ellipsis, Link2 } from "lucide-react-native";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { KeyboardAvoidingView, Share, TextInput, View } from "react-native";
 
@@ -14,6 +14,10 @@ import {
   TopBar,
   goBack,
 } from "@/components/screen";
+import {
+  createImageViewport,
+  ImageViewport,
+} from "@/components/image-viewport";
 import { ConfirmDialog, OptionSheet } from "@/components/sheet";
 import { Txt } from "@/components/text";
 import { useToast } from "@/components/toast";
@@ -37,9 +41,12 @@ import { userMessage } from "@/lib/api/client";
 import { api } from "@/lib/api/endpoints";
 import { ticketId } from "@/lib/format";
 import { useMembers } from "@/lib/hooks";
+import { loadAssetImage } from "@/lib/load-asset-image";
 import { useAction } from "@/lib/query";
 import { useRealtime } from "@/lib/realtime";
-import { useRequiredSession } from "@/lib/session";
+import { sessionStore, useRequiredSession } from "@/lib/session";
+import { createTaskImageCache } from "@/lib/task-image-cache";
+import { useImageOwner } from "@/lib/use-image-owner";
 import { font, useColors } from "@/theme";
 
 export default function TaskScreen() {
@@ -60,9 +67,25 @@ export default function TaskScreen() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [movePicker, setMovePicker] = useState(false);
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
+  const [viewport] = useState(createImageViewport);
+  const owner = useImageOwner();
+  const images = useMemo(
+    () => ({
+      ...viewport,
+      cache: createTaskImageCache(
+        taskId,
+        owner,
+        loadAssetImage,
+        () => sessionStore.get().session,
+      ),
+    }),
+    [viewport, taskId, owner],
+  );
+  useEffect(() => () => images.cache.clear(), [images]);
   const description = useRichDescription(
     taskId,
     detail.data?.description ?? "",
+    images.cache.key,
   );
   const caret = useCaretFollow(description.focused, description.formats);
   const [projects, setProjects] = useState<
@@ -198,8 +221,22 @@ export default function TaskScreen() {
           }
           bottomPadding={24}
           {...caret.scrollProps}
+          onScroll={(event) => {
+            caret.scrollProps.onScroll(event);
+            const { contentOffset, layoutMeasurement } = event.nativeEvent;
+            images.move(contentOffset.y, layoutMeasurement.height);
+          }}
+          onLayout={(event) => {
+            caret.scrollProps.onLayout(event);
+            images.resize(event.nativeEvent.layout.height);
+          }}
+          onContentSizeChange={images.onContentSizeChange}
         >
-          <View style={{ paddingHorizontal: 20, paddingTop: 20, gap: 22 }}>
+          <View
+            ref={images.root}
+            collapsable={false}
+            style={{ paddingHorizontal: 20, paddingTop: 20, gap: 22 }}
+          >
             {titleDraft !== null ? (
               <TextInput
                 value={titleDraft}
@@ -237,6 +274,7 @@ export default function TaskScreen() {
             />
 
             <InlineDescription
+              images={images}
               description={d.description}
               editor={description}
               onLayout={caret.onEditorLayout}
@@ -286,13 +324,15 @@ export default function TaskScreen() {
                   entries={ex.timeEntries}
                   currentUserId={session.userId}
                 />
-                <ActivityFeed
-                  activities={ex.activities}
-                  members={members.data ?? []}
-                  currentUserId={session.userId}
-                  currentUserName={session.userName}
-                  statusNames={statusNames}
-                />
+                <ImageViewport value={images}>
+                  <ActivityFeed
+                    activities={ex.activities}
+                    members={members.data ?? []}
+                    currentUserId={session.userId}
+                    currentUserName={session.userName}
+                    statusNames={statusNames}
+                  />
+                </ImageViewport>
               </>
             ) : (
               <Loading />

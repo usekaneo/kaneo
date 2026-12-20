@@ -93,6 +93,100 @@ async function editTask(page: Page, title: string, updated: string) {
   expect(saved.ok()).toBe(true);
 }
 
+test("the board and create shortcut work when custom fields return an object", async ({
+  page,
+}) => {
+  await createWorkspace(page);
+  const boardUrl = await createProject(page);
+  const projectId = new URL(boardUrl).pathname.split("/").at(-2);
+  const fields = `/api/custom-field/project/${projectId}`;
+  await page.route(`**${fields}`, (route) => route.fulfill({ json: {} }));
+  const brokenFields = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === fields,
+  );
+  await page.reload();
+  await brokenFields;
+  await expect(
+    page.getByTitle("Add task", { exact: true }).first(),
+  ).toBeVisible();
+  await page.keyboard.press("c");
+  const title = "Review the release";
+  await page.getByPlaceholder("Task title", { exact: true }).fill(title);
+  await page.getByRole("button", { name: /Status.*To Do/ }).click();
+  await page.getByRole("option", { name: /In Progress/ }).click();
+  const created = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname === `/api/task/${projectId}`,
+  );
+  await page.getByRole("button", { name: "Create Task", exact: true }).click();
+  const response = await created;
+  expect(response.ok()).toBe(true);
+  const task = await response.json();
+  expect(task.status).toBe("in-progress");
+  await expect(
+    page.getByPlaceholder("Task title", { exact: true }),
+  ).toBeHidden();
+  await expect(page.getByText(title, { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(title, { exact: true })).toBeVisible();
+});
+
+for (const failure of ["before saving", "after saving"]) {
+  test(`retrying a subtask link that failed ${failure} keeps one child`, async ({
+    page,
+  }) => {
+    await createWorkspace(page);
+    const boardUrl = await createProject(page);
+    await createTask(page, "Parent task");
+    await page.getByText("Parent task", { exact: true }).click();
+    await page.getByRole("button", { name: "Add Sub-tasks" }).click();
+    const input = page.getByPlaceholder("Subtask title...");
+    const title = "Check release notes";
+    await input.fill(title);
+    const create = /\/api\/task-relation\/?$/;
+    const lookup = /\/api\/task-relation\/[^/]+$/;
+    await page.route(
+      create,
+      async (route) => {
+        if (failure === "before saving") {
+          await route.fulfill({
+            status: 503,
+            json: { message: "Unavailable" },
+          });
+          return;
+        }
+        // Let PostgreSQL commit, then drop the response and keep reads offline until retry.
+        const saved = await route.fetch();
+        await expect(saved).toBeOK();
+        await page.route(lookup, (read) => read.abort("connectionreset"));
+        await route.abort("connectionreset");
+      },
+      { times: 1 },
+    );
+    await input.press("Enter");
+    const retry = page.getByRole("button", { name: "Try again", exact: true });
+    await expect(retry).toBeVisible();
+    await expect(input).toHaveValue(title);
+    await page.unroute(lookup);
+    const retried = page.waitForResponse(create);
+    await retry.click();
+    expect((await retried).status()).toBe(
+      failure === "before saving" ? 200 : 409,
+    );
+    await expect(input).toBeHidden();
+    await expect(
+      page.getByRole("dialog").getByText(title, { exact: true }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(
+      page.getByRole("dialog").getByText(title, { exact: true }),
+    ).toBeVisible();
+    await page.goto(boardUrl);
+    await expect(page.getByText(title, { exact: true })).toHaveCount(1);
+  });
+}
+
 test("create a project and task, then persist a task edit", async ({
   page,
 }) => {

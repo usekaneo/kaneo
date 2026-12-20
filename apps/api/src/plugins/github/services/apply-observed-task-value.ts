@@ -1,4 +1,5 @@
-import type { IntegrationDatabase } from "./integration-task-scope";
+import { scheduleOrphanedAssetCleanup } from "../../../storage/cleanup-assets";
+import type { IntegrationTransaction } from "./integration-task-scope";
 import type { IssueField } from "../utils/deferred-issue-edit";
 import { getProjectWorkspaceId } from "../../../utils/assert-assignable-user";
 import { publishEvent } from "../../../events";
@@ -100,7 +101,7 @@ export async function applyObservedTaskValue(
 }
 
 export async function writeInboundTaskField(
-  tx: IntegrationDatabase,
+  tx: IntegrationTransaction,
   afterCommit: (effect: () => Promise<void>) => void,
   link: { taskId: string },
   integration: { projectId: string; type: string },
@@ -140,6 +141,19 @@ export async function writeInboundTaskField(
         }),
       );
   } else {
+    if (field === "description") {
+      const task = await tx.query.taskTable.findFirst({
+        where: linkedTaskScope(link.taskId, integration.projectId),
+        columns: { description: true },
+      });
+      if (!task) return;
+      await scheduleOrphanedAssetCleanup(
+        tx,
+        link.taskId,
+        task.description,
+        value,
+      );
+    }
     await tx
       .update(taskTable)
       .set({ [field]: value })

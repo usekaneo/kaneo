@@ -502,24 +502,46 @@ it("replay moves past a link that keeps failing at its deadline", async () => {
         }),
       })
       .where(eq(schema.externalLinkTable.id, f.link.id));
-  const token = async (f: typeof earlier) =>
-    (await f!.metadataOf()).syncLabelFieldsDeferred;
   vi.useFakeTimers({ toFake: ["Date"] });
   try {
     // Every read fails transiently and runs past the run's deadline.
+    let attempts = 0;
     mocks.onRead = () => {
+      attempts++;
       vi.setSystemTime(Date.now() + 46_000);
       throw Object.assign(new Error("unavailable"), { status: 503 });
     };
     await replayDeferredLabelFields();
-    expect(await token(earlier)).not.toBe("queued");
-    expect(await token(later)).toBe("queued");
+    expect(attempts).toBe(1);
+    expect((await earlier!.metadataOf()).syncLabelFieldsDeferred).toBe(
+      "queued",
+    );
     await replayDeferredLabelFields();
-    expect(await token(later)).not.toBe("queued");
+    expect(attempts).toBe(2);
+    expect((await later!.metadataOf()).syncLabelFieldsDeferred).toBe("queued");
   } finally {
     vi.useRealTimers();
   }
 });
+
+it("clears a queued label read that succeeds beyond the webhook deadline", async () => {
+  const f = await setup("gitea");
+  await db
+    .update(schema.externalLinkTable)
+    .set({
+      metadata: JSON.stringify({
+        syncFieldLabels: ["status:to-do"],
+        syncLabelFieldsDeferred: "queued",
+      }),
+    })
+    .where(eq(schema.externalLinkTable.id, f.link.id));
+  change("labeled", "status:in-review");
+  mocks.readGate = new Promise((resolve) => setTimeout(resolve, 8_100));
+
+  await replayDeferredLabelFields();
+  expect((await f.metadataOf()).syncLabelFieldsDeferred).toBeNull();
+  expect(await f.status()).toBe("in-review");
+}, 15_000);
 
 it("github replays the event's label for a deferred link without a record", async () => {
   const f = await setup("github", {});

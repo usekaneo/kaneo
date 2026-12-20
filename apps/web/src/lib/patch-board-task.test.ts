@@ -74,13 +74,53 @@ describe("bounded board cache updates", () => {
     client.clear();
   });
 
+  it("keeps a partial edit in the current column when statuses repeat", () => {
+    const current = board();
+    current.columns[0].columnId = "second";
+    current.columns.unshift({
+      ...current.columns[0],
+      columnId: "first",
+      tasks: [],
+    });
+    const updated = patchBoardTask(current, "a", {
+      projectId: "p",
+      title: "new",
+    });
+    expect(updated?.columns[0].tasks).toEqual([]);
+    expect(updated?.columns[1].tasks).toMatchObject([
+      { id: "a", title: "new" },
+    ]);
+  });
+
+  it("uses the refreshed column ID even when a move keeps the status", () => {
+    const current = board();
+    current.columns[0].columnId = "first";
+    current.columns.push({
+      ...current.columns[0],
+      columnId: "second",
+      tasks: [],
+    });
+    const updated = patchBoardTask(current, "a", {
+      projectId: "p",
+      status: "todo",
+      columnId: "second",
+    });
+    expect(updated?.columns[0].tasks).toEqual([]);
+    expect(updated?.columns[2].tasks).toMatchObject([{ id: "a" }]);
+  });
+
   it("moves a refreshed task by column slug and removes tasks moved out of the project", () => {
-    const moved = patchBoardTask(board(), "a", {
+    const current = board();
+    current.columns[0].tasks[0].columnId = "todo-id";
+    current.columns[1].columnId = "doing-id";
+    const moved = patchBoardTask(current, "a", {
       projectId: "p",
       status: "doing",
     })!;
     expect(moved.columns[0].tasks).toHaveLength(0);
-    expect(moved.columns[1].tasks.map((task) => task.id)).toEqual(["a"]);
+    expect(moved.columns[1].tasks).toMatchObject([
+      { id: "a", columnId: "doing-id" },
+    ]);
     expect(
       patchBoardTask(moved, "a", { projectId: "other" })?.columns[1].tasks,
     ).toHaveLength(0);

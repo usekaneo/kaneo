@@ -4,18 +4,21 @@ import { createBaseExtensions } from "@kaneo/editor";
 import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useDOMImperativeHandle, type DOMImperativeFactory } from "expo/dom";
-import { useEffect, useRef, type Ref } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 
 import { isLegacyHtml } from "@/lib/legacy-html";
 
 import type { EditorCommand, EditorFormatState } from "./editor-commands";
+import { isDescriptionLink } from "./description-link";
 import { domNodeViews } from "./dom-node-views";
+import { createEditorImages } from "./editor-images";
 import { editorCss, type EditorTheme } from "./editor-theme";
 
 export interface RichEditorHandle extends DOMImperativeFactory {
   run: (command: unknown) => void;
   focus: () => void;
   blur: () => void;
+  setImageViewport: (top: unknown, bottom: unknown) => void;
 }
 
 function formatState(editor: Editor): EditorFormatState {
@@ -44,6 +47,11 @@ function caretBottom(editor: Editor): number {
   } catch {
     return 0;
   }
+}
+
+function linkHref(target: EventTarget | null) {
+  if (!(target instanceof Element)) return null;
+  return target.closest("a[href]")?.getAttribute("href") ?? null;
 }
 
 function runCommand(editor: Editor, command: EditorCommand) {
@@ -100,6 +108,10 @@ export default function RichEditorDom({
   theme,
   placeholder,
   attachmentLabel,
+  loadImage,
+  cancelImages,
+  onImagesReady,
+  onOpenLink,
   onChange,
   onFormatChange,
   onFocusChange,
@@ -110,21 +122,57 @@ export default function RichEditorDom({
   theme: EditorTheme;
   placeholder: string;
   attachmentLabel: string;
+  loadImage: (uri: string, id: string) => Promise<string | null>;
+  cancelImages: (ids: string[]) => Promise<void>;
+  onImagesReady: () => Promise<void>;
+  onOpenLink: (href: string) => Promise<void>;
   onChange: (markdown: string) => Promise<void>;
   onFormatChange: (state: EditorFormatState) => Promise<void>;
   onFocusChange: (focused: boolean) => Promise<void>;
   dom?: import("expo/dom").DOMProps;
 }) {
   const emitted = useRef(markdown);
+  const [images] = useState(() => createEditorImages(cancelImages));
   const editor = useEditor({
     extensions: createBaseExtensions({
       placeholder,
       tableResizable: false,
-      nodes: domNodeViews(serverUrl, attachmentLabel),
+      nodes: domNodeViews(serverUrl, attachmentLabel, loadImage, images),
     }),
     content: markdown,
     contentType: isLegacyHtml(markdown) ? "html" : "markdown",
+    editorProps: {
+      handleDOMEvents: {
+        // Intercept the tap before it focuses the editor and opens the keyboard.
+        mousedown: (view, event) => {
+          const href = linkHref(event.target);
+          if (
+            !href ||
+            event.button !== 0 ||
+            view.hasFocus() ||
+            !isDescriptionLink(href)
+          )
+            return false;
+          event.preventDefault();
+          return true;
+        },
+        click: (view, event) => {
+          const href = linkHref(event.target);
+          if (href === null) return false;
+          event.preventDefault();
+          if (
+            (!view.hasFocus() || event.detail === 0) &&
+            isDescriptionLink(href)
+          )
+            void onOpenLink(href);
+          return true;
+        },
+      },
+      // Suppress Tiptap's window.open, including while positioning the caret.
+      handleClick: (_view, _pos, event) => linkHref(event.target) !== null,
+    },
     onUpdate: ({ editor: e }) => {
+      images.refresh();
       emitted.current = e.getMarkdown().replace(/\r\n/g, "\n");
       void onChange(emitted.current);
     },
@@ -161,9 +209,17 @@ export default function RichEditorDom({
       blur: () => {
         editor?.commands.blur();
       },
+      setImageViewport: (top: unknown, bottom: unknown) => {
+        if (typeof top === "number" && typeof bottom === "number")
+          images.move(top, bottom);
+      },
     }),
-    [editor],
+    [editor, images],
   );
+
+  useEffect(() => {
+    void onImagesReady();
+  }, [onImagesReady]);
 
   return (
     <>

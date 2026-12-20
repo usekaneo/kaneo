@@ -47,6 +47,52 @@ describe.each(stores)("%s range selection", (_name, store) => {
     expect(store.getState().selectionAnchorId).toBe("a");
   });
 
+  it("removes completed targets without losing the new range anchor", () => {
+    store.getState().selectTask("a");
+    const submitted = store.getState().selectionTokens;
+    store.getState().selectTask("c");
+    store.getState().removeFromSelection(submitted);
+    expect(store.getState().selectionAnchorId).toBe("c");
+    store.getState().selectRange("e");
+    expect(store.getState().selectedTaskIds).toEqual(new Set(["c", "d", "e"]));
+    expect(store.getState().isSelectMode).toBe(true);
+
+    store.getState().removeFromSelection(store.getState().selectionTokens);
+    expect(store.getState().selectionAnchorId).toBeNull();
+    expect(store.getState().isSelectMode).toBe(false);
+  });
+
+  it("preserves reselected targets and their range anchor across overlapping requests", () => {
+    const { selectTask, selectRange, deselectTask, removeFromSelection } =
+      store.getState();
+    selectTask("a");
+    selectRange("b");
+    const first = store.getState().selectionTokens;
+    deselectTask("a");
+    selectTask("a");
+    const second = store.getState().selectionTokens;
+    removeFromSelection(first);
+
+    expect(store.getState().selectedTaskIds).toEqual(new Set(["a"]));
+    expect(store.getState().selectionAnchorId).toBe("a");
+    selectRange("c");
+    removeFromSelection(second);
+    expect(store.getState().selectedTaskIds).toEqual(new Set(["b", "c"]));
+    expect(store.getState().selectionAnchorId).toBeNull();
+    expect(store.getState().selectionTokens.size).toBe(2);
+  });
+
+  it("keeps a fresh select-all after clearing the original selection", () => {
+    store.getState().selectAll();
+    const submitted = store.getState().selectionTokens;
+    store.getState().clearSelection();
+    store.getState().selectAll();
+    store.getState().removeFromSelection(submitted);
+    expect(store.getState().selectedTaskIds).toEqual(
+      new Set(["a", "b", "c", "d", "e"]),
+    );
+  });
+
   it("clears the anchor with the selection", () => {
     store.getState().toggleSelection("b");
     store.getState().clearSelection();

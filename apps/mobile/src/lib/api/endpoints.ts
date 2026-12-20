@@ -24,7 +24,6 @@ import type {
   TaskRelation,
   TimeEntry,
   UpdateNotificationPreferences,
-  UpdateTaskBody,
   Workspace,
   WorkspaceActivity,
   WorkspaceCapabilities,
@@ -80,6 +79,10 @@ export const api = {
         return get<Workspace[]>("api/auth/organization/list");
       throw e;
     }),
+  myProjectAccess: (workspaceId: string) =>
+    get<{ projectAccess: "all" | "selected" }>(
+      `api/workspace/${workspaceId}/project-access/me`,
+    ),
   workspaceCapabilities: (workspaceId: string) =>
     get<WorkspaceCapabilities>(`api/workspace/${workspaceId}/capabilities`),
   workspacePermission: (
@@ -202,8 +205,6 @@ export const api = {
     get<DescriptionPage>(`api/task/${id}/description`, { offset, version }),
   createTask: (projectId: string, body: CreateTaskBody) =>
     post<Task>(`api/task/${projectId}`, body),
-  updateTask: (id: string, body: UpdateTaskBody) =>
-    put<Task>(`api/task/${id}`, body),
   deleteTask: (id: string) => del<unknown>(`api/task/${id}`),
   updateTitle: (id: string, title: string) =>
     put<Task>(`api/task/title/${id}`, { title }),
@@ -220,7 +221,18 @@ export const api = {
       keepNulls: true,
     }),
   updateDueDate: (id: string, dueDate: string | null) =>
-    put<Task>(`api/task/due-date/${id}`, { dueDate }),
+    put<Task>(`api/task/due-date/${id}`, {
+      dueDate,
+      dueDateTimeZone: dueDate
+        ? Intl.DateTimeFormat().resolvedOptions().timeZone
+        : undefined,
+    }),
+  updateStartDate: (id: string, startDate: string | null) =>
+    request<Task>(`api/task/${id}`, {
+      method: "PATCH",
+      body: { startDate },
+      keepNulls: true,
+    }),
   moveTask: (
     id: string,
     destinationProjectId: string,

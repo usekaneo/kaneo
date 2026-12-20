@@ -29,12 +29,14 @@ const common = {
   tags: ["Admin"],
   middleware: [
     requireUserSession,
-    requireInstancePermission("instance:settings"),
+    requireInstancePermission("instance:settings", "audit:read"),
   ],
 };
 const errors = {
   401: errorResponse("Authentication required"),
-  403: errorResponse("The caller lacks instance:settings or used an API key"),
+  403: errorResponse(
+    "The caller lacks instance:settings or audit:read, or used an API key",
+  ),
   404: errorResponse("Webhook not found"),
 };
 const body = {
@@ -42,7 +44,7 @@ const body = {
   content: { "application/json": { schema: webhookInput } },
 };
 const description =
-  "Requires the instance:settings instance permission and a user session. API keys are rejected.";
+  "Requires both the instance:settings and audit:read instance permissions and a user session. API keys are rejected.";
 const list = createRoute({
   ...common,
   method: "get",

@@ -1,3 +1,4 @@
+import { isComposing } from "@/lib/is-composing";
 import { ShortcutKeys } from "@/components/shortcuts/shortcut-keys";
 import {
   richTextCommands,
@@ -10,6 +11,8 @@ import { TableToolbar } from "@/components/editor/table-toolbar";
 import { createEditorExtensions } from "@/components/editor/extensions";
 import { insertUploadedAsset as insertEditorAsset } from "@/components/editor/insert-uploaded-asset";
 import { useEditorHighlighter } from "@/components/editor/use-editor-highlighter";
+import { useSlashMenuFlip } from "@/components/editor/use-slash-menu-flip";
+import { useMentionExtensions } from "@/components/editor/use-mention-extensions";
 import type { Editor } from "@tiptap/core";
 import Image from "@tiptap/extension-image";
 import { TextSelection } from "@tiptap/pm/state";
@@ -27,14 +30,10 @@ import {
   ListTodo,
   Paperclip,
   UnderlineIcon,
-  ImageUpIcon,
 } from "lucide-react";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { KaneoMention } from "@kaneo/editor";
-import type { MentionMember } from "@/components/task/extensions/mention-list";
-import { MentionSuggestion } from "@/components/task/extensions/mention-suggestion";
 import { SHIKI_CODEBLOCK_REFRESH_META } from "@/components/task/extensions/shiki-code-block";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogPopup } from "@/components/ui/dialog";
@@ -47,9 +46,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/menu";
-import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
-import { useGetActiveWorkspaceUsers } from "@/hooks/queries/workspace-users/use-get-active-workspace-users";
-import useGetProjectMembers from "@/hooks/queries/workspace-users/use-get-project-members";
 import { cn } from "@/lib/cn";
 import { isYouTubeUrl, normalizeUrl } from "@/lib/editor-url-utils";
 import { isInCodeBlockLanguagePicker } from "@/lib/is-in-codeblock-language-picker";
@@ -59,7 +55,7 @@ import { toast } from "@/lib/toast";
 import { uploadTaskImage } from "@/lib/upload-task-image";
 
 type CommentEditorProps = {
-  value: string;
+  value?: string;
   onChange?: (value: string) => void;
   placeholder?: string;
   className?: string;
@@ -87,8 +83,6 @@ type SlashMenuState = {
   from: number;
   to: number;
   query: string;
-  top: number;
-  left: number;
   selectedIndex: number;
 };
 
@@ -161,33 +155,13 @@ export default function CommentEditor({
   const { t } = useTranslation();
   const resolvedPlaceholder =
     placeholder ?? t("activity:comment.leavePlaceholder");
-  const { data: activeWorkspace } = useActiveWorkspace();
-  const mentionWorkspaceId = activeWorkspace?.id ?? "";
-  const { data: workspaceUsers } = useGetActiveWorkspaceUsers(
-    projectId ? "" : mentionWorkspaceId,
-  );
-  const { data: projectMembers } = useGetProjectMembers({
-    workspaceId: mentionWorkspaceId,
-    projectId: projectId ?? "",
-  });
-  const mentionMembersRef = useRef<MentionMember[]>([]);
-  mentionMembersRef.current = useMemo(
-    () =>
-      projectId
-        ? (projectMembers ?? []).map((member) => ({
-            id: member.id,
-            label: member.name || member.email,
-            image: member.image,
-          }))
-        : (workspaceUsers?.members ?? []).map((member) => ({
-            id: member.userId,
-            label: member.user?.name ?? member.user?.email ?? "",
-            image: member.user?.image ?? null,
-          })),
-    [projectId, projectMembers, workspaceUsers],
+  const mentionExtensions = useMentionExtensions(
+    projectId,
+    !readOnly && !disabled,
   );
   const editorShellRef = useRef<HTMLDivElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const [uploadStatus, setUploadStatus] = useState("");
   const dragDepthRef = useRef(0);
   const isSyncingRef = useRef(false);
   const hasHydratedRef = useRef(false);
@@ -309,6 +283,7 @@ export default function CommentEditor({
         return;
       }
 
+      setUploadStatus("");
       const loadingToast = toast.loading(
         t("activity:comment.editor.uploadingFile"),
       );
@@ -345,11 +320,13 @@ export default function CommentEditor({
         insertUploadedAsset(currentEditor, uploadedAsset, range);
 
         toast.dismiss(loadingToast);
-        toast.success(
+        const message =
           uploadedAsset.kind === "image"
             ? t("activity:comment.editor.imageUploaded")
-            : t("activity:comment.editor.fileAttached"),
-          { icon: ImageUpIcon },
+            : t("activity:comment.editor.fileAttached");
+        // Several files can finish within the same React update.
+        setUploadStatus((current) =>
+          `${current} ${message} ${file.name}`.trimStart(),
         );
       } catch (error) {
         toast.dismiss(loadingToast);
@@ -546,12 +523,7 @@ export default function CommentEditor({
         resolveLanguage: toShikiLanguage,
         image: Image,
         mermaidErrorKey: "activity:comment.editor.mermaid.renderFailed",
-        extra: [
-          KaneoMention,
-          MentionSuggestion.configure({
-            getMembers: () => mentionMembersRef.current,
-          }),
-        ],
+        extra: mentionExtensions,
       }),
       editorProps: {
         attributes: {
@@ -640,6 +612,7 @@ export default function CommentEditor({
           return true;
         },
         handleKeyDown: (view, event) => {
+          if (isComposing(event)) return false;
           const slashMenu = slashMenuRef.current;
           const filteredSlashCommands = filteredSlashCommandsRef.current;
           const readOnly = readOnlyRef.current;
@@ -771,6 +744,11 @@ export default function CommentEditor({
     [handleAssetFileUpload, resolvedPlaceholder, toShikiLanguage],
   );
   editorRef.current = editor;
+  const slashMenuElRef = useSlashMenuFlip(
+    editor,
+    readOnly || disabled ? null : slashMenu,
+    slashMenuPosition,
+  );
 
   useEffect(() => {
     if (!onAttachActionChange) return;
@@ -842,33 +820,19 @@ export default function CommentEditor({
 
   const updateSlashMenu = useCallback(
     (activeEditor: Editor) => {
-      if (readOnly || disabled) {
-        setSlashMenu(null);
-        return;
-      }
-
-      const { state, view } = activeEditor;
-      const { selection } = state;
-      if (!selection.empty) {
-        setSlashMenu(null);
-        return;
-      }
-
-      const { $from } = selection;
-      if (!$from.parent.isTextblock) {
-        setSlashMenu(null);
-        return;
-      }
-
-      const textBefore = $from.parent.textBetween(
-        0,
-        $from.parentOffset,
-        "\0",
-        "\0",
-      );
-      const match = textBefore.match(/(?:^|\s)\/([^\s/]*)$/);
+      const { state } = activeEditor;
+      const { $from, empty } = state.selection;
+      const match =
+        !readOnly && !disabled && empty && $from.parent.isTextblock
+          ? $from.parent
+              .textBetween(0, $from.parentOffset, "\0", "\0")
+              .match(/(?:^|\s)\/([^\s/]*)$/)
+          : null;
       if (!match) {
-        setSlashMenu(null);
+        if (slashMenuRef.current) {
+          slashMenuRef.current = null;
+          setSlashMenu(null);
+        }
         return;
       }
 
@@ -879,18 +843,18 @@ export default function CommentEditor({
         $from.parentOffset - matchText.length + (startsWithSpace ? 1 : 0);
       const from = $from.start() + slashOffset;
       const to = from + matchText.trimStart().length;
-      const { top, left } = getOverlayPosition(view, $from.pos);
 
-      setSlashMenu((current) => ({
+      const current = slashMenuRef.current;
+      const next = {
         from,
         to,
         query,
-        top,
-        left,
         selectedIndex: current?.query === query ? current.selectedIndex : 0,
-      }));
+      };
+      slashMenuRef.current = next;
+      setSlashMenu(next);
     },
-    [disabled, getOverlayPosition, readOnly],
+    [disabled, readOnly],
   );
 
   useEffect(() => {
@@ -907,7 +871,7 @@ export default function CommentEditor({
 
   useEffect(() => {
     if (!editor) return;
-    editor.setEditable(!readOnly && !disabled);
+    editor.setEditable(!readOnly && !disabled, false);
   }, [disabled, editor, readOnly]);
 
   useEffect(() => {
@@ -917,7 +881,12 @@ export default function CommentEditor({
       lastEditorRef.current = editor;
     }
 
-    const incoming = normalizeCommentMarkdown(value || "");
+    // An uncontrolled draft must survive editor recreation, e.g. when the
+    // syntax highlighter loads or the user changes language.
+    const incoming =
+      value === undefined
+        ? latestValueRef.current
+        : normalizeCommentMarkdown(value);
     if (!hasHydratedRef.current) {
       isSyncingRef.current = true;
       latestValueRef.current = incoming;
@@ -1177,6 +1146,7 @@ export default function CommentEditor({
     if (!embedComposer) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (isComposing(event)) return;
       if (!embedComposer) return;
       event.stopPropagation();
       event.stopImmediatePropagation();
@@ -1323,6 +1293,11 @@ export default function CommentEditor({
       onDragLeave={handleShellDragLeave}
       onDrop={handleShellDrop}
     >
+      {!readOnly && (
+        <span className="sr-only" role="status">
+          {uploadStatus}
+        </span>
+      )}
       {!readOnly && !disabled && (
         <input
           ref={imageInputRef}
@@ -1583,10 +1558,10 @@ export default function CommentEditor({
       )}
       {slashMenu && !readOnly && !disabled && (
         <div
+          ref={slashMenuElRef}
           className="kaneo-tiptap-slash-menu"
           style={{
-            top: slashMenu.top,
-            left: slashMenu.left,
+            overflowY: "auto",
             position: slashMenuPosition,
           }}
         >

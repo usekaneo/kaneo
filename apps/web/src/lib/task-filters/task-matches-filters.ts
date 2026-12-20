@@ -3,8 +3,10 @@ import {
   type Day,
   endOfWeek,
   isWithinInterval,
+  parseISO,
   startOfWeek,
 } from "date-fns";
+import { parseMultiselect } from "@/components/custom-fields/parse-multiselect";
 import type Task from "@/types/task";
 import type { BoardFilters } from "./board-filters";
 import { matchesDateCondition, parseDateCondition } from "./date-condition";
@@ -20,7 +22,7 @@ export type TaskFilterContext = {
   labelIds?: ReadonlySet<string>;
   getCustomFieldValues: (
     taskId: string,
-  ) => Array<{ fieldId: string; value: string | null }>;
+  ) => Array<{ fieldId: string; fieldType?: string; value: string | null }>;
 };
 
 function matchesQuery(task: Task, context: TaskFilterContext) {
@@ -62,7 +64,7 @@ function matchesDueDate(
   if (weeksAhead === null) return false;
 
   const reference = addWeeks(context.today, weeksAhead);
-  return isWithinInterval(new Date(task.dueDate), {
+  return isWithinInterval(parseISO(task.dueDate), {
     start: startOfWeek(reference, { weekStartsOn: context.weekStartsOn }),
     end: endOfWeek(reference, { weekStartsOn: context.weekStartsOn }),
   });
@@ -146,10 +148,13 @@ export function taskMatchesFilters(
   return Object.entries(filters.customFields ?? {}).every(
     ([fieldId, allowed]) => {
       if (allowed.length === 0) return true;
-      const value = fieldValues.find(
-        (entry) => entry.fieldId === fieldId,
-      )?.value;
-      const matches = value != null && value !== "" && allowed.includes(value);
+      const field = fieldValues.find((entry) => entry.fieldId === fieldId);
+      const matches =
+        field?.fieldType === "multiselect"
+          ? parseMultiselect(field.value).some((option) =>
+              allowed.includes(option),
+            )
+          : !!field?.value && allowed.includes(field.value);
       return passes(customFieldSubjectId(fieldId), matches);
     },
   );

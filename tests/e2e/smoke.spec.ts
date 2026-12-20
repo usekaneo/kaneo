@@ -56,8 +56,12 @@ test("sign up, create a workspace with a starter project, and sign in again", as
     page.getByText(workspaceName, { exact: true }).first(),
   ).toBeVisible();
 
+  // Unload the signed-in board before revoking its session. Its background
+  // requests can otherwise redirect while the next navigation is starting.
+  await page.goto("about:blank");
   await context.clearCookies();
-  await page.goto(boardUrl);
+  // The protected page can redirect to sign-in before its load event.
+  await page.goto(boardUrl, { waitUntil: "commit" });
   await expect(page).toHaveURL(/\/auth\/sign-in/);
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.locator('input[name="password"]').fill(password);

@@ -1,3 +1,4 @@
+import type { SelectionTokens } from "@/store/remove-from-selection";
 import {
   Archive,
   ArrowDownToLine,
@@ -34,8 +35,9 @@ import { useToolbarPresence } from "./use-toolbar-presence";
 
 type BulkBarProps = {
   variant: "board" | "backlog";
-  selectedTaskIds: Set<string>;
+  selectionTokens: SelectionTokens;
   clearSelection: () => void;
+  removeFromSelection: (submitted: SelectionTokens) => void;
   selectAll: () => void;
   getFocusedTaskId: () => string | null;
 };
@@ -54,13 +56,14 @@ const toCommandItems = (
 
 export function BulkBar({
   variant,
-  selectedTaskIds,
+  selectionTokens,
   clearSelection,
+  removeFromSelection,
   selectAll,
   getFocusedTaskId,
 }: BulkBarProps) {
   const { t } = useTranslation();
-  const actions = useBulkActions(selectedTaskIds, clearSelection);
+  const actions = useBulkActions(selectionTokens, removeFromSelection);
   const options = useBulkOptions(actions);
   const { mounted, hidden, displayCount } = useToolbarPresence(actions.count);
   const [commandOpen, setCommandOpen] = useState(false);
@@ -93,8 +96,8 @@ export function BulkBar({
     release();
     if (
       temporaryTaskId &&
-      selectedTaskIds.size === 1 &&
-      selectedTaskIds.has(temporaryTaskId)
+      selectionTokens.size === 1 &&
+      selectionTokens.has(temporaryTaskId)
     )
       clearSelection();
   };
@@ -187,13 +190,13 @@ export function BulkBar({
     <div
       inert={hidden}
       className={cn(
-        "-translate-x-1/2 fixed bottom-6 left-1/2 z-50 transition-[translate,opacity,visibility] ease-out max-sm:right-4 max-sm:left-4 max-sm:translate-x-0",
+        "-translate-x-1/2 fixed bottom-[max(1.5rem,env(safe-area-inset-bottom,0px))] left-1/2 z-50 max-w-[calc(100vw-2rem)] transition-[translate,opacity,visibility] ease-out max-sm:right-4 max-sm:left-4 max-sm:translate-x-0 sm:w-max",
         toolbarPresenceClass(hidden),
       )}
     >
-      <Toolbar className="h-10 items-center gap-0.5 rounded-xl border-border/80 bg-popover px-1.5 py-0 shadow-lg/8 max-sm:h-12 max-sm:justify-between">
+      <Toolbar className="min-h-10 flex-wrap items-center justify-evenly gap-x-2 gap-y-1 rounded-xl border-border/80 bg-popover px-1.5 py-1 shadow-lg/8 max-sm:min-h-12 max-sm:gap-x-0.5 max-sm:px-1">
         <BulkCountChip count={displayCount} onClear={clearSelection} />
-        <div className="ms-1.5 flex items-center gap-0.5">
+        <div className="flex flex-wrap items-center justify-center gap-0.5">
           {variant === "board" && can.edit && (
             <BulkOptionPopover
               icon={<CircleDot />}

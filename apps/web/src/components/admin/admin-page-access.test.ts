@@ -28,9 +28,15 @@ describe("admin page redirects", () => {
     );
   });
 
-  it("requires instance settings permission for webhooks", () => {
+  it("requires instance settings and audit access for webhooks", () => {
     expect(
       getAdminPageRedirect(`${root}/webhooks`, ["instance:settings"]),
+    ).toBe(`${root}/settings`);
+    expect(
+      getAdminPageRedirect(`${root}/webhooks`, [
+        "instance:settings",
+        "audit:read",
+      ]),
     ).toBeNull();
     expect(getAdminPageRedirect(`${root}/webhooks`, [])).toBe(
       "/dashboard/settings/account/information",

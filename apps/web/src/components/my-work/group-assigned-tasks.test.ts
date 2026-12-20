@@ -31,6 +31,11 @@ function task(
 }
 
 describe("getDueBucket", () => {
+  it("uses the supplied calendar day and leaves invalid deadlines ungrouped", () => {
+    expect(getDueBucket("2026-10-02", now)).toBe("today");
+    expect(getDueBucket("2026-02-29", now)).toBe("noDueDate");
+  });
+
   it("uses calendar days rather than elapsed hours", () => {
     expect(getDueBucket(new Date(2026, 9, 2, 0, 5).toISOString(), now)).toBe(
       "today",

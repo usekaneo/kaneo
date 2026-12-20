@@ -95,6 +95,9 @@ export function parseFieldValue(
         .filter(Boolean);
       const unknown = parts.filter((part) => !matchOption(field.options, part));
       if (unknown.length > 0 || parts.length === 0) {
+        // Prefer existing comma-separated lists when every part is an option.
+        const single = matchOption(field.options, value);
+        if (single) return Result.succeed(JSON.stringify([single]));
         return invalid(
           field,
           unknown.length > 0
@@ -115,16 +118,11 @@ export function parseFieldValue(
   }
 }
 
-export function isEmptyFieldValue(raw: string | null): boolean {
-  if (raw === null || raw.trim() === "") return true;
-  return raw.trim() === "[]";
-}
-
 export function fieldValueJson(
   type: string,
   raw: string | null,
 ): FieldJsonValue {
-  if (raw === null || isEmptyFieldValue(raw)) return null;
+  if (raw === null || raw.trim() === "") return null;
   if (type === "number") {
     const number = Number(raw);
     return Number.isFinite(number) ? number : raw;
@@ -133,9 +131,11 @@ export function fieldValueJson(
   if (type === "multiselect") {
     try {
       const parsed: unknown = JSON.parse(raw);
-      return Array.isArray(parsed)
-        ? parsed.filter((item): item is string => typeof item === "string")
-        : [raw];
+      if (!Array.isArray(parsed)) return [raw];
+      const selected = parsed.filter(
+        (item): item is string => typeof item === "string",
+      );
+      return selected.length ? selected : null;
     } catch {
       return [raw];
     }

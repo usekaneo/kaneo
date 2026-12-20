@@ -66,10 +66,60 @@ describe("board moves", () => {
   });
 
   it("updates only the moved task on a board sorted by task number", () => {
-    expect(moveBoardTask(board(), "a", "doing", true)?.tasks).toEqual([
-      { id: "a", position: 1, status: "doing" },
+    const original = board();
+    original.columns[0].tasks[0].position = 12;
+    expect(moveBoardTask(original, "c", "a", true)?.tasks).toEqual([
+      { id: "c", position: 13, status: "todo" },
     ]);
   });
+
+  it.each([2_147_483_647, null])(
+    "preserves manual order when an automatic sort must rebalance after %s",
+    (position) => {
+      const original = board();
+      original.columns[0].tasks[0].position = position;
+      const moved = moveBoardTask(original, "c", "a", true)!;
+      const saved = applyBoardReorder(original, moved.tasks);
+      expect(saved.columns[0].tasks.map(({ id }) => id)).toEqual([
+        "hidden",
+        "b",
+        "a",
+        "c",
+      ]);
+    },
+  );
+
+  it.each([
+    { positions: [-2_147_483_648, -8, -4], appendOnly: false },
+    { positions: [-2_147_483_648, -8, -4], appendOnly: true },
+    { positions: [0, 1, 2_147_483_647], appendOnly: false },
+    { positions: [0, 1, 2_147_483_647], appendOnly: true },
+  ])(
+    "appends after $positions while keeping the original snapshot (appendOnly=$appendOnly)",
+    ({ positions, appendOnly }) => {
+      const original = board();
+      original.columns[0].tasks.forEach((task, i) => {
+        task.position = positions[i];
+      });
+      const snapshot = original.columns.flatMap((column) =>
+        column.tasks.map(({ id, status, position }) => ({
+          id,
+          status,
+          position,
+        })),
+      );
+      const moved = moveBoardTask(original, "c", "todo", appendOnly)!;
+      expect(moved.expectedTasks).toEqual(snapshot);
+      const saved = applyBoardReorder(original, moved.tasks);
+      expect(saved.columns[0].tasks).toMatchObject([
+        { id: "a", position: 0 },
+        { id: "hidden", title: "keep hidden", position: 1 },
+        { id: "b", position: 2 },
+        { id: "c", status: "todo", position: 3 },
+      ]);
+      expect(saved.columns[1].tasks).toHaveLength(0);
+    },
+  );
 
   it("can insert before a cross-column target for a visual drag preview", () => {
     const moved = moveBoardTask(board(), "a", "c", false, false)!;
@@ -175,7 +225,7 @@ it("moves cards between ordinary, planned and archived buckets while preserving 
     }),
   ]);
   expect(updated.columns[1].tasks).toContainEqual(
-    expect.objectContaining({ id: "z", status: "doing", columnId: "doing" }),
+    expect.objectContaining({ id: "z", status: "doing", columnId: null }),
   );
   expect(updated.columns[0].tasks.some((task) => task.id === "a")).toBe(false);
 });

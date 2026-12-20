@@ -31,39 +31,41 @@ function RouteComponent() {
   const { data: project, isLoading, error } = useGetPublicProject(projectId);
 
   const [viewMode, setViewMode] = useState<ViewMode>(() => {
-    if (typeof window !== "undefined") {
-      const saved = localStorage.getItem(VIEW_MODE_STORAGE_KEY);
-      return (saved as ViewMode) || "kanban";
+    try {
+      return localStorage.getItem(VIEW_MODE_STORAGE_KEY) === "list"
+        ? "list"
+        : "kanban";
+    } catch {
+      return "kanban";
     }
-    return "kanban";
   });
 
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
-  const selectedTask = useMemo(() => {
+  const selection = useMemo(() => {
     if (!selectedTaskId || !project) return null;
     for (const column of project.columns) {
       const task = column.tasks.find((task) => task.id === selectedTaskId);
-      if (task) return task;
+      if (task) return { task, column };
     }
-    return (
+    const task =
       project.plannedTasks.find((task) => task.id === selectedTaskId) ??
-      project.archivedTasks.find((task) => task.id === selectedTaskId) ??
-      null
-    );
+      project.archivedTasks.find((task) => task.id === selectedTaskId);
+    return task ? { task, column: undefined } : null;
   }, [project, selectedTaskId]);
-  const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
 
   useEffect(() => {
-    localStorage.setItem(VIEW_MODE_STORAGE_KEY, viewMode);
+    try {
+      localStorage.setItem(VIEW_MODE_STORAGE_KEY, viewMode);
+    } catch {
+      // The view still works when storage is disabled or full.
+    }
   }, [viewMode]);
 
   const handleTaskClick = (task: Task) => {
     setSelectedTaskId(task.id);
-    setIsTaskModalOpen(true);
   };
 
   const handleTaskModalClose = () => {
-    setIsTaskModalOpen(false);
     setSelectedTaskId(null);
   };
 
@@ -113,6 +115,7 @@ function RouteComponent() {
                     variant="ghost"
                     size="sm"
                     onClick={() => setViewMode("kanban")}
+                    aria-pressed={viewMode === "kanban"}
                     className={`h-8 gap-2 ${viewMode === "kanban" ? "bg-accent" : ""}`}
                   >
                     <Layout className="h-3 w-3" />
@@ -122,6 +125,7 @@ function RouteComponent() {
                     variant="ghost"
                     size="sm"
                     onClick={() => setViewMode("list")}
+                    aria-pressed={viewMode === "list"}
                     className={`h-8 gap-2 ${viewMode === "list" ? "bg-accent" : ""}`}
                   >
                     <List className="h-3 w-3" />
@@ -151,10 +155,10 @@ function RouteComponent() {
         </footer>
 
         <PublicTaskDetailModal
-          task={selectedTask}
+          task={selection?.task ?? null}
           projectSlug={project.slug}
-          columns={project.columns}
-          open={isTaskModalOpen && !!selectedTask}
+          column={selection?.column}
+          open={!!selection}
           onOpenChange={handleTaskModalClose}
         />
       </div>

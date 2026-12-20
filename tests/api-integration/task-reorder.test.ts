@@ -15,6 +15,78 @@ beforeEach(async () => {
   vi.clearAllMocks();
 });
 describe("atomic card reordering", () => {
+  it.each(["in-progress", "planned"])(
+    "rejects an ambiguous %s destination without moving any cards",
+    async (slug) => {
+      const { user, workspace } = await createWorkspaceMember();
+      const { project, columns } = await createProjectFixture({
+        workspaceId: workspace.id,
+      });
+      const projectId = project.id;
+      const [legacy] = await db
+        .insert(schema.columnTable)
+        .values({
+          projectId,
+          name: "Legacy",
+          slug,
+          position: 99,
+        })
+        .returning();
+      const [first, second] = await db
+        .insert(schema.taskTable)
+        .values([
+          {
+            projectId,
+            number: 1,
+            title: "First",
+            status: columns.todo.slug,
+            columnId: columns.todo.id,
+            position: 1,
+          },
+          {
+            projectId,
+            number: 2,
+            title: "Second",
+            status: slug,
+            columnId: legacy.id,
+            position: 3,
+          },
+        ])
+        .returning();
+      await expect(
+        reorderTasks(
+          projectId,
+          [
+            { id: second.id, position: 2 },
+            { id: first.id, position: 4, status: slug },
+          ],
+          user.id,
+        ),
+      ).rejects.toMatchObject({ status: 409 });
+      expect(
+        await db.query.taskTable.findMany({
+          orderBy: (t, { asc }) => asc(t.number),
+        }),
+      ).toEqual([first, second]);
+      expect(publish).not.toHaveBeenCalled();
+
+      // Other destinations and position-only writes need no slug disambiguation.
+      await reorderTasks(
+        projectId,
+        [
+          { id: second.id, position: 2 },
+          { id: first.id, position: 4, status: columns.done.slug },
+        ],
+        user.id,
+      );
+      expect(
+        await db.query.taskTable.findFirst({
+          where: eq(schema.taskTable.id, second.id),
+        }),
+      ).toMatchObject({ status: slug, columnId: legacy.id, position: 2 });
+    },
+  );
+
   it("preserves fields edited since the board snapshot", async () => {
     const { user, workspace } = await createWorkspaceMember();
     const { project } = await createProjectFixture({
@@ -183,19 +255,15 @@ it("rejects a legacy full update superseded by an atomic reorder", async () => {
     });
   try {
     await expect(
-      updateTask(
-        task.id,
-        task.title,
-        task.status,
-        undefined,
-        undefined,
-        project.id,
-        undefined,
-        task.priority,
-        1,
-        undefined,
-        user.id,
-      ),
+      updateTask({
+        id: task.id,
+        title: task.title,
+        status: task.status,
+        projectId: project.id,
+        priority: task.priority,
+        position: 1,
+        currentUserId: user.id,
+      }),
     ).rejects.toMatchObject({ status: 409 });
     expect(
       (

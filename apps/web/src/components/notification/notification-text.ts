@@ -1,3 +1,4 @@
+import i18n from "i18next";
 import { getStatusLabel } from "@/lib/i18n/domain";
 import type { Notification } from "@/types/notification";
 
@@ -12,21 +13,23 @@ export function getEventDataRecord(
 }
 
 function getReminderLeadTime(
-  eventData: Record<string, unknown>,
+  minutes: number,
   t: (key: string, options?: Record<string, unknown>) => string,
 ) {
-  const minutes = Number(eventData.leadTimeMinutes ?? 1440);
-  if (minutes % 1440 === 0) {
-    return t("notifications:reminderLeadTime.days", {
-      count: minutes / 1440,
-    });
-  }
-  if (minutes % 60 === 0) {
-    return t("notifications:reminderLeadTime.hours", {
-      count: minutes / 60,
-    });
-  }
-  return t("notifications:reminderLeadTime.minutes", { count: minutes });
+  if (!Number.isSafeInteger(minutes) || minutes < 0) return "";
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  const parts: string[] = [];
+  if (days)
+    parts.push(t("notifications:reminderLeadTime.days", { count: days }));
+  if (hours)
+    parts.push(t("notifications:reminderLeadTime.hours", { count: hours }));
+  if (minutes % 60 || !parts.length)
+    parts.push(
+      t("notifications:reminderLeadTime.minutes", { count: minutes % 60 }),
+    );
+  const locale = i18n.resolvedLanguage || i18n.language || "en-US";
+  return new Intl.ListFormat(locale, { type: "unit" }).format(parts);
 }
 
 export function getNotificationTitle(
@@ -138,12 +141,21 @@ export function getNotificationContent(
           ...eventData,
           defaultValue: notification.content ?? "",
         });
-      case "due_date_reminder":
+      case "due_date_reminder": {
+        const minutes = Number(eventData.leadTimeMinutes ?? 1440);
+        if (minutes === 0)
+          return t("notifications:events.due_date_reminder.contentSoon", {
+            ...eventData,
+            defaultValue: notification.content ?? "",
+          });
+        const leadTime = getReminderLeadTime(minutes, t);
+        if (!leadTime) return notification.content ?? "";
         return t("notifications:events.due_date_reminder.content", {
           ...eventData,
-          leadTime: getReminderLeadTime(eventData, t),
+          leadTime,
           defaultValue: notification.content ?? "",
         });
+      }
       case "task_overdue":
         return t("notifications:events.task_overdue.content", {
           ...eventData,

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { DndContextProps, DragEndEvent } from "@dnd-kit/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
@@ -6,6 +7,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from "@testing-library/react";
 import {
   afterEach,
@@ -15,11 +17,13 @@ import {
   it,
   vi,
 } from "vite-plus/test";
+import { rollbackBoardReorder } from "@/components/kanban-board/apply-reorder";
 import { ShortcutTestWrapper } from "@/lib/shortcuts/shortcut-test-wrapper";
 import useBacklogBulkSelectionStore from "@/store/backlog-bulk-selection";
 import type { ProjectWithTasks } from "@/types/project";
 import type Task from "@/types/task";
-import { rollbackBoardReorder } from "@/components/kanban-board/apply-reorder";
+import { HttpError } from "@/lib/http-error";
+import { toast } from "@/lib/toast";
 import BacklogListView from "./index";
 import { moveBacklogTask } from "./move-backlog-task";
 
@@ -40,6 +44,23 @@ const { mountRow, unmountRow, renderRow, navigate } = vi.hoisted(() => ({
   navigate: vi.fn(),
 }));
 
+const { captureDragHandlers, reorder } = vi.hoisted(() => ({
+  captureDragHandlers: vi.fn<(props: DndContextProps) => void>(),
+  reorder: vi.fn(),
+}));
+
+vi.mock("@dnd-kit/core", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@dnd-kit/core")>();
+  return {
+    ...original,
+    DndContext: (props: DndContextProps) => {
+      captureDragHandlers(props);
+      return <original.DndContext {...props} />;
+    },
+    DragOverlay: ({ children }: { children?: ReactNode }) => children,
+  };
+});
+
 vi.mock("./backlog-task-row", async () => {
   const { useEffect } = await import("react");
   return {
@@ -58,9 +79,14 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => navigate,
   useRouter: () => ({ preloadRoute: () => Promise.resolve() }),
 }));
-vi.mock("@/hooks/mutations/task/use-reorder-tasks", () => ({
-  useReorderTasks: () => ({ mutate: vi.fn(), isPending: false }),
+vi.mock("@/fetchers/task/reorder-tasks", () => ({ default: reorder }));
+vi.mock("@/hooks/queries/task/prefetch-task", () => ({
+  prefetchTask: vi.fn(),
 }));
+vi.mock("@/hooks/mutations/task/use-update-task", () => ({
+  useUpdateTask: () => ({ mutate: vi.fn() }),
+}));
+vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn() } }));
 vi.mock("../shared/modals/create-task-modal", () => ({
   default: ({ open, status }: { open: boolean; status: string }) =>
     open ? <div role="dialog">{status}</div> : null,
@@ -118,6 +144,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  queryClient.clear();
   window.localStorage.clear();
 });
 
@@ -239,6 +266,235 @@ describe("backlog row lifecycle", () => {
   });
 });
 
+it("clears the drag state and restores task shortcuts when a drag is cancelled", () => {
+  render(<BacklogListView project={project} />, { wrapper: Providers });
+
+  const dragStart = {
+    active: {
+      id: "planned-0",
+      data: { current: undefined },
+      rect: { current: { initial: null, translated: null } },
+    },
+    activatorEvent: new MouseEvent("mousedown"),
+  };
+  act(() => {
+    captureDragHandlers.mock.lastCall?.[0].onDragStart?.(dragStart);
+  });
+  expect(screen.getByText("planned task 0")).toBeInTheDocument();
+
+  fireEvent.keyDown(document.body, { key: "j", code: "KeyJ" });
+  const selection = useBacklogBulkSelectionStore.getState;
+  expect(selection().focusedTaskId).toBeNull();
+
+  act(() => {
+    captureDragHandlers.mock.lastCall?.[0].onDragCancel?.({
+      ...dragStart,
+      collisions: null,
+      delta: { x: 0, y: 0 },
+      over: null,
+    });
+  });
+  expect(screen.queryByText("planned task 0")).not.toBeInTheDocument();
+  fireEvent.keyDown(document.body, { key: "j", code: "KeyJ" });
+  expect(selection().focusedTaskId).toBe("planned-0");
+  expect(reorder).not.toHaveBeenCalled();
+});
+
+it("moves a filtered backlog row by keyboard without overwriting hidden tasks", async () => {
+  const [moving, hidden, target] = makeTasks("planned", 3);
+  const complete = { ...project, plannedTasks: [moving, hidden, target] };
+  const key = ["tasks", project.id];
+  queryClient.setQueryData(key, complete);
+  render(
+    <BacklogListView
+      project={{ ...project, plannedTasks: [moving, target] }}
+    />,
+    { wrapper: Providers },
+  );
+
+  fireEvent.keyDown(document.body, { key: "j", code: "KeyJ" });
+  fireEvent.keyDown(document.body, {
+    key: "ArrowDown",
+    code: "ArrowDown",
+    altKey: true,
+  });
+
+  const optimistic = queryClient.getQueryData<ProjectWithTasks>(key);
+  expect(optimistic?.plannedTasks).toEqual([
+    hidden,
+    target,
+    { ...moving, position: 3 },
+  ]);
+  await waitFor(() =>
+    expect(reorder).toHaveBeenCalledExactlyOnceWith({
+      projectId: project.id,
+      tasks: [{ id: moving.id, position: 3 }],
+      expectedTasks: [
+        { id: moving.id, position: 0, status: "planned" },
+        { id: hidden.id, position: 1, status: "planned" },
+        { id: target.id, position: 2, status: "planned" },
+      ],
+    }),
+  );
+});
+
+it.each([1, 2])(
+  "cancels a queued keyboard sort if %i of its rows leave the original group",
+  async (count) => {
+    const key = ["tasks", project.id];
+    queryClient.setQueryData(key, project);
+    let finish!: (board: ProjectWithTasks) => void;
+    void queryClient.prefetchQuery({
+      queryKey: key,
+      queryFn: () =>
+        new Promise<ProjectWithTasks>((resolve) => {
+          finish = resolve;
+        }),
+    });
+    render(<BacklogListView project={project} />, { wrapper: Providers });
+    fireEvent.keyDown(document.body, { key: "j", code: "KeyJ" });
+    fireEvent.keyDown(document.body, {
+      key: "ArrowDown",
+      code: "ArrowDown",
+      altKey: true,
+    });
+    expect(reorder).not.toHaveBeenCalled();
+    const refreshed = {
+      ...project,
+      plannedTasks: project.plannedTasks.slice(0, -count),
+      archivedTasks: [
+        ...project.archivedTasks,
+        ...project.plannedTasks.slice(-count).map((task, index) => ({
+          ...task,
+          status: "archived",
+          position: project.archivedTasks.length + index,
+        })),
+      ],
+    };
+    act(() => finish(refreshed));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("tasks:board.reorderFailed"),
+    );
+    expect(reorder).not.toHaveBeenCalled();
+    expect(queryClient.getQueryData(key)).toEqual(refreshed);
+  },
+);
+
+it("applies two keyboard moves in order after the board refreshes", async () => {
+  const key = ["tasks", project.id];
+  const full = { ...project, plannedTasks: makeTasks("planned", 3) };
+  queryClient.setQueryData(key, full);
+  let finish!: (board: ProjectWithTasks) => void;
+  void queryClient.prefetchQuery({
+    queryKey: key,
+    queryFn: () =>
+      new Promise<ProjectWithTasks>((resolve) => {
+        finish = resolve;
+      }),
+  });
+
+  render(<BacklogListView project={full} />, { wrapper: Providers });
+  fireEvent.keyDown(document.body, { key: "j", code: "KeyJ" });
+  for (let i = 0; i < 2; i++) {
+    fireEvent.keyDown(document.body, {
+      key: "ArrowDown",
+      code: "ArrowDown",
+      altKey: true,
+    });
+  }
+  expect(reorder).not.toHaveBeenCalled();
+  expect(queryClient.getQueryData(key)).toBe(full);
+  act(() => finish(full));
+
+  await waitFor(() => expect(reorder).toHaveBeenCalledTimes(2));
+  expect(
+    queryClient
+      .getQueryData<ProjectWithTasks>(key)
+      ?.plannedTasks.map((task) => task.id),
+  ).toEqual(["planned-1", "planned-2", "planned-0"]);
+});
+
+function drop(activeId: string, overId: string) {
+  act(() =>
+    captureDragHandlers.mock.lastCall?.[0].onDragEnd?.({
+      active: { id: activeId },
+      over: { id: overId },
+    } as DragEndEvent),
+  );
+}
+
+it("rejects an oversized write before mutating a filtered backlog", () => {
+  const plannedTasks = makeTasks("planned", 10_001);
+  const full = { ...project, plannedTasks };
+  const key = ["tasks", project.id];
+  queryClient.setQueryData(key, full);
+  const first = plannedTasks[0];
+  const last = plannedTasks.at(-1)!;
+  render(
+    <BacklogListView project={{ ...project, plannedTasks: [first, last] }} />,
+    { wrapper: Providers },
+  );
+
+  // Moving the last task before zero requires rewriting every integer position.
+  drop(last.id, first.id);
+  expect(toast.error).toHaveBeenCalledWith("tasks:board.reorderFailed");
+  expect(queryClient.getQueryData(key)).toBe(full);
+  expect(reorder).not.toHaveBeenCalled();
+});
+
+it("rolls back a failed backlog drop, keeps newer edits and cancels queued moves", async () => {
+  const key = ["tasks", project.id];
+  queryClient.setQueryData(key, project);
+  reorder.mockRejectedValueOnce(new HttpError(413, "Too many tasks"));
+  render(<BacklogListView project={project} />, { wrapper: Providers });
+
+  drop("planned-0", "archived");
+  drop("planned-1", "archived");
+  const optimistic = queryClient.getQueryData<ProjectWithTasks>(key)!;
+  const moved = optimistic.archivedTasks.at(-1)!;
+  expect(moved).toMatchObject({
+    id: "planned-0",
+    status: "archived",
+    position: 3,
+  });
+  queryClient.setQueryData(key, {
+    ...optimistic,
+    archivedTasks: [...project.archivedTasks, { ...moved, title: "New title" }],
+  });
+
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledWith("tasks:board.reorderFailed", {
+      description: "Too many tasks",
+    }),
+  );
+  expect(reorder).toHaveBeenCalledExactlyOnceWith({
+    projectId: project.id,
+    tasks: [{ id: moved.id, status: "archived", position: 3 }],
+    expectedTasks: [...project.plannedTasks, ...project.archivedTasks].map(
+      ({ id, position, status }) => ({ id, position, status }),
+    ),
+  });
+  const restored = queryClient.getQueryData<ProjectWithTasks>(key);
+  expect(restored?.plannedTasks).toEqual([
+    { ...project.plannedTasks[0], title: "New title" },
+    project.plannedTasks[1],
+  ]);
+  expect(restored?.archivedTasks).toEqual(project.archivedTasks);
+});
+
+it("ignores a backlog drop if the board became unavailable during a drag", () => {
+  const key = ["tasks", project.id];
+  queryClient.setQueryData(key, project);
+  const { rerender } = render(<BacklogListView project={project} />, {
+    wrapper: Providers,
+  });
+  rerender(<BacklogListView project={project} disableDragDrop />);
+  expect(captureDragHandlers.mock.lastCall?.[0].sensors).toEqual([]);
+  drop("planned-0", "archived");
+  expect(queryClient.getQueryData(key)).toBe(project);
+  expect(reorder).not.toHaveBeenCalled();
+});
+
 it("sends only position changes when reordering around a hidden backlog task", () => {
   const [moving, hidden, target] = makeTasks("planned", 3);
   const current = { ...project, plannedTasks: [moving, hidden, target] };
@@ -296,9 +552,26 @@ it("keeps the original order of tied positions when rolling back a backlog move"
   ).toEqual(current);
 });
 
-it("restores a negative legacy position after a cross-section move rolls back", () => {
+it("keeps a legacy position when an append only needs to write the moved task", () => {
   const moving = project.plannedTasks[0];
   const target = { ...project.archivedTasks[0], position: -1 };
+  const current = { ...project, archivedTasks: [target] };
+
+  const moved = moveBacklogTask(current, moving.id, "archived");
+  expect(moved?.tasks).toEqual([
+    { id: moving.id, position: 0, status: "archived" },
+  ]);
+  expect(moved?.project.archivedTasks.map((task) => task.position)).toEqual([
+    -1, 0,
+  ]);
+  expect(
+    moved && rollbackBoardReorder(moved.project, current, moved.tasks),
+  ).toEqual(current);
+});
+
+it("restores a negative legacy position after a cross-section move rolls back", () => {
+  const moving = project.plannedTasks[0];
+  const target = { ...project.archivedTasks[0], position: -2 };
   const current = { ...project, archivedTasks: [target] };
 
   const moved = moveBacklogTask(current, moving.id, "archived");

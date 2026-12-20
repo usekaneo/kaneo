@@ -94,6 +94,9 @@ describe("useDeleteTask", () => {
     };
     queryClient.setQueryData(["tasks", project.id], project);
     queryClient.setQueryData(["task", deletedTask.id], deletedTask);
+    queryClient.setQueryData(["custom-field-values", project.id], []);
+    queryClient.setQueryData(["custom-field-filter-values", project.id], []);
+    queryClient.setQueryData(["custom-field-filter-values", "other"], []);
     vi.mocked(deleteTask).mockResolvedValue(deletedTask);
 
     const { result } = renderHook(() => useDeleteTask(), { wrapper: Wrapper });
@@ -111,6 +114,18 @@ describe("useDeleteTask", () => {
     expect(cachedProject?.plannedTasks).toEqual([]);
     expect(cachedProject?.archivedTasks).toEqual([]);
     expect(queryClient.getQueryData(["task", deletedTask.id])).toBeUndefined();
+    expect(
+      queryClient.getQueryState(["custom-field-values", project.id])
+        ?.isInvalidated,
+    ).toBe(true);
+    expect(
+      queryClient.getQueryState(["custom-field-filter-values", project.id])
+        ?.isInvalidated,
+    ).toBe(true);
+    expect(
+      queryClient.getQueryState(["custom-field-filter-values", "other"])
+        ?.isInvalidated,
+    ).toBe(false);
     expect(
       queryClient.getQueryState(["tasks", project.id])?.isInvalidated,
     ).toBe(true);

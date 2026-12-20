@@ -1,3 +1,4 @@
+import { isComposing } from "@/lib/is-composing";
 import { Plus, X } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -173,6 +174,7 @@ export function LabelRuleEditor({
                   placeholder={t("settings:syncRules.repositoryLabel")}
                   onChange={(event) => setLabelName(event.target.value)}
                   onKeyDown={(event) => {
+                    if (isComposing(event.nativeEvent)) return;
                     if (event.key === "Enter") {
                       event.preventDefault();
                       addLabel();

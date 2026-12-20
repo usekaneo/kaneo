@@ -1,14 +1,17 @@
 import { useDroppable } from "@dnd-kit/core";
 import { cva } from "class-variance-authority";
 import { memo, useState } from "react";
+import { cn } from "@/lib/cn";
 import { useBackgroundStore } from "@/store/background";
 import type { ProjectWithTasks } from "@/types/project";
+import { columnKey } from "../column-key";
 import ColumnDropzone from "./column-dropzone";
 import { ColumnHeader } from "./column-header";
 import { ColumnSortHint } from "./column-sort-hint";
 
 type ColumnProps = {
   projectId: string;
+  workspaceId: string;
   archiveTasks: ProjectWithTasks["columns"][number]["tasks"];
   column: ProjectWithTasks["columns"][number];
   activeTaskId: string | null;
@@ -32,32 +35,21 @@ export const columnVariants = cva(
         false: "",
       },
       backgroundImage: {
-        true: "before:content-[''] before:absolute before:inset-0 before:rounded-[calc(var(--radius-xl)-1px)] before:pointer-events-none",
-        false: "",
+        true: "border border-border/70 bg-background/75 shadow-md",
+        false: "bg-board-lane",
       },
     },
     compoundVariants: [
       {
-        isDropzoneOver: false,
-        backgroundImage: false,
-        class: "bg-board-lane",
-      },
-      {
         isDropzoneOver: true,
         backgroundImage: false,
-        class: "bg-board-lane ring-2 ring-board-card-ring",
-      },
-      {
-        isDropzoneOver: false,
-        backgroundImage: true,
-        class:
-          "border border-border/70 bg-background shadow-md before:bg-muted before:dark:bg-card",
+        class: "ring-2 ring-board-card-ring",
       },
       {
         isDropzoneOver: true,
         backgroundImage: true,
         class:
-          "border border-border/70 bg-background ring-2 ring-focus/60 before:bg-accent/60",
+          "bg-linear-to-b from-primary/10 to-primary/10 ring-2 ring-primary/60",
       },
     ],
   },
@@ -65,6 +57,7 @@ export const columnVariants = cva(
 
 function Column({
   projectId,
+  workspaceId,
   column,
   archiveTasks,
   activeTaskId,
@@ -75,7 +68,7 @@ function Column({
   animateEntries = true,
 }: ColumnProps) {
   const { setNodeRef, isOver } = useDroppable({
-    id: column.id,
+    id: columnKey(column),
     data: { type: "column", column },
   });
   const { background } = useBackgroundStore();
@@ -87,12 +80,18 @@ function Column({
     <div
       ref={setNodeRef}
       className={columnVariants({
-        isDropzoneOver: isOver,
+        isDropzoneOver: isOver && !disableDragDrop,
         backgroundImage: !!background,
       })}
     >
-      <div className="shrink-0 pt-1 pr-2 pl-3">
+      <div
+        className={cn(
+          "shrink-0 pt-1 pr-2 pl-3",
+          background && "rounded-t-[calc(var(--radius-xl)-1px)] bg-background",
+        )}
+      >
         <ColumnHeader
+          workspaceId={workspaceId}
           projectId={projectId}
           column={column}
           archiveTasks={archiveTasks}

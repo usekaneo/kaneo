@@ -16,6 +16,7 @@ import {
   ContextMenuSubTrigger,
 } from "@/components/ui/context-menu";
 import { useUpdateTaskDueDate } from "@/hooks/mutations/task/use-update-task-due-date";
+import { parseTaskDate } from "@/lib/task-schedule";
 import { toast } from "@/lib/toast";
 import { useUserPreferencesStore } from "@/store/user-preferences";
 import type Task from "@/types/task";
@@ -24,8 +25,8 @@ export function DueDateSubmenu({ task }: { task: Task }) {
   const { t } = useTranslation();
   const weekStartsOn = useUserPreferencesStore((state) => state.weekStartsOn);
   const { mutateAsync: updateTaskDueDate } = useUpdateTaskDueDate();
-  const value = task.dueDate ? new Date(task.dueDate) : null;
-  const start = task.startDate ? new Date(task.startDate) : undefined;
+  const value = parseTaskDate(task.dueDate);
+  const start = parseTaskDate(task.startDate) ?? undefined;
   const quickDates = getQuickDates(new Date(), weekStartsOn).filter(
     (item) => !start || !isBefore(item.date, startOfDay(start)),
   );

@@ -6,6 +6,10 @@ describe("parseMultiselect", () => {
     expect(parseMultiselect('["Web","iOS"]')).toEqual(["Web", "iOS"]);
   });
 
+  it("does not invent labels for malformed entries", () => {
+    expect(parseMultiselect('["Web",null,{},1,"iOS"]')).toEqual(["Web", "iOS"]);
+  });
+
   it("falls back to comma separated values", () => {
     expect(parseMultiselect("Web, iOS,")).toEqual(["Web", "iOS"]);
   });

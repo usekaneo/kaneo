@@ -1,3 +1,4 @@
+import { shift, size } from "@floating-ui/dom";
 import { Extension } from "@tiptap/core";
 import { PluginKey } from "@tiptap/pm/state";
 import { ReactRenderer } from "@tiptap/react";
@@ -29,6 +30,26 @@ export const MentionSuggestion = Extension.create<MentionSuggestionOptions>({
       char: "@",
       pluginKey: new PluginKey("kaneoMentionSuggestion"),
       allowSpaces: false,
+      floatingUi: {
+        middleware: [
+          shift({ padding: 4 }),
+          size({
+            padding: 4,
+            apply({ elements, availableHeight, availableWidth }) {
+              // The list can mount after the popup when matches arrive.
+              const { style } = elements.floating;
+              style.setProperty(
+                "--mention-max-height",
+                `${Math.max(0, availableHeight)}px`,
+              );
+              style.setProperty(
+                "--mention-max-width",
+                `${Math.max(0, availableWidth)}px`,
+              );
+            },
+          }),
+        ],
+      },
       items: ({ query }) => {
         const q = query.toLowerCase();
         return getMembers()
@@ -51,15 +72,7 @@ export const MentionSuggestion = Extension.create<MentionSuggestionOptions>({
       },
       render: () => {
         let component: ReactRenderer<MentionListRef> | null = null;
-        let popup: HTMLDivElement | null = null;
-
-        const place = (clientRect?: (() => DOMRect | null) | null) => {
-          if (!popup || !clientRect) return;
-          const rect = clientRect();
-          if (!rect) return;
-          popup.style.top = `${rect.bottom + window.scrollY + 4}px`;
-          popup.style.left = `${rect.left + window.scrollX}px`;
-        };
+        let unmount: (() => void) | null = null;
 
         return {
           onStart: (props) => {
@@ -67,23 +80,23 @@ export const MentionSuggestion = Extension.create<MentionSuggestionOptions>({
               props,
               editor: props.editor,
             });
-            popup = document.createElement("div");
+            const popup = document.createElement("div");
             popup.className = "kaneo-mention-popup";
             popup.appendChild(component.element);
-            document.body.appendChild(popup);
-            place(props.clientRect);
+            // Flips above the caret when the list does not fit below, and keeps
+            // it anchored while the editor scrolls or the window resizes.
+            unmount = props.mount(popup);
           },
           onUpdate: (props) => {
             component?.updateProps(props);
-            place(props.clientRect);
           },
           onKeyDown: (props) => {
             if (props.event.key === "Escape") return false;
             return component?.ref?.onKeyDown(props) ?? false;
           },
           onExit: () => {
-            popup?.remove();
-            popup = null;
+            unmount?.();
+            unmount = null;
             component?.destroy();
             component = null;
           },

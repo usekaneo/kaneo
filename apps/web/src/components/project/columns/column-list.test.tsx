@@ -84,6 +84,29 @@ describe("ColumnList", () => {
   });
   afterEach(cleanup);
 
+  it("waits for composition to finish before renaming or creating a column", () => {
+    render(<ColumnList projectId="p1" />);
+    const [existing] = screen.getAllByRole("textbox", {
+      name: "settings:columnEditor.renameAria",
+    });
+    existing.focus();
+    fireEvent.change(existing, { target: { value: "開発" } });
+    fireEvent.keyDown(existing, { key: "Enter", keyCode: 229 });
+    expect(existing).toHaveFocus();
+    expect(m.updateColumn).not.toHaveBeenCalled();
+    fireEvent.keyDown(existing, { key: "Escape" });
+    fireEvent.click(
+      screen.getByRole("button", { name: "settings:columnEditor.addColumn" }),
+    );
+    const added = screen.getByRole("textbox", {
+      name: "settings:columnEditor.newColumnPlaceholder",
+    });
+    fireEvent.change(added, { target: { value: "審査" } });
+    fireEvent.keyDown(added, { key: "Enter", isComposing: true });
+    expect(m.createColumn).not.toHaveBeenCalled();
+    expect(added).toHaveValue("審査");
+  });
+
   it("renames on Enter and reverts a blank name without saving", async () => {
     render(<ColumnList projectId="p1" />);
     const [name] = screen.getAllByRole("textbox", {

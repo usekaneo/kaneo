@@ -75,10 +75,10 @@ CI frozen-lockfile checks catch inconsistencies.
 See the owner cutover steps in [the contribution guide](../../CONTRIBUTING.md#contribution-eligibility).
 
 **Contribution eligibility** is a separate workflow. It posts a status on the
-head commit of every open PR. Maintainers, vouched accounts, and approved bots
-pass without an issue; everyone else has to link an open
-`ready-for-contribution` issue from this repo. The workflow always takes its
-code and policy from `main`, never from the PR. Voucher management and the
+head commit of every open PR. Maintainers, vouched accounts, approved bots,
+and PRs a maintainer marked ready for review pass without an issue. Other
+PRs need an open `ready-for-contribution` issue from this repo. The workflow
+always takes its code and policy from `main`, never from the PR. Voucher management and the
 branch-rule setup are covered in
 [the contribution guide](../../CONTRIBUTING.md#contribution-eligibility). Run
 its tests with `node --test scripts/contribution-eligibility/*.test.mjs`.

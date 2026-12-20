@@ -25,7 +25,7 @@ describe("removeTasksFromRelations", () => {
       [relation("r1", "parent", "sub-a")],
     );
 
-    removeTasksFromRelations(queryClient, ["sub-a", "sub-c"]);
+    removeTasksFromRelations(queryClient, new Set(["sub-a", "sub-c"]));
 
     expect(queryClient.getQueryData(["task-relations", "parent"])).toEqual([
       relation("r2", "parent", "sub-b"),

@@ -2,12 +2,19 @@ export type PluginContext = {
   integrationId: string;
   projectId: string;
   config: Record<string, unknown>;
+  restoreOnly?: boolean;
+  expectedIssueReceipt?: {
+    name: string;
+    owner: string;
+    initialization?: { linkId: string; type: string };
+  };
 };
 
 export type TaskCreatedEvent = {
   taskId: string;
   projectId: string;
   userId: string;
+  currentUserId?: string | null;
   title: string;
   description: string | null;
   priority: string | null;

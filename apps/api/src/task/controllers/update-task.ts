@@ -12,22 +12,36 @@ import {
   getProjectWorkspaceId,
 } from "../../utils/assert-assignable-user";
 import { boardDescription, descriptionDeferred } from "../description-pages";
-import { resolveTaskStatusColumn } from "./resolve-task-status-column";
+import { resolveTaskEditColumn } from "./resolve-task-edit-column";
 import { assertTaskPosition } from "./next-task-position";
 
-async function updateTask(
-  id: string,
-  title: string,
-  status: string,
-  startDate: Date | undefined,
-  dueDate: Date | undefined,
-  projectId: string,
-  description: string | undefined,
-  priority: string,
-  position: number,
-  userId?: string,
-  currentUserId?: string,
-) {
+type UpdateTaskInput = {
+  id: string;
+  title: string;
+  status: string;
+  startDate?: Date;
+  dueDate?: Date;
+  projectId: string;
+  description?: string;
+  priority: string;
+  position: number;
+  userId?: string;
+  currentUserId?: string;
+};
+
+async function updateTask({
+  id,
+  title,
+  status,
+  startDate,
+  dueDate,
+  projectId,
+  description,
+  priority,
+  position,
+  userId,
+  currentUserId,
+}: UpdateTaskInput) {
   assertTaskPosition(position);
 
   let [existingTask] = await db
@@ -79,7 +93,6 @@ async function updateTask(
       .for("update");
     if (!project)
       throw new HTTPException(404, { message: "Project not found" });
-    const columnId = await resolveTaskStatusColumn(tx, projectId, status);
     const [locked] = await tx
       .select({
         id: taskTable.id,
@@ -106,6 +119,7 @@ async function updateTask(
         message: "Task order changed; refresh before updating",
       });
     existingTask = locked;
+    const columnId = await resolveTaskEditColumn(tx, locked, status);
 
     const [task] = await tx
       .update(taskTable)
@@ -131,7 +145,14 @@ async function updateTask(
       await recordTaskMutation(
         tx,
         existingTask,
-        { title, dueDate: dueDate ?? null },
+        {
+          title,
+          status,
+          priority,
+          description,
+          userId: normalizedUserId ?? null,
+          dueDate: dueDate ?? null,
+        },
         currentUserId,
       );
     return { updatedTask: task, workspaceId: project.workspaceId };
