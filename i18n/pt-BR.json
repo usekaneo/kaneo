@@ -154,7 +154,10 @@
 					"sky": "Céu"
 				},
 				"statusLoadError": "Não foi possível carregar os status dos projetos.",
-				"statusChangedError": "O status selecionado não está disponível ou foi alterado. Selecione um status novamente."
+				"statusChangedError": "O status selecionado não está disponível ou foi alterado. Selecione um status novamente.",
+				"retryChangeTitle": "Iniciar uma nova tentativa de subtarefa?",
+				"retryChangeDescription": "A subtarefa anterior pode já ter sido criada ou ainda estar sendo processada. Uma nova tentativa pode criar uma duplicata. Confira o quadro primeiro.",
+				"retryChangeConfirm": "Continuar editando"
 			}
 		},
 		"plugins": {
@@ -3586,7 +3589,20 @@
 			"deleteAction": "Excluir tarefa",
 			"completeAria": "Marcar subtarefa como concluída",
 			"progress": "{{completed}} de {{total}} subtarefas concluídas",
-			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask."
+			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask.",
+			"removeChild": "Desvincular subtarefa {{title}}",
+			"removeParent": "Desvincular tarefa principal {{title}}",
+			"unlink": "Desvincular",
+			"unlinkError": "Não foi possível desvincular a tarefa",
+			"addExisting": "Vincular subtarefa existente",
+			"chooseParent": "Vincular tarefa principal",
+			"create": "Criar subtarefa",
+			"linkError": "Não foi possível vincular a tarefa",
+			"loading": "Carregando tarefas...",
+			"searchError": "Não foi possível carregar as tarefas",
+			"searchPlaceholder": "Buscar tarefas...",
+			"searchPrompt": "Digite para buscar tarefas",
+			"parentIndicator": "Subtarefa de {{title}}"
 		},
 		"properties": {
 			"title": "Propriedades",

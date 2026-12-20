@@ -1,17 +1,22 @@
-import { useNavigate } from "@tanstack/react-router";
-import { ArrowUpRight } from "lucide-react";
 import type { ReactNode } from "react";
+import { Link2 } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ExternalLinksAccordion } from "@/components/external-links/external-links-accordion";
 import { PluginTaskPanels } from "@/components/plugins/plugin-task-panels";
+import { Button } from "@/components/ui/button";
+import useDeleteTaskRelation from "@/hooks/mutations/task-relation/use-delete-task-relation";
 import useExternalLinks from "@/hooks/queries/external-link/use-external-links";
-import useGetProject from "@/hooks/queries/project/use-get-project";
 import useGetTask from "@/hooks/queries/task/use-get-task";
 import useGetTaskRelations from "@/hooks/queries/task-relation/use-get-task-relations";
+import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { cn } from "@/lib/cn";
+import { toast } from "@/lib/toast";
 import type { ExternalLink } from "@/types/external-link";
 import { TaskActivity } from "./task-activity";
 import TaskDescription from "./task-description";
+import { TaskParentLink } from "./task-parent-link";
+import { SubtaskLinkPicker } from "./subtask-link-picker";
 import TaskRelations from "./task-relations";
 import TaskSubtasks from "./task-subtasks";
 import TaskTitle from "./task-title";
@@ -35,51 +40,66 @@ export default function TaskDetailsContent({
   properties,
 }: TaskDetailsContentProps) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
+  const [isLinkingParent, setIsLinkingParent] = useState(false);
   const { data: task } = useGetTask(taskId ?? "");
   const { data: externalLinks = [], isLoading: isLoadingExternalLinks } =
     useExternalLinks(taskId ?? "");
   const { data: relations = [] } = useGetTaskRelations(taskId ?? "");
+  const { canUpdateTasks } = useWorkspacePermission();
+  const { mutateAsync: deleteRelation, isPending: unlinkPending } =
+    useDeleteTaskRelation(taskId ?? "");
 
-  const parentTask = relations.find(
+  const parentRelations = relations.filter(
     (rel) => rel.relationType === "subtask" && rel.targetTaskId === taskId,
-  )?.sourceTask;
-  const { data: parentProject } = useGetProject({
-    id: parentTask?.projectId ?? "",
-    workspaceId,
-  });
+  );
 
   if (!taskId) return null;
 
   return (
     <div className={cn("flex flex-col", className)}>
       <div className="flex flex-col gap-2.5 pb-4">
-        {parentTask && (
-          <button
-            type="button"
-            className="flex w-fit min-w-0 items-center gap-1.5 rounded-sm text-muted-foreground text-xs outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-            onClick={() =>
-              navigate({
-                to: "/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId",
-                params: {
-                  workspaceId,
-                  projectId: parentTask.projectId,
-                  taskId: parentTask.id,
-                },
-              })
-            }
+        {parentRelations.map(
+          (relation) =>
+            relation.sourceTask && (
+              <TaskParentLink
+                key={relation.id}
+                parent={relation.sourceTask}
+                workspaceId={workspaceId}
+                canEdit={canUpdateTasks()}
+                unlinkPending={unlinkPending}
+                onUnlink={async () => {
+                  try {
+                    await deleteRelation(relation.id);
+                  } catch (error) {
+                    toast.error(
+                      error instanceof Error
+                        ? error.message
+                        : t("tasks:subtasks.unlinkError"),
+                    );
+                  }
+                }}
+              />
+            ),
+        )}
+        {canUpdateTasks() && (
+          <Button
+            variant="ghost"
+            size="xs"
+            className="w-fit text-muted-foreground"
+            data-task-action="setParent"
+            onClick={() => setIsLinkingParent(true)}
           >
-            <ArrowUpRight className="size-3 shrink-0" />
-            <span className="shrink-0">{t("tasks:detail.subtaskOf")}</span>
-            {parentProject?.slug && parentTask.number != null && (
-              <span className="shrink-0 font-mono">
-                {parentProject.slug}-{parentTask.number}
-              </span>
-            )}
-            <span className="truncate font-medium text-foreground/80">
-              {parentTask.title}
-            </span>
-          </button>
+            <Link2 />
+            {t("tasks:subtasks.chooseParent")}
+          </Button>
+        )}
+        {isLinkingParent && (
+          <SubtaskLinkPicker
+            taskId={taskId}
+            workspaceId={workspaceId}
+            direction="parent"
+            onClose={() => setIsLinkingParent(false)}
+          />
         )}
         <TaskTitle taskId={taskId} size={variant === "page" ? "lg" : "md"} />
       </div>
@@ -95,6 +115,7 @@ export default function TaskDetailsContent({
             projectId={projectId}
             workspaceId={workspaceId}
             parentStatus={task.status}
+            parentTaskTitle={task.title}
           />
         )}
         <TaskRelations

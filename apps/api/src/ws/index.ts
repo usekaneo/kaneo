@@ -26,7 +26,9 @@ import {
 } from "../utils/instance-admin-role";
 import { isRedisConfigured } from "../redis";
 import {
-  getRelationSourceProject,
+  getRelationTaskProject,
+  getSubtaskChildren,
+  getSubtaskChildProjects,
   getSubtaskParentProjects,
 } from "../task/get-subtask-parent-projects";
 import type {
@@ -933,7 +935,7 @@ export function broadcastToProject(
     projectBroadcastQueues.set(projectId, new Map());
   }
 
-  const messageKey = `${message.type === "TASKS_REORDERED" ? `${message.type}:${crypto.randomUUID()}` : message.type}:${message.taskId ?? ""}:${message.sourceTaskId ?? ""}:${message.targetTaskId ?? ""}`;
+  const messageKey = `${message.type === "TASKS_REORDERED" ? `${message.type}:${crypto.randomUUID()}` : message.type}:${message.taskId ?? ""}:${message.sourceTaskId ?? ""}:${message.targetTaskId ?? ""}:${message.parentIndicatorOnly ? "parent-indicator" : ""}`;
   const previous = projectBroadcastQueues.get(projectId)?.get(messageKey);
   projectBroadcastQueues.get(projectId)?.set(messageKey, {
     message: {
@@ -1032,6 +1034,24 @@ function refreshParentBoards(
   }
 }
 
+function refreshChildIndicators(children: { id: string; projectId: string }[]) {
+  for (const child of children) {
+    broadcastToProject(child.projectId, {
+      type: "TASK_UPDATED",
+      projectId: child.projectId,
+      taskId: child.id,
+      parentIndicatorOnly: true,
+    });
+  }
+}
+
+subscribeToEvent<{ children: { id: string; projectId: string }[] }>(
+  "subtask-children.refresh",
+  async ({ children }) => {
+    refreshChildIndicators(children);
+  },
+);
+
 subscribeToEvent<{ projects: { projectId: string }[] }>(
   "subtask-parents.refresh",
   async ({ projects }) => {
@@ -1088,6 +1108,7 @@ subscribeToEvent<{
     initiatorId,
   );
   refreshParentBoards(await getSubtaskParentProjects([taskId]), toProjectId);
+  refreshParentBoards(await getSubtaskChildProjects(taskId));
 });
 
 subscribeToEvent<{
@@ -1270,16 +1291,37 @@ for (const eventName of taskUpdateEvents) {
         ? { taskTitleChanged: true }
         : {}),
     };
+    if (type === "TASK_RELATION_UPDATED") {
+      // The event belongs to the source, or to the task being deleted.
+      // Keep IDs from a linked private project off this project's sockets.
+      const linkedKey =
+        taskId === data.sourceTaskId ? "targetTaskId" : "sourceTaskId";
+      const linkedId = data[linkedKey];
+      if (linkedId) {
+        const [linked] = await getRelationTaskProject(linkedId);
+        if (linked?.projectId !== projectId) {
+          message[linkedKey] = undefined;
+          if (linked && linkedKey === "targetTaskId") {
+            broadcastToProject(linked.projectId, {
+              type,
+              projectId: linked.projectId,
+              taskId: linkedId,
+              targetTaskId: linkedId,
+            });
+          } else if (linked) {
+            refreshParentBoards([linked]);
+          }
+        }
+      }
+    }
     if (options?.requireDelivery)
       await publishRequiredProjectBroadcast(message, initiatorId);
     else broadcastToProject(projectId, message, initiatorId);
     if (eventName === "task.status_changed" && !data.skipSubtaskParentRefresh) {
       refreshParentBoards(await getSubtaskParentProjects([taskId]), projectId);
-    } else if (eventName === "task-relation.deleted" && data.sourceTaskId) {
-      refreshParentBoards(
-        await getRelationSourceProject(data.sourceTaskId),
-        projectId,
-      );
+    }
+    if (eventName === "task.title_changed" || data.titleChanged) {
+      refreshChildIndicators(await getSubtaskChildren([taskId]));
     }
   });
 }

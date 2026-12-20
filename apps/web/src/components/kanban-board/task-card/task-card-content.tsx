@@ -23,6 +23,7 @@ import { DueDateChip } from "@/components/task-chips/due-date-chip";
 import { LabelChips } from "@/components/task-chips/label-chips";
 import { PriorityChip } from "@/components/task-chips/priority-chip";
 import { SubtasksChip } from "@/components/task-chips/subtasks-chip";
+import { TaskParentIndicators } from "@/components/task-chips/task-parent-indicators";
 import { taskChipClass } from "@/components/task-chips/task-chip-class";
 import { useTaskCardFields } from "@/components/custom-fields/use-task-card-fields";
 import { useDeleteTask } from "@/hooks/mutations/task/use-delete-task";
@@ -218,27 +219,37 @@ function TaskCardContent({
               {task.title}
             </div>
 
-            {!taskIsCompleted && (
-              <div className="mt-2.5 flex flex-wrap items-center gap-1 empty:hidden">
-                {showPriority && hasPriority && <PriorityChip task={task} />}
-                {showDueDates && <DueDateChip task={task} />}
-                <TaskRecurrenceBadge task={task} />
-                <SubtasksChip task={task} workspaceId={workspaceId} />
-                {showTaskItemCounts && <ChecklistChip task={task} />}
-                <TaskPullRequests
-                  externalLinks={task.externalLinks}
-                  className={cn(taskChipClass, "bg-transparent font-normal")}
-                />
-                {showLabels && (
-                  <LabelChips task={task} workspaceId={workspaceId} />
-                )}
-                <CardFieldList
-                  fields={cardFields}
-                  max={2}
-                  className="contents"
-                />
-              </div>
-            )}
+            <div className="mt-2.5 flex flex-wrap items-center gap-1 empty:hidden">
+              {!taskIsCompleted && (
+                <>
+                  {showPriority && hasPriority && <PriorityChip task={task} />}
+                  {showDueDates && <DueDateChip task={task} />}
+                  <TaskRecurrenceBadge task={task} />
+                </>
+              )}
+              <TaskParentIndicators
+                parents={task.subtaskParents}
+                workspaceId={workspaceId}
+              />
+              {!taskIsCompleted && (
+                <>
+                  <SubtasksChip task={task} workspaceId={workspaceId} />
+                  {showTaskItemCounts && <ChecklistChip task={task} />}
+                  <TaskPullRequests
+                    externalLinks={task.externalLinks}
+                    className={cn(taskChipClass, "bg-transparent font-normal")}
+                  />
+                  {showLabels && (
+                    <LabelChips task={task} workspaceId={workspaceId} />
+                  )}
+                  <CardFieldList
+                    fields={cardFields}
+                    max={2}
+                    className="contents"
+                  />
+                </>
+              )}
+            </div>
           </div>
         </ContextMenuTrigger>
 

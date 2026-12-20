@@ -154,7 +154,10 @@
 					"lagoon": "Lagune",
 					"orchid": "Orkidé"
 				},
-				"statusChangedError": "Den valgte status er ikke tilgængelig eller er blevet ændret. Vælg en status igen."
+				"statusChangedError": "Den valgte status er ikke tilgængelig eller er blevet ændret. Vælg en status igen.",
+				"retryChangeTitle": "Start et nyt forsøg på underopgaven?",
+				"retryChangeDescription": "Den forrige underopgave kan allerede være oprettet eller stadig være under behandling. Et nyt forsøg kan oprette en dublet. Tjek tavlen først.",
+				"retryChangeConfirm": "Forts?t redigering"
 			}
 		},
 		"plugins": {
@@ -3519,7 +3522,20 @@
 			"deleteDialogTitle": "Slet opgave?",
 			"deleteDialogDescription": "Dette fjerner opgaven og alle dens data permanent. Handlingen kan ikke fortrydes.",
 			"deleteAction": "Slet opgave",
-			"completeAria": "Markér underopgaven som fuldført"
+			"completeAria": "Markér underopgaven som fuldført",
+			"removeChild": "Fjern tilknytning til underopgaven {{title}}",
+			"removeParent": "Fjern tilknytning til den overordnede opgave {{title}}",
+			"unlink": "Fjern tilknytning",
+			"unlinkError": "Kunne ikke fjerne tilknytningen",
+			"addExisting": "Tilknyt eksisterende underopgave",
+			"chooseParent": "Tilknyt overordnet opgave",
+			"create": "Opret underopgave",
+			"linkError": "Kunne ikke tilknytte opgaven",
+			"loading": "Indlæser opgaver...",
+			"searchError": "Kunne ikke indlæse opgaver",
+			"searchPlaceholder": "Søg efter opgaver...",
+			"searchPrompt": "Skriv for at søge efter opgaver",
+			"parentIndicator": "Underopgave til {{title}}"
 		},
 		"properties": {
 			"title": "Egenskaber",

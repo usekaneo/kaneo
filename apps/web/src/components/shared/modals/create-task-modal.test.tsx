@@ -6,6 +6,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from "@testing-library/react";
 import type { ReactNode } from "react";
 import {
@@ -17,8 +18,9 @@ import {
   vi,
 } from "vite-plus/test";
 
-import { toast } from "@/lib/toast";
 import CreateTaskModal from "./create-task-modal";
+import { toast } from "@/lib/toast";
+import { HttpError } from "@/lib/http-error";
 
 function createTestQueryClient() {
   return new QueryClient({
@@ -200,7 +202,9 @@ vi.mock("@/lib/toast", () => ({
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string) => {
+    t: (key: string, options?: { title?: string }) => {
+      if (key === "tasks:subtasks.parentIndicator" && options?.title)
+        return `${key}|${options.title}`;
       if (key === "tasks:popover.dueDate.clear")
         return enUS.tasks.popover.dueDate.clear;
       // Keep the real source bundle involved so a deleted clear label fails.
@@ -218,6 +222,139 @@ vi.mock("react-i18next", () => ({
 }));
 
 describe("CreateTaskModal", () => {
+  it("creates each subtask with its parent and planned status", async () => {
+    render(
+      <CreateTaskModal
+        open
+        projectId="project-1"
+        parentTaskId="parent-1"
+        parentTaskTitle="Parent task"
+        status="planned"
+        onClose={vi.fn()}
+      />,
+      { wrapper: createWrapper(createTestQueryClient()) },
+    );
+    expect(
+      screen.getByText("tasks:subtasks.parentIndicator|Parent task"),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByText("common:modals.createTask.createMore"));
+    enterTitle();
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledOnce());
+    enterTitle("Second");
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledTimes(2));
+    expect(createTask).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        projectId: "project-1",
+        parentTaskId: "parent-1",
+        status: "planned",
+      }),
+    );
+  });
+
+  it("reuses the subtask creation ID only for the unchanged failed submission", async () => {
+    createTask.mockRejectedValueOnce(new Error("offline"));
+    render(
+      <CreateTaskModal
+        open
+        projectId="project-1"
+        parentTaskId="parent-1"
+        status="planned"
+        onClose={vi.fn()}
+      />,
+      { wrapper: createWrapper() },
+    );
+    enterTitle();
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledOnce());
+    const first = createTask.mock.calls[0][0];
+    expect(first.creationId).toMatch(/^[a-f0-9]{32}$/);
+
+    enterTitle("Changed");
+    submit();
+    expect(
+      await screen.findByText("common:modals.createTask.retryChangeTitle"),
+    ).toBeInTheDocument();
+    expect(createTask).toHaveBeenCalledOnce();
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByText(
+        "common:actions.cancel",
+      ),
+    );
+
+    enterTitle();
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledTimes(2));
+    expect(createTask.mock.calls[1][0].creationId).toBe(first.creationId);
+  });
+
+  it("requires confirmation before replacing an uncertain subtask attempt", async () => {
+    createTask
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockRejectedValueOnce(new HttpError(400, "Invalid task"));
+    render(
+      <CreateTaskModal
+        open
+        projectId="project-1"
+        parentTaskId="parent-1"
+        status="planned"
+        onClose={vi.fn()}
+      />,
+      { wrapper: createWrapper() },
+    );
+    enterTitle();
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledOnce());
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledTimes(2));
+    expect(createTask.mock.calls[1][0].creationId).toBe(
+      createTask.mock.calls[0][0].creationId,
+    );
+    enterTitle("Changed");
+    submit();
+    expect(
+      await screen.findByText(
+        "common:modals.createTask.retryChangeDescription",
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByText("common:modals.createTask.retryChangeConfirm"),
+    );
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledTimes(3));
+    expect(createTask.mock.calls[2][0]).toMatchObject({ title: "Changed" });
+    expect(createTask.mock.calls[2][0].creationId).not.toBe(
+      createTask.mock.calls[0][0].creationId,
+    );
+  });
+
+  it("allows edits after a definite first-attempt validation error", async () => {
+    createTask.mockRejectedValueOnce(new HttpError(400, "Invalid task"));
+    render(
+      <CreateTaskModal
+        open
+        projectId="project-1"
+        parentTaskId="parent-1"
+        status="planned"
+        onClose={vi.fn()}
+      />,
+      { wrapper: createWrapper() },
+    );
+    enterTitle();
+    submit();
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Invalid task"),
+    );
+    enterTitle("Changed");
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledTimes(2));
+    expect(createTask.mock.calls[1][0]).toMatchObject({ title: "Changed" });
+    expect(createTask.mock.calls[1][0].creationId).not.toBe(
+      createTask.mock.calls[0][0].creationId,
+    );
+  });
+
   it("adds a planned task to the cached backlog when chosen from the status menu", async () => {
     const client = createTestQueryClient();
     const key = ["tasks", "project-1"];

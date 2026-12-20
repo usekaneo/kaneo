@@ -310,6 +310,29 @@
             ],
             "description": "Direct subtasks in the workspace. Completion follows the child's final columns and is preserved on archive. Public boards count only children in public projects."
           },
+          "subtaskParents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "projectId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "projectId"
+              ]
+            },
+            "description": "Accessible parent tasks; omitted from public boards."
+          },
           "labels": {
             "type": "array",
             "items": {
@@ -1435,6 +1458,29 @@
                   "completed",
                   "total"
                 ]
+              },
+              "subtaskParents": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "projectId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "projectId"
+                  ]
+                },
+                "description": "Accessible parent tasks in the compact board view."
               },
               "parentSubtaskCounts": {
                 "type": "array",
@@ -13529,7 +13575,7 @@
           "Tasks"
         ],
         "summary": "Create task",
-        "description": "Add a task to a project. It is placed in the column named by `status`.",
+        "description": "Add a task to a project. It is placed in the column named by `status`. With parentTaskId, create and link a subtask atomically; the parent must be in the same project and task:update is also required.",
         "parameters": [
           {
             "schema": {
@@ -13594,6 +13640,16 @@
                     },
                     "maxItems": 100
                   },
+                  "parentTaskId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Create a subtask of this task in the same project."
+                  },
+                  "creationId": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{32}$",
+                    "description": "Client-generated 128-bit hexadecimal task ID for safely retrying subtask creation. Requires parentTaskId; reusing an existing ID returns 409."
+                  },
                   "customFields": {
                     "type": "array",
                     "items": {
@@ -13635,7 +13691,7 @@
             }
           },
           "400": {
-            "description": "Invalid body, or a repeating task in a final column",
+            "description": "Invalid body, unavailable parent, or a repeating task in a final column",
             "content": {
               "application/json": {
                 "schema": {
@@ -13655,7 +13711,7 @@
             }
           },
           "403": {
-            "description": "No access to the project, or missing task:create permission",
+            "description": "No access to the project, missing task:create, or missing task:update when linking a parent",
             "content": {
               "application/json": {
                 "schema": {
@@ -13666,6 +13722,16 @@
           },
           "404": {
             "description": "Project not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The supplied creation ID is already in use",
             "content": {
               "application/json": {
                 "schema": {

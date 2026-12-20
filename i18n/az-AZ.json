@@ -154,7 +154,10 @@
 					"sky": "Səma mavisi"
 				},
 				"statusLoadError": "Project statuses couldn’t be loaded.",
-				"statusChangedError": "Seçilmiş vəziyyət əlçatan deyil və ya dəyişib. Yenidən vəziyyət seçin."
+				"statusChangedError": "Seçilmiş vəziyyət əlçatan deyil və ya dəyişib. Yenidən vəziyyət seçin.",
+				"retryChangeTitle": "Alt tapşırıq üçün yeni cəhd başlansın?",
+				"retryChangeDescription": "Əvvəlki alt tapşırıq artıq yaradılmış və ya hələ işlənməkdə ola bilər. Yeni cəhd dublikat yarada bilər. Əvvəlcə lövhəni yoxlayın.",
+				"retryChangeConfirm": "Redakt?y? davam et"
 			}
 		},
 		"plugins": {
@@ -3532,7 +3535,20 @@
 			"deleteAction": "Tapşırığı sil",
 			"completeAria": "Alt tapşırığı tamamlanmış kimi işarələ",
 			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask.",
-			"progress": "{{completed}} of {{total}} subtasks completed"
+			"progress": "{{completed}} of {{total}} subtasks completed",
+			"removeChild": "{{title}} alt tapşırığının əlaqəsini kəs",
+			"removeParent": "{{title}} əsas tapşırığının əlaqəsini kəs",
+			"unlink": "Əlaqəni kəs",
+			"unlinkError": "Tapşırığın əlaqəsini kəsmək mümkün olmadı",
+			"addExisting": "Mövcud alt tapşırığı əlaqələndir",
+			"chooseParent": "Əsas tapşırığı əlaqələndir",
+			"create": "Alt tapşırıq yarat",
+			"linkError": "Tapşırığı əlaqələndirmək mümkün olmadı",
+			"loading": "Tapşırıqlar yüklənir...",
+			"searchError": "Tapşırıqları yükləmək mümkün olmadı",
+			"searchPlaceholder": "Tapşırıqları axtar...",
+			"searchPrompt": "Axtarmaq üçün yazın",
+			"parentIndicator": "{{title}} tapşırığının alt tapşırığı"
 		},
 		"properties": {
 			"title": "Xüsusiyyətlər",

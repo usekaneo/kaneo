@@ -154,7 +154,10 @@
 					"sky": "Hemel"
 				},
 				"statusLoadError": "Project statuses couldn’t be loaded.",
-				"statusChangedError": "De gekozen status is niet beschikbaar of is gewijzigd. Kies opnieuw een status."
+				"statusChangedError": "De gekozen status is niet beschikbaar of is gewijzigd. Kies opnieuw een status.",
+				"retryChangeTitle": "Een nieuwe poging voor de subtaak starten?",
+				"retryChangeDescription": "De vorige subtaak is mogelijk al aangemaakt of wordt nog verwerkt. Een nieuwe poging kan een duplicaat maken. Controleer eerst het bord.",
+				"retryChangeConfirm": "Doorgaan met bewerken"
 			}
 		},
 		"plugins": {
@@ -3532,7 +3535,20 @@
 			"deleteAction": "Taak verwijderen",
 			"completeAria": "Markeer subtaak als voltooid",
 			"progress": "{{completed}} van {{total}} subtaken voltooid",
-			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask."
+			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask.",
+			"removeChild": "Subtaak {{title}} ontkoppelen",
+			"removeParent": "Bovenliggende taak {{title}} ontkoppelen",
+			"unlink": "Ontkoppelen",
+			"unlinkError": "Taak ontkoppelen mislukt",
+			"addExisting": "Bestaande subtaak koppelen",
+			"chooseParent": "Bovenliggende taak koppelen",
+			"create": "Subtaak aanmaken",
+			"linkError": "Taak koppelen mislukt",
+			"loading": "Taken laden...",
+			"searchError": "Taken laden mislukt",
+			"searchPlaceholder": "Taken zoeken...",
+			"searchPrompt": "Typ om taken te zoeken",
+			"parentIndicator": "Subtaak van {{title}}"
 		},
 		"properties": {
 			"title": "Eigenschappen",

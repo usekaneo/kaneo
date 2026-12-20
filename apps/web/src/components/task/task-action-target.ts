@@ -10,6 +10,7 @@ export type TaskActionName =
   | "comment"
   | "addLink"
   | "addSubtask"
+  | "setParent"
   | "resources";
 
 const FIELDS = [

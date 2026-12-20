@@ -154,7 +154,10 @@
 					"sky": "Himmel"
 				},
 				"statusLoadError": "Die Projektstatus konnten nicht geladen werden.",
-				"statusChangedError": "Der ausgewählte Status ist nicht verfügbar oder wurde geändert. Wähle erneut einen Status."
+				"statusChangedError": "Der ausgewählte Status ist nicht verfügbar oder wurde geändert. Wähle erneut einen Status.",
+				"retryChangeTitle": "Neuen Versuch für die Teilaufgabe starten?",
+				"retryChangeDescription": "Die vorherige Teilaufgabe wurde möglicherweise bereits erstellt oder wird noch verarbeitet. Ein neuer Versuch kann ein Duplikat erzeugen. Überprüfe zuerst das Board.",
+				"retryChangeConfirm": "Bearbeitung fortsetzen"
 			}
 		},
 		"plugins": {
@@ -3525,6 +3528,19 @@
 			"addAction": "Hinzufügen",
 			"empty": "Noch keine Teilaufgaben",
 			"createError": "Teilaufgabe konnte nicht erstellt werden",
+			"create": "Teilaufgabe erstellen",
+			"addExisting": "Vorhandene Teilaufgabe verknüpfen",
+			"chooseParent": "Übergeordnete Aufgabe verknüpfen",
+			"parentIndicator": "Teilaufgabe von {{title}}",
+			"searchPlaceholder": "Aufgaben suchen...",
+			"searchPrompt": "Zum Suchen eingeben",
+			"searchError": "Aufgaben konnten nicht geladen werden",
+			"loading": "Aufgaben werden geladen...",
+			"linkError": "Aufgabe konnte nicht verknüpft werden",
+			"unlink": "Verknüpfung lösen",
+			"removeChild": "Verknüpfung zur Teilaufgabe {{title}} lösen",
+			"removeParent": "Verknüpfung zur übergeordneten Aufgabe {{title}} lösen",
+			"unlinkError": "Verknüpfung konnte nicht gelöst werden",
 			"deleteSuccess": "Aufgabe erfolgreich gelöscht",
 			"deleteError": "Aufgabe konnte nicht gelöscht werden",
 			"deleteDialogTitle": "Aufgabe löschen?",

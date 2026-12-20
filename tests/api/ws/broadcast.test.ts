@@ -280,6 +280,11 @@ vi.mock(
 );
 vi.mock("../../../apps/api/src/database", () => ({
   default: {
+    selectDistinct: () => ({
+      from: () => ({
+        innerJoin: () => ({ where: async () => [] }),
+      }),
+    }),
     select: (fields: Record<string, unknown>) => ({
       from: () => ({
         where: () =>

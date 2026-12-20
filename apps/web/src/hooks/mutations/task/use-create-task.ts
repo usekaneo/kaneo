@@ -22,6 +22,8 @@ function useCreateTask() {
       customFields,
       draftAssetIds,
       recurrence,
+      parentTaskId,
+      creationId,
     }: CreateTaskRequest) =>
       createTask(
         title,
@@ -35,6 +37,8 @@ function useCreateTask() {
         customFields,
         draftAssetIds,
         recurrence,
+        parentTaskId,
+        creationId,
       ),
     onSuccess: (_data, variables) => {
       invalidateMyWork(queryClient);
@@ -44,6 +48,15 @@ function useCreateTask() {
         queryKey: ["tasks", variables.projectId],
       });
       invalidateProjectFieldValues(queryClient, variables.projectId);
+      if (variables.parentTaskId) {
+        void queryClient.invalidateQueries({
+          queryKey: ["task-relations", variables.parentTaskId],
+          refetchType: "all",
+        });
+        void queryClient.invalidateQueries({
+          queryKey: ["task-relations", "project", variables.projectId],
+        });
+      }
     },
   });
 }

@@ -154,7 +154,10 @@
 					"sky": "天空藍"
 				},
 				"statusLoadError": "無法載入專案狀態。",
-				"statusChangedError": "所選的狀態無法使用或已變更。請重新選擇狀態。"
+				"statusChangedError": "所選的狀態無法使用或已變更。請重新選擇狀態。",
+				"retryChangeTitle": "開始新的子任務建立嘗試？",
+				"retryChangeDescription": "先前的子任務可能已建立或仍在處理中。新的嘗試可能產生重複任務，請先檢查看板。",
+				"retryChangeConfirm": "????"
 			}
 		},
 		"plugins": {
@@ -3478,7 +3481,20 @@
 			"deleteAction": "刪除任務",
 			"completeAria": "將子任務標記為完成",
 			"progress": "已完成 {{completed}}/{{total}} 個子任務",
-			"noCompletionColumn": "此專案沒有對應的欄可用來完成或重新開啟這個子任務。"
+			"noCompletionColumn": "此專案沒有對應的欄可用來完成或重新開啟這個子任務。",
+			"removeChild": "取消連結子任務 {{title}}",
+			"removeParent": "取消連結父任務 {{title}}",
+			"unlink": "取消連結",
+			"unlinkError": "無法取消連結任務",
+			"addExisting": "連結現有子任務",
+			"chooseParent": "連結父任務",
+			"create": "建立子任務",
+			"linkError": "無法連結任務",
+			"loading": "正在載入任務...",
+			"searchError": "無法載入任務",
+			"searchPlaceholder": "搜尋任務...",
+			"searchPrompt": "輸入內容以搜尋任務",
+			"parentIndicator": "{{title}} 的子任務"
 		},
 		"properties": {
 			"title": "屬性",

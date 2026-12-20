@@ -50,6 +50,70 @@ async function seedRelation(sourceTaskId: string, targetTaskId: string) {
 }
 
 describe("task relation tenant boundaries", () => {
+  it("rejects a subtask link that closes a hierarchy cycle", async () => {
+    const own = await context();
+    const [middle, child] = await db
+      .insert(schema.taskTable)
+      .values([
+        { projectId: own.task.projectId, title: "Middle", number: null },
+        { projectId: own.task.projectId, title: "Child", number: null },
+      ])
+      .returning();
+    await db.insert(schema.taskRelationTable).values([
+      {
+        sourceTaskId: own.task.id,
+        targetTaskId: middle.id,
+        relationType: "subtask",
+      },
+      {
+        sourceTaskId: middle.id,
+        targetTaskId: child.id,
+        relationType: "subtask",
+      },
+    ]);
+    mockAuthenticatedSession(own.user);
+    const response = await request("", "POST", {
+      sourceTaskId: child.id,
+      targetTaskId: own.task.id,
+      relationType: "subtask",
+    });
+    expect(response.status).toBe(400);
+    expect(await db.query.taskRelationTable.findMany()).toHaveLength(2);
+  });
+
+  it("serializes concurrent subtask links that would together form a cycle", async () => {
+    const own = await context();
+    const [middle, child] = await db
+      .insert(schema.taskTable)
+      .values([
+        { projectId: own.task.projectId, title: "Middle", number: null },
+        { projectId: own.task.projectId, title: "Child", number: null },
+      ])
+      .returning();
+    await db.insert(schema.taskRelationTable).values({
+      sourceTaskId: own.task.id,
+      targetTaskId: middle.id,
+      relationType: "subtask",
+    });
+    mockAuthenticatedSession(own.user);
+    const responses = await Promise.all([
+      request("", "POST", {
+        sourceTaskId: middle.id,
+        targetTaskId: child.id,
+        relationType: "subtask",
+      }),
+      request("", "POST", {
+        sourceTaskId: child.id,
+        targetTaskId: own.task.id,
+        relationType: "subtask",
+      }),
+    ]);
+    expect(responses.map((response) => response.status).sort()).toEqual([
+      200, 400,
+    ]);
+    expect(await db.query.taskRelationTable.findMany()).toHaveLength(2);
+  });
+
   it("rejects a foreign target and a nonexistent target identically", async () => {
     const own = await context();
     const foreign = await context();

@@ -154,7 +154,10 @@
 					"sky": "Cielo"
 				},
 				"statusLoadError": "No se pudieron cargar los estados del proyecto.",
-				"statusChangedError": "El estado seleccionado no está disponible o ha cambiado. Vuelve a elegir un estado."
+				"statusChangedError": "El estado seleccionado no está disponible o ha cambiado. Vuelve a elegir un estado.",
+				"retryChangeTitle": "¿Iniciar un nuevo intento de subtarea?",
+				"retryChangeDescription": "La subtarea anterior puede haberse creado o seguir procesándose. Un nuevo intento puede crear un duplicado. Revisa primero el tablero.",
+				"retryChangeConfirm": "Seguir editando"
 			}
 		},
 		"plugins": {
@@ -3586,7 +3589,20 @@
 			"deleteAction": "Eliminar tarea",
 			"completeAria": "Marcar subtarea como completada",
 			"progress": "{{completed}} de {{total}} subtareas completadas",
-			"noCompletionColumn": "Este proyecto no tiene una columna compatible para completar o reabrir esta subtarea."
+			"noCompletionColumn": "Este proyecto no tiene una columna compatible para completar o reabrir esta subtarea.",
+			"removeChild": "Desvincular subtarea {{title}}",
+			"removeParent": "Desvincular tarea principal {{title}}",
+			"unlink": "Desvincular",
+			"unlinkError": "No se pudo desvincular la tarea",
+			"addExisting": "Vincular subtarea existente",
+			"chooseParent": "Vincular tarea principal",
+			"create": "Crear subtarea",
+			"linkError": "No se pudo vincular la tarea",
+			"loading": "Cargando tareas...",
+			"searchError": "No se pudieron cargar las tareas",
+			"searchPlaceholder": "Buscar tareas...",
+			"searchPrompt": "Escribe para buscar tareas",
+			"parentIndicator": "Subtarea de {{title}}"
 		},
 		"properties": {
 			"title": "Propiedades",

@@ -1,8 +1,9 @@
 import { useNavigate } from "@tanstack/react-router";
 import { AnimatePresence } from "motion/react";
-import { Trash2Icon } from "lucide-react";
+import { Link2, Trash2Icon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import CreateTaskModal from "@/components/shared/modals/create-task-modal";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -16,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import CircularProgress from "@/components/ui/circular-progress";
 import { getInitialTaskColumn } from "@/lib/initial-task-column";
 import { useDeleteTask } from "@/hooks/mutations/task/use-delete-task";
+import useDeleteTaskRelation from "@/hooks/mutations/task-relation/use-delete-task-relation";
 import { useGetColumns } from "@/hooks/queries/column/use-get-columns";
 import useGetTaskRelations from "@/hooks/queries/task-relation/use-get-task-relations";
 import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
@@ -24,11 +26,11 @@ import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { toast } from "@/lib/toast";
 import queryClient from "@/query-client";
 import type Task from "@/types/task";
-import { AddSubtask } from "./add-subtask";
 import { SectionAddButton } from "./sections/section-add-button";
 import { SectionHeader } from "./sections/section-header";
 import { useProjectSlugs } from "./sections/use-project-slugs";
 import SubtaskRow from "./subtask-row";
+import { SubtaskLinkPicker } from "./subtask-link-picker";
 import { useToggleTaskCompletion } from "./use-toggle-task-completion";
 
 type TaskSubtasksProps = {
@@ -36,6 +38,7 @@ type TaskSubtasksProps = {
   projectId: string;
   workspaceId: string;
   parentStatus: string;
+  parentTaskTitle: string;
 };
 
 export default function TaskSubtasks({
@@ -43,10 +46,12 @@ export default function TaskSubtasks({
   projectId,
   workspaceId,
   parentStatus,
+  parentTaskTitle,
 }: TaskSubtasksProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [isAdding, setIsAdding] = useState(false);
+  const [isLinking, setIsLinking] = useState(false);
   const [deleteTaskId, setDeleteTaskId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [focusedIndex, setFocusedIndex] = useState(-1);
@@ -59,6 +64,8 @@ export default function TaskSubtasks({
     workspace?.id ?? "",
   );
   const { mutateAsync: deleteTask } = useDeleteTask();
+  const { mutateAsync: deleteRelation, isPending: unlinkPending } =
+    useDeleteTaskRelation(taskId);
   const { data: columns = [], isLoading: isLoadingColumns } =
     useGetColumns(projectId);
   const { canCreateTasks, canUpdateTasks } = useWorkspacePermission();
@@ -160,11 +167,19 @@ export default function TaskSubtasks({
     if (!container || totalCount === 0) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (isAdding || isLinking || deleteTaskId) return;
       const target = e.target as HTMLElement | null;
+      const dialog = target?.closest('[role="dialog"], [role="alertdialog"]');
+      if (dialog && !dialog.contains(container)) return;
       if (
         target?.closest(
           "input, textarea, [contenteditable='true'], .ProseMirror",
         )
+      )
+        return;
+      if (
+        (e.key === " " || e.key === "Enter") &&
+        target?.closest("[data-subtask-unlink]")
       )
         return;
 
@@ -228,6 +243,9 @@ export default function TaskSubtasks({
     return () => document.removeEventListener("keydown", handleKeyDown, true);
   }, [
     focusedIndex,
+    isAdding,
+    isLinking,
+    deleteTaskId,
     totalCount,
     subtasks,
     hasSelection,
@@ -260,6 +278,24 @@ export default function TaskSubtasks({
     }
   };
 
+  const handleUnlink = async (relationId: string, childId: string) => {
+    try {
+      await deleteRelation(relationId);
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(childId);
+        return next;
+      });
+      setFocusedIndex(-1);
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : t("tasks:subtasks.unlinkError"),
+      );
+    }
+  };
+
   return (
     <>
       <section className="flex flex-col gap-1">
@@ -278,14 +314,26 @@ export default function TaskSubtasks({
             )
           }
           action={
-            canEdit &&
-            canCreate && (
-              <SectionAddButton
-                data-task-action="addSubtask"
-                aria-label={`${t("tasks:subtasks.addAction")} ${t("tasks:subtasks.title")}`}
-                onClick={() => setIsAdding(true)}
-                disabled={!subtaskStatus}
-              />
+            canEdit && (
+              <>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  title={t("tasks:subtasks.addExisting")}
+                  aria-label={t("tasks:subtasks.addExisting")}
+                  onClick={() => setIsLinking(true)}
+                >
+                  <Link2 className="size-3.5" />
+                </Button>
+                {canCreate && (
+                  <SectionAddButton
+                    data-task-action="addSubtask"
+                    aria-label={`${t("tasks:subtasks.addAction")} ${t("tasks:subtasks.title")}`}
+                    onClick={() => setIsAdding(true)}
+                    disabled={!subtaskStatus}
+                  />
+                )}
+              </>
             )
           }
         />
@@ -340,27 +388,42 @@ export default function TaskSubtasks({
                     })
                   }
                   onDeleteClick={() => setDeleteTaskId(subtask.task.id)}
+                  onUnlink={() =>
+                    void handleUnlink(subtask.relation.id, subtask.task.id)
+                  }
+                  unlinkPending={unlinkPending}
                 />
               );
             })}
           </AnimatePresence>
         </div>
 
-        {isAdding && canEdit && canCreate && (
-          <AddSubtask
-            taskId={taskId}
-            projectId={projectId}
-            status={subtaskStatus}
-            onClose={() => setIsAdding(false)}
-          />
-        )}
-
-        {!isAdding && totalCount === 0 && (
+        {totalCount === 0 && (
           <p className="px-2 py-1 text-muted-foreground text-xs">
             {t("tasks:subtasks.empty")}
           </p>
         )}
       </section>
+
+      {isAdding && canEdit && canCreate && (
+        <CreateTaskModal
+          open
+          parentTaskId={taskId}
+          parentTaskTitle={parentTaskTitle}
+          projectId={projectId}
+          status={subtaskStatus}
+          onClose={() => setIsAdding(false)}
+        />
+      )}
+
+      {isLinking && (
+        <SubtaskLinkPicker
+          taskId={taskId}
+          workspaceId={workspaceId}
+          direction="child"
+          onClose={() => setIsLinking(false)}
+        />
+      )}
 
       <AlertDialog
         open={!!deleteTaskId}
