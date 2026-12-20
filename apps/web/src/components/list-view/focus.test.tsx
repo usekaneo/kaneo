@@ -141,3 +141,22 @@ describe("ListView focus", () => {
     ).toBeInTheDocument();
   });
 });
+
+it("keeps duplicate-status sections and their collapsed rows independent", () => {
+  const board = {
+    ...project,
+    columns: ["First", "Second"].map((name, index) => ({
+      ...project.columns[0],
+      columnId: name,
+      slug: "to-do",
+      name,
+      tasks: [project.columns[0].tasks[index]],
+    })),
+  };
+  render(<ListView project={board} />, { wrapper: Providers });
+  expect(screen.getByText("parent")).toBeInTheDocument();
+  expect(screen.getByText("child")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /^Second/ }));
+  expect(screen.queryByText("child")).not.toBeInTheDocument();
+  expect(screen.getByText("parent")).toBeInTheDocument();
+});

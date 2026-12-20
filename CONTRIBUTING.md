@@ -55,18 +55,21 @@ GitHub only picks those up for PRs against the default branch, so for other
 branches a maintainer can link the issue from the PR's Development sidebar.
 Just mentioning it (`See #123`) isn't enough.
 
-You can skip the issue if you're a repo admin, have the **maintain** role, have
-been vouched for, or are an approved bot. A voucher is tied to one GitHub
-account, can't be handed to someone else, and only skips the issue step.
+You can skip the issue if you're on the core team, are a repo admin, have the
+**maintain** role, have been vouched for, or are an approved bot. A voucher is
+tied to one GitHub account, can't be handed to someone else, and only skips the
+issue step.
 Everyone still goes through code review, CI, and the [AI policy](AI_POLICY.md).
 Past contributions or org membership don't earn a voucher automatically.
 
 The **Contribution eligibility** check on your PR tells you where you stand.
 If you're ineligible, the automation converts your PR to a draft. Link an
 approved issue or ask a maintainer to vouch for you, then mark the PR ready
-for review once the check passes. Eligible drafts stay drafts until you mark
-them ready. If eligibility cannot be checked because of an API or policy
-error, the check fails without changing the PR's draft status.
+for review once the check passes. A maintainer can also approve your PR by
+marking it ready for review. The check remembers that approval for this PR
+across new commits, as long as the approver still qualifies as a maintainer.
+Eligible drafts stay drafts until someone marks them ready. An API or policy
+error fails the check and leaves the PR's draft status as it was.
 
 The check reruns when you edit the PR description or push commits, when an
 issue gains or loses the label, and when the voucher list changes. It can't
@@ -99,6 +102,9 @@ it is and why. That way a renamed account keeps its voucher, and whoever grabs
 an old username doesn't inherit it.
 
 Bots go in `exemptBots`. Approved automation includes Renovate and Dependabot. The policy matches each bot's GitHub-verified numeric ID and Bot account type, not a reusable login alone.
+
+The `maintainers` list names core team members who can approve individual PRs
+alongside anyone with the repository's Admin or Maintain role.
 
 To turn on enforcement once this workflow is on `main`:
 
@@ -158,9 +164,9 @@ Create a maintenance branch from the latest published tag in its release line
 when users need a patch. For tags that predate this workflow, first backport
 the release and image rebuild workflows, their reusable image and Helm workflows,
 `release.config.js`, the release scripts and source checks, and the CI branch
-trigger. Use the existing `maintenance/2.50` and
-`maintenance/2.51` branches for those series. They have branch-specific tooling
-that matches the packages they ship.
+trigger. Use the existing `maintenance/2.50` through `maintenance/2.53` branches
+for those series. Check the release workflow on the target branch first.
+Older versions ship a different set of packages.
 
 Keep maintenance changes focused on fixes. Land fixes on `main` first when
 possible, then cherry-pick them into a patch PR against the maintenance branch.
@@ -204,20 +210,20 @@ typecheck results are cached; tests and development servers always run. Web buil
 always run too, so a cached build cannot skip a Sentry source-map upload.
 
 `pnpm dev` builds the workspace packages, then starts the API and the web app.
-Press Ctrl-C once to stop both. To run one service per terminal instead:
+Press Ctrl-C once to stop both. You can also run each service in its own terminal.
 
 | Command | Starts |
 | --- | --- |
 | `pnpm dev:api` | API on http://localhost:1337 |
 | `pnpm dev:web` | Web app on http://localhost:5173 |
-| `pnpm dev:mcp` | MCP package in watch mode; in a terminal it opens the client installer |
+| `pnpm dev:mcp` | MCP watcher. In an interactive terminal, exit the installer before stopping the watcher. |
 | `pnpm dev:site` | Public site and docs on http://localhost:3001 |
 | `pnpm dev:email` | Email template previews on http://localhost:3002 |
 
-`dev:api` and `dev:web` build the workspace packages first. The
-[CLI development runner](packages/cli/README.md#develop) keeps a separate
-login and takes its API URL from the root `.env`. Start the local API, then
-sign in with `pnpm --filter @kaneo/cli dev login`.
+`dev:api` and `dev:web` build the workspace packages first. To try the CLI,
+start the API and run `pnpm --filter @kaneo/cli dev login`. The development CLI
+keeps a separate login and reads `KANEO_API_URL` from the root `.env`.
+It defaults to `http://localhost:1337`.
 
 `pnpm exec vp run --filter @kaneo/api test` runs API unit tests with dependency
 builds. `pnpm exec vp test run` runs the unit-test projects directly; PostgreSQL
@@ -263,9 +269,11 @@ The root `package.json` includes scripts to keep locale files in sync:
 | ------- | ----------- |
 | `pnpm i18n:check [locale]` | Compares `en-US.json` with the other locale files and reports missing or extra keys. You can filter by locale, for example `pnpm i18n:check de-DE`. |
 | `pnpm i18n:check:fix [locale]` | Adds missing keys to other locale files using the English source text from `en-US.json`. |
-| `pnpm i18n:report` | Scans `.ts` and `.tsx` files in the React app and reports missing keys, unused locale keys, and dynamic translation calls that static analysis cannot verify. |
-| `pnpm i18n:report:fix` | Removes unused keys from `en-US.json` and the other locale files. |
+| `pnpm i18n:report` | Scans `.ts` and `.tsx` files in `apps/web/src` for missing keys, dynamic translation calls, and catalog keys with no detected web reference. It also lists translations that match the English source text. |
+| `pnpm i18n:report:fix` | Automatic pruning is disabled. The command prints an error, exits with status 1, and leaves all locale files intact. |
 | `pnpm i18n:schema` | Generates [`i18n/schema.json`](./i18n/schema.json) from `en-US.json` for editor and tooling validation. |
+
+The read-only report exits with status 1 for missing keys or dynamic calls. Keys with no detected web reference and translations that match English are advisory and allow status 0. Review possible uses in mobile, the site, invitation emails, and code that builds keys at runtime before deleting shared catalog entries.
 
 #### Adding a new locale
 
@@ -305,7 +313,7 @@ t("projects:greeting", { name: userName });
 #### Contribution notes
 
 - If you change UI copy, update the locale files in the same PR
-- If you remove or rename translation keys, run `pnpm i18n:report:fix` to keep locale files clean
+- If you remove or rename translation keys, verify usage across consumers and update the locale files by hand
 - If a locale is not fully translated yet, leaving the English source text as a placeholder is fine
 
 ### Project Structure

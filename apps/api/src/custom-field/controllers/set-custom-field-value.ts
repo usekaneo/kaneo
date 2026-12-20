@@ -7,6 +7,7 @@ import {
   customFieldValueTable,
   taskTable,
 } from "../../database/schema";
+import { validateCustomFieldValue } from "../../task/validate-task-fields";
 import {
   findNewHiddenPicks,
   isChoiceType,
@@ -72,23 +73,25 @@ async function setCustomFieldValue(
     }
   }
 
+  const options = readOptions(field.options);
   if (field.type === "dropdown" && normalizedValue.length > 0) {
-    if (
-      Array.isArray(field.options) &&
-      !field.options.includes(normalizedValue)
-    ) {
+    if (!options.includes(normalizedValue)) {
       throw new HTTPException(400, {
         message: "Invalid option for this custom field",
       });
     }
   }
 
-  if (field.type === "number" && normalizedValue.length > 0) {
-    if (Number.isNaN(Number(normalizedValue))) {
-      throw new HTTPException(400, {
-        message: "Value must be a valid number",
-      });
-    }
+  if (
+    (field.type === "date" || field.type === "number") &&
+    normalizedValue.length > 0
+  ) {
+    const error = validateCustomFieldValue(
+      normalizedValue,
+      field.type,
+      field.name,
+    );
+    if (error) throw new HTTPException(400, { message: error });
   }
 
   if (field.type === "boolean" && normalizedValue.length > 0) {
@@ -115,25 +118,14 @@ async function setCustomFieldValue(
       });
     }
 
-    if (Array.isArray(field.options)) {
-      const options = field.options as string[];
-
-      const invalid = parsed.some(
-        (v) => typeof v !== "string" || !options.includes(v),
-      );
-
-      if (invalid) {
-        throw new HTTPException(400, {
-          message: "Invalid option(s) for this custom field",
-        });
-      }
+    if (parsed.some((v) => typeof v !== "string" || !options.includes(v))) {
+      throw new HTTPException(400, {
+        message: "Invalid option(s) for this custom field",
+      });
     }
   }
 
-  const hidden = readHiddenOptions(
-    field.hiddenOptions,
-    readOptions(field.options),
-  );
+  const hidden = readHiddenOptions(field.hiddenOptions, options);
   if (isChoiceType(field.type) && hidden.length > 0) {
     const [current] = await db
       .select({ value: customFieldValueTable.value })

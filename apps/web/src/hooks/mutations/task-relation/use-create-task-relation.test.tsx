@@ -12,6 +12,39 @@ vi.mock("@/fetchers/task-relation/create-task-relation", () => ({
 afterEach(cleanup);
 
 describe("useCreateTaskRelation", () => {
+  it("refreshes the parent board without treating cached search results as a board", async () => {
+    const client = new QueryClient();
+    const searchKey = ["tasks", "project", "description-matches", "draft"];
+    const boardKey = ["tasks", "project"];
+    client.setQueryData(searchKey, ["parent"]);
+    client.setQueryData(boardKey, { columns: [{ tasks: [{ id: "parent" }] }] });
+    const saved = {
+      id: "relation",
+      sourceTaskId: "parent",
+      targetTaskId: "child",
+      relationType: "subtask",
+      createdAt: "2026-01-01T00:00:00Z",
+    } as const;
+    vi.mocked(createTaskRelation).mockResolvedValueOnce(saved);
+    const { result } = renderHook(useCreateTaskRelation, {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({
+          sourceTaskId: "parent",
+          targetTaskId: "child",
+          relationType: "subtask",
+          confirmExisting: true,
+        }),
+      ).resolves.toEqual(saved);
+    });
+    expect(client.getQueryState(boardKey)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(searchKey)?.isInvalidated).toBe(false);
+  });
+
   it("refreshes the other task's cached relations while it is closed", async () => {
     const client = new QueryClient({
       defaultOptions: { queries: { refetchOnMount: false } },

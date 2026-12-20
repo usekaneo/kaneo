@@ -1,4 +1,4 @@
-import { and, between, eq, isNotNull, isNull, ne, or } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, ne, or } from "drizzle-orm";
 import db from "../database";
 import {
   columnTable,
@@ -11,13 +11,9 @@ import {
   normalizeGenericWebhookConfig,
 } from "../plugins/generic-webhook/config";
 import { sendDueDateReminder } from "../plugins/generic-webhook/events";
-import {
-  DUE_DATE_DURATION_MS,
-  REMINDER_WINDOW_MINUTES,
-} from "./reminder-timing";
+import { reminderDueCondition } from "./reminder-due-condition";
+import { isReminderDue, remainingLeadMinutes } from "./reminder-timing";
 import { activeIntegrationCondition } from "../plugins/active-integration-condition";
-
-const MINUTE_MS = 60 * 1000;
 
 export async function checkProjectWebhookReminders(): Promise<{
   degraded: boolean;
@@ -28,6 +24,7 @@ export async function checkProjectWebhookReminders(): Promise<{
       id: integrationTable.id,
       projectId: integrationTable.projectId,
       config: integrationTable.config,
+      createdAt: integrationTable.createdAt,
     })
     .from(integrationTable)
     .where(
@@ -46,13 +43,6 @@ export async function checkProjectWebhookReminders(): Promise<{
       if (!config.events?.dueDateReminder) continue;
 
       const leadTimeMinutes = config.dueDateReminderLeadTimeMinutes ?? 1440;
-      // Count back from expiration while keeping the indexed due date unmodified.
-      const windowEnd = new Date(
-        now.getTime() + leadTimeMinutes * MINUTE_MS - DUE_DATE_DURATION_MS,
-      );
-      const windowStart = new Date(
-        windowEnd.getTime() - REMINDER_WINDOW_MINUTES * MINUTE_MS,
-      );
       const reminderType = `generic_webhook:${integration.id}`;
       const tasks = await db
         .select({ id: taskTable.id, dueDate: taskTable.dueDate })
@@ -69,7 +59,7 @@ export async function checkProjectWebhookReminders(): Promise<{
           and(
             eq(taskTable.projectId, integration.projectId),
             isNotNull(taskTable.dueDate),
-            between(taskTable.dueDate, windowStart, windowEnd),
+            reminderDueCondition(now, leadTimeMinutes, integration.createdAt),
             isNull(taskReminderSentTable.id),
             or(isNull(columnTable.isFinal), eq(columnTable.isFinal, false)),
             ne(taskTable.status, "archived"),
@@ -77,7 +67,16 @@ export async function checkProjectWebhookReminders(): Promise<{
         );
 
       for (const task of tasks) {
-        if (!task.dueDate) continue;
+        const sentAt = new Date();
+        if (
+          !task.dueDate ||
+          !isReminderDue({
+            dueDate: task.dueDate,
+            leadTimeMinutes,
+            now: sentAt,
+          })
+        )
+          continue;
 
         const [sentRecord] = await db
           .insert(taskReminderSentTable)
@@ -95,7 +94,7 @@ export async function checkProjectWebhookReminders(): Promise<{
           config,
           task.id,
           integration.projectId,
-          leadTimeMinutes,
+          remainingLeadMinutes(task.dueDate, sentAt),
           task.dueDate,
         );
 

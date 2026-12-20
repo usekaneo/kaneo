@@ -51,6 +51,8 @@ function useInviteWorkspaceUser() {
 
       queryClient.invalidateQueries({
         queryKey: ["workspace", "full", workspaceId],
+        // Sidebar invites can save while Members is closed. It won't refetch on mount.
+        refetchType: "all",
       });
 
       queryClient.invalidateQueries({

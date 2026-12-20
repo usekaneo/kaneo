@@ -654,7 +654,7 @@
 			"webhookSecretHintOptional": "सीक्रेट सेट होने पर Kaneo अनुरोध बॉडी पर हस्ताक्षर करता है।",
 			"connectWebhook": "वेबहुक कनेक्ट करें",
 			"eventPreferencesTitle": "इन विषयों पर सूचित करें",
-			"eventPreferencesDescription": "आपकी अपनी टिप्पणियों, उल्लेखों और स्थिति परिवर्तनों की सूचना आपको कभी नहीं मिलती।",
+			"eventPreferencesDescription": "आपको अपने किए गए कार्य आवंटन, टिप्पणियों, उल्लेखों या स्थिति में बदलाव की सूचनाएँ नहीं मिलेंगी।",
 			"eventTaskAssignments": "असाइनमेंट",
 			"eventComments": "टिप्पणियाँ और उल्लेख",
 			"eventCommentsHint": "आपके कार्यों पर नई टिप्पणियाँ, और जब कोई आपको @mention करे।",
@@ -689,7 +689,7 @@
 			"toastRuleRemovedGeneric": "वर्कस्पेस सूचना नियम हटाया गया",
 			"channelNotConnected": "कनेक्ट नहीं है",
 			"channelOff": "बंद",
-			"channelsDescription": "सूचनाएँ हमेशा Kaneo में दिखती हैं। उन्हें कहीं और भी पाने के लिए कोई चैनल कनेक्ट करें।",
+			"channelsDescription": "Kaneo के बाहर सूचनाएँ पाने के लिए एक चैनल कनेक्ट करें और नीचे अपने वर्कस्पेस सेट अप करें।",
 			"channelsTitle": "चैनल",
 			"configure": "कॉन्फ़िगर करें",
 			"configureChannel": "{{channel}} कॉन्फ़िगर करें",
@@ -733,7 +733,7 @@
 			"stopSending": "भेजना बंद करें",
 			"stopSendingDescription": "इस वर्कस्पेस की सूचनाएँ केवल Kaneo में दिखेंगी।",
 			"stopSendingTitle": "{{workspaceName}} से भेजना बंद करें?",
-			"workspacesDescription": "चुनें कि कौन से वर्कस्पेस और प्रोजेक्ट आपके चैनल उपयोग कर सकते हैं।",
+			"workspacesDescription": "Kaneo के बाहर सूचनाएँ पाने के लिए हर वर्कस्पेस के लिए चैनल चुनें और एक नियम सहेजें।",
 			"workspacesTitle": "वर्कस्पेस"
 		},
 		"preferencesPage": {
@@ -1887,7 +1887,8 @@
 			"revokeConfirm": "फ़ीड निरस्त करें",
 			"revokeConfirmDescription": "इस लिंक का उपयोग करने वाले कैलेंडर ऐप को अपडेट मिलना बंद हो जाएगा। इसे पूर्ववत नहीं किया जा सकता।",
 			"revokeConfirmTitle": "यह फ़ीड निरस्त करें?",
-			"revoking": "निरस्त किया जा रहा है…"
+			"revoking": "निरस्त किया जा रहा है…",
+			"projectLabel": "{{name}} (केवल इस प्रोजेक्ट में)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {
@@ -2839,7 +2840,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "SMTP आवश्यक है",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -3174,7 +3175,8 @@
 			},
 			"due_date_reminder": {
 				"title": "कार्य जल्द ही देय है",
-				"content": "{{taskTitle}} {{leadTime}} में देय है"
+				"content": "{{taskTitle}} {{leadTime}} में देय है",
+				"contentSoon": "{{taskTitle}} की समय-सीमा जल्द ही समाप्त होगी"
 			},
 			"task_overdue": {
 				"title": "कार्य अतिदेय है",
@@ -3627,10 +3629,7 @@
 		"backlog": {
 			"pageTitle": "{{name}} का बैकलॉग",
 			"noTasksToMove": "ले जाने के लिए कोई नियोजित कार्य नहीं",
-			"moveAllConfirm": "सभी {{count}} नियोजित कार्य To Do में ले जाएँ?",
-			"moveAllSuccess": "{{count}} कार्य To Do में ले जाए गए",
 			"plan": "योजना",
-			"moveAllTooltip": "सभी नियोजित को To Do में ले जाएँ",
 			"moveAll": "सभी ले जाएँ",
 			"addTask": "कार्य जोड़ें",
 			"sections": {
@@ -3642,7 +3641,12 @@
 				"dueThisWeek": "इस सप्ताह देय",
 				"dueNextWeek": "अगले सप्ताह देय",
 				"noDueDate": "कोई नियत तारीख नहीं"
-			}
+			},
+			"moveAllToColumnConfirm": "क्या सभी {{count}} नियोजित कार्यों को «{{column}}» में ले जाएँ?",
+			"moveAllToColumnSuccess": "«{{column}}» में ले जाए गए कार्यों की संख्या {{count}} है",
+			"moveAllToBoardTooltip": "सभी नियोजित कार्यों को बोर्ड पर ले जाएँ",
+			"noOpenColumn": "कार्य ले जाने से पहले बोर्ड पर एक खुला कॉलम जोड़ें जिसकी स्थिति किसी दूसरे कॉलम की स्थिति से मेल न खाती हो।",
+			"moveAllChanged": "बैकलॉग या गंतव्य कॉलम बदल गया है। बैकलॉग की समीक्षा करें और फिर से कोशिश करें।"
 		},
 		"sort": {
 			"direction": "दिशा",
@@ -4472,6 +4476,7 @@
 			"deviceFailed": "डिवाइस साइन-इन विफल रहा (HTTP {{status}})।",
 			"apiKeyRejected": "यह API कुंजी अस्वीकार कर दी गई।",
 			"signInRejected": "सर्वर ने साइन-इन स्वीकार नहीं किया।",
+			"unsupportedImage": "यह इमेज फ़ॉर्मैट समर्थित नहीं है। दूसरी इमेज चुनें।",
 			"uploadFailed": "अपलोड विफल रहा ({{status}})"
 		},
 		"signIn": {

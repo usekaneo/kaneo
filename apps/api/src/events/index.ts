@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { EventEmitter } from "node:events";
+import { drainEventWork, trackEventWork } from "./pending";
 
 const EVENTS = new EventEmitter();
 EVENTS.setMaxListeners(100);
@@ -14,6 +15,7 @@ export type EventPayload<T = unknown> = {
 type EventOptions = { waitForHandlers?: boolean; requireDelivery?: boolean };
 
 export async function shutdownEventBus(): Promise<void> {
+  await drainEventWork();
   EVENTS.removeAllListeners();
 }
 
@@ -54,23 +56,19 @@ export async function subscribeToEvent<T>(
   handler: (data: T, options?: EventOptions) => Promise<void>,
 ): Promise<void> {
   try {
-    EVENTS.on(
-      eventType,
-      async (payload: EventPayload<T>, options?: EventOptions) => {
-        try {
-          await handler(payload.data, options);
-        } catch (error) {
-          if (options?.requireDelivery) throw error;
-          console.error(`Error processing event ${eventType}:`, error);
-        }
-      },
+    const handle = async (payload: EventPayload<T>, options?: EventOptions) => {
+      try {
+        await handler(payload.data, options);
+      } catch (error) {
+        if (options?.requireDelivery) throw error;
+        console.error(`Error processing event ${eventType}:`, error);
+      }
+    };
+    EVENTS.on(eventType, (payload, options) =>
+      trackEventWork(handle(payload, options)),
     );
   } catch (error) {
     console.error("Failed to subscribe to event:", error);
     throw error;
   }
 }
-
-process.on("SIGTERM", () => {
-  shutdownEventBus().catch(console.error);
-});

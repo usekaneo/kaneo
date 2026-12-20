@@ -36,25 +36,44 @@ it("full updates store title history, assignment events and reset reminders toge
   await db
     .insert(schema.taskReminderSentTable)
     .values({ taskId: task.id, reminderType: "due_today" });
-  await updateTask(
-    task.id,
-    "new",
-    "to-do",
-    undefined,
-    new Date("2030-02-01"),
-    project.id,
-    undefined,
-    "low",
-    0,
-    user.id,
-    user.id,
+  await updateTask({
+    id: task.id,
+    title: "new",
+    status: "to-do",
+    dueDate: new Date("2030-02-01"),
+    projectId: project.id,
+    priority: "low",
+    position: 0,
+    userId: user.id,
+    currentUserId: user.id,
+  });
+  const activities = await db.query.activityTable.findMany({
+    where: eq(schema.activityTable.taskId, task.id),
+  });
+  expect(activities).toHaveLength(3);
+  expect(activities).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        type: "title_changed",
+        eventData: { oldTitle: "old", newTitle: "new" },
+      }),
+      expect.objectContaining({
+        type: "assignee_changed",
+        eventData: {
+          newAssigneeId: user.id,
+          newAssignee: user.name,
+          isSelfAssigned: true,
+        },
+      }),
+      expect.objectContaining({
+        type: "due_date_changed",
+        eventData: {
+          oldDueDate: due.toISOString(),
+          newDueDate: new Date("2030-02-01").toISOString(),
+        },
+      }),
+    ]),
   );
-  expect(await db.query.activityTable.findMany()).toEqual([
-    expect.objectContaining({
-      type: "title_changed",
-      eventData: { oldTitle: "old", newTitle: "new" },
-    }),
-  ]);
   expect(await db.query.taskReminderSentTable.findMany()).toHaveLength(0);
   expect(publish).toHaveBeenCalledWith(
     "task.assignee_changed",
@@ -311,19 +330,15 @@ it.each(["single", "full"])(
         currentUserId: user.id,
       });
     else
-      await updateTask(
-        task.id,
-        task.title,
-        task.status,
-        undefined,
-        undefined,
-        project.id,
-        undefined,
-        task.priority,
-        task.position,
-        undefined,
-        user.id,
-      );
+      await updateTask({
+        id: task.id,
+        title: task.title,
+        status: task.status,
+        projectId: project.id,
+        priority: task.priority,
+        position: task.position,
+        currentUserId: user.id,
+      });
     expect(
       (
         await db.query.taskTable.findFirst({

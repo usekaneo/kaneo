@@ -346,6 +346,150 @@ describe("custom fields API", () => {
     expect(body).toContain("true or false");
   });
 
+  it.each([
+    ["date", "2024-02-29", "2026-02-29"],
+    ["number", "1.25", "Infinity"],
+    ["number", "-7", "1e9999"],
+  ])(
+    "rejects an invalid %s edit and preserves the previous value (%s)",
+    async (type, valid, invalid) => {
+      const { app, project } = await createFixture();
+      const [task] = await db
+        .insert(schema.taskTable)
+        .values({
+          projectId: project.id,
+          title: "Test",
+          status: "planned",
+        })
+        .returning();
+      const [field] = await db
+        .insert(schema.customFieldDefinitionTable)
+        .values({
+          projectId: project.id,
+          name: "Field",
+          type,
+          position: 1,
+        })
+        .returning();
+      const edit = (value: string) =>
+        app.request("/api/custom-field/value", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ taskId: task.id, fieldId: field.id, value }),
+        });
+      expect((await edit(valid)).status).toBe(200);
+      expect((await edit(invalid)).status).toBe(400);
+      const saved = await app.request(`/api/custom-field/task/${task.id}`);
+      expect(await saved.json()).toMatchObject([{ value: valid }]);
+      expect((await edit("")).status).toBe(200);
+    },
+  );
+
+  it("stores usable choices and defaults, including for tasks created without an explicit value", async () => {
+    const { app, project } = await createFixture();
+    const headers = { "Content-Type": "application/json" };
+    const create = (type: string, defaultValue: string, options?: string[]) =>
+      app.request("/api/custom-field", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          projectId: project.id,
+          name: type,
+          type,
+          defaultValue,
+          options,
+          required: true,
+        }),
+      });
+    const dropdown = await create("dropdown", " Medium ", [
+      " Small ",
+      "Medium ",
+      "Small",
+      "  ",
+    ]);
+    expect(await dropdown.json()).toMatchObject({
+      defaultValue: "Medium",
+      options: ["Small", "Medium"],
+    });
+    const toggle = await create("boolean", " true ");
+    expect(await toggle.json()).toMatchObject({ defaultValue: "true" });
+    const task = await app.request(`/api/task/${project.id}`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        title: "Another task",
+        description: "",
+        status: "planned",
+        priority: "low",
+      }),
+    });
+    expect(task.status, await task.text()).toBe(200);
+  });
+
+  it("reads legacy JSON choices consistently when listing, creating and editing", async () => {
+    const { app, project } = await createFixture();
+    const [field] = await db
+      .insert(schema.customFieldDefinitionTable)
+      .values({
+        projectId: project.id,
+        name: "Size",
+        type: "dropdown",
+        position: 1,
+        options: JSON.stringify(["Small", "Large"]),
+      })
+      .returning();
+    const listed = await app.request(`/api/custom-field/project/${project.id}`);
+    expect(await listed.json()).toMatchObject([
+      { id: field.id, options: ["Small", "Large"] },
+    ]);
+    const headers = { "Content-Type": "application/json" };
+    const create = (value: string) =>
+      app.request(`/api/task/${project.id}`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          title: "Test",
+          description: "",
+          status: "planned",
+          priority: "low",
+          customFields: [{ fieldId: field.id, value }],
+        }),
+      });
+    const added = await create("Small");
+    expect(added.status).toBe(200);
+    const task = (await added.json()) as { id: string };
+    const change = (value: string) =>
+      app.request("/api/custom-field/value", {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({ taskId: task.id, fieldId: field.id, value }),
+      });
+    expect((await change("Large")).status).toBe(200);
+    await db
+      .update(schema.customFieldDefinitionTable)
+      .set({ options: { old: "format" } })
+      .where(eq(schema.customFieldDefinitionTable.id, field.id));
+    expect((await create("unknown")).status).toBe(400);
+    expect((await change("unknown")).status).toBe(400);
+    const saved = await app.request(`/api/custom-field/task/${task.id}`);
+    expect(await saved.json()).toMatchObject([{ value: "Large" }]);
+  });
+
+  it("rejects a dropdown when all its options are blank", async () => {
+    const { app, project } = await createFixture();
+    const response = await app.request("/api/custom-field", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        projectId: project.id,
+        name: "Size",
+        type: "dropdown",
+        options: ["  "],
+      }),
+    });
+    expect(response.status).toBe(400);
+  });
+
   it("rejects a field belonging to another project", async () => {
     const first = await createFixture();
 

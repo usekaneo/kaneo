@@ -33,6 +33,18 @@ const messages = {
       "You can ignore this email. Nobody can get into your account without opening this link. Kaneo will never ask you to forward it.",
     footer: "Kaneo security email",
   },
+  da: {
+    preview: "Brug det til at fuldføre dit login. Det udløber om 5 minutter.",
+    title: "Log ind på Kaneo",
+    subtitle:
+      "Brug knappen nedenfor til at fuldføre dit login. Linket virker én gang og udløber om 5 minutter.",
+    cta: "Log ind på Kaneo",
+    fallback: "Virker knappen ikke? Indsæt dette link i din browser:",
+    ignoreTitle: "Prøvede du ikke at logge ind?",
+    ignore:
+      "Du kan ignorere denne e-mail. Ingen kan komme ind på din konto uden at åbne dette link. Kaneo vil aldrig bede dig om at videresende det.",
+    footer: "Sikkerhedsmail fra Kaneo",
+  },
   de: {
     preview:
       "Damit schließt du die Anmeldung ab. Der Link läuft in 5 Minuten ab.",

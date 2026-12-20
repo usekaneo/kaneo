@@ -3,8 +3,11 @@ import { HTTPException } from "hono/http-exception";
 import { withLockedTask } from "./with-locked-task";
 import { taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
-import { publishTaskMutation } from "./task-mutation-effects";
-import { resolveTaskStatusColumn } from "./resolve-task-status-column";
+import {
+  publishTaskMutation,
+  recordTaskMutation,
+} from "./task-mutation-effects";
+import { resolveTaskEditColumn } from "./resolve-task-edit-column";
 
 async function updateTaskStatus({
   id,
@@ -20,11 +23,7 @@ async function updateTaskStatus({
     after: updatedTask,
     workspaceId,
   } = await withLockedTask(id, async (tx, existingTask) => {
-    const columnId = await resolveTaskStatusColumn(
-      tx,
-      existingTask.projectId,
-      status,
-    );
+    const columnId = await resolveTaskEditColumn(tx, existingTask, status);
 
     const [updatedTask] = await tx
       .update(taskTable)
@@ -37,6 +36,8 @@ async function updateTaskStatus({
         message: "Failed to update task status",
       });
     }
+
+    await recordTaskMutation(tx, existingTask, { status }, currentUserId);
 
     return updatedTask;
   });

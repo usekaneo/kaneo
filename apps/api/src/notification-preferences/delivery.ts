@@ -16,7 +16,10 @@ import {
   safeOutboundError,
   sendOutboundRequest,
 } from "../utils/outbound-request";
-import { getLocalizedDeliveryContent } from "./delivery-copy";
+import {
+  formatReminderLeadTime,
+  getLocalizedDeliveryContent,
+} from "./delivery-copy";
 import { resolveEmailTask } from "./resolve-email-task";
 import { decryptSecret } from "./secrets";
 
@@ -57,19 +60,6 @@ function getNumberValue(
 ) {
   const value = data?.[key];
   return typeof value === "number" ? value : null;
-}
-
-function formatLeadTime(minutes: number | null) {
-  if (!minutes) return "soon";
-  if (minutes % 1440 === 0) {
-    const days = minutes / 1440;
-    return `in ${days} ${days === 1 ? "day" : "days"}`;
-  }
-  if (minutes % 60 === 0) {
-    const hours = minutes / 60;
-    return `in ${hours} ${hours === 1 ? "hour" : "hours"}`;
-  }
-  return `in ${minutes} minutes`;
 }
 
 function buildDeliveryContent(
@@ -151,9 +141,9 @@ function buildDeliveryContent(
     }
     case "due_date_reminder": {
       const taskTitle = getStringValue(notification.eventData, "taskTitle");
-      const label = formatLeadTime(
-        getNumberValue(notification.eventData, "leadTimeMinutes"),
-      );
+      const minutes = getNumberValue(notification.eventData, "leadTimeMinutes");
+      const duration = minutes ? formatReminderLeadTime(minutes) : "";
+      const label = duration ? `in ${duration}` : "soon";
       return {
         title: "Task due soon",
         body: taskTitle

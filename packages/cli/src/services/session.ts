@@ -12,7 +12,11 @@ import {
   emptyConfig,
   type Profile,
 } from "../config/format.js";
-import { findRepoConfig, type RepoConfig } from "../config/repo-config.js";
+import {
+  findRepoConfig,
+  repoConfigAt,
+  type RepoConfig,
+} from "../config/repo-config.js";
 import type { ConfigUnreadable } from "../errors/errors.js";
 import { normalizeBaseUrl } from "@kaneo/mcp/normalize-base-url";
 import type { Environment } from "../render/capabilities.js";
@@ -167,7 +171,9 @@ export const SessionLive = Layer.effect(
       config: loaded._tag === "Success" ? loaded.success : emptyConfig,
       configProblem:
         loaded._tag === "Failure" ? Option.some(loaded.failure) : Option.none(),
-      repo: findRepoConfig(environment.cwd),
+      repo: environment.repoConfigPath
+        ? repoConfigAt(environment.repoConfigPath)
+        : findRepoConfig(environment.cwd),
     });
   }),
 );

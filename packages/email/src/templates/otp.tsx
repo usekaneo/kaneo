@@ -36,6 +36,19 @@ const messages = {
       "You can ignore this email. Nobody can get into your account without this code. Kaneo will never ask you to share it.",
     footer: "Kaneo security email",
   },
+  da: {
+    preview: `Indtast den på login-siden for at fortsætte. Den udløber om ${minutes} minutter.`,
+    title: "Log ind på Kaneo",
+    subtitle:
+      "Indtast denne kode på login-siden for at fuldføre dit login. Den virker én gang.",
+    codeLabel: "Bekræftelseskode",
+    code: "er din Kaneo-bekræftelseskode.",
+    expiry: `Koden udløber om ${minutes} minutter.`,
+    ignoreTitle: "Prøvede du ikke at logge ind?",
+    ignore:
+      "Du kan ignorere denne e-mail. Ingen kan komme ind på din konto uden denne kode. Kaneo vil aldrig bede dig om at dele den.",
+    footer: "Sikkerhedsmail fra Kaneo",
+  },
   de: {
     preview: `Gib ihn auf der Anmeldeseite ein, um fortzufahren. Er läuft in ${minutes} Minuten ab.`,
     title: "Bei Kaneo anmelden",

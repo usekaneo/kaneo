@@ -1084,7 +1084,7 @@
 			"webhookSecretHintOptional": "Kaneo signs the request body when a secret is set.",
 			"connectWebhook": "Connect webhook",
 			"eventPreferencesTitle": "Notify me about",
-			"eventPreferencesDescription": "Your own comments, mentions, and status changes never notify you.",
+			"eventPreferencesDescription": "You won’t get notifications for your own assignments, comments, mentions, or status changes.",
 			"eventTaskAssignments": "Assignments",
 			"eventComments": "Comments and mentions",
 			"eventCommentsHint": "New comments on your tasks, and anyone who @mentions you.",
@@ -1127,7 +1127,7 @@
 			"reminderLeadTimeUnitDaysBefore_one": "day before",
 			"reminderLeadTimeUnitDaysBefore_other": "days before",
 			"channelsTitle": "Channels",
-			"channelsDescription": "Notifications always show in Kaneo. Connect a channel to get them somewhere else too.",
+			"channelsDescription": "To get notifications outside Kaneo, connect a channel and set up your workspaces below.",
 			"statusOn": "On",
 			"emailToggleLabel": "Send notifications by email",
 			"connect": "Connect",
@@ -1142,7 +1142,7 @@
 			"disconnectDescription": "Notifications stop going to {{channel}}, and its saved settings are removed.",
 			"disconnecting": "Disconnecting...",
 			"workspacesTitle": "Workspaces",
-			"workspacesDescription": "Choose which workspaces and projects can use your channels.",
+			"workspacesDescription": "To get notifications outside Kaneo, choose channels and save a rule for each workspace.",
 			"statusSending": "Sending",
 			"onlyInKaneo": "Only in Kaneo",
 			"projectCount_one": "{{count}} project",
@@ -2492,7 +2492,8 @@
 			"revokeConfirm": "Revoke feed",
 			"revoking": "Revoking…",
 			"emptyTitle": "No calendar feeds yet",
-			"emptyDescription": "Create a feed to see scheduled tasks in your calendar app."
+			"emptyDescription": "Create a feed to see scheduled tasks in your calendar app.",
+			"projectLabel": "{{name}} (project only)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {
@@ -3174,7 +3175,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Task due soon",
-				"content": "{{taskTitle}} is due in {{leadTime}}"
+				"content": "{{taskTitle}} is due in {{leadTime}}",
+				"contentSoon": "{{taskTitle}} is due soon"
 			},
 			"task_overdue": {
 				"title": "Task overdue",
@@ -3614,10 +3616,7 @@
 		"backlog": {
 			"pageTitle": "{{name}}'s backlog",
 			"noTasksToMove": "No planned tasks to move",
-			"moveAllConfirm": "Move all {{count}} planned tasks to To Do?",
-			"moveAllSuccess": "Moved {{count}} tasks to To Do",
 			"plan": "Plan",
-			"moveAllTooltip": "Move all planned tasks to To Do",
 			"moveAll": "Move all",
 			"addTask": "Add task",
 			"sections": {
@@ -3629,7 +3628,12 @@
 				"dueThisWeek": "Due this week",
 				"dueNextWeek": "Due next week",
 				"noDueDate": "No due date"
-			}
+			},
+			"moveAllToColumnConfirm": "Move all {{count}} planned tasks to {{column}}?",
+			"moveAllToColumnSuccess": "Moved {{count}} tasks to {{column}}",
+			"moveAllToBoardTooltip": "Move all planned tasks to the board",
+			"noOpenColumn": "Add an open board column with a unique status before moving tasks.",
+			"moveAllChanged": "The backlog or destination changed. Review the backlog and try again."
 		},
 		"sort": {
 			"direction": "Direction",
@@ -4472,6 +4476,7 @@
 			"deviceFailed": "Device sign-in failed (HTTP {{status}}).",
 			"apiKeyRejected": "That API key was rejected.",
 			"signInRejected": "Sign-in was not accepted by the server.",
+			"unsupportedImage": "This image format isn’t supported. Choose another image.",
 			"uploadFailed": "Upload failed ({{status}})"
 		},
 		"signIn": {

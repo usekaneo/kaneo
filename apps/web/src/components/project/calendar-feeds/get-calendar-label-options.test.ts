@@ -2,25 +2,17 @@ import { describe, expect, it } from "vite-plus/test";
 import { getCalendarLabelOptions } from "./get-calendar-label-options";
 
 describe("getCalendarLabelOptions", () => {
-  it("keeps one option per name, preferring the workspace definition", () => {
+  it("keeps project-only and workspace choices distinct and sorts by display name", () => {
     expect(
       getCalendarLabelOptions([
-        { id: "copy", name: "Release", color: "red", taskId: "task-1" },
-        { id: "release", name: "Release", color: "red", taskId: null },
-        { id: "later-copy", name: "Release", color: "red", taskId: "task-2" },
-      ]),
-    ).toEqual([{ value: "release", label: "Release", color: "red" }]);
-  });
-
-  it("falls back to a task copy when no definition exists and sorts by name", () => {
-    expect(
-      getCalendarLabelOptions([
-        { id: "zeta", name: "Zeta", color: "gray", taskId: null },
-        { id: "alpha-copy", name: "Alpha", color: "teal", taskId: "task-1" },
+        { id: "local", name: "Release (project only)", color: "red" },
+        { id: "release", name: "Release", color: "gray" },
+        { id: "alpha", name: "Alpha", color: "teal" },
       ]),
     ).toEqual([
-      { value: "alpha-copy", label: "Alpha", color: "teal" },
-      { value: "zeta", label: "Zeta", color: "gray" },
+      { value: "alpha", label: "Alpha", color: "teal" },
+      { value: "release", label: "Release", color: "gray" },
+      { value: "local", label: "Release (project only)", color: "red" },
     ]);
   });
 });

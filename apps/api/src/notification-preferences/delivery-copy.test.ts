@@ -64,10 +64,32 @@ describe("getLocalizedDeliveryContent", () => {
         { taskTitle: "A", leadTimeMinutes: minutes },
         "ru-RU",
       )?.body;
+    expect(body(0)).toBe("Скоро истекает срок выполнения задачи «A»");
     expect(body(60)).toMatch(/ 1 час$/);
     expect(body(120)).toMatch(/ 2 часа$/);
     expect(body(300)).toMatch(/ 5 часов$/);
+    expect(body(122)).toMatch(/ 2 часа 2 минуты$/);
   });
+
+  it.each([
+    [1, "1 minute"],
+    [59, "59 minutes"],
+    [61, "1 hour, 1 minute"],
+    [119, "1 hour, 59 minutes"],
+    [1439, "23 hours, 59 minutes"],
+    [1440, "1 day"],
+    [1441, "1 day, 1 minute"],
+    [1500, "1 day, 1 hour"],
+    [43199, "29 days, 23 hours, 59 minutes"],
+  ] as const)(
+    "formats all remaining units for %i minutes",
+    (leadTimeMinutes, expected) => {
+      const data = Object.freeze({ taskTitle: "A", leadTimeMinutes });
+      expect(
+        getLocalizedDeliveryContent("due_date_reminder", data, "en-US")?.body,
+      ).toBe(`A is due in ${expected}`);
+    },
+  );
 
   it.each([null, undefined, "", "   "])(
     "localizes an unnamed mention author (%j)",

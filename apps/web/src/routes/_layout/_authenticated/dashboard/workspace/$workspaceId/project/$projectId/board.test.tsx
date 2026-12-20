@@ -112,6 +112,13 @@ afterEach(() => {
   m.projectTasks = undefined;
 });
 
+it("opens a linked List view when the saved default is Board", () => {
+  m.linkedLayout = "list";
+  const Component = (Route as unknown as { component: ComponentType })
+    .component;
+  render(<Component />);
+  expect(screen.getByLabelText("Project list")).toBeVisible();
+});
 it("projects optimistic board tasks with the active filter and sort", () => {
   m.sort = { field: "number", direction: "desc" };
   const Component = (Route as unknown as { component: ComponentType })
@@ -125,13 +132,6 @@ it("projects optimistic board tasks with the active filter and sort", () => {
   expect(m.projectTasks?.(tasks).map((task) => task.id)).toEqual(["c", "a"]);
 });
 
-it("opens a linked List view when the saved default is Board", () => {
-  m.linkedLayout = "list";
-  const Component = (Route as unknown as { component: ComponentType })
-    .component;
-  render(<Component />);
-  expect(screen.getByLabelText("Project list")).toBeVisible();
-});
 it("keeps cached tasks readable and disables reordering when a refresh fails", () => {
   const Component = (Route as unknown as { component: ComponentType })
     .component;

@@ -103,6 +103,33 @@ describe("invitation email delivery errors", () => {
       });
     },
   );
+  it("refreshes the cached Members list when a sidebar invite fails to send", async () => {
+    const queryKey = ["workspace", "full", "workspace"];
+    const pending = { id: "invite-1", status: "pending" };
+    const getWorkspace = vi
+      .fn()
+      .mockResolvedValueOnce({ invitations: [] })
+      .mockResolvedValue({ invitations: [pending] });
+    await queryClient.fetchQuery({ queryKey, queryFn: getWorkspace });
+    const { result } = renderHook(useInviteWorkspaceUser, { wrapper });
+
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({
+          workspaceId: "workspace",
+          email: "member@example.com",
+          role: "member",
+        }),
+      ).rejects.toThrow("The invitation email could not be sent.");
+    });
+
+    await waitFor(() =>
+      expect(queryClient.getQueryData(queryKey)).toEqual({
+        invitations: [pending],
+      }),
+    );
+  });
+
   it("shows an error instead of a success notification in the invite modal", async () => {
     const onClose = vi.fn();
     render(<InviteTeamMemberModal open onClose={onClose} />, { wrapper });

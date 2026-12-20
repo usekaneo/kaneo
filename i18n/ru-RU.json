@@ -688,7 +688,7 @@
 			"toastRuleSavedGeneric": "Правило уведомлений для рабочей области сохранено",
 			"toastRuleRemovedGeneric": "Правило уведомлений для рабочей области удалено",
 			"eventPreferencesTitle": "Уведомлять меня о",
-			"eventPreferencesDescription": "Ваши собственные комментарии, упоминания и изменения статуса никогда не создают для вас уведомлений.",
+			"eventPreferencesDescription": "Вы не будете получать уведомления о своих назначениях задач, комментариях, упоминаниях и изменениях статуса.",
 			"eventTaskAssignments": "Назначения",
 			"eventComments": "Комментарии и упоминания",
 			"eventCommentsHint": "Новые комментарии к вашим задачам и все, кто @упоминает вас.",
@@ -699,7 +699,7 @@
 			"saveEventPreferences": "Сохранить типы уведомлений",
 			"channelNotConnected": "Не подключён",
 			"channelOff": "Выкл.",
-			"channelsDescription": "Уведомления всегда отображаются в Kaneo. Подключите канал, чтобы получать их и в другом месте.",
+			"channelsDescription": "Чтобы получать уведомления за пределами Kaneo, подключите канал и настройте рабочие области ниже.",
 			"channelsTitle": "Каналы",
 			"configure": "Настроить",
 			"configureChannel": "Настроить {{channel}}",
@@ -749,7 +749,7 @@
 			"stopSending": "Остановить отправку",
 			"stopSendingDescription": "Уведомления из этой рабочей области будут отображаться только в Kaneo.",
 			"stopSendingTitle": "Остановить отправку из {{workspaceName}}?",
-			"workspacesDescription": "Выберите, какие рабочие области и проекты могут использовать ваши каналы.",
+			"workspacesDescription": "Чтобы получать уведомления за пределами Kaneo, выберите каналы и сохраните правило для каждой рабочей области.",
 			"workspacesTitle": "Рабочие области"
 		},
 		"preferencesPage": {
@@ -1915,7 +1915,8 @@
 			"revokeConfirm": "Отозвать фид",
 			"revokeConfirmDescription": "Приложения календаря, использующие эту ссылку, перестанут получать обновления. Это действие нельзя отменить.",
 			"revokeConfirmTitle": "Отозвать этот фид?",
-			"revoking": "Отзыв…"
+			"revoking": "Отзыв…",
+			"projectLabel": "{{name}} (только в этом проекте)"
 		},
 		"invitationEmailFailed": "Приглашение сохранено, но письмо не удалось отправить. Проверьте настройки SMTP и отправьте приглашение повторно.",
 		"billing": {
@@ -3281,7 +3282,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Скоро срок выполнения задачи",
-				"content": "Срок задачи «{{taskTitle}}» наступит через {{leadTime}}"
+				"content": "Срок задачи «{{taskTitle}}» наступит через {{leadTime}}",
+				"contentSoon": "Скоро истекает срок выполнения задачи «{{taskTitle}}»"
 			},
 			"task_overdue": {
 				"title": "Задача просрочена",
@@ -3751,13 +3753,7 @@
 		"backlog": {
 			"pageTitle": "Бэклог / {{name}}",
 			"noTasksToMove": "Нет запланированных задач для перемещения",
-			"moveAllConfirm": "Переместить все {{count}} запланированных задач в «К выполнению»?",
-			"moveAllSuccess_one": "{{count}} задача перемещена в «К выполнению»",
-			"moveAllSuccess_few": "{{count}} задачи перемещены в «К выполнению»",
-			"moveAllSuccess_many": "{{count}} задач перемещено в «К выполнению»",
-			"moveAllSuccess_other": "{{count}} задач перемещено в «К выполнению»",
 			"plan": "Запланировать",
-			"moveAllTooltip": "Переместить все запланированные в «К выполнению»",
 			"moveAll": "Переместить все",
 			"addTask": "Добавить задачу",
 			"sections": {
@@ -3770,7 +3766,15 @@
 				"dueNextWeek": "Срок на следующей неделе",
 				"noDueDate": "Без срока"
 			},
-			"moveAllSuccess": "{{count}} задач перемещено в «К выполнению»"
+			"moveAllToColumnConfirm": "Переместить все запланированные задачи ({{count}}) в колонку «{{column}}»?",
+			"moveAllToColumnSuccess": "Задачи ({{count}}) перемещены в колонку «{{column}}»",
+			"moveAllToBoardTooltip": "Переместить все запланированные задачи на доску",
+			"noOpenColumn": "Прежде чем перемещать задачи, добавьте на доску открытую колонку с уникальным статусом.",
+			"moveAllChanged": "Изменился бэклог или колонка назначения. Проверьте бэклог и повторите попытку.",
+			"moveAllToColumnSuccess_one": "{{count}} задача перемещена в колонку «{{column}}»",
+			"moveAllToColumnSuccess_few": "{{count}} задачи перемещены в колонку «{{column}}»",
+			"moveAllToColumnSuccess_many": "{{count}} задач перемещено в колонку «{{column}}»",
+			"moveAllToColumnSuccess_other": "{{count}} задач перемещено в колонку «{{column}}»"
 		},
 		"sort": {
 			"direction": "Направление",
@@ -4678,6 +4682,7 @@
 			"deviceFailed": "Не удалось войти с устройства (HTTP {{status}}).",
 			"apiKeyRejected": "Этот API-ключ отклонён.",
 			"signInRejected": "Сервер не принял вход.",
+			"unsupportedImage": "Этот формат изображения не поддерживается. Выберите другое изображение.",
 			"uploadFailed": "Не удалось загрузить ({{status}})"
 		},
 		"signIn": {

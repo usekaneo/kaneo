@@ -4,12 +4,11 @@ import {
   CalendarX,
   ExternalLink as ExternalLinkIcon,
   GitBranch,
-  GitMerge,
   GitPullRequest,
   X,
 } from "lucide-react";
-import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { PullRequestStatusIcon } from "@/components/task/task-pull-requests/pull-request-status-icon";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Dialog, DialogClose, DialogPopup } from "@/components/ui/dialog";
 import { usePublicTaskDescription } from "@/hooks/queries/task/use-public-task-description";
@@ -19,6 +18,14 @@ import {
   isTaskCompleted,
 } from "@/lib/due-date-status";
 import { formatDateMedium, formatDateShort } from "@/lib/format";
+import { getExternalWebUrl } from "@/lib/external-url";
+import { getStatusDisplayLabel } from "@/lib/i18n/domain";
+import {
+  getPullRequestRepoName,
+  getPullRequests,
+  getPullRequestStatus,
+  pullRequestStatusLabels,
+} from "@/lib/pull-request";
 import { getInitials } from "@/lib/get-initials";
 import { getPriorityIcon } from "@/lib/priority";
 import type { ExternalLink } from "@/types/external-link";
@@ -34,9 +41,7 @@ type PublicTaskDetailModalProps = {
       })
     | null;
   projectSlug: string;
-  // The modal is opened from any column, so it resolves completion by slug
-  // rather than being told; without these it falls back to the slug heuristic.
-  columns?: Array<{ slug: string; isFinal: boolean }>;
+  column?: { name: string; isFinal: boolean };
   open: boolean;
   onOpenChange: (open: boolean) => void;
 };
@@ -44,11 +49,10 @@ type PublicTaskDetailModalProps = {
 export function PublicTaskDetailModal({
   task,
   projectSlug,
-  columns,
+  column,
   open,
   onOpenChange,
 }: PublicTaskDetailModalProps) {
-  const taskIsCompleted = isTaskCompleted(task?.status ?? "", columns);
   const { t } = useTranslation();
   const descriptionQuery = usePublicTaskDescription(task, open);
   const description = task?.descriptionDeferred
@@ -57,45 +61,26 @@ export function PublicTaskDetailModal({
       : descriptionQuery.data
     : task?.description;
 
-  const getPRStatus = useMemo(
-    () => (pr: { metadata?: { merged?: boolean; draft?: boolean } | null }) => {
-      if (pr.metadata?.merged) {
-        return {
-          icon: <GitMerge className="w-3.5 h-3.5" />,
-          label: t("publicProject:taskDetail.prStatusMerged"),
-          className: "text-info-foreground",
-        };
-      }
-      if (pr.metadata?.draft) {
-        return {
-          icon: <GitPullRequest className="w-3.5 h-3.5" />,
-          label: t("publicProject:taskDetail.prStatusDraft"),
-          className: "text-muted-foreground",
-        };
-      }
-      return {
-        icon: <GitPullRequest className="w-3.5 h-3.5" />,
-        label: t("publicProject:taskDetail.prStatusOpen"),
-        className: "text-success-foreground",
-      };
-    },
-    [t],
-  );
-
   if (!task) return null;
 
   const labels = task.labels || [];
   const externalLinks = task.externalLinks || [];
 
-  const pullRequests = externalLinks.filter(
-    (link) => link.resourceType === "pull_request",
+  const pullRequests = getPullRequests(externalLinks);
+  const issues = externalLinks.filter(
+    (link) => link.resourceType === "issue" && getExternalWebUrl(link.url),
   );
-  const issues = externalLinks.filter((link) => link.resourceType === "issue");
   const branches = externalLinks.filter(
-    (link) => link.resourceType === "branch",
+    (link) => link.resourceType === "branch" && getExternalWebUrl(link.url),
   );
 
-  const statusLabel = task.status ? t(`tasks:status.${task.status}`) : "";
+  const statusLabel = task.status
+    ? getStatusDisplayLabel(task.status, column?.name)
+    : "";
+  const dueStatus = getDueDateStatus(
+    task.dueDate,
+    column?.isFinal ?? isTaskCompleted(task.status),
+  );
   const priorityLabel =
     task.priority != null && task.priority !== ""
       ? t(`tasks:priority.${task.priority}`)
@@ -142,18 +127,19 @@ export function PublicTaskDetailModal({
                   </div>
                 )}
 
-                {task.dueDate && (
+                {task.dueDate && dueStatus !== "no-due-date" && (
                   <div
-                    className={`flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-md ${dueDateStatusColors[getDueDateStatus(task.dueDate, taskIsCompleted)]}`}
+                    className={`flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-md ${dueDateStatusColors[dueStatus]}`}
                   >
-                    {getDueDateStatus(task.dueDate, taskIsCompleted) ===
-                      "overdue" && <CalendarX className="w-3 h-3" />}
-                    {getDueDateStatus(task.dueDate, taskIsCompleted) ===
-                      "due-soon" && <CalendarClock className="w-3 h-3" />}
-                    {(getDueDateStatus(task.dueDate, taskIsCompleted) ===
-                      "far-future" ||
-                      getDueDateStatus(task.dueDate, taskIsCompleted) ===
-                        "no-due-date") && <Calendar className="w-3 h-3" />}
+                    {dueStatus === "overdue" && (
+                      <CalendarX className="w-3 h-3" />
+                    )}
+                    {dueStatus === "due-soon" && (
+                      <CalendarClock className="w-3 h-3" />
+                    )}
+                    {dueStatus === "far-future" && (
+                      <Calendar className="w-3 h-3" />
+                    )}
                     <span>
                       {t("publicProject:taskDetail.dueWithDate", {
                         date: formatDateShort(task.dueDate),
@@ -209,7 +195,7 @@ export function PublicTaskDetailModal({
               </div>
             )}
 
-            {externalLinks.length > 0 && (
+            {pullRequests.length + issues.length + branches.length > 0 && (
               <div className="space-y-3">
                 <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
                   {t("publicProject:taskDetail.externalLinks")}
@@ -218,15 +204,12 @@ export function PublicTaskDetailModal({
                 {pullRequests.length > 0 && (
                   <div className="space-y-2">
                     {pullRequests.map((pr) => {
-                      const status = getPRStatus(pr);
-                      const repoMatch = pr.url.match(
-                        /github\.com\/([^/]+\/[^/]+)\/pull/,
-                      );
-                      const repoName = repoMatch ? repoMatch[1] : null;
+                      const status = getPullRequestStatus(pr);
+                      const repoName = getPullRequestRepoName(pr.url);
                       return (
                         <a
                           key={pr.id}
-                          href={pr.url}
+                          href={pr.href}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="flex items-center justify-between p-3 bg-muted/50 hover:bg-muted rounded-md border border-border/50 transition-colors group"
@@ -242,11 +225,12 @@ export function PublicTaskDetailModal({
                             </div>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
-                            <span
-                              className={`text-xs font-medium flex items-center gap-1 ${status.className}`}
-                            >
-                              {status.icon}
-                              {status.label}
+                            <span className="text-xs font-medium flex items-center gap-1">
+                              <PullRequestStatusIcon
+                                status={status}
+                                className="size-3.5"
+                              />
+                              {t(pullRequestStatusLabels[status])}
                             </span>
                             <ExternalLinkIcon className="w-3.5 h-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
                           </div>
@@ -317,7 +301,7 @@ export function PublicTaskDetailModal({
                   {formatDateMedium(task.createdAt)}
                 </div>
               </div>
-              {task.dueDate && (
+              {task.dueDate && dueStatus !== "no-due-date" && (
                 <div>
                   <div className="text-xs text-muted-foreground mb-1">
                     {t("publicProject:taskDetail.dueDateLabel")}

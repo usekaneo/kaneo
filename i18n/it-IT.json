@@ -659,7 +659,7 @@
 			"webhookSecretHintOptional": "Kaneo firma il corpo della richiesta quando è impostato un segreto.",
 			"connectWebhook": "Connetti webhook",
 			"eventPreferencesTitle": "Notificami su",
-			"eventPreferencesDescription": "I tuoi commenti, le tue menzioni e i tuoi cambi di stato non ti inviano mai notifiche.",
+			"eventPreferencesDescription": "Non riceverai notifiche per le assegnazioni, i commenti, le menzioni o i cambi di stato che effettui tu.",
 			"eventTaskAssignments": "Assegnazioni",
 			"eventComments": "Commenti e menzioni",
 			"eventCommentsHint": "Nuovi commenti sulle tue attività e chiunque ti @menzioni.",
@@ -694,7 +694,7 @@
 			"toastRuleRemovedGeneric": "Regola notifiche workspace rimossa",
 			"channelNotConnected": "Non connesso",
 			"channelOff": "Disattivato",
-			"channelsDescription": "Le notifiche compaiono sempre in Kaneo. Collega un canale per riceverle anche altrove.",
+			"channelsDescription": "Per ricevere notifiche al di fuori di Kaneo, collega un canale e configura i tuoi workspace qui sotto.",
 			"channelsTitle": "Canali",
 			"configure": "Configura",
 			"configureChannel": "Configura {{channel}}",
@@ -741,7 +741,7 @@
 			"stopSending": "Interrompi invio",
 			"stopSendingDescription": "Le notifiche di questo workspace verranno mostrate solo in Kaneo.",
 			"stopSendingTitle": "Interrompere l'invio da {{workspaceName}}?",
-			"workspacesDescription": "Scegli quali workspace e progetti possono usare i tuoi canali.",
+			"workspacesDescription": "Per ricevere notifiche al di fuori di Kaneo, scegli i canali e salva una regola per ogni workspace.",
 			"workspacesTitle": "Workspace"
 		},
 		"preferencesPage": {
@@ -1897,7 +1897,8 @@
 			"revokeConfirm": "Revoca feed",
 			"revokeConfirmDescription": "Le app di calendario che usano questo link non riceveranno più aggiornamenti. L'operazione non può essere annullata.",
 			"revokeConfirmTitle": "Revocare questo feed?",
-			"revoking": "Revoca in corso…"
+			"revoking": "Revoca in corso…",
+			"projectLabel": "{{name}} (solo per questo progetto)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {
@@ -2887,7 +2888,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "Richiede SMTP",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -3227,7 +3228,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Attività in scadenza",
-				"content": "{{taskTitle}} scade tra {{leadTime}}"
+				"content": "{{taskTitle}} scade tra {{leadTime}}",
+				"contentSoon": "{{taskTitle}} sta per scadere"
 			},
 			"task_overdue": {
 				"title": "Attività scaduta",
@@ -3685,10 +3687,7 @@
 		"backlog": {
 			"pageTitle": "Backlog di {{name}}",
 			"noTasksToMove": "Nessuna attività pianificata da spostare",
-			"moveAllConfirm": "Spostare tutte le {{count}} attività pianificate in Da Fare?",
-			"moveAllSuccess": "{{count}} attività spostate in Da Fare",
 			"plan": "Pianifica",
-			"moveAllTooltip": "Sposta Tutte le Pianificate in Da Fare",
 			"moveAll": "Sposta Tutte",
 			"addTask": "Aggiungi attività",
 			"sections": {
@@ -3700,7 +3699,12 @@
 				"dueThisWeek": "Scade questa settimana",
 				"dueNextWeek": "Scade la prossima settimana",
 				"noDueDate": "Nessuna scadenza"
-			}
+			},
+			"moveAllToColumnConfirm": "Spostare tutte le attività pianificate ({{count}}) in «{{column}}»?",
+			"moveAllToColumnSuccess": "Attività spostate in «{{column}}» ({{count}})",
+			"moveAllToBoardTooltip": "Sposta tutte le attività pianificate sulla board",
+			"noOpenColumn": "Prima di spostare le attività, aggiungi alla board una colonna aperta con uno stato univoco.",
+			"moveAllChanged": "È cambiato il backlog o la colonna di destinazione. Controlla il backlog e riprova."
 		},
 		"sort": {
 			"direction": "Direzione",
@@ -4549,6 +4553,7 @@
 			"deviceFailed": "Accesso del dispositivo non riuscito (HTTP {{status}}).",
 			"apiKeyRejected": "La chiave API è stata rifiutata.",
 			"signInRejected": "Il server non ha accettato l'accesso.",
+			"unsupportedImage": "Questo formato immagine non è supportato. Scegli un’altra immagine.",
 			"uploadFailed": "Caricamento non riuscito ({{status}})"
 		},
 		"signIn": {

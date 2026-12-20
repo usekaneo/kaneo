@@ -1,4 +1,6 @@
 import { eq } from "drizzle-orm";
+import createActivities from "../../activity/controllers/create-activities";
+import type { ExternalActor } from "../../activity/external-actor";
 import db from "../../database";
 import {
   activityTable,
@@ -7,10 +9,9 @@ import {
   userTable,
 } from "../../database/schema";
 import { publishEvent } from "../../events";
-import createNotification from "../../notification/controllers/create-notification";
-import { deleteOrphanedAssets } from "../../storage/cleanup-assets";
+import { scheduleOrphanedAssetCleanup } from "../../storage/cleanup-assets";
 import { getSubtaskParentProjects } from "../get-subtask-parent-projects";
-import { parseMentionIds } from "../../utils/parse-mentions";
+import { notifyDescriptionMentions } from "../notify-description-mentions";
 
 type Task = typeof taskTable.$inferSelect;
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -30,9 +31,24 @@ export async function recordTaskMutation(
   before: TaskBefore,
   changes: Changes,
   userId?: string,
+  options?: { assigneeName?: string | null; externalActor?: ExternalActor },
 ) {
+  if (
+    changes.description !== undefined &&
+    changes.description !== before.description
+  ) {
+    await scheduleOrphanedAssetCleanup(
+      tx,
+      before.id,
+      before.description,
+      changes.description,
+    );
+  }
+
+  const activities: Array<typeof activityTable.$inferInsert> = [];
+
   if (changes.title !== undefined && before.title !== changes.title) {
-    await tx.insert(activityTable).values({
+    activities.push({
       taskId: before.id,
       type: "title_changed",
       userId: userId ?? null,
@@ -40,13 +56,95 @@ export async function recordTaskMutation(
       eventData: { oldTitle: before.title, newTitle: changes.title },
     });
   }
+
+  if (changes.status !== undefined && before.status !== changes.status) {
+    const externalActor = userId ? undefined : options?.externalActor;
+    activities.push({
+      taskId: before.id,
+      type: "status_changed",
+      userId: userId ?? null,
+      externalUserName: externalActor?.name,
+      externalUserAvatar: externalActor?.avatar,
+      externalSource: externalActor?.source,
+      content: null,
+      eventData: { oldStatus: before.status, newStatus: changes.status },
+    });
+  }
+
+  if (changes.priority !== undefined && before.priority !== changes.priority) {
+    activities.push({
+      taskId: before.id,
+      type: "priority_changed",
+      userId: userId ?? null,
+      content: null,
+      eventData: {
+        oldPriority: before.priority,
+        newPriority: changes.priority,
+      },
+    });
+  }
+
+  if (changes.userId !== undefined && before.userId !== changes.userId) {
+    if (changes.userId) {
+      const assigneeName =
+        options?.assigneeName !== undefined
+          ? (options.assigneeName ?? undefined)
+          : (
+              await tx
+                .select({ name: userTable.name })
+                .from(userTable)
+                .where(eq(userTable.id, changes.userId))
+                .limit(1)
+            )[0]?.name;
+      activities.push({
+        taskId: before.id,
+        type: "assignee_changed",
+        userId: userId ?? null,
+        content: null,
+        eventData: {
+          newAssigneeId: changes.userId,
+          newAssignee: assigneeName,
+          isSelfAssigned: userId === changes.userId,
+        },
+      });
+    } else {
+      activities.push({
+        taskId: before.id,
+        type: "unassigned",
+        userId: userId ?? null,
+        content: null,
+        eventData: {},
+      });
+    }
+  }
+
   if (
     changes.dueDate !== undefined &&
     before.dueDate?.getTime() !== changes.dueDate?.getTime()
   ) {
+    activities.push({
+      taskId: before.id,
+      type: "due_date_changed",
+      userId: userId ?? null,
+      content: null,
+      eventData: {
+        oldDueDate:
+          before.dueDate instanceof Date
+            ? before.dueDate.toISOString()
+            : (before.dueDate ?? null),
+        newDueDate:
+          changes.dueDate instanceof Date
+            ? changes.dueDate.toISOString()
+            : (changes.dueDate ?? null),
+      },
+    });
     await tx
       .delete(taskReminderSentTable)
       .where(eq(taskReminderSentTable.taskId, before.id));
+  }
+
+  if (activities.length > 0) {
+    await createActivities(activities, tx);
   }
 }
 
@@ -161,34 +259,11 @@ export async function publishTaskMutation(
       newDescription: after.description,
       type: "description_changed",
     });
-    deleteOrphanedAssets(before.description, after.description, {
-      taskId: after.id,
-    }).catch(() => {});
-    const oldMentions = new Set(parseMentionIds(before.description));
-    const newlyMentioned = parseMentionIds(after.description).filter(
-      (id) => id !== userId && !oldMentions.has(id),
-    );
-    if (newlyMentioned.length) {
-      const editor = userId
-        ? (
-            await db
-              .select({ name: userTable.name })
-              .from(userTable)
-              .where(eq(userTable.id, userId))
-              .limit(1)
-          )[0]
-        : undefined;
-      for (const mentionedId of newlyMentioned)
-        await createNotification({
-          userId: mentionedId,
-          type: "task_mention",
-          eventData: {
-            taskTitle: after.title,
-            mentionerName: editor?.name ?? null,
-          },
-          resourceId: after.id,
-          resourceType: "task",
-        });
-    }
+    await notifyDescriptionMentions({
+      task: after,
+      previousDescription: before.description,
+      description: after.description,
+      mentionerId: userId,
+    });
   }
 }

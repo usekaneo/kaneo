@@ -22,22 +22,30 @@ function task(overrides: Partial<BoardTask> = {}): BoardTask {
 
 describe("matches", () => {
   it("finds tasks by title or ticket number", () => {
-    expect(matches({ ...emptyFilters, query: "LOGIN" }, task())).toBe(true);
-    expect(matches({ ...emptyFilters, query: "KAN-42" }, task())).toBe(true);
-    expect(matches({ ...emptyFilters, query: "#42" }, task())).toBe(true);
-    expect(matches({ ...emptyFilters, query: "signup" }, task())).toBe(false);
+    expect(matches({ ...emptyFilters, query: "LOGIN" }, task(), "kan")).toBe(
+      true,
+    );
+    expect(matches({ ...emptyFilters, query: "KAN-42" }, task(), "kan")).toBe(
+      true,
+    );
+    expect(matches({ ...emptyFilters, query: "#42" }, task(), "kan")).toBe(
+      true,
+    );
+    expect(matches({ ...emptyFilters, query: "signup" }, task(), "kan")).toBe(
+      false,
+    );
   });
 
   it("treats tasks without an assignee as unassigned", () => {
     const f = { ...emptyFilters, assignees: [UNASSIGNED] };
-    expect(matches(f, task())).toBe(true);
-    expect(matches(f, task({ assigneeId: "u1" }))).toBe(false);
+    expect(matches(f, task(), "kan")).toBe(true);
+    expect(matches(f, task({ assigneeId: "u1" }), "kan")).toBe(false);
   });
 
   it("treats tasks without a priority as no-priority", () => {
     const f = { ...emptyFilters, priorities: ["no-priority"] };
-    expect(matches(f, task())).toBe(true);
-    expect(matches(f, task({ priority: "high" }))).toBe(false);
+    expect(matches(f, task(), "kan")).toBe(true);
+    expect(matches(f, task({ priority: "high" }), "kan")).toBe(false);
   });
 });
 
@@ -84,6 +92,40 @@ describe("lanes", () => {
       "done",
       "archived",
     ]);
+  });
+
+  it("matches the displayed project key, including digits, across all lanes", () => {
+    const board = {
+      ...data,
+      slug: "k2",
+      archivedTasks: [task({ status: "archived" })],
+    };
+    const counts = (query: string) =>
+      lanes(board, { ...emptyFilters, query }, true, true).map(
+        (lane) => lane.tasks.length,
+      );
+    expect(counts("K2-42")).toEqual([1, 1, 1, 1]);
+    expect(counts("k2-42")).toEqual([1, 1, 1, 1]);
+    expect(counts("OTHER-42")).toEqual([0, 0, 0, 0]);
+    expect(counts("42")).toEqual([1, 1, 1, 1]);
+    expect(
+      matches({ ...emptyFilters, query: "#" }, task({ number: null }), "kan"),
+    ).toBe(false);
+  });
+
+  it("keeps archived tasks out of the overdue filter", () => {
+    const board = {
+      ...data,
+      archivedTasks: [task({ status: "archived", dueDate: "2020-01-01" })],
+    };
+    const result = lanes(
+      board,
+      { ...emptyFilters, overdueOnly: true },
+      false,
+      true,
+    );
+    expect(result.at(-1)?.tasks).toEqual([]);
+    expect(result.at(-1)?.total).toBe(1);
   });
 
   it("filters tasks but keeps the unfiltered total", () => {

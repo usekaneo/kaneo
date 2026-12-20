@@ -1,3 +1,4 @@
+import { type LimitKind, limitKind } from "./limit-kind.js";
 import { formatWait, retryAfterMs } from "./retry-after.js";
 
 export type KaneoWorkspace = { id: string; name: string; slug?: string };
@@ -8,10 +9,12 @@ export type KaneoLabel = { id: string; name: string; color: string };
 export type KaneoMember = { id: string; name: string; email: string };
 
 // Kaneo denies a rate-limited key with 429 and a Retry-After that already
-// covers its silence window, so one wait is enough. Longer waits are usage
-// quotas (hours or days); failing beats an import that looks hung.
+// covers its silence window, so one wait is enough. Cap automatic waits so an
+// import doesn't look hung on long windows or exhausted usage quotas.
 const MAX_RATE_LIMIT_WAIT_MS = 5 * 60_000;
 const MAX_RATE_LIMIT_RETRIES = 3;
+
+type LimitHandler = (waitMs: number, kind: LimitKind) => void;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -34,12 +37,12 @@ export function normalizeBaseUrl(raw: string): string {
 export class KaneoClient {
   readonly baseUrl: string;
   private readonly apiKey: string;
-  private readonly onRateLimit: (waitMs: number) => void;
+  private readonly onRateLimit: LimitHandler;
 
   constructor(options: {
     baseUrl: string;
     apiKey: string;
-    onRateLimit?: (waitMs: number) => void;
+    onRateLimit?: LimitHandler;
   }) {
     this.baseUrl = normalizeBaseUrl(options.baseUrl);
     this.apiKey = options.apiKey;
@@ -158,20 +161,34 @@ export class KaneoClient {
     for (let attempt = 0; ; attempt++) {
       const res = await this.send(path, init);
       if (res.status !== 429) return this.parse<T>(path, res);
-      await res.body?.cancel();
-      const waitMs = retryAfterMs(res.headers.get("Retry-After"));
-      if (waitMs === null || attempt >= MAX_RATE_LIMIT_RETRIES) {
+      const received = Date.now();
+      const waitMs = retryAfterMs(res.headers.get("Retry-After"), received);
+      const kind = await limitKind(res);
+      const tooLong = waitMs !== null && waitMs > MAX_RATE_LIMIT_WAIT_MS;
+      if (waitMs === null || tooLong || attempt >= MAX_RATE_LIMIT_RETRIES) {
+        if (kind === "quota") {
+          const retry =
+            waitMs === null ? "" : `retry in about ${formatWait(waitMs)} or `;
+          throw new Error(
+            `Kaneo ${path}: API key usage limit reached (HTTP 429); ${retry}raise the key's limits`,
+          );
+        }
+        const wait = waitMs === null ? "" : ` for about ${formatWait(waitMs)}`;
+        const cap = tooLong
+          ? `, which exceeds the ${formatWait(MAX_RATE_LIMIT_WAIT_MS)} max wait`
+          : "";
+        if (kind === "unknown") {
+          throw new Error(
+            `Kaneo ${path}: HTTP 429${wait}${cap}. Check the API key's usage quota and rate limit before retrying.`,
+          );
+        }
         throw new Error(
-          `Kaneo ${path}: rate limited (HTTP 429), Kaneo throttled this API key; run again later`,
+          `Kaneo ${path}: rate limited (HTTP 429)${wait}${cap}. Run again later.`,
         );
       }
-      if (waitMs > MAX_RATE_LIMIT_WAIT_MS) {
-        throw new Error(
-          `Kaneo ${path}: API key usage limit reached (HTTP 429); retry in about ${formatWait(waitMs)} or raise the key's limits`,
-        );
-      }
-      this.onRateLimit(waitMs);
-      await sleep(waitMs);
+      this.onRateLimit(waitMs, kind);
+      const remaining = waitMs - Math.max(0, Date.now() - received);
+      if (remaining > 0) await sleep(remaining);
     }
   }
 

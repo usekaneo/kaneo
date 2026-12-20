@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, getTableColumns } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { projectTable, taskTable } from "../../database/schema";
@@ -10,8 +10,10 @@ import {
   validateDateRange,
 } from "../../utils/validate-dates";
 import type { z } from "../../openapi";
+import { boardDescription, descriptionDeferred } from "../description-pages";
 import type { patchTaskBody } from "../schema";
-import { resolveTaskStatusColumn } from "./resolve-task-status-column";
+import { lockTaskUpdateAccess } from "./lock-task-update-access";
+import { resolveTaskEditColumn } from "./resolve-task-edit-column";
 import {
   publishTaskMutation,
   recordTaskMutation,
@@ -36,7 +38,20 @@ export async function patchTask(
     columnId: undefined as string | null | undefined,
   };
 
+  const datesOnly = Object.keys(input).every(
+    (field) => field === "startDate" || field === "dueDate",
+  );
+  // Date-only edits never change the description. Use the same projection on
+  // both snapshots so deferring a large value cannot signal a text change.
+  const columns = datesOnly
+    ? {
+        ...getTableColumns(taskTable),
+        description: boardDescription,
+        descriptionDeferred,
+      }
+    : getTableColumns(taskTable);
   const { before, after } = await db.transaction(async (tx) => {
+    await lockTaskUpdateAccess(tx, workspaceId, actorId);
     // Lock the project before the task, matching the order used by moves.
     const [project] = await tx
       .select({ id: projectTable.id, workspaceId: projectTable.workspaceId })
@@ -55,7 +70,7 @@ export async function patchTask(
     }
 
     const [before] = await tx
-      .select()
+      .select(columns)
       .from(taskTable)
       .where(and(eq(taskTable.id, id), eq(taskTable.projectId, project.id)))
       .for("update");
@@ -72,9 +87,9 @@ export async function patchTask(
       );
     }
     if (changes.status !== undefined) {
-      changes.columnId = await resolveTaskStatusColumn(
+      changes.columnId = await resolveTaskEditColumn(
         tx,
-        project.id,
+        before,
         changes.status,
       );
     }
@@ -86,7 +101,7 @@ export async function patchTask(
       .update(taskTable)
       .set(changes)
       .where(eq(taskTable.id, id))
-      .returning();
+      .returning(columns);
     if (!after)
       throw new HTTPException(500, { message: "Failed to update task" });
     await recordTaskMutation(tx, before, changes, actorId);
@@ -100,6 +115,7 @@ export async function patchTask(
     title: after.title,
     status: after.status,
     userId: actorId,
+    ...(datesOnly ? { skipRecurrence: true } : {}),
   });
   return after;
 }

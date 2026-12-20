@@ -1,7 +1,13 @@
 import { create } from "zustand";
+import {
+  type SelectionTokens,
+  removeFromSelection,
+  selectionWithIds,
+} from "./remove-from-selection";
 
 interface BulkSelectionState {
   selectedTaskIds: Set<string>;
+  selectionTokens: SelectionTokens;
   isSelectMode: boolean;
   availableTaskIds: string[];
   selectionAnchorId: string | null;
@@ -14,6 +20,7 @@ interface BulkSelectionState {
   setSelectionAnchor: (taskId: string) => void;
   selectRange: (taskId: string) => void;
   clearSelection: () => void;
+  removeFromSelection: (submitted: SelectionTokens) => void;
   selectAll: () => void;
   selectTasks: (taskIds: string[]) => void;
   setAvailableTasks: (taskIds: string[]) => void;
@@ -24,8 +31,7 @@ interface BulkSelectionState {
 }
 
 const useBulkSelectionStore = create<BulkSelectionState>((set, get) => ({
-  selectedTaskIds: new Set(),
-  isSelectMode: false,
+  ...selectionWithIds(new Set()),
   availableTaskIds: [],
   selectionAnchorId: null,
   focusedTaskId: null,
@@ -33,8 +39,10 @@ const useBulkSelectionStore = create<BulkSelectionState>((set, get) => ({
 
   selectTask: (taskId: string) =>
     set((state) => ({
-      selectedTaskIds: new Set([...state.selectedTaskIds, taskId]),
-      isSelectMode: true,
+      ...selectionWithIds(
+        new Set([...state.selectedTaskIds, taskId]),
+        state.selectionTokens,
+      ),
       selectionAnchorId: taskId,
     })),
 
@@ -43,8 +51,7 @@ const useBulkSelectionStore = create<BulkSelectionState>((set, get) => ({
       const newSet = new Set(state.selectedTaskIds);
       newSet.delete(taskId);
       return {
-        selectedTaskIds: newSet,
-        isSelectMode: newSet.size > 0,
+        ...selectionWithIds(newSet, state.selectionTokens),
         selectionAnchorId: taskId,
       };
     }),
@@ -74,31 +81,39 @@ const useBulkSelectionStore = create<BulkSelectionState>((set, get) => ({
               Math.max(start, end) + 1,
             );
       return {
-        selectedTaskIds: new Set([...state.selectedTaskIds, ...range]),
-        isSelectMode: true,
+        ...selectionWithIds(
+          new Set([...state.selectedTaskIds, ...range]),
+          state.selectionTokens,
+        ),
         selectionAnchorId:
           start < 0 || end < 0 ? taskId : state.selectionAnchorId,
       };
     }),
 
+  removeFromSelection: (submitted) =>
+    set((state) => removeFromSelection(state, submitted)),
+
   clearSelection: () =>
     set({
-      selectedTaskIds: new Set(),
-      isSelectMode: false,
+      ...selectionWithIds(new Set()),
       selectionAnchorId: null,
     }),
 
   selectAll: () =>
     set((state) => ({
-      selectedTaskIds: new Set(state.availableTaskIds),
-      isSelectMode: true,
+      ...selectionWithIds(
+        new Set(state.availableTaskIds),
+        state.selectionTokens,
+      ),
       selectionAnchorId: null,
     })),
 
   selectTasks: (taskIds: string[]) =>
     set((state) => ({
-      selectedTaskIds: new Set([...state.selectedTaskIds, ...taskIds]),
-      isSelectMode: true,
+      ...selectionWithIds(
+        new Set([...state.selectedTaskIds, ...taskIds]),
+        state.selectionTokens,
+      ),
     })),
 
   setAvailableTasks: (taskIds: string[]) =>

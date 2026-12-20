@@ -54,6 +54,162 @@ const feedPath = (feed: Feed) =>
 describe("API integration: calendar feeds", () => {
   beforeEach(resetTestDatabase);
 
+  it("does not share unrelated provider-only tasks that match a catalog name", async () => {
+    const { member, project, labels, create, app } = await setup();
+    const [task] = await db
+      .insert(schema.taskTable)
+      .values({
+        projectId: project.id,
+        title: "Confidential",
+        dueDate: new Date(),
+      })
+      .returning();
+    await db.insert(schema.labelTable).values({
+      workspaceId: member.workspace.id,
+      taskId: task.id,
+      name: labels[0].name,
+      color: "red",
+    });
+    const feed = (await (await create()).json()) as Feed;
+    const text = await (await app.request(feedPath(feed))).text();
+    expect(text).toContain("BEGIN:VCALENDAR");
+    expect(text).not.toContain("Confidential");
+  });
+
+  it("keeps pre-upgrade feeds matching by current definition name without widening new subscriptions", async () => {
+    const { member, project, labels, create, app, endpoint } = await setup();
+    const workspaceId = member.workspace.id;
+    const { project: other } = await createProjectFixture({ workspaceId });
+    const { workspace: foreign } = await createWorkspaceMember();
+    const [existing, later, elsewhere, inconsistent, linked] = await db
+      .insert(schema.taskTable)
+      .values(
+        [
+          "Existing provider",
+          "Later provider",
+          "Other project",
+          "Other workspace",
+          "Assigned",
+        ].map((title, index) => ({
+          title,
+          projectId: index === 2 ? other.id : project.id,
+          number: index + 1,
+          dueDate: new Date(),
+        })),
+      )
+      .returning();
+    const definition = labels[0];
+    const label = { workspaceId, name: definition.name, color: "red" };
+    await db.insert(schema.labelTable).values([
+      { ...label, taskId: existing.id },
+      { ...label, taskId: elsewhere.id },
+      { ...label, taskId: inconsistent.id, workspaceId: foreign.id },
+      { ...label, taskId: linked.id, workspaceLabelId: definition.id },
+    ]);
+    // 2.52 stored bare definition IDs, even when the picker submitted a task copy.
+    const labelIds = [definition.id];
+    const [legacy] = await db
+      .insert(calendarFeedTable)
+      .values({
+        projectId: project.id,
+        labelIds,
+        token: "c".repeat(64),
+      })
+      .returning();
+    const current = (await (await create({ labelIds })).json()) as Feed;
+    expect(current.labelIds).toEqual(labelIds);
+    const listed = (await (await app.request(endpoint)).json()) as Feed[];
+    expect(listed.map((feed) => feed.labelIds)).toEqual([labelIds, labelIds]);
+    await db.insert(schema.labelTable).values({ ...label, taskId: later.id });
+    mockAnonymousSession();
+    const calendar = async (feed: Feed) =>
+      (await app.request(feedPath(feed))).text();
+    const before = await calendar(legacy);
+    expect(before).toContain("SUMMARY:Existing provider");
+    expect(before).toContain("SUMMARY:Later provider");
+    expect(before).toContain("SUMMARY:Assigned");
+    expect(before).not.toContain("Other project");
+    expect(before).not.toContain("Other workspace");
+    const strict = await calendar(current);
+    expect(strict).toContain("SUMMARY:Assigned");
+    expect(strict).not.toContain("provider");
+    await updateLabel(definition.id, "Renamed", "blue");
+    const renamed = await calendar(legacy);
+    expect(renamed).toContain("SUMMARY:Assigned");
+    expect(renamed).not.toContain("provider");
+    await db
+      .insert(schema.labelTable)
+      .values({ ...label, name: "Renamed", taskId: later.id });
+    expect(await calendar(legacy)).toContain("SUMMARY:Later provider");
+    expect(await calendar(current)).not.toContain("SUMMARY:Later provider");
+    await db
+      .update(schema.labelTable)
+      .set({ deletionStartedAt: new Date() })
+      .where(eq(schema.labelTable.id, definition.id));
+    expect(await calendar(legacy)).not.toContain("BEGIN:VEVENT");
+    await db
+      .delete(schema.labelTable)
+      .where(eq(schema.labelTable.id, definition.id));
+    await db.insert(schema.labelTable).values({ ...label, name: "Renamed" });
+    expect(await calendar(legacy)).not.toContain("BEGIN:VEVENT");
+    expect(await calendar(current)).not.toContain("BEGIN:VEVENT");
+  });
+
+  it("rejects a representative from a hidden project", async () => {
+    const { member, project, create } = await setup("admin");
+    const workspaceId = member.workspace.id;
+    const other = await createProjectFixture({ workspaceId });
+    const [task] = await db
+      .insert(schema.taskTable)
+      .values({
+        projectId: other.project.id,
+        title: "Hidden",
+      })
+      .returning();
+    const [copy] = await db
+      .insert(schema.labelTable)
+      .values({
+        workspaceId,
+        taskId: task.id,
+        name: "Secret",
+        color: "red",
+      })
+      .returning();
+    const [target] = await db
+      .insert(schema.taskTable)
+      .values({
+        projectId: project.id,
+        title: "Visible",
+      })
+      .returning();
+    const [otherCopy] = await db
+      .insert(schema.labelTable)
+      .values({
+        workspaceId,
+        taskId: target.id,
+        name: copy.name,
+        color: "red",
+      })
+      .returning();
+    await db.insert(schema.workspaceMemberAccessTable).values({
+      workspaceId,
+      userId: member.user.id,
+      projectAccess: "selected",
+    });
+    await db.insert(schema.workspaceMemberProjectTable).values({
+      workspaceId,
+      userId: member.user.id,
+      projectId: project.id,
+    });
+    expect((await create({ labelIds: [copy.id] })).status).toBe(400);
+    expect(
+      await db.query.labelTable.findMany({
+        where: eq(schema.labelTable.name, copy.name),
+      }),
+    ).toEqual(expect.arrayContaining([copy, otherCopy]));
+    expect((await create({ labelIds: [otherCopy.id] })).status).toBe(201);
+  });
+
   it.each([{}, { labelIds: [] }])(
     "includes all scheduled project tasks without label creation permission when labels are omitted or empty: %j",
     async (body) => {
@@ -183,12 +339,15 @@ describe("API integration: calendar feeds", () => {
         .map((task) => ({
           name:
             task.title === "Only maintenance" ? labels[1].name : labels[0].name,
+          workspaceLabelId:
+            task.title === "Only maintenance" ? labels[1].id : labels[0].id,
           color: "gray",
           workspaceId: member.workspace.id,
           taskId: task.id,
         })),
       {
         name: labels[1].name,
+        workspaceLabelId: labels[1].id,
         color: "gray",
         workspaceId: member.workspace.id,
         taskId: tasks[0].id,
@@ -259,6 +418,7 @@ describe("API integration: calendar feeds", () => {
         tasks.flatMap((task) =>
           labels.map((label) => ({
             name: label.name,
+            workspaceLabelId: label.id,
             color: "gray",
             workspaceId: member.workspace.id,
             taskId: task.id,
@@ -298,6 +458,7 @@ describe("API integration: calendar feeds", () => {
       .returning();
     await db.insert(schema.labelTable).values({
       name: labels[0].name,
+      workspaceLabelId: labels[0].id,
       color: "gray",
       workspaceId: member.workspace.id,
       taskId: task.id,
@@ -343,6 +504,7 @@ describe("API integration: calendar feeds", () => {
         .values(
           tasks.map((task) => ({
             name: labels[0].name,
+            workspaceLabelId: labels[0].id,
             color: "gray",
             workspaceId: member.workspace.id,
             taskId: task.id,
@@ -356,13 +518,9 @@ describe("API integration: calendar feeds", () => {
       const response = await create({ labelIds: [copies[0].id, copies[1].id] });
       expect(response.status).toBe(201);
       const feed = (await response.json()) as Feed;
-      const root = await db.query.labelTable.findFirst({
-        where: eq(schema.labelTable.id, feed.labelIds[0]),
-      });
-      expect(root?.taskId).toBeNull();
-      expect(root?.name).toBe(labels[0].name);
       expect(feed.labelIds).toHaveLength(1);
-      if (hasDefinition) expect(root?.id).toBe(labels[0].id);
+      if (hasDefinition) expect(feed.labelIds).toEqual([labels[0].id]);
+      else expect(feed.labelIds[0]).toMatch(/^project:/);
       await updateLabel(copies[0].id, "Unrelated", "gray");
       expect(await (await app.request(feedPath(feed))).text()).toContain(
         "SUMMARY:Remaining assignment",
@@ -373,52 +531,142 @@ describe("API integration: calendar feeds", () => {
       expect(await (await app.request(feedPath(feed))).text()).toContain(
         "SUMMARY:Remaining assignment",
       );
-      await updateLabel(feed.labelIds[0], "Renamed workspace label", "gray");
+      if (hasDefinition)
+        await updateLabel(labels[0].id, "Renamed workspace label", "gray");
       expect(await (await app.request(feedPath(feed))).text()).toContain(
         "SUMMARY:Remaining assignment",
       );
     },
   );
 
-  it("requires label creation permission only when a workspace definition is missing", async () => {
-    const { member, project, labels, create } =
-      await setup("calendar-publisher");
-    const [role] = await db
-      .insert(schema.workspaceRoleTable)
-      .values({
+  it.each([{ permissions: [] }, { permissions: ["create"] }])(
+    "never changes task assignments or creates workspace definitions for a publisher with label permissions %j",
+    async ({ permissions }) => {
+      const { member, project, labels, create, app, endpoint } =
+        await setup("calendar-publisher");
+      await db.insert(schema.workspaceRoleTable).values({
         workspaceId: member.workspace.id,
         role: "calendar-publisher",
-        permission: JSON.stringify({ project: ["share"] }),
-      })
-      .returning();
-    expect((await create({ labelIds: [labels[0].id] })).status).toBe(201);
-    const [task] = await db
+        permission: JSON.stringify({ project: ["share"], label: permissions }),
+      });
+      expect((await create({ labelIds: [labels[0].id] })).status).toBe(201);
+      const [task] = await db
+        .insert(schema.taskTable)
+        .values({
+          title: "Legacy assignment",
+          projectId: project.id,
+          dueDate: new Date(),
+        })
+        .returning();
+      const [copy] = await db
+        .insert(schema.labelTable)
+        .values({
+          name: "Legacy",
+          color: "gray",
+          workspaceId: member.workspace.id,
+          taskId: task.id,
+        })
+        .returning();
+      const response = await create({ labelIds: [copy.id] });
+      expect(response.status).toBe(201);
+      const feed = (await response.json()) as Feed;
+      expect((await app.request(endpoint + "/labels")).status).toBe(200);
+      expect(await (await app.request(feedPath(feed))).text()).toContain(
+        "SUMMARY:Legacy assignment",
+      );
+      expect(
+        await db
+          .select()
+          .from(schema.labelTable)
+          .where(eq(schema.labelTable.name, copy.name)),
+      ).toEqual([copy]);
+    },
+  );
+
+  it("resolves one visible representative to all matching project-only assignments without mixing catalog identities", async () => {
+    const { member, project, labels, create, app, endpoint } = await setup();
+    const workspaceId = member.workspace.id;
+    const other = await createProjectFixture({ workspaceId });
+    const [remote, first, second, linked, privateTask] = await db
       .insert(schema.taskTable)
-      .values({ title: "Legacy assignment", projectId: project.id })
+      .values(
+        [
+          "Another project",
+          "First local",
+          "Second local",
+          "Catalog task",
+          "Different name",
+        ].map((title, index) => ({
+          title,
+          number: index + 1,
+          projectId: index === 0 || index === 4 ? other.project.id : project.id,
+          dueDate: new Date(),
+        })),
+      )
       .returning();
-    const [copy] = await db
+    const [representative, local, , linkedCopy, otherOnly] = await db
       .insert(schema.labelTable)
-      .values({
-        name: "Legacy",
-        color: "gray",
-        workspaceId: member.workspace.id,
-        taskId: task.id,
-      })
+      .values(
+        [remote, first, second, linked, privateTask].map((task) => ({
+          workspaceId,
+          name: task.id === privateTask.id ? "Elsewhere" : labels[0].name,
+          color: "gray",
+          workspaceLabelId: task.id === linked.id ? labels[0].id : null,
+          taskId: task.id,
+        })),
+      )
       .returning();
-    expect((await create({ labelIds: [copy.id] })).status).toBe(403);
-    expect(
-      await db
-        .select()
-        .from(schema.labelTable)
-        .where(eq(schema.labelTable.name, "Legacy")),
-    ).toHaveLength(1);
+    const options = (await (
+      await app.request(endpoint + "/labels")
+    ).json()) as { id: string; name: string; scope: string }[];
+    const provider = options.find((option) => option.scope === "project");
+    expect(options).toHaveLength(3);
+    expect(provider?.name).toBe(labels[0].name);
+    expect(provider?.id).toBeTruthy();
+    expect(options).toContainEqual(
+      expect.objectContaining({ id: labels[0].id, scope: "workspace" }),
+    );
+    expect((await create({ labelIds: [otherOnly.id] })).status).toBe(400);
+    const otherOptions = (await (
+      await app.request(
+        "/api/calendar-feed/project/" + other.project.id + "/labels",
+      )
+    ).json()) as typeof options;
+    const foreign = otherOptions.find(
+      (option) => option.scope === "project" && option.name === labels[0].name,
+    );
+    expect(foreign?.id).toBeTruthy();
+    expect((await create({ labelIds: [foreign?.id] })).status).toBe(400);
+    const response = await create({ labelIds: [representative.id] });
+    expect(response.status).toBe(201);
+    const feed = (await response.json()) as Feed;
+    expect(feed.labelIds).toEqual([provider?.id]);
+    const direct = (await (
+      await create({ labelIds: feed.labelIds })
+    ).json()) as Feed;
+    const catalog = (await (
+      await create({ labelIds: [linkedCopy.id] })
+    ).json()) as Feed;
+    expect(catalog.labelIds).toEqual([labels[0].id]);
+    mockAnonymousSession();
+    for (const subscription of [feed, direct]) {
+      const events = await (await app.request(feedPath(subscription))).text();
+      expect(events).toContain("SUMMARY:First local");
+      expect(events).toContain("SUMMARY:Second local");
+      expect(events).not.toContain("Catalog task");
+      expect(events).not.toContain("Another project");
+    }
+    const catalogEvents = await (await app.request(feedPath(catalog))).text();
+    expect(catalogEvents).toContain("SUMMARY:Catalog task");
+    expect(catalogEvents).not.toContain("First local");
     await db
-      .update(schema.workspaceRoleTable)
-      .set({
-        permission: JSON.stringify({ project: ["share"], label: ["create"] }),
-      })
-      .where(eq(schema.workspaceRoleTable.id, role.id));
-    expect((await create({ labelIds: [copy.id] })).status).toBe(201);
+      .delete(schema.labelTable)
+      .where(eq(schema.labelTable.id, local.id));
+    await updateLabel(labels[0].id, "Renamed", "blue");
+    const afterRename = await (await app.request(feedPath(feed))).text();
+    expect(afterRename).toContain("SUMMARY:Second local");
+    expect(afterRename).not.toContain("First local");
+    expect(afterRename).not.toContain("Catalog task");
   });
 
   it("revokes one link without affecting others and cascades project deletion", async () => {
@@ -444,6 +692,7 @@ describe("API integration: calendar feeds", () => {
       const { app, endpoint, create } = await setup(role);
       expect((await create()).status).toBe(403);
       expect((await app.request(endpoint)).status).toBe(403);
+      expect((await app.request(`${endpoint}/labels`)).status).toBe(403);
       expect(
         (await app.request(`${endpoint}/anything`, { method: "DELETE" }))
           .status,
@@ -454,6 +703,9 @@ describe("API integration: calendar feeds", () => {
   it("rejects unauthenticated management requests and invalid secret links", async () => {
     mockAnonymousSession();
     const { app } = createApp();
+    expect(
+      (await app.request("/api/calendar-feed/project/missing/labels")).status,
+    ).toBe(401);
     for (const method of ["GET", "POST", "DELETE"]) {
       const path = `/api/calendar-feed/project/missing${method === "DELETE" ? "/feed" : ""}`;
       expect((await app.request(path, { method })).status).toBe(401);
@@ -500,6 +752,13 @@ describe("API integration: calendar feeds", () => {
     });
     session.mockRestore();
     mockAuthenticatedSession(outsider.user);
+    expect(
+      (
+        await app.request(
+          `${endpoint}/labels?workspaceId=${outsider.workspace.id}`,
+        )
+      ).status,
+    ).toBe(404);
     expect(
       (await app.request(`${endpoint}?workspaceId=${outsider.workspace.id}`))
         .status,

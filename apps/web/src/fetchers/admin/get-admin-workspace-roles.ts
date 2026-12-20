@@ -1,4 +1,5 @@
 import { client } from "@kaneo/libs";
+import { isStringList } from "@/fetchers/require-record-list";
 import { HttpError } from "@/lib/http-error";
 
 export async function getAdminWorkspaceRoles(workspaceId: string) {
@@ -10,5 +11,7 @@ export async function getAdminWorkspaceRoles(workspaceId: string) {
     throw await HttpError.fromResponse(response);
   }
 
-  return response.json();
+  const roles = await response.json();
+  if (!isStringList(roles)) throw new Error("Invalid role list");
+  return roles;
 }

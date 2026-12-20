@@ -143,7 +143,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("filtered board dragging", () => {
-  it("moves visible tasks in canonical state and sends one ordering mutation", () => {
+  it("moves visible tasks past a legacy maximum and sends one canonical ordering mutation", () => {
     const columns = [
       {
         id: "todo",
@@ -151,7 +151,7 @@ describe("filtered board dragging", () => {
         tasks: [
           { id: "a", status: "todo", position: 0 },
           { id: "hidden", status: "todo", position: 1 },
-          { id: "b", status: "todo", position: 2 },
+          { id: "b", status: "todo", position: 2_147_483_647 },
         ],
       },
     ];
@@ -183,6 +183,14 @@ describe("filtered board dragging", () => {
       ),
     ).toEqual(["hidden", "b", "a"]);
     expect(mocks.reorder).toHaveBeenCalledOnce();
+    expect(mocks.reorder.mock.calls[0][0]).toMatchObject({
+      expectedTasks: columns[0].tasks,
+      tasks: [
+        { id: "hidden", position: 0 },
+        { id: "b", position: 1 },
+        { id: "a", position: 2 },
+      ],
+    });
     mocks.success?.(null, mocks.reorder.mock.calls[0]?.[0]);
     expect(mocks.invalidateQueries).not.toHaveBeenCalledWith({
       queryKey: ["assigned-tasks"],
@@ -579,6 +587,7 @@ describe("cross-column dragging", () => {
     expect(shownIds(view, "doing")).toBe("c,d");
 
     fireEvent.click(view.getByText("drop-on-card"));
+    expect(mocks.setQueryData).not.toHaveBeenCalled();
     expect(mocks.reorder).not.toHaveBeenCalled();
   });
 
@@ -699,4 +708,21 @@ describe.each([
       "data-sort-hint",
     );
   });
+});
+
+it("never replays a queued card drop into a replaced same-slug column", () => {
+  const original = crossColumnBoard();
+  original.columns[0].columnId = "todo-id";
+  original.columns[1].columnId = "original";
+  mocks.project = original;
+  mocks.isFetching = true;
+  const view = render(<KanbanBoard project={original} />);
+  fireEvent.click(view.getByText("drop-c"));
+  const refreshed = structuredClone(original);
+  refreshed.columns[1].columnId = "replacement";
+  mocks.project = refreshed;
+  mocks.isFetching = false;
+  view.rerender(<KanbanBoard project={refreshed} />);
+  expect(mocks.reorder).not.toHaveBeenCalled();
+  expect(mocks.setQueryData).not.toHaveBeenCalled();
 });

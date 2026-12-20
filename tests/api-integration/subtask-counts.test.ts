@@ -6,9 +6,12 @@ import { eventContext } from "../../apps/api/src/events";
 import { createApp } from "../../apps/api/src/index";
 import deleteProject from "../../apps/api/src/project/controllers/delete-project";
 import { getPublicProject } from "../../apps/api/src/project/controllers/get-public-project";
+import bulkUpdateTasks from "../../apps/api/src/task/controllers/bulk-update-tasks";
 import deleteTask from "../../apps/api/src/task/controllers/delete-task";
+import getTask from "../../apps/api/src/task/controllers/get-task";
 import getTasks from "../../apps/api/src/task/controllers/get-tasks";
 import moveTask from "../../apps/api/src/task/controllers/move-task";
+import reorderTasks from "../../apps/api/src/task/controllers/reorder-tasks";
 import updateTaskStatus from "../../apps/api/src/task/controllers/update-task-status";
 import * as subtaskParents from "../../apps/api/src/task/get-subtask-parent-projects";
 import getTaskRelations from "../../apps/api/src/task-relation/controllers/get-task-relations";
@@ -148,6 +151,211 @@ describe("API integration: subtask counters", () => {
       completed: 1,
       total: 4,
     });
+  });
+
+  it("keeps an archived child's own final state only on the subtask side of a relation", async () => {
+    const { workspace, user } = await createWorkspaceMember();
+    const { project } = await createProjectFixture({
+      workspaceId: workspace.id,
+    });
+    const other = await createProjectFixture({ workspaceId: workspace.id });
+    const [shipped] = await db
+      .insert(schema.columnTable)
+      .values({
+        projectId: other.project.id,
+        slug: "shipped",
+        name: "Shipped",
+        isFinal: true,
+      })
+      .returning();
+    const parent = await addTask(project.id);
+    const done = await addTask(other.project.id, "shipped");
+    const open = await addTask(other.project.id);
+    await relate(parent.id, done.id);
+    await relate(parent.id, open.id);
+    await relate(parent.id, done.id, "blocks");
+    await relate(done.id, open.id);
+    for (const id of [done.id, open.id, done.id]) {
+      await updateTaskStatus({
+        id,
+        status: "archived",
+        currentUserId: user.id,
+      });
+    }
+    await db
+      .delete(schema.columnTable)
+      .where(eq(schema.columnTable.id, shipped.id));
+
+    expect(await countsFor(project.id, parent.id)).toEqual({
+      completed: 1,
+      total: 2,
+    });
+    const relations = await getTaskRelations(done.id, workspace.id, user.id);
+    const child = relations.find(
+      (r) => r.relationType === "subtask" && r.targetTaskId === done.id,
+    );
+    expect(child?.targetTask).toMatchObject({
+      status: "archived",
+      isCompleted: true,
+    });
+    expect(child?.targetTask).not.toHaveProperty("completedBeforeArchive");
+    expect(
+      relations.find((r) => r.relationType === "blocks")?.targetTask
+        ?.isCompleted,
+    ).toBe(false);
+    const asParent = relations.find((r) => r.sourceTaskId === done.id);
+    expect(asParent?.sourceTask?.isCompleted).toBe(false);
+    expect(asParent?.targetTask?.isCompleted).toBe(false);
+
+    await updateTaskStatus({
+      id: done.id,
+      status: "to-do",
+      currentUserId: user.id,
+    });
+    expect(await countsFor(project.id, parent.id)).toEqual({
+      completed: 0,
+      total: 2,
+    });
+    await updateTaskStatus({
+      id: done.id,
+      status: "archived",
+      currentUserId: user.id,
+    });
+    expect(await countsFor(project.id, parent.id)).toEqual({
+      completed: 0,
+      total: 2,
+    });
+  });
+
+  it("keeps the archived completion snapshot through PATCH edits and resets it on reopening", async () => {
+    const { workspace, user } = await createWorkspaceMember();
+    const { project } = await createProjectFixture({
+      workspaceId: workspace.id,
+    });
+    const parent = await addTask(project.id);
+    const child = await addTask(project.id, "done");
+    await relate(parent.id, child.id);
+    mockAuthenticatedSession(user);
+    const { app } = createApp();
+    async function patch(changes: { status?: string; title?: string }) {
+      const response = await app.request(`/api/task/${child.id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(changes),
+      });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject(changes);
+      return countsFor(project.id, parent.id);
+    }
+
+    expect(await patch({ status: "archived" })).toEqual({
+      completed: 1,
+      total: 1,
+    });
+    expect(await patch({ title: "Archived child" })).toEqual({
+      completed: 1,
+      total: 1,
+    });
+    expect(await patch({ status: "to-do" })).toEqual({
+      completed: 0,
+      total: 1,
+    });
+    expect(await patch({ status: "archived" })).toEqual({
+      completed: 0,
+      total: 1,
+    });
+  });
+
+  it("uses the child's column ID for duplicate slugs and never guesses that an ambiguous legacy child was completed", async () => {
+    const { workspace, user } = await createWorkspaceMember();
+    const { project, columns } = await createProjectFixture({
+      workspaceId: workspace.id,
+    });
+    const [open] = await db
+      .insert(schema.columnTable)
+      .values({
+        projectId: project.id,
+        slug: columns.done.slug,
+        name: "Open duplicate",
+        isFinal: false,
+      })
+      .returning();
+    const parent = await addTask(project.id);
+    const children = await db
+      .insert(schema.taskTable)
+      .values(
+        [columns.done.id, open.id, null].map((columnId) => ({
+          projectId: project.id,
+          title: "Duplicate slug",
+          status: columns.done.slug,
+          number: null,
+          columnId,
+        })),
+      )
+      .returning();
+    for (const child of children) await relate(parent.id, child.id);
+    const progress = async () => {
+      const relations = await getTaskRelations(
+        parent.id,
+        workspace.id,
+        user.id,
+      );
+      return children.map(
+        (child) =>
+          relations.find((rel) => rel.targetTaskId === child.id)?.targetTask
+            ?.isCompleted,
+      );
+    };
+    const active = await progress();
+    await bulkUpdateTasks({
+      taskIds: children.map((child) => child.id),
+      operation: "updateStatus",
+      value: "archived",
+      userId: user.id,
+    });
+    expect(await progress()).toEqual([true, false, false]);
+    expect(active).toEqual([true, false, false]);
+    expect(await countsFor(project.id, parent.id)).toEqual({
+      completed: 1,
+      total: 3,
+    });
+  });
+
+  it("preserves mixed bulk and reorder progress on the public board and card refresh", async () => {
+    const { workspace, user } = await createWorkspaceMember();
+    const { project } = await createProjectFixture({
+      workspaceId: workspace.id,
+    });
+    await db
+      .update(schema.projectTable)
+      .set({ isPublic: true })
+      .where(eq(schema.projectTable.id, project.id));
+    const parent = await addTask(project.id);
+    const done = await addTask(project.id, "done");
+    const open = await addTask(project.id, "planned");
+    const reordered = await addTask(project.id, "done");
+    const unknown = await addTask(project.id, "archived");
+    for (const task of [done, open, reordered, unknown])
+      await relate(parent.id, task.id);
+    await bulkUpdateTasks({
+      taskIds: [done.id, open.id, unknown.id],
+      operation: "updateStatus",
+      value: "archived",
+      userId: user.id,
+    });
+    await reorderTasks(
+      project.id,
+      [{ id: reordered.id, position: 100, status: "archived" }],
+      user.id,
+    );
+    expect(await getTask(done.id, true, user.id)).toMatchObject({
+      parentSubtaskCounts: [{ taskId: parent.id, completed: 2, total: 4 }],
+    });
+    const board = await getPublicProject(project.id);
+    expect(
+      board.columns.flatMap((c) => c.tasks).find((t) => t.id === parent.id)
+        ?.subtaskCounts,
+    ).toEqual({ completed: 2, total: 4 });
   });
 
   it("returns zero for empty tasks and reflects completion, reopening, unlinking, and deletion", async () => {

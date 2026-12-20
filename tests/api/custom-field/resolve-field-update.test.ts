@@ -14,6 +14,15 @@ const dropdown: CurrentCustomField = {
 };
 
 describe("resolveFieldUpdate", () => {
+  it("keeps a default consistent with its normalized choice, without trimming free text", () => {
+    expect(
+      resolveFieldUpdate(dropdown, { defaultValue: " Small " }).defaultValue,
+    ).toBe("Small");
+    const text = { ...dropdown, type: "text", options: null };
+    expect(
+      resolveFieldUpdate(text, { defaultValue: " keep " }).defaultValue,
+    ).toBe(" keep ");
+  });
   it("keeps what the request leaves out", () => {
     expect(resolveFieldUpdate(dropdown, { name: "  T-shirt size " })).toEqual({
       ...dropdown,

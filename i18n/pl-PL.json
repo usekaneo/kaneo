@@ -835,7 +835,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Termin zadania wkrótce",
-				"content": "Termin zadania {{taskTitle}} upływa za {{leadTime}}"
+				"content": "Termin zadania {{taskTitle}} upływa za {{leadTime}}",
+				"contentSoon": "Zbliża się termin zadania „{{taskTitle}}”"
 			},
 			"task_overdue": {
 				"title": "Zadanie po terminie",
@@ -1555,7 +1556,7 @@
 			"eventComments": "Komentarze i wzmianki",
 			"eventCommentsHint": "Nowe komentarze do Twoich zadań i każda @wzmianka o Tobie.",
 			"eventDueDateReminders": "Przypomnienia o terminach",
-			"eventPreferencesDescription": "Twoje własne komentarze, wzmianki i zmiany statusu nigdy nie wysyłają Ci powiadomień.",
+			"eventPreferencesDescription": "Nie otrzymasz powiadomień o własnych przypisaniach zadań, komentarzach, wzmiankach ani zmianach statusu.",
 			"eventPreferencesTitle": "Powiadamiaj mnie o",
 			"eventStatusChanges": "Zmiany statusu",
 			"eventTaskAssignments": "Przypisania",
@@ -1617,7 +1618,7 @@
 			"webhookUrlPlaceholder": "https://example.com/webhooks/kaneo",
 			"channelNotConnected": "Niepołączony",
 			"channelOff": "Wyłączony",
-			"channelsDescription": "Powiadomienia zawsze pojawiają się w Kaneo. Połącz kanał, aby otrzymywać je także gdzie indziej.",
+			"channelsDescription": "Aby otrzymywać powiadomienia poza Kaneo, połącz kanał i skonfiguruj poniżej swoje obszary robocze.",
 			"channelsTitle": "Kanały",
 			"configure": "Konfiguruj",
 			"configureChannel": "Konfiguruj {{channel}}",
@@ -1667,7 +1668,7 @@
 			"stopSending": "Zatrzymaj wysyłanie",
 			"stopSendingDescription": "Powiadomienia z tego obszaru roboczego będą widoczne tylko w Kaneo.",
 			"stopSendingTitle": "Zatrzymać wysyłanie z {{workspaceName}}?",
-			"workspacesDescription": "Wybierz, które obszary robocze i projekty mogą korzystać z Twoich kanałów.",
+			"workspacesDescription": "Aby otrzymywać powiadomienia poza Kaneo, wybierz kanały i zapisz regułę dla każdego obszaru roboczego.",
 			"workspacesTitle": "Obszary robocze"
 		},
 		"preferences": "Preferencje",
@@ -2599,7 +2600,8 @@
 			"revokeConfirm": "Unieważnij kanał",
 			"revokeConfirmDescription": "Aplikacje kalendarza korzystające z tego linku przestaną otrzymywać aktualizacje. Tej operacji nie można cofnąć.",
 			"revokeConfirmTitle": "Unieważnić ten kanał?",
-			"revoking": "Unieważnianie…"
+			"revoking": "Unieważnianie…",
+			"projectLabel": "{{name}} (tylko w tym projekcie)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {
@@ -3627,7 +3629,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "Wymaga SMTP",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -3761,9 +3763,6 @@
 				"noDueDate": "Brak terminu"
 			},
 			"moveAll": "Przenieś wszystko",
-			"moveAllConfirm": "Przenieść wszystkie zaplanowane zadania ({{count}}) do „Do zrobienia”?",
-			"moveAllSuccess": "Przeniesiono {{count}} zadań do „Do zrobienia”",
-			"moveAllTooltip": "Przenieś wszystkie zaplanowane do „Do zrobienia”",
 			"noTasksInSection": "Brak zadań: {{section}}",
 			"noTasksToMove": "Brak zaplanowanych zadań do przeniesienia",
 			"pageTitle": "Backlog użytkownika {{name}}",
@@ -3771,7 +3770,12 @@
 			"sections": {
 				"archived": "Zarchiwizowane",
 				"planned": "Zaplanowane"
-			}
+			},
+			"moveAllToColumnConfirm": "Przenieść wszystkie zaplanowane zadania ({{count}}) do kolumny „{{column}}”?",
+			"moveAllToColumnSuccess": "Przeniesiono zadania ({{count}}) do kolumny „{{column}}”",
+			"moveAllToBoardTooltip": "Przenieś wszystkie zaplanowane zadania na tablicę",
+			"noOpenColumn": "Przed przeniesieniem zadań dodaj do tablicy otwartą kolumnę z unikatowym statusem.",
+			"moveAllChanged": "Backlog lub kolumna docelowa uległy zmianie. Sprawdź backlog i spróbuj ponownie."
 		},
 		"boardFilters": {
 			"operators": {
@@ -4626,6 +4630,7 @@
 			"deviceFailed": "Logowanie urządzenia nie powiodło się (HTTP {{status}}).",
 			"apiKeyRejected": "Ten klucz API został odrzucony.",
 			"signInRejected": "Serwer nie zaakceptował logowania.",
+			"unsupportedImage": "Ten format obrazu nie jest obsługiwany. Wybierz inny obraz.",
 			"uploadFailed": "Przesyłanie nie powiodło się ({{status}})"
 		},
 		"signIn": {

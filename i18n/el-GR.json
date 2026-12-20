@@ -678,7 +678,7 @@
 			"toastRuleSavedGeneric": "Ο κανόνας ειδοποιήσεων χώρου εργασίας αποθηκεύτηκε",
 			"toastRuleRemovedGeneric": "Ο κανόνας ειδοποιήσεων χώρου εργασίας αφαιρέθηκε",
 			"eventPreferencesTitle": "Να ειδοποιούμαι για",
-			"eventPreferencesDescription": "Τα δικά σας σχόλια, οι αναφορές και οι αλλαγές κατάστασης δεν σας ειδοποιούν ποτέ.",
+			"eventPreferencesDescription": "Δεν θα λαμβάνετε ειδοποιήσεις για αναθέσεις, σχόλια, αναφορές ή αλλαγές κατάστασης που κάνετε εσείς.",
 			"eventTaskAssignments": "Αναθέσεις",
 			"eventComments": "Σχόλια και αναφορές",
 			"eventCommentsHint": "Νέα σχόλια στις εργασίες σας και όποτε κάποιος σας αναφέρει με @.",
@@ -689,7 +689,7 @@
 			"saveEventPreferences": "Αποθήκευση τύπων ειδοποιήσεων",
 			"channelNotConnected": "Μη συνδεδεμένο",
 			"channelOff": "Ανενεργό",
-			"channelsDescription": "Οι ειδοποιήσεις εμφανίζονται πάντα στο Kaneo. Συνδέστε ένα κανάλι για να τις λαμβάνετε και αλλού.",
+			"channelsDescription": "Για να λαμβάνετε ειδοποιήσεις εκτός Kaneo, συνδέστε ένα κανάλι και ρυθμίστε τους χώρους εργασίας σας παρακάτω.",
 			"channelsTitle": "Κανάλια",
 			"configure": "Ρύθμιση",
 			"configureChannel": "Ρύθμιση {{channel}}",
@@ -733,7 +733,7 @@
 			"stopSending": "Διακοπή αποστολής",
 			"stopSendingDescription": "Οι ειδοποιήσεις από αυτόν τον χώρο εργασίας θα εμφανίζονται μόνο στο Kaneo.",
 			"stopSendingTitle": "Διακοπή αποστολής από το {{workspaceName}};",
-			"workspacesDescription": "Επιλέξτε ποιοι χώροι εργασίας και ποια έργα μπορούν να χρησιμοποιούν τα κανάλια σας.",
+			"workspacesDescription": "Για να λαμβάνετε ειδοποιήσεις εκτός Kaneo, επιλέξτε κανάλια και αποθηκεύστε έναν κανόνα για κάθε χώρο εργασίας.",
 			"workspacesTitle": "Χώροι εργασίας"
 		},
 		"preferencesPage": {
@@ -1887,7 +1887,8 @@
 			"revokeConfirm": "Ανάκληση ροής",
 			"revokeConfirmDescription": "Οι εφαρμογές ημερολογίου που χρησιμοποιούν αυτόν τον σύνδεσμο σταματούν να λαμβάνουν ενημερώσεις. Αυτή η ενέργεια δεν μπορεί να αναιρεθεί.",
 			"revokeConfirmTitle": "Ανάκληση αυτής της ροής;",
-			"revoking": "Γίνεται ανάκληση…"
+			"revoking": "Γίνεται ανάκληση…",
+			"projectLabel": "{{name}} (μόνο σε αυτό το έργο)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {
@@ -2839,7 +2840,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "Απαιτείται SMTP",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -3171,7 +3172,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Η εργασία λήγει σύντομα",
-				"content": "Η εργασία {{taskTitle}} λήγει σε {{leadTime}}"
+				"content": "Η εργασία {{taskTitle}} λήγει σε {{leadTime}}",
+				"contentSoon": "Η προθεσμία για την εργασία «{{taskTitle}}» πλησιάζει"
 			},
 			"task_overdue": {
 				"title": "Εκπρόθεσμη εργασία",
@@ -3627,10 +3629,7 @@
 		"backlog": {
 			"pageTitle": "Backlog του {{name}}",
 			"noTasksToMove": "Δεν υπάρχουν προγραμματισμένες εργασίες για μετακίνηση",
-			"moveAllConfirm": "Να μετακινηθούν και οι {{count}} προγραμματισμένες εργασίες στο Προς υλοποίηση;",
-			"moveAllSuccess": "Μετακινήθηκαν {{count}} εργασίες στο Προς υλοποίηση",
 			"plan": "Προγραμματισμός",
-			"moveAllTooltip": "Μετακίνηση όλων των προγραμματισμένων στο Προς υλοποίηση",
 			"moveAll": "Μετακίνηση όλων",
 			"addTask": "Προσθήκη εργασίας",
 			"sections": {
@@ -3642,7 +3641,12 @@
 				"dueThisWeek": "Λήγει αυτή την εβδομάδα",
 				"dueNextWeek": "Λήγει την επόμενη εβδομάδα",
 				"noDueDate": "Χωρίς ημερομηνία λήξης"
-			}
+			},
+			"moveAllToColumnConfirm": "Να μετακινηθούν όλες οι προγραμματισμένες εργασίες ({{count}}) στη στήλη «{{column}}»;",
+			"moveAllToColumnSuccess": "Οι εργασίες ({{count}}) μετακινήθηκαν στη στήλη «{{column}}»",
+			"moveAllToBoardTooltip": "Μετακίνηση όλων των προγραμματισμένων εργασιών στον πίνακα",
+			"noOpenColumn": "Πριν μετακινήσετε εργασίες, προσθέστε στον πίνακα μια ανοιχτή στήλη με μοναδική κατάσταση.",
+			"moveAllChanged": "Το backlog ή η στήλη προορισμού άλλαξε. Ελέγξτε το backlog και δοκιμάστε ξανά."
 		},
 		"sort": {
 			"direction": "Κατεύθυνση",
@@ -4472,6 +4476,7 @@
 			"deviceFailed": "Η σύνδεση συσκευής απέτυχε (HTTP {{status}}).",
 			"apiKeyRejected": "Το κλειδί API απορρίφθηκε.",
 			"signInRejected": "Ο διακομιστής δεν αποδέχτηκε τη σύνδεση.",
+			"unsupportedImage": "Αυτή η μορφή εικόνας δεν υποστηρίζεται. Επιλέξτε άλλη εικόνα.",
 			"uploadFailed": "Η μεταφόρτωση απέτυχε ({{status}})"
 		},
 		"signIn": {

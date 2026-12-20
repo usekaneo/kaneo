@@ -24,6 +24,12 @@ describe("getLocaleLabel", () => {
     expect(label("ja-JP")).toBe("日本語");
   });
 
+  it("capitalizes language names that Intl gives in lowercase", () => {
+    expect(label("da-DK")).toBe("Dansk");
+    expect(label("es-ES")).toBe("Español");
+    expect(label("ru-RU")).toBe("Русский");
+  });
+
   it("gives every supported locale a unique label", () => {
     const labels = supportedLocales.map(label);
     expect(new Set(labels).size).toBe(labels.length);

@@ -649,7 +649,7 @@
 			"webhookSecretHintOptional": "Kaneo sẽ ký nội dung yêu cầu khi có khóa bí mật.",
 			"connectWebhook": "Kết nối webhook",
 			"eventPreferencesTitle": "Thông báo cho tôi về",
-			"eventPreferencesDescription": "Bình luận, lượt nhắc đến và thay đổi trạng thái của chính bạn sẽ không gửi thông báo cho bạn.",
+			"eventPreferencesDescription": "Bạn sẽ không nhận được thông báo về các lượt phân công, bình luận, lượt nhắc đến hoặc thay đổi trạng thái do chính bạn thực hiện.",
 			"eventTaskAssignments": "Giao việc",
 			"eventComments": "Bình luận và nhắc đến",
 			"eventCommentsHint": "Bình luận mới trên công việc của bạn và khi có người @nhắc đến bạn.",
@@ -684,7 +684,7 @@
 			"toastRuleRemovedGeneric": "Đã gỡ quy tắc thông báo không gian làm việc",
 			"channelNotConnected": "Chưa kết nối",
 			"channelOff": "Tắt",
-			"channelsDescription": "Thông báo luôn hiển thị trong Kaneo. Kết nối một kênh để nhận thông báo ở nơi khác nữa.",
+			"channelsDescription": "Để nhận thông báo bên ngoài Kaneo, hãy kết nối một kênh và thiết lập các không gian làm việc bên dưới.",
 			"channelsTitle": "Kênh",
 			"configure": "Cấu hình",
 			"configureChannel": "Cấu hình {{channel}}",
@@ -725,7 +725,7 @@
 			"stopSending": "Ngừng gửi",
 			"stopSendingDescription": "Thông báo từ không gian làm việc này sẽ chỉ hiển thị trong Kaneo.",
 			"stopSendingTitle": "Ngừng gửi từ {{workspaceName}}?",
-			"workspacesDescription": "Chọn không gian làm việc và dự án nào có thể dùng các kênh của bạn.",
+			"workspacesDescription": "Để nhận thông báo bên ngoài Kaneo, hãy chọn các kênh và lưu một quy tắc cho mỗi không gian làm việc.",
 			"workspacesTitle": "Không gian làm việc"
 		},
 		"preferencesPage": {
@@ -1877,7 +1877,8 @@
 			"revokeConfirm": "Thu hồi nguồn cấp",
 			"revokeConfirmDescription": "Các ứng dụng lịch dùng liên kết này sẽ ngừng nhận cập nhật. Thao tác này không thể hoàn tác.",
 			"revokeConfirmTitle": "Thu hồi nguồn cấp này?",
-			"revoking": "Đang thu hồi…"
+			"revoking": "Đang thu hồi…",
+			"projectLabel": "{{name}} (chỉ trong dự án này)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {
@@ -2791,7 +2792,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "Cần có SMTP",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -3120,7 +3121,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Công việc sắp đến hạn",
-				"content": "{{taskTitle}} sẽ đến hạn trong {{leadTime}}"
+				"content": "{{taskTitle}} sẽ đến hạn trong {{leadTime}}",
+				"contentSoon": "{{taskTitle}} sắp đến hạn"
 			},
 			"task_overdue": {
 				"title": "Công việc quá hạn",
@@ -3569,10 +3571,7 @@
 		"backlog": {
 			"pageTitle": "Backlog của {{name}}",
 			"noTasksToMove": "Không có công việc đã lên kế hoạch để di chuyển",
-			"moveAllConfirm": "Di chuyển tất cả {{count}} công việc đã lên kế hoạch sang Cần làm?",
-			"moveAllSuccess": "Đã di chuyển {{count}} công việc sang Cần làm",
 			"plan": "Lên kế hoạch",
-			"moveAllTooltip": "Di chuyển tất cả công việc đã lên kế hoạch sang Cần làm",
 			"moveAll": "Di chuyển tất cả",
 			"addTask": "Thêm công việc",
 			"sections": {
@@ -3584,7 +3583,12 @@
 				"dueThisWeek": "Đến hạn tuần này",
 				"dueNextWeek": "Đến hạn tuần sau",
 				"noDueDate": "Không có ngày đến hạn"
-			}
+			},
+			"moveAllToColumnConfirm": "Chuyển tất cả {{count}} công việc đã lên kế hoạch sang cột “{{column}}”?",
+			"moveAllToColumnSuccess": "Đã chuyển {{count}} công việc sang cột “{{column}}”",
+			"moveAllToBoardTooltip": "Chuyển tất cả công việc đã lên kế hoạch sang bảng",
+			"noOpenColumn": "Trước khi chuyển công việc, hãy thêm vào bảng một cột mở có trạng thái không trùng với cột nào khác.",
+			"moveAllChanged": "Backlog hoặc cột đích đã thay đổi. Hãy xem lại backlog rồi thử lại."
 		},
 		"sort": {
 			"direction": "Chiều",
@@ -4395,6 +4399,7 @@
 			"deviceFailed": "Đăng nhập bằng thiết bị thất bại (HTTP {{status}}).",
 			"apiKeyRejected": "Khóa API đã bị từ chối.",
 			"signInRejected": "Máy chủ không chấp nhận đăng nhập.",
+			"unsupportedImage": "Định dạng ảnh này không được hỗ trợ. Hãy chọn ảnh khác.",
 			"uploadFailed": "Tải lên thất bại ({{status}})"
 		},
 		"signIn": {

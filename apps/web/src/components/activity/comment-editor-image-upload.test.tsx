@@ -1,9 +1,17 @@
-import { act, fireEvent, render, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { Extension } from "@tiptap/core";
 import TaskItem from "@tiptap/extension-task-item";
 import { EditorView } from "@tiptap/pm/view";
 import type { Editor } from "@tiptap/react";
 import {
+  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -134,6 +142,8 @@ beforeAll(() => {
   });
 });
 
+afterEach(cleanup);
+
 beforeEach(() => {
   mocks.editors.length = 0;
   vi.mocked(toast.error).mockClear();
@@ -173,6 +183,10 @@ describe("CommentEditor image upload insertion", () => {
     });
 
     expect(currentEditor.getHTML()).toContain("/api/asset/asset-9");
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(screen.getByRole("status").textContent).toContain(
+      "activity:comment.editor.imageUploaded",
+    );
     expect(onChange).toHaveBeenCalledWith(
       expect.stringContaining("/api/asset/asset-9"),
     );
@@ -274,11 +288,18 @@ describe("CommentEditor image upload insertion", () => {
     const posAtCoords = vi
       .spyOn(EditorView.prototype, "posAtCoords")
       .mockReturnValue({ pos: 1, inside: -1 });
-    uploadMock.mockImplementation(async ({ file }) => ({
-      ...asset,
-      url: `/api/asset/${file.name}`,
-      filename: file.name,
-    }));
+    let finish!: () => void;
+    const uploads = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    uploadMock.mockImplementation(async ({ file }) => {
+      await uploads;
+      return {
+        ...asset,
+        url: `/api/asset/${file.name}`,
+        filename: file.name,
+      };
+    });
     try {
       render(<CommentEditor value="" onChange={() => {}} taskId="task-1" />);
       await waitFor(() => expect(latestEditor()).toBeDefined());
@@ -291,8 +312,13 @@ describe("CommentEditor image upload insertion", () => {
         dataTransfer: { files, getData: () => "" },
       });
 
-      await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(2));
       expect(uploadMock).toHaveBeenCalledTimes(2);
+      await act(async () => finish());
+      expect(toast.dismiss).toHaveBeenCalledTimes(2);
+      expect(toast.success).not.toHaveBeenCalled();
+      const status = screen.getByRole("status");
+      expect(status).toHaveTextContent("first.png");
+      expect(status).toHaveTextContent("second.png");
       expect(editor.getHTML()).toContain("/api/asset/first.png");
       expect(editor.getHTML()).toContain("/api/asset/second.png");
     } finally {

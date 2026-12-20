@@ -688,7 +688,7 @@
 			"toastRuleSavedGeneric": "Правило сповіщень робочого простору збережено",
 			"toastRuleRemovedGeneric": "Правило сповіщень робочого простору видалено",
 			"eventPreferencesTitle": "Сповіщати мене про",
-			"eventPreferencesDescription": "Ваші власні коментарі, згадки та зміни статусу ніколи не створюють для вас сповіщень.",
+			"eventPreferencesDescription": "Ви не отримуватимете сповіщень про власні призначення завдань, коментарі, згадки чи зміни статусу.",
 			"eventTaskAssignments": "Призначення",
 			"eventComments": "Коментарі та згадки",
 			"eventCommentsHint": "Нові коментарі до ваших завдань і всі, хто @згадує вас.",
@@ -699,7 +699,7 @@
 			"saveEventPreferences": "Зберегти типи сповіщень",
 			"channelNotConnected": "Не підключено",
 			"channelOff": "Вимк.",
-			"channelsDescription": "Сповіщення завжди відображаються в Kaneo. Підключіть канал, щоб отримувати їх і деінде.",
+			"channelsDescription": "Щоб отримувати сповіщення за межами Kaneo, підключіть канал і налаштуйте робочі області нижче.",
 			"channelsTitle": "Канали",
 			"configure": "Налаштувати",
 			"configureChannel": "Налаштувати {{channel}}",
@@ -749,7 +749,7 @@
 			"stopSending": "Зупинити надсилання",
 			"stopSendingDescription": "Сповіщення з цього робочого простору відображатимуться лише в Kaneo.",
 			"stopSendingTitle": "Зупинити надсилання з {{workspaceName}}?",
-			"workspacesDescription": "Виберіть, які робочі простори та проєкти можуть використовувати ваші канали.",
+			"workspacesDescription": "Щоб отримувати сповіщення за межами Kaneo, виберіть канали й збережіть правило для кожної робочої області.",
 			"workspacesTitle": "Робочі простори"
 		},
 		"preferencesPage": {
@@ -1907,7 +1907,8 @@
 			"revokeConfirm": "Відкликати стрічку",
 			"revokeConfirmDescription": "Застосунки календаря, що використовують це посилання, перестануть отримувати оновлення. Цю дію неможливо скасувати.",
 			"revokeConfirmTitle": "Відкликати цю стрічку?",
-			"revoking": "Відкликання…"
+			"revoking": "Відкликання…",
+			"projectLabel": "{{name}} (лише в цьому проєкті)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {
@@ -2935,7 +2936,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "Потрібен SMTP",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -3273,7 +3274,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Наближається термін завдання",
-				"content": "Термін виконання завдання {{taskTitle}} спливає через {{leadTime}}"
+				"content": "Термін виконання завдання {{taskTitle}} спливає через {{leadTime}}",
+				"contentSoon": "Наближається термін виконання завдання «{{taskTitle}}»"
 			},
 			"task_overdue": {
 				"title": "Завдання прострочено",
@@ -3743,10 +3745,7 @@
 		"backlog": {
 			"pageTitle": "Беклог {{name}}",
 			"noTasksToMove": "Немає запланованих завдань для переміщення",
-			"moveAllConfirm": "Перемістити всі {{count}} заплановані завдання до «До виконання»?",
-			"moveAllSuccess": "{{count}} завдань переміщено до «До виконання»",
 			"plan": "Запланувати",
-			"moveAllTooltip": "Перемістити всі заплановані до «До виконання»",
 			"moveAll": "Перемістити всі",
 			"addTask": "Додати завдання",
 			"sections": {
@@ -3758,7 +3757,12 @@
 				"dueThisWeek": "Термін цього тижня",
 				"dueNextWeek": "Термін наступного тижня",
 				"noDueDate": "Без дати завершення"
-			}
+			},
+			"moveAllToColumnConfirm": "Перемістити всі заплановані завдання ({{count}}) до стовпця «{{column}}»?",
+			"moveAllToColumnSuccess": "Завдання ({{count}}) переміщено до стовпця «{{column}}»",
+			"moveAllToBoardTooltip": "Перемістити всі заплановані завдання на дошку",
+			"noOpenColumn": "Перш ніж переміщувати завдання, додайте на дошку відкритий стовпець з унікальним статусом.",
+			"moveAllChanged": "Беклог або стовпець призначення змінився. Перегляньте беклог і спробуйте ще раз."
 		},
 		"sort": {
 			"direction": "Напрямок",
@@ -4626,6 +4630,7 @@
 			"deviceFailed": "Не вдалося увійти з пристрою (HTTP {{status}}).",
 			"apiKeyRejected": "Цей API-ключ відхилено.",
 			"signInRejected": "Сервер не прийняв вхід.",
+			"unsupportedImage": "Цей формат зображення не підтримується. Виберіть інше зображення.",
 			"uploadFailed": "Не вдалося завантажити ({{status}})"
 		},
 		"signIn": {

@@ -1,27 +1,21 @@
 import { client } from "@kaneo/libs";
-
+import type { InferRequestType } from "hono/client";
 import { HttpError } from "@/lib/http-error";
 
-type BulkOperationType =
-  | "updateStatus"
-  | "updatePriority"
-  | "updateAssignee"
-  | "delete"
-  | "addLabel"
-  | "removeLabel"
-  | "updateDueDate";
+type BulkRequest = InferRequestType<typeof client.task.bulk.$patch>["json"];
+export type ExpectedColumn = BulkRequest["expectedColumn"];
 
-async function bulkOperation({
-  taskIds,
-  operation,
-  value,
-}: {
-  taskIds: string[];
-  operation: BulkOperationType;
-  value?: string | null;
-}) {
+async function bulkOperation(json: BulkRequest) {
   const response = await client.task.bulk.$patch({
-    json: { taskIds, operation, value },
+    json:
+      json.operation === "updateDueDate" && json.value
+        ? {
+            ...json,
+            dueDateTimeZone:
+              json.dueDateTimeZone ??
+              Intl.DateTimeFormat().resolvedOptions().timeZone,
+          }
+        : json,
   });
 
   if (!response.ok) {

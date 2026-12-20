@@ -648,7 +648,7 @@
 			"webhookSecretHintOptional": "設定密鑰後，Kaneo 會為請求內容簽章。",
 			"connectWebhook": "連接 Webhook",
 			"eventPreferencesTitle": "通知我以下事項",
-			"eventPreferencesDescription": "你自己的留言、提及與狀態變更不會通知你。",
+			"eventPreferencesDescription": "你不會收到自己指派任務、發表留言、提及他人或變更狀態所觸發的通知。",
 			"eventTaskAssignments": "指派",
 			"eventComments": "留言與提及",
 			"eventCommentsHint": "你的任務有新留言，或有人 @提及你時。",
@@ -683,7 +683,7 @@
 			"toastRuleRemovedGeneric": "工作區通知規則已移除",
 			"channelNotConnected": "未連接",
 			"channelOff": "關閉",
-			"channelsDescription": "通知一律會顯示在 Kaneo 中。連接管道後，也能在其他地方收到通知。",
+			"channelsDescription": "若要在 Kaneo 以外的地方接收通知，請連接一個管道，並在下方設定工作區。",
 			"channelsTitle": "管道",
 			"configure": "設定",
 			"configureChannel": "設定 {{channel}}",
@@ -724,7 +724,7 @@
 			"stopSending": "停止傳送",
 			"stopSendingDescription": "此工作區的通知將只會顯示在 Kaneo 中。",
 			"stopSendingTitle": "要停止從 {{workspaceName}} 傳送通知嗎？",
-			"workspacesDescription": "選擇哪些工作區與專案可以使用你的管道。",
+			"workspacesDescription": "若要在 Kaneo 以外的地方接收通知，請為每個工作區選擇管道並儲存一條規則。",
 			"workspacesTitle": "工作區"
 		},
 		"preferencesPage": {
@@ -1876,7 +1876,8 @@
 			"revokeConfirm": "撤銷訂閱源",
 			"revokeConfirmDescription": "使用此連結的行事曆應用程式將不再收到更新，且無法復原。",
 			"revokeConfirmTitle": "要撤銷此訂閱源嗎？",
-			"revoking": "撤銷中…"
+			"revoking": "撤銷中…",
+			"projectLabel": "{{name}}（僅限此專案）"
 		},
 		"invitationEmailFailed": "邀請已儲存，但電子郵件寄送失敗。請檢查 SMTP 設定後重新寄送邀請。",
 		"billing": {
@@ -2791,7 +2792,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "需要 SMTP",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -3120,7 +3121,8 @@
 			},
 			"due_date_reminder": {
 				"title": "任務即將到期",
-				"content": "{{taskTitle}} 將在 {{leadTime}}後到期"
+				"content": "{{taskTitle}} 將在 {{leadTime}}後到期",
+				"contentSoon": "{{taskTitle}} 即將到期"
 			},
 			"task_overdue": {
 				"title": "任務已逾期",
@@ -3569,10 +3571,7 @@
 		"backlog": {
 			"pageTitle": "{{name}} 的待辦事項",
 			"noTasksToMove": "沒有可移動的已規劃任務",
-			"moveAllConfirm": "要將全部 {{count}} 個已規劃任務移至待辦嗎？",
-			"moveAllSuccess": "已將 {{count}} 個任務移至待辦",
 			"plan": "規劃",
-			"moveAllTooltip": "將所有已規劃任務移至待辦",
 			"moveAll": "全部移動",
 			"addTask": "新增任務",
 			"sections": {
@@ -3584,7 +3583,12 @@
 				"dueThisWeek": "本週到期",
 				"dueNextWeek": "下週到期",
 				"noDueDate": "無截止日期"
-			}
+			},
+			"moveAllToColumnConfirm": "要將全部 {{count}} 個已規劃任務移至「{{column}}」嗎？",
+			"moveAllToColumnSuccess": "已將 {{count}} 個任務移至「{{column}}」",
+			"moveAllToBoardTooltip": "將所有已規劃任務移至看板",
+			"noOpenColumn": "移動任務前，請在看板上新增一個狀態與其他欄不同的開放欄位。",
+			"moveAllChanged": "待辦事項清單或目標欄位已變更。請檢查待辦事項清單後再試一次。"
 		},
 		"sort": {
 			"direction": "方向",
@@ -4547,6 +4551,7 @@
 			"tooManyRequests": "請求過多，請稍候。",
 			"unreachable": "無法連線至伺服器。請檢查網路連線和伺服器位址。",
 			"httpsRequired": "請使用 HTTPS 位址安全登入。",
+			"unsupportedImage": "不支援此圖片格式。請選擇其他圖片。",
 			"uploadFailed": "上傳失敗（{{status}}）"
 		},
 		"home": {

@@ -649,7 +649,7 @@
 			"webhookSecretHintOptional": "シークレットを設定すると、Kaneo はリクエスト本文に署名します。",
 			"connectWebhook": "Webhook を接続",
 			"eventPreferencesTitle": "通知を受け取るイベント",
-			"eventPreferencesDescription": "自分のコメント、メンション、ステータス変更では通知されません。",
+			"eventPreferencesDescription": "自分で行ったタスクの割り当て、コメント、メンション、ステータス変更については通知されません。",
 			"eventTaskAssignments": "割り当て",
 			"eventComments": "コメントとメンション",
 			"eventCommentsHint": "自分のタスクへの新しいコメントと、あなたへの @メンション。",
@@ -684,7 +684,7 @@
 			"toastRuleRemovedGeneric": "ワークスペースの通知ルールを削除しました",
 			"channelNotConnected": "未接続",
 			"channelOff": "オフ",
-			"channelsDescription": "通知は常に Kaneo に表示されます。チャンネルを接続すると、ほかの場所でも受け取れます。",
+			"channelsDescription": "Kaneo の外で通知を受け取るには、チャンネルを接続し、以下でワークスペースを設定してください。",
 			"channelsTitle": "チャンネル",
 			"configure": "設定",
 			"configureChannel": "{{channel}} を設定",
@@ -725,7 +725,7 @@
 			"stopSending": "送信を停止",
 			"stopSendingDescription": "このワークスペースからの通知は Kaneo 内にのみ表示されます。",
 			"stopSendingTitle": "{{workspaceName}} からの送信を停止しますか？",
-			"workspacesDescription": "チャンネルを使用できるワークスペースとプロジェクトを選択します。",
+			"workspacesDescription": "Kaneo の外で通知を受け取るには、ワークスペースごとにチャンネルを選択し、ルールを保存してください。",
 			"workspacesTitle": "ワークスペース"
 		},
 		"preferencesPage": {
@@ -1877,7 +1877,8 @@
 			"revokeConfirm": "フィードを無効化",
 			"revokeConfirmDescription": "このリンクを使用しているカレンダーアプリは更新を受け取れなくなります。この操作は取り消せません。",
 			"revokeConfirmTitle": "このフィードを無効にしますか？",
-			"revoking": "無効化しています…"
+			"revoking": "無効化しています…",
+			"projectLabel": "{{name}}（このプロジェクトのみ）"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {
@@ -2791,7 +2792,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "SMTP が必要です",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -3120,7 +3121,8 @@
 			},
 			"due_date_reminder": {
 				"title": "タスクの期限が近づいています",
-				"content": "「{{taskTitle}}」の期限まであと {{leadTime}} です"
+				"content": "「{{taskTitle}}」の期限まであと {{leadTime}} です",
+				"contentSoon": "「{{taskTitle}}」の期限が近づいています"
 			},
 			"task_overdue": {
 				"title": "タスクの期限が過ぎています",
@@ -3569,10 +3571,7 @@
 		"backlog": {
 			"pageTitle": "{{name}} のバックログ",
 			"noTasksToMove": "移動できる計画中のタスクはありません",
-			"moveAllConfirm": "計画中の {{count}} 件のタスクをすべて To Do に移動しますか？",
-			"moveAllSuccess": "{{count}} 件のタスクを To Do に移動しました",
 			"plan": "計画",
-			"moveAllTooltip": "計画中のタスクをすべて To Do に移動",
 			"moveAll": "すべて移動",
 			"addTask": "タスクを追加",
 			"sections": {
@@ -3584,7 +3583,12 @@
 				"dueThisWeek": "今週が期限",
 				"dueNextWeek": "来週が期限",
 				"noDueDate": "期限なし"
-			}
+			},
+			"moveAllToColumnConfirm": "計画中のタスク {{count}} 件をすべて「{{column}}」に移動しますか？",
+			"moveAllToColumnSuccess": "タスク {{count}} 件を「{{column}}」に移動しました",
+			"moveAllToBoardTooltip": "計画中のタスクをすべてボードに移動",
+			"noOpenColumn": "タスクを移動する前に、他の列と重複しないステータスを持つオープンな列をボードに追加してください。",
+			"moveAllChanged": "バックログまたは移動先が変更されました。バックログを確認して、もう一度お試しください。"
 		},
 		"sort": {
 			"direction": "順序",
@@ -4547,6 +4551,7 @@
 			"tooManyRequests": "リクエストが多すぎます。しばらくお待ちください。",
 			"unreachable": "サーバーに接続できません。接続状況とサーバーアドレスを確認してください。",
 			"httpsRequired": "安全にログインするには、HTTPS アドレスで接続してください。",
+			"unsupportedImage": "この画像形式には対応していません。別の画像を選択してください。",
 			"uploadFailed": "アップロードに失敗しました（{{status}}）"
 		},
 		"home": {

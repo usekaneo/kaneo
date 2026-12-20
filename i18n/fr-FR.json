@@ -683,7 +683,7 @@
 			"toastRuleSavedGeneric": "Règle de notification de l'espace de travail enregistrée",
 			"toastRuleRemovedGeneric": "Règle de notification de l'espace de travail supprimée",
 			"eventPreferencesTitle": "Me notifier pour",
-			"eventPreferencesDescription": "Vos propres commentaires, mentions et changements de statut ne vous notifient jamais.",
+			"eventPreferencesDescription": "Vous ne recevrez aucune notification pour vos propres assignations de tâches, commentaires, mentions ou changements de statut.",
 			"eventTaskAssignments": "Assignations",
 			"eventComments": "Commentaires et mentions",
 			"eventCommentsHint": "Les nouveaux commentaires sur vos tâches, et toute personne qui vous @mentionne.",
@@ -694,7 +694,7 @@
 			"saveEventPreferences": "Enregistrer les types de notification",
 			"channelNotConnected": "Non connecté",
 			"channelOff": "Désactivé",
-			"channelsDescription": "Les notifications s'affichent toujours dans Kaneo. Connectez un canal pour les recevoir aussi ailleurs.",
+			"channelsDescription": "Pour recevoir des notifications en dehors de Kaneo, connectez un canal et configurez vos espaces de travail ci-dessous.",
 			"channelsTitle": "Canaux",
 			"configure": "Configurer",
 			"configureChannel": "Configurer {{channel}}",
@@ -741,7 +741,7 @@
 			"stopSending": "Arrêter l'envoi",
 			"stopSendingDescription": "Les notifications de cet espace de travail s'afficheront uniquement dans Kaneo.",
 			"stopSendingTitle": "Arrêter l'envoi depuis {{workspaceName}} ?",
-			"workspacesDescription": "Choisissez quels espaces de travail et projets peuvent utiliser vos canaux.",
+			"workspacesDescription": "Pour recevoir des notifications en dehors de Kaneo, choisissez des canaux et enregistrez une règle pour chaque espace de travail.",
 			"workspacesTitle": "Espaces de travail"
 		},
 		"preferencesPage": {
@@ -1897,7 +1897,8 @@
 			"revokeConfirm": "Révoquer le flux",
 			"revokeConfirmDescription": "Les applications de calendrier qui utilisent ce lien ne recevront plus de mises à jour. Cette action ne peut pas être annulée.",
 			"revokeConfirmTitle": "Révoquer ce flux ?",
-			"revoking": "Révocation…"
+			"revoking": "Révocation…",
+			"projectLabel": "{{name}} (ce projet uniquement)"
 		},
 		"invitationEmailFailed": "Invitation enregistrée, mais l'envoi de l'e-mail a échoué. Vérifiez les paramètres SMTP et renvoyez l'invitation.",
 		"billing": {
@@ -2887,7 +2888,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "SMTP requis",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -3221,7 +3222,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Échéance proche",
-				"content": "{{taskTitle}} arrive à échéance dans {{leadTime}}"
+				"content": "{{taskTitle}} arrive à échéance dans {{leadTime}}",
+				"contentSoon": "L’échéance de « {{taskTitle}} » approche"
 			},
 			"task_overdue": {
 				"title": "Tâche en retard",
@@ -3685,10 +3687,7 @@
 		"backlog": {
 			"pageTitle": "Backlog de {{name}}",
 			"noTasksToMove": "Aucune tâche planifiée à déplacer",
-			"moveAllConfirm": "Déplacer toutes les tâches planifiées {{count}} vers À faire ?",
-			"moveAllSuccess": "Déplacé {{count}} tâches vers À faire",
 			"plan": "Planifier",
-			"moveAllTooltip": "Déplacer toutes les tâches planifiées vers À faire",
 			"moveAll": "Déplacer toutes",
 			"addTask": "Ajouter une tâche",
 			"sections": {
@@ -3700,7 +3699,12 @@
 				"dueThisWeek": "Échéance cette semaine",
 				"dueNextWeek": "Échéance la semaine prochaine",
 				"noDueDate": "Pas de date d'échéance"
-			}
+			},
+			"moveAllToColumnConfirm": "Déplacer toutes les tâches planifiées ({{count}}) vers « {{column}} » ?",
+			"moveAllToColumnSuccess": "Tâches déplacées vers « {{column}} » ({{count}})",
+			"moveAllToBoardTooltip": "Déplacer toutes les tâches planifiées vers le tableau",
+			"noOpenColumn": "Avant de déplacer des tâches, ajoutez au tableau une colonne ouverte avec un statut unique.",
+			"moveAllChanged": "Le backlog ou la colonne de destination a changé. Vérifiez le backlog et réessayez."
 		},
 		"sort": {
 			"direction": "Direction",
@@ -4549,6 +4553,7 @@
 			"deviceFailed": "Échec de la connexion de l'appareil (HTTP {{status}}).",
 			"apiKeyRejected": "Cette clé API a été refusée.",
 			"signInRejected": "Le serveur a refusé la connexion.",
+			"unsupportedImage": "Ce format d’image n’est pas pris en charge. Choisissez une autre image.",
 			"uploadFailed": "Échec de l'envoi ({{status}})"
 		},
 		"signIn": {

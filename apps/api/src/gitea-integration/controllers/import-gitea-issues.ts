@@ -1,4 +1,15 @@
 import {
+  creationHint,
+  issueCreationPending,
+} from "../../plugins/sync/wait-for-issue-creation";
+import { issueCreationScope } from "../../plugins/sync/issue-creation-scope";
+import { SyncLeaseBusyError } from "../../plugins/sync/lease-busy-error";
+import {
+  assertAssetsAvailable,
+  extractAssetIds,
+  scheduleOrphanedAssetCleanup,
+} from "../../storage/cleanup-assets";
+import {
   importNumberedProviderCollections,
   type ProviderImportResult,
 } from "../../import/numbered-provider-import";
@@ -40,6 +51,7 @@ import { claimTaskNumber } from "../../task/controllers/claim-task-numbers";
 
 import {
   type IntegrationDatabase,
+  type IntegrationTransaction,
   linkedTaskScope,
   withIntegrationTask,
 } from "../../plugins/github/services/integration-task-scope";
@@ -52,6 +64,7 @@ function toPriorityLabels(labels: GiteaLabel[]): LabelLike[] {
 
 export async function importGiteaIssues(
   projectId: string,
+  currentUserId?: string,
 ): Promise<ProviderImportResult> {
   const project = await db.query.projectTable.findFirst({
     where: eq(projectTable.id, projectId),
@@ -121,6 +134,7 @@ export async function importGiteaIssues(
           project.workspaceId,
           config,
           client,
+          currentUserId,
         );
       },
     },
@@ -151,6 +165,7 @@ async function importSingleIssue(
   workspaceId: string,
   config: GiteaConfig,
   client: ReturnType<typeof createGiteaClient>,
+  currentUserId?: string,
 ): Promise<"imported" | "updated" | "skipped"> {
   const existingLink = await findExternalLink(
     integrationId,
@@ -173,8 +188,12 @@ async function importSingleIssue(
       { id: integrationId, projectId, project: { workspaceId } },
       async (database, afterCommit) => {
         const [linked] = await database
-          .select({ id: externalLinkTable.id })
+          .select({
+            id: externalLinkTable.id,
+            description: taskTable.description,
+          })
           .from(externalLinkTable)
+          .innerJoin(taskTable, eq(taskTable.id, externalLinkTable.taskId))
           .where(
             and(
               eq(externalLinkTable.id, existingLink.id),
@@ -182,16 +201,23 @@ async function importSingleIssue(
               eq(externalLinkTable.integrationId, integrationId),
             ),
           )
-          .for("update");
+          .for("update", { of: externalLinkTable });
         if (
           !linked ||
           !(await canSyncTask(existingLink.taskId, integrationId, database))
         )
           return "skipped" as const;
 
+        const description = formatTaskDescriptionFromIssue(issue.body);
+        await scheduleOrphanedAssetCleanup(
+          database,
+          existingLink.taskId,
+          linked.description,
+          description,
+        );
         const updateData: Record<string, unknown> = {
           title: issue.title,
-          description: formatTaskDescriptionFromIssue(issue.body),
+          description,
         };
 
         if (priority) updateData.priority = priority;
@@ -248,6 +274,17 @@ async function importSingleIssue(
         ))
       )
         return null;
+      const pendingTask = creationHint(issue.body);
+      if (
+        await issueCreationPending(
+          tx,
+          integrationId,
+          pendingTask,
+          issueCreationScope(projectId, config, "gitea"),
+          issue.number,
+        )
+      )
+        throw new SyncLeaseBusyError();
       const nextNumber = await claimTaskNumber(projectId, tx);
 
       const taskValues: typeof taskTable.$inferInsert = {
@@ -302,6 +339,7 @@ async function importSingleIssue(
     ...createdTask,
     taskId: createdTask.id,
     userId: createdTask.userId ?? "",
+    currentUserId,
     type: "task",
     content: null,
     source: "gitea-import",
@@ -425,7 +463,7 @@ async function fetchIssueComments(
 async function importCommentsForTask(
   allComments: GiteaComment[],
   taskId: string,
-  database: IntegrationDatabase,
+  database: IntegrationTransaction,
 ): Promise<void> {
   for (const comment of allComments) {
     const username = comment.user?.login ?? comment.user?.username ?? "";
@@ -433,6 +471,9 @@ async function importCommentsForTask(
       continue;
     }
 
+    await assertAssetsAvailable(database, taskId, [
+      ...extractAssetIds(comment.body),
+    ]);
     await database
       .insert(activityTable)
       .values({

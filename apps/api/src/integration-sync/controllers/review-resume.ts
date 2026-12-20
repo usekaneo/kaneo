@@ -3,6 +3,8 @@ import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { externalLinkTable, taskTable } from "../../database/schema";
+import { parseLinkMetadata } from "../../plugins/github/utils/parse-link-metadata";
+import { hasVerifiedGitHubBinding } from "../../plugins/github/config";
 import { isTaskInFinalState } from "../../plugins/github/services/task-service";
 import { taskMatchesRule } from "../../plugins/sync/eligibility";
 import { isStateSyncPaused } from "../../plugins/sync/state-sync-paused";
@@ -57,10 +59,29 @@ export async function reviewSyncResume(
       message:
         "The task must match the current rule and be paused before resuming",
     });
+  const metadata = parseLinkMetadata(link.metadata, {
+    externalLinkId: link.id,
+    source: "sync_resume",
+  });
+  if (metadata.syncRestored === true) {
+    const config = JSON.parse(integration.config);
+    if (
+      integration.type !== "github" ||
+      !hasVerifiedGitHubBinding(config) ||
+      metadata.syncRestoreRepositoryId !== String(config.repositoryId)
+    )
+      throw new HTTPException(409, {
+        message: "Reconnect the original repository before resuming sync",
+      });
+  }
   let snapshot = providerSnapshot;
   if (!snapshot) {
     try {
-      const access = await providerIssue(integration, link);
+      const access = await providerIssue(
+        integration,
+        link,
+        metadata.syncRestored === true,
+      );
       snapshot = { access, remoteIssue: await access.read() };
     } catch {
       console.error("Sync resume provider read failed", {

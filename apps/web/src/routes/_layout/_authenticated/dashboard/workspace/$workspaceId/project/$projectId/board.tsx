@@ -30,9 +30,9 @@ import { useBoardSort } from "@/hooks/use-board-sort";
 import { cn } from "@/lib/cn";
 import { sortTasks } from "@/lib/sort-tasks";
 import { countColumnTasks } from "@/lib/task-filters/count-tasks";
+import type Task from "@/types/task";
 import { useBackgroundStore } from "@/store/background";
 import { useUserPreferencesStore } from "@/store/user-preferences";
-import type Task from "@/types/task";
 
 type BoardSearchParams = {
   taskId?: string;

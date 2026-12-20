@@ -8,7 +8,7 @@ import {
   vi,
 } from "vite-plus/test";
 import createComment from "../../apps/api/src/activity/controllers/create-comment";
-import db, { schema } from "../../apps/api/src/database";
+import db, { getDatabase, schema } from "../../apps/api/src/database";
 import { taskReminderSentTable } from "../../apps/api/src/database/schema";
 import clearNotifications from "../../apps/api/src/notification/controllers/clear-notifications";
 import createNotification, {
@@ -31,6 +31,7 @@ import { DUE_DATE_DURATION_MS } from "../../apps/api/src/scheduler/reminder-timi
 import bulkUpdateTasks from "../../apps/api/src/task/controllers/bulk-update-tasks";
 import createTask from "../../apps/api/src/task/controllers/create-task";
 import importTasks from "../../apps/api/src/task/controllers/import-tasks";
+import { patchTask } from "../../apps/api/src/task/controllers/patch-task";
 import updateAssignee from "../../apps/api/src/task/controllers/update-task-assignee";
 import updateDescription from "../../apps/api/src/task/controllers/update-task-description";
 import { resetTestDatabase } from "./helpers/database";
@@ -71,6 +72,7 @@ async function fixture() {
       projectId: project.id,
       columnId: columns.todo.id,
       title: "Private task",
+      createdAt: new Date(Date.now() - 2 * DUE_DATE_DURATION_MS),
       userId: member.user.id,
     })
     .returning();
@@ -115,6 +117,139 @@ describe("notification recipient boundaries", () => {
     expect(
       (await db.select().from(schema.notificationTable)).map((n) => n.userId),
     ).toEqual([member.user.id]);
+  });
+
+  it("notifies people mentioned in a new task's description", async () => {
+    const { actor, outsider, member, project } = await fixture();
+    await db
+      .update(schema.projectTable)
+      .set({ lastTaskNumber: 1 })
+      .where(eq(schema.projectTable.id, project.id));
+    const description = [
+      member.user.id,
+      outsider.user.id,
+      actor.user.id,
+      "nonexistent",
+    ]
+      .map((id) => `<kaneo-mention id="${id}">name</kaneo-mention>`)
+      .join(" ");
+    const task = await createTask({
+      projectId: project.id,
+      currentUserId: actor.user.id,
+      title: "Mentions",
+      status: "to-do",
+      description,
+    });
+    const notifications = await db.select().from(schema.notificationTable);
+    expect(
+      notifications.map(({ userId, type, resourceId }) => ({
+        userId,
+        type,
+        resourceId,
+      })),
+    ).toEqual([
+      { userId: member.user.id, type: "task_mention", resourceId: task.id },
+    ]);
+  });
+
+  it("notifies only newly mentioned project members on a partial task update", async () => {
+    const { actor, member, outsider, task } = await fixture();
+    const description = [member.user.id, actor.user.id, outsider.user.id]
+      .map((id) => `<kaneo-mention id="${id}">name</kaneo-mention>`)
+      .join(" ");
+    for (const edit of [
+      { description },
+      { title: "Edited" },
+      { description: description + "!" },
+    ]) {
+      await patchTask(task.id, actor.workspace.id, actor.user.id, edit);
+    }
+    expect(await db.select().from(schema.notificationTable)).toEqual([
+      expect.objectContaining({ type: "task_mention", userId: member.user.id }),
+    ]);
+  });
+
+  it("only sends on new, visible mentions and honors disabled comments", async () => {
+    const { task, actor, member } = await fixture();
+    const tag = `<kaneo-mention id="${member.user.id}"></kaneo-mention>`;
+    const edit = (description: string) =>
+      updateDescription({
+        id: task.id,
+        currentUserId: actor.user.id,
+        description,
+      });
+
+    await edit("`" + tag + "`");
+    expect(await db.select().from(schema.notificationTable)).toHaveLength(0);
+    await edit(tag + " " + tag);
+    await edit("Updated " + tag);
+    expect(await db.select().from(schema.notificationTable)).toHaveLength(1);
+    await edit("");
+    await db.insert(schema.userNotificationPreferenceTable).values({
+      userId: member.user.id,
+      taskCommentEnabled: false,
+    });
+    await edit(tag);
+    expect(await db.select().from(schema.notificationTable)).toHaveLength(1);
+  });
+
+  it("does not replay mentions after a legacy or oversized description edit", async () => {
+    const { task, actor, member } = await fixture();
+    const tag = `<kaneo-mention id="${member.user.id}"></kaneo-mention>`;
+    const span = `<span data-type="kaneo-mention" data-id="${member.user.id}">@Alex</span>`;
+    const edit = (description: string) =>
+      updateDescription({
+        id: task.id,
+        currentUserId: actor.user.id,
+        description,
+      });
+
+    await db
+      .update(schema.taskTable)
+      .set({ description: span })
+      .where(eq(schema.taskTable.id, task.id));
+    await edit(tag);
+    await edit("");
+    const oversized = "x".repeat(65536) + tag;
+    await expect(edit(oversized)).resolves.toHaveProperty(
+      "description",
+      oversized,
+    );
+    await edit(tag);
+    expect(await db.select().from(schema.notificationTable)).toHaveLength(0);
+  });
+
+  it("does not report a failed task save when recipient lookup fails after commit", async () => {
+    const { actor, member, task } = await fixture();
+    const description = `<kaneo-mention id="${member.user.id}"></kaneo-mention>`;
+    const failure = vi
+      .spyOn(getDatabase(), "selectDistinct")
+      .mockImplementationOnce(() => {
+        throw new Error("unavailable");
+      });
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await expect(
+        updateDescription({
+          id: task.id,
+          currentUserId: actor.user.id,
+          description,
+        }),
+      ).resolves.toHaveProperty("description", description);
+      expect(failure).toHaveBeenCalledOnce();
+      expect(error).toHaveBeenCalledWith(
+        "Failed to look up task mention recipients",
+        { taskId: task.id, projectId: task.projectId, error: "Error" },
+      );
+    } finally {
+      error.mockRestore();
+      failure.mockRestore();
+    }
+    const [saved] = await db
+      .select()
+      .from(schema.taskTable)
+      .where(eq(schema.taskTable.id, task.id));
+    expect(saved.description).toBe(description);
   });
 
   it("does not notify a stale assignee about comments or due dates", async () => {

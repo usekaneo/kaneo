@@ -19,6 +19,7 @@ describe("OtpEmail", () => {
 
   it.each([
     ["en-US", "This code expires in 5 minutes."],
+    ["da-DK", "Koden udløber om 5 minutter."],
     ["de-DE", "Dieser Code läuft in 5 Minuten ab."],
     ["vi-VN", "Mã này sẽ hết hạn sau 5 phút."],
     ["ja-JP", "このコードの有効期限は5分です。"],

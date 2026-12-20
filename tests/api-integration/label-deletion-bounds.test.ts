@@ -88,6 +88,7 @@ async function fixture(count: number) {
     await db.insert(schema.labelTable).values(
       tasks.map((task) => ({
         workspaceId: member.workspace.id,
+        workspaceLabelId: root.id,
         taskId: task.id,
         name: "bug",
         color: "red",

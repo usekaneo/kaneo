@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/popover";
 import { useUpdateTask } from "@/hooks/mutations/task/use-update-task";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
+import { parseTaskDate } from "@/lib/task-schedule";
 import { toast } from "@/lib/toast";
 import type Task from "@/types/task";
 
@@ -25,6 +26,7 @@ export default function TaskStartDatePopover({
   const { mutateAsync: updateTask } = useUpdateTask();
   const { canUpdateTasks } = useWorkspacePermission();
   const canEdit = canUpdateTasks();
+  const due = parseTaskDate(task.dueDate);
 
   const handleDateChange = async (date: Date | null) => {
     try {
@@ -52,9 +54,9 @@ export default function TaskStartDatePopover({
           label={t("tasks:properties.startDate")}
           placeholder={t("tasks:datePicker.startDatePlaceholder")}
           clearLabel={t("tasks:popover.startDate.clear")}
-          value={task.startDate ? new Date(task.startDate) : null}
+          value={parseTaskDate(task.startDate)}
           onChange={handleDateChange}
-          bounds={task.dueDate ? { after: new Date(task.dueDate) } : undefined}
+          bounds={due ? { after: due } : undefined}
           formatLimit={(date) => t("tasks:due.fullDate", { date })}
         />
       </PopoverContent>

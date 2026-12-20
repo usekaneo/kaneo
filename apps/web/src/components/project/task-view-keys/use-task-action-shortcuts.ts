@@ -45,12 +45,10 @@ export function useTaskActionShortcuts(selection: TaskSelectionStore) {
     useWorkspacePermission();
 
   const targets = () => {
-    const { selectedTaskIds, focusedTaskId } = selection.getState();
-    if (selectedTaskIds.size > 0)
-      return { ids: [...selectedTaskIds], fromSelection: true };
-    return focusedTaskId
-      ? { ids: [focusedTaskId], fromSelection: false }
-      : null;
+    const { selectionTokens, focusedTaskId } = selection.getState();
+    if (selectionTokens.size > 0)
+      return { ids: [...selectionTokens.keys()], submitted: selectionTokens };
+    return focusedTaskId ? { ids: [focusedTaskId], submitted: null } : null;
   };
 
   const request = (kind: BulkRequest) => {
@@ -76,7 +74,8 @@ export function useTaskActionShortcuts(selection: TaskSelectionStore) {
     try {
       await action(target.ids);
       toast.message(success(target.ids.length), { icon });
-      if (target.fromSelection) selection.getState().clearSelection();
+      if (target.submitted)
+        selection.getState().removeFromSelection(target.submitted);
     } catch {
       toast.error(error);
     }

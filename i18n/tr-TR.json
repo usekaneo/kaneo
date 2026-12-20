@@ -678,7 +678,7 @@
 			"toastRuleSavedGeneric": "Çalışma alanı bildirim kuralı kaydedildi",
 			"toastRuleRemovedGeneric": "Çalışma alanı bildirim kuralı kaldırıldı",
 			"eventPreferencesTitle": "Bana bildirim gönder",
-			"eventPreferencesDescription": "Kendi yorumlarınız, bahsetmeleriniz ve durum değişiklikleriniz size asla bildirim göndermez.",
+			"eventPreferencesDescription": "Kendi yaptığınız atamalar, yorumlar, bahsetmeler veya durum değişiklikleri için bildirim almazsınız.",
 			"eventTaskAssignments": "Atamalar",
 			"eventComments": "Yorumlar ve bahsetmeler",
 			"eventCommentsHint": "Taleplerinizdeki yeni yorumlar ve sizden @bahseden herkes.",
@@ -689,7 +689,7 @@
 			"saveEventPreferences": "Bildirim türlerini kaydet",
 			"channelNotConnected": "Bağlı değil",
 			"channelOff": "Kapalı",
-			"channelsDescription": "Bildirimler her zaman Kaneo'da görünür. Başka bir yerde de almak için bir kanal bağlayın.",
+			"channelsDescription": "Kaneo dışında bildirim almak için bir kanal bağlayın ve aşağıdan çalışma alanlarınızı yapılandırın.",
 			"channelsTitle": "Kanallar",
 			"configure": "Yapılandır",
 			"configureChannel": "{{channel}} yapılandır",
@@ -733,7 +733,7 @@
 			"stopSending": "Göndermeyi durdur",
 			"stopSendingDescription": "Bu çalışma alanındaki bildirimler yalnızca Kaneo'da görünecek.",
 			"stopSendingTitle": "{{workspaceName}} için gönderim durdurulsun mu?",
-			"workspacesDescription": "Kanallarınızı hangi çalışma alanlarının ve projelerin kullanabileceğini seçin.",
+			"workspacesDescription": "Kaneo dışında bildirim almak için her çalışma alanı için kanalları seçip bir kural kaydedin.",
 			"workspacesTitle": "Çalışma alanları"
 		},
 		"preferencesPage": {
@@ -1887,7 +1887,8 @@
 			"revokeConfirm": "Beslemeyi iptal et",
 			"revokeConfirmDescription": "Bu bağlantıyı kullanan takvim uygulamaları artık güncelleme almaz. Bu işlem geri alınamaz.",
 			"revokeConfirmTitle": "Bu besleme iptal edilsin mi?",
-			"revoking": "İptal ediliyor…"
+			"revoking": "İptal ediliyor…",
+			"projectLabel": "{{name}} (yalnızca bu projede)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {
@@ -2839,7 +2840,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "SMTP gerekli",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -3171,7 +3172,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Talebin bitiş tarihi yaklaşıyor",
-				"content": "{{taskTitle}} talebinin bitiş tarihine {{leadTime}} kaldı"
+				"content": "{{taskTitle}} talebinin bitiş tarihine {{leadTime}} kaldı",
+				"contentSoon": "{{taskTitle}} görevinin son tarihi yaklaşıyor"
 			},
 			"task_overdue": {
 				"title": "Talep gecikti",
@@ -3627,10 +3629,7 @@
 		"backlog": {
 			"pageTitle": "{{name}} backlog",
 			"noTasksToMove": "Taşınacak planlanmış talep yok",
-			"moveAllConfirm": "Tüm {{count}} planlanmış talep Yapılacak'a taşınsın mı?",
-			"moveAllSuccess": "{{count}} talep Yapılacak'a taşındı",
 			"plan": "Planla",
-			"moveAllTooltip": "Tüm Planlanmış Talepleri Yapılacak'a Taşı",
 			"moveAll": "Tümünü Taşı",
 			"addTask": "Talep ekle",
 			"sections": {
@@ -3642,7 +3641,12 @@
 				"dueThisWeek": "Bu hafta bitiyor",
 				"dueNextWeek": "Önümüzdeki hafta bitiyor",
 				"noDueDate": "Bitiş tarihi yok"
-			}
+			},
+			"moveAllToColumnConfirm": "Planlanmış {{count}} talebin tümü “{{column}}” sütununa taşınsın mı?",
+			"moveAllToColumnSuccess": "{{count}} talep “{{column}}” sütununa taşındı",
+			"moveAllToBoardTooltip": "Planlanmış tüm talepleri panoya taşı",
+			"noOpenColumn": "Talepleri taşımadan önce panoya durumu diğer sütunlardan farklı olan açık bir sütun ekleyin.",
+			"moveAllChanged": "Backlog veya hedef sütun değişti. Backlog listesini gözden geçirip tekrar deneyin."
 		},
 		"sort": {
 			"direction": "Yön",
@@ -4627,6 +4631,7 @@
 			"tooManyRequests": "Çok fazla istek. Lütfen biraz bekleyin.",
 			"unreachable": "Sunucuya ulaşılamıyor. Bağlantınızı ve sunucu adresini kontrol edin.",
 			"httpsRequired": "Güvenli oturum açmak için bir HTTPS adresiyle bağlanın.",
+			"unsupportedImage": "Bu görsel biçimi desteklenmiyor. Başka bir görsel seçin.",
 			"uploadFailed": "Yükleme başarısız ({{status}})"
 		},
 		"home": {

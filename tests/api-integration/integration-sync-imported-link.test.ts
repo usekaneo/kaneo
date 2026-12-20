@@ -260,6 +260,11 @@ it.each(
         },
         integration.id,
       );
+    const created = mocks.publish.mock.calls.find(
+      ([event]) => event === "task.created",
+    );
+    expect(created).toBeDefined();
+    expect(created?.[1].currentUserId).toBeUndefined();
     const link = (await db.query.externalLinkTable.findMany())[0]!;
     expect(link).toBeDefined();
     expect(JSON.parse(link.metadata!).syncFilterPaused === true).toBe(

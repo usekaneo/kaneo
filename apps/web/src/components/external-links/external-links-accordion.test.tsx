@@ -156,6 +156,21 @@ const manualLink: ExternalLink = {
   metadata: null,
 };
 
+describe("linked pull requests", () => {
+  it.each([
+    [{ state: "closed", merged: false }, "closed"],
+    [{ state: "closed", draft: true }, "closed"],
+    [{ state: "closed", merged: true }, "merged"],
+    [{ state: "open", draft: true }, "draft"],
+    [{ state: "open" }, "open"],
+  ] as const)("shows the board status for %j", (metadata, expected) => {
+    renderResources([
+      { ...manualLink, resourceType: "pull_request", metadata },
+    ]);
+    expect(screen.getByText(`tasks:pr.${expected}`)).toBeInTheDocument();
+  });
+});
+
 describe("Tangled resources", () => {
   it("keeps a Tangled branch visible when another provider has a pull request", () => {
     renderResources([

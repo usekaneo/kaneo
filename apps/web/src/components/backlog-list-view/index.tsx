@@ -17,15 +17,11 @@ import { useCallback, useEffect, useState } from "react";
 import { useReducedMotion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { priorityColorsTaskCard } from "@/constants/priority-colors";
-import { useReorderTasks } from "@/hooks/mutations/task/use-reorder-tasks";
-import { useBoardMoveQueue } from "@/components/kanban-board/use-board-move-queue";
-import { markBoardCacheChanged } from "@/lib/board-cache-version";
-import { toast } from "@/lib/toast";
+import { useListTaskMove } from "@/hooks/mutations/task/use-list-task-move";
 import { useTaskViewShortcuts } from "@/components/project/task-view-keys/use-task-view-shortcuts";
 import { useCollapsedSections } from "@/hooks/use-collapsed-sections";
 import { cn } from "@/lib/cn";
 import useBacklogBulkSelectionStore from "@/store/backlog-bulk-selection";
-import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import type { ProjectWithTasks } from "@/types/project";
 import BacklogBulkToolbar from "../bulk-selection/backlog-bulk-toolbar";
 import CreateTaskModal from "../shared/modals/create-task-modal";
@@ -43,8 +39,6 @@ function BacklogListView({
 }: BacklogListViewProps) {
   const { t } = useTranslation();
   const reduceMotion = useReducedMotion();
-  const { mutate: reorder, isPending: isReordering } = useReorderTasks();
-  const queryClient = useQueryClient();
   const setAvailableTasks = useBacklogBulkSelectionStore(
     (state) => state.setAvailableTasks,
   );
@@ -92,6 +86,7 @@ function BacklogListView({
   );
 
   const handleDragStart = (event: DragStartEvent) => {
+    if (disableDragDrop) return;
     setActiveId(event.active.id);
   };
 
@@ -120,62 +115,40 @@ function BacklogListView({
     }
   };
 
-  const projectId = project?.id ?? "";
-  const isFetching =
-    useIsFetching({ queryKey: ["tasks", projectId], exact: true }) > 0;
-  const { queueMove } = useBoardMoveQueue({
-    projectId,
-    waiting: isReordering || isFetching,
+  const { moveTask, withPendingMoves } = useListTaskMove({
+    projectId: project?.id ?? "",
     disabled: disableDragDrop,
-    onMove: ({ activeId, overId }, onSettled) => {
-      const key = ["tasks", projectId];
-      const current = queryClient.getQueryData<ProjectWithTasks>(key);
-      const moved = current && moveBacklogTask(current, activeId, overId);
-      if (!current || !moved) {
-        onSettled();
-        return;
-      }
-
-      for (const task of moved.tasks)
-        markBoardCacheChanged(queryClient, projectId, task.id);
-      queryClient.setQueryData(key, moved.project);
-      reorder(
-        {
-          projectId,
-          tasks: moved.tasks,
-          expectedTasks: moved.expectedTasks,
-          previousBoard: current,
-        },
-        { onSettled: (_result, error) => onSettled(Boolean(error)) },
-      );
-    },
-    onCancel: () => toast.error(t("tasks:board.reorderFailed")),
+    move: moveBacklogTask,
   });
 
-  const moveTask = (activeId: string, overId: string) =>
-    queueMove({ activeId, overId });
-
-  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+  const resetDrag = () => {
     setActiveId(null);
     setOverColumnId(null);
+  };
+
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    resetDrag();
     if (over) moveTask(active.id.toString(), over.id.toString());
   };
+
+  const getGroups = (source?: ProjectWithTasks) => [
+    {
+      id: "planned",
+      taskIds: (source?.plannedTasks ?? []).map((task) => task.id),
+      collapsed: !isExpanded("planned"),
+    },
+    {
+      id: "archived",
+      taskIds: (source?.archivedTasks ?? []).map((task) => task.id),
+      collapsed: !isExpanded("archived"),
+    },
+  ];
 
   useTaskViewShortcuts({
     layout: "list",
     selection: useBacklogBulkSelectionStore,
-    getGroups: () => [
-      {
-        id: "planned",
-        taskIds: (project?.plannedTasks ?? []).map((task) => task.id),
-        collapsed: !isExpanded("planned"),
-      },
-      {
-        id: "archived",
-        taskIds: (project?.archivedTasks ?? []).map((task) => task.id),
-        collapsed: !isExpanded("archived"),
-      },
-    ],
+    getGroups: () => getGroups(project),
+    getMoveGroups: () => getGroups(project && withPendingMoves(project)),
     project,
     enabled: activeId === null,
     canMove: !disableDragDrop,
@@ -202,7 +175,7 @@ function BacklogListView({
 
   return (
     <DndContext
-      sensors={sensors}
+      sensors={disableDragDrop ? [] : sensors}
       accessibility={{
         screenReaderInstructions: {
           draggable: t("tasks:board.keyboardInstructions"),
@@ -212,6 +185,7 @@ function BacklogListView({
       onDragStart={handleDragStart}
       onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
+      onDragCancel={resetDrag}
       modifiers={[snapCenterToCursor]}
     >
       <div className="w-full h-full overflow-auto bg-muted/20">

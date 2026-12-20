@@ -20,6 +20,11 @@ import { ChannelsSection } from "./channels-section";
 const mutate = vi.fn();
 const mutateAsync = vi.fn();
 
+const config = vi.hoisted(() => ({ hasSmtp: true as boolean | undefined }));
+vi.mock("@/hooks/queries/config/use-get-config", () => ({
+  default: () => ({ data: config.hasSmtp === undefined ? undefined : config }),
+}));
+
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
     t: (key: string, options?: { channel?: string }) =>
@@ -73,9 +78,31 @@ describe("ChannelsSection", () => {
   afterEach(cleanup);
 
   beforeEach(() => {
+    config.hasSmtp = true;
     mutate.mockReset();
     mutateAsync.mockReset();
     mutateAsync.mockResolvedValue(undefined);
+  });
+
+  it("explains missing SMTP but still allows an existing opt-in to be turned off", () => {
+    config.hasSmtp = false;
+    render(
+      <ChannelsSection
+        preferences={{ ...basePreferences, emailEnabled: true }}
+      />,
+    );
+    expect(
+      screen.getByText("settings:adminSettings.requiresSmtp"),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText("settings:notificationsPage.statusOn"),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole("switch", {
+        name: "settings:notificationsPage.emailToggleLabel",
+      }),
+    );
+    expect(mutate).toHaveBeenCalledWith({ emailEnabled: false });
   });
 
   it("turns email delivery on right away", () => {

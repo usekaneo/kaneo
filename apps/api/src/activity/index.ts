@@ -1,5 +1,4 @@
 import { HTTPException } from "hono/http-exception";
-import { subscribeToEvent } from "../events";
 import {
   apiRouter,
   type BaseVariables,
@@ -229,132 +228,24 @@ const activity = apiRouter<BaseVariables & { workspaceId: string }>()
   .openapi(updateCommentRoute, async (c) => {
     const { activityId, comment } = c.req.valid("json");
     return c.json(
-      await updateComment(c.get("userId"), activityId, comment),
+      await updateComment(
+        c.get("userId"),
+        activityId,
+        comment,
+        c.get("workspaceId"),
+      ),
       200,
     );
   })
   .openapi(deleteCommentRoute, async (c) =>
     c.json(
-      await deleteComment(c.get("userId"), c.req.valid("json").activityId),
+      await deleteComment(
+        c.get("userId"),
+        c.req.valid("json").activityId,
+        c.get("workspaceId"),
+      ),
       200,
     ),
   );
-
-subscribeToEvent<{
-  taskId: string;
-  currentUserId: string;
-  type: string;
-  content: string | null;
-}>("task.created", async (data) => {
-  if (!data.currentUserId || !data.taskId || !data.type) {
-    return;
-  }
-  await createActivity(data.taskId, data.type, data.currentUserId, null, {});
-});
-
-subscribeToEvent<{
-  taskId: string;
-  userId: string;
-  type: string;
-  content: string;
-  fromProjectId: string;
-  fromProjectName: string;
-  toProjectId: string;
-  toProjectName: string;
-  oldStatus: string;
-  newStatus: string;
-}>("task.moved", async (data) => {
-  const {
-    fromProjectId,
-    fromProjectName,
-    toProjectId,
-    toProjectName,
-    oldStatus,
-    newStatus,
-  } = data;
-
-  await createActivity(data.taskId, data.type, data.userId, null, {
-    fromProjectId,
-    fromProjectName,
-    toProjectId,
-    toProjectName,
-    oldStatus,
-    newStatus,
-  });
-});
-
-subscribeToEvent<{
-  taskId: string;
-  userId: string;
-  oldStatus: string;
-  newStatus: string;
-  title: string;
-  assigneeId?: string;
-  type: string;
-}>("task.status_changed", async (data) => {
-  await createActivity(data.taskId, data.type, data.userId, null, {
-    oldStatus: data.oldStatus,
-    newStatus: data.newStatus,
-  });
-});
-
-subscribeToEvent<{
-  taskId: string;
-  userId: string;
-  oldPriority: string;
-  newPriority: string;
-  title: string;
-  type: string;
-}>("task.priority_changed", async (data) => {
-  await createActivity(data.taskId, data.type, data.userId, null, {
-    oldPriority: data.oldPriority,
-    newPriority: data.newPriority,
-  });
-});
-
-subscribeToEvent<{
-  taskId: string;
-  userId: string;
-  title: string;
-  type: string;
-}>("task.unassigned", async (data) => {
-  await createActivity(data.taskId, data.type, data.userId, null, {});
-});
-
-subscribeToEvent<{
-  taskId: string;
-  userId: string;
-  oldAssignee: string | null;
-  newAssignee: string;
-  newAssigneeId: string;
-  title: string;
-  type: string;
-}>("task.assignee_changed", async (data) => {
-  await createActivity(data.taskId, data.type, data.userId, null, {
-    newAssigneeId: data.newAssigneeId,
-    newAssignee: data.newAssignee,
-    isSelfAssigned: data.userId === data.newAssigneeId,
-  });
-});
-
-subscribeToEvent<{
-  taskId: string;
-  userId: string;
-  oldDueDate: Date | null;
-  newDueDate: Date;
-  title: string;
-  type: string;
-}>("task.due_date_changed", async (data) => {
-  await createActivity(data.taskId, data.type, data.userId, null, {
-    oldDueDate:
-      data.oldDueDate instanceof Date
-        ? data.oldDueDate.toISOString()
-        : data.oldDueDate,
-    newDueDate:
-      data.newDueDate instanceof Date
-        ? data.newDueDate.toISOString()
-        : data.newDueDate,
-  });
-});
 
 export default activity;
