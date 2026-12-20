@@ -35,6 +35,6 @@ export default {
       },
     ],
 
-    "@semantic-release/github",
+    "./scripts/release/publish-maintenance.mjs",
   ],
 };
