@@ -1,5 +1,40 @@
 ### Bug Fixes
 
+- **api:** preserve queued project updates during shutdown: #2400
+- preserve new selections and refresh related boards after archive: #2399
+- **sync:** verify restored issues and recover newer task edits: #2397
+- **board:** verify archive selections and preserve legacy column placement: #2395
+- **tasks:** link workspace labels and preserve archived progress: #2386
+- load visible task images and keep notification controls usable: #2387
+- finish live updates on shutdown and align development settings: #2385
+- **web:** reorder rows atomically and scope project autosaves: #2380
+- **integrations:** keep issue links across moves and attribute synced activity: #2379
+- **web:** keep all bulk actions visible on narrow screens: #2383
+- **tasks:** confirm backlog moves against the current workflow: #2381
+- **i18n:** restore Spanish and Simplified Chinese translations: #2378
+- **web:** reveal board backgrounds and round tracked time consistently: #2376
+- **api:** recheck file references before deleting removed attachments: #2377
+- **tasks:** validate date edits and preserve concurrent task changes: #2374
+- **web:** match individual dropdown choices and local calendar weeks: #2375
+- **api:** preserve key rate limits and renew active MCP clients: #2371
+- **api:** explain malformed JSON before workspace lookups: #2373
+- **web:** refresh invitations and show actual delivery settings: #2372
+- **tasks:** preserve drafts and notify new description mentions: #2367
+- **import:** keep dry runs intact and distinguish long rate limits: #2369
+- **api:** drain pending work and recover missed reminders: #2368
+- **mobile:** load private images, preserve upload types and open description links: #2366
+- **dev:** isolate CLI logins and start only the API and web app: #2365
+
+### Credits
+
+Huge thanks to @tinsever for helping!
+
+### Features
+
+- **integration:** add Tangled support from #2171: [82d0c6b](https://github.com/usekaneo/kaneo/commit/82d0c6bf28f93b94da03d5b11d4f4fad85a10370)
+
+### Bug Fixes
+
 - **web:** keep kanban cards in place after drop: [b168625](https://github.com/usekaneo/kaneo/commit/b168625531b5dcf2bdad77fed77923e77c469669)
 - **web:** only size bulk bar to content from sm up: [9122abb](https://github.com/usekaneo/kaneo/commit/9122abb8d125d8e3a4ea84e0cae704109339d6d1)
 - **web:** size bulk selection bar to content so actions don't overflow: [01dbf0c](https://github.com/usekaneo/kaneo/commit/01dbf0c5211dd13c63ae3125bfc8416555cf45a4)
