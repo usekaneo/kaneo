@@ -34,9 +34,6 @@ jobs:
       contents: write # semantic-release verifies push permission even on a dry run
     outputs:
       version: ${{ steps.plan.outputs.version }}
-      latest: ${{ steps.targets.outputs.latest }}
-      major: ${{ steps.targets.outputs.major }}
-      minor: ${{ steps.targets.outputs.minor }}
     steps:
       - name: Enforce maintenance branch and patch bump
         env:
@@ -75,15 +72,11 @@ jobs:
           set -o pipefail
           pnpm exec semantic-release --dry-run 2>&1 | tee /tmp/release-plan.log
 
-      - name: Verify the planned version and resolve publication tags
-        id: targets
+      - name: Verify the planned version and source
         if: steps.plan.outputs.version != ''
         env:
-          GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.plan.outputs.version }}
-        run: |
-          node scripts/security/verify-release-source.mjs planned "$VERSION"
-          node scripts/release/release-targets.mjs "$VERSION"
+        run: node scripts/security/verify-release-source.mjs planned "$VERSION"
 
       - name: Summarise the plan
         env:
@@ -198,7 +191,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
           RELEASE_TYPE: ${{ inputs.release_type }}
           PLANNED_VERSION: ${{ needs.plan.outputs.version }}
-          PROMOTE_LATEST: ${{ needs.plan.outputs.latest }}
           GIT_AUTHOR_NAME: github-actions[bot]
           GIT_AUTHOR_EMAIL: github-actions[bot]@users.noreply.github.com
           GIT_COMMITTER_NAME: github-actions[bot]
@@ -226,6 +218,18 @@ jobs:
       contents: read
       packages: write
     steps:
+      - name: Fetch current release tags
+        uses: useblacksmith/checkout@2b9fe87d796feea153b455ec2f3125b471a7b0e7 # v1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+
+      - name: Verify this is still the newest 2.50 patch
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: node scripts/security/verify-release-source.mjs promote "$VERSION"
+
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
@@ -233,25 +237,14 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GH_PACKAGE_TOKEN }}
 
-      # Copy the published manifest so all aliases refer to the tested image.
-      - name: Promote eligible image tags
+      - name: Promote the 2.50 image tag
         env:
           OWNER: ${{ github.repository_owner }}
           VERSION: ${{ needs.plan.outputs.version }}
-          PROMOTE_LATEST: ${{ needs.plan.outputs.latest }}
-          MAJOR: ${{ needs.plan.outputs.major }}
-          MINOR: ${{ needs.plan.outputs.minor }}
         run: |
           for image in kaneo web api; do
             ref="ghcr.io/${OWNER,,}/${image}"
-            tags=(--tag "${ref}:${MINOR}")
-            if [[ -n "$MAJOR" ]]; then
-              tags+=(--tag "${ref}:${MAJOR}")
-            fi
-            if [[ "$PROMOTE_LATEST" == "true" ]]; then
-              tags+=(--tag "${ref}:latest")
-            fi
-            docker buildx imagetools create "${tags[@]}" "${ref}:${VERSION}"
+            docker buildx imagetools create --tag "${ref}:2.50" "${ref}:${VERSION}"
           done
 
   chart-publish:
