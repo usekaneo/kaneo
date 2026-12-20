@@ -220,7 +220,7 @@ async function createTask({
         });
       }
 
-      if (task && draftAssetIds?.length) {
+      if (draftAssetIds?.length) {
         const referenced = extractAssetIds(description);
         const ids = [...new Set(draftAssetIds)].filter((id) =>
           referenced.has(id),
@@ -251,7 +251,7 @@ async function createTask({
         }
       }
 
-      if (task && mergedCustomFields.length) {
+      if (mergedCustomFields.length) {
         await tx.insert(customFieldValueTable).values(
           mergedCustomFields.map(({ fieldId, value }) => ({
             taskId: task.id,
@@ -261,7 +261,7 @@ async function createTask({
         );
       }
 
-      if (task && currentUserId) {
+      if (currentUserId) {
         await createActivities(
           [
             {
@@ -276,26 +276,19 @@ async function createTask({
         );
       }
 
-      const [relation] =
-        task && parentTaskId
-          ? await tx
-              .insert(taskRelationTable)
-              .values({
-                sourceTaskId: parentTaskId,
-                targetTaskId: task.id,
-                relationType: "subtask",
-              })
-              .returning()
-          : [];
+      const [relation] = parentTaskId
+        ? await tx
+            .insert(taskRelationTable)
+            .values({
+              sourceTaskId: parentTaskId,
+              targetTaskId: task.id,
+              relationType: "subtask",
+            })
+            .returning()
+        : [];
       return { createdTask: task, workspaceId, relation };
     },
   );
-
-  if (!createdTask) {
-    throw new HTTPException(500, {
-      message: "Failed to create task",
-    });
-  }
 
   await publishEvent("task.created", {
     ...createdTask,

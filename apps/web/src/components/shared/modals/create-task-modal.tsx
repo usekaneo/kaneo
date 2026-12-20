@@ -529,7 +529,6 @@ function CreateTaskModalContent({
           }
         }
       }
-      didSubmitRef.current = true;
       const taskInput = {
         title: title.trim(),
         description,
@@ -573,6 +572,7 @@ function CreateTaskModalContent({
           ).join("");
         pendingSubtaskRef.current = { id: creationId, payload };
       }
+      didSubmitRef.current = true;
       const savedTask = await createTask({ ...taskInput, creationId });
       pendingSubtaskRef.current = null;
 

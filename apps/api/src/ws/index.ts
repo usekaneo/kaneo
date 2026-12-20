@@ -1291,33 +1291,34 @@ for (const eventName of taskUpdateEvents) {
         ? { taskTitleChanged: true }
         : {}),
     };
+    if (type === "TASK_RELATION_UPDATED") {
+      // The event belongs to the source, or to the task being deleted.
+      // Keep IDs from a linked private project off this project's sockets.
+      const linkedKey =
+        taskId === data.sourceTaskId ? "targetTaskId" : "sourceTaskId";
+      const linkedId = data[linkedKey];
+      if (linkedId) {
+        const [linked] = await getRelationTaskProject(linkedId);
+        if (linked?.projectId !== projectId) {
+          message[linkedKey] = undefined;
+          if (linked && linkedKey === "targetTaskId") {
+            broadcastToProject(linked.projectId, {
+              type,
+              projectId: linked.projectId,
+              taskId: linkedId,
+              targetTaskId: linkedId,
+            });
+          } else if (linked) {
+            refreshParentBoards([linked]);
+          }
+        }
+      }
+    }
     if (options?.requireDelivery)
       await publishRequiredProjectBroadcast(message, initiatorId);
     else broadcastToProject(projectId, message, initiatorId);
     if (eventName === "task.status_changed" && !data.skipSubtaskParentRefresh) {
       refreshParentBoards(await getSubtaskParentProjects([taskId]), projectId);
-    } else if (
-      eventName === "task-relation.created" ||
-      eventName === "task-relation.deleted"
-    ) {
-      if (eventName === "task-relation.deleted" && data.sourceTaskId) {
-        refreshParentBoards(
-          await getRelationTaskProject(data.sourceTaskId),
-          projectId,
-        );
-      }
-      if (data.targetTaskId) {
-        const targets = await getRelationTaskProject(data.targetTaskId);
-        for (const target of targets) {
-          if (target.projectId === projectId) continue;
-          broadcastToProject(target.projectId, {
-            type: "TASK_RELATION_UPDATED",
-            projectId: target.projectId,
-            taskId: data.targetTaskId,
-            targetTaskId: data.targetTaskId,
-          });
-        }
-      }
     }
     if (eventName === "task.title_changed" || data.titleChanged) {
       refreshChildIndicators(await getSubtaskChildren([taskId]));

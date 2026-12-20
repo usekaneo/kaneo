@@ -86,6 +86,7 @@ export default function TaskDetailsContent({
             variant="ghost"
             size="xs"
             className="w-fit text-muted-foreground"
+            data-task-action="setParent"
             onClick={() => setIsLinkingParent(true)}
           >
             <Link2 />

@@ -153,6 +153,7 @@ describe("cross-project relation deletion", () => {
   it("refreshes the child project without exposing the parent task", async () => {
     vi.useFakeTimers();
     await initializeWebSocketAdapter();
+    const parent = connect("parent-project");
     const child = connect("child-project");
     await relationDeleted({
       projectId: "parent-project",
@@ -161,6 +162,14 @@ describe("cross-project relation deletion", () => {
       targetTaskId: "child",
     });
     await vi.advanceTimersByTimeAsync(100);
+    expect(parent.send).toHaveBeenCalledWith(
+      JSON.stringify({
+        type: "TASK_RELATION_UPDATED",
+        projectId: "parent-project",
+        taskId: "parent",
+        sourceTaskId: "parent",
+      }),
+    );
     expect(child.send).toHaveBeenCalledWith(
       JSON.stringify({
         type: "TASK_RELATION_UPDATED",

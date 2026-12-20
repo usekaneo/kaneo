@@ -37,7 +37,8 @@ export function createProjectMessageHandler({
   const titleVersions = new Map<string, number>();
   const refreshingTasks = new Set<string>();
   const parentCountVersions = new Map<string, number>();
-  const parentIndicatorVersions = new Map<string, number>();
+  const refreshingIndicators = new Set<string>();
+  let indicatorBatch = 0;
   let requestSequence = 0;
 
   function invalidateDetails(message: ProjectBroadcastMessage) {
@@ -132,9 +133,23 @@ export function createProjectMessageHandler({
         pendingMessages.set(`parent-indicator:${taskId}`, message);
         return;
       }
+      // Reset closed details without refetching every cached child.
+      const relationKey = ["task-relations", taskId];
+      if (queryClient.getQueryState(relationKey))
+        void queryClient.resetQueries({ queryKey: relationKey, exact: true });
       const board = queryClient.getQueryData<ProjectWithTasks>(key);
+      if (!board) return;
       if (
-        !board ||
+        refreshingIndicators.size >= 8 ||
+        refreshingIndicators.has(taskId) ||
+        isReconcilePending()
+      ) {
+        // A late child response must not restart the shared board refresh.
+        indicatorBatch++;
+        reconcileBurst();
+        return;
+      }
+      if (
         ![
           ...board.columns.flatMap((column) => column.tasks),
           ...board.plannedTasks,
@@ -144,12 +159,13 @@ export function createProjectMessageHandler({
         return;
       markBoardCacheChanged(queryClient, projectId, taskId);
       const boardVersion = getBoardCacheVersion(queryClient, projectId, taskId);
-      const version = (parentIndicatorVersions.get(taskId) ?? 0) + 1;
-      parentIndicatorVersions.set(taskId, version);
+      const batch = indicatorBatch;
+      const isCurrentIndicator = () =>
+        isCurrent() && batch === indicatorBatch && !isReconcilePending();
+      refreshingIndicators.add(taskId);
       void getTask(taskId, "board")
         .then((task) => {
-          if (!isCurrent() || parentIndicatorVersions.get(taskId) !== version)
-            return;
+          if (!isCurrentIndicator()) return;
           if (
             getBoardCacheVersion(queryClient, projectId, taskId) !==
             boardVersion
@@ -161,7 +177,11 @@ export function createProjectMessageHandler({
             if (!board) return board;
             const update = (item: ProjectWithTasks["plannedTasks"][number]) =>
               item.id === taskId
-                ? { ...item, subtaskParents: task.subtaskParents }
+                ? {
+                    ...item,
+                    isSubtask: task.isSubtask,
+                    subtaskParents: task.subtaskParents,
+                  }
                 : item;
             return {
               ...board,
@@ -175,9 +195,10 @@ export function createProjectMessageHandler({
           });
         })
         .catch(() => {
-          if (isCurrent())
+          if (isCurrentIndicator())
             void queryClient.invalidateQueries({ queryKey: key });
-        });
+        })
+        .finally(() => refreshingIndicators.delete(taskId));
       return;
     }
     if (message.type === "PROJECT_MEMBERS_UPDATED") {
@@ -263,9 +284,8 @@ export function createProjectMessageHandler({
     // reaches that query. Only the events that can change which edges
     // belong to the project qualify: an edit, a label or a comment
     // leaves the edge set alone and would cost every mounted list a
-    // refetch. Creating a task inserts no relation - a subtask is a
-    // create followed by a separate relation mutation, which emits its
-    // own event. TASK_RELATION_UPDATED also carries
+    // refetch. Creating a linked subtask emits a separate relation
+    // event even when both writes share a transaction. TASK_RELATION_UPDATED also carries
     // `task-relation.refresh`, which the API publishes on every status
     // change with no endpoint ids; that changes the per-task responses,
     // which embed task status, but not the project response, which is
