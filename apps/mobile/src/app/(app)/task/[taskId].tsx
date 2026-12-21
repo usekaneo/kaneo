@@ -352,6 +352,7 @@ export default function TaskScreen() {
       <OptionSheet
         visible={menu}
         onClose={() => setMenu(false)}
+        closeOnSelect={false}
         title={ticket}
         options={[
           ...(webLink
@@ -367,10 +368,13 @@ export default function TaskScreen() {
           },
         ]}
         onSelect={async (v) => {
-          if (v === "share" && webLink)
-            void Share.share({
+          if (v === "share" && webLink) {
+            await Share.share({
               message: `${ticket} ${task.title}\n${webLink}`,
-            });
+            }).finally(() => setMenu(false));
+            return;
+          }
+          setMenu(false);
           if (v === "duplicate") {
             const copy = await run(() => api.duplicateTask(task.id), {
               success: t("mobile:taskDetail.menu.duplicated"),

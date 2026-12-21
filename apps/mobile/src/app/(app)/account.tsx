@@ -57,8 +57,8 @@ export default function AccountScreen() {
     }
   }, [me.data, session.userName, session.userEmail]);
 
-  const changePhoto = async () => {
-    const asset = await pickImage({ square: true });
+  const changePhoto = async (onPickerClosed?: () => void) => {
+    const asset = await pickImage({ square: true }).finally(onPickerClosed);
     if (!asset) return;
     await run(
       async () => {
@@ -266,6 +266,7 @@ export default function AccountScreen() {
       <OptionSheet
         visible={photoMenu}
         onClose={() => setPhotoMenu(false)}
+        closeOnSelect={false}
         title={t("mobile:account.profile.photo")}
         options={[
           { value: "change", label: t("mobile:account.photoMenu.choose") },
@@ -276,15 +277,18 @@ export default function AccountScreen() {
           },
         ]}
         onSelect={(v) => {
-          if (v === "change") void changePhoto();
-          else
-            void run(
-              async () => {
-                await api.deleteAvatar();
-                await api.updateUser({ image: null });
-              },
-              { success: t("mobile:account.toast.photoRemoved") },
-            );
+          if (v === "change") {
+            void changePhoto(() => setPhotoMenu(false));
+            return;
+          }
+          setPhotoMenu(false);
+          void run(
+            async () => {
+              await api.deleteAvatar();
+              await api.updateUser({ image: null });
+            },
+            { success: t("mobile:account.toast.photoRemoved") },
+          );
         }}
       />
       <ChangePasswordSheet

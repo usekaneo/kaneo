@@ -166,6 +166,7 @@ export function OptionSheet<T>({
   options,
   selected,
   onSelect,
+  closeOnSelect = true,
   searchable,
   searchPlaceholder,
 }: {
@@ -175,6 +176,7 @@ export function OptionSheet<T>({
   options: Option<T>[];
   selected?: T;
   onSelect: (value: T) => void;
+  closeOnSelect?: boolean;
   searchable?: boolean;
   searchPlaceholder?: string;
 }) {
@@ -186,6 +188,7 @@ export function OptionSheet<T>({
         selected={selected}
         onSelect={onSelect}
         onClose={onClose}
+        closeOnSelect={closeOnSelect}
         searchable={searchable}
         searchPlaceholder={searchPlaceholder ?? t("mobile:ui.search")}
       />
@@ -198,6 +201,7 @@ function OptionList<T>({
   selected,
   onSelect,
   onClose,
+  closeOnSelect,
   searchable,
   searchPlaceholder,
 }: {
@@ -205,6 +209,7 @@ function OptionList<T>({
   selected?: T;
   onSelect: (value: T) => void;
   onClose: () => void;
+  closeOnSelect: boolean;
   searchable?: boolean;
   searchPlaceholder: string;
 }) {
@@ -238,7 +243,7 @@ function OptionList<T>({
               key={String(o.value)}
               onPress={() => {
                 onSelect(o.value);
-                onClose();
+                if (closeOnSelect) onClose();
               }}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
