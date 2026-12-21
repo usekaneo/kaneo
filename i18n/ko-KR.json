@@ -56,27 +56,27 @@
 			"tryAgain": "다시 시도",
 			"viewDeploymentGuide": "배포 가이드 보기",
 			"refreshPage": "페이지 새로고침",
-			"description": "The page crashed unexpectedly. Refreshing usually fixes it.",
+			"description": "페이지에 오류가 발생했습니다. 페이지를 새로고침해 보세요.",
 			"messages": {
-				"auth": "Authentication failed. Please sign in again.",
-				"cors": "Unable to connect to the server. This might be due to CORS configuration issues.",
-				"network": "Network error. Please check your internet connection and try again.",
-				"server": "Server error. Please try again later.",
-				"unknown": "An unexpected error occurred."
+				"auth": "인증에 실패했습니다. 다시 로그인하세요.",
+				"cors": "서버에 연결할 수 없습니다. CORS 설정을 확인하세요.",
+				"network": "네트워크 오류가 발생했습니다. 인터넷 연결을 확인한 뒤 다시 시도하세요.",
+				"server": "서버 오류가 발생했습니다. 잠시 후 다시 시도하세요.",
+				"unknown": "예기치 않은 오류가 발생했습니다."
 			},
 			"troubleshootingSteps": {
 				"cors": {
-					"checkAccessibility": "Check that your API server is accessible from your browser",
-					"checkApiRunning": "Make sure your API server is running",
-					"checkApiUrl": "Check that VITE_API_URL in your frontend .env matches your API server URL",
-					"checkProtocol": "Ensure both frontend and API are using the same protocol (http/https)",
-					"verifyCorsOrigins": "Verify CORS_ORIGINS in your API .env includes your frontend URL"
+					"checkAccessibility": "브라우저에서 API 서버에 접속할 수 있는지 확인하세요.",
+					"checkApiRunning": "API 서버가 실행 중인지 확인하세요.",
+					"checkApiUrl": "프런트엔드 .env 파일의 VITE_API_URL이 API 서버 주소와 일치하는지 확인하세요.",
+					"checkProtocol": "프런트엔드와 API가 같은 프로토콜(HTTP 또는 HTTPS)을 사용하는지 확인하세요.",
+					"verifyCorsOrigins": "API의 .env 파일에서 CORS_ORIGINS에 프런트엔드 주소가 포함되어 있는지 확인하세요."
 				},
 				"network": {
-					"checkConnection": "Check your internet connection",
-					"checkFirewall": "Check if there are any firewall or proxy issues",
-					"tryRefresh": "Try refreshing the page",
-					"verifyApiRunning": "Verify the API server is running and accessible"
+					"checkConnection": "인터넷 연결을 확인하세요.",
+					"checkFirewall": "방화벽이나 프록시 설정에 문제가 있는지 확인하세요.",
+					"tryRefresh": "페이지를 새로고침해 보세요.",
+					"verifyApiRunning": "API 서버가 실행 중이고 접속할 수 있는지 확인하세요."
 				}
 			}
 		},
@@ -90,7 +90,7 @@
 				"searchIcons": "아이콘 검색...",
 				"projectName": "프로젝트 이름",
 				"keyLabel": "키:",
-				"keyHint": "티켓 ID에 사용됩니다 (예: {{example}}-123)",
+				"keyHint": "작업 ID 앞에 붙습니다 (예시 {{example}}-123).",
 				"createButton": "프로젝트 만들기",
 				"successToast": "프로젝트가 생성되었습니다",
 				"errorToast": "프로젝트 생성에 실패했습니다"
@@ -153,11 +153,11 @@
 					"orchid": "오키드",
 					"sky": "스카이"
 				},
-				"statusLoadError": "Project statuses couldn’t be loaded.",
+				"statusLoadError": "프로젝트의 작업 상태를 불러오지 못했습니다.",
 				"statusChangedError": "선택한 상태를 사용할 수 없거나 상태가 변경되었습니다. 상태를 다시 선택하세요.",
-				"retryChangeTitle": "하위 작업을 새로 시도하시겠습니까?",
-				"retryChangeDescription": "이전 하위 작업이 이미 생성되었거나 아직 처리 중일 수 있습니다. 새로 시도하면 중복이 생성될 수 있습니다. 먼저 보드를 확인하세요.",
-				"retryChangeConfirm": "?? ??"
+				"retryChangeTitle": "하위 작업 만들기를 다시 시도할까요?",
+				"retryChangeDescription": "이전에 요청한 하위 작업이 이미 만들어졌거나 아직 처리 중일 수 있습니다. 중복 생성을 피하려면 먼저 보드를 확인하세요.",
+				"retryChangeConfirm": "계속 편집"
 			}
 		},
 		"plugins": {
@@ -185,15 +185,15 @@
 				"password": "이메일과 비밀번호를 사용하세요.",
 				"passwordOrProvider": "비밀번호 또는 연결된 계정을 사용하세요.",
 				"providers": "로그인 방법을 선택하세요.",
-				"sso": "이곳의 로그인은 조직에서 관리합니다."
+				"sso": "조직에서 로그인 방법을 관리합니다."
 			},
 			"lastUsed": "마지막 사용",
-			"guestError": "게스트로 로그인에 실패했습니다",
+			"guestError": "게스트로 로그인하지 못했습니다.",
 			"errors": {
-				"account_not_linked": "이 자격 증명을 기존 계정에 연결할 수 없습니다. 이메일로 로그인하여 계정을 확인한 후 SSO를 다시 시도하세요. 이메일 로그인을 사용할 수 없는 경우 관리자에게 문의하세요.",
+				"account_not_linked": "이 로그인 방법을 기존 계정에 연결하지 못했습니다. 먼저 이메일로 로그인해 계정을 확인한 뒤 SSO로 다시 시도하세요. 이메일로 로그인할 수 없다면 관리자에게 문의하세요.",
 				"oauth_code_verification_failed": "OAuth 인증에 실패했습니다. 다시 시도하세요.",
-				"registration_is_currently_disabled_you_need_a_valid_invitation_to_create_an_account_": "회원가입이 현재 비활성화되어 있습니다. 계정을 만들려면 유효한 초대가 필요합니다.",
-				"use_a_permanent_email_address_disposable_addresses_cannot_create_accounts_": "영구적인 이메일 주소를 사용하세요. 일회용 주소로는 계정을 만들 수 없습니다."
+				"registration_is_currently_disabled_you_need_a_valid_invitation_to_create_an_account_": "현재 회원가입이 제한되어 있습니다. 계정을 만들려면 유효한 초대가 필요합니다.",
+				"use_a_permanent_email_address_disposable_addresses_cannot_create_accounts_": "일회용 이메일 주소로는 가입할 수 없습니다. 다른 이메일 주소를 사용하세요."
 			},
 			"instanceStatusError": "서버에 연결할 수 없습니다. 잠시 후 다시 시도하세요.",
 			"heading": "Kaneo에 로그인",
@@ -201,13 +201,13 @@
 			"invitation": {
 				"title": "{{inviterName}}님이 {{workspaceName}}에 초대했습니다",
 				"fallbackTitle": "초대를 받았습니다",
-				"description": "초대를 받은 이메일로 로그인하세요. 로그인하면 바로 워크스페이스에 참여합니다."
+				"description": "초대 메일을 받은 주소로 로그인하면 바로 워크스페이스에 참여할 수 있습니다."
 			},
 			"footer": {
 				"newHere": "Kaneo가 처음이신가요?",
 				"createAccount": "계정 만들기",
-				"inviteOnly": "이곳의 계정은 초대로만 만들 수 있습니다. 관리자에게 초대를 요청하세요.",
-				"providerSignUp": "처음이신가요? 위의 제공업체 중 하나로 로그인하면 계정이 만들어집니다.",
+				"inviteOnly": "초대를 받은 사람만 계정을 만들 수 있습니다. 관리자에게 초대를 요청하세요.",
+				"providerSignUp": "처음이신가요? 위의 로그인 방법 중 하나를 선택해 계정을 만드세요.",
 				"anyProvider": "처음이신가요? 위의 어떤 방법을 선택해도 계정이 만들어집니다.",
 				"contactAdmin": "로그인에 문제가 있나요? 관리자에게 문의하세요.",
 				"justLooking": "둘러보기만 하시나요?"
@@ -242,7 +242,7 @@
 			"nameRequired": "이름을 입력하세요.",
 			"passwordRequired": "비밀번호를 입력하세요.",
 			"passwordTooShort": "8자 이상 입력하세요.",
-			"disposableEmail": "영구적인 이메일 주소를 사용하세요. 일회용 주소로는 계정을 만들 수 없습니다.",
+			"disposableEmail": "일회용 이메일 주소로는 가입할 수 없습니다. 다른 이메일 주소를 사용하세요.",
 			"continueWithEmail": "이메일로 계속하기",
 			"captchaChecking": "계속하기 전에 간단한 보안 확인을 진행하고 있습니다.",
 			"captchaFailed": "보안 확인을 불러오지 못해 로그인이 일시 중지되었습니다. 연결 상태나 콘텐츠 차단기를 확인하세요.",
@@ -275,7 +275,7 @@
 			"invitation": {
 				"description": "초대를 받은 이메일을 사용하세요. 가입하면 바로 워크스페이스에 참여합니다."
 			},
-			"verifyEmail": "Check your email to confirm your address, then sign in."
+			"verifyEmail": "받은 메일에서 이메일 주소를 인증한 뒤 로그인하세요."
 		},
 		"verifyOtp": {
 			"pageTitle": "인증 코드 확인",
@@ -303,7 +303,7 @@
 		},
 		"signInForm": {
 			"failedSignIn": "로그인에 실패했습니다",
-			"emailNotVerified": "Confirm your email address first. We sent you a new link."
+			"emailNotVerified": "이메일 주소를 먼저 인증하세요. 새 인증 링크를 보냈습니다."
 		},
 		"invitation": {
 			"pageTitleAccept": "초대 수락",
@@ -353,30 +353,30 @@
 				"workspaceNameRequired": "워크스페이스 이름은 필수입니다",
 				"projectNameRequired": "첫 번째 프로젝트의 이름을 입력하세요"
 			},
-			"restrictedSubtitle": "이 인스턴스에서는 관리자만 워크스페이스를 만들 수 있습니다. 초대를 요청한 뒤 이 페이지를 새로고침하세요.",
+			"restrictedSubtitle": "워크스페이스를 만들려면 인스턴스 관리자 권한이 필요합니다. 관리자에게 초대를 요청한 뒤 이 페이지를 새로고침하세요.",
 			"restrictedCheckInvitations": "초대 확인",
 			"restrictedTitle": "초대가 필요합니다",
 			"cloud": {
 				"invite": {
-					"addAnother": "Add another",
-					"emailLabel": "Teammate email {{index}}",
+					"addAnother": "한 명 더 추가",
+					"emailLabel": "팀원 이메일 {{index}}",
 					"emailPlaceholder": "teammate@company.com",
-					"failed": "Couldn't invite {{email}}: {{message}}",
-					"invalidEmail": "Enter a valid email address",
-					"remove": "Remove email {{index}}",
-					"sent_other": "{{count}} invitations sent",
-					"skip": "Skip for now"
+					"failed": "{{email}} 주소로 초대하지 못했습니다. {{message}}",
+					"invalidEmail": "올바른 이메일 주소를 입력하세요.",
+					"remove": "{{index}}번째 이메일 주소 삭제",
+					"sent_other": "초대 {{count}}건을 보냈습니다.",
+					"skip": "나중에 하기"
 				},
 				"plan": {
-					"continueTrial": "Start free trial",
-					"recommended": "Recommended",
-					"trialUsed": "You've already used your free trial. Pick a plan to start creating projects and tasks."
+					"continueTrial": "무료 체험 시작",
+					"recommended": "추천",
+					"trialUsed": "무료 체험을 이미 사용했습니다. 프로젝트와 작업을 만들려면 요금제를 선택하세요."
 				},
-				"usageLabel": "Who will use this workspace?",
-				"usageSolo": "Just me",
-				"usageSoloDescription": "Keep track of your own work",
-				"usageTeam": "My team",
-				"usageTeamDescription": "Plan and ship work together"
+				"usageLabel": "이 워크스페이스를 누가 사용하나요?",
+				"usageSolo": "나 혼자",
+				"usageSoloDescription": "내 작업을 관리합니다.",
+				"usageTeam": "팀과 함께",
+				"usageTeamDescription": "팀과 함께 계획을 세우고 작업을 진행합니다."
 			},
 			"projectNameDefault": "나의 첫 프로젝트",
 			"starterTasks": {
@@ -475,25 +475,25 @@
 			}
 		},
 		"passwordReset": {
-			"forgotPassword": "Forgot password?",
-			"requestTitle": "Reset your password",
-			"requestSubtitle": "Enter your email and we’ll send you a password reset link.",
-			"sendLink": "Send reset link",
-			"requestError": "Could not request a reset link. Please try again.",
-			"unavailable": "Password reset is unavailable. Contact your instance administrator.",
-			"configError": "Could not reach the server. Please reload the page to try again.",
-			"resetTitle": "Choose a new password",
-			"newPassword": "New password",
-			"confirmPassword": "Confirm new password",
-			"passwordMismatch": "The passwords do not match.",
-			"passwordLength": "Use between 8 and 128 characters.",
-			"invalidLink": "This reset link is invalid or has expired. Request a new link to continue.",
-			"requestNewLink": "Request a new link",
-			"resetError": "Could not reset your password. Please try again.",
-			"success": "Your password has been reset. Sign in with your new password.",
-			"backToSignIn": "Back to sign in",
-			"sentTitle": "받은편지함을 확인하세요",
-			"sentDescription": "{{email}} 계정이 있다면 비밀번호 재설정 링크가 발송되었습니다. 링크는 1시간 후에 만료됩니다.",
+			"forgotPassword": "비밀번호를 잊으셨나요?",
+			"requestTitle": "비밀번호 재설정",
+			"requestSubtitle": "이메일 주소를 입력하면 비밀번호 재설정 링크를 보내 드립니다.",
+			"sendLink": "재설정 링크 보내기",
+			"requestError": "재설정 링크를 요청하지 못했습니다. 다시 시도하세요.",
+			"unavailable": "비밀번호를 재설정할 수 없습니다. 인스턴스 관리자에게 문의하세요.",
+			"configError": "서버에 연결할 수 없습니다. 페이지를 새로고침해 다시 시도하세요.",
+			"resetTitle": "새 비밀번호 설정",
+			"newPassword": "새 비밀번호",
+			"confirmPassword": "새 비밀번호 확인",
+			"passwordMismatch": "비밀번호가 일치하지 않습니다.",
+			"passwordLength": "8자 이상 128자 이하로 입력하세요.",
+			"invalidLink": "유효하지 않거나 만료된 링크입니다. 새 링크를 요청하세요.",
+			"requestNewLink": "새 링크 요청",
+			"resetError": "비밀번호를 재설정하지 못했습니다. 다시 시도하세요.",
+			"success": "비밀번호를 재설정했습니다. 새 비밀번호로 로그인하세요.",
+			"backToSignIn": "로그인 화면으로 돌아가기",
+			"sentTitle": "받은 편지함을 확인하세요",
+			"sentDescription": "{{email}} 주소로 가입한 계정이 있다면 비밀번호 재설정 링크를 보냈습니다. 링크는 1시간 후에 만료됩니다.",
 			"sentHelpTitle": "메일을 받지 못하셨나요?",
 			"sentHelpDescription": "스팸함을 확인하거나 1분 후에 링크를 다시 요청하세요.",
 			"rememberedIt": "기억나셨나요?",
@@ -544,7 +544,7 @@
 				"description": "로그인 후 바로 이곳으로 돌아와 승인할 수 있습니다.",
 				"submit": "로그인"
 			},
-			"openApp": "Open Kaneo"
+			"openApp": "Kaneo 열기"
 		},
 		"mcp": {
 			"authorize": {
@@ -594,23 +594,23 @@
 			"avatar": {
 				"hint": "정사각형 이미지가 가장 잘 보입니다.",
 				"remove": "제거",
-				"removeError": "Failed to remove profile picture",
-				"removeSuccess": "Profile picture removed",
-				"updateError": "Failed to update profile picture",
-				"updateSuccess": "Profile picture updated",
+				"removeError": "프로필 사진을 삭제하지 못했습니다.",
+				"removeSuccess": "프로필 사진을 삭제했습니다.",
+				"updateError": "프로필 사진을 변경하지 못했습니다.",
+				"updateSuccess": "프로필 사진을 변경했습니다.",
 				"upload": "업로드"
 			},
 			"deleteAccount": {
-				"confirm": "Delete account",
-				"confirmLabel": "Confirm your email address",
-				"description": "Workspaces only you belong to are deleted with your account. Elsewhere, your tasks stay and become unassigned, and your comments are removed.",
-				"error": "Failed to delete account",
-				"modalDescription": "This cannot be undone. Type {{email}} to confirm.",
-				"modalTitle": "Delete your account?",
-				"sectionTitle": "Danger zone",
-				"success": "Your account has been deleted",
-				"title": "Delete account",
-				"sessionTooOld": "For security, sign out and sign back in before deleting your account."
+				"confirm": "계정 삭제",
+				"confirmLabel": "확인하려면 {{email}} 주소를 입력하세요.",
+				"description": "나만 속한 워크스페이스는 계정과 함께 삭제됩니다. 다른 워크스페이스에서는 내가 맡은 작업이 담당자 없이 남고, 내가 작성한 댓글은 삭제됩니다.",
+				"error": "계정을 삭제하지 못했습니다.",
+				"modalDescription": "계정이 영구적으로 삭제됩니다. 이 작업은 되돌릴 수 없습니다.",
+				"modalTitle": "계정을 삭제할까요?",
+				"sectionTitle": "주의가 필요한 작업",
+				"success": "계정을 삭제했습니다.",
+				"title": "계정 삭제",
+				"sessionTooOld": "보안을 위해 로그아웃한 뒤 다시 로그인하고 계정을 삭제하세요."
 			},
 			"emailHint": "이 주소로 로그인합니다."
 		},
@@ -622,7 +622,7 @@
 			"statusPaused": "일시 중지됨",
 			"emailTitle": "이메일",
 			"accountEmailNoAddress": "사용 가능한 계정 이메일이 없습니다",
-			"saveChanges": "변경사항 저장",
+			"saveChanges": "변경 사항 저장",
 			"disconnect": "연결 해제",
 			"ntfyTitle": "ntfy",
 			"ntfyDescription": "휴대폰이나 데스크톱의 ntfy 토픽에 게시합니다.",
@@ -695,14 +695,14 @@
 			"configureWorkspace": "{{workspaceName}} 알림 구성",
 			"connect": "연결",
 			"connectChannel": "{{channel}} 연결",
-			"disconnectDescription": "{{channel}}(으)로 알림이 더 이상 전송되지 않으며 저장된 설정이 삭제됩니다.",
+			"disconnectDescription": "{{channel}} 알림 전송이 중단되고 저장된 설정이 삭제됩니다.",
 			"disconnecting": "연결 해제 중...",
 			"disconnectTitle": "{{channel}} 연결을 해제할까요?",
 			"done": "완료",
 			"emailToggleLabel": "이메일로 알림 보내기",
-			"eventDueDateRemindersHint": "내 작업의 마감 전. 기한이 지난 작업은 별도로 알림을 보냅니다.",
-			"eventStatusChangesHint": "내 작업이 다른 컬럼으로 이동할 때.",
-			"eventTaskAssignmentsHint": "누군가 나에게 작업을 할당할 때.",
+			"eventDueDateRemindersHint": "내 작업의 마감일이 다가올 때 알림을 받습니다. 기한이 지나면 따로 알려 드립니다.",
+			"eventStatusChangesHint": "내 작업이 다른 열로 이동할 때",
+			"eventTaskAssignmentsHint": "누군가 나에게 작업을 할당할 때",
 			"loadFailed": "알림 설정을 불러오지 못했습니다.",
 			"onlyInKaneo": "Kaneo에서만",
 			"optional": "선택 사항",
@@ -743,9 +743,9 @@
 			"themeSystem": "시스템 설정 따르기",
 			"language": "언어",
 			"selectLanguage": "언어 선택",
-			"firstDayOfWeek": "주의 첫 요일",
+			"firstDayOfWeek": "한 주의 시작 요일",
 			"firstDayOfWeekDescription": "캘린더와 날짜 선택기에 사용됩니다.",
-			"selectFirstDayOfWeek": "첫 요일 선택",
+			"selectFirstDayOfWeek": "시작 요일 선택",
 			"weekStartsOnSunday": "일요일",
 			"weekStartsOnMonday": "월요일",
 			"weekStartsOnSaturday": "토요일",
@@ -782,7 +782,7 @@
 			"unnamedKey": "이름 없음",
 			"emptyDescription": "키를 만들어 CLI, MCP 클라이언트 또는 직접 만든 스크립트에서 사용하세요.",
 			"emptyTitle": "아직 API 키가 없습니다",
-			"keysNote": "키는 내가 할 수 있는 모든 일을 할 수 있습니다. 더 이상 사용하지 않는 키는 삭제하세요.",
+			"keysNote": "API 키는 내 계정과 같은 권한을 가집니다. 더 이상 사용하지 않는 키는 삭제하세요.",
 			"keysTitle": "키",
 			"loadError": "API 키를 불러오지 못했습니다. 다시 시도해 주세요.",
 			"newKey": "새 키"
@@ -797,7 +797,7 @@
 				"copyError": "키를 복사하지 못했습니다. 키를 선택해 직접 복사하세요."
 			},
 			"table": {
-				"deleteConfirmTitle": "“{{name}}”을(를) 삭제할까요?",
+				"deleteConfirmTitle": "‘{{name}}’ API 키를 삭제할까요?",
 				"deleteConfirmDescription": "이 키를 사용하는 모든 항목이 작동을 멈춥니다. 이 작업은 되돌릴 수 없습니다.",
 				"delete": "키 삭제",
 				"deleting": "삭제 중…",
@@ -806,7 +806,7 @@
 			},
 			"createDialog": {
 				"title": "새 API 키",
-				"description": "이 키는 내가 할 수 있는 모든 일을 할 수 있습니다.",
+				"description": "이 API 키는 내 계정과 같은 권한을 가집니다.",
 				"nameLabel": "이름",
 				"namePlaceholder": "내 API 키",
 				"nameDescription": "어디에 사용하는지 기억할 수 있도록 입력하세요.",
@@ -842,7 +842,7 @@
 			"namePlaceholder": "워크스페이스 이름 입력",
 			"descriptionLabel": "설명",
 			"descriptionPlaceholder": "팀에서 어떤 일을 하나요?",
-			"dangerZone": "위험 영역",
+			"dangerZone": "주의가 필요한 작업",
 			"deleteWorkspace": "워크스페이스 삭제",
 			"deleteWorkspaceDescription": "{{name}}과(와) 프로젝트, 작업을 영구적으로 삭제합니다.",
 			"deleteModalTitle": "워크스페이스를 삭제할까요?",
@@ -861,7 +861,7 @@
 				"title": "소유권 이전",
 				"pickerLabel": "새 소유자",
 				"noEligibleMembers": "소유권을 이전하려면 먼저 다른 멤버를 한 명 이상 초대하세요.",
-				"pickerHint": "새 소유자가 넘겨받고, 나는 관리자로 남습니다.",
+				"pickerHint": "소유권을 이전하면 내 역할은 관리자로 변경됩니다.",
 				"pickerPlaceholder": "멤버 선택",
 				"button": "이전",
 				"dialogTitle": "소유권을 이전하시겠습니까?",
@@ -888,7 +888,7 @@
 			"keyPlaceholder": "PRO",
 			"descriptionLabel": "설명",
 			"descriptionPlaceholder": "이 프로젝트는 무엇을 위한 건가요?",
-			"dangerZone": "위험 영역",
+			"dangerZone": "주의가 필요한 작업",
 			"deleteProject": "프로젝트 삭제",
 			"deleteProjectDescription": "{{name}}과(와) 모든 작업을 영구적으로 삭제합니다.",
 			"deleteModalTitle": "프로젝트를 삭제할까요?",
@@ -905,18 +905,18 @@
 			},
 			"backgroundHint": "보드 뒤에 표시되는 이미지입니다. 각 사용자가 끌 수 있습니다.",
 			"backgroundUnavailable": "이 인스턴스에는 이미지 업로드가 설정되어 있지 않습니다.",
-			"backgroundLabel": "Board background",
-			"backgroundRemove": "Remove image",
-			"backgroundRemoveError": "Failed to remove project background",
-			"backgroundRemoveSuccess": "Project background removed",
+			"backgroundLabel": "보드 배경",
+			"backgroundRemove": "이미지 삭제",
+			"backgroundRemoveError": "프로젝트 배경을 삭제하지 못했습니다.",
+			"backgroundRemoveSuccess": "프로젝트 배경을 삭제했습니다.",
 			"backgroundReplace": "교체",
 			"backgroundUpload": "업로드",
-			"backgroundUploadError": "Failed to update project background",
-			"backgroundUploadSuccess": "Project background updated",
+			"backgroundUploadError": "프로젝트 배경을 변경하지 못했습니다.",
+			"backgroundUploadSuccess": "프로젝트 배경을 변경했습니다.",
 			"moveModalConfirm": "프로젝트 이동",
 			"moveProject": "다른 워크스페이스로 이동",
 			"moveProjectAction": "이동",
-			"moveProjectDescription": "작업, 컬럼, 라벨도 함께 이동합니다.",
+			"moveProjectDescription": "작업, 열, 라벨도 함께 이동합니다.",
 			"moveProjectPlaceholder": "워크스페이스 선택",
 			"toastMoved": "프로젝트를 이동했습니다",
 			"toastMovedWithUnassigned": "프로젝트를 이동했습니다. {{taskCount}}개 작업의 할당이 해제되었습니다.",
@@ -961,20 +961,20 @@
 		"projectVisibility": {
 			"pageTitle": "프로젝트 공개 설정",
 			"title": "공개 설정",
-			"subtitle": "{{workspace}} 외부에서 {{project}}을(를) 볼 수 있는 사람을 선택합니다.",
+			"subtitle": "{{workspace}} 외부에서 ‘{{project}}’ 프로젝트를 볼 수 있는 사람을 선택하세요.",
 			"sectionTitle": "접근 권한",
 			"publicAccess": "공개 링크",
-			"publicAccessHint": "링크가 있는 누구나 보드와 작업을 볼 수 있습니다. 변경은 할 수 없습니다.",
+			"publicAccessHint": "링크가 있는 사람은 누구나 보드와 작업을 볼 수 있습니다. 편집은 할 수 없습니다.",
 			"publicUrl": "공개 URL",
 			"copy": "링크 복사",
 			"toastUpdated": "공개 설정이 업데이트되었습니다",
 			"toastUpdateError": "공개 설정 업데이트에 실패했습니다",
-			"always": "항상",
+			"always": "멤버별 권한 적용",
 			"copied": "복사됨",
 			"copyError": "링크를 복사하지 못했습니다",
-			"membersDescription": "워크스페이스의 모든 사람이 역할에서 허용하는 범위 내에서 접근할 수 있습니다.",
+			"membersDescription": "프로젝트 접근 권한이 있는 멤버만 볼 수 있습니다. 각 멤버가 할 수 있는 작업은 역할에 따라 달라집니다.",
 			"membersTitle": "{{workspace}} 멤버",
-			"offNote": "공개 링크를 끄면 즉시 작동하지 않습니다.",
+			"offNote": "공개 링크를 끄면 해당 링크로는 더 이상 접근할 수 없습니다.",
 			"on": "켜짐",
 			"openPublicPage": "공개 페이지 열기",
 			"thisWorkspace": "이 워크스페이스"
@@ -982,9 +982,9 @@
 		"projectWorkflow": {
 			"pageTitle": "워크플로 설정",
 			"title": "워크플로",
-			"subtitle": "보드의 컬럼과 컬럼 간에 작업을 이동시키는 조건입니다.",
-			"columnsTitle": "컬럼",
-			"columnsDescription": "드래그하여 순서를 바꿉니다. 완료 컬럼에 있는 작업은 완료된 것으로 간주됩니다.",
+			"subtitle": "보드에 표시할 열과 작업이 다른 열로 이동하는 조건을 설정합니다.",
+			"columnsTitle": "열",
+			"columnsDescription": "열을 드래그해 순서를 바꾸세요. 완료 열에 있는 작업은 완료된 것으로 처리됩니다.",
 			"automationTitle": "자동화",
 			"automationDescription": "연결된 저장소에서 이벤트가 발생하면 연결된 작업을 이동합니다."
 		},
@@ -993,24 +993,24 @@
 			"noProjects": "프로젝트 없음"
 		},
 		"columnEditor": {
-			"toastCreateError": "컬럼 생성에 실패했습니다",
-			"toastRenameError": "컬럼 업데이트에 실패했습니다",
-			"toastUpdateError": "컬럼 업데이트에 실패했습니다",
-			"toastDeleteError": "컬럼 삭제에 실패했습니다",
-			"pickIconTitle": "컬럼 아이콘 선택",
+			"toastCreateError": "열을 만들지 못했습니다.",
+			"toastRenameError": "열 이름을 변경하지 못했습니다.",
+			"toastUpdateError": "열을 수정하지 못했습니다.",
+			"toastDeleteError": "열을 삭제하지 못했습니다.",
+			"pickIconTitle": "열 아이콘 선택",
 			"searchIconsPlaceholder": "아이콘 검색...",
-			"markDoneAria": "{{name}}을(를) 완료 컬럼으로 표시",
-			"newColumnPlaceholder": "컬럼 이름",
+			"markDoneAria": "‘{{name}}’ 열을 완료 열로 지정",
+			"newColumnPlaceholder": "열 이름",
 			"deleteAria": "{{name}} 열 삭제",
 			"renameAria": "{{name}} 열 이름 변경",
-			"addColumn": "컬럼 추가",
-			"columnHeader": "컬럼",
-			"deleteConfirm": "컬럼 삭제",
-			"deleteDescription": "작업이 남아 있는 컬럼은 삭제할 수 없습니다. 먼저 해당 작업을 이동하세요.",
-			"deleteTitle": "“{{name}}”을(를) 삭제할까요?",
+			"addColumn": "열 추가",
+			"columnHeader": "열",
+			"deleteConfirm": "열 삭제",
+			"deleteDescription": "작업이 남아 있는 열은 삭제할 수 없습니다. 먼저 작업을 다른 열로 옮기세요.",
+			"deleteTitle": "‘{{name}}’ 열을 삭제할까요?",
 			"doneHeader": "완료",
 			"dragAria": "{{name}} 순서 변경",
-			"reorderError": "컬럼 순서를 변경하지 못했습니다"
+			"reorderError": "열 순서를 변경하지 못했습니다."
 		},
 		"githubIntegration": {
 			"toast": {
@@ -1168,8 +1168,8 @@
 				"botTokenInvalid": "유효한 Telegram 봇 토큰을 입력하세요",
 				"chatIdRequired": "채팅 ID는 필수입니다",
 				"threadIdInvalid": "유효한 토픽 ID를 입력하세요",
-				"botTokenRequiredForServer": "Enter the bot token again to use a different server",
-				"serverUrlInvalid": "Enter a valid server URL, for example https://tg.example.com"
+				"botTokenRequiredForServer": "다른 서버를 사용하려면 봇 토큰을 다시 입력하세요.",
+				"serverUrlInvalid": "https://tg.example.com과 같은 형식으로 올바른 서버 URL을 입력하세요."
 			},
 			"toast": {
 				"saved": "Telegram 연동이 저장되었습니다",
@@ -1184,8 +1184,8 @@
 			"botTokenPlaceholder": "123456789:AAExampleBotToken",
 			"botTokenHint": "BotFather로 봇을 만들고 해당 토큰을 여기에 붙여넣으세요.",
 			"botTokenHintConfigured": "현재 토큰: {{token}}",
-			"serverUrlHint": "Optional. Set this if you run your own Bot API server. Leave empty to use api.telegram.org.",
-			"serverUrlLabel": "Bot API server URL",
+			"serverUrlHint": "자체 Bot API 서버를 사용하는 경우에만 입력하세요. 비워 두면 api.telegram.org를 사용합니다.",
+			"serverUrlLabel": "Bot API 서버 URL",
 			"serverUrlPlaceholder": "https://api.telegram.org",
 			"chatIdLabel": "채팅 ID",
 			"chatIdPlaceholder": "-1001234567890 또는 @team_updates",
@@ -1232,7 +1232,7 @@
 			"importPartialError": "작업 {{count}}개 가져오기에 실패했습니다",
 			"importError": "작업 가져오기에 실패했습니다",
 			"invalidFormat": "잘못된 가져오기 파일 형식입니다",
-			"noFileDropped": "파일이 놓이지 않았습니다",
+			"noFileDropped": "파일을 인식하지 못했습니다. 파일을 다시 끌어다 놓으세요.",
 			"notJsonFile": "JSON 파일을 업로드하세요",
 			"export": "내보내기",
 			"exportDescription": "이 프로젝트의 모든 작업을 파일로 다운로드합니다.",
@@ -1249,7 +1249,7 @@
 				"issue_closed": "이슈 닫힘",
 				"issue_reopened": "이슈 다시 열림"
 			},
-			"connectMore": "<link>연동</link>에서 {{providers}}을(를) 연결하면 함께 자동화할 수 있습니다.",
+			"connectMore": "<link>연동</link>에서 {{providers}} 연결을 설정하면 해당 서비스에서도 자동화를 사용할 수 있습니다.",
 			"dontMove": "이동 안 함",
 			"emptyDescription": "자동화를 사용하려면 GitHub, Gitea 또는 GitLab 저장소를 연결해야 합니다.",
 			"emptyTitle": "연결된 저장소가 없습니다",
@@ -1292,25 +1292,25 @@
 			"discard": "취소",
 			"createRole": "역할 만들기",
 			"deleteRole": "역할 삭제",
-			"defaultRoleHelp": "기본 역할: 이름이 예약되어 있으며 행을 삭제할 수 없습니다.",
-			"unsavedChanges": "저장되지 않은 변경사항이 있습니다",
-			"allChangesSaved": "모든 변경사항이 저장되었습니다",
-			"saveChanges": "변경사항 저장",
+			"defaultRoleHelp": "기본 역할은 삭제하거나 이름을 변경할 수 없습니다.",
+			"unsavedChanges": "저장되지 않은 변경 사항이 있습니다",
+			"allChangesSaved": "모든 변경 사항이 저장되었습니다",
+			"saveChanges": "변경 사항 저장",
 			"defaultRoleDescriptions": {
-				"viewer": "작업을 보고 댓글을 달 수 있습니다.",
-				"member": "작업과 프로젝트를 만들고 관리할 수 있습니다.",
-				"admin": "워크스페이스에 대한 전체 권한을 가집니다."
+				"viewer": "기본적으로 프로젝트와 작업을 볼 수 있습니다.",
+				"member": "기본적으로 프로젝트를 만들고 작업을 생성하거나 수정할 수 있습니다.",
+				"admin": "기본적으로 멤버와 프로젝트를 관리하고 워크스페이스 설정을 변경할 수 있습니다."
 			},
 			"resources": {
 				"project": "프로젝트",
 				"task": "작업",
 				"label": "라벨",
 				"workspace": "워크스페이스",
-				"organization": "Workspace administration",
-				"member": "Members",
-				"invitation": "Invitations",
-				"team": "Teams",
-				"ac": "Roles and permissions"
+				"organization": "워크스페이스 관리",
+				"member": "멤버",
+				"invitation": "초대",
+				"team": "팀",
+				"ac": "역할 및 권한"
 			},
 			"permissions": {
 				"project": {
@@ -1395,68 +1395,68 @@
 				},
 				"organization": {
 					"update": {
-						"label": "Edit workspace administration",
-						"description": "Change workspace settings through the account service."
+						"label": "워크스페이스 관리 설정 변경",
+						"description": "계정 서비스를 통해 워크스페이스 설정을 변경합니다."
 					},
 					"delete": {
-						"label": "Delete workspace",
-						"description": "Permanently delete the workspace through the account service."
+						"label": "워크스페이스 삭제",
+						"description": "계정 서비스를 통해 워크스페이스를 영구적으로 삭제합니다."
 					}
 				},
 				"member": {
 					"create": {
-						"label": "Add members",
-						"description": "Add users to this workspace."
+						"label": "멤버 추가",
+						"description": "이 워크스페이스에 사용자를 추가합니다."
 					},
 					"update": {
-						"label": "Change member roles",
-						"description": "Change the roles assigned to workspace members."
+						"label": "멤버 역할 변경",
+						"description": "워크스페이스 멤버에게 부여한 역할을 변경합니다."
 					},
 					"delete": {
-						"label": "Remove members",
-						"description": "Remove users from this workspace."
+						"label": "멤버 제거",
+						"description": "이 워크스페이스에서 사용자를 제거합니다."
 					}
 				},
 				"invitation": {
 					"create": {
-						"label": "Invite members",
-						"description": "Send workspace invitations."
+						"label": "멤버 초대",
+						"description": "워크스페이스 초대를 보냅니다."
 					},
 					"cancel": {
-						"label": "Cancel invitations",
-						"description": "Revoke pending workspace invitations."
+						"label": "초대 취소",
+						"description": "아직 수락하지 않은 워크스페이스 초대를 취소합니다."
 					}
 				},
 				"team": {
 					"create": {
-						"label": "Create teams",
-						"description": "Create teams in this workspace."
+						"label": "팀 만들기",
+						"description": "이 워크스페이스에 팀을 만듭니다."
 					},
 					"update": {
-						"label": "Edit teams",
-						"description": "Change teams and team membership."
+						"label": "팀 편집",
+						"description": "팀 정보와 소속 멤버를 변경합니다."
 					},
 					"delete": {
-						"label": "Delete teams",
-						"description": "Delete teams in this workspace."
+						"label": "팀 삭제",
+						"description": "이 워크스페이스에 있는 팀을 삭제합니다."
 					}
 				},
 				"ac": {
 					"create": {
-						"label": "Create roles",
-						"description": "Create workspace roles and assign their permissions."
+						"label": "역할 만들기",
+						"description": "워크스페이스 역할을 만들고 권한을 부여합니다."
 					},
 					"read": {
-						"label": "View roles",
-						"description": "Read the workspace roles and their permissions."
+						"label": "역할 보기",
+						"description": "워크스페이스의 역할과 역할별 권한을 확인합니다."
 					},
 					"update": {
-						"label": "Change role permissions",
-						"description": "Change role permissions, including administrative access."
+						"label": "역할 권한 변경",
+						"description": "관리 권한을 포함해 역할별 권한을 변경합니다."
 					},
 					"delete": {
-						"label": "Delete roles",
-						"description": "Delete custom workspace roles."
+						"label": "역할 삭제",
+						"description": "워크스페이스에서 직접 만든 역할을 삭제합니다."
 					}
 				}
 			},
@@ -1464,8 +1464,8 @@
 				"nameRequired": "역할 이름은 필수입니다",
 				"nameExists": "같은 이름의 역할이 이미 있습니다",
 				"permissionRequired": "최소 한 개의 권한을 선택해야 합니다",
-				"nameTooLong": "Role name must be 64 characters or fewer",
-				"noCommas": "Role name may not contain commas"
+				"nameTooLong": "역할 이름은 64자 이하로 입력하세요.",
+				"noCommas": "역할 이름에는 쉼표를 사용할 수 없습니다."
 			},
 			"toast": {
 				"created": "역할이 생성되었습니다",
@@ -1477,7 +1477,7 @@
 			},
 			"deleteDialog": {
 				"title": "역할 삭제",
-				"description": "역할 \"{{role}}\"이(가) 영구적으로 삭제됩니다. 이 역할이 할당된 멤버는 해당 권한을 잃게 됩니다."
+				"description": "‘{{role}}’ 역할이 영구적으로 삭제됩니다. 이 역할을 맡은 멤버는 해당 역할의 권한을 잃게 됩니다."
 			}
 		},
 		"workspaceLabels": {
@@ -1493,7 +1493,7 @@
 			"colorLabel": "색상",
 			"createDescription": "이 워크스페이스의 프로젝트에서 작업에 추가할 수 있습니다.",
 			"editDescription": "이 라벨이 있는 모든 작업에 변경 사항이 반영됩니다.",
-			"deleteConfirmTitle": "“{{name}}”을(를) 삭제할까요?",
+			"deleteConfirmTitle": "‘{{name}}’ 라벨을 삭제할까요?",
 			"deleteConfirmDescription": "이 라벨을 사용하는 모든 작업에서 라벨이 제거됩니다. 이 작업은 되돌릴 수 없습니다.",
 			"createSuccess": "라벨이 생성되었습니다",
 			"updateSuccess": "라벨이 업데이트되었습니다",
@@ -1503,7 +1503,7 @@
 			"deleteError": "라벨 삭제에 실패했습니다",
 			"nameRequired": "라벨 이름은 필수입니다",
 			"deletionPending": "작업에서 제거하는 중…",
-			"resumeDeletion": "Resume deletion",
+			"resumeDeletion": "삭제 재개",
 			"editNamed": "{{name}} 편집",
 			"emptyDescription": "라벨을 추가해 여러 프로젝트의 작업을 분류하고 필터링하세요.",
 			"emptyTitle": "아직 라벨이 없습니다",
@@ -1536,27 +1536,27 @@
 			"webhookPlaceholder": "https://your-mattermost-server.com/hooks/..."
 		},
 		"customFields": {
-			"createError": "Failed to create custom field.",
-			"createSuccess": "Custom field created.",
-			"creating": "Creating...",
-			"defaultLabel": "Default",
-			"deleteError": "Failed to delete custom field.",
-			"deleteSuccess": "Custom field deleted.",
-			"deleting": "Deleting...",
-			"namePlaceholder": "Field name",
-			"required": "Required",
+			"createError": "사용자 정의 필드를 만들지 못했습니다.",
+			"createSuccess": "사용자 정의 필드를 만들었습니다.",
+			"creating": "만드는 중…",
+			"defaultLabel": "기본값",
+			"deleteError": "사용자 정의 필드를 삭제하지 못했습니다.",
+			"deleteSuccess": "사용자 정의 필드를 삭제했습니다.",
+			"deleting": "삭제 중…",
+			"namePlaceholder": "필드 이름",
+			"required": "필수",
 			"types": {
 				"boolean": "체크박스",
-				"date": "Date",
-				"dropdown": "Dropdown",
-				"number": "Number",
-				"text": "Text",
+				"date": "날짜",
+				"dropdown": "드롭다운",
+				"number": "숫자",
+				"text": "텍스트",
 				"multiselect": "드롭다운(여러 개 선택)"
 			},
 			"clearDefault": "기본값 지우기",
-			"moreOptions": "+{{hiddenCount}} more",
-			"reorderError": "Failed to reorder fields",
-			"selectPlaceholder": "Select option(s)",
+			"moreOptions": "외 {{hiddenCount}}개",
+			"reorderError": "필드 순서를 변경하지 못했습니다.",
+			"selectPlaceholder": "옵션 선택",
 			"actionsAria": "{{name}} 메뉴",
 			"addOption": "옵션 추가",
 			"allowSeveral": "여러 개 선택 허용",
@@ -1566,7 +1566,7 @@
 			"defaultDescription": "새 작업은 이 값으로 시작합니다.",
 			"deleteConfirm": "필드 삭제",
 			"deleteDescription": "필드와 모든 작업의 해당 값이 삭제됩니다. 이 작업은 되돌릴 수 없습니다.",
-			"deleteTitle": "“{{name}}”을(를) 삭제할까요?",
+			"deleteTitle": "‘{{name}}’ 필드를 삭제할까요?",
 			"dialogDescription": "{{project}}의 모든 작업에 이 필드가 추가됩니다.",
 			"dialogDescriptionFallback": "이 프로젝트의 모든 작업에 이 필드가 추가됩니다.",
 			"dragAria": "{{name}} 순서 변경",
@@ -1585,8 +1585,8 @@
 			"noDefault": "기본값 없음",
 			"optionsLabel": "옵션",
 			"removeOptionAria": "{{option}} 제거",
-			"hideOptionAria": "새 선택에서 {{option}} 숨기기",
-			"showOptionAria": "새 선택에 {{option}} 다시 표시",
+			"hideOptionAria": "선택 목록에서 ‘{{option}}’ 숨기기",
+			"showOptionAria": "선택 목록에 ‘{{option}}’ 다시 표시",
 			"renameOptionAria": "{{option}} 이름 변경",
 			"requiredDescription": "모든 작업에 항상 값이 있습니다.",
 			"save": "저장",
@@ -1764,32 +1764,32 @@
 				"toastRevokedAll": "Sessions signed out."
 			}
 		},
-		"security": "Security",
+		"security": "보안",
 		"securityPage": {
-			"confirmPassword": "Confirm new password",
-			"confirmPasswordPlaceholder": "Re-enter your new password",
-			"currentPassword": "Current password",
-			"currentPasswordPlaceholder": "Enter your current password",
-			"newPassword": "New password",
-			"newPasswordPlaceholder": "Enter a new password",
+			"confirmPassword": "새 비밀번호 확인",
+			"confirmPasswordPlaceholder": "새 비밀번호를 다시 입력하세요",
+			"currentPassword": "현재 비밀번호",
+			"currentPasswordPlaceholder": "현재 비밀번호를 입력하세요",
+			"newPassword": "새 비밀번호",
+			"newPasswordPlaceholder": "새 비밀번호를 입력하세요",
 			"noPassword": {
-				"description": "Your account signs in with a different method, so there is no password to change.",
-				"title": "Password change isn't available"
+				"description": "이 계정은 다른 방식으로 로그인하므로 변경할 비밀번호가 없습니다.",
+				"title": "비밀번호를 변경할 수 없습니다"
 			},
-			"pageTitle": "Security",
+			"pageTitle": "보안",
 			"sectionTitle": "로그인",
 			"submit": "비밀번호 변경",
 			"submitting": "변경 중...",
 			"subtitle": "Kaneo에 로그인하는 방법입니다.",
-			"title": "Security",
-			"updateError": "Failed to update password.",
-			"updateSuccess": "Password updated.",
+			"title": "보안",
+			"updateError": "비밀번호를 변경하지 못했습니다.",
+			"updateSuccess": "비밀번호를 변경했습니다.",
 			"validation": {
-				"confirmRequired": "Confirm your new password.",
-				"currentRequired": "Enter your current password.",
-				"mismatch": "Passwords do not match.",
-				"tooShort": "New password must be at least 8 characters.",
-				"sameAsCurrent": "New password must be different from your current password."
+				"confirmRequired": "새 비밀번호를 다시 입력하세요.",
+				"currentRequired": "현재 비밀번호를 입력하세요.",
+				"mismatch": "비밀번호가 일치하지 않습니다.",
+				"tooShort": "새 비밀번호는 8자 이상이어야 합니다.",
+				"sameAsCurrent": "현재 비밀번호와 다른 비밀번호를 입력하세요."
 			},
 			"changePassword": "비밀번호 변경",
 			"dialogDescription": "8자 이상이어야 하며 현재 비밀번호와 달라야 합니다.",
@@ -1797,16 +1797,16 @@
 			"passwordHint": "다른 곳에서 사용하지 않는 8자 이상의 비밀번호를 사용하세요.",
 			"passwordTitle": "비밀번호",
 			"sessions": {
-				"revokeOthers": "Sign out other sessions",
-				"revokeOthersConfirmDescription": "Your other sessions will be signed out right away.",
-				"revokeOthersConfirmTitle": "Sign out all other sessions?",
-				"title": "Active sessions",
-				"toastRevokedOthers": "Other sessions signed out."
+				"revokeOthers": "다른 세션 로그아웃",
+				"revokeOthersConfirmDescription": "다른 모든 세션에서 즉시 로그아웃됩니다.",
+				"revokeOthersConfirmTitle": "다른 모든 세션에서 로그아웃할까요?",
+				"title": "활성 세션",
+				"toastRevokedOthers": "다른 모든 세션에서 로그아웃했습니다."
 			}
 		},
 		"gitlabIntegration": {
 			"baseUrlLabel": "GitLab URL",
-			"browseModalHint": "토큰이 멤버로 속한 프로젝트입니다.",
+			"browseModalHint": "이 토큰에 연결된 계정이 참여하는 프로젝트입니다.",
 			"browseNeedsCredentials": "찾아보려면 GitLab URL과 토큰을 입력하세요.",
 			"commentTaskLinkHint": "GitLab 사용자가 작업으로 바로 이동할 수 있습니다.",
 			"commentTaskLinkTitle": "Comment a Kaneo link on issues opened in GitLab",
@@ -2007,9 +2007,9 @@
 			"status": {
 				"failed": "불러오기 실패",
 				"loaded": "활성",
-				"loading": "로딩 중"
+				"loading": "불러오는 중"
 			},
-			"subtitle": "이 워크스페이스에서 사용할 설치된 플러그인을 선택하고 구성합니다.",
+			"subtitle": "이 워크스페이스에서 사용할 플러그인을 선택하고 설정합니다.",
 			"title": "플러그인",
 			"toast": {
 				"disabled": "{{name}} 비활성화됨",
@@ -2030,7 +2030,7 @@
 			"every": "All selected labels",
 			"excluded": "Outside the current rule",
 			"filtered": "Only matching labels",
-			"impact": "{{matching}} of {{total}} tasks match. {{create}} tasks will be exported, {{pause}} links will pause, and {{review}} links need review to resume.",
+			"impact": "조건에 맞는 작업 {{matching}}개 / 전체 {{total}}개 · 새로 내보낼 작업 {{create}}개 · 일시 중지할 연결 {{pause}}개 · 검토할 연결 {{review}}개",
 			"impactTitle": "What will change",
 			"incoming": "Repository → Kaneo",
 			"incomingHint": "Choose which issues can be imported or create tasks. Use exact repository label names. Existing links follow the Kaneo task rule.",
@@ -2449,7 +2449,7 @@
 			"optional": "선택 사항",
 			"postWhen": "게시 조건",
 			"retry": "다시 시도",
-			"saveChanges": "변경사항 저장",
+			"saveChanges": "변경 사항 저장",
 			"savedUrlPlaceholder": "저장되었습니다. 교체하려면 새 URL을 붙여넣으세요.",
 			"webhookUrlLabel": "웹훅 URL"
 		},
@@ -2600,137 +2600,137 @@
 			"unknownActor": "Unknown"
 		},
 		"sessions": {
-			"device": "{{browser}} on {{os}}",
-			"lastActive": "Active {{time}}",
-			"loadError": "Couldn't load sessions.",
-			"revoke": "Sign out",
-			"revokeConfirmDescription": "They'll be signed out right away.",
-			"revokeConfirmTitle": "Sign out {{device}}?",
-			"revokeLabel": "Sign out {{device}}",
-			"revoking": "Signing out...",
-			"signedIn": "Signed in {{date}}",
-			"thisDevice": "This device",
-			"toastRevoked": "Session signed out.",
-			"toastRevokeError": "Couldn't sign out the session.",
-			"unknownDevice": "Unknown device"
+			"device": "{{os}}의 {{browser}}",
+			"lastActive": "최근 활동 {{time}}",
+			"loadError": "세션을 불러오지 못했습니다.",
+			"revoke": "로그아웃",
+			"revokeConfirmDescription": "해당 기기에서 즉시 로그아웃됩니다.",
+			"revokeConfirmTitle": "{{device}} 기기에서 로그아웃할까요?",
+			"revokeLabel": "{{device}} 기기에서 로그아웃",
+			"revoking": "로그아웃 중…",
+			"signedIn": "로그인 날짜 {{date}}",
+			"thisDevice": "이 기기",
+			"toastRevoked": "해당 세션에서 로그아웃했습니다.",
+			"toastRevokeError": "해당 세션에서 로그아웃하지 못했습니다.",
+			"unknownDevice": "알 수 없는 기기"
 		},
 		"adminSystem": {
-			"checkedAt": "Checked {{time}}",
+			"checkedAt": "{{time}} 확인",
 			"email": {
-				"down": "Can't connect to the mail server ({{code}})",
-				"notConfigured": "Set SMTP_HOST and SMTP_FROM to turn on email.",
-				"ok": "Connected to the mail server",
-				"send": "Send test email",
-				"sending": "Sending…",
-				"sendTest": "Test email",
+				"down": "메일 서버에 연결할 수 없습니다 ({{code}})",
+				"notConfigured": "이메일을 사용하려면 SMTP_HOST와 SMTP_FROM을 설정하세요.",
+				"ok": "메일 서버에 연결되었습니다.",
+				"send": "테스트 메일 보내기",
+				"sending": "보내는 중…",
+				"sendTest": "테스트 메일",
 				"smtp": "SMTP",
-				"title": "Email"
+				"title": "이메일"
 			},
 			"instance": {
 				"api": "API",
-				"apiDescription": "Up {{uptime}} · Node {{node}}",
-				"database": "Database",
-				"databaseDown": "Can't reach PostgreSQL ({{code}})",
+				"apiDescription": "가동 시간 {{uptime}} · Node {{node}}",
+				"database": "데이터베이스",
+				"databaseDown": "PostgreSQL에 연결할 수 없습니다 ({{code}})",
 				"databaseVersion": "PostgreSQL {{version}}",
 				"latency": "{{ms}} ms",
-				"migrations_other": "{{count}} migrations applied",
-				"realtime": "Live updates",
-				"realtimeConnections_other": "{{count}} open connections on this instance",
-				"realtimeInMemory": "delivered in memory",
-				"realtimeNotStarted": "WebSockets haven't started",
-				"realtimeRedis": "shared with other instances through Redis",
-				"realtimeRedisDown": "Redis is down, so only people on this instance get live updates",
+				"migrations_other": "마이그레이션 {{count}}건 적용됨",
+				"realtime": "실시간 업데이트",
+				"realtimeConnections_other": "이 인스턴스의 활성 연결 {{count}}개",
+				"realtimeInMemory": "메모리에서 전달",
+				"realtimeNotStarted": "WebSocket이 아직 시작되지 않았습니다.",
+				"realtimeRedis": "Redis를 통해 다른 인스턴스와 공유",
+				"realtimeRedisDown": "Redis에 연결할 수 없어 이 인스턴스의 사용자만 실시간 업데이트를 받습니다.",
 				"redis": "Redis",
-				"redisDown": "Can't reach Redis ({{code}})",
+				"redisDown": "Redis에 연결할 수 없습니다 ({{code}})",
 				"redisModes": {
-					"cluster": "Cluster",
+					"cluster": "클러스터",
 					"sentinel": "Sentinel",
-					"standalone": "Standalone"
+					"standalone": "단독 실행"
 				},
-				"redisNotConfigured": "Set REDIS_URL to share live updates across API instances.",
-				"redisOk": "{{mode}}, reachable",
-				"storage": "File storage",
-				"storageDown": "Can't reach the bucket ({{code}})",
-				"storageIncomplete": "Some S3 settings are missing, so uploads are off.",
-				"storageNotConfigured": "Set S3_ENDPOINT and S3_BUCKET to turn on uploads.",
-				"storageOk": "Bucket reachable",
-				"storageWarning": "Can't check the bucket with these credentials ({{code}}).",
-				"title": "Instance",
-				"version": "Kaneo version",
-				"versionUnknown": "Unknown"
+				"redisNotConfigured": "API 인스턴스 간에 실시간 업데이트를 공유하려면 REDIS_URL을 설정하세요.",
+				"redisOk": "{{mode}} · 연결 가능",
+				"storage": "파일 저장소",
+				"storageDown": "버킷에 연결할 수 없습니다 ({{code}})",
+				"storageIncomplete": "일부 S3 설정이 누락되어 파일 업로드를 사용할 수 없습니다.",
+				"storageNotConfigured": "파일 업로드를 사용하려면 S3_ENDPOINT와 S3_BUCKET을 설정하세요.",
+				"storageOk": "버킷에 연결할 수 있습니다.",
+				"storageWarning": "현재 인증 정보로는 버킷을 확인할 수 없습니다 ({{code}}).",
+				"title": "인스턴스",
+				"version": "Kaneo 버전",
+				"versionUnknown": "알 수 없음"
 			},
 			"integrations": {
-				"available": "Available",
-				"connectedProjects_other": "Connected in {{count}} projects",
-				"connectedUnknown": "Project count unavailable",
+				"available": "사용 가능",
+				"connectedProjects_other": "프로젝트 {{count}}개에서 연결됨",
+				"connectedUnknown": "프로젝트 수를 확인할 수 없습니다.",
 				"instanceSetup": {
-					"down": "GitHub App unavailable",
-					"not_configured": "GitHub App not set up",
-					"ok": "GitHub App set up",
-					"warning": "Some GitHub App settings are missing"
+					"down": "GitHub App을 사용할 수 없습니다.",
+					"not_configured": "GitHub App 미설정",
+					"ok": "GitHub App 설정 완료",
+					"warning": "일부 GitHub App 설정이 누락되었습니다."
 				},
-				"title": "Integrations"
+				"title": "연동"
 			},
-			"loadError": "System status could not be loaded.",
-			"refresh": "Refresh",
-			"refreshing": "Checking…",
-			"retry": "Retry",
+			"loadError": "시스템 상태를 불러오지 못했습니다.",
+			"refresh": "새로고침",
+			"refreshing": "확인 중…",
+			"retry": "다시 시도",
 			"setupStatus": {
-				"down": "Down",
-				"not_configured": "Not configured",
-				"ok": "Configured",
-				"warning": "Incomplete"
+				"down": "작동 중단",
+				"not_configured": "미설정",
+				"ok": "설정 완료",
+				"warning": "설정 미완료"
 			},
 			"signIn": {
-				"emailOtpSignIn": "Email sign-in codes",
-				"guestAccess": "Guest access",
-				"off": "Off",
-				"on": "On",
-				"passwordRegistration": "Sign-up with a password",
-				"passwordSignIn": "Email and password sign-in",
-				"registration": "Registration",
-				"title": "Sign-in",
-				"workspaceCreation": "Workspace creation",
-				"customProvider": "OAuth or OpenID Connect"
+				"emailOtpSignIn": "이메일 로그인 코드",
+				"guestAccess": "게스트 접근",
+				"off": "꺼짐",
+				"on": "켜짐",
+				"passwordRegistration": "비밀번호로 회원가입",
+				"passwordSignIn": "이메일과 비밀번호로 로그인",
+				"registration": "회원가입",
+				"title": "로그인",
+				"workspaceCreation": "워크스페이스 만들기",
+				"customProvider": "OAuth 또는 OpenID Connect"
 			},
 			"status": {
-				"down": "Down",
-				"not_configured": "Not configured",
-				"ok": "Operational",
-				"warning": "Warning"
+				"down": "작동 중단",
+				"not_configured": "미설정",
+				"ok": "정상 작동",
+				"warning": "주의"
 			},
-			"title": "System",
+			"title": "시스템",
 			"toast": {
-				"testEmailError": "The test email could not be sent.",
-				"testEmailSent": "Test email sent to {{to}}"
+				"testEmailError": "테스트 메일을 보내지 못했습니다.",
+				"testEmailSent": "{{to}} 주소로 테스트 메일을 보냈습니다."
 			}
 		},
 		"adminOverview": {
-			"activeUsers": "Active (30 days)",
-			"archivedWorkspaces": "Archived",
-			"configurationWarnings": "Configuration warnings",
-			"disabledUsers": "Disabled users",
-			"loadError": "Could not load the overview.",
-			"noActions": "No administrative actions",
-			"noUsers": "No users",
-			"recentActions": "Recent administrative actions",
-			"recentUsers": "Recent users",
-			"services": "Services",
-			"title": "Overview",
-			"totalUsers": "Total users",
-			"viewAuditLog": "View audit log",
-			"viewSystem": "View system",
-			"viewUsers": "View users",
+			"activeUsers": "최근 30일 활성 사용자",
+			"archivedWorkspaces": "보관됨",
+			"configurationWarnings": "설정 경고",
+			"disabledUsers": "비활성화된 사용자",
+			"loadError": "개요를 불러오지 못했습니다.",
+			"noActions": "관리자 작업 내역이 없습니다",
+			"noUsers": "사용자가 없습니다",
+			"recentActions": "최근 관리자 작업",
+			"recentUsers": "최근 사용자",
+			"services": "서비스",
+			"title": "개요",
+			"totalUsers": "전체 사용자",
+			"viewAuditLog": "감사 로그 보기",
+			"viewSystem": "시스템 보기",
+			"viewUsers": "사용자 보기",
 			"warnings": {
-				"noSecondAdmin": "Only one administrator has access. Assign a second admin in User management.",
-				"redisUnreachable": "Redis is unavailable. Check the connection.",
-				"registrationWithoutEmail": "Registration is open without email. Configure SMTP or set DISABLE_REGISTRATION=true.",
-				"smtpNotConfigured": "Email is not configured. Set SMTP_HOST and SMTP_FROM.",
-				"smtpUnreachable": "Email is unavailable. Check SMTP settings.",
-				"storageIncomplete": "Storage setup is incomplete. Check S3 settings.",
-				"storageUnreachable": "Storage needs attention. Check S3 access."
+				"noSecondAdmin": "현재 접근 가능한 관리자가 한 명뿐입니다. 사용자 관리에서 관리자를 한 명 더 지정하세요.",
+				"redisUnreachable": "Redis를 사용할 수 없습니다. 연결을 확인하세요.",
+				"registrationWithoutEmail": "이메일 설정 없이 회원가입이 허용되어 있습니다. SMTP를 설정하거나 DISABLE_REGISTRATION=true로 지정하세요.",
+				"smtpNotConfigured": "이메일이 설정되지 않았습니다. SMTP_HOST와 SMTP_FROM을 설정하세요.",
+				"smtpUnreachable": "이메일을 사용할 수 없습니다. SMTP 설정을 확인하세요.",
+				"storageIncomplete": "파일 저장소 설정이 완료되지 않았습니다. S3 설정을 확인하세요.",
+				"storageUnreachable": "파일 저장소에 문제가 있습니다. S3 접근 권한을 확인하세요."
 			},
-			"workspaces": "Workspaces"
+			"workspaces": "워크스페이스"
 		},
 		"adminRoles": {
 			"actions": "Actions for {{name}}",
@@ -2784,28 +2784,28 @@
 			"viewUsers": "View users"
 		},
 		"adminSettings": {
-			"defaultRole": "Default role for new users",
-			"general": "General",
-			"instanceName": "Instance name",
-			"instanceUrl": "Instance URL",
-			"instanceUrlMissing": "Set KANEO_CLIENT_URL",
-			"integrations": "Integrations",
-			"loadError": "Couldn't load instance settings.",
-			"lockedByEnv": "Set by {{name}}",
-			"passwordRegistrationEnabled": "Email and password sign-up",
-			"registration": "Registration",
-			"registrationEnabled": "Open registration",
-			"requireEmailVerification": "Require email verification",
+			"defaultRole": "신규 사용자의 기본 역할",
+			"general": "일반",
+			"instanceName": "인스턴스 이름",
+			"instanceUrl": "인스턴스 URL",
+			"instanceUrlMissing": "KANEO_CLIENT_URL 설정",
+			"integrations": "연동",
+			"loadError": "인스턴스 설정을 불러오지 못했습니다.",
+			"lockedByEnv": "환경 변수 {{name}}에 따라 설정됨",
+			"passwordRegistrationEnabled": "이메일과 비밀번호로 회원가입",
+			"registration": "회원가입",
+			"registrationEnabled": "공개 회원가입",
+			"requireEmailVerification": "이메일 인증 필수",
 			"requiresSmtp": "SMTP 필요",
-			"signInProviders": "Sign-in providers",
-			"title": "Settings",
+			"signInProviders": "로그인 제공자",
+			"title": "설정",
 			"toast": {
-				"error": "Couldn't save settings",
-				"saved": "Settings saved"
+				"error": "설정을 저장하지 못했습니다.",
+				"saved": "설정을 저장했습니다."
 			},
-			"workspaceCreationRestricted": "Only administrators can create workspaces",
-			"workspaces": "Workspaces",
-			"save": "Save"
+			"workspaceCreationRestricted": "인스턴스 관리자만 워크스페이스를 만들 수 있음",
+			"workspaces": "워크스페이스",
+			"save": "저장"
 		},
 		"adminWebhooks": {
 			"actions": "Actions for {{url}}",
@@ -2914,10 +2914,10 @@
 			"invitations": "초대",
 			"more": "더 보기",
 			"backToBoard": "보드로 돌아가기",
-			"home": "Home",
-			"inbox": "Inbox",
-			"invitePeople": "Invite people",
-			"myTasks": "My tasks"
+			"home": "홈",
+			"inbox": "받은 편지함",
+			"invitePeople": "멤버 초대",
+			"myTasks": "내 작업"
 		},
 		"projectList": {
 			"viewProject": "프로젝트 보기",
@@ -3028,9 +3028,9 @@
 				"setParent": "상위 작업 설정",
 				"openParent": "상위 작업 열기",
 				"openSubtask": "하위 작업 열기",
-				"markBlockedBy": "차단됨으로 표시",
-				"markBlocking": "차단 중으로 표시",
-				"markRelated": "관련됨으로 표시",
+				"markBlockedBy": "선행 작업 연결",
+				"markBlocking": "후속 작업 연결",
+				"markRelated": "관련 작업 연결",
 				"addLink": "링크 추가",
 				"toggleResources": "리소스 표시 또는 숨기기",
 				"copyTaskId": "작업 ID 복사",
@@ -3096,41 +3096,41 @@
 		"events": {
 			"task_created": {
 				"title": "새 작업 생성됨",
-				"content": "작업 \"{{taskTitle}}\"이(가) 생성되었습니다"
+				"content": "‘{{taskTitle}}’ 작업이 생성되었습니다."
 			},
 			"workspace_created": {
 				"title": "워크스페이스 생성됨",
-				"content": "워크스페이스 \"{{workspaceName}}\"이(가) 생성되었습니다"
+				"content": "‘{{workspaceName}}’ 워크스페이스가 생성되었습니다."
 			},
 			"task_status_changed": {
 				"title": "작업 상태 변경됨",
-				"content": "작업 \"{{taskTitle}}\"의 상태가 \"{{oldStatus}}\"에서 \"{{newStatus}}\"(으)로 변경되었습니다"
+				"content": "‘{{taskTitle}}’ 작업의 상태 변경 · {{oldStatus}} → {{newStatus}}"
 			},
 			"task_assignee_changed": {
 				"title": "작업이 나에게 할당됨",
-				"content": "다음 작업이 할당되었습니다: {{taskTitle}}"
+				"content": "‘{{taskTitle}}’ 작업이 나에게 할당되었습니다."
 			},
 			"time_entry_created": {
 				"title": "시간 추적 시작됨",
-				"contentWithTask": "다음 작업의 시간 추적이 시작되었습니다: {{taskTitle}}",
+				"contentWithTask": "‘{{taskTitle}}’ 작업의 시간 추적이 시작되었습니다.",
 				"contentWithoutTask": "작업의 시간 추적이 시작되었습니다"
 			},
 			"task_mention": {
 				"title": "{{mentionerName}}님이 나를 멘션했습니다",
-				"content": "{{mentionerName}}님이 다음에서 나를 멘션했습니다: {{taskTitle}}"
+				"content": "{{mentionerName}}님이 ‘{{taskTitle}}’ 작업에서 나를 멘션했습니다."
 			},
 			"task_comment": {
 				"title": "{{commenterName}}님이 내 작업에 댓글을 남겼습니다",
-				"content": "{{taskTitle}}의 새 댓글: {{commentPreview}}"
+				"content": "‘{{taskTitle}}’ 작업에 달린 새 댓글 · {{commentPreview}}"
 			},
 			"due_date_reminder": {
 				"title": "작업 마감 임박",
-				"content": "{{taskTitle}}이(가) {{leadTime}} 후에 마감됩니다",
-				"contentSoon": "{{taskTitle}} 마감일이 다가옵니다"
+				"content": "‘{{taskTitle}}’ 작업이 {{leadTime}} 후에 마감됩니다.",
+				"contentSoon": "‘{{taskTitle}}’ 작업의 마감일이 다가옵니다."
 			},
 			"task_overdue": {
 				"title": "작업 기한 초과",
-				"content": "{{taskTitle}}이(가) 마감일을 지났습니다"
+				"content": "‘{{taskTitle}}’ 작업의 마감일이 지났습니다."
 			}
 		},
 		"reminderLeadTime": {
@@ -3139,24 +3139,24 @@
 			"days_other": "{{count}}일"
 		},
 		"inbox": {
-			"back": "Inbox",
-			"earlier": "Earlier",
-			"emptyFilter": "Nothing here",
+			"back": "받은 편지함",
+			"earlier": "이전",
+			"emptyFilter": "알림이 없습니다",
 			"filters": {
-				"all": "All",
-				"label": "Filter notifications",
-				"mentions": "Mentions",
-				"unread": "Unread"
+				"all": "전체",
+				"label": "알림 필터",
+				"mentions": "멘션",
+				"unread": "읽지 않음"
 			},
-			"openTask": "Open task",
-			"pageTitle": "Inbox",
-			"recentActivity": "Recent activity",
-			"selectPrompt": "Select a notification to read it",
-			"taskUnavailable": "This task is no longer available.",
-			"today": "Today",
-			"unread": "Unread",
-			"loadError": "Notifications couldn't be loaded.",
-			"taskLoadError": "This task couldn’t be loaded.",
+			"openTask": "작업 열기",
+			"pageTitle": "받은 편지함",
+			"recentActivity": "최근 활동",
+			"selectPrompt": "읽을 알림을 선택하세요.",
+			"taskUnavailable": "더 이상 이 작업을 볼 수 없습니다.",
+			"today": "오늘",
+			"unread": "읽지 않음",
+			"loadError": "알림을 불러오지 못했습니다.",
+			"taskLoadError": "작업을 불러오지 못했습니다.",
 			"actionError": "받은 편지함을 업데이트하지 못했습니다. 다시 시도해 주세요.",
 			"readCleared": "읽은 알림을 삭제했습니다"
 		}
@@ -3165,13 +3165,13 @@
 		"assignedToSelf": "이 작업을 자신에게 할당함",
 		"unassigned": "작업 할당을 해제함",
 		"assignedTo": "이 작업을 {{name}}님에게 할당함",
-		"changedStatus": "상태를 {{from}}에서 {{to}}(으)로 변경함",
-		"changedPriority": "우선순위를 {{from}}에서 {{to}}(으)로 변경함",
+		"changedStatus": "상태 변경 · {{from}} → {{to}}",
+		"changedPriority": "우선순위 변경 · {{from}} → {{to}}",
 		"clearedDueDate": "마감일을 지움",
-		"setDueDate": "마감일을 {{date}}(으)로 설정함",
-		"changedDueDate": "마감일을 {{from}}에서 {{to}}(으)로 변경함",
-		"changedTitle": "제목을 \"{{from}}\"에서 \"{{to}}\"(으)로 변경함",
-		"moved": "작업을 \"{{from}}\"에서 \"{{to}}\"(으)로 이동함",
+		"setDueDate": "마감일 설정 · {{date}}",
+		"changedDueDate": "마감일 변경 · {{from}} → {{to}}",
+		"changedTitle": "제목 변경 · ‘{{from}}’ → ‘{{to}}’",
+		"moved": "작업 이동 · {{from}} → {{to}}",
 		"created": "이 작업을 생성함",
 		"githubUser": "GitHub 사용자",
 		"comment": {
@@ -3269,15 +3269,15 @@
 					"renderFailed": "Mermaid 다이어그램을 렌더링할 수 없습니다"
 				}
 			},
-			"importedFrom": "Imported from {{source}}",
-			"importedBy": "Imported by {{name}}",
+			"importedFrom": "{{source}}에서 가져옴",
+			"importedBy": "{{name}}님이 가져옴",
 			"commentedOnForge": "{{forge}}에 댓글을 남김",
 			"deleted": "댓글이 삭제되었습니다",
 			"deleteDescription": "이 댓글은 영구적으로 삭제됩니다.",
 			"deleteTitle": "댓글을 삭제할까요?",
 			"failedToDelete": "댓글 삭제에 실패했습니다"
 		},
-		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
+		"movedFromOtherProject": "다른 프로젝트에서 ‘{{to}}’ 프로젝트로 작업을 옮김"
 	},
 	"tasks": {
 		"dateFilter": {
@@ -3325,9 +3325,9 @@
 			"taskNotFound": "작업을 찾을 수 없음",
 			"taskNotFoundDescription": "찾는 작업이 존재하지 않거나 삭제되었습니다.",
 			"ticketAmbiguous": "작업 ID가 여러 작업과 일치합니다",
-			"ticketAmbiguousDescription": "{{ticketId}}이(가) 이 워크스페이스의 여러 프로젝트에 있는 작업과 일치합니다. 링크가 작동하도록 해당 프로젝트 중 하나의 키를 변경하세요.",
+			"ticketAmbiguousDescription": "여러 프로젝트에 ID가 {{ticketId}}인 작업이 있습니다. 링크가 제대로 작동하려면 해당 프로젝트 중 하나의 키를 변경하세요.",
 			"ticketNotFoundDescription": "이 워크스페이스에 ID가 {{ticketId}}인 작업이 없거나 해당 작업에 대한 접근 권한이 없습니다.",
-			"customFields": "Custom Fields"
+			"customFields": "사용자 정의 필드"
 		},
 		"detail": {
 			"subtaskOf": "상위 작업",
@@ -3433,16 +3433,16 @@
 					"renderFailed": "Mermaid 다이어그램을 렌더링할 수 없습니다"
 				},
 				"image": {
-					"large": "Large",
-					"medium": "Medium",
-					"reset": "Reset size",
-					"resizeHandle": "Resize image",
-					"small": "Small"
+					"large": "크게",
+					"medium": "보통",
+					"reset": "원래 크기로",
+					"resizeHandle": "이미지 크기 조정",
+					"small": "작게"
 				},
-				"saved": "Saved",
-				"saving": "Saving…",
-				"saveFailed": "Changes could not be saved",
-				"retrySave": "Retry"
+				"saved": "저장됨",
+				"saving": "저장 중…",
+				"saveFailed": "변경 사항을 저장하지 못했습니다.",
+				"retrySave": "다시 시도"
 			}
 		},
 		"entity": {
@@ -3451,21 +3451,21 @@
 		"relations": {
 			"title": "관계",
 			"tasksInProject": "프로젝트의 작업",
-			"linkError": "작업 연결에 실패했습니다",
+			"linkError": "작업을 연결하지 못했습니다.",
 			"empty": "관련 작업 없음",
 			"searchPlaceholder": "연결할 작업 검색...",
 			"noTasksFound": "작업을 찾을 수 없음",
 			"openTask": "작업 열기",
-			"removeRelation": "관계 제거",
-			"related": "관련",
-			"blocks": "차단",
+			"removeRelation": "작업 연결 해제",
+			"related": "관련 작업",
+			"blocks": "후속 작업",
 			"selectTask": "연결할 작업 선택",
 			"types": {
 				"blocks": "차단함",
 				"related": "관련됨",
 				"blocked_by": "차단됨"
 			},
-			"blockedBy": "차단한 작업",
+			"blockedBy": "선행 작업",
 			"parentPlaceholder": "상위 작업 설정…"
 		},
 		"subtasks": {
@@ -3481,7 +3481,7 @@
 			"deleteAction": "작업 삭제",
 			"completeAria": "하위 작업을 완료로 표시",
 			"progress": "하위 작업 {{total}}개 중 {{completed}}개 완료",
-			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask.",
+			"noCompletionColumn": "이 프로젝트에 하위 작업을 완료하거나 다시 열 때 사용할 수 있는 열이 없습니다.",
 			"removeChild": "하위 작업 {{title}} 연결 해제",
 			"removeParent": "상위 작업 {{title}} 연결 해제",
 			"unlink": "연결 해제",
@@ -3590,8 +3590,8 @@
 			}
 		},
 		"backlog": {
-			"pageTitle": "{{name}}님의 백로그",
-			"noTasksToMove": "이동할 계획된 작업이 없습니다",
+			"pageTitle": "{{name}} / 백로그",
+			"noTasksToMove": "보드로 옮길 작업이 없습니다. ‘계획됨’ 목록을 확인하세요.",
 			"plan": "계획",
 			"moveAll": "모두 이동",
 			"addTask": "작업 추가",
@@ -3599,7 +3599,7 @@
 				"planned": "계획됨",
 				"archived": "보관됨"
 			},
-			"noTasksInSection": "{{section}} 작업이 없습니다",
+			"noTasksInSection": "‘{{section}}’에 작업이 없습니다.",
 			"filters": {
 				"dueThisWeek": "이번 주 마감",
 				"dueNextWeek": "다음 주 마감",
@@ -3608,7 +3608,7 @@
 			"moveAllToColumnConfirm": "계획된 작업 {{count}}개를 모두 ‘{{column}}’ 열로 이동하시겠습니까?",
 			"moveAllToColumnSuccess": "작업 {{count}}개를 ‘{{column}}’ 열로 이동했습니다",
 			"moveAllToBoardTooltip": "계획된 작업을 모두 보드로 이동",
-			"noOpenColumn": "작업을 이동하기 전에 다른 열과 상태가 겹치지 않는 열린 열을 보드에 추가하세요.",
+			"noOpenColumn": "다른 열과 상태가 겹치지 않는 미완료 열을 보드에 추가한 뒤 다시 시도하세요.",
 			"moveAllChanged": "백로그 또는 이동 대상이 변경되었습니다. 백로그를 확인한 후 다시 시도하세요."
 		},
 		"sort": {
@@ -3642,45 +3642,45 @@
 				"include": "포함",
 				"exclude": "제외"
 			},
-			"allCustomFieldValues": "All values",
-			"noCustomFieldValues": "No custom field values",
-			"noValuesUsedYet": "No values used yet"
+			"allCustomFieldValues": "모든 값",
+			"noCustomFieldValues": "사용자 정의 필드 값 없음",
+			"noValuesUsedYet": "아직 사용된 값이 없습니다."
 		},
 		"calendar": {
-			"wrapTaskTitles": "Wrap task titles",
-			"showAllTasks": "Show all tasks per day",
+			"wrapTaskTitles": "작업 제목 줄 바꿈",
+			"showAllTasks": "날짜별로 모든 작업 표시",
 			"pageTitle": "{{name}} / 캘린더",
 			"title": "캘린더",
 			"previousMonth": "이전 달",
 			"nextMonth": "다음 달",
 			"today": "오늘",
-			"noTasks": "예약된 작업 없음",
-			"noTasksSubtitle": "캘린더에 작업을 배치하려면 시작일, 마감일 또는 둘 다 추가하세요.",
+			"noTasks": "일정이 지정된 작업이 없습니다",
+			"noTasksSubtitle": "작업에 시작일이나 마감일을 지정하면 캘린더에 표시됩니다.",
 			"moreTasks": "+{{count}}개",
 			"loadError": "작업을 불러오지 못했습니다.",
 			"dayTasksAriaLabel": "{{date}}의 모든 작업 보기",
 			"taskAriaLabel": "{{title}}, {{range}}: 작업 열기",
-			"noTasksThisMonth": "이번 달 예정된 항목이 없습니다"
+			"noTasksThisMonth": "이번 달에는 예정된 작업이 없습니다"
 		},
 		"gantt": {
-			"searchPlaceholder": "예약된 티켓 검색...",
+			"searchPlaceholder": "일정이 지정된 작업 검색…",
 			"pageTitle": "{{name}} / 간트",
 			"title": "간트 타임라인",
 			"hideTasks": "작업 숨기기",
 			"showTasks": "작업 표시",
-			"noTasks": "예약된 작업 없음",
-			"noTasksSubtitle": "프로젝트 타임라인에 작업을 배치하려면 시작일, 마감일 또는 둘 다 추가하세요.",
-			"noTasksFound": "작업을 찾을 수 없음",
+			"noTasks": "일정이 지정된 작업이 없습니다",
+			"noTasksSubtitle": "작업에 시작일이나 마감일을 지정하면 타임라인에 표시됩니다.",
+			"noTasksFound": "검색 결과가 없습니다",
 			"taskHeader": "작업",
-			"updateDatesError": "작업 날짜 업데이트에 실패했습니다",
-			"resizeStart": "시작일 크기 조정",
-			"resizeDue": "마감일 크기 조정",
+			"updateDatesError": "작업 일정을 변경하지 못했습니다.",
+			"resizeStart": "시작일 조정",
+			"resizeDue": "마감일 조정",
 			"taskAriaLabel": "{{title}}: 열거나 드래그하여 이동",
-			"jumpToToday": "Jump to today",
-			"previousPeriod": "Previous period",
-			"nextPeriod": "Next period",
-			"periodStart": "Timeline start date",
-			"showTaskDates": "Show task dates"
+			"jumpToToday": "오늘로 이동",
+			"previousPeriod": "이전 기간",
+			"nextPeriod": "다음 기간",
+			"periodStart": "타임라인 시작일",
+			"showTaskDates": "작업 날짜 보기"
 		},
 		"delete": {
 			"title": "작업을 삭제하시겠습니까?",
@@ -3797,11 +3797,11 @@
 				"deleteTable": "표 삭제"
 			}
 		},
-		"descriptionSearchLoading": "Searching full descriptions…",
-		"descriptionSearchError": "Description search failed. Results may be incomplete.",
-		"descriptionRetry": "Retry",
-		"descriptionLoading": "Loading description…",
-		"descriptionLoadError": "The description could not be loaded. Retry to load the current version.",
+		"descriptionSearchLoading": "전체 설명 검색 중…",
+		"descriptionSearchError": "설명을 검색하지 못했습니다. 일부 결과가 누락될 수 있습니다.",
+		"descriptionRetry": "다시 시도",
+		"descriptionLoading": "설명 불러오는 중…",
+		"descriptionLoadError": "설명을 불러오지 못했습니다. 최신 내용을 보려면 다시 시도하세요.",
 		"checklistProgress": "체크리스트 항목 {{total}}개 중 {{completed}}개 완료",
 		"customFields": {
 			"fields": "필드",
@@ -3813,12 +3813,12 @@
 			"setValue": "{{field}} 설정…",
 			"noMatches": "일치하는 옵션이 없습니다",
 			"missingRequired_other": "필수 필드 {{count}}개가 비어 있습니다",
-			"saveError": "{{field}}을(를) 저장하지 못했습니다",
+			"saveError": "‘{{field}}’ 필드를 저장하지 못했습니다.",
 			"moreFields_other": "필드 {{count}}개 더 보기",
 			"manage": "필드 관리"
 		},
 		"board": {
-			"reorderFailed": "Could not move task. Please try again.",
+			"reorderFailed": "작업을 이동하지 못했습니다. 다시 시도하세요.",
 			"keyboardInstructions": "Space를 눌러 미리 보고 Enter를 눌러 이 작업을 엽니다. Alt 또는 Option과 화살표 키로 이동할 수 있습니다.",
 			"loadErrorTitle": "이 보드를 불러오지 못했습니다",
 			"loadErrorDescription": "작업을 가져오는 중 문제가 발생했습니다. 연결을 확인하고 다시 시도하세요.",
@@ -3853,9 +3853,9 @@
 			"label": "적용된 필터",
 			"removeFilter": "{{name}} 필터 제거",
 			"noMatches": "검색 또는 필터와 일치하는 작업이 없습니다.",
-			"customFieldsLoading": "Loading custom-field values. Results are shown without custom-field filters.",
-			"customFieldsRefreshError": "Custom-field values could not be refreshed. Results may be out of date.",
-			"customFieldsUnavailable": "Custom-field values could not be loaded. Results are shown without custom-field filters."
+			"customFieldsLoading": "사용자 정의 필드 값을 불러오는 중입니다. 지금은 해당 필터를 적용하지 않은 결과가 표시됩니다.",
+			"customFieldsRefreshError": "사용자 정의 필드 값을 새로고침하지 못했습니다. 검색 결과가 최신 상태가 아닐 수 있습니다.",
+			"customFieldsUnavailable": "사용자 정의 필드 값을 불러오지 못했습니다. 해당 필터를 제외한 검색 결과를 표시합니다."
 		},
 		"filterMenu": {
 			"addFilter": "필터 추가…",
@@ -3886,8 +3886,8 @@
 			"nextWeek": "다음 주",
 			"pickDate": "날짜 선택",
 			"startsOn": "시작: {{date}}",
-			"beforeStart": "{{date}}은(는) 시작일 이전입니다",
-			"afterDue": "{{date}}은(는) 마감일 이후입니다"
+			"beforeStart": "선택한 날짜({{date}})가 시작일보다 이릅니다.",
+			"afterDue": "선택한 날짜({{date}})가 마감일보다 늦습니다."
 		},
 		"timeTracking": {
 			"empty": "아직 기록된 시간이 없습니다.",
@@ -3910,9 +3910,9 @@
 			"subject": "{{inviterName}}님이 {{instanceName}}의 {{workspaceName}}에 초대했습니다",
 			"preview": "Kaneo의 {{workspaceName}}에 초대되었습니다",
 			"title": "{{workspaceName}}에 참여하세요",
-			"subtitle": "{{inviterName}}님({{inviterEmail}})이 Kaneo에서 함께 협업하도록 초대했습니다.",
+			"subtitle": "{{inviterName}}님({{inviterEmail}})이 Kaneo 워크스페이스에 초대했습니다.",
 			"cta": "초대 수락",
-			"sameEmail": "이 메시지를 받은 이메일과 동일한 이메일로 수락할 수 있습니다.",
+			"sameEmail": "초대 메일을 받은 주소로 로그인해 초대를 수락하세요.",
 			"ignore": "예상하지 못한 초대라면 이 이메일을 무시하셔도 됩니다.",
 			"footer": "Kaneo 워크스페이스 초대",
 			"details": {
@@ -3963,18 +3963,18 @@
 			"reorderError": "프로젝트 순서를 변경하지 못했습니다",
 			"emptyDescriptionReadOnly": "이 워크스페이스에 아직 프로젝트가 없습니다. 관리자에게 프로젝트 생성을 요청하세요.",
 			"unavailable": {
-				"backToWorkspace": "Back to workspace",
-				"noAccessDescription": "Ask a workspace admin to give you access.",
-				"noAccessTitle": "You don't have access to this project",
-				"notFoundDescription": "This project doesn't exist or has been deleted.",
-				"notFoundTitle": "Project not found"
+				"backToWorkspace": "워크스페이스로 돌아가기",
+				"noAccessDescription": "워크스페이스 관리자에게 접근 권한을 요청하세요.",
+				"noAccessTitle": "이 프로젝트에 접근할 권한이 없습니다",
+				"notFoundDescription": "존재하지 않거나 삭제된 프로젝트입니다.",
+				"notFoundTitle": "프로젝트를 찾을 수 없습니다"
 			}
 		},
 		"search": {
 			"pageTitle": "검색",
 			"backToDashboard": "대시보드로 돌아가기",
 			"placeholder": "제목 또는 짧은 ID로 작업 검색 (예: DEP-23)...",
-			"hint": "이 워크스페이스의 모든 프로젝트에서 검색합니다. DEP-23과 같은 짧은 ID를 사용하여 특정 작업을 찾으세요.",
+			"hint": "이 워크스페이스에서 접근할 수 있는 프로젝트를 검색합니다. DEP-23처럼 작업 ID를 입력하면 해당 작업을 바로 찾을 수 있습니다.",
 			"searching": "검색 중...",
 			"resultsFound_other": "결과 {{count}}개를 찾았습니다",
 			"noResultsTitle": "결과를 찾을 수 없음",
@@ -3991,7 +3991,7 @@
 		"create": {
 			"pageTitle": "워크스페이스 만들기",
 			"heading": "새 워크스페이스 만들기",
-			"subtitle": "워크스페이스는 팀이 프로젝트, 사이클 및 이슈를 작업할 수 있는 공유 환경입니다.",
+			"subtitle": "워크스페이스는 팀이 프로젝트와 이슈를 관리하고 작업 주기를 계획하는 공간입니다.",
 			"nameLabel": "워크스페이스 이름",
 			"namePlaceholder": "워크스페이스 이름 입력",
 			"descriptionLabel": "설명 (선택)",
@@ -4004,62 +4004,62 @@
 		},
 		"home": {
 			"activity": {
-				"commented": "commented",
-				"empty": "Nothing has happened in the last 30 days.",
-				"loadError": "Activity couldn't be loaded.",
-				"title": "Activity",
-				"updated": "updated the task"
+				"commented": "댓글을 남김",
+				"empty": "최근 30일간 활동이 없습니다.",
+				"loadError": "활동 내역을 불러오지 못했습니다.",
+				"title": "활동",
+				"updated": "작업을 수정함"
 			},
 			"greeting": {
-				"afternoon": "Good afternoon",
-				"evening": "Good evening",
-				"morning": "Good morning"
+				"afternoon": "안녕하세요",
+				"evening": "좋은 저녁입니다",
+				"morning": "좋은 아침입니다"
 			},
-			"newTask": "New task",
-			"pageTitle": "Home",
+			"newTask": "새 작업",
+			"pageTitle": "홈",
 			"projects": {
-				"all": "All projects",
-				"tasks_other": "{{count}} tasks",
-				"title": "Your projects",
-				"loadError": "Projects couldn't be loaded."
+				"all": "모든 프로젝트",
+				"tasks_other": "작업 {{count}}개",
+				"title": "내 프로젝트",
+				"loadError": "프로젝트를 불러오지 못했습니다."
 			},
 			"upNext": {
-				"assigned_other": "{{count}} assigned to you",
-				"title": "Up next",
-				"viewAll": "View all"
+				"assigned_other": "내가 맡은 작업 {{count}}개",
+				"title": "다음 할 일",
+				"viewAll": "모두 보기"
 			},
 			"week": {
-				"more_other": "+{{count}} more",
-				"truncated": "The week preview includes only the first {{shown}} of {{total}} assigned tasks."
+				"more_other": "외 {{count}}개",
+				"truncated": "이번 주 미리보기에는 내가 맡은 작업 {{total}}개 중 처음 {{shown}}개만 표시됩니다."
 			}
 		},
 		"myTasks": {
-			"emptyDescription": "Tasks assigned to you across this workspace show up here.",
+			"emptyDescription": "이 워크스페이스에서 내가 맡은 모든 작업을 한곳에서 볼 수 있습니다.",
 			"groupBy": {
-				"dueDate": "Due date",
-				"label": "Group by",
-				"project": "Project"
+				"dueDate": "마감일",
+				"label": "그룹화 기준",
+				"project": "프로젝트"
 			},
-			"pageTitle": "My tasks",
-			"truncated": "Showing the first {{shown}} of {{total}} tasks."
+			"pageTitle": "내 작업",
+			"truncated": "전체 작업 {{total}}개 중 처음 {{shown}}개를 표시합니다."
 		},
 		"myWork": {
 			"due": {
-				"later": "Later",
-				"noDueDate": "No due date",
-				"overdue": "Overdue",
-				"thisWeek": "This week",
-				"today": "Today",
-				"tomorrow": "Tomorrow"
+				"later": "나중에",
+				"noDueDate": "마감일 없음",
+				"overdue": "기한 초과",
+				"thisWeek": "이번 주",
+				"today": "오늘",
+				"tomorrow": "내일"
 			},
-			"empty": "Nothing assigned to you",
-			"loadError": "Your tasks couldn't be loaded."
+			"empty": "내가 맡은 작업이 없습니다",
+			"loadError": "내 작업을 불러오지 못했습니다."
 		},
 		"archived": {
-			"description": "Contact an administrator to restore access.",
-			"manage": "Manage workspaces",
-			"otherWorkspaces": "Go to workspaces",
-			"title": "Workspace archived"
+			"description": "다시 접근하려면 관리자에게 문의하세요.",
+			"manage": "워크스페이스 관리",
+			"otherWorkspaces": "워크스페이스 목록으로 이동",
+			"title": "보관된 워크스페이스입니다"
 		}
 	},
 	"team": {
@@ -4078,7 +4078,7 @@
 			"linkLabel": "초대 링크",
 			"copyLink": "링크 복사",
 			"linkCopied": "초대 링크가 복사되었습니다",
-			"copyFailed": "자동으로 복사하지 못했습니다. 링크를 선택한 후 Ctrl+C를 누르세요.",
+			"copyFailed": "링크를 자동으로 복사하지 못했습니다. 링크를 선택해 직접 복사하세요.",
 			"pendingBadge": "대기 중",
 			"expires": "{{date}} 만료"
 		},
@@ -4090,7 +4090,7 @@
 			"success": "초대가 전송되었습니다",
 			"error": "팀 멤버 초대에 실패했습니다",
 			"createdTitle": "초대가 생성되었습니다",
-			"shareLinkDescription": "{{email}}님이 워크스페이스에 참여할 수 있도록 이 링크를 공유하세요.",
+			"shareLinkDescription": "이 링크를 {{email}} 주소로 보내 워크스페이스에 초대하세요.",
 			"done": "완료"
 		},
 		"membersTable": {
@@ -4099,9 +4099,9 @@
 			"columns": {
 				"name": "이름",
 				"role": "역할",
-				"joined": "참여",
-				"actions": "작업",
-				"projects": "Projects"
+				"joined": "참여일",
+				"actions": "관리",
+				"projects": "프로젝트"
 			},
 			"memberRolePending": "{{role}} (대기 중)",
 			"ariaCancelInvitation": "초대 취소",
@@ -4121,24 +4121,24 @@
 			"roleUpdateError": "역할 업데이트에 실패했습니다"
 		},
 		"projectAccess": {
-			"allProjects": "All projects",
-			"allProjectsDescription": "Access every project in this workspace, including new ones.",
-			"description": "Choose which projects this person can see.",
-			"dialogDescription": "Choose which projects {{name}} can access.",
-			"dialogTitle": "Project access",
-			"editAria": "Change project access for {{name}} ({{access}})",
-			"label": "Project access",
-			"noProjects": "No projects in this workspace yet.",
-			"projectCount_other": "{{count}} projects",
-			"projectsLabel": "Projects",
-			"save": "Save",
-			"selectAtLeastOne": "Choose at least one project.",
-			"selectedProjects": "Selected projects",
-			"selectedProjectsDescription": "Only access the projects you choose.",
-			"updateError": "Failed to update project access",
-			"updateSuccess": "Project access updated",
-			"archived": "Archived",
-			"allProjectsUnavailable": "Your own access is limited, so you can only give access to selected projects."
+			"allProjects": "모든 프로젝트",
+			"allProjectsDescription": "앞으로 만들 프로젝트를 포함해 이 워크스페이스의 모든 프로젝트에 접근할 수 있습니다.",
+			"description": "이 멤버가 볼 수 있는 프로젝트를 선택하세요.",
+			"dialogDescription": "{{name}}님이 접근할 수 있는 프로젝트를 선택하세요.",
+			"dialogTitle": "프로젝트 접근 권한",
+			"editAria": "{{name}}님의 프로젝트 접근 권한 변경 (현재 {{access}})",
+			"label": "프로젝트 접근 권한",
+			"noProjects": "이 워크스페이스에는 아직 프로젝트가 없습니다.",
+			"projectCount_other": "프로젝트 {{count}}개",
+			"projectsLabel": "프로젝트",
+			"save": "저장",
+			"selectAtLeastOne": "프로젝트를 하나 이상 선택하세요.",
+			"selectedProjects": "선택한 프로젝트만",
+			"selectedProjectsDescription": "선택한 프로젝트에만 접근할 수 있습니다.",
+			"updateError": "프로젝트 접근 권한을 변경하지 못했습니다.",
+			"updateSuccess": "프로젝트 접근 권한을 변경했습니다.",
+			"archived": "보관됨",
+			"allProjectsUnavailable": "내 접근 권한이 제한되어 있어 선택한 프로젝트에만 권한을 부여할 수 있습니다."
 		}
 	},
 	"publicProject": {
@@ -4449,19 +4449,19 @@
 				"photoUpdated": "사진이 업데이트되었습니다"
 			},
 			"deleteAccount": {
-				"confirm": "Delete account",
-				"confirmLabel": "Type {{email}} to confirm",
-				"description": "Permanently delete your account and its data.",
-				"modalDescription": "This permanently deletes your account and cannot be undone. Workspaces only you belong to are deleted with it. Elsewhere, your tasks stay and become unassigned, and your comments are removed.",
-				"modalTitle": "Delete your account?",
-				"noPassword": "This account has no password. Leave the field empty.",
-				"password": "Password",
-				"passwordHint": "Leave empty if you sign in without a password.",
-				"sectionTitle": "Danger zone",
-				"sessionTooOld": "For your security, enter your password, or sign out and sign in again before deleting your account.",
-				"success": "Your account was deleted",
-				"title": "Delete account",
-				"wrongPassword": "That password is not correct."
+				"confirm": "계정 삭제",
+				"confirmLabel": "확인하려면 {{email}} 주소를 입력하세요.",
+				"description": "계정과 관련 데이터를 영구적으로 삭제합니다.",
+				"modalDescription": "계정이 영구적으로 삭제되며 되돌릴 수 없습니다. 나만 속한 워크스페이스는 계정과 함께 삭제됩니다. 다른 워크스페이스에서는 내가 맡은 작업이 담당자 없이 남고, 내가 작성한 댓글은 삭제됩니다.",
+				"modalTitle": "계정을 삭제할까요?",
+				"noPassword": "비밀번호가 없는 계정입니다. 입력란을 비워 두세요.",
+				"password": "비밀번호",
+				"passwordHint": "비밀번호 없이 로그인한다면 비워 두세요.",
+				"sectionTitle": "주의가 필요한 작업",
+				"sessionTooOld": "보안을 위해 계정을 삭제하기 전에 비밀번호를 입력하거나 로그아웃한 뒤 다시 로그인하세요.",
+				"success": "계정을 삭제했습니다.",
+				"title": "계정 삭제",
+				"wrongPassword": "비밀번호가 올바르지 않습니다."
 			}
 		},
 		"activity": {
@@ -4495,7 +4495,7 @@
 			"me": "나",
 			"memberYou": "{{name}} (나)",
 			"more": "더 보기",
-			"movedTask": "{{ticket}}을(를) {{status}}(으)로 이동했습니다",
+			"movedTask": "작업 이동 · {{ticket}} → {{status}}",
 			"moveTo": "이동 위치",
 			"newTask": "새 작업",
 			"noTasksHere": "여기에 작업이 없습니다",
@@ -4512,8 +4512,8 @@
 			"refresh": "새로고침",
 			"reset": "재설정",
 			"searchPeople": "사람 검색",
-			"sendToBottomOfColumn": "컬럼 맨 아래로 이동",
-			"sendToTopOfColumn": "컬럼 맨 위로 이동",
+			"sendToBottomOfColumn": "열 맨 아래로 이동",
+			"sendToTopOfColumn": "열 맨 위로 이동",
 			"showArchived": "보관된 작업 표시",
 			"showPlanned": "계획된 작업 표시",
 			"showTasks_other": "작업 {{count}}개 표시",
@@ -4548,13 +4548,13 @@
 			"link": "링크",
 			"list": "목록",
 			"placeholder": "설명 추가… Markdown을 사용할 수 있습니다.",
-			"applyLink": "Apply",
-			"checklist": "Checklist",
+			"applyLink": "적용",
+			"checklist": "체크리스트",
 			"linkUrl": "URL",
-			"numberedList": "Numbered list",
-			"quote": "Quote",
-			"removeLink": "Remove link",
-			"hideKeyboard": "Hide keyboard"
+			"numberedList": "번호 매기기",
+			"quote": "인용문",
+			"removeLink": "링크 삭제",
+			"hideKeyboard": "키보드 숨기기"
 		},
 		"errors": {
 			"apiKeyRejected": "API 키가 거부되었습니다.",
@@ -4563,7 +4563,7 @@
 			"noInstance": "{{url}}에서 Kaneo 인스턴스를 찾을 수 없습니다(HTTP {{status}}).",
 			"noSession": "서버에서 세션을 반환하지 않았습니다. 브라우저에서 로그인해 보세요.",
 			"notFound": "찾을 수 없습니다.",
-			"notKaneo": "{{url}}은(는) Kaneo 서버가 아닌 것 같습니다.",
+			"notKaneo": "입력한 주소({{url}})가 Kaneo 서버 주소인지 확인하세요.",
 			"notSignedIn": "로그인되지 않았습니다",
 			"requestFailed": "요청에 실패했습니다({{status}}).",
 			"serverProblem": "서버에 문제가 발생했습니다({{status}}).",
@@ -4639,7 +4639,7 @@
 			"actions": "{{name}} 메뉴",
 			"delete": "라벨 삭제",
 			"deleteMessage": "이 워크스페이스의 모든 작업에서 라벨이 제거됩니다.",
-			"deleteTitle": "“{{name}}”을(를) 삭제할까요?",
+			"deleteTitle": "‘{{name}}’ 라벨을 삭제할까요?",
 			"description": "라벨로 작업을 분류하고 필터링할 수 있습니다.",
 			"edit": "라벨 편집",
 			"empty": {
@@ -4703,7 +4703,7 @@
 				"removed": "멤버가 제거되었습니다",
 				"resent": "초대를 다시 보냈습니다",
 				"roleUpdated": "역할이 업데이트되었습니다",
-				"sent": "{{email}}(으)로 초대를 보냈습니다"
+				"sent": "{{email}} 주소로 초대를 보냈습니다."
 			}
 		},
 		"meta": {
@@ -4803,7 +4803,7 @@
 				"remindMe": "알림 받기",
 				"remindPickerTitle": "미리 알림 시점",
 				"statusChanges": "상태 변경",
-				"statusChangesHint": "내 작업이 컬럼 간에 이동할 때",
+				"statusChangesHint": "내 작업이 다른 열로 이동할 때",
 				"title": "알림 받을 항목"
 			},
 			"leadTime": {
@@ -4828,11 +4828,11 @@
 				"created": "작업을 만듦",
 				"descriptionChanged": "설명을 업데이트함",
 				"dueDateRemoved": "마감일을 제거함",
-				"dueDateSet": "마감일을 {{date}}(으)로 설정함",
-				"priorityChanged": "우선순위를 {{from}}에서 {{to}}(으)로 변경함",
-				"renamed": "이름을 “{{title}}”(으)로 변경함",
+				"dueDateSet": "마감일 설정 · {{date}}",
+				"priorityChanged": "우선순위 변경 · {{from}} → {{to}}",
+				"renamed": "이름 변경 · {{title}}",
 				"selfAssigned": "자신에게 할당함",
-				"statusChanged": "{{from}}에서 {{to}}(으)로 이동함",
+				"statusChanged": "작업 이동 · {{from}} → {{to}}",
 				"taskUpdated": "작업을 업데이트함",
 				"titleChanged": "제목을 변경함",
 				"unassigned": "담당자를 해제함"
@@ -4846,7 +4846,7 @@
 			"newComment": "새 댓글",
 			"statusChangedOnTask": "“{{title}}”의 상태가 변경되었습니다",
 			"statusChangedOnUntitled": "작업 상태가 변경되었습니다",
-			"statusTransition": "{{from}}에서 {{to}}(으)로",
+			"statusTransition": "{{from}} → {{to}}",
 			"taskCreated": "새 작업이 할당되었습니다",
 			"timeLoggedOnTask": "“{{title}}”에 시간이 기록되었습니다",
 			"timeLoggedOnUntitled": "작업에 시간이 기록되었습니다",
@@ -4867,7 +4867,7 @@
 			"usedInTaskIDs": "작업 ID에 사용"
 		},
 		"projectSettings": {
-			"addColumn": "컬럼 추가",
+			"addColumn": "열 추가",
 			"addField": "필드 추가",
 			"allTasksCommentsAndTimeEntriesInThisProjectWillBePermanentlyDeleted": "이 프로젝트의 모든 작업, 댓글, 시간 기록이 영구적으로 삭제됩니다.",
 			"androidIOSWeb": "Android, iOS, 웹",
@@ -4878,31 +4878,31 @@
 			"blocked": "차단됨",
 			"changesFutureAndExistingTaskIDs": "새 작업과 기존 작업의 ID가 변경됩니다",
 			"checkbox": "체크박스",
-			"column": "컬럼",
-			"columnDeleted": "컬럼이 삭제되었습니다",
-			"columns": "컬럼",
+			"column": "열",
+			"columnDeleted": "열이 삭제되었습니다",
+			"columns": "열",
 			"customFields": "사용자 정의 필드",
 			"date": "날짜",
-			"deleteColumn": "컬럼 삭제",
+			"deleteColumn": "열 삭제",
 			"deleteField": "필드 삭제",
-			"deleteNamedTitle": "“{{name}}”을(를) 삭제할까요?",
+			"deleteNamedTitle": "‘{{name}}’ 항목을 삭제할까요?",
 			"deleteProject": "프로젝트 삭제",
 			"deleteProjectTitle": "프로젝트를 삭제할까요?",
-			"doneColumn": "완료 컬럼",
+			"doneColumn": "완료 열",
 			"dropdown": "드롭다운",
 			"field": "필드",
 			"fieldDeleted": "필드가 삭제되었습니다",
 			"general": "일반",
 			"itDisappearsFromTheProjectListYouCanRestoreItLater": "프로젝트 목록에서 사라집니다. 나중에 복원할 수 있습니다.",
 			"key": "키",
-			"markAsDoneColumn": "완료 컬럼으로 지정",
+			"markAsDoneColumn": "완료 열로 지정",
 			"moveDown": "아래로 이동",
 			"moveToAnotherWorkspace": "다른 워크스페이스로 이동",
 			"moveToWorkspace": "워크스페이스로 이동",
 			"moveUp": "위로 이동",
 			"multiSelect": "다중 선택",
 			"name": "이름",
-			"newColumn": "새 컬럼",
+			"newColumn": "새 열",
 			"newCustomField": "새 사용자 정의 필드",
 			"noCustomFields": "사용자 정의 필드 없음",
 			"number": "숫자",
@@ -4918,16 +4918,16 @@
 			"projectUpdated": "프로젝트가 업데이트되었습니다",
 			"publicBoard": "공개 보드",
 			"rename": "이름 변경",
-			"renameColumn": "컬럼 이름 변경",
+			"renameColumn": "열 이름 변경",
 			"required": "필수",
 			"restoreProject": "프로젝트 복원",
-			"saveChanges": "변경사항 저장",
+			"saveChanges": "변경 사항 저장",
 			"separateWithCommas": "쉼표로 구분",
 			"tasksHereCountAsFinished": "여기에 있는 작업은 완료로 간주됩니다",
-			"tasksInThisColumnMayNeedToBeMovedFirst": "먼저 이 컬럼의 작업을 이동해야 할 수 있습니다.",
+			"tasksInThisColumnMayNeedToBeMovedFirst": "먼저 이 열에 있는 작업을 다른 열로 옮겨야 할 수 있습니다.",
 			"text": "텍스트",
 			"type": "유형",
-			"unmarkAsDoneColumn": "완료 컬럼 지정 해제",
+			"unmarkAsDoneColumn": "완료 열 지정 해제",
 			"valuesStoredInThisFieldAreDeletedFromEveryTask": "모든 작업에서 이 필드에 저장된 값이 삭제됩니다.",
 			"checked": "체크됨",
 			"chooseDefault": "기본값 선택",
@@ -4969,7 +4969,7 @@
 				"message": "이메일로 6자리 코드를 보내드립니다. 비밀번호는 필요 없습니다.",
 				"resend": "코드 다시 보내기",
 				"send": "코드 보내기",
-				"sent": "{{email}}(으)로 6자리 코드를 보냈습니다",
+				"sent": "{{email}} 주소로 6자리 코드를 보냈습니다.",
 				"title": "코드로 로그인",
 				"verify": "확인"
 			},
@@ -5000,7 +5000,7 @@
 			"password": "비밀번호",
 			"recent": "최근",
 			"selfHosted": "셀프 호스팅",
-			"sendTo": "{{email}}(으)로 보내기",
+			"sendTo": "{{email}} 주소로 보내기",
 			"serverAddress": "서버 주소",
 			"serverAddressHint": "Kaneo의 HTTPS 주소를 입력하세요. API가 다른 호스트에 있다면 해당 API의 HTTPS 주소를 사용하세요.",
 			"signIn": "로그인",
@@ -5012,13 +5012,13 @@
 			"togglePassword": "비밀번호 표시 전환",
 			"useApiKey": "API 키 사용",
 			"unlock": {
-				"buy": "Unlock for {{price}}",
-				"buyNoPrice": "Unlock",
-				"message": "Signing in to Kaneo Cloud is always included. Connecting the app to a self-hosted server is a one-time purchase that supports Kaneo's development.",
-				"nothingToRestore": "No earlier purchase was found for this store account.",
-				"restore": "Restore purchase",
-				"title": "Connect your own server",
-				"unavailable": "Purchases aren't available right now. Try again later."
+				"buy": "{{price}}에 구매",
+				"buyNoPrice": "구매",
+				"message": "Kaneo Cloud 로그인은 항상 이용할 수 있습니다. 직접 호스팅하는 서버에 연결하려면 한 번만 구매하면 됩니다. 구매 금액은 Kaneo 개발에 쓰입니다.",
+				"nothingToRestore": "이 스토어 계정에서 이전 구매 내역을 찾지 못했습니다.",
+				"restore": "구매 복원",
+				"title": "자체 서버 연결",
+				"unavailable": "지금은 구매할 수 없습니다. 잠시 후 다시 시도하세요."
 			}
 		},
 		"taskDetail": {
@@ -5046,7 +5046,7 @@
 				"title": "링크",
 				"titleLabel": "제목",
 				"url": "URL",
-				"openFailed": "Couldn’t open this link."
+				"openFailed": "링크를 열지 못했습니다."
 			},
 			"menu": {
 				"delete": "작업 삭제",
@@ -5062,16 +5062,16 @@
 				"share": "공유"
 			},
 			"relations": {
-				"blockedBy": "차단한 작업",
-				"blocks": "차단",
+				"blockedBy": "선행 작업",
+				"blocks": "후속 작업",
 				"empty": "관련 작업 없음",
 				"link": "작업 연결",
-				"related": "관련",
+				"related": "관련 작업",
 				"relatedTo": "관련 작업",
-				"remove": "관계 제거",
+				"remove": "작업 연결 해제",
 				"removeConfirm": "제거",
 				"removeMessage": "작업은 유지되며 작업 간의 연결만 제거됩니다.",
-				"removeTitle": "관계를 제거할까요?",
+				"removeTitle": "작업 연결을 해제할까요?",
 				"searchPlaceholder": "제목 또는 번호로 작업 검색",
 				"title": "관계"
 			},
@@ -5122,7 +5122,7 @@
 			"assignee": "담당자",
 			"createLabel": "“{{name}}” 라벨 만들기",
 			"done": "완료",
-			"doneColumn": "완료 컬럼",
+			"doneColumn": "완료 열",
 			"dueDate": "마감일",
 			"empty": "비어 있음",
 			"labelColor": "새 라벨 색상",
@@ -5203,7 +5203,7 @@
 			"general": {
 				"description": "설명",
 				"name": "이름",
-				"save": "변경사항 저장",
+				"save": "변경 사항 저장",
 				"slug": "슬러그: <mono>{{slug}}</mono>",
 				"title": "일반"
 			},
