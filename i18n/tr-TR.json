@@ -263,7 +263,7 @@
 			"toggleLink": "Giriş yap",
 			"instanceStatusError": "Sunucuya ulaşılamadı. Lütfen birazdan tekrar deneyin.",
 			"instanceAdminTitle": "Kaneo örneğinizi kurun",
-			"instanceAdminSubtitle": "Bu hesap, tam erişime sahip örnek yöneticisi olur.",
+			"instanceAdminSubtitle": "Bu hesap, tam erişime sahip sunucu yöneticisi olur.",
 			"heading": "Hesabınızı oluşturun",
 			"submitPassword": "Hesap oluştur",
 			"failed": "Hesabınız oluşturulamadı. Tekrar deneyin.",
@@ -353,7 +353,7 @@
 				"workspaceNameRequired": "Çalışma alanı adı gereklidir",
 				"projectNameRequired": "İlk projenize bir ad verin"
 			},
-			"restrictedSubtitle": "Burada yalnızca örnek yöneticisi çalışma alanı oluşturabilir. Davet isteyin, ardından bu sayfayı yenileyin.",
+			"restrictedSubtitle": "Burada yalnızca sunucu yöneticisi çalışma alanı oluşturabilir. Davet isteyin, ardından bu sayfayı yenileyin.",
 			"restrictedCheckInvitations": "Davetleri görüntüle",
 			"restrictedTitle": "Davet gerekiyor",
 			"cloud": {
@@ -485,7 +485,7 @@
 			"requestSubtitle": "E-posta adresinizi girin, size şifre sıfırlama bağlantısı gönderelim.",
 			"sendLink": "Sıfırlama bağlantısı gönder",
 			"requestError": "Sıfırlama bağlantısı istenemedi. Lütfen tekrar deneyin.",
-			"unavailable": "Şifre sıfırlama kullanılamıyor. Örnek yöneticinizle iletişime geçin.",
+			"unavailable": "Şifre sıfırlama kullanılamıyor. Sunucu yöneticinizle iletişime geçin.",
 			"configError": "Sunucuya ulaşılamadı. Tekrar denemek için sayfayı yenileyin.",
 			"resetTitle": "Yeni bir şifre seçin",
 			"newPassword": "Yeni şifre",
@@ -912,7 +912,7 @@
 				"iconRequired": "Simge gereklidir"
 			},
 			"backgroundHint": "Panonun arkasında görünen bir görsel. Herkes bunu kendisi için kapatabilir.",
-			"backgroundUnavailable": "Bu örnekte görsel yükleme ayarlanmamış.",
+			"backgroundUnavailable": "Bu sunucuda görsel yükleme ayarlanmamış.",
 			"backgroundLabel": "Pano arka planı",
 			"backgroundRemove": "Görseli kaldır",
 			"backgroundRemoveError": "Proje arka planı kaldırılamadı",
@@ -1042,7 +1042,7 @@
 			"importSectionHint": "Deponun açık sorunlarını talep olarak içe aktarın.",
 			"importDisabledHint": "İçe aktarmayı etkinleştirmek için depoyu yeniden bağlayın.",
 			"accountVerificationHint": "Bu depoyu yönettiğinizi doğrulamak için GitHub hesabınızı bağlayın.",
-			"enableGithubSignInHint": "Örnek yöneticinizden GitHub ile oturum açmayı etkinleştirmesini isteyin.",
+			"enableGithubSignInHint": "Sunucu yöneticinizden GitHub ile oturum açmayı etkinleştirmesini isteyin.",
 			"reverifyHint": "Erişimi doğrulamak ve eşitlemeyi sürdürmek için bu depoyu yeniden bağlayın.",
 			"resumeImport": "İçe aktarmaya devam et",
 			"importPaused": "Bu içe aktarmanın kaydedilmiş ilerlemesi var. Devam edebilirsiniz.",
@@ -1664,7 +1664,7 @@
 			},
 			"directoryTitle": "Tüm kullanıcılar",
 			"edit": {
-				"description": "Bu hesabın kimliğini ve örnek genelindeki erişimini güncelleyin.",
+				"description": "Bu hesabın kimliğini ve sunucu genelindeki erişimini güncelleyin.",
 				"email": "E-posta adresi",
 				"name": "Ad soyad",
 				"role": "Genel rol",
@@ -1906,7 +1906,7 @@
 			"currentPlan": {
 				"title": "Mevcut plan"
 			},
-			"disabled": "Bu örnekte faturalandırma etkin değil. Kendi sunucunuzda barındırılan Kaneo tüm özellikleri sonsuza kadar ücretsiz içerir.",
+			"disabled": "Bu sunucuda faturalandırma etkin değil. Kendi sunucunuzda barındırılan Kaneo tüm özellikleri sonsuza kadar ücretsiz içerir.",
 			"expiredCallout": {
 				"action": "Plan seç",
 				"adminDescription": "Her şeyi görüntülemeye devam edebilirsiniz, ancak bir plan seçene kadar oluşturma ve düzenleme duraklatıldı. Hiçbir veri silinmedi.",
@@ -1998,7 +1998,7 @@
 		},
 		"workspacePlugins": {
 			"empty": {
-				"description": "Eklentiler, örnek yöneticisi tarafından kaneo.config.ts dosyasına eklenir. Yüklenen eklentiler burada görünür ve çalışma alanı yöneticileri bunları etkinleştirebilir.",
+				"description": "Eklentiler, sunucu yöneticisi tarafından kaneo.config.ts dosyasına eklenir. Yüklenen eklentiler burada görünür ve çalışma alanı yöneticileri bunları etkinleştirebilir.",
 				"link": "Eklentiler hakkında bilgi edinin",
 				"title": "Yüklü eklenti yok"
 			},
@@ -2126,7 +2126,7 @@
 			"confirm": {
 				"remove": {
 					"action": "Üyeyi çıkar",
-					"description": "{{name}}, {{workspace}} çalışma alanına ve projelerine erişimini kaybeder. Hesabı bu örnekte kalır.",
+					"description": "{{name}}, {{workspace}} çalışma alanına ve projelerine erişimini kaybeder. Hesabı bu sunucuda kalır.",
 					"title": "{{name}} çıkarılsın mı?"
 				},
 				"transfer": {
@@ -2248,7 +2248,7 @@
 				"apiKeyDescription": "O Kaneo örneğinde Ayarlar, ardından API Anahtarları bölümünü açın.",
 				"apiKeyLabel": "API anahtarı",
 				"apiKeyPlaceholder": "API anahtarını yapıştırın",
-				"urlDescription": "Taşındığınız örnek.",
+				"urlDescription": "Taşındığınız Kaneo sunucusu.",
 				"urlLabel": "Kaneo URL'si"
 			},
 			"linear": {
@@ -2336,7 +2336,7 @@
 				"connectTo": "{{source}} bağla",
 				"description": "Taşındığınız aracı seçin. Seçtiğiniz her proje burada yeni bir proje olarak oluşturulur.",
 				"kaneo": {
-					"description": "Projeleri Kaneo Cloud ile kendi barındırdığınız örnek arasında taşıyın.",
+					"description": "Projeleri Kaneo Cloud ile kendi barındırdığınız sunucu arasında taşıyın.",
 					"intro": "Anahtarın görebildiği her çalışma alanındaki projeler. Seçtiğiniz her biri buraya kopyalanır.",
 					"pickerName": "Başka bir Kaneo"
 				},
@@ -2558,7 +2558,7 @@
 				"userImpersonated": "Kullanıcı olarak oturum açıldı",
 				"userPasswordSet": "Kullanıcı şifresi belirlendi",
 				"userReactivated": "Kullanıcı yeniden etkinleştirildi",
-				"userRoleChanged": "Örnek rolü değiştirildi",
+				"userRoleChanged": "Sunucu rolü değiştirildi",
 				"userUpdated": "Kullanıcı bilgileri güncellendi",
 				"workspaceMemberAdded": "Çalışma alanı üyesi eklendi",
 				"workspaceMemberRemoved": "Çalışma alanı üyesi çıkarıldı",
@@ -2577,7 +2577,7 @@
 				"roleCreated": "Rol oluşturuldu",
 				"roleDeleted": "Rol silindi",
 				"roleUpdated": "Rol güncellendi",
-				"instanceSettingsUpdated": "Örnek ayarları güncellendi",
+				"instanceSettingsUpdated": "Sunucu ayarları güncellendi",
 				"pluginDataPurged": "Eklenti verileri silindi",
 				"webhookCreated": "Webhook oluşturuldu",
 				"webhookDeleted": "Webhook silindi",
@@ -2592,7 +2592,7 @@
 				"apiKey": "API anahtarları",
 				"email": "E-posta",
 				"role": "Roller",
-				"instance": "Örnek ayarları",
+				"instance": "Sunucu ayarları",
 				"webhook": "Webhook'lar"
 			},
 			"categoryLabel": "Kategoriye göre filtrele",
@@ -2636,7 +2636,7 @@
 				"user": "Kullanıcı",
 				"workspace": "Çalışma alanı",
 				"role": "Rol",
-				"instance": "Örnek",
+				"instance": "Sunucu",
 				"webhook": "Webhook"
 			},
 			"title": "Denetim günlüğü",
@@ -2679,12 +2679,12 @@
 				"migrations_one": "{{count}} geçiş uygulandı",
 				"migrations_other": "{{count}} geçiş uygulandı",
 				"realtime": "Canlı güncellemeler",
-				"realtimeConnections_one": "Bu örnekte {{count}} açık bağlantı",
-				"realtimeConnections_other": "Bu örnekte {{count}} açık bağlantı",
+				"realtimeConnections_one": "Bu sunucuda {{count}} açık bağlantı",
+				"realtimeConnections_other": "Bu sunucuda {{count}} açık bağlantı",
 				"realtimeInMemory": "bellek içinde iletilir",
 				"realtimeNotStarted": "WebSocket bağlantıları başlatılmadı",
-				"realtimeRedis": "Redis üzerinden diğer örneklerle paylaşılır",
-				"realtimeRedisDown": "Redis çevrimdışı, bu nedenle yalnızca bu örnekteki kullanıcılar canlı güncellemeleri alır",
+				"realtimeRedis": "Redis üzerinden diğer sunucularla paylaşılır",
+				"realtimeRedisDown": "Redis çevrimdışı, bu nedenle yalnızca bu sunucudaki kullanıcılar canlı güncellemeleri alır",
 				"redis": "Redis",
 				"redisDown": "Redis'e ulaşılamıyor ({{code}})",
 				"redisModes": {
@@ -2692,7 +2692,7 @@
 					"sentinel": "Sentinel",
 					"standalone": "Tekil"
 				},
-				"redisNotConfigured": "API örnekleri arasında canlı güncellemeleri paylaşmak için REDIS_URL ayarlayın.",
+				"redisNotConfigured": "API sunucuları arasında canlı güncellemeleri paylaşmak için REDIS_URL ayarlayın.",
 				"redisOk": "{{mode}}, erişilebilir",
 				"storage": "Dosya depolama",
 				"storageDown": "Depolama alanına ulaşılamıyor ({{code}})",
@@ -2700,7 +2700,7 @@
 				"storageNotConfigured": "Yüklemeleri açmak için S3_ENDPOINT ve S3_BUCKET ayarlayın.",
 				"storageOk": "Depolama alanı erişilebilir",
 				"storageWarning": "Bu kimlik bilgileriyle depolama alanı kontrol edilemiyor ({{code}}).",
-				"title": "Örnek",
+				"title": "Sunucu",
 				"version": "Kaneo sürümü",
 				"versionUnknown": "Bilinmiyor"
 			},
@@ -2794,7 +2794,7 @@
 			},
 			"edit": "Düzenle",
 			"groups": {
-				"instance": "Örnek",
+				"instance": "Sunucu",
 				"users": "Kullanıcılar",
 				"workspaces": "Çalışma alanları"
 			},
@@ -2805,7 +2805,7 @@
 			"permissionCount_other": "{{count}} izin",
 			"permissions": {
 				"auditRead": "Denetim günlüğünü görüntüle",
-				"instanceSettings": "Örnek ayarlarını değiştir",
+				"instanceSettings": "Sunucu ayarlarını değiştir",
 				"systemRead": "Sistem durumunu görüntüle",
 				"usersApiKeys": "API anahtarlarını görüntüle ve iptal et",
 				"usersCreate": "Kullanıcı oluştur",
@@ -2834,11 +2834,11 @@
 		"adminSettings": {
 			"defaultRole": "Yeni kullanıcılar için varsayılan rol",
 			"general": "Genel",
-			"instanceName": "Örnek adı",
-			"instanceUrl": "Örnek URL'si",
+			"instanceName": "Sunucu adı",
+			"instanceUrl": "Sunucu URL'si",
 			"instanceUrlMissing": "KANEO_CLIENT_URL ayarlayın",
 			"integrations": "Entegrasyonlar",
-			"loadError": "Örnek ayarları yüklenemedi.",
+			"loadError": "Sunucu ayarları yüklenemedi.",
 			"lockedByEnv": "{{name}} ile ayarlandı",
 			"passwordRegistrationEnabled": "E-posta ve şifre ile kayıt",
 			"registration": "Kayıt",
@@ -3331,7 +3331,7 @@
 			"deleteTitle": "Yorum silinsin mi?",
 			"failedToDelete": "Yorum silinemedi"
 		},
-		"movedFromOtherProject": "talebi başka bir projeden \"{{to}}\" durumuna taşıdı"
+		"movedFromOtherProject": "talebi başka bir projeden \"{{to}}\" projesine taşıdı"
 	},
 	"tasks": {
 		"dateFilter": {
@@ -4439,8 +4439,8 @@
 			},
 			"sso": {
 				"question": "Tek oturum açma (SSO) dahil mi?",
-				"answer": "Evet, ayrıca satın almanız gereken bir sürüm yok. Kaneo; Google, GitHub, Discord ve özel OAuth/OIDC sağlayıcılarını destekler. Sunucu yönetmeden kendi kimlik sağlayıcınızı bağlamak için kendi alan adınızı ve tek oturum açmayı içeren yönetilen bir örnek seçin.",
-				"link": "Yönetilen örnekleri gör"
+				"answer": "Evet, ayrıca satın almanız gereken bir sürüm yok. Kaneo; Google, GitHub, Discord ve özel OAuth/OIDC sağlayıcılarını destekler. Sunucu yönetmeden kendi kimlik sağlayıcınızı bağlamak için kendi alan adınızı ve tek oturum açmayı içeren yönetilen bir kurulum seçin.",
+				"link": "Yönetilen kurulumları gör"
 			},
 			"agents": {
 				"question": "Yapay zeka istemcileri Kaneo ile çalışabilir mi?",
