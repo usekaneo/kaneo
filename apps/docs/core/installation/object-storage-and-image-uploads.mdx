@@ -3,9 +3,32 @@ title: "Files and uploads"
 description: "Choose where task images and attachments are stored."
 ---
 
-File storage is optional. Kaneo works without it, but people cannot upload files into task descriptions or comments until you configure an S3-compatible backend.
+File storage is optional. Kaneo works without it, but people cannot upload files into task descriptions or comments until you configure a storage backend.
 
-Use [Silo](/core/installation/silo) to host storage yourself. If you already use a managed service, follow [AWS S3 or Cloudflare R2](/core/installation/storage-backends).
+For a single server, local storage keeps uploads in a directory or Docker volume on the Kaneo host. Use [Silo](/core/installation/silo) to host S3-compatible storage yourself. If you already use a managed service, follow [AWS S3 or Cloudflare R2](/core/installation/storage-backends).
+
+## Local storage
+
+Set the backend and a writable path, and mount that path on persistent storage:
+
+```env
+STORAGE_BACKEND=local
+LOCAL_STORAGE_PATH=/var/lib/kaneo/uploads
+```
+
+With Docker Compose, add a named volume for that path:
+
+```yaml
+services:
+  kaneo:
+    volumes:
+      - uploads_data:/var/lib/kaneo/uploads
+
+volumes:
+  uploads_data:
+```
+
+Uploads go through the Kaneo API, so browsers only need to reach Kaneo itself. Files stay private and are served through the same access checks as S3 uploads. Back up the uploads volume together with PostgreSQL. Local storage suits one API instance; use S3-compatible storage when several API instances must share uploads.
 
 ## How an upload works
 
@@ -26,9 +49,10 @@ The browser and the Kaneo API must both reach `S3_ENDPOINT`. Use a hostname such
 
 The storage bucket stays private. Kaneo checks access and serves files through its own API. Images appear inline; PDFs, ZIPs, and other files appear as attachments.
 
-## Required configuration
+## S3 configuration
 
 ```env
+STORAGE_BACKEND=s3
 S3_ENDPOINT=https://files.example.com
 S3_BUCKET=kaneo-uploads
 S3_ACCESS_KEY_ID=your-bucket-access-key

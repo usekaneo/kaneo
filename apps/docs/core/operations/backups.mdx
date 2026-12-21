@@ -64,6 +64,8 @@ docker compose start silo
 
 Check the copy succeeded before restarting Kaneo. For large volumes, a consistent filesystem snapshot may be more practical. Record the volume name and snapshot identifier beside the database dump. See the [Compose copy reference](https://docs.docker.com/reference/cli/docker/compose/cp/).
 
+For local storage, copy the complete `LOCAL_STORAGE_PATH` directory or snapshot its Docker volume while Kaneo is stopped, including the small metadata files beside each upload.
+
 For managed object storage, use a recoverable bucket snapshot or versioned backup and record its recovery point. Make sure your retention policy will preserve objects deleted after the backup. Store any encryption keys and bucket policies needed for recovery separately and securely.
 
 Once the database, storage, and configuration copies are complete:

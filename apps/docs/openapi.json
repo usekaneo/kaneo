@@ -670,7 +670,7 @@
           },
           "hasImageUploads": {
             "type": "boolean",
-            "description": "Whether S3-compatible storage is configured, so task images and board backgrounds can be uploaded."
+            "description": "Whether file storage is configured, so task images and board backgrounds can be uploaded."
           },
           "hasGithubSignIn": {
             "type": "boolean"
@@ -8113,6 +8113,112 @@
         }
       }
     },
+    "/storage/local-upload": {
+      "put": {
+        "operationId": "uploadLocalStorageObject",
+        "tags": [
+          "Assets"
+        ],
+        "summary": "Upload to local storage",
+        "description": "Store an uploaded file on local disk. Only available when STORAGE_BACKEND=local, and only with the short-lived signed URL issued by an upload route.",
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "key",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "contentType",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": true,
+            "name": "size",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": true,
+            "name": "expires",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "signature",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The file was stored"
+          },
+          "400": {
+            "description": "The upload does not match its signed claim",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed upload URL is invalid or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Local storage is not enabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          },
+          "503": {
+            "description": "Local storage is not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/config": {
       "get": {
         "operationId": "getConfig",
@@ -11886,7 +11992,7 @@
           "Projects"
         ],
         "summary": "Prepare project background upload",
-        "description": "Create a presigned background image upload URL for a project.",
+        "description": "Create a signed background image upload URL for a project.",
         "parameters": [
           {
             "schema": {
@@ -13159,7 +13265,7 @@
         },
         "responses": {
           "200": {
-            "description": "Presigned upload",
+            "description": "Signed upload",
             "content": {
               "application/json": {
                 "schema": {
@@ -15304,7 +15410,7 @@
           "Tasks"
         ],
         "summary": "Create image upload URL",
-        "description": "Get a presigned URL for uploading an image used in a task description or comment. PUT the bytes to it, then call the finalize route.",
+        "description": "Get a signed URL for uploading an image used in a task description or comment. PUT the bytes to it, then call the finalize route.",
         "parameters": [
           {
             "schema": {
@@ -15352,7 +15458,7 @@
         },
         "responses": {
           "200": {
-            "description": "The presigned upload",
+            "description": "The signed upload",
             "content": {
               "application/json": {
                 "schema": {

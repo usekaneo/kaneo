@@ -18,6 +18,15 @@ import {
   headUploadedObject,
   isMissingObjectError,
 } from "./head-uploaded-object";
+import {
+  copyLocalObject,
+  createLocalUploadUrl,
+  deleteLocalObject,
+  getLocalObject,
+  type LocalStorageConfig,
+  probeLocalStorage,
+  statLocalObject,
+} from "./local";
 
 config();
 
@@ -155,7 +164,7 @@ function storageSecret(name: string) {
   }
 }
 
-function getStorageConfig(): StorageConfig {
+function getS3StorageConfig(): StorageConfig {
   const endpoint = env("S3_ENDPOINT");
   const bucket = env("S3_BUCKET");
   if (!endpoint || !bucket) {
@@ -196,6 +205,38 @@ function getMaxImageUploadBytes() {
     process.env.S3_MAX_IMAGE_UPLOAD_BYTES,
     DEFAULT_MAX_IMAGE_UPLOAD_BYTES,
   );
+}
+
+export function getStorageBackend(): "s3" | "local" {
+  const backend = env("STORAGE_BACKEND").toLowerCase() || "s3";
+  if (backend !== "s3" && backend !== "local") {
+    throw new Error('STORAGE_BACKEND must be either "s3" or "local".');
+  }
+  return backend;
+}
+
+export function resolveLocalStorageConfig(): LocalStorageConfig {
+  const rootPath = env("LOCAL_STORAGE_PATH");
+  if (!rootPath) {
+    throw new Error(
+      "Local storage is not configured. Set LOCAL_STORAGE_PATH to a writable directory or volume.",
+    );
+  }
+  return {
+    rootPath,
+    maxImageUploadBytes: getMaxImageUploadBytes(),
+    uploadTtlSeconds: parsePositiveInt(
+      process.env.S3_PRESIGN_TTL_SECONDS,
+      DEFAULT_PRESIGN_TTL_SECONDS,
+    ),
+    keyPrefix: env("S3_KEY_PREFIX"),
+  };
+}
+
+function getConfiguredKeyPrefix() {
+  return getStorageBackend() === "local"
+    ? resolveLocalStorageConfig().keyPrefix
+    : getS3StorageConfig().keyPrefix;
 }
 
 function getClient(config: StorageConfig) {
@@ -375,7 +416,20 @@ export async function createTaskImageUploadUrl(
   context: TaskImageUploadContext & { size: number },
 ): Promise<TaskImageUploadUrl> {
   validateTaskAssetUploadInput(context.contentType, context.size);
-  const config = getStorageConfig();
+  if (getStorageBackend() === "local") {
+    const config = resolveLocalStorageConfig();
+    const key = applyKeyPrefix(config.keyPrefix, buildObjectKey(context));
+    return {
+      key,
+      uploadUrl: createLocalUploadUrl(config, {
+        key,
+        contentType: context.contentType,
+        size: context.size,
+      }),
+      headers: { "Content-Type": context.contentType },
+    };
+  }
+  const config = getS3StorageConfig();
   const client = getClient(config);
   const rawKey = buildObjectKey(context);
   const key = applyKeyPrefix(config.keyPrefix, rawKey);
@@ -407,7 +461,22 @@ export async function createProjectBackgroundUploadUrl(
   context: ProjectBackgroundUploadContext,
 ): Promise<ProjectBackgroundUploadUrl> {
   validateProjectBackgroundUploadInput(context.contentType, context.size);
-  const config = getStorageConfig();
+  if (getStorageBackend() === "local") {
+    const config = resolveLocalStorageConfig();
+    const { rawKey, version } = buildProjectBackgroundObjectKey(context);
+    const key = applyKeyPrefix(config.keyPrefix, rawKey);
+    return {
+      key,
+      uploadUrl: createLocalUploadUrl(config, {
+        key,
+        contentType: context.contentType,
+        size: context.size,
+      }),
+      version,
+      headers: { "Content-Type": context.contentType },
+    };
+  }
+  const config = getS3StorageConfig();
   const client = getClient(config);
   const { rawKey, version } = buildProjectBackgroundObjectKey(context);
   const key = applyKeyPrefix(config.keyPrefix, rawKey);
@@ -441,7 +510,39 @@ export async function verifyTaskAssetUpload(
   key: string,
   expected: { size: number; contentType: string },
 ) {
-  const config = getStorageConfig();
+  if (getStorageBackend() === "local") {
+    const config = resolveLocalStorageConfig();
+    let object: Awaited<ReturnType<typeof statLocalObject>>;
+    try {
+      object = await statLocalObject(config, key);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+        throw new InvalidUploadedAssetError("Uploaded object was not found.");
+      }
+      console.error(
+        "Unable to verify uploaded object:",
+        describeStorageError(error),
+      );
+      throw new Error("Unable to verify uploaded object.");
+    }
+    if (object.size > config.maxImageUploadBytes) {
+      await deleteLocalObject(config, key);
+      throw new InvalidUploadedAssetError(
+        "Uploaded object exceeds the maximum upload size.",
+      );
+    }
+    if (
+      object.size !== expected.size ||
+      !object.contentType ||
+      object.contentType.toLowerCase() !== expected.contentType.toLowerCase()
+    ) {
+      throw new InvalidUploadedAssetError(
+        "Uploaded object does not match the declared size and content type.",
+      );
+    }
+    return { size: object.size, contentType: object.contentType };
+  }
+  const config = getS3StorageConfig();
   const client = getClient(config);
   const abortSignal = AbortSignal.timeout(10_000);
   let object: HeadObjectCommandOutput;
@@ -494,12 +595,16 @@ export async function verifyTaskAssetUpload(
 }
 
 export function assertStorageConfigured() {
-  return getStorageConfig();
+  return getS3StorageConfig();
 }
 
 export function isStorageConfigured() {
   try {
-    getStorageConfig();
+    if (getStorageBackend() === "local") {
+      resolveLocalStorageConfig();
+    } else {
+      getS3StorageConfig();
+    }
     return true;
   } catch {
     return false;
@@ -508,7 +613,11 @@ export function isStorageConfigured() {
 
 /** Check that the bucket answers with the configured credentials. */
 export async function headStorageBucket(abortSignal: AbortSignal) {
-  const config = getStorageConfig();
+  if (getStorageBackend() === "local") {
+    await probeLocalStorage(resolveLocalStorageConfig(), abortSignal);
+    return;
+  }
+  const config = getS3StorageConfig();
   await getClient(config).send(
     new HeadBucketCommand({ Bucket: config.bucket }),
     {
@@ -521,9 +630,8 @@ export function assertTaskImageKeyMatchesContext(
   key: string,
   context: Omit<TaskImageUploadContext, "filename" | "contentType">,
 ) {
-  const config = getStorageConfig();
   const objectPrefix = buildObjectKeyPrefix(context);
-  const fullPrefix = `${applyKeyPrefix(config.keyPrefix, objectPrefix)}/`;
+  const fullPrefix = `${applyKeyPrefix(getConfiguredKeyPrefix(), objectPrefix)}/`;
 
   if (!key.startsWith(fullPrefix)) {
     return false;
@@ -541,9 +649,8 @@ export function assertProjectBackgroundKeyMatchesContext(
     version: string;
   },
 ) {
-  const config = getStorageConfig();
   const objectPrefix = buildProjectBackgroundObjectKeyPrefix(context);
-  const fullPrefix = `${applyKeyPrefix(config.keyPrefix, objectPrefix)}/`;
+  const fullPrefix = `${applyKeyPrefix(getConfiguredKeyPrefix(), objectPrefix)}/`;
 
   if (!key.startsWith(fullPrefix)) {
     return false;
@@ -559,7 +666,10 @@ export function assertProjectBackgroundKeyMatchesContext(
 }
 
 export async function getPrivateObject(key: string): Promise<AssetObject> {
-  const config = getStorageConfig();
+  if (getStorageBackend() === "local") {
+    return getLocalObject(resolveLocalStorageConfig(), key);
+  }
+  const config = getS3StorageConfig();
   const client = getClient(config);
   const response = await client.send(
     new GetObjectCommand({
@@ -593,7 +703,13 @@ export async function copyTaskAssetObject({
   sourceKey: string;
   destination: TaskImageUploadContext;
 }): Promise<string> {
-  const config = getStorageConfig();
+  if (getStorageBackend() === "local") {
+    const config = resolveLocalStorageConfig();
+    const key = applyKeyPrefix(config.keyPrefix, buildObjectKey(destination));
+    await copyLocalObject(config, sourceKey, key, destination.contentType);
+    return key;
+  }
+  const config = getS3StorageConfig();
   const client = getClient(config);
   const key = applyKeyPrefix(config.keyPrefix, buildObjectKey(destination));
 
@@ -611,7 +727,11 @@ export async function copyTaskAssetObject({
 }
 
 export async function deleteS3Object(key: string): Promise<void> {
-  const config = getStorageConfig();
+  if (getStorageBackend() === "local") {
+    await deleteLocalObject(resolveLocalStorageConfig(), key);
+    return;
+  }
+  const config = getS3StorageConfig();
   const client = getClient(config);
   await client.send(
     new DeleteObjectCommand({

@@ -25,6 +25,10 @@ services:
     # See https://kaneo.app/docs/core/plugins
     # volumes:
     #   - ./my-kaneo:/kaneo:ro
+    # Local file storage: set STORAGE_BACKEND=local and
+    # LOCAL_STORAGE_PATH=/var/lib/kaneo/uploads in .env, then uncomment:
+    # volumes:
+    #   - uploads_data:/var/lib/kaneo/uploads
     depends_on:
       postgres:
         condition: service_healthy
@@ -44,3 +48,4 @@ services:
 
 volumes:
   postgres_data:
+  # uploads_data:

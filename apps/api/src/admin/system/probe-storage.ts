@@ -10,6 +10,8 @@ type StorageProbe = {
 };
 
 const STORAGE_ENV = [
+  "STORAGE_BACKEND",
+  "LOCAL_STORAGE_PATH",
   "S3_ENDPOINT",
   "S3_BUCKET",
   "S3_ACCESS_KEY_ID",

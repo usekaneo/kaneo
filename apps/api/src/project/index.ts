@@ -317,7 +317,7 @@ const uploadProjectBackgroundRoute = createRoute({
   path: "/{id}/background-upload",
   tags: ["Projects"],
   summary: "Prepare project background upload",
-  description: "Create a presigned background image upload URL for a project.",
+  description: "Create a signed background image upload URL for a project.",
   middleware: [
     workspaceAccess.fromProject(),
     requireWorkspacePermission({ project: ["update"] }),

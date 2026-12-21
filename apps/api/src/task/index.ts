@@ -214,7 +214,7 @@ const stagedUploadRoute = createRoute({
     },
   },
   responses: {
-    200: jsonResponse("Presigned upload", imageUploadSchema),
+    200: jsonResponse("Signed upload", imageUploadSchema),
     400: errorResponse("Invalid upload"),
     403: errorResponse("Missing task:create permission"),
     404: errorResponse("Project not found"),
@@ -760,7 +760,7 @@ const createTaskImageUploadRoute = createRoute({
   tags: ["Tasks"],
   summary: "Create image upload URL",
   description:
-    "Get a presigned URL for uploading an image used in a task description or comment. PUT the bytes to it, then call the finalize route.",
+    "Get a signed URL for uploading an image used in a task description or comment. PUT the bytes to it, then call the finalize route.",
   middleware: [
     workspaceAccess.fromTask(),
     requireWorkspacePermission({ task: ["update"] }),
@@ -774,7 +774,7 @@ const createTaskImageUploadRoute = createRoute({
     },
   },
   responses: {
-    200: jsonResponse("The presigned upload", imageUploadSchema),
+    200: jsonResponse("The signed upload", imageUploadSchema),
     400: errorResponse("Unsupported content type, or the file is too large"),
     403: errorResponse(
       "No access to the project, or missing task:update permission",

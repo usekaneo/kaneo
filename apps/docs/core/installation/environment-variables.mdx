@@ -81,12 +81,14 @@ Name | Description | Default |
 
 ### Object Storage
 
-Kaneo uses S3-compatible object storage for private uploads in task descriptions and task comments.
+Kaneo stores private uploads in task descriptions and task comments either on local disk or in S3-compatible object storage.
 
-For self-hosted storage, follow the [Silo setup](/core/installation/silo). For managed storage, see [AWS S3 and other providers](/core/installation/storage-backends). The endpoint must be reachable by both the API and the browser.
+For a single server, set `STORAGE_BACKEND=local` and mount `LOCAL_STORAGE_PATH` on persistent storage. For self-hosted S3 storage, follow the [Silo setup](/core/installation/silo). For managed storage, see [AWS S3 and other providers](/core/installation/storage-backends). The S3 endpoint must be reachable by both the API and the browser.
 
 Name | Description | Default |
 --- | --- | --- |
+| `STORAGE_BACKEND` | Where uploaded files are stored: `s3` or `local`. | `s3` |
+| `LOCAL_STORAGE_PATH` | Writable directory for uploaded files when `STORAGE_BACKEND=local`. Mount it on persistent storage and back it up with PostgreSQL. |  |
 | `S3_ENDPOINT` | The S3-compatible API endpoint used by the Kaneo API for presigned uploads. Example: `https://files.example.com`. |  |
 | `S3_BUCKET` | The bucket Kaneo will use for uploaded files. |  |
 | `S3_ACCESS_KEY_ID` | Access key used by the Kaneo API to create presigned upload URLs. Optional: leave unset (together with `S3_SECRET_ACCESS_KEY`) to use the default AWS credential provider chain (IAM role / IRSA / instance profile). |  |
