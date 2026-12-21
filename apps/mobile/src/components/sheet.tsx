@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Search } from "lucide-react-native";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Animated,
   Dimensions,
@@ -216,6 +216,7 @@ function OptionList<T>({
   const { t } = useTranslation(["mobile"]);
   const c = useColors();
   const [query, setQuery] = useState("");
+  const picked = useRef(false);
   const q = query.trim().toLowerCase();
   const shown = q
     ? options.filter(
@@ -242,6 +243,8 @@ function OptionList<T>({
             <Pressable
               key={String(o.value)}
               onPress={() => {
+                if (picked.current) return;
+                picked.current = true;
                 onSelect(o.value);
                 if (closeOnSelect) onClose();
               }}
