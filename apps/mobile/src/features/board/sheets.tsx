@@ -275,7 +275,7 @@ export function QuickActionsSheet({
   const [picker, setPicker] = useState<"assignee" | "priority" | null>(null);
   // The picker opens only after this sheet has closed; see `Sheet`.
   const [nextPicker, setNextPicker] = useState<typeof picker>(null);
-  const closePicker = () => {
+  const close = () => {
     setPicker(null);
     setNextPicker(null);
     onClose();
@@ -323,7 +323,7 @@ export function QuickActionsSheet({
     <>
       <Sheet
         visible={!!task && !nextPicker}
-        onClose={onClose}
+        onClose={close}
         onClosed={() => setPicker(nextPicker)}
       >
         {task ? (
@@ -461,7 +461,7 @@ export function QuickActionsSheet({
       </Sheet>
       <OptionSheet
         visible={picker === "assignee"}
-        onClose={closePicker}
+        onClose={close}
         title={t("mobile:board.assignee")}
         searchable
         searchPlaceholder={t("mobile:board.searchPeople")}
@@ -486,7 +486,7 @@ export function QuickActionsSheet({
       />
       <OptionSheet
         visible={picker === "priority"}
-        onClose={closePicker}
+        onClose={close}
         title={t("mobile:board.priority")}
         selected={task?.priority ?? "no-priority"}
         options={PRIORITIES.map((p) => ({

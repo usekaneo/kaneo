@@ -59,7 +59,8 @@ export function Sheet({
   const [progress] = useState(() => new Animated.Value(0));
   // Mount as soon as the sheet is asked to show; unmount only after the close animation, so the
   // content (and any form state in it) starts fresh on every open.
-  if (visible && phase !== "open") setPhase("open");
+  // A sheet reopened while iOS is still dismissing it waits for that to finish.
+  if (visible && phase === "closed") setPhase("open");
 
   const finishClose = () => {
     setPhase("closed");
@@ -98,9 +99,7 @@ export function Sheet({
       visible={phase === "open"}
       animationType="none"
       onRequestClose={onClose}
-      onDismiss={() => {
-        if (!visible) finishClose();
-      }}
+      onDismiss={finishClose}
       statusBarTranslucent
       navigationBarTranslucent
     >
@@ -227,7 +226,8 @@ export function OptionSheet<T>({
         options={options}
         selected={selected}
         onSelect={(value) => {
-          pending.current = () => onSelect(value);
+          // Rows stay tappable while the sheet slides away; keep the first choice.
+          if (visible) pending.current = () => onSelect(value);
         }}
         onClose={onClose}
         searchable={searchable}
