@@ -262,8 +262,8 @@
 			"toggleMessage": "Вже маєте обліковий запис?",
 			"toggleLink": "Увійти",
 			"instanceStatusError": "Не вдалося зв'язатися із сервером. Повторіть спробу за мить.",
-			"instanceAdminTitle": "Налаштуйте ваш інстанс Kaneo",
-			"instanceAdminSubtitle": "Цей обліковий запис стане адміністратором інстансу з повним доступом.",
+			"instanceAdminTitle": "Налаштуйте ваш екземпляр Kaneo",
+			"instanceAdminSubtitle": "Цей обліковий запис стане адміністратором екземпляра з повним доступом.",
 			"heading": "Створіть обліковий запис",
 			"submitPassword": "Створити обліковий запис",
 			"failed": "Не вдалося створити обліковий запис. Спробуйте ще раз.",
@@ -353,7 +353,7 @@
 				"workspaceNameRequired": "Назва робочого простору є обов'язковою",
 				"projectNameRequired": "Назвіть ваш перший проєкт"
 			},
-			"restrictedSubtitle": "Тут створювати робочі простори може лише адміністратор інстансу. Попросіть запрошення й оновіть цю сторінку.",
+			"restrictedSubtitle": "Тут створювати робочі простори може лише адміністратор екземпляра. Попросіть запрошення й оновіть цю сторінку.",
 			"restrictedCheckInvitations": "Переглянути запрошення",
 			"restrictedTitle": "Потрібне запрошення",
 			"cloud": {
@@ -953,25 +953,25 @@
 			"tasksTitle": "Завдання"
 		},
 		"projectIntegrations": {
-			"pageTitle": "Інтеґрації",
-			"title": "Інтеґрації",
+			"pageTitle": "Інтеграції",
+			"title": "Інтеграції",
 			"subtitle": "Підключіть цей проєкт до хостингу коду та чату вашої команди.",
-			"githubSectionTitle": "Інтеґрація з GitHub",
+			"githubSectionTitle": "Інтеграція з GitHub",
 			"githubSectionSubtitle": "Синхронізуйте завдання з GitHub Issues та увімкніть двосторонню синхронізацію.",
-			"giteaSectionTitle": "Інтеґрація з Gitea",
+			"giteaSectionTitle": "Інтеграція з Gitea",
 			"giteaSectionSubtitle": "Синхронізуйте завдання з власним екземпляром Gitea (issues, PR, вебхуки).",
-			"discordSectionTitle": "Інтеґрація з Discord",
+			"discordSectionTitle": "Інтеграція з Discord",
 			"discordSectionSubtitle": "Надсилайте оновлення завдань проєкту до каналу Discord за допомогою вебхука.",
 			"genericWebhookSectionTitle": "Вебхуки",
 			"genericWebhookSectionSubtitle": "Надсилайте події завдань проєкту на будь-яку HTTP-кінцеву точку у форматі JSON.",
-			"slackSectionTitle": "Інтеґрація зі Slack",
+			"slackSectionTitle": "Інтеграція зі Slack",
 			"slackSectionSubtitle": "Надсилайте оновлення завдань проєкту до каналу Slack за допомогою вхідного вебхука.",
-			"telegramSectionTitle": "Інтеґрація з Telegram",
+			"telegramSectionTitle": "Інтеграція з Telegram",
 			"telegramSectionSubtitle": "Надсилайте оновлення завдань проєкту до чату або теми Telegram за допомогою бота.",
 			"mattermostSectionSubtitle": "Надсилайте оновлення завдань проєкту до каналу Mattermost за допомогою вхідного вебхука.",
-			"mattermostSectionTitle": "Інтеґрація з Mattermost",
+			"mattermostSectionTitle": "Інтеграція з Mattermost",
 			"gitlabSectionSubtitle": "Синхронізуйте завдання з GitLab.com або власним екземпляром.",
-			"gitlabSectionTitle": "Інтеґрація з GitLab",
+			"gitlabSectionTitle": "Інтеграція з GitLab",
 			"codeHostingTitle": "Хостинг коду",
 			"chatTitle": "Чати та вебхуки",
 			"statusConnected": "Підключено",
@@ -1041,15 +1041,15 @@
 				"verifyError": "Не вдалося перевірити встановлення GitHub",
 				"installAppFirst": "Спочатку встановіть GitHub App на цей репозиторій",
 				"missingPermsDetail": "GitHub App не має необхідних дозволів: {{list}}. Оновіть дозволи застосунку.",
-				"updated": "Інтеґрацію з GitHub успішно оновлено",
-				"updateError": "Не вдалося оновити інтеґрацію з GitHub",
-				"removed": "Інтеґрацію з GitHub успішно видалено",
-				"removeError": "Не вдалося видалити інтеґрацію з GitHub",
+				"updated": "Інтеграцію з GitHub успішно оновлено",
+				"updateError": "Не вдалося оновити інтеграцію з GitHub",
+				"removed": "Інтеграцію з GitHub успішно видалено",
+				"removeError": "Не вдалося видалити інтеграцію з GitHub",
 				"issuesImported": "Issues успішно імпортовано",
 				"importError": "Не вдалося імпортувати issues",
 				"commentOnEnabled": "Kaneo коментуватиме посилання на завдання в нових issues",
 				"commentOnDisabled": "Коментарі з посиланнями на завдання в нових issues вимкнено",
-				"settingsUpdateError": "Не вдалося оновити інтеґрацію з GitHub"
+				"settingsUpdateError": "Не вдалося оновити інтеграцію з GitHub"
 			},
 			"commentTaskLinkTitle": "Залишати посилання Kaneo в коментарі до нових issues",
 			"commentTaskLinkHint": "Щоб на GitHub можна було одразу перейти до завдання.",
@@ -1082,15 +1082,15 @@
 			"toast": {
 				"verifyError": "Не вдалося перевірити доступ до Gitea",
 				"verifyFirst": "Перевірка доступу не вдалася. Перевірте URL, токен та репозиторій",
-				"updated": "Інтеґрацію з Gitea збережено",
-				"updateError": "Не вдалося зберегти інтеґрацію з Gitea",
-				"removed": "Інтеґрацію з Gitea видалено",
-				"removeError": "Не вдалося видалити інтеґрацію з Gitea",
+				"updated": "Інтеграцію з Gitea збережено",
+				"updateError": "Не вдалося зберегти інтеграцію з Gitea",
+				"removed": "Інтеграцію з Gitea видалено",
+				"removeError": "Не вдалося видалити інтеграцію з Gitea",
 				"issuesImported": "Issues успішно імпортовано",
 				"importError": "Не вдалося імпортувати issues",
 				"commentOnEnabled": "Kaneo коментуватиме посилання на завдання в нових issues",
 				"commentOnDisabled": "Коментарі з посиланнями на завдання в нових issues вимкнено",
-				"settingsUpdateError": "Не вдалося оновити інтеґрацію з Gitea"
+				"settingsUpdateError": "Не вдалося оновити інтеграцію з Gitea"
 			},
 			"commentTaskLinkTitle": "Залишати посилання Kaneo в коментарі до нових issues",
 			"commentTaskLinkHint": "Щоб у Gitea можна було одразу перейти до завдання.",
@@ -1112,13 +1112,13 @@
 				"webhookInvalid": "Введіть дійсну URL-адресу вебхука Slack"
 			},
 			"toast": {
-				"saved": "Інтеґрацію зі Slack успішно збережено",
-				"saveError": "Не вдалося зберегти інтеґрацію зі Slack",
+				"saved": "Інтеграцію зі Slack успішно збережено",
+				"saveError": "Не вдалося зберегти інтеграцію зі Slack",
 				"enabled": "Сповіщення Slack увімкнено",
 				"disabled": "Сповіщення Slack призупинено",
-				"updateError": "Не вдалося оновити інтеґрацію зі Slack",
-				"removed": "Інтеґрацію зі Slack успішно видалено",
-				"removeError": "Не вдалося видалити інтеґрацію зі Slack"
+				"updateError": "Не вдалося оновити інтеграцію зі Slack",
+				"removed": "Інтеграцію зі Slack успішно видалено",
+				"removeError": "Не вдалося видалити інтеграцію зі Slack"
 			},
 			"webhookPlaceholder": "https://hooks.slack.com/services/...",
 			"webhookHint": "Створіть вхідний вебхук у Slack і вставте його сюди.",
@@ -1130,13 +1130,13 @@
 				"webhookInvalid": "Введіть дійсну URL-адресу вебхука Discord"
 			},
 			"toast": {
-				"saved": "Інтеґрацію з Discord успішно збережено",
-				"saveError": "Не вдалося зберегти інтеґрацію з Discord",
+				"saved": "Інтеграцію з Discord успішно збережено",
+				"saveError": "Не вдалося зберегти інтеграцію з Discord",
 				"enabled": "Сповіщення Discord увімкнено",
 				"disabled": "Сповіщення Discord призупинено",
-				"updateError": "Не вдалося оновити інтеґрацію з Discord",
-				"removed": "Інтеґрацію з Discord успішно видалено",
-				"removeError": "Не вдалося видалити інтеґрацію з Discord"
+				"updateError": "Не вдалося оновити інтеграцію з Discord",
+				"removed": "Інтеграцію з Discord успішно видалено",
+				"removeError": "Не вдалося видалити інтеграцію з Discord"
 			},
 			"webhookPlaceholder": "https://discord.com/api/webhooks/...",
 			"webhookHint": "Створіть вебхук каналу в Discord і вставте його сюди.",
@@ -1196,13 +1196,13 @@
 				"serverUrlInvalid": "Введіть дійсний URL сервера, наприклад https://tg.example.com"
 			},
 			"toast": {
-				"saved": "Інтеґрацію з Telegram успішно збережено",
-				"saveError": "Не вдалося зберегти інтеґрацію з Telegram",
+				"saved": "Інтеграцію з Telegram успішно збережено",
+				"saveError": "Не вдалося зберегти інтеграцію з Telegram",
 				"enabled": "Сповіщення Telegram увімкнено",
 				"disabled": "Сповіщення Telegram призупинено",
-				"updateError": "Не вдалося оновити інтеґрацію з Telegram",
-				"removed": "Інтеґрацію з Telegram успішно видалено",
-				"removeError": "Не вдалося видалити інтеґрацію з Telegram"
+				"updateError": "Не вдалося оновити інтеграцію з Telegram",
+				"removed": "Інтеграцію з Telegram успішно видалено",
+				"removeError": "Не вдалося видалити інтеграцію з Telegram"
 			},
 			"botTokenLabel": "Токен бота",
 			"botTokenPlaceholder": "123456789:AAExampleBotToken",
@@ -1273,11 +1273,11 @@
 				"issue_closed": "Issue закрито",
 				"issue_reopened": "Issue відкрито повторно"
 			},
-			"connectMore": "Підключіть {{providers}} у розділі <link>Інтеґрації</link>, щоб автоматизувати й їх.",
+			"connectMore": "Підключіть {{providers}} у розділі <link>Інтеграції</link>, щоб автоматизувати й їх.",
 			"dontMove": "Не переміщувати",
 			"emptyDescription": "Для автоматизацій потрібен підключений репозиторій GitHub, Gitea або GitLab.",
 			"emptyTitle": "Немає підключених репозиторіїв",
-			"openIntegrations": "Відкрити інтеґрації"
+			"openIntegrations": "Відкрити інтеграції"
 		},
 		"externalLinks": {
 			"resources": "Ресурси",
@@ -1549,11 +1549,11 @@
 			"toast": {
 				"disabled": "Сповіщення Mattermost призупинено",
 				"enabled": "Сповіщення Mattermost увімкнено",
-				"removed": "Інтеґрацію з Mattermost успішно видалено",
-				"removeError": "Не вдалося видалити інтеґрацію з Mattermost",
-				"saved": "Інтеґрацію з Mattermost успішно збережено",
-				"saveError": "Не вдалося зберегти інтеґрацію з Mattermost",
-				"updateError": "Не вдалося оновити інтеґрацію з Mattermost"
+				"removed": "Інтеграцію з Mattermost успішно видалено",
+				"removeError": "Не вдалося видалити інтеграцію з Mattermost",
+				"saved": "Інтеграцію з Mattermost успішно збережено",
+				"saveError": "Не вдалося зберегти інтеграцію з Mattermost",
+				"updateError": "Не вдалося оновити інтеграцію з Mattermost"
 			},
 			"update": "Оновити Mattermost",
 			"validation": {
@@ -1849,11 +1849,11 @@
 				"commentOnEnabled": "Kaneo коментуватиме посилання на завдання в issues, відкритих у GitLab",
 				"importError": "Не вдалося імпортувати issues",
 				"issuesImported": "Issues успішно імпортовано",
-				"removed": "Інтеґрацію з GitLab видалено",
-				"removeError": "Не вдалося видалити інтеґрацію з GitLab",
-				"settingsUpdateError": "Не вдалося оновити інтеґрацію з GitLab",
-				"updated": "Інтеґрацію з GitLab збережено",
-				"updateError": "Не вдалося зберегти інтеґрацію з GitLab",
+				"removed": "Інтеграцію з GitLab видалено",
+				"removeError": "Не вдалося видалити інтеграцію з GitLab",
+				"settingsUpdateError": "Не вдалося оновити інтеграцію з GitLab",
+				"updated": "Інтеграцію з GitLab збережено",
+				"updateError": "Не вдалося зберегти інтеграцію з GitLab",
 				"verifyError": "Не вдалося перевірити доступ до GitLab",
 				"verifyFirst": "Перевірка доступу не вдалася. Перевірте URL, токен і шлях до проєкту"
 			},
@@ -2024,7 +2024,7 @@
 		},
 		"workspacePlugins": {
 			"empty": {
-				"description": "Плагіни додає адміністратор інстансу в kaneo.config.ts. Після встановлення плагін з'явиться тут, і адміністратори робочого простору зможуть його увімкнути.",
+				"description": "Плагіни додає адміністратор екземпляра в kaneo.config.ts. Після встановлення плагін з'явиться тут, і адміністратори робочого простору зможуть його увімкнути.",
 				"link": "Докладніше про плагіни",
 				"title": "Немає встановлених плагінів"
 			},
@@ -2100,7 +2100,7 @@
 			"reviewRequired": "Відповідає правилу · потрібен перегляд",
 			"reviewTitle": "Перегляд перед відновленням синхронізації",
 			"saved": "Правила синхронізації збережено",
-			"saveError": "Не вдалося застосувати ці правила. Можливо, змінилася інтеґрація або перелік завдань. Оновіть попередній перегляд і спробуйте ще раз.",
+			"saveError": "Не вдалося застосувати ці правила. Можливо, змінилася інтеграція або перелік завдань. Оновіть попередній перегляд і спробуйте ще раз.",
 			"selectLabel": "Виберіть принаймні одну мітку, щоб переглянути дію цього правила.",
 			"sharedHint": "Ці правила діють для всіх, хто працює з цим проєктом. Приховування розширених налаштувань їх не вимикає.",
 			"title": "Що синхронізується",
@@ -2108,7 +2108,7 @@
 			"useKaneo": "Залишити значення з Kaneo",
 			"useRepository": "Залишити значення з репозиторію",
 			"exportPending": "Експортувати відповідні завдання",
-			"inactiveHint": "Цю інтеґрацію призупинено. Завдання не експортуватимуться, доки її не буде знову активовано.",
+			"inactiveHint": "Цю інтеграцію призупинено. Завдання не експортуватимуться, доки її не буде знову активовано.",
 			"loadSavedRules": "Завантажити збережені правила",
 			"rulesChanged": "Поки ви редагували, збережені правила змінилися. Вашу чернетку збережено. Перегляньте поточні правила вище, перш ніж застосувати її, або завантажте збережені правила.",
 			"allIssues": "Усі issues",
@@ -2127,7 +2127,7 @@
 			"reviewPaused": "Переглянути",
 			"tasksLabelled": "Завдання з міткою"
 		},
-		"advancedSettingsDescription": "Показує додаткові елементи керування, як-от правила синхронізації інтеґрацій. Лише в цьому браузері.",
+		"advancedSettingsDescription": "Показує додаткові елементи керування, як-от правила синхронізації інтеграцій. Лише в цьому браузері.",
 		"adminWorkspaces": {
 			"addMember": {
 				"adding": "Додавання…",
@@ -2333,7 +2333,7 @@
 				"failedBadge": "Помилка",
 				"failedNames_few": "Не вдалося імпортувати {{names, list}}, тому для них нічого не створено.",
 				"failedNames_many": "Не вдалося імпортувати {{names, list}}, тому для них нічого не створено.",
-				"failedNames_one": "Не вдалося імпортувати {{names, list}}, тому для нього нічого не створено.",
+				"failedNames_one": "Не вдалося імпортувати {{names, list}}, тому нічого не створено.",
 				"failedNames_other": "Не вдалося імпортувати {{names, list}}, тому для них нічого не створено.",
 				"failedTitle": "Помилка імпорту",
 				"finishedNote": "Імпортовані завдання не надсилали сповіщень. Коментарі зберігають початкового автора й дату.",
@@ -2602,7 +2602,7 @@
 			"importTitle": "Імпорт відкритих issues",
 			"issuesSection": "Issues",
 			"lastImport": "Останній імпорт: створено {{imported}}, оновлено {{updated}}, пропущено {{skipped}}.",
-			"loadError": "Не вдалося завантажити цю інтеґрацію.",
+			"loadError": "Не вдалося завантажити цю інтеграцію.",
 			"pausedHint": "Синхронізацію призупинено. Перепідключіться, щоб відновити її.",
 			"projectSection": "Проєкт",
 			"reconnect": "Перепідключити",
@@ -2734,7 +2734,7 @@
 			"loadError": "Не вдалося завантажити сесії.",
 			"revoke": "Вийти",
 			"revokeConfirmDescription": "Вихід відбудеться одразу.",
-			"revokeConfirmTitle": "Вийти на {{device}}?",
+			"revokeConfirmTitle": "Завершити сеанс на {{device}}?",
 			"revokeLabel": "Вийти на {{device}}",
 			"revoking": "Вихід...",
 			"signedIn": "Вхід: {{date}}",
@@ -2807,7 +2807,7 @@
 					"ok": "GitHub App налаштовано",
 					"warning": "Бракує деяких налаштувань GitHub App"
 				},
-				"title": "Інтеґрації"
+				"title": "Інтеграції"
 			},
 			"loadError": "Не вдалося завантажити стан системи.",
 			"refresh": "Оновити",
@@ -2852,7 +2852,7 @@
 			"noActions": "Немає адміністративних дій",
 			"noUsers": "Немає користувачів",
 			"recentActions": "Останні адміністративні дії",
-			"recentUsers": "Нові користувачі",
+			"recentUsers": "Останні користувачі",
 			"services": "Сервіси",
 			"title": "Огляд",
 			"totalUsers": "Усього користувачів",
@@ -2933,7 +2933,7 @@
 			"instanceName": "Назва екземпляра",
 			"instanceUrl": "URL-адреса екземпляра",
 			"instanceUrlMissing": "Задайте KANEO_CLIENT_URL",
-			"integrations": "Інтеґрації",
+			"integrations": "Інтеграції",
 			"loadError": "Не вдалося завантажити налаштування екземпляра.",
 			"lockedByEnv": "Задано через {{name}}",
 			"passwordRegistrationEnabled": "Реєстрація за електронною поштою та паролем",
@@ -2980,7 +2980,7 @@
 			"loadError": "Не вдалося завантажити вебхуки.",
 			"noDeliveries": "Доставок немає",
 			"pending": "В очікуванні",
-			"rotate": "Змінити секрет",
+			"rotate": "Оновити секрет",
 			"rotateTitle": "Змінити секрет підпису?",
 			"saveError": "Не вдалося зберегти вебхук.",
 			"secretTitle": "Секрет підпису — збережіть його зараз",
@@ -3478,7 +3478,7 @@
 			"board": "Дошка",
 			"list": "Список",
 			"backlog": "Беклог",
-			"gantt": "Ґант",
+			"gantt": "Гант",
 			"heading": "Вигляд"
 		},
 		"common": {
@@ -3822,8 +3822,8 @@
 		},
 		"gantt": {
 			"searchPlaceholder": "Пошук запланованих тікетів...",
-			"pageTitle": "{{name}} / Ґант",
-			"title": "Часова шкала Ґанта",
+			"pageTitle": "{{name}} / Гант",
+			"title": "Часова шкала Ганта",
 			"hideTasks": "Сховати завдання",
 			"showTasks": "Показати завдання",
 			"noTasks": "Немає запланованих завдань",
@@ -4443,13 +4443,13 @@
 		"darkTaskScreenshot": "Деталі завдання (темна тема)",
 		"darkTaskScreenshotAlt": "Деталі завдання Kaneo в темній темі з описом, чеклистом, коментарем команди й властивостями завдання",
 		"darkTimelineScreenshot": "Часова шкала (темна тема)",
-		"darkTimelineScreenshotAlt": "Часова шкала Ґанта Kaneo в темній темі із запланованими завданнями та їхньою тривалістю",
+		"darkTimelineScreenshotAlt": "Часова шкала Ганта Kaneo в темній темі із запланованими завданнями та їхньою тривалістю",
 		"lightListScreenshot": "Список (світла тема)",
 		"lightListScreenshotAlt": "Список завдань Kaneo у світлій темі, згрупований за статусами, з виконавцями, пріоритетами, мітками й датами завершення",
 		"lightTaskScreenshot": "Деталі завдання (світла тема)",
 		"lightTaskScreenshotAlt": "Деталі завдання Kaneo у світлій темі з описом, чеклистом, коментарем команди й властивостями завдання",
 		"lightTimelineScreenshot": "Часова шкала (світла тема)",
-		"lightTimelineScreenshotAlt": "Часова шкала Ґанта Kaneo у світлій темі із запланованими завданнями та їхньою тривалістю"
+		"lightTimelineScreenshotAlt": "Часова шкала Ганта Kaneo у світлій темі із запланованими завданнями та їхньою тривалістю"
 	},
 	"landing": {
 		"sponsors": {
@@ -4495,7 +4495,7 @@
 			"pause": "Призупинити огляд",
 			"board": "Дошка",
 			"list": "Беклог",
-			"gantt": "Ґант"
+			"gantt": "Гант"
 		},
 		"features": {
 			"tasks": {
@@ -4504,7 +4504,7 @@
 				"description": "Розбивайте роботу на підзавдання, призначайте виконавців і стежте за прогресом, не втрачаючи початкового задуму. Усі деталі залишаються поруч із роботою."
 			},
 			"github": {
-				"label": "Інтеґрація з GitHub",
+				"label": "Інтеграція з GitHub",
 				"title": "Від pull request до «Готово».",
 				"description": "Issues і мітки синхронізуються в обидва боки. Пов’язані pull request переводять завдання через рев’ю до «Готово», щойно код відкривають і зливають.",
 				"link": "Налаштувати GitHub"
@@ -4587,8 +4587,8 @@
 				"link": "Read the installation guide"
 			},
 			"planning": {
-				"question": "Чи є в Kaneo діаграми Ґанта?",
-				"answer": "Так. Kaneo має подання Ґанта й календаря, а також дошки, списки та планування беклогу. Задавайте завданням дати початку й завершення, щоб планувати роботу на часовій шкалі. Бюджетування, порівняння з базовим планом і звіти burndown для спринтів поки що не підтримуються.",
+				"question": "Чи є в Kaneo діаграми Ганта?",
+				"answer": "Так. Kaneo має подання Ганта й календаря, а також дошки, списки та планування беклогу. Задавайте завданням дати початку й завершення, щоб планувати роботу на часовій шкалі. Бюджетування, порівняння з базовим планом і звіти burndown для спринтів поки що не підтримуються.",
 				"link": "Порівняти можливості планування"
 			},
 			"sso": {
