@@ -133,7 +133,7 @@ test("the board and create shortcut work when custom fields return an object", a
 });
 
 for (const failure of ["before saving", "after saving"]) {
-  test(`retrying a subtask link that failed ${failure} keeps one child`, async ({
+  test(`retrying subtask creation that failed ${failure} keeps one child`, async ({
     page,
   }) => {
     await createWorkspace(page);
@@ -141,11 +141,11 @@ for (const failure of ["before saving", "after saving"]) {
     await createTask(page, "Parent task");
     await page.getByText("Parent task", { exact: true }).click();
     await page.getByRole("button", { name: "Add Sub-tasks" }).click();
-    const input = page.getByPlaceholder("Subtask title...");
+    const input = page.getByPlaceholder("Task title", { exact: true });
     const title = "Check release notes";
     await input.fill(title);
-    const create = /\/api\/task-relation\/?$/;
-    const lookup = /\/api\/task-relation\/[^/]+$/;
+    const projectId = new URL(boardUrl).pathname.split("/").at(-2);
+    const create = new RegExp(`/api/task/${projectId}$`);
     await page.route(
       create,
       async (route) => {
@@ -156,21 +156,34 @@ for (const failure of ["before saving", "after saving"]) {
           });
           return;
         }
-        // Let PostgreSQL commit, then drop the response and keep reads offline until retry.
+        // Let PostgreSQL commit, then drop the response.
         const saved = await route.fetch();
         await expect(saved).toBeOK();
-        await page.route(lookup, (read) => read.abort("connectionreset"));
         await route.abort("connectionreset");
       },
       { times: 1 },
     );
-    await input.press("Enter");
-    const retry = page.getByRole("button", { name: "Try again", exact: true });
-    await expect(retry).toBeVisible();
+    const submit = page.getByRole("button", {
+      name: "Create Task",
+      exact: true,
+    });
+    await submit.click();
+    if (failure === "before saving") {
+      await expect(
+        page.getByText("Unavailable", { exact: true }),
+      ).toBeVisible();
+    } else {
+      await expect(
+        page.locator('[data-slot="toast"][data-type="error"]'),
+      ).toBeVisible();
+    }
     await expect(input).toHaveValue(title);
-    await page.unroute(lookup);
-    const retried = page.waitForResponse(create);
-    await retry.click();
+    const retried = page.waitForResponse(
+      (response) =>
+        create.test(new URL(response.url()).pathname) &&
+        response.request().method() === "POST",
+    );
+    await submit.click();
     expect((await retried).status()).toBe(
       failure === "before saving" ? 200 : 409,
     );

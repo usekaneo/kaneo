@@ -1,11 +1,18 @@
 import { useTranslation } from "react-i18next";
 import { Search } from "lucide-react-native";
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   Animated,
   Dimensions,
   KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   TextInput,
@@ -22,10 +29,14 @@ import { Button, Checkbox, SelectionSlot, Touch } from "./ui";
  * Bottom sheet: dimmed scrim, rounded top, grab handle. Every picker and form pop-up in the app
  * uses this instead of centered Material dialogs, so it stays reachable one-handed and sits above
  * the keyboard.
+ *
+ * iOS silently drops a modal presented while another is still on screen, so anything that opens a
+ * second sheet, dialog, or system picker from this one must wait for `onClosed`, not `onClose`.
  */
 export function Sheet({
   visible,
   onClose,
+  onClosed,
   title,
   aside,
   children,
@@ -33,6 +44,7 @@ export function Sheet({
 }: {
   visible: boolean;
   onClose: () => void;
+  onClosed?: () => void;
   title?: string;
   aside?: ReactNode;
   children: ReactNode;
@@ -41,11 +53,25 @@ export function Sheet({
   const { t } = useTranslation(["mobile"]);
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const [mounted, setMounted] = useState(visible);
+  const [phase, setPhase] = useState<"closed" | "open" | "dismissing">(
+    visible ? "open" : "closed",
+  );
   const [progress] = useState(() => new Animated.Value(0));
   // Mount as soon as the sheet is asked to show; unmount only after the close animation, so the
   // content (and any form state in it) starts fresh on every open.
-  if (visible && !mounted) setMounted(true);
+  // A sheet reopened while iOS is still dismissing it waits for that to finish.
+  if (visible && phase === "closed") setPhase("open");
+
+  const finishClose = () => {
+    setPhase("closed");
+    onClosed?.();
+  };
+  const onHidden = useEffectEvent(() => {
+    if (phase !== "open") return;
+    // Only iOS reports when the native modal is gone; elsewhere hiding it is immediate.
+    if (Platform.OS === "ios") setPhase("dismissing");
+    else finishClose();
+  });
 
   useEffect(() => {
     if (visible) {
@@ -59,20 +85,21 @@ export function Sheet({
         toValue: 0,
         duration: 180,
         useNativeDriver: true,
-      }).start(({ finished }) => finished && setMounted(false));
+      }).start(({ finished }) => finished && onHidden());
     }
   }, [visible, progress]);
 
-  if (!mounted) return null;
+  if (phase === "closed") return null;
   const maxHeight = Dimensions.get("window").height * 0.88;
   const Body = scroll ? ScrollView : View;
 
   return (
     <Modal
       transparent
-      visible
+      visible={phase === "open"}
       animationType="none"
       onRequestClose={onClose}
+      onDismiss={finishClose}
       statusBarTranslucent
       navigationBarTranslucent
     >
@@ -158,7 +185,10 @@ export type Option<T> = {
   tone?: "danger";
 };
 
-/** Single-choice list in a sheet: assignee, status, priority, project. */
+/**
+ * Single-choice list in a sheet: assignee, status, priority, project. `onSelect` runs once the
+ * sheet is gone, so it can safely open another sheet, dialog, or system picker.
+ */
 export function OptionSheet<T>({
   visible,
   onClose,
@@ -179,12 +209,26 @@ export function OptionSheet<T>({
   searchPlaceholder?: string;
 }) {
   const { t } = useTranslation(["mobile"]);
+  // Holds the handler from the moment of the tap: closing usually clears the state it reads.
+  const pending = useRef<(() => void) | null>(null);
   return (
-    <Sheet visible={visible} onClose={onClose} title={title}>
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      onClosed={() => {
+        const select = pending.current;
+        pending.current = null;
+        select?.();
+      }}
+      title={title}
+    >
       <OptionList
         options={options}
         selected={selected}
-        onSelect={onSelect}
+        onSelect={(value) => {
+          // Rows stay tappable while the sheet slides away; keep the first choice.
+          if (visible) pending.current = () => onSelect(value);
+        }}
         onClose={onClose}
         searchable={searchable}
         searchPlaceholder={searchPlaceholder ?? t("mobile:ui.search")}

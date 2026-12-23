@@ -153,7 +153,11 @@
 					"orchid": "Orchidea",
 					"sky": "Cielo"
 				},
-				"statusLoadError": "Project statuses couldn’t be loaded."
+				"statusLoadError": "Project statuses couldn’t be loaded.",
+				"statusChangedError": "Lo stato selezionato non è disponibile o è cambiato. Seleziona di nuovo uno stato.",
+				"retryChangeTitle": "Avviare un nuovo tentativo per la sottoattività?",
+				"retryChangeDescription": "La sottoattività precedente potrebbe essere già stata creata o essere ancora in elaborazione. Un nuovo tentativo può creare un duplicato. Controlla prima la bacheca.",
+				"retryChangeConfirm": "Continua a modificare"
 			}
 		},
 		"plugins": {
@@ -3585,7 +3589,20 @@
 			"deleteAction": "Elimina Attività",
 			"completeAria": "Segna sotto-attività come completata",
 			"progress": "{{completed}} di {{total}} sottoattività completate",
-			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask."
+			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask.",
+			"removeChild": "Scollega sottoattività {{title}}",
+			"removeParent": "Scollega attività principale {{title}}",
+			"unlink": "Scollega",
+			"unlinkError": "Impossibile scollegare l'attività",
+			"addExisting": "Collega sottoattività esistente",
+			"chooseParent": "Collega attività principale",
+			"create": "Crea sottoattività",
+			"linkError": "Impossibile collegare l'attività",
+			"loading": "Caricamento attività...",
+			"searchError": "Impossibile caricare le attività",
+			"searchPlaceholder": "Cerca attività...",
+			"searchPrompt": "Digita per cercare attività",
+			"parentIndicator": "Sottoattività di {{title}}"
 		},
 		"properties": {
 			"title": "Proprietà",

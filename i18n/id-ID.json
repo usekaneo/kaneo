@@ -153,7 +153,11 @@
 					"orchid": "Ungu Anggrek",
 					"sky": "Biru Langit"
 				},
-				"statusLoadError": "Project statuses couldn’t be loaded."
+				"statusLoadError": "Project statuses couldn’t be loaded.",
+				"statusChangedError": "Status yang dipilih tidak tersedia atau telah berubah. Pilih kembali status.",
+				"retryChangeTitle": "Mulai percobaan subtugas baru?",
+				"retryChangeDescription": "Subtugas sebelumnya mungkin sudah dibuat atau masih diproses. Percobaan baru dapat membuat duplikat. Periksa papan terlebih dahulu.",
+				"retryChangeConfirm": "Lanjutkan mengedit"
 			}
 		},
 		"plugins": {
@@ -3477,7 +3481,20 @@
 			"deleteAction": "Hapus Tugas",
 			"completeAria": "Tandai subtugas selesai",
 			"progress": "{{completed}} dari {{total}} subtugas selesai",
-			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask."
+			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask.",
+			"removeChild": "Hapus tautan subtugas {{title}}",
+			"removeParent": "Hapus tautan tugas induk {{title}}",
+			"unlink": "Hapus tautan",
+			"unlinkError": "Gagal menghapus tautan tugas",
+			"addExisting": "Tautkan subtugas yang ada",
+			"chooseParent": "Tautkan tugas induk",
+			"create": "Buat subtugas",
+			"linkError": "Gagal menautkan tugas",
+			"loading": "Memuat tugas...",
+			"searchError": "Gagal memuat tugas",
+			"searchPlaceholder": "Cari tugas...",
+			"searchPrompt": "Ketik untuk mencari tugas",
+			"parentIndicator": "Subtugas dari {{title}}"
 		},
 		"properties": {
 			"title": "Properti",

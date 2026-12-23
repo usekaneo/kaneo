@@ -7,6 +7,7 @@ const projectMessageFields = {
   targetTaskId: v.optional(v.string()),
   linksChanged: v.optional(v.boolean()),
   taskTitleChanged: v.optional(v.boolean()),
+  parentIndicatorOnly: v.optional(v.boolean()),
 };
 
 export const projectMessageSchema = v.union([

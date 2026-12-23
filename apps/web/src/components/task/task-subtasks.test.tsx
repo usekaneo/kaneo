@@ -22,6 +22,9 @@ const mocks = vi.hoisted(() => ({
   canUpdateTasks: vi.fn(),
   createTask: vi.fn(),
   createRelation: vi.fn(),
+  deleteRelation: vi.fn(),
+  deleteTask: vi.fn(),
+  unlinkPending: false,
   getColumns: vi.fn(),
   getRelations: vi.fn(),
   fetchColumns: vi.fn(),
@@ -43,14 +46,42 @@ vi.mock("motion/react", () => ({
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
+vi.mock("@/components/shared/modals/create-task-modal", () => ({
+  default: ({
+    parentTaskId,
+    parentTaskTitle,
+    projectId,
+    status,
+    onClose,
+  }: {
+    parentTaskId: string;
+    parentTaskTitle: string;
+    projectId: string;
+    status: string;
+    onClose: () => void;
+  }) => (
+    <div role="dialog" aria-label="Create subtask">
+      {parentTaskId}:{projectId}:{status}:{parentTaskTitle}
+      <button type="button" onClick={onClose}>
+        Close
+      </button>
+    </div>
+  ),
+}));
 vi.mock("@/hooks/mutations/task/use-create-task", () => ({
   default: () => ({ mutateAsync: mocks.createTask, isPending: false }),
 }));
 vi.mock("@/hooks/mutations/task-relation/use-create-task-relation", () => ({
   default: () => ({ mutateAsync: mocks.createRelation }),
 }));
+vi.mock("@/hooks/mutations/task-relation/use-delete-task-relation", () => ({
+  default: () => ({
+    mutateAsync: mocks.deleteRelation,
+    isPending: mocks.unlinkPending,
+  }),
+}));
 vi.mock("@/hooks/mutations/task/use-delete-task", () => ({
-  useDeleteTask: () => ({ mutateAsync: vi.fn() }),
+  useDeleteTask: () => ({ mutateAsync: mocks.deleteTask }),
 }));
 vi.mock("@/hooks/mutations/task/use-update-task-status", () => ({
   useUpdateTaskStatus: () => ({ mutateAsync: mocks.updateStatus }),
@@ -86,6 +117,9 @@ vi.mock("@/lib/toast", () => ({
 beforeEach(() => {
   mocks.createTask.mockReset();
   mocks.createRelation.mockReset();
+  mocks.deleteRelation.mockReset();
+  mocks.deleteTask.mockReset();
+  mocks.unlinkPending = false;
   mocks.getRelations.mockReturnValue({ data: [] });
   mocks.canCreateTasks.mockReturnValue(true);
   mocks.canUpdateTasks.mockReturnValue(true);
@@ -104,171 +138,35 @@ afterEach(() => {
 });
 
 describe("TaskSubtasks", () => {
-  function startSubtask() {
-    render(
-      <TaskSubtasks
-        taskId="parent"
-        projectId="project"
-        workspaceId="workspace"
-        parentStatus="in-progress"
-      />,
-    );
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "tasks:subtasks.addAction tasks:subtasks.title",
-      }),
-    );
-    const input = screen.getByPlaceholderText(
-      "tasks:subtasks.inputPlaceholder",
-    );
-    fireEvent.change(input, { target: { value: "設計" } });
-    return input;
-  }
-
-  it("creates only once while the task and then its parent link are saving", async () => {
-    let finishTask!: (task: { id: string }) => void;
-    let finishLink!: () => void;
-    mocks.createTask.mockReturnValue(
-      new Promise((resolve) => {
-        finishTask = resolve;
-      }),
-    );
-    mocks.createRelation.mockReturnValue(
-      new Promise<void>((resolve) => {
-        finishLink = resolve;
-      }),
-    );
-    const input = startSubtask();
-    fireEvent.keyDown(input, { key: "Enter" });
-    fireEvent.keyDown(input, { key: "Enter" });
-    finishTask({ id: "child" });
-    await waitFor(() => expect(mocks.createRelation).toHaveBeenCalled());
-    fireEvent.keyDown(input, { key: "Enter" });
-    fireEvent.click(
-      screen.getByRole("button", { name: "tasks:subtasks.addAction" }),
-    );
-    finishLink();
-    await waitFor(() => expect(input).not.toBeInTheDocument());
-    expect(mocks.createTask).toHaveBeenCalledOnce();
-    expect(mocks.createRelation).toHaveBeenCalledOnce();
-  });
-
-  it("does not submit or discard while choosing an IME candidate", () => {
-    const input = startSubtask();
-    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
-    fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
-    fireEvent.keyDown(input, { key: "Escape", isComposing: true });
-    expect(mocks.createTask).not.toHaveBeenCalled();
-    expect(input).toBeInTheDocument();
-  });
-
-  it("keeps the draft editable if creating a subtask fails", async () => {
-    mocks.createTask
-      .mockRejectedValueOnce(new Error("offline"))
-      .mockResolvedValueOnce({ id: "child" });
-    mocks.createRelation.mockResolvedValue({});
-    const input = startSubtask();
-    fireEvent.keyDown(input, { key: "Enter" });
-    await waitFor(() => expect(mocks.toastError).toHaveBeenCalled());
-    expect(input).toHaveValue("設計");
-    expect(input).not.toHaveAttribute("readonly");
-    expect(mocks.createRelation).not.toHaveBeenCalled();
-    fireEvent.change(input, { target: { value: "Updated" } });
-    fireEvent.keyDown(input, { key: "Enter" });
-    await waitFor(() => expect(input).not.toBeInTheDocument());
-    expect(mocks.createTask).toHaveBeenLastCalledWith(
-      expect.objectContaining({ title: "Updated" }),
-    );
-    expect(mocks.createRelation).toHaveBeenCalledOnce();
-  });
-
-  it("retries the link without making another task after a link failure", async () => {
-    mocks.createTask.mockResolvedValue({ id: "child" });
-    mocks.createRelation
-      .mockRejectedValueOnce(new Error("offline"))
-      .mockResolvedValue({});
-    const input = startSubtask();
-    fireEvent.keyDown(input, { key: "Enter" });
-    await waitFor(() => expect(mocks.toastError).toHaveBeenCalled());
-    fireEvent.keyDown(input, { key: "Enter" });
-    await waitFor(() => expect(input).not.toBeInTheDocument());
-    expect(mocks.createTask).toHaveBeenCalledOnce();
-    expect(mocks.createRelation).toHaveBeenCalledTimes(2);
-    expect(mocks.createRelation).toHaveBeenLastCalledWith({
-      sourceTaskId: "parent",
-      targetTaskId: "child",
-      relationType: "subtask",
-      confirmExisting: true,
-    });
-  });
-
-  it("creates a subtask as planned when its parent is planned", async () => {
-    mocks.createTask.mockResolvedValue({ id: "subtask-1" });
-    mocks.createRelation.mockResolvedValue({});
-
-    render(
-      <TaskSubtasks
-        taskId="parent-1"
-        projectId="project-1"
-        workspaceId="workspace-1"
-        parentStatus="planned"
-      />,
-    );
-
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "tasks:subtasks.addAction tasks:subtasks.title",
-      }),
-    );
-    fireEvent.change(
-      screen.getByPlaceholderText("tasks:subtasks.inputPlaceholder"),
-      {
-        target: { value: "Design login form" },
-      },
-    );
-    fireEvent.click(
-      screen.getByRole("button", { name: "tasks:subtasks.addAction" }),
-    );
-
-    await waitFor(() => expect(mocks.createTask).toHaveBeenCalledTimes(1));
-    expect(mocks.createTask).toHaveBeenCalledWith(
-      expect.objectContaining({ status: "planned" }),
-    );
-  });
-
-  it("uses the project's first active column for an active parent", async () => {
-    mocks.createTask.mockResolvedValue({ id: "subtask-2" });
-    mocks.createRelation.mockResolvedValue({});
-
-    render(
-      <TaskSubtasks
-        taskId="parent-2"
-        projectId="project-1"
-        workspaceId="workspace-1"
-        parentStatus="in-progress"
-      />,
-    );
-
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "tasks:subtasks.addAction tasks:subtasks.title",
-      }),
-    );
-    fireEvent.change(
-      screen.getByPlaceholderText("tasks:subtasks.inputPlaceholder"),
-      {
-        target: { value: "Implement login form" },
-      },
-    );
-    fireEvent.click(
-      screen.getByRole("button", { name: "tasks:subtasks.addAction" }),
-    );
-
-    await waitFor(() => expect(mocks.createTask).toHaveBeenCalledTimes(1));
-    expect(mocks.createTask).toHaveBeenCalledWith(
-      expect.objectContaining({ status: "to-do" }),
-    );
-  });
+  it.each([
+    ["planned", "planned"],
+    ["in-progress", "to-do"],
+  ])(
+    "opens the subtask dialog with the parent and default status",
+    (parentStatus, status) => {
+      render(
+        <TaskSubtasks
+          taskId="parent"
+          projectId="project"
+          workspaceId="workspace"
+          parentStatus={parentStatus}
+          parentTaskTitle="Parent task"
+        />,
+      );
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: "tasks:subtasks.addAction tasks:subtasks.title",
+        }),
+      );
+      expect(
+        screen.getByRole("dialog", { name: "Create subtask" }),
+      ).toHaveTextContent(`parent:project:${status}:Parent task`);
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      expect(
+        screen.queryByRole("dialog", { name: "Create subtask" }),
+      ).not.toBeInTheDocument();
+    },
+  );
 
   it("blocks active-parent creation until project columns are available", () => {
     mocks.getColumns.mockReturnValue({ data: [], isLoading: true });
@@ -279,6 +177,7 @@ describe("TaskSubtasks", () => {
         projectId="project-1"
         workspaceId="workspace-1"
         parentStatus="in-progress"
+        parentTaskTitle="Parent task"
       />,
     );
 
@@ -298,6 +197,7 @@ describe("TaskSubtasks", () => {
         projectId="project-1"
         workspaceId="workspace-1"
         parentStatus="planned"
+        parentTaskTitle="Parent task"
       />,
     );
 
@@ -356,11 +256,97 @@ function renderCrossProjectChild(
         projectId="parent-project"
         workspaceId="workspace-1"
         parentStatus="to-do"
+        parentTaskTitle="Parent task"
       />
     </>,
   );
 }
 describe("cross-project subtask progress", () => {
+  it("unlinks the relation without deleting the child task", async () => {
+    mocks.deleteRelation.mockResolvedValue({});
+    renderCrossProjectChild(false);
+    fireEvent.click(
+      screen.getByRole("button", { name: "tasks:subtasks.removeChild" }),
+    );
+    await waitFor(() =>
+      expect(mocks.deleteRelation).toHaveBeenCalledWith("relation"),
+    );
+    expect(mocks.deleteTask).not.toHaveBeenCalled();
+  });
+
+  it("hides unlink without update permission and disables it while saving", () => {
+    mocks.canUpdateTasks.mockReturnValue(false);
+    const view = renderCrossProjectChild(false);
+    expect(
+      screen.queryByRole("button", { name: "tasks:subtasks.removeChild" }),
+    ).not.toBeInTheDocument();
+    mocks.canUpdateTasks.mockReturnValue(true);
+    mocks.unlinkPending = true;
+    view.rerender(
+      <TaskSubtasks
+        taskId="parent"
+        projectId="parent-project"
+        workspaceId="workspace-1"
+        parentStatus="to-do"
+        parentTaskTitle="Parent task"
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "tasks:subtasks.removeChild" }),
+    ).toBeDisabled();
+  });
+
+  it("reports an unlink failure without deleting the child", async () => {
+    mocks.deleteRelation.mockRejectedValue(new Error("offline"));
+    renderCrossProjectChild(false);
+    fireEvent.click(
+      screen.getByRole("button", { name: "tasks:subtasks.removeChild" }),
+    );
+    await waitFor(() =>
+      expect(mocks.toastError).toHaveBeenCalledWith("offline"),
+    );
+    expect(mocks.deleteTask).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Child" })).toBeInTheDocument();
+  });
+
+  it("does not intercept keyboard activation of the unlink button", () => {
+    renderCrossProjectChild(false);
+    const button = screen.getByRole("button", {
+      name: "tasks:subtasks.removeChild",
+    });
+    fireEvent.mouseDown(button);
+    button.focus();
+    expect(fireEvent.keyDown(button, { key: "Enter" })).toBe(true);
+    expect(fireEvent.keyDown(button, { key: " " })).toBe(true);
+    expect(mocks.navigate).not.toHaveBeenCalled();
+  });
+  it("does not intercept keyboard input in the create dialog", () => {
+    renderCrossProjectChild(false);
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Child" }));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "tasks:subtasks.addAction tasks:subtasks.title",
+      }),
+    );
+    const close = screen.getByRole("button", { name: "Close" });
+    close.focus();
+    expect(fireEvent.keyDown(close, { key: "Enter" })).toBe(true);
+    expect(fireEvent.keyDown(close, { key: "Escape" })).toBe(true);
+    expect(mocks.navigate).not.toHaveBeenCalled();
+  });
+  it("does not intercept a nested context-menu dialog", () => {
+    renderCrossProjectChild(false);
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Child" }));
+    render(
+      <div role="dialog" aria-label="Nested create dialog">
+        <button type="button">Create task</button>
+      </div>,
+    );
+    const create = screen.getByRole("button", { name: "Create task" });
+    create.focus();
+    expect(fireEvent.keyDown(create, { key: "Enter" })).toBe(true);
+    expect(mocks.navigate).not.toHaveBeenCalled();
+  });
   it.each([true, false])(
     "displays archived completion=%s without restoring the child on toggle",
     (completed) => {

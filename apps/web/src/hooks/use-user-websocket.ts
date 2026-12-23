@@ -10,6 +10,7 @@ import {
 } from "@/lib/evict-workspace-cache";
 import { authClient } from "@/lib/auth-client";
 import { reconcileProjectAccess } from "@/lib/reconcile-project-access";
+import { refreshParentIndicators } from "@/lib/refresh-parent-indicators";
 
 export function getUserWsUrl() {
   const base = getApiUrl("ws");
@@ -183,6 +184,7 @@ export function useUserWebSocket() {
             message.workspaceId
           ) {
             const { workspaceId } = message;
+            void refreshParentIndicators(queryClient, workspaceId);
             for (const queryKey of [
               ["projects", workspaceId],
               ["assigned-tasks", workspaceId],

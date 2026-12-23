@@ -153,7 +153,11 @@
 					"orchid": "Orchidée",
 					"sky": "Ciel"
 				},
-				"statusLoadError": "Impossible de charger les statuts du projet."
+				"statusLoadError": "Impossible de charger les statuts du projet.",
+				"statusChangedError": "Le statut sélectionné est indisponible ou a changé. Sélectionnez à nouveau un statut.",
+				"retryChangeTitle": "Démarrer une nouvelle tentative de sous-tâche ?",
+				"retryChangeDescription": "La sous-tâche précédente a peut-être déjà été créée ou est encore en cours de traitement. Une nouvelle tentative peut créer un doublon. Vérifiez d'abord le tableau.",
+				"retryChangeConfirm": "Continuer la modification"
 			}
 		},
 		"plugins": {
@@ -3585,7 +3589,20 @@
 			"deleteAction": "Supprimer la tâche",
 			"completeAria": "Marquer la sous-tâche comme terminée",
 			"progress": "{{completed}} sous-tâches terminées sur {{total}}",
-			"noCompletionColumn": "Ce projet ne possède aucune colonne correspondante pour terminer ou rouvrir cette sous-tâche."
+			"noCompletionColumn": "Ce projet ne possède aucune colonne correspondante pour terminer ou rouvrir cette sous-tâche.",
+			"removeChild": "Délier la sous-tâche {{title}}",
+			"removeParent": "Délier la tâche parente {{title}}",
+			"unlink": "Délier",
+			"unlinkError": "Impossible de délier la tâche",
+			"addExisting": "Lier une sous-tâche existante",
+			"chooseParent": "Lier une tâche parente",
+			"create": "Créer une sous-tâche",
+			"linkError": "Impossible de lier la tâche",
+			"loading": "Chargement des tâches...",
+			"searchError": "Impossible de charger les tâches",
+			"searchPlaceholder": "Rechercher des tâches...",
+			"searchPrompt": "Saisissez du texte pour rechercher des tâches",
+			"parentIndicator": "Sous-tâche de {{title}}"
 		},
 		"properties": {
 			"title": "Propriétés",

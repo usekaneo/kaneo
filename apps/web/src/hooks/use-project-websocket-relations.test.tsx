@@ -163,6 +163,21 @@ describe("useProjectWebSocket relation invalidation", () => {
     }
   });
 
+  it("refreshes the child from a cross-project event without a parent ID", () => {
+    receive({
+      type: "TASK_RELATION_UPDATED",
+      projectId: "project-1",
+      taskId: "child",
+      targetTaskId: "child",
+    });
+
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ["task-relations", "child"],
+      refetchType: "all",
+    });
+    expect(invalidatedKeys()).toContain(projectRelationsKey);
+  });
+
   it.each(["TASK_DELETED", "TASK_MOVED"])(
     "refreshes the project relations on %s",
     (type) => {

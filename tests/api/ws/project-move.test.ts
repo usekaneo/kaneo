@@ -32,6 +32,13 @@ const m = vi.hoisted(() => ({
   redis: false,
   publish: vi.fn(),
   on: vi.fn(),
+  relationTaskProject: vi.fn(),
+  children: vi.fn(),
+}));
+vi.mock("../../../apps/api/src/task/get-subtask-parent-projects", () => ({
+  getRelationTaskProject: m.relationTaskProject,
+  getSubtaskParentProjects: vi.fn(async () => []),
+  getSubtaskChildren: m.children,
 }));
 vi.mock(
   "../../../apps/api/src/ws/workspace-access",
@@ -81,6 +88,12 @@ vi.mock(
 const projectAccessUpdated = vi
   .mocked(subscribeToEvent)
   .mock.calls.find(([eventName]) => eventName === "project_access.updated")![1];
+const relationDeleted = vi
+  .mocked(subscribeToEvent)
+  .mock.calls.find(([eventName]) => eventName === "task-relation.deleted")![1];
+const titleChanged = vi
+  .mocked(subscribeToEvent)
+  .mock.calls.find(([eventName]) => eventName === "task.title_changed")![1];
 vi.mock("../../../apps/api/src/redis", () => ({
   isRedisConfigured: () => m.redis,
   getRedisPub: () => ({ publish: m.publish }),
@@ -125,12 +138,69 @@ beforeEach(() => {
   m.inaccessible.mockResolvedValue([]);
   m.lookup.mockResolvedValue([{ workspaceId: "old" }]);
   m.publish.mockResolvedValue(1);
+  m.relationTaskProject.mockImplementation(async (id: string) => [
+    { projectId: id === "parent" ? "parent-project" : "child-project" },
+  ]);
+  m.children.mockResolvedValue([]);
 });
 afterEach(async () => {
   await shutdownWebSocketAdapter();
   for (const [id, conn] of tracked.splice(0)) removeConnection(id, conn);
   vi.clearAllMocks();
   vi.useRealTimers();
+});
+describe("cross-project relation deletion", () => {
+  it("refreshes the child project without exposing the parent task", async () => {
+    vi.useFakeTimers();
+    await initializeWebSocketAdapter();
+    const parent = connect("parent-project");
+    const child = connect("child-project");
+    await relationDeleted({
+      projectId: "parent-project",
+      taskId: "parent",
+      sourceTaskId: "parent",
+      targetTaskId: "child",
+    });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(parent.send).toHaveBeenCalledWith(
+      JSON.stringify({
+        type: "TASK_RELATION_UPDATED",
+        projectId: "parent-project",
+        taskId: "parent",
+        sourceTaskId: "parent",
+      }),
+    );
+    expect(child.send).toHaveBeenCalledWith(
+      JSON.stringify({
+        type: "TASK_RELATION_UPDATED",
+        projectId: "child-project",
+        taskId: "child",
+        targetTaskId: "child",
+      }),
+    );
+  });
+
+  it("refreshes child boards when their parent is renamed without sending the title", async () => {
+    vi.useFakeTimers();
+    await initializeWebSocketAdapter();
+    const child = connect("child-project");
+    m.children.mockResolvedValue([{ id: "child", projectId: "child-project" }]);
+    await titleChanged({
+      projectId: "parent-project",
+      taskId: "parent",
+      title: "Private parent title",
+    });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(child.send).toHaveBeenCalledWith(
+      JSON.stringify({
+        type: "TASK_UPDATED",
+        projectId: "child-project",
+        taskId: "child",
+        parentIndicatorOnly: true,
+      }),
+    );
+    expect(child.send.mock.calls[0][0]).not.toContain("Private parent title");
+  });
 });
 describe("project move revocation", () => {
   it("closes local connections and discards queued updates without touching another project", async () => {

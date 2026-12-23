@@ -1,3 +1,4 @@
+import type { DraggableAttributes } from "@dnd-kit/core";
 import { Trash2Icon } from "lucide-react";
 import { memo, type TouchEvent, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -22,12 +23,14 @@ import { DueDateChip } from "@/components/task-chips/due-date-chip";
 import { LabelChips } from "@/components/task-chips/label-chips";
 import { PriorityChip } from "@/components/task-chips/priority-chip";
 import { SubtasksChip } from "@/components/task-chips/subtasks-chip";
+import { TaskParentIndicators } from "@/components/task-chips/task-parent-indicators";
 import { taskChipClass } from "@/components/task-chips/task-chip-class";
 import { useTaskCardFields } from "@/components/custom-fields/use-task-card-fields";
 import { useDeleteTask } from "@/hooks/mutations/task/use-delete-task";
 import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
 import { useGetActiveWorkspaceUsers } from "@/hooks/queries/workspace-users/use-get-active-workspace-users";
 import { cn } from "@/lib/cn";
+import { isKeyboardFocus } from "@/lib/is-keyboard-focus";
 import { isOwnDomEvent } from "@/lib/is-own-dom-event";
 import { isTaskCompleted } from "@/lib/due-date-status";
 import { toast } from "@/lib/toast";
@@ -35,12 +38,17 @@ import useBulkSelectionStore from "@/store/bulk-selection";
 import { useCachedProject } from "@/hooks/queries/task/use-cached-project";
 import { useUserPreferencesStore } from "@/store/user-preferences";
 import type Task from "@/types/task";
+import {
+  guardBoardContextMenu,
+  openBoardContextMenu,
+} from "../guard-board-context-menu";
 import TaskCardContextMenuContent from "../task-card-context-menu/task-card-context-menu-content";
 import { useTaskCardClick } from "./use-task-card-click";
 import { useTouchDragMenu } from "./use-touch-drag-menu";
 
 type TaskCardContentProps = {
   task: Task;
+  attributes?: DraggableAttributes;
   disableDragDrop: boolean;
   isFinalColumn?: boolean;
   isDragging: boolean;
@@ -49,6 +57,7 @@ type TaskCardContentProps = {
 
 function TaskCardContent({
   task,
+  attributes,
   disableDragDrop,
   isFinalColumn,
   isDragging,
@@ -98,7 +107,8 @@ function TaskCardContent({
     );
   }, [workspaceUsers, task.userId]);
 
-  const { handleClick } = useTaskCardClick(task);
+  const setFocusedTask = useBulkSelectionStore((state) => state.setFocusedTask);
+  const { handleClick, handleKeyDown } = useTaskCardClick(task);
   const touchDragMenu = useTouchDragMenu(isDragging, onDragTouchStart);
 
   const handleDeleteTask = async () => {
@@ -121,10 +131,24 @@ function TaskCardContent({
           if (open) setHasOpenedMenu(true);
         }}
       >
-        <ContextMenuTrigger asChild>
-          {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- the focusable sortable wrapper owns keyboard access */}
+        <ContextMenuTrigger
+          asChild
+          {...attributes}
+          data-task-id={attributes ? task.id : undefined}
+          data-shortcut-surface={attributes ? true : undefined}
+          onContextMenu={guardBoardContextMenu}
+          onTouchStart={guardBoardContextMenu}
+          onKeyDown={(event) => {
+            handleKeyDown(event);
+            openBoardContextMenu(event);
+          }}
+          onFocus={(event) => {
+            if (event.target !== event.currentTarget) return;
+            setFocusedTask(isKeyboardFocus(event) ? task.id : null);
+          }}
+          onClick={handleClick}
+        >
           <div
-            onClick={handleClick}
             onTouchStart={touchDragMenu.onTouchStart}
             onTouchMove={touchDragMenu.onTouchMove}
             onPointerDown={(event) => {
@@ -134,7 +158,7 @@ function TaskCardContent({
             onPointerLeave={() => setIsPressed(false)}
             onPointerCancel={() => setIsPressed(false)}
             className={cn(
-              "group relative flex flex-col rounded-[10px] border p-3 transition-[background-color,border-color,box-shadow,scale] duration-150 ease-out",
+              "group relative flex flex-col rounded-[10px] border p-3 outline-none transition-[background-color,border-color,box-shadow,scale] duration-150 ease-out",
               isPressed && "scale-[0.98]",
               disableDragDrop ? "cursor-default" : "cursor-move",
               taskIsCompleted
@@ -195,27 +219,37 @@ function TaskCardContent({
               {task.title}
             </div>
 
-            {!taskIsCompleted && (
-              <div className="mt-2.5 flex flex-wrap items-center gap-1 empty:hidden">
-                {showPriority && hasPriority && <PriorityChip task={task} />}
-                {showDueDates && <DueDateChip task={task} />}
-                <TaskRecurrenceBadge task={task} />
-                <SubtasksChip task={task} workspaceId={workspaceId} />
-                {showTaskItemCounts && <ChecklistChip task={task} />}
-                <TaskPullRequests
-                  externalLinks={task.externalLinks}
-                  className={cn(taskChipClass, "bg-transparent font-normal")}
-                />
-                {showLabels && (
-                  <LabelChips task={task} workspaceId={workspaceId} />
-                )}
-                <CardFieldList
-                  fields={cardFields}
-                  max={2}
-                  className="contents"
-                />
-              </div>
-            )}
+            <div className="mt-2.5 flex flex-wrap items-center gap-1 empty:hidden">
+              {!taskIsCompleted && (
+                <>
+                  {showPriority && hasPriority && <PriorityChip task={task} />}
+                  {showDueDates && <DueDateChip task={task} />}
+                  <TaskRecurrenceBadge task={task} />
+                </>
+              )}
+              <TaskParentIndicators
+                parents={task.subtaskParents}
+                workspaceId={workspaceId}
+              />
+              {!taskIsCompleted && (
+                <>
+                  <SubtasksChip task={task} workspaceId={workspaceId} />
+                  {showTaskItemCounts && <ChecklistChip task={task} />}
+                  <TaskPullRequests
+                    externalLinks={task.externalLinks}
+                    className={cn(taskChipClass, "bg-transparent font-normal")}
+                  />
+                  {showLabels && (
+                    <LabelChips task={task} workspaceId={workspaceId} />
+                  )}
+                  <CardFieldList
+                    fields={cardFields}
+                    max={2}
+                    className="contents"
+                  />
+                </>
+              )}
+            </div>
           </div>
         </ContextMenuTrigger>
 

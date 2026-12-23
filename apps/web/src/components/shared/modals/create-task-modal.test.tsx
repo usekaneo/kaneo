@@ -6,6 +6,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from "@testing-library/react";
 import type { ReactNode } from "react";
 import {
@@ -18,6 +19,8 @@ import {
 } from "vite-plus/test";
 
 import CreateTaskModal from "./create-task-modal";
+import { toast } from "@/lib/toast";
+import { HttpError } from "@/lib/http-error";
 
 function createTestQueryClient() {
   return new QueryClient({
@@ -199,7 +202,9 @@ vi.mock("@/lib/toast", () => ({
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string) => {
+    t: (key: string, options?: { title?: string }) => {
+      if (key === "tasks:subtasks.parentIndicator" && options?.title)
+        return `${key}|${options.title}`;
       if (key === "tasks:popover.dueDate.clear")
         return enUS.tasks.popover.dueDate.clear;
       // Keep the real source bundle involved so a deleted clear label fails.
@@ -217,6 +222,139 @@ vi.mock("react-i18next", () => ({
 }));
 
 describe("CreateTaskModal", () => {
+  it("creates each subtask with its parent and planned status", async () => {
+    render(
+      <CreateTaskModal
+        open
+        projectId="project-1"
+        parentTaskId="parent-1"
+        parentTaskTitle="Parent task"
+        status="planned"
+        onClose={vi.fn()}
+      />,
+      { wrapper: createWrapper(createTestQueryClient()) },
+    );
+    expect(
+      screen.getByText("tasks:subtasks.parentIndicator|Parent task"),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByText("common:modals.createTask.createMore"));
+    enterTitle();
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledOnce());
+    enterTitle("Second");
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledTimes(2));
+    expect(createTask).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        projectId: "project-1",
+        parentTaskId: "parent-1",
+        status: "planned",
+      }),
+    );
+  });
+
+  it("reuses the subtask creation ID only for the unchanged failed submission", async () => {
+    createTask.mockRejectedValueOnce(new Error("offline"));
+    render(
+      <CreateTaskModal
+        open
+        projectId="project-1"
+        parentTaskId="parent-1"
+        status="planned"
+        onClose={vi.fn()}
+      />,
+      { wrapper: createWrapper() },
+    );
+    enterTitle();
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledOnce());
+    const first = createTask.mock.calls[0][0];
+    expect(first.creationId).toMatch(/^[a-f0-9]{32}$/);
+
+    enterTitle("Changed");
+    submit();
+    expect(
+      await screen.findByText("common:modals.createTask.retryChangeTitle"),
+    ).toBeInTheDocument();
+    expect(createTask).toHaveBeenCalledOnce();
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByText(
+        "common:actions.cancel",
+      ),
+    );
+
+    enterTitle();
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledTimes(2));
+    expect(createTask.mock.calls[1][0].creationId).toBe(first.creationId);
+  });
+
+  it("requires confirmation before replacing an uncertain subtask attempt", async () => {
+    createTask
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockRejectedValueOnce(new HttpError(400, "Invalid task"));
+    render(
+      <CreateTaskModal
+        open
+        projectId="project-1"
+        parentTaskId="parent-1"
+        status="planned"
+        onClose={vi.fn()}
+      />,
+      { wrapper: createWrapper() },
+    );
+    enterTitle();
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledOnce());
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledTimes(2));
+    expect(createTask.mock.calls[1][0].creationId).toBe(
+      createTask.mock.calls[0][0].creationId,
+    );
+    enterTitle("Changed");
+    submit();
+    expect(
+      await screen.findByText(
+        "common:modals.createTask.retryChangeDescription",
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByText("common:modals.createTask.retryChangeConfirm"),
+    );
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledTimes(3));
+    expect(createTask.mock.calls[2][0]).toMatchObject({ title: "Changed" });
+    expect(createTask.mock.calls[2][0].creationId).not.toBe(
+      createTask.mock.calls[0][0].creationId,
+    );
+  });
+
+  it("allows edits after a definite first-attempt validation error", async () => {
+    createTask.mockRejectedValueOnce(new HttpError(400, "Invalid task"));
+    render(
+      <CreateTaskModal
+        open
+        projectId="project-1"
+        parentTaskId="parent-1"
+        status="planned"
+        onClose={vi.fn()}
+      />,
+      { wrapper: createWrapper() },
+    );
+    enterTitle();
+    submit();
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Invalid task"),
+    );
+    enterTitle("Changed");
+    submit();
+    await vi.waitFor(() => expect(createTask).toHaveBeenCalledTimes(2));
+    expect(createTask.mock.calls[1][0]).toMatchObject({ title: "Changed" });
+    expect(createTask.mock.calls[1][0].creationId).not.toBe(
+      createTask.mock.calls[0][0].creationId,
+    );
+  });
+
   it("adds a planned task to the cached backlog when chosen from the status menu", async () => {
     const client = createTestQueryClient();
     const key = ["tasks", "project-1"];
@@ -909,6 +1047,186 @@ describe("CreateTaskModal", () => {
     });
     await chooseBeta();
     enterTitle();
+    submit();
+    await vi.waitFor(() =>
+      expect(createTask).toHaveBeenCalledWith(
+        expect.objectContaining({ status: "planned" }),
+      ),
+    );
+  });
+
+  it("creates in the requested board column after confirming its identity", async () => {
+    render(
+      <CreateTaskModal
+        open
+        projectId="project-1"
+        status="to-do"
+        initialColumnId="todo"
+        onClose={vi.fn()}
+      />,
+      { wrapper: createWrapper() },
+    );
+    enterTitle();
+    submit();
+    await vi.waitFor(() =>
+      expect(createTask).toHaveBeenCalledWith(
+        expect.objectContaining({ projectId: "project-1", status: "to-do" }),
+      ),
+    );
+  });
+
+  it.each([null, undefined])(
+    "keeps the supplied status when the board column has no ID (%s)",
+    async (initialColumnId) => {
+      projectColumns = undefined;
+      columnsFetching = true;
+      render(
+        <CreateTaskModal
+          open
+          projectId="project-1"
+          status="to-do"
+          initialColumnId={initialColumnId}
+          onClose={vi.fn()}
+        />,
+        { wrapper: createWrapper() },
+      );
+      enterTitle();
+      submit();
+      await vi.waitFor(() =>
+        expect(createTask).toHaveBeenCalledWith(
+          expect.objectContaining({ status: "to-do" }),
+        ),
+      );
+      expect(refetchColumns).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    {
+      name: "ambiguous",
+      status: "to-do",
+      columnId: "todo",
+      columns: [
+        { id: "todo", slug: "to-do", name: "To Do", isFinal: false },
+        { id: "other", slug: "to-do", name: "Other", isFinal: false },
+      ],
+    },
+    {
+      name: "replaced",
+      status: "to-do",
+      columnId: "todo",
+      columns: [
+        { id: "replacement", slug: "to-do", name: "To Do", isFinal: false },
+      ],
+    },
+    {
+      name: "reserved planned",
+      status: "planned",
+      columnId: "planned-column",
+      columns: [
+        {
+          id: "planned-column",
+          slug: "planned",
+          name: "Planned column",
+          isFinal: false,
+        },
+      ],
+    },
+  ])("lets the user recover from an $name board column", async (scenario) => {
+    projectColumns = [
+      ...scenario.columns,
+      { id: "ready", slug: "ready", name: "Ready", isFinal: false },
+    ];
+    render(
+      <CreateTaskModal
+        open
+        projectId="project-1"
+        status={scenario.status}
+        initialColumnId={scenario.columnId}
+        onClose={vi.fn()}
+      />,
+      { wrapper: createWrapper() },
+    );
+    enterTitle();
+    submit();
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "common:modals.createTask.statusChangedError",
+      ),
+    );
+    expect(createTask).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "common:modals.createTask.statusChangedError",
+    );
+    expect(
+      screen.getByText("common:modals.createTask.createButton"),
+    ).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: /tasks:status.label/ }));
+    fireEvent.click(await screen.findByText("Ready"));
+    submit();
+    await vi.waitFor(() =>
+      expect(createTask).toHaveBeenCalledWith(
+        expect.objectContaining({ status: "ready" }),
+      ),
+    );
+  });
+
+  it("allows explicitly selecting a replacement column with the same status", async () => {
+    projectColumns = [
+      { id: "replacement", slug: "to-do", name: "To Do", isFinal: false },
+    ];
+    render(
+      <CreateTaskModal
+        open
+        projectId="project-1"
+        status="to-do"
+        initialColumnId="todo"
+        onClose={vi.fn()}
+      />,
+      { wrapper: createWrapper() },
+    );
+    enterTitle();
+    submit();
+    await screen.findByRole("alert");
+    expect(createTask).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: /tasks:status.label/ }));
+    fireEvent.click((await screen.findAllByText("To Do")).at(-1)!);
+    submit();
+    await vi.waitFor(() =>
+      expect(createTask).toHaveBeenCalledWith(
+        expect.objectContaining({ status: "to-do" }),
+      ),
+    );
+  });
+
+  it("allows selecting the planned backlog after rejecting a planned column", async () => {
+    projectColumns = [
+      {
+        id: "planned-column",
+        slug: "planned",
+        name: "Planned",
+        isFinal: false,
+      },
+    ];
+    render(
+      <CreateTaskModal
+        open
+        projectId="project-1"
+        status="planned"
+        initialColumnId="planned-column"
+        onClose={vi.fn()}
+      />,
+      { wrapper: createWrapper() },
+    );
+    enterTitle();
+    submit();
+    await screen.findByRole("alert");
+    expect(createTask).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: /tasks:status.label/ }));
+    fireEvent.click(await screen.findByText("tasks:status.planned"));
     submit();
     await vi.waitFor(() =>
       expect(createTask).toHaveBeenCalledWith(

@@ -4,11 +4,12 @@ import {
   CircleDot,
   Clock,
   Copy,
+  CornerDownRight,
   LinkIcon,
   Trash2,
   UserRound,
 } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -31,6 +32,7 @@ import type getProjects from "@/fetchers/project/get-projects";
 import { useGetColumns } from "@/hooks/queries/column/use-get-columns";
 import useGetProjectMembers from "@/hooks/queries/workspace-users/use-get-project-members";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
+import type { ProjectWithTasks } from "@/types/project";
 import { getColumnIcon } from "@/lib/column";
 import { generateLink } from "@/lib/generate-link";
 import { getInitials } from "@/lib/get-initials";
@@ -38,10 +40,11 @@ import { getPriorityLabel } from "@/lib/i18n/domain";
 import { getPriorityIcon } from "@/lib/priority";
 import { getTaskPath } from "@/lib/task-link";
 import { toast } from "@/lib/toast";
-import { useCachedProject } from "@/hooks/queries/task/use-cached-project";
 import type Task from "@/types/task";
 import { PriorityGlyph } from "@/components/task-chips/priority-glyph";
+import CreateTaskModal from "@/components/shared/modals/create-task-modal";
 import { DueDateSubmenu } from "./due-date-submenu";
+import { TaskLabelsContextMenu } from "./task-labels-context-menu";
 
 type TaskCardContext = {
   worskpaceId: string;
@@ -61,26 +64,24 @@ export default function TaskCardContextMenuContent({
   onDeleteClick,
 }: TaskCardContextMenuContentProps) {
   const { t } = useTranslation();
-  const project = useCachedProject();
+  const [createSubtaskOpen, setCreateSubtaskOpen] = useState(false);
   const queryClient = useQueryClient();
-  const { data: columnsData = [] } = useGetColumns(taskCardContext.projectId);
-  const columns =
-    project?.columns && project.columns.length > 0
-      ? project.columns.map((col) => ({
-          slug: col.id,
-          name: col.name,
-          icon: col.icon,
-          isFinal: col.isFinal,
-        }))
-      : columnsData.map((col) => ({
-          slug: col.slug,
-          name: col.name,
-          icon: col.icon,
-          isFinal: col.isFinal,
-        }));
+  const { data: columnsData, isError: columnsError } = useGetColumns(
+    task.projectId,
+  );
+  const cachedBoard = queryClient.getQueryData<ProjectWithTasks>([
+    "tasks",
+    task.projectId,
+  ]);
+  const columns = (columnsData ?? cachedBoard?.columns ?? []).map((col) => ({
+    slug: col.slug,
+    name: col.name,
+    icon: col.icon,
+    isFinal: col.isFinal,
+  }));
   const { data: projectMembers } = useGetProjectMembers({
     workspaceId: taskCardContext.worskpaceId,
-    projectId: taskCardContext.projectId,
+    projectId: task.projectId,
   });
   const { mutateAsync: updateTask } = useUpdateTask();
   const { mutateAsync: updateTaskPriority } = useUpdateTaskPriority();
@@ -89,8 +90,13 @@ export default function TaskCardContextMenuContent({
   const { mutateAsync: updateTaskTitle } = useUpdateTaskTitle();
   const { mutateAsync: updateTaskDescription } = useUpdateTaskDescription();
   const { mutate: duplicateTask } = useDuplicateTask();
-  const { canCreateTasks, canUpdateTasks, canDeleteTasks, canAssignTasks } =
-    useWorkspacePermission();
+  const {
+    canCreateTasks,
+    canUpdateTasks,
+    canDeleteTasks,
+    canAssignTasks,
+    canUpdateLabels,
+  } = useWorkspacePermission();
   const canCreate = canCreateTasks();
   const canEdit = canUpdateTasks();
   const canDelete = canDeleteTasks();
@@ -112,7 +118,7 @@ export default function TaskCardContextMenuContent({
         id: taskCardContext.worskpaceId,
         slug: taskCardContext.workspaceSlug,
       },
-      projectId: taskCardContext.projectId,
+      projectId: task.projectId,
       workspaceProjects: queryClient.getQueryData<
         Awaited<ReturnType<typeof getProjects>>
       >(["projects", taskCardContext.worskpaceId]),
@@ -168,174 +174,212 @@ export default function TaskCardContextMenuContent({
   };
 
   return (
-    <ContextMenuContent className="w-46">
-      <ContextMenuItem className="[&>svg]:mx-0" onClick={handleCopyTaskLink}>
-        <LinkIcon className="size-3.5 text-muted-foreground" />
-        <span>{t("tasks:contextMenu.copyLink")}</span>
-      </ContextMenuItem>
+    <>
+      <ContextMenuContent className="w-46">
+        <ContextMenuItem className="[&>svg]:mx-0" onClick={handleCopyTaskLink}>
+          <LinkIcon className="size-3.5 text-muted-foreground" />
+          <span>{t("tasks:contextMenu.copyLink")}</span>
+        </ContextMenuItem>
 
-      {(canEdit || canAssign) && <ContextMenuSeparator />}
+        {(canEdit || canAssign) && <ContextMenuSeparator />}
 
-      {canEdit && (
-        <ContextMenuSub>
-          <ContextMenuSubTrigger>
-            <PriorityGlyph priority="high" />
-            <span>{t("tasks:priority.label")}</span>
-          </ContextMenuSubTrigger>
-          <ContextMenuSubContent className="w-48">
-            <ContextMenuCheckboxItem
-              key="no-priority"
-              checked={task.priority === "no-priority"}
-              onCheckedChange={() => handleChange("priority", "no-priority")}
-              closeOnClick
-              className="[&_svg]:text-muted-foreground"
-            >
-              {getPriorityIcon("no-priority")}
-              <span>{getPriorityLabel("no-priority")}</span>
-            </ContextMenuCheckboxItem>
-            {["low", "medium", "high", "urgent"].map((priority) => (
+        {canEdit && (
+          <ContextMenuSub>
+            <ContextMenuSubTrigger>
+              <PriorityGlyph priority="high" />
+              <span>{t("tasks:priority.label")}</span>
+            </ContextMenuSubTrigger>
+            <ContextMenuSubContent className="w-48">
               <ContextMenuCheckboxItem
-                key={priority}
-                checked={task.priority === priority}
-                onCheckedChange={() => handleChange("priority", priority)}
+                key="no-priority"
+                checked={task.priority === "no-priority"}
+                onCheckedChange={() => handleChange("priority", "no-priority")}
                 closeOnClick
                 className="[&_svg]:text-muted-foreground"
               >
-                {getPriorityIcon(priority)}
-                <span className="capitalize">{getPriorityLabel(priority)}</span>
+                {getPriorityIcon("no-priority")}
+                <span>{getPriorityLabel("no-priority")}</span>
               </ContextMenuCheckboxItem>
-            ))}
-          </ContextMenuSubContent>
-        </ContextMenuSub>
-      )}
-
-      {canEdit && (
-        <ContextMenuSub>
-          <ContextMenuSubTrigger>
-            <CircleDot className="size-3.5 text-muted-foreground" />
-            <span>{t("tasks:status.label")}</span>
-          </ContextMenuSubTrigger>
-          <ContextMenuSubContent className="w-48">
-            {columns.map((col) => (
-              <ContextMenuCheckboxItem
-                key={col.slug}
-                checked={task.status === col.slug}
-                onCheckedChange={() => handleChange("status", col.slug)}
-                closeOnClick
-                className="[&_svg]:text-muted-foreground"
-              >
-                {getColumnIcon(col.slug, col.isFinal, col.icon)}
-                <span>{col.name}</span>
-              </ContextMenuCheckboxItem>
-            ))}
-          </ContextMenuSubContent>
-        </ContextMenuSub>
-      )}
-
-      {canEdit && <DueDateSubmenu task={task} />}
-
-      {canAssign && usersOptions && (
-        <ContextMenuSub>
-          <ContextMenuSubTrigger>
-            <UserRound className="size-3.5 text-muted-foreground" />
-            <span>{t("tasks:assignee.label")}</span>
-          </ContextMenuSubTrigger>
-          <ContextMenuSubContent className="w-48">
-            <ContextMenuCheckboxItem
-              checked={!task.userId}
-              onCheckedChange={() => handleChange("userId", "")}
-              closeOnClick
-            >
-              <div
-                className="w-6 h-6 rounded-full bg-muted border border-border flex items-center justify-center"
-                title={t("tasks:assignee.unassigned")}
-              >
-                <span className="text-[10px] font-medium text-muted-foreground">
-                  ?
-                </span>{" "}
-              </div>
-              {t("tasks:assignee.unassigned")}
-            </ContextMenuCheckboxItem>
-            {usersOptions.map((user) => (
-              <ContextMenuCheckboxItem
-                key={user.value}
-                checked={task.userId === user.value}
-                onCheckedChange={() => handleChange("userId", user.value ?? "")}
-                closeOnClick
-              >
-                <Avatar className="h-6 w-6">
-                  <AvatarImage src={user.image ?? ""} alt={user.name || ""} />
-                  <AvatarFallback className="text-xs font-medium border border-border/30">
-                    {getInitials(user.name)}
-                  </AvatarFallback>
-                </Avatar>
-
-                {user.label}
-              </ContextMenuCheckboxItem>
-            ))}
-          </ContextMenuSubContent>
-        </ContextMenuSub>
-      )}
-
-      {(canCreate || canEdit || canDelete) && (
-        <>
-          {(canCreate || canEdit) && (
-            <>
-              <ContextMenuSeparator />
-
-              {canCreate && (
-                <ContextMenuItem
-                  className="[&>svg]:mx-0"
-                  onClick={handleDuplicateTask}
+              {["low", "medium", "high", "urgent"].map((priority) => (
+                <ContextMenuCheckboxItem
+                  key={priority}
+                  checked={task.priority === priority}
+                  onCheckedChange={() => handleChange("priority", priority)}
+                  closeOnClick
+                  className="[&_svg]:text-muted-foreground"
                 >
-                  <Copy className="size-3.5 text-muted-foreground" />
-                  <span>{t("tasks:actions.duplicate")}</span>
+                  {getPriorityIcon(priority)}
+                  <span className="capitalize">
+                    {getPriorityLabel(priority)}
+                  </span>
+                </ContextMenuCheckboxItem>
+              ))}
+            </ContextMenuSubContent>
+          </ContextMenuSub>
+        )}
+
+        {canEdit && (
+          <ContextMenuSub>
+            <ContextMenuSubTrigger>
+              <CircleDot className="size-3.5 text-muted-foreground" />
+              <span>{t("tasks:status.label")}</span>
+            </ContextMenuSubTrigger>
+            <ContextMenuSubContent className="w-48">
+              {!columnsData && !cachedBoard?.columns && (
+                <ContextMenuItem disabled>
+                  {columnsError
+                    ? t("common:modals.createTask.statusLoadError")
+                    : t("common:empty.loading")}
                 </ContextMenuItem>
               )}
+              {columns.map((col) => (
+                <ContextMenuCheckboxItem
+                  key={col.slug}
+                  checked={task.status === col.slug}
+                  onCheckedChange={() => handleChange("status", col.slug)}
+                  closeOnClick
+                  className="[&_svg]:text-muted-foreground"
+                >
+                  {getColumnIcon(col.slug, col.isFinal, col.icon)}
+                  <span>{col.name}</span>
+                </ContextMenuCheckboxItem>
+              ))}
+            </ContextMenuSubContent>
+          </ContextMenuSub>
+        )}
 
-              {canEdit && (
-                <>
+        {canEdit && <DueDateSubmenu task={task} />}
+
+        {canUpdateLabels() && (
+          <TaskLabelsContextMenu
+            taskId={task.id}
+            workspaceId={taskCardContext.worskpaceId}
+          />
+        )}
+
+        {canAssign && usersOptions && (
+          <ContextMenuSub>
+            <ContextMenuSubTrigger>
+              <UserRound className="size-3.5 text-muted-foreground" />
+              <span>{t("tasks:assignee.label")}</span>
+            </ContextMenuSubTrigger>
+            <ContextMenuSubContent className="w-48">
+              <ContextMenuCheckboxItem
+                checked={!task.userId}
+                onCheckedChange={() => handleChange("userId", "")}
+                closeOnClick
+              >
+                <div
+                  className="w-6 h-6 rounded-full bg-muted border border-border flex items-center justify-center"
+                  title={t("tasks:assignee.unassigned")}
+                >
+                  <span className="text-[10px] font-medium text-muted-foreground">
+                    ?
+                  </span>{" "}
+                </div>
+                {t("tasks:assignee.unassigned")}
+              </ContextMenuCheckboxItem>
+              {usersOptions.map((user) => (
+                <ContextMenuCheckboxItem
+                  key={user.value}
+                  checked={task.userId === user.value}
+                  onCheckedChange={() =>
+                    handleChange("userId", user.value ?? "")
+                  }
+                  closeOnClick
+                >
+                  <Avatar className="h-6 w-6">
+                    <AvatarImage src={user.image ?? ""} alt={user.name || ""} />
+                    <AvatarFallback className="text-xs font-medium border border-border/30">
+                      {getInitials(user.name)}
+                    </AvatarFallback>
+                  </Avatar>
+
+                  {user.label}
+                </ContextMenuCheckboxItem>
+              ))}
+            </ContextMenuSubContent>
+          </ContextMenuSub>
+        )}
+
+        {(canCreate || canEdit || canDelete) && (
+          <>
+            {(canCreate || canEdit) && (
+              <>
+                <ContextMenuSeparator />
+
+                {canCreate && canEdit && (
                   <ContextMenuItem
                     className="[&>svg]:mx-0"
-                    onClick={() => handleChange("status", "archived")}
+                    onClick={() => setCreateSubtaskOpen(true)}
                   >
-                    <Archive className="size-3.5 text-muted-foreground" />
-                    <span>{t("tasks:actions.archive")}</span>
+                    <CornerDownRight className="size-3.5 text-muted-foreground" />
+                    <span>{t("tasks:subtasks.create")}</span>
                   </ContextMenuItem>
-                  {task.status !== "planned" && (
+                )}
+                {canCreate && (
+                  <ContextMenuItem
+                    className="[&>svg]:mx-0"
+                    onClick={handleDuplicateTask}
+                  >
+                    <Copy className="size-3.5 text-muted-foreground" />
+                    <span>{t("tasks:actions.duplicate")}</span>
+                  </ContextMenuItem>
+                )}
+
+                {canEdit && (
+                  <>
                     <ContextMenuItem
                       className="[&>svg]:mx-0"
-                      onClick={() => handleChange("status", "planned")}
+                      onClick={() => handleChange("status", "archived")}
                     >
-                      <Clock className="size-3.5 text-muted-foreground" />
-                      <span>{t("tasks:actions.markAsPlanned")}</span>
+                      <Archive className="size-3.5 text-muted-foreground" />
+                      <span>{t("tasks:actions.archive")}</span>
                     </ContextMenuItem>
-                  )}
-                </>
-              )}
-            </>
-          )}
+                    {task.status !== "planned" && (
+                      <ContextMenuItem
+                        className="[&>svg]:mx-0"
+                        onClick={() => handleChange("status", "planned")}
+                      >
+                        <Clock className="size-3.5 text-muted-foreground" />
+                        <span>{t("tasks:actions.markAsPlanned")}</span>
+                      </ContextMenuItem>
+                    )}
+                  </>
+                )}
+              </>
+            )}
 
-          {canDelete && (
-            <>
-              <ContextMenuSeparator />
+            {canDelete && (
+              <>
+                <ContextMenuSeparator />
 
-              <ContextMenuItem
-                className="text-destructive [&>svg]:mx-0"
-                onClick={(e) => {
-                  e.preventDefault();
-                  setTimeout(() => {
-                    onDeleteClick();
-                  }, 0);
-                }}
-              >
-                <Trash2 className="size-3.5" />
-                <span>{t("tasks:actions.delete")}</span>
-              </ContextMenuItem>
-            </>
-          )}
-        </>
+                <ContextMenuItem
+                  className="text-destructive [&>svg]:mx-0"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setTimeout(() => {
+                      onDeleteClick();
+                    }, 0);
+                  }}
+                >
+                  <Trash2 className="size-3.5" />
+                  <span>{t("tasks:actions.delete")}</span>
+                </ContextMenuItem>
+              </>
+            )}
+          </>
+        )}
+      </ContextMenuContent>
+      {createSubtaskOpen && (
+        <CreateTaskModal
+          open
+          projectId={task.projectId}
+          parentTaskId={task.id}
+          parentTaskTitle={task.title}
+          onClose={() => setCreateSubtaskOpen(false)}
+        />
       )}
-    </ContextMenuContent>
+    </>
   );
 }

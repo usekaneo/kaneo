@@ -16,8 +16,12 @@ describe("useCreateTaskRelation", () => {
     const client = new QueryClient();
     const searchKey = ["tasks", "project", "description-matches", "draft"];
     const boardKey = ["tasks", "project"];
+    const childBoardKey = ["tasks", "child-project"];
     client.setQueryData(searchKey, ["parent"]);
     client.setQueryData(boardKey, { columns: [{ tasks: [{ id: "parent" }] }] });
+    client.setQueryData(childBoardKey, {
+      columns: [{ tasks: [{ id: "child" }] }],
+    });
     const saved = {
       id: "relation",
       sourceTaskId: "parent",
@@ -42,6 +46,7 @@ describe("useCreateTaskRelation", () => {
       ).resolves.toEqual(saved);
     });
     expect(client.getQueryState(boardKey)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(childBoardKey)?.isInvalidated).toBe(true);
     expect(client.getQueryState(searchKey)?.isInvalidated).toBe(false);
   });
 

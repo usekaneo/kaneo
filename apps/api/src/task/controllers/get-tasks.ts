@@ -34,6 +34,7 @@ import {
 import { subtaskIsCompleted } from "../task-is-completed";
 import { isSubtask } from "../is-subtask";
 import { getSubtaskCounts } from "../get-subtask-counts";
+import { getSubtaskParents } from "../get-subtask-parents";
 
 export type GetTasksOptions = {
   publicOnly?: boolean;
@@ -247,6 +248,10 @@ async function getTasksPage(
     options.publicOnly ?? false,
     userId,
   );
+  const subtaskParents =
+    !options.publicOnly && userId
+      ? await getSubtaskParents(db, taskIds, project.workspaceId, userId)
+      : new Map();
 
   const labelsData =
     taskIds.length > 0
@@ -450,6 +455,9 @@ async function getTasksPage(
   ) => ({
     ...task,
     subtaskCounts: subtaskCounts.get(task.id) ?? { completed: 0, total: 0 },
+    ...(!options.publicOnly && userId
+      ? { subtaskParents: subtaskParents.get(task.id) ?? [] }
+      : {}),
     labels: taskLabelsMap.get(task.id) ?? [],
     externalLinks: taskExternalLinksMap.get(task.id) ?? [],
   });

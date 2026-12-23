@@ -13,10 +13,10 @@ overrides:
   hono: ">=4.13.14 <5"
   lodash: 4.18.1
   markdown-it: 15.0.3
-  minimatch: 11.0.4
+  minimatch: 11.0.10
   mongodb: 7.8.0
-  glob: 14.0.3
-  node-forge: 1.4.3
+  glob: 14.0.6
+  node-forge: 1.4.4
   rollup: 4.65.1
   seroval: 1.6.11
   "effect@<4.0.0-0": ">=3.20.0"
@@ -37,8 +37,8 @@ overrides:
   handlebars: ">=4.7.10 <5"
   engine.io: ">=6.6.11 <7"
   valibot: ">=1.5.0 <2"
-  better-auth: 1.7.29
-  "@better-auth/core": 1.7.29
+  better-auth: 1.7.30
+  "@better-auth/core": 1.7.30
   undici: ">=8.12.3 <9"
   js-yaml: ">=5.5.0 <6"
   "@babel/core@<8": ">=7.29.6 <8"
@@ -56,7 +56,7 @@ overrides:
 patchedDependencies:
   # Preserve compatibility while upstream fixes remain unavailable.
   # Preserve Kaneo's stored-role and invitation response contracts.
-  better-auth@1.7.29: patches/better-auth@1.7.29.patch
+  better-auth@1.7.30: patches/better-auth@1.7.30.patch
   deepmerge@4.3.1: patches/deepmerge@4.3.1.patch
   zod@3.25.76: patches/zod@3.25.76.patch
 allowBuilds:

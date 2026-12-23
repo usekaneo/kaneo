@@ -56,27 +56,27 @@
 			"tryAgain": "Tekrar dene",
 			"viewDeploymentGuide": "Dağıtım Kılavuzunu Görüntüle",
 			"refreshPage": "Sayfayı Yenile",
-			"description": "The page crashed unexpectedly. Refreshing usually fixes it.",
+			"description": "Sayfa beklenmedik bir şekilde çöktü. Yenilemek genellikle sorunu çözer.",
 			"messages": {
-				"auth": "Authentication failed. Please sign in again.",
-				"cors": "Unable to connect to the server. This might be due to CORS configuration issues.",
-				"network": "Network error. Please check your internet connection and try again.",
-				"server": "Server error. Please try again later.",
-				"unknown": "An unexpected error occurred."
+				"auth": "Kimlik doğrulama başarısız oldu. Lütfen tekrar giriş yapın.",
+				"cors": "Sunucuya bağlanılamadı. Bu durum CORS yapılandırma sorunlarından kaynaklanıyor olabilir.",
+				"network": "Ağ hatası. Lütfen internet bağlantınızı kontrol edip tekrar deneyin.",
+				"server": "Sunucu hatası. Lütfen daha sonra tekrar deneyin.",
+				"unknown": "Beklenmedik bir hata oluştu."
 			},
 			"troubleshootingSteps": {
 				"cors": {
-					"checkAccessibility": "Check that your API server is accessible from your browser",
-					"checkApiRunning": "Make sure your API server is running",
-					"checkApiUrl": "Check that VITE_API_URL in your frontend .env matches your API server URL",
-					"checkProtocol": "Ensure both frontend and API are using the same protocol (http/https)",
-					"verifyCorsOrigins": "Verify CORS_ORIGINS in your API .env includes your frontend URL"
+					"checkAccessibility": "API sunucunuzun tarayıcınızdan erişilebilir olduğunu kontrol edin",
+					"checkApiRunning": "API sunucunuzun çalıştığından emin olun",
+					"checkApiUrl": "Ön yüz .env dosyasındaki VITE_API_URL değerinin API sunucu URL'nizle eşleştiğini kontrol edin",
+					"checkProtocol": "Hem ön yüzün hem de API'nin aynı protokolü (http/https) kullandığından emin olun",
+					"verifyCorsOrigins": "API .env dosyasındaki CORS_ORIGINS değerinin ön yüz URL'nizi içerdiğini doğrulayın"
 				},
 				"network": {
-					"checkConnection": "Check your internet connection",
-					"checkFirewall": "Check if there are any firewall or proxy issues",
-					"tryRefresh": "Try refreshing the page",
-					"verifyApiRunning": "Verify the API server is running and accessible"
+					"checkConnection": "İnternet bağlantınızı kontrol edin",
+					"checkFirewall": "Güvenlik duvarı veya proxy sorunu olup olmadığını kontrol edin",
+					"tryRefresh": "Sayfayı yenilemeyi deneyin",
+					"verifyApiRunning": "API sunucusunun çalıştığını ve erişilebilir olduğunu doğrulayın"
 				}
 			}
 		},
@@ -153,7 +153,11 @@
 					"orchid": "Orkide",
 					"sky": "Gökyüzü"
 				},
-				"statusLoadError": "Project statuses couldn’t be loaded."
+				"statusLoadError": "Proje durumları yüklenemedi.",
+				"statusChangedError": "Seçtiğiniz durum kullanılamıyor veya değişti. Yeniden bir durum seçin.",
+				"retryChangeTitle": "Alt görev için yeni bir deneme başlatılsın mı?",
+				"retryChangeDescription": "Önceki alt görev oluşturulmuş veya hâlâ işleniyor olabilir. Yeni bir deneme yinelenen bir görev oluşturabilir. Önce panoyu kontrol edin.",
+				"retryChangeConfirm": "D?zenlemeye devam et"
 			}
 		},
 		"plugins": {
@@ -259,7 +263,7 @@
 			"toggleLink": "Giriş yap",
 			"instanceStatusError": "Sunucuya ulaşılamadı. Lütfen birazdan tekrar deneyin.",
 			"instanceAdminTitle": "Kaneo örneğinizi kurun",
-			"instanceAdminSubtitle": "Bu hesap, tam erişime sahip örnek yöneticisi olur.",
+			"instanceAdminSubtitle": "Bu hesap, tam erişime sahip sunucu yöneticisi olur.",
 			"heading": "Hesabınızı oluşturun",
 			"submitPassword": "Hesap oluştur",
 			"failed": "Hesabınız oluşturulamadı. Tekrar deneyin.",
@@ -271,7 +275,7 @@
 			"invitation": {
 				"description": "Davetin gönderildiği e-posta adresini kullanın. Hemen ardından çalışma alanına katılacaksınız."
 			},
-			"verifyEmail": "Check your email to confirm your address, then sign in."
+			"verifyEmail": "Adresinizi onaylamak için e-postanızı kontrol edin, ardından giriş yapın."
 		},
 		"verifyOtp": {
 			"pageTitle": "Kodu Doğrula",
@@ -299,7 +303,7 @@
 		},
 		"signInForm": {
 			"failedSignIn": "Giriş başarısız",
-			"emailNotVerified": "Confirm your email address first. We sent you a new link."
+			"emailNotVerified": "Önce e-posta adresinizi onaylayın. Size yeni bir bağlantı gönderdik."
 		},
 		"invitation": {
 			"pageTitleAccept": "Daveti Kabul Et",
@@ -349,31 +353,31 @@
 				"workspaceNameRequired": "Çalışma alanı adı gereklidir",
 				"projectNameRequired": "İlk projenize bir ad verin"
 			},
-			"restrictedSubtitle": "Burada yalnızca örnek yöneticisi çalışma alanı oluşturabilir. Davet isteyin, ardından bu sayfayı yenileyin.",
+			"restrictedSubtitle": "Burada yalnızca sunucu yöneticisi çalışma alanı oluşturabilir. Davet isteyin, ardından bu sayfayı yenileyin.",
 			"restrictedCheckInvitations": "Davetleri görüntüle",
 			"restrictedTitle": "Davet gerekiyor",
 			"cloud": {
 				"invite": {
-					"addAnother": "Add another",
-					"emailLabel": "Teammate email {{index}}",
-					"emailPlaceholder": "teammate@company.com",
-					"failed": "Couldn't invite {{email}}: {{message}}",
-					"invalidEmail": "Enter a valid email address",
-					"remove": "Remove email {{index}}",
-					"sent_one": "Invitation sent",
-					"sent_other": "{{count}} invitations sent",
-					"skip": "Skip for now"
+					"addAnother": "Bir tane daha ekle",
+					"emailLabel": "Ekip arkadaşı e-postası {{index}}",
+					"emailPlaceholder": "ekiparkadasi@sirket.com",
+					"failed": "{{email}} davet edilemedi: {{message}}",
+					"invalidEmail": "Geçerli bir e-posta adresi girin",
+					"remove": "E-posta {{index}} kaldır",
+					"sent_one": "Davet gönderildi",
+					"sent_other": "{{count}} davet gönderildi",
+					"skip": "Şimdilik atla"
 				},
 				"plan": {
-					"continueTrial": "Start free trial",
-					"recommended": "Recommended",
-					"trialUsed": "You've already used your free trial. Pick a plan to start creating projects and tasks."
+					"continueTrial": "Ücretsiz denemeyi başlat",
+					"recommended": "Önerilen",
+					"trialUsed": "Ücretsiz deneme sürenizi zaten kullandınız. Proje ve talep oluşturmaya başlamak için bir plan seçin."
 				},
-				"usageLabel": "Who will use this workspace?",
-				"usageSolo": "Just me",
-				"usageSoloDescription": "Keep track of your own work",
-				"usageTeam": "My team",
-				"usageTeamDescription": "Plan and ship work together"
+				"usageLabel": "Bu çalışma alanını kim kullanacak?",
+				"usageSolo": "Sadece ben",
+				"usageSoloDescription": "Kendi işlerinizi takip edin",
+				"usageTeam": "Ekibim",
+				"usageTeamDescription": "İşleri birlikte planlayın ve teslim edin"
 			},
 			"projectNameDefault": "İlk projem",
 			"starterTasks": {
@@ -476,23 +480,23 @@
 			}
 		},
 		"passwordReset": {
-			"forgotPassword": "Forgot password?",
-			"requestTitle": "Reset your password",
-			"requestSubtitle": "Enter your email and we’ll send you a password reset link.",
-			"sendLink": "Send reset link",
-			"requestError": "Could not request a reset link. Please try again.",
-			"unavailable": "Password reset is unavailable. Contact your instance administrator.",
-			"configError": "Could not reach the server. Please reload the page to try again.",
-			"resetTitle": "Choose a new password",
-			"newPassword": "New password",
-			"confirmPassword": "Confirm new password",
-			"passwordMismatch": "The passwords do not match.",
-			"passwordLength": "Use between 8 and 128 characters.",
-			"invalidLink": "This reset link is invalid or has expired. Request a new link to continue.",
-			"requestNewLink": "Request a new link",
-			"resetError": "Could not reset your password. Please try again.",
-			"success": "Your password has been reset. Sign in with your new password.",
-			"backToSignIn": "Back to sign in",
+			"forgotPassword": "Şifrenizi mi unuttunuz?",
+			"requestTitle": "Şifrenizi sıfırlayın",
+			"requestSubtitle": "E-posta adresinizi girin, size şifre sıfırlama bağlantısı gönderelim.",
+			"sendLink": "Sıfırlama bağlantısı gönder",
+			"requestError": "Sıfırlama bağlantısı istenemedi. Lütfen tekrar deneyin.",
+			"unavailable": "Şifre sıfırlama kullanılamıyor. Sunucu yöneticinizle iletişime geçin.",
+			"configError": "Sunucuya ulaşılamadı. Tekrar denemek için sayfayı yenileyin.",
+			"resetTitle": "Yeni bir şifre seçin",
+			"newPassword": "Yeni şifre",
+			"confirmPassword": "Yeni şifreyi onayla",
+			"passwordMismatch": "Şifreler eşleşmiyor.",
+			"passwordLength": "8 ile 128 karakter arasında kullanın.",
+			"invalidLink": "Bu sıfırlama bağlantısı geçersiz veya süresi dolmuş. Devam etmek için yeni bir bağlantı isteyin.",
+			"requestNewLink": "Yeni bağlantı iste",
+			"resetError": "Şifreniz sıfırlanamadı. Lütfen tekrar deneyin.",
+			"success": "Şifreniz sıfırlandı. Yeni şifrenizle giriş yapın.",
+			"backToSignIn": "Giriş sayfasına dön",
 			"sentTitle": "Gelen kutunuzu kontrol edin",
 			"sentDescription": "{{email}} için bir hesap varsa, parola sıfırlama bağlantısı yolda. Bağlantının süresi 1 saat içinde dolacak.",
 			"sentHelpTitle": "E-posta gelmedi mi?",
@@ -545,7 +549,7 @@
 				"description": "Onaylamak için hemen buraya geri döneceksiniz.",
 				"submit": "Giriş yap"
 			},
-			"openApp": "Open Kaneo"
+			"openApp": "Kaneo'yu Aç"
 		},
 		"mcp": {
 			"authorize": {
@@ -595,23 +599,23 @@
 			"avatar": {
 				"hint": "Kare görseller en iyi sonucu verir.",
 				"remove": "Kaldır",
-				"removeError": "Failed to remove profile picture",
-				"removeSuccess": "Profile picture removed",
-				"updateError": "Failed to update profile picture",
-				"updateSuccess": "Profile picture updated",
+				"removeError": "Profil fotoğrafı kaldırılamadı",
+				"removeSuccess": "Profil fotoğrafı kaldırıldı",
+				"updateError": "Profil fotoğrafı güncellenemedi",
+				"updateSuccess": "Profil fotoğrafı güncellendi",
 				"upload": "Yükle"
 			},
 			"deleteAccount": {
-				"confirm": "Delete account",
-				"confirmLabel": "Confirm your email address",
-				"description": "Workspaces only you belong to are deleted with your account. Elsewhere, your tasks stay and become unassigned, and your comments are removed.",
-				"error": "Failed to delete account",
-				"modalDescription": "This cannot be undone. Type {{email}} to confirm.",
-				"modalTitle": "Delete your account?",
-				"sectionTitle": "Danger zone",
-				"success": "Your account has been deleted",
-				"title": "Delete account",
-				"sessionTooOld": "For security, sign out and sign back in before deleting your account."
+				"confirm": "Hesabı sil",
+				"confirmLabel": "Onaylamak için {{email}} yazın",
+				"description": "Yalnızca sizin üye olduğunuz çalışma alanları hesabınızla birlikte silinir. Diğer alanlarda talepleriniz atanmamış olarak kalır ve yorumlarınız kaldırılır.",
+				"error": "Hesap silinemedi",
+				"modalDescription": "Bu işlem hesabınızı kalıcı olarak siler ve geri alınamaz.",
+				"modalTitle": "Hesabınız silinsin mi?",
+				"sectionTitle": "Tehlikeli bölge",
+				"success": "Hesabınız silindi",
+				"title": "Hesabı sil",
+				"sessionTooOld": "Güvenlik nedeniyle hesabınızı silmeden önce çıkış yapıp tekrar giriş yapın."
 			},
 			"emailHint": "Bu adresle oturum açarsınız."
 		},
@@ -771,7 +775,7 @@
 			"dueDates": "Bitiş tarihleri",
 			"labels": "Etiketler",
 			"priority": "Öncelik",
-			"projectBackgrounds": "Project backgrounds",
+			"projectBackgrounds": "Proje arka planları",
 			"projectBackgroundsDescription": "Projenin panosunun arkasına ayarladığı görseli göster.",
 			"advancedTitle": "Gelişmiş"
 		},
@@ -908,15 +912,15 @@
 				"iconRequired": "Simge gereklidir"
 			},
 			"backgroundHint": "Panonun arkasında görünen bir görsel. Herkes bunu kendisi için kapatabilir.",
-			"backgroundUnavailable": "Bu örnekte görsel yükleme ayarlanmamış.",
-			"backgroundLabel": "Board background",
-			"backgroundRemove": "Remove image",
-			"backgroundRemoveError": "Failed to remove project background",
-			"backgroundRemoveSuccess": "Project background removed",
+			"backgroundUnavailable": "Bu sunucuda görsel yükleme ayarlanmamış.",
+			"backgroundLabel": "Pano arka planı",
+			"backgroundRemove": "Görseli kaldır",
+			"backgroundRemoveError": "Proje arka planı kaldırılamadı",
+			"backgroundRemoveSuccess": "Proje arka planı kaldırıldı",
 			"backgroundReplace": "Değiştir",
 			"backgroundUpload": "Yükle",
-			"backgroundUploadError": "Failed to update project background",
-			"backgroundUploadSuccess": "Project background updated",
+			"backgroundUploadError": "Proje arka planı güncellenemedi",
+			"backgroundUploadSuccess": "Proje arka planı güncellendi",
 			"moveModalConfirm": "Projeyi taşı",
 			"moveProject": "Başka bir çalışma alanına taşı",
 			"moveProjectAction": "Taşı",
@@ -948,10 +952,10 @@
 			"slackSectionSubtitle": "Proje talep güncellemelerini gelen bir webhook ile Slack kanalına gönderin.",
 			"telegramSectionTitle": "Telegram Entegrasyonu",
 			"telegramSectionSubtitle": "Proje talep güncellemelerini bir bot ile Telegram sohbetine veya konusuna gönderin.",
-			"mattermostSectionSubtitle": "Send project task updates into a Mattermost channel with an incoming webhook.",
-			"mattermostSectionTitle": "Mattermost Integration",
+			"mattermostSectionSubtitle": "Gelen bir webhook ile proje talep güncellemelerini bir Mattermost kanalına gönderin.",
+			"mattermostSectionTitle": "Mattermost Entegrasyonu",
 			"gitlabSectionSubtitle": "Talepleri GitLab.com veya kendi yönettiğiniz bir sunucuyla senkronize edin.",
-			"gitlabSectionTitle": "GitLab Integration",
+			"gitlabSectionTitle": "GitLab Entegrasyonu",
 			"codeHostingTitle": "Kod barındırma",
 			"chatTitle": "Sohbet ve webhook'lar",
 			"statusConnected": "Bağlı",
@@ -959,8 +963,8 @@
 			"connect": "Bağla",
 			"configure": "Yapılandır",
 			"done": "Bitti",
-			"turnedOffByAdmin": "Turned off by an administrator",
-			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status."
+			"turnedOffByAdmin": "Bir yönetici tarafından kapatıldı",
+			"tangledSectionSubtitle": "Tangled dallarını taleplere bağlayın ve talep durumunu otomatikleştirin."
 		},
 		"projectVisibility": {
 			"pageTitle": "Proje Görünürlüğü",
@@ -1038,11 +1042,11 @@
 			"importSectionHint": "Deponun açık sorunlarını talep olarak içe aktarın.",
 			"importDisabledHint": "İçe aktarmayı etkinleştirmek için depoyu yeniden bağlayın.",
 			"accountVerificationHint": "Bu depoyu yönettiğinizi doğrulamak için GitHub hesabınızı bağlayın.",
-			"enableGithubSignInHint": "Örnek yöneticinizden GitHub ile oturum açmayı etkinleştirmesini isteyin.",
+			"enableGithubSignInHint": "Sunucu yöneticinizden GitHub ile oturum açmayı etkinleştirmesini isteyin.",
 			"reverifyHint": "Erişimi doğrulamak ve eşitlemeyi sürdürmek için bu depoyu yeniden bağlayın.",
-			"resumeImport": "Resume import",
-			"importPaused": "This import has saved progress. You can resume it.",
-			"importSummary": "Created: {{imported}} · Updated: {{updated}} · Skipped: {{skipped}}",
+			"resumeImport": "İçe aktarmaya devam et",
+			"importPaused": "Bu içe aktarmanın kaydedilmiş ilerlemesi var. Devam edebilirsiniz.",
+			"importSummary": "Oluşturulan: {{imported}} · Güncellenen: {{updated}} · Atlanan: {{skipped}}",
 			"chooseRepositoryDescription": "Bu deponun sorunları ve pull request'leri buradaki taleplere bağlanır.",
 			"linkAccountDescription": "Depoyu yönetebildiğinizi doğrular.",
 			"linkAccountTitle": "GitHub hesabınızı bağlayın",
@@ -1172,8 +1176,8 @@
 				"botTokenInvalid": "Geçerli bir Telegram bot belirteci girin",
 				"chatIdRequired": "Sohbet kimliği gereklidir",
 				"threadIdInvalid": "Geçerli bir konu kimliği girin",
-				"botTokenRequiredForServer": "Enter the bot token again to use a different server",
-				"serverUrlInvalid": "Enter a valid server URL, for example https://tg.example.com"
+				"botTokenRequiredForServer": "Farklı bir sunucu kullanmak için bot belirtecini tekrar girin",
+				"serverUrlInvalid": "Geçerli bir sunucu URL'si girin, örneğin https://tg.example.com"
 			},
 			"toast": {
 				"saved": "Telegram entegrasyonu başarıyla kaydedildi",
@@ -1188,8 +1192,8 @@
 			"botTokenPlaceholder": "123456789:AAExampleBotToken",
 			"botTokenHint": "BotFather ile bir bot oluşturun ve belirtecini buraya yapıştırın.",
 			"botTokenHintConfigured": "Mevcut belirteç: {{token}}",
-			"serverUrlHint": "Optional. Set this if you run your own Bot API server. Leave empty to use api.telegram.org.",
-			"serverUrlLabel": "Bot API server URL",
+			"serverUrlHint": "İsteğe bağlı. Kendi Bot API sunucunuzu çalıştırıyorsanız bunu ayarlayın. api.telegram.org kullanmak için boş bırakın.",
+			"serverUrlLabel": "Bot API sunucu URL'si",
 			"serverUrlPlaceholder": "https://api.telegram.org",
 			"chatIdLabel": "Sohbet kimliği",
 			"chatIdPlaceholder": "-1001234567890 veya @takim_guncellemeleri",
@@ -1266,14 +1270,14 @@
 			"merged": "Birleştirildi",
 			"draft": "Taslak",
 			"open": "Açık",
-			"adding": "Adding...",
-			"addResource": "Add resource",
-			"cancel": "Cancel",
-			"empty": "No resources linked to this task.",
-			"titleOptional": "Title (optional)",
+			"adding": "Ekleniyor...",
+			"addResource": "Kaynak ekle",
+			"cancel": "İptal",
+			"empty": "Bu talebe bağlı kaynak yok.",
+			"titleOptional": "Başlık (isteğe bağlı)",
 			"url": "URL",
-			"remove": "Remove {{title}}",
-			"removeError": "Failed to remove the resource link."
+			"remove": "{{title}} kaynağını kaldır",
+			"removeError": "Kaynak bağlantısı kaldırılamadı."
 		},
 		"workspaceRoles": {
 			"pageTitle": "Roller",
@@ -1311,11 +1315,11 @@
 				"task": "Talepler",
 				"label": "Etiketler",
 				"workspace": "Çalışma alanı",
-				"organization": "Workspace administration",
-				"member": "Members",
-				"invitation": "Invitations",
-				"team": "Teams",
-				"ac": "Roles and permissions"
+				"organization": "Çalışma alanı yönetimi",
+				"member": "Üyeler",
+				"invitation": "Davetler",
+				"team": "Ekipler",
+				"ac": "Roller ve izinler"
 			},
 			"permissions": {
 				"project": {
@@ -1400,68 +1404,68 @@
 				},
 				"organization": {
 					"update": {
-						"label": "Edit workspace administration",
-						"description": "Change workspace settings through the account service."
+						"label": "Çalışma alanı yönetimini düzenle",
+						"description": "Hesap servisi üzerinden çalışma alanı ayarlarını değiştirin."
 					},
 					"delete": {
-						"label": "Delete workspace",
-						"description": "Permanently delete the workspace through the account service."
+						"label": "Çalışma alanını sil",
+						"description": "Hesap servisi üzerinden çalışma alanını kalıcı olarak silin."
 					}
 				},
 				"member": {
 					"create": {
-						"label": "Add members",
-						"description": "Add users to this workspace."
+						"label": "Üye ekle",
+						"description": "Bu çalışma alanına kullanıcı ekleyin."
 					},
 					"update": {
-						"label": "Change member roles",
-						"description": "Change the roles assigned to workspace members."
+						"label": "Üye rollerini değiştir",
+						"description": "Çalışma alanı üyelerine atanan rolleri değiştirin."
 					},
 					"delete": {
-						"label": "Remove members",
-						"description": "Remove users from this workspace."
+						"label": "Üyeleri çıkar",
+						"description": "Bu çalışma alanından kullanıcıları çıkarın."
 					}
 				},
 				"invitation": {
 					"create": {
-						"label": "Invite members",
-						"description": "Send workspace invitations."
+						"label": "Üye davet et",
+						"description": "Çalışma alanı davetleri gönderin."
 					},
 					"cancel": {
-						"label": "Cancel invitations",
-						"description": "Revoke pending workspace invitations."
+						"label": "Davetleri iptal et",
+						"description": "Bekleyen çalışma alanı davetlerini iptal edin."
 					}
 				},
 				"team": {
 					"create": {
-						"label": "Create teams",
-						"description": "Create teams in this workspace."
+						"label": "Ekip oluştur",
+						"description": "Bu çalışma alanında ekipler oluşturun."
 					},
 					"update": {
-						"label": "Edit teams",
-						"description": "Change teams and team membership."
+						"label": "Ekipleri düzenle",
+						"description": "Ekipleri ve ekip üyeliklerini değiştirin."
 					},
 					"delete": {
-						"label": "Delete teams",
-						"description": "Delete teams in this workspace."
+						"label": "Ekipleri sil",
+						"description": "Bu çalışma alanındaki ekipleri silin."
 					}
 				},
 				"ac": {
 					"create": {
-						"label": "Create roles",
-						"description": "Create workspace roles and assign their permissions."
+						"label": "Rol oluştur",
+						"description": "Çalışma alanı rolleri oluşturun ve izinlerini atayın."
 					},
 					"read": {
-						"label": "View roles",
-						"description": "Read the workspace roles and their permissions."
+						"label": "Rolleri görüntüle",
+						"description": "Çalışma alanı rollerini ve izinlerini görüntüleyin."
 					},
 					"update": {
-						"label": "Change role permissions",
-						"description": "Change role permissions, including administrative access."
+						"label": "Rol izinlerini değiştir",
+						"description": "Yönetici erişimi dahil rol izinlerini değiştirin."
 					},
 					"delete": {
-						"label": "Delete roles",
-						"description": "Delete custom workspace roles."
+						"label": "Rolleri sil",
+						"description": "Özel çalışma alanı rollerini silin."
 					}
 				}
 			},
@@ -1469,8 +1473,8 @@
 				"nameRequired": "Rol adı gereklidir",
 				"nameExists": "Bu ada sahip bir rol zaten var",
 				"permissionRequired": "En az bir izin seçilmelidir",
-				"nameTooLong": "Role name must be 64 characters or fewer",
-				"noCommas": "Role name may not contain commas"
+				"nameTooLong": "Rol adı en fazla 64 karakter olabilir",
+				"noCommas": "Rol adı virgül içeremez"
 			},
 			"toast": {
 				"created": "Rol oluşturuldu",
@@ -1508,7 +1512,7 @@
 			"deleteError": "Etiket silinemedi",
 			"nameRequired": "Etiket adı gereklidir",
 			"deletionPending": "Taleplerden kaldırılıyor…",
-			"resumeDeletion": "Resume deletion",
+			"resumeDeletion": "Silmeye devam et",
 			"editNamed": "{{name}} etiketini düzenle",
 			"emptyDescription": "Projeler genelinde talepleri düzenlemek ve filtrelemek için etiket ekleyin.",
 			"emptyTitle": "Henüz etiket yok",
@@ -1523,45 +1527,45 @@
 			"subtitleWithWorkspace": "Etiketler {{workspaceName}} içindeki tüm projelerde ortaktır."
 		},
 		"mattermostIntegration": {
-			"connect": "Connect Mattermost",
+			"connect": "Mattermost bağla",
 			"toast": {
-				"disabled": "Mattermost notifications paused",
-				"enabled": "Mattermost notifications enabled",
-				"removed": "Mattermost integration removed successfully",
-				"removeError": "Failed to remove Mattermost integration",
-				"saved": "Mattermost integration saved successfully",
-				"saveError": "Failed to save Mattermost integration",
-				"updateError": "Failed to update Mattermost integration"
+				"disabled": "Mattermost bildirimleri duraklatıldı",
+				"enabled": "Mattermost bildirimleri etkinleştirildi",
+				"removed": "Mattermost entegrasyonu başarıyla kaldırıldı",
+				"removeError": "Mattermost entegrasyonu kaldırılamadı",
+				"saved": "Mattermost entegrasyonu başarıyla kaydedildi",
+				"saveError": "Mattermost entegrasyonu kaydedilemedi",
+				"updateError": "Mattermost entegrasyonu güncellenemedi"
 			},
-			"update": "Update Mattermost",
+			"update": "Mattermost'u güncelle",
 			"validation": {
-				"webhookInvalid": "Enter a valid Mattermost webhook URL"
+				"webhookInvalid": "Geçerli bir Mattermost webhook URL'si girin"
 			},
 			"webhookHint": "Mattermost'ta bir gelen webhook oluşturun ve buraya yapıştırın.",
-			"webhookPlaceholder": "https://your-mattermost-server.com/hooks/..."
+			"webhookPlaceholder": "https://mattermost-sunucunuz.com/hooks/..."
 		},
 		"customFields": {
-			"createError": "Failed to create custom field.",
-			"createSuccess": "Custom field created.",
-			"creating": "Creating...",
-			"defaultLabel": "Default",
-			"deleteError": "Failed to delete custom field.",
-			"deleteSuccess": "Custom field deleted.",
-			"deleting": "Deleting...",
-			"namePlaceholder": "Field name",
-			"required": "Required",
+			"createError": "Özel alan oluşturulamadı.",
+			"createSuccess": "Özel alan oluşturuldu.",
+			"creating": "Oluşturuluyor...",
+			"defaultLabel": "Varsayılan",
+			"deleteError": "Özel alan silinemedi.",
+			"deleteSuccess": "Özel alan silindi.",
+			"deleting": "Siliniyor...",
+			"namePlaceholder": "Alan adı",
+			"required": "Zorunlu",
 			"types": {
 				"boolean": "Onay kutusu",
-				"date": "Date",
-				"dropdown": "Dropdown",
-				"number": "Number",
-				"text": "Text",
+				"date": "Tarih",
+				"dropdown": "Açılır liste",
+				"number": "Sayı",
+				"text": "Metin",
 				"multiselect": "Açılır liste, çoklu seçim"
 			},
 			"clearDefault": "Varsayılanı temizle",
-			"moreOptions": "+{{hiddenCount}} more",
-			"reorderError": "Failed to reorder fields",
-			"selectPlaceholder": "Select option(s)",
+			"moreOptions": "+{{hiddenCount}} daha",
+			"reorderError": "Alanlar yeniden sıralanamadı",
+			"selectPlaceholder": "Seçenek seçin",
 			"actionsAria": "{{name}} için işlemler",
 			"addOption": "Seçenek ekle",
 			"allowSeveral": "Çoklu seçime izin ver",
@@ -1607,195 +1611,195 @@
 			"updateError": "Özel alan kaydedilemedi.",
 			"updateSuccess": "Özel alan kaydedildi."
 		},
-		"administration": "Administration",
+		"administration": "Yönetim",
 		"adminUsers": {
 			"actions": {
 				"deactivate": "Devre dışı bırak",
 				"edit": "Düzenle",
-				"open": "Actions for {{name}}",
+				"open": "{{name}} için işlemler",
 				"reactivate": "Yeniden etkinleştir",
-				"markEmailVerified": "Mark email as verified",
-				"sendPasswordReset": "Send password reset link",
-				"sendVerification": "Resend verification email",
-				"security": "Sessions & API keys"
+				"markEmailVerified": "E-postayı doğrulanmış olarak işaretle",
+				"sendPasswordReset": "Şifre sıfırlama bağlantısı gönder",
+				"sendVerification": "Doğrulama e-postasını yeniden gönder",
+				"security": "Oturumlar ve API anahtarları"
 			},
-			"clearSearch": "Clear search",
+			"clearSearch": "Aramayı temizle",
 			"columns": {
-				"actions": "Actions",
-				"joined": "Joined",
+				"actions": "İşlemler",
+				"joined": "Katılım",
 				"role": "Rol",
-				"status": "Status",
-				"user": "User",
-				"lastActive": "Last active"
+				"status": "Durum",
+				"user": "Kullanıcı",
+				"lastActive": "Son etkinlik"
 			},
 			"confirm": {
 				"deactivate": {
-					"action": "Deactivate account",
-					"description": "{{name}} will be signed out and unable to sign in until an administrator reactivates the account.",
-					"title": "Deactivate this account?"
+					"action": "Hesabı devre dışı bırak",
+					"description": "{{name}} oturumdan çıkarılacak ve bir yönetici hesabı yeniden etkinleştirene kadar giriş yapamayacak.",
+					"title": "Bu hesap devre dışı bırakılsın mı?"
 				},
 				"delete": {
-					"action": "Delete permanently",
-					"description": "This permanently deletes {{name}}, their sessions, memberships, and associated data. This cannot be undone.",
-					"title": "Permanently delete this account?"
+					"action": "Kalıcı olarak sil",
+					"description": "Bu işlem {{name}} kullanıcısını, oturumlarını, üyeliklerini ve ilişkili verilerini kalıcı olarak siler. Bu işlem geri alınamaz.",
+					"title": "Bu hesap kalıcı olarak silinsin mi?"
 				},
 				"reactivate": {
-					"action": "Reactivate account",
-					"description": "{{name}} will be able to sign in and access their workspaces again.",
-					"title": "Reactivate this account?"
+					"action": "Hesabı yeniden etkinleştir",
+					"description": "{{name}} tekrar giriş yapabilecek ve çalışma alanlarına erişebilecek.",
+					"title": "Bu hesap yeniden etkinleştirilsin mi?"
 				},
-				"working": "Working…",
+				"working": "İşleniyor…",
 				"markEmailVerified": {
-					"action": "Mark as verified",
-					"title": "Mark this email as verified?"
+					"action": "Doğrulanmış olarak işaretle",
+					"title": "Bu e-posta doğrulanmış olarak işaretlensin mi?"
 				},
 				"sendPasswordReset": {
-					"action": "Send link",
-					"title": "Send a password reset link?"
+					"action": "Bağlantı gönder",
+					"title": "Şifre sıfırlama bağlantısı gönderilsin mi?"
 				},
 				"sendVerification": {
-					"action": "Send email",
-					"title": "Resend the verification email?"
+					"action": "E-posta gönder",
+					"title": "Doğrulama e-postası yeniden gönderilsin mi?"
 				}
 			},
 			"directoryTitle": "Tüm kullanıcılar",
 			"edit": {
-				"description": "Update this account's identity and instance-wide access.",
-				"email": "Email address",
-				"name": "Full name",
-				"role": "Global role",
-				"save": "Save changes",
-				"saving": "Saving…",
-				"selfRoleHint": "You cannot change your own global role.",
-				"title": "Edit user"
+				"description": "Bu hesabın kimliğini ve sunucu genelindeki erişimini güncelleyin.",
+				"email": "E-posta adresi",
+				"name": "Ad soyad",
+				"role": "Genel rol",
+				"save": "Değişiklikleri kaydet",
+				"saving": "Kaydediliyor…",
+				"selfRoleHint": "Kendi genel rolünüzü değiştiremezsiniz.",
+				"title": "Kullanıcıyı düzenle"
 			},
-			"emptyDescription": "Try another name or email address.",
-			"emptyTitle": "No users found",
-			"loadError": "Users could not be loaded.",
-			"next": "Next",
-			"pagination": "Page {{current}} of {{total}}",
-			"previous": "Previous",
-			"refreshing": "Refreshing users",
-			"retry": "Retry",
+			"emptyDescription": "Başka bir ad veya e-posta adresi deneyin.",
+			"emptyTitle": "Kullanıcı bulunamadı",
+			"loadError": "Kullanıcılar yüklenemedi.",
+			"next": "Sonraki",
+			"pagination": "Sayfa {{current}} / {{total}}",
+			"previous": "Önceki",
+			"refreshing": "Kullanıcılar yenileniyor",
+			"retry": "Tekrar dene",
 			"roles": {
 				"admin": "Yönetici",
-				"user": "User"
+				"user": "Kullanıcı"
 			},
-			"searchCount_one": "{{count}} matching user",
-			"searchCount_other": "{{count}} matching users",
-			"searchLabel": "Search users",
+			"searchCount_one": "{{count}} eşleşen kullanıcı",
+			"searchCount_other": "{{count}} eşleşen kullanıcı",
+			"searchLabel": "Kullanıcı ara",
 			"searchPlaceholder": "Ad veya e-posta ile ara",
 			"status": {
-				"active": "Active",
-				"deactivated": "Deactivated"
+				"active": "Etkin",
+				"deactivated": "Devre dışı"
 			},
 			"subtitle": "Bu Kaneo örneğinde hesabı olan herkes.",
 			"title": "Kullanıcılar",
 			"toast": {
-				"actionError": "Failed to update user status",
-				"deactivated": "User deactivated",
-				"deleted": "User deleted",
-				"reactivated": "User reactivated",
-				"updated": "User updated",
-				"updateError": "Failed to update user",
-				"avatarChanged": "Profile picture updated",
-				"avatarError": "Failed to update the profile picture",
-				"avatarRemoved": "Profile picture removed",
-				"createdForSso": "User created for single sign-on.",
-				"createdLinkFailed": "User created. Password email failed; retry “Send password reset link”.",
-				"createdLinkSent": "User created. Password link sent to {{email}}.",
-				"createdNoSmtp": "User created. Set SMTP_HOST to send a password link.",
-				"createError": "Failed to create user",
-				"emailError": "The email could not be sent",
-				"emailVerified": "Email marked as verified",
-				"passwordResetSent": "Password reset link sent to {{email}}",
-				"verificationSent": "Verification email sent to {{email}}"
+				"actionError": "Kullanıcı durumu güncellenemedi",
+				"deactivated": "Kullanıcı devre dışı bırakıldı",
+				"deleted": "Kullanıcı silindi",
+				"reactivated": "Kullanıcı yeniden etkinleştirildi",
+				"updated": "Kullanıcı güncellendi",
+				"updateError": "Kullanıcı güncellenemedi",
+				"avatarChanged": "Profil fotoğrafı güncellendi",
+				"avatarError": "Profil fotoğrafı güncellenemedi",
+				"avatarRemoved": "Profil fotoğrafı kaldırıldı",
+				"createdForSso": "Kullanıcı tek oturum açma (SSO) için oluşturuldu.",
+				"createdLinkFailed": "Kullanıcı oluşturuldu. Şifre e-postası gönderilemedi; \"Şifre sıfırlama bağlantısı gönder\" seçeneğini tekrar deneyin.",
+				"createdLinkSent": "Kullanıcı oluşturuldu. Şifre bağlantısı {{email}} adresine gönderildi.",
+				"createdNoSmtp": "Kullanıcı oluşturuldu. Şifre bağlantısı göndermek için SMTP_HOST ayarlayın.",
+				"createError": "Kullanıcı oluşturulamadı",
+				"emailError": "E-posta gönderilemedi",
+				"emailVerified": "E-posta doğrulanmış olarak işaretlendi",
+				"passwordResetSent": "Şifre sıfırlama bağlantısı {{email}} adresine gönderildi",
+				"verificationSent": "Doğrulama e-postası {{email}} adresine gönderildi"
 			},
 			"you": "Siz",
 			"create": {
-				"creating": "Creating…",
-				"open": "Create user",
-				"submit": "Create user",
-				"title": "Create user",
-				"nameRequired": "Enter a name",
-				"hintNoEmail": "Set SMTP_HOST to send password links."
+				"creating": "Oluşturuluyor…",
+				"open": "Kullanıcı oluştur",
+				"submit": "Kullanıcı oluştur",
+				"title": "Kullanıcı oluştur",
+				"nameRequired": "Bir ad girin",
+				"hintNoEmail": "Şifre bağlantısı göndermek için SMTP_HOST ayarlayın."
 			},
 			"details": {
-				"emailStatus": "Email",
+				"emailStatus": "E-posta",
 				"methods": {
-					"password": "Password"
+					"password": "Şifre"
 				},
-				"noSignInMethods": "No password or linked account yet",
-				"notVerified": "Not verified",
-				"removeAvatar": "Remove",
-				"signInMethods": "Sign-in methods",
-				"uploadAvatar": "Upload",
-				"verified": "Verified"
+				"noSignInMethods": "Henüz şifre veya bağlı hesap yok",
+				"notVerified": "Doğrulanmadı",
+				"removeAvatar": "Kaldır",
+				"signInMethods": "Giriş yöntemleri",
+				"uploadAvatar": "Yükle",
+				"verified": "Doğrulandı"
 			},
 			"filters": {
-				"anyEmail": "Any email",
-				"anyRole": "Any role",
-				"anyStatus": "Any status",
-				"clear": "Clear filters",
-				"email": "Email verification",
-				"label": "Filter users",
-				"role": "Role",
-				"status": "Status",
-				"unverified": "Unverified email",
-				"verified": "Verified email"
+				"anyEmail": "Tüm e-postalar",
+				"anyRole": "Tüm roller",
+				"anyStatus": "Tüm durumlar",
+				"clear": "Filtreleri temizle",
+				"email": "E-posta doğrulaması",
+				"label": "Kullanıcıları filtrele",
+				"role": "Rol",
+				"status": "Durum",
+				"unverified": "Doğrulanmamış e-posta",
+				"verified": "Doğrulanmış e-posta"
 			},
-			"never": "Never",
-			"unverified": "Unverified",
+			"never": "Hiçbir zaman",
+			"unverified": "Doğrulanmamış",
 			"security": {
-				"apiKeysEmpty": "No API keys.",
-				"apiKeysLoadError": "Couldn't load API keys.",
-				"apiKeysTitle": "API keys",
-				"disabled": "Disabled",
-				"lastUsed": "Last used {{time}}",
-				"neverUsed": "Never used",
-				"revokeAll": "Sign out everywhere",
-				"revokeAllConfirmDescription": "They'll be signed out everywhere right away.",
-				"revokeAllConfirmTitle": "Sign {{name}} out everywhere?",
-				"revokeAllSelfDescription": "Your other sessions will be signed out right away.",
-				"revokeKey": "Revoke",
-				"revokeKeyConfirmDescription": "Requests using this key will fail right away.",
-				"revokeKeyConfirmTitle": "Revoke {{name}}?",
-				"revokeKeyLabel": "Revoke {{name}}",
-				"revokingKey": "Revoking...",
-				"sessionsEmpty": "Not signed in anywhere.",
-				"sessionsTitle": "Sessions",
-				"title": "Sessions & API keys: {{name}}",
-				"toastKeyRevoked": "API key revoked.",
-				"toastKeyRevokeError": "Couldn't revoke the API key.",
-				"toastRevokedAll": "Sessions signed out."
+				"apiKeysEmpty": "API anahtarı yok.",
+				"apiKeysLoadError": "API anahtarları yüklenemedi.",
+				"apiKeysTitle": "API anahtarları",
+				"disabled": "Devre dışı",
+				"lastUsed": "Son kullanım {{time}}",
+				"neverUsed": "Hiç kullanılmadı",
+				"revokeAll": "Her yerden çıkış yap",
+				"revokeAllConfirmDescription": "Tüm cihazlardaki oturumları hemen kapatılacak.",
+				"revokeAllConfirmTitle": "{{name}} her yerden çıkarılsın mı?",
+				"revokeAllSelfDescription": "Diğer oturumlarınız hemen kapatılacak.",
+				"revokeKey": "İptal et",
+				"revokeKeyConfirmDescription": "Bu anahtarı kullanan istekler hemen başarısız olacak.",
+				"revokeKeyConfirmTitle": "{{name}} iptal edilsin mi?",
+				"revokeKeyLabel": "{{name}} anahtarını iptal et",
+				"revokingKey": "İptal ediliyor...",
+				"sessionsEmpty": "Hiçbir yerde oturum açılmamış.",
+				"sessionsTitle": "Oturumlar",
+				"title": "Oturumlar ve API anahtarları: {{name}}",
+				"toastKeyRevoked": "API anahtarı iptal edildi.",
+				"toastKeyRevokeError": "API anahtarı iptal edilemedi.",
+				"toastRevokedAll": "Oturumlar kapatıldı."
 			}
 		},
-		"security": "Security",
+		"security": "Güvenlik",
 		"securityPage": {
-			"confirmPassword": "Confirm new password",
-			"confirmPasswordPlaceholder": "Re-enter your new password",
-			"currentPassword": "Current password",
-			"currentPasswordPlaceholder": "Enter your current password",
-			"newPassword": "New password",
-			"newPasswordPlaceholder": "Enter a new password",
+			"confirmPassword": "Yeni şifreyi onayla",
+			"confirmPasswordPlaceholder": "Yeni şifrenizi tekrar girin",
+			"currentPassword": "Mevcut şifre",
+			"currentPasswordPlaceholder": "Mevcut şifrenizi girin",
+			"newPassword": "Yeni şifre",
+			"newPasswordPlaceholder": "Yeni bir şifre girin",
 			"noPassword": {
-				"description": "Your account signs in with a different method, so there is no password to change.",
-				"title": "Password change isn't available"
+				"description": "Hesabınız farklı bir yöntemle giriş yapıyor, bu nedenle değiştirilecek bir şifre yok.",
+				"title": "Şifre değişikliği kullanılamıyor"
 			},
-			"pageTitle": "Security",
+			"pageTitle": "Güvenlik",
 			"sectionTitle": "Oturum açma",
 			"submit": "Parolayı değiştir",
 			"submitting": "Değiştiriliyor...",
 			"subtitle": "Kaneo'da nasıl oturum açtığınız.",
-			"title": "Security",
-			"updateError": "Failed to update password.",
-			"updateSuccess": "Password updated.",
+			"title": "Güvenlik",
+			"updateError": "Şifre güncellenemedi.",
+			"updateSuccess": "Şifre güncellendi.",
 			"validation": {
-				"confirmRequired": "Confirm your new password.",
-				"currentRequired": "Enter your current password.",
-				"mismatch": "Passwords do not match.",
-				"tooShort": "New password must be at least 8 characters.",
-				"sameAsCurrent": "New password must be different from your current password."
+				"confirmRequired": "Yeni şifrenizi onaylayın.",
+				"currentRequired": "Mevcut şifrenizi girin.",
+				"mismatch": "Şifreler eşleşmiyor.",
+				"tooShort": "Yeni şifre en az 8 karakter olmalıdır.",
+				"sameAsCurrent": "Yeni şifre mevcut şifrenizden farklı olmalıdır."
 			},
 			"changePassword": "Parolayı değiştir",
 			"dialogDescription": "En az 8 karakter olmalı ve mevcut paroladan farklı olmalı.",
@@ -1803,50 +1807,50 @@
 			"passwordHint": "Başka hiçbir yerde kullanmadığınız, en az 8 karakterlik bir parola kullanın.",
 			"passwordTitle": "Parola",
 			"sessions": {
-				"revokeOthers": "Sign out other sessions",
-				"revokeOthersConfirmDescription": "Your other sessions will be signed out right away.",
-				"revokeOthersConfirmTitle": "Sign out all other sessions?",
-				"title": "Active sessions",
-				"toastRevokedOthers": "Other sessions signed out."
+				"revokeOthers": "Diğer oturumları kapat",
+				"revokeOthersConfirmDescription": "Diğer oturumlarınız hemen kapatılacak.",
+				"revokeOthersConfirmTitle": "Diğer tüm oturumlar kapatılsın mı?",
+				"title": "Etkin oturumlar",
+				"toastRevokedOthers": "Diğer oturumlar kapatıldı."
 			}
 		},
 		"gitlabIntegration": {
-			"baseUrlLabel": "GitLab URL",
+			"baseUrlLabel": "GitLab URL'si",
 			"browseModalHint": "Belirtecinizin üyesi olduğu projeler.",
 			"browseNeedsCredentials": "Göz atmak için GitLab URL'sini ve bir belirteç girin.",
 			"commentTaskLinkHint": "Böylece GitLab kullanıcıları doğrudan talebe gidebilir.",
-			"commentTaskLinkTitle": "Comment a Kaneo link on issues opened in GitLab",
+			"commentTaskLinkTitle": "GitLab'da açılan sorunlara Kaneo bağlantısıyla yorum yap",
 			"importSectionHint": "Açık sorunları ve merge request'leri talep olarak içe aktarın.",
-			"openInGitlab": "Open {{project}} in GitLab",
-			"projectPathLabel": "Project path",
+			"openInGitlab": "{{project}} projesini GitLab'da aç",
+			"projectPathLabel": "Proje yolu",
 			"searchProjects": "Proje ara",
 			"toast": {
-				"commentOnDisabled": "Task link comments on issues opened in GitLab are turned off",
-				"commentOnEnabled": "Kaneo will comment with a task link on issues opened in GitLab",
-				"importError": "Failed to import issues",
-				"issuesImported": "Issues imported successfully",
-				"removed": "GitLab integration removed",
-				"removeError": "Failed to remove GitLab integration",
-				"settingsUpdateError": "Failed to update GitLab integration",
-				"updated": "GitLab integration saved",
-				"updateError": "Failed to save GitLab integration",
-				"verifyError": "Failed to verify GitLab access",
-				"verifyFirst": "Verify access failed. Check URL, token, and project path"
+				"commentOnDisabled": "GitLab'da açılan sorunlara talep bağlantısı yorumları kapatıldı",
+				"commentOnEnabled": "Kaneo, GitLab'da açılan sorunlara talep bağlantısıyla yorum yapacak",
+				"importError": "Sorunlar içe aktarılamadı",
+				"issuesImported": "Sorunlar başarıyla içe aktarıldı",
+				"removed": "GitLab entegrasyonu kaldırıldı",
+				"removeError": "GitLab entegrasyonu kaldırılamadı",
+				"settingsUpdateError": "GitLab entegrasyonu güncellenemedi",
+				"updated": "GitLab entegrasyonu kaydedildi",
+				"updateError": "GitLab entegrasyonu kaydedilemedi",
+				"verifyError": "GitLab erişimi doğrulanamadı",
+				"verifyFirst": "Erişim doğrulaması başarısız oldu. URL, belirteç ve proje yolunu kontrol edin"
 			},
-			"tokenLabel": "Access token",
-			"tokenPlaceholder": "Paste token",
-			"tokenPlaceholderUpdate": "Paste new token to rotate",
-			"tokenTypeBearer": "OAuth2 token",
-			"tokenTypeLabel": "Token type",
-			"tokenTypePrivate": "Personal, project or group access token",
+			"tokenLabel": "Erişim belirteci",
+			"tokenPlaceholder": "Belirteci yapıştırın",
+			"tokenPlaceholderUpdate": "Yenilemek için yeni belirteci yapıştırın",
+			"tokenTypeBearer": "OAuth2 belirteci",
+			"tokenTypeLabel": "Belirteç türü",
+			"tokenTypePrivate": "Kişisel, proje veya grup erişim belirteci",
 			"validation": {
-				"baseUrlInvalid": "Enter a valid URL (e.g. https://gitlab.com)",
-				"baseUrlRequired": "GitLab base URL is required",
-				"pathInvalid": "Enter the full path, e.g. group/project"
+				"baseUrlInvalid": "Geçerli bir URL girin (örn. https://gitlab.com)",
+				"baseUrlRequired": "GitLab temel URL'si gereklidir",
+				"pathInvalid": "Tam yolu girin, örn. grup/proje"
 			},
 			"webhookHint": "Değişikliklerin Kaneo'ya yansıması için bu webhook'u proje ayarlarına ekleyin.",
 			"loadProjectsError": "Projeler yüklenemedi.",
-			"importPermissionHint": "Importing requires permission to create and update tasks.",
+			"importPermissionHint": "İçe aktarma için talep oluşturma ve güncelleme izni gerekir.",
 			"browseEmpty": "Bu belirteç hiçbir projenin üyesi değil.",
 			"chooseProjectDescription": "Proje yolunu yazın veya listeden seçin.",
 			"noSearchMatchTitle": "Eşleşen proje yok",
@@ -1854,28 +1858,28 @@
 			"webhookEvents": "Push, sorun, yorum ve merge request olaylarını açın."
 		},
 		"calendarFeeds": {
-			"title": "Calendar feeds",
-			"subtitle": "Subscribe to scheduled project tasks in your calendar app.",
+			"title": "Takvim akışları",
+			"subtitle": "Takvim uygulamanızda zamanlanmış proje taleplerine abone olun.",
 			"labels": "Yalnızca şu etiketleri dahil et",
 			"selectLabels": "Etiket ekle",
-			"noLabels": "No labels found.",
-			"timeZoneHint": "All-day dates use {{timeZone}}.",
-			"accessHint": "Anyone with a feed link can read the matching task titles, descriptions, and dates. Revoke a link to stop future access.",
-			"create": "Create feed",
-			"creating": "Creating…",
-			"created": "Calendar feed created.",
-			"createError": "Could not create the calendar feed.",
+			"noLabels": "Etiket bulunamadı.",
+			"timeZoneHint": "Tüm gün tarihleri {{timeZone}} saat dilimini kullanır.",
+			"accessHint": "Akış bağlantısına sahip herkes eşleşen talep başlıklarını, açıklamalarını ve tarihlerini okuyabilir. Gelecekteki erişimi durdurmak için bağlantıyı iptal edin.",
+			"create": "Akış oluştur",
+			"creating": "Oluşturuluyor…",
+			"created": "Takvim akışı oluşturuldu.",
+			"createError": "Takvim akışı oluşturulamadı.",
 			"activeFeeds": "Beslemeler",
 			"allScheduledTasks": "Tüm planlanmış talepler",
 			"subscribeHint": "Bir bağlantıyı takvim uygulamanıza abonelik olarak ekleyin. Güncellemeler, uygulama beslemeyi yenilediğinde görünür.",
-			"copy": "Copy link",
-			"copyError": "Could not copy the link. Select the URL and copy it manually.",
-			"revoke": "Revoke",
-			"revoked": "Calendar feed revoked.",
-			"revokeError": "Could not revoke the calendar feed.",
-			"loadError": "Could not load calendar feeds or labels. Please try again.",
-			"deletedLabel": "Deleted label",
-			"permissionRequired": "You need project-sharing permission to manage calendar feeds.",
+			"copy": "Bağlantıyı kopyala",
+			"copyError": "Bağlantı kopyalanamadı. URL'yi seçip manuel olarak kopyalayın.",
+			"revoke": "İptal et",
+			"revoked": "Takvim akışı iptal edildi.",
+			"revokeError": "Takvim akışı iptal edilemedi.",
+			"loadError": "Takvim akışları veya etiketler yüklenemedi. Lütfen tekrar deneyin.",
+			"deletedLabel": "Silinmiş etiket",
+			"permissionRequired": "Takvim akışlarını yönetmek için proje paylaşım iznine ihtiyacınız var.",
 			"copiedLabel": "Kopyalandı",
 			"dialogDescription": "Başlangıç veya bitiş tarihi olan talepler beslemede görünür.",
 			"dialogTitle": "Yeni takvim beslemesi",
@@ -1890,103 +1894,103 @@
 			"revoking": "İptal ediliyor…",
 			"projectLabel": "{{name}} (yalnızca bu projede)"
 		},
-		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
+		"invitationEmailFailed": "Davet kaydedildi ancak e-posta gönderilemedi. SMTP ayarlarını kontrol edip daveti yeniden gönderin.",
 		"billing": {
-			"accessEnds": "Access ends",
-			"adminsOnly": "Only workspace owners and admins can manage billing.",
-			"choose": "Choose {{plan}}",
+			"accessEnds": "Erişim bitişi",
+			"adminsOnly": "Faturalandırmayı yalnızca çalışma alanı sahipleri ve yöneticileri yönetebilir.",
+			"choose": "{{plan}} planını seç",
 			"choosePlan": {
-				"subtitle": "Switch anytime. Cancel whenever you like.",
-				"title": "Choose a plan"
+				"subtitle": "İstediğiniz zaman değiştirin. İstediğiniz zaman iptal edin.",
+				"title": "Bir plan seçin"
 			},
 			"currentPlan": {
-				"title": "Current plan"
+				"title": "Mevcut plan"
 			},
-			"disabled": "Billing isn't enabled on this instance. Self-hosted Kaneo includes every feature, free forever.",
+			"disabled": "Bu sunucuda faturalandırma etkin değil. Kendi sunucunuzda barındırılan Kaneo tüm özellikleri sonsuza kadar ücretsiz içerir.",
 			"expiredCallout": {
-				"action": "Choose a plan",
-				"adminDescription": "You can still view everything, but creating and editing are paused until you choose a plan. Nothing has been deleted.",
-				"memberDescription": "You can still view everything, but creating and editing are paused until a workspace owner or admin chooses a plan.",
-				"title": "Your free trial has ended"
+				"action": "Plan seç",
+				"adminDescription": "Her şeyi görüntülemeye devam edebilirsiniz, ancak bir plan seçene kadar oluşturma ve düzenleme duraklatıldı. Hiçbir veri silinmedi.",
+				"memberDescription": "Her şeyi görüntülemeye devam edebilirsiniz, ancak bir çalışma alanı sahibi veya yöneticisi plan seçene kadar oluşturma ve düzenleme duraklatıldı.",
+				"title": "Ücretsiz deneme süreniz sona erdi"
 			},
 			"features": {
-				"backups": "Automatic backups and updates",
-				"emailSupport": "Email support",
-				"prioritySupport": "Priority email support",
-				"roles": "Workspace roles and permissions",
-				"singleUser": "Single user",
-				"unlimitedMembers": "Unlimited team members",
-				"unlimitedProjects": "Unlimited projects and tasks"
+				"backups": "Otomatik yedeklemeler ve güncellemeler",
+				"emailSupport": "E-posta desteği",
+				"prioritySupport": "Öncelikli e-posta desteği",
+				"roles": "Çalışma alanı rolleri ve izinleri",
+				"singleUser": "Tek kullanıcı",
+				"unlimitedMembers": "Sınırsız ekip üyesi",
+				"unlimitedProjects": "Sınırsız proje ve talep"
 			},
 			"foundingFree": {
-				"badge": "Free",
-				"description": "This workspace has free access to Kaneo Cloud as an early supporter. Thank you for being here from the start.",
-				"title": "Founding Free"
+				"badge": "Ücretsiz",
+				"description": "Bu çalışma alanı erken destekçi olarak Kaneo Cloud'a ücretsiz erişime sahiptir. En başından beri burada olduğunuz için teşekkür ederiz.",
+				"title": "Kurucu Ücretsiz"
 			},
 			"interval": {
-				"annual": "Annual",
-				"annualBadge": "2 months free",
-				"monthly": "Monthly"
+				"annual": "Yıllık",
+				"annualBadge": "2 ay ücretsiz",
+				"monthly": "Aylık"
 			},
-			"manage": "Manage billing",
-			"mostPopular": "Most popular",
-			"opening": "Opening...",
-			"pageTitle": "Billing",
+			"manage": "Faturalandırmayı yönet",
+			"mostPopular": "En popüler",
+			"opening": "Açılıyor...",
+			"pageTitle": "Faturalandırma",
 			"plans": {
 				"personal": {
-					"name": "Personal",
-					"tagline": "For individuals"
+					"name": "Kişisel",
+					"tagline": "Bireysel kullanım için"
 				},
 				"team": {
-					"name": "Team",
-					"tagline": "For teams working together"
+					"name": "Ekip",
+					"tagline": "Birlikte çalışan ekipler için"
 				}
 			},
 			"portalHint": "Faturalar, ödeme yöntemi ve iptal işlemleri Creem üzerinden yönetilir.",
 			"price": {
-				"billedMonthly": "Billed monthly",
-				"billedYearly": "{{price}} / month, billed yearly",
-				"billedYearlyPerUser": "{{price}} / user / month, billed yearly",
-				"perMonth": "/ month",
-				"perUserMonth": "/ user / month",
-				"perUserYear": "/ user / year",
-				"perYear": "/ year"
+				"billedMonthly": "Aylık faturalandırılır",
+				"billedYearly": "{{price}} / ay, yıllık faturalandırılır",
+				"billedYearlyPerUser": "{{price}} / kullanıcı / ay, yıllık faturalandırılır",
+				"perMonth": "/ ay",
+				"perUserMonth": "/ kullanıcı / ay",
+				"perUserYear": "/ kullanıcı / yıl",
+				"perYear": "/ yıl"
 			},
-			"processedBy": "Payments are securely processed by Creem. Prices exclude tax where applicable.",
-			"renews": "Renews",
-			"seats_one": "{{count}} seat",
-			"seats_other": "{{count}} seats",
-			"starting": "Starting...",
+			"processedBy": "Ödemeler Creem tarafından güvenle işlenir. Fiyatlara geçerli olduğu yerlerde vergiler dahil değildir.",
+			"renews": "Yenilenme",
+			"seats_one": "{{count}} kullanıcı",
+			"seats_other": "{{count}} kullanıcı",
+			"starting": "Başlatılıyor...",
 			"status": {
-				"active": "Active",
-				"canceled": "Canceled",
-				"expired": "Expired",
-				"past_due": "Payment past due",
-				"paused": "Paused",
-				"scheduled_cancel": "Cancels soon",
-				"trialing": "Trial"
+				"active": "Etkin",
+				"canceled": "İptal edildi",
+				"expired": "Süresi doldu",
+				"past_due": "Ödeme gecikmiş",
+				"paused": "Duraklatıldı",
+				"scheduled_cancel": "Yakında iptal edilecek",
+				"trialing": "Deneme"
 			},
 			"subtitle": "{{workspace}} için planınız.",
 			"trial": {
-				"activeTitle": "Free trial",
-				"expiredDescription": "Subscribe to a plan below to keep creating and editing. Your data stays safe and exportable in the meantime.",
-				"expiredTitle": "Your trial has ended",
-				"noDate": "Choose a plan below to continue after your trial.",
+				"activeTitle": "Ücretsiz deneme",
+				"expiredDescription": "Oluşturmaya ve düzenlemeye devam etmek için aşağıdan bir plana abone olun. Bu süre içinde verileriniz güvende ve dışa aktarılabilir kalır.",
+				"expiredTitle": "Deneme süreniz sona erdi",
+				"noDate": "Deneme sürenizden sonra devam etmek için aşağıdan bir plan seçin.",
 				"badgeDaysLeft_one": "{{count}} gün kaldı",
 				"badgeDaysLeft_other": "{{count}} gün kaldı"
 			},
 			"trialCard": {
-				"activeDescription": "Upgrade anytime to keep your workspace after the trial.",
-				"choosePlan": "Choose a plan",
-				"daysLeft_one": "{{count}} day left in trial",
-				"daysLeft_other": "{{count}} days left in trial",
-				"dismiss": "Dismiss",
-				"ended": "Trial ended",
-				"endingDescription": "Pick a plan now so your team isn't interrupted.",
-				"expiredDescription": "Subscribe to keep creating and editing.",
-				"viewPlans": "View plans"
+				"activeDescription": "Deneme sonrasında çalışma alanınızı korumak için istediğiniz zaman yükseltin.",
+				"choosePlan": "Plan seç",
+				"daysLeft_one": "Deneme süresinin bitmesine {{count}} gün kaldı",
+				"daysLeft_other": "Deneme süresinin bitmesine {{count}} gün kaldı",
+				"dismiss": "Kapat",
+				"ended": "Deneme süresi sona erdi",
+				"endingDescription": "Ekibinizin kesinti yaşamaması için şimdi bir plan seçin.",
+				"expiredDescription": "Oluşturmaya ve düzenlemeye devam etmek için abone olun.",
+				"viewPlans": "Planları görüntüle"
 			},
-			"openFailed": "Couldn't open billing for this workspace",
+			"openFailed": "Bu çalışma alanı için faturalandırma açılamadı",
 			"checkoutSuccess": {
 				"title": "Abone olduğunuz için teşekkürler",
 				"description": "Ödeme alındı. Aşağıdaki plan onaylandığında güncellenecek."
@@ -1994,7 +1998,7 @@
 		},
 		"workspacePlugins": {
 			"empty": {
-				"description": "Eklentiler, örnek yöneticisi tarafından kaneo.config.ts dosyasına eklenir. Yüklenen eklentiler burada görünür ve çalışma alanı yöneticileri bunları etkinleştirebilir.",
+				"description": "Eklentiler, sunucu yöneticisi tarafından kaneo.config.ts dosyasına eklenir. Yüklenen eklentiler burada görünür ve çalışma alanı yöneticileri bunları etkinleştirebilir.",
 				"link": "Eklentiler hakkında bilgi edinin",
 				"title": "Yüklü eklenti yok"
 			},
@@ -2030,57 +2034,57 @@
 			"builtIn": "Yerleşik"
 		},
 		"syncRules": {
-			"addLabel": "Add label",
-			"advancedHint": "Enable Advanced settings in Preferences to edit these rules.",
-			"all": "All tasks and issues",
-			"any": "Any selected label",
-			"apply": "Apply sync rules",
-			"closed": "Closed",
-			"every": "All selected labels",
-			"excluded": "Outside the current rule",
-			"filtered": "Only matching labels",
-			"impact": "{{matching}} of {{total}} tasks match. {{create}} tasks will be exported, {{pause}} links will pause, and {{review}} links need review to resume.",
-			"impactTitle": "What will change",
-			"incoming": "Repository → Kaneo",
-			"incomingHint": "Choose which issues can be imported or create tasks. Use exact repository label names. Existing links follow the Kaneo task rule.",
-			"loadError": "Sync rules could not be loaded.",
-			"loading": "Loading sync rules…",
-			"matchLabels": "Label matching",
-			"missingLabels": "A selected workspace label is unavailable. Sync stays paused until the rule is repaired.",
+			"addLabel": "Etiket ekle",
+			"advancedHint": "Bu kuralları düzenlemek için Tercihler'den Gelişmiş ayarları etkinleştirin.",
+			"all": "Tüm talepler ve sorunlar",
+			"any": "Seçili etiketlerden herhangi biri",
+			"apply": "Senkronizasyon kurallarını uygula",
+			"closed": "Kapalı",
+			"every": "Seçili tüm etiketler",
+			"excluded": "Mevcut kuralın dışında",
+			"filtered": "Yalnızca eşleşen etiketler",
+			"impact": "Eşleşen talepler: {{matching}} / {{total}} · Yeni dışa aktarmalar: {{create}} · Duraklatılacak bağlantılar: {{pause}} · İncelenecek bağlantılar: {{review}}",
+			"impactTitle": "Neler değişecek",
+			"incoming": "Depo → Kaneo",
+			"incomingHint": "Hangi sorunların içe aktarılabileceğini veya talep oluşturabileceğini seçin. Tam depo etiket adlarını kullanın. Mevcut bağlantılar Kaneo talep kuralını izler.",
+			"loadError": "Senkronizasyon kuralları yüklenemedi.",
+			"loading": "Senkronizasyon kuralları yükleniyor…",
+			"matchLabels": "Etiket eşleştirme",
+			"missingLabels": "Seçili bir çalışma alanı etiketi kullanılamıyor. Kural onarılana kadar senkronizasyon duraklatılmış olarak kalır.",
 			"removeMissingLabels": "Kullanılamayan etiketleri kaldır",
-			"next": "Next",
-			"noDescription": "No description",
-			"noLabels": "Create workspace labels before configuring a task filter.",
-			"open": "Open",
-			"outgoing": "Kaneo → repository",
-			"outgoingHint": "Choose which Kaneo tasks can sync. Losing a matching label pauses both directions for an existing task.",
-			"paused": "Sync paused",
-			"pausedHint": "Records and links are preserved. Tasks that match again need review before syncing resumes.",
-			"preserveHint": "Pausing keeps both records and their link. Resuming requires a comparison; historical comments are never replayed.",
-			"previewing": "Checking sync impact…",
-			"previous": "Previous",
-			"refreshComparison": "Refresh comparison",
-			"refreshPreview": "Refresh preview",
-			"removeLabel": "Remove {{name}}",
-			"repository": "Repository",
-			"repositoryLabel": "Repository label name",
-			"resumeError": "Could not resume. The task, issue or rule may have changed, or the provider is unavailable. Sync remains paused; refresh the comparison.",
-			"review": "Review and resume",
-			"reviewHint": "Compare the current title, description and open/closed state. Choose which side to keep for these fields. Labels and historical comments remain unchanged.",
-			"reviewRequired": "Matches the rule · review required",
-			"reviewTitle": "Review before resuming sync",
-			"saved": "Sync rules saved",
-			"saveError": "Could not apply these rules. The integration or task scope may have changed. Refresh the preview and try again.",
-			"selectLabel": "Select at least one label to preview this rule.",
-			"sharedHint": "These rules apply to everyone using this project. Hiding advanced settings does not disable them.",
+			"next": "Sonraki",
+			"noDescription": "Açıklama yok",
+			"noLabels": "Talep filtresi yapılandırmadan önce çalışma alanı etiketleri oluşturun.",
+			"open": "Açık",
+			"outgoing": "Kaneo → depo",
+			"outgoingHint": "Hangi Kaneo taleplerinin senkronize edileceğini seçin. Eşleşen bir etiketin kaldırılması, mevcut bir talep için her iki yönü de duraklatır.",
+			"paused": "Senkronizasyon duraklatıldı",
+			"pausedHint": "Kayıtlar ve bağlantılar korunur. Yeniden eşleşen taleplerin senkronizasyona devam etmesi için inceleme gerekir.",
+			"preserveHint": "Duraklatmak hem kayıtları hem de aralarındaki bağlantıyı korur. Devam etmek için karşılaştırma gerekir; geçmiş yorumlar yeniden oynatılmaz.",
+			"previewing": "Senkronizasyon etkisi kontrol ediliyor…",
+			"previous": "Önceki",
+			"refreshComparison": "Karşılaştırmayı yenile",
+			"refreshPreview": "Önizlemeyi yenile",
+			"removeLabel": "{{name}} etiketini kaldır",
+			"repository": "Depo",
+			"repositoryLabel": "Depo etiket adı",
+			"resumeError": "Devam edilemedi. Talep, sorun veya kural değişmiş ya da sağlayıcı kullanılamıyor olabilir. Senkronizasyon duraklatılmış olarak kalır; karşılaştırmayı yenileyin.",
+			"review": "İncele ve devam et",
+			"reviewHint": "Mevcut başlığı, açıklamayı ve açık/kapalı durumunu karşılaştırın. Bu alanlar için hangi tarafın korunacağını seçin. Etiketler ve geçmiş yorumlar değişmeden kalır.",
+			"reviewRequired": "Kuralla eşleşiyor · inceleme gerekli",
+			"reviewTitle": "Senkronizasyona devam etmeden önce inceleyin",
+			"saved": "Senkronizasyon kuralları kaydedildi",
+			"saveError": "Bu kurallar uygulanamadı. Entegrasyon veya talep kapsamı değişmiş olabilir. Önizlemeyi yenileyip tekrar deneyin.",
+			"selectLabel": "Bu kuralı önizlemek için en az bir etiket seçin.",
+			"sharedHint": "Bu kurallar bu projeyi kullanan herkes için geçerlidir. Gelişmiş ayarları gizlemek bunları devre dışı bırakmaz.",
 			"title": "Neler senkronize edilir",
-			"unavailableLabel": "Unavailable label",
-			"useKaneo": "Keep Kaneo values",
-			"useRepository": "Keep repository values",
-			"exportPending": "Export matching tasks",
-			"inactiveHint": "This integration is paused. No tasks will be exported until it is reactivated.",
-			"loadSavedRules": "Load saved rules",
-			"rulesChanged": "The saved rules changed while you were editing. Your draft is preserved. Review the current rules above before applying it, or load the saved rules.",
+			"unavailableLabel": "Kullanılamayan etiket",
+			"useKaneo": "Kaneo değerlerini koru",
+			"useRepository": "Depo değerlerini koru",
+			"exportPending": "Eşleşen talepleri dışa aktar",
+			"inactiveHint": "Bu entegrasyon duraklatıldı. Yeniden etkinleştirilene kadar hiçbir talep dışa aktarılmayacak.",
+			"loadSavedRules": "Kayıtlı kuralları yükle",
+			"rulesChanged": "Siz düzenlerken kayıtlı kurallar değişti. Taslağınız korundu. Uygulamadan önce yukarıdaki mevcut kuralları inceleyin veya kayıtlı kuralları yükleyin.",
 			"allIssues": "Tüm sorunlar",
 			"allTasks": "Tüm talepler",
 			"edit": "Düzenle",
@@ -2098,372 +2102,372 @@
 		"advancedSettingsDescription": "Entegrasyon senkronizasyon kuralları gibi ek denetimleri gösterir. Yalnızca bu tarayıcıda geçerlidir.",
 		"adminWorkspaces": {
 			"addMember": {
-				"adding": "Adding…",
-				"alreadyMember": "Already a member",
-				"description": "Add an existing user to {{name}}. They can access every project until you limit them.",
-				"noUsers": "No users found",
-				"role": "Role",
-				"searching": "Searching users…",
-				"submit": "Add member",
-				"title": "Add member",
-				"user": "User",
-				"userPlaceholder": "Search name or email…",
-				"usersError": "Users could not be loaded."
+				"adding": "Ekleniyor…",
+				"alreadyMember": "Zaten üye",
+				"description": "{{name}} alanına mevcut bir kullanıcı ekleyin. Siz kısıtlayana kadar tüm projelere erişebilir.",
+				"noUsers": "Kullanıcı bulunamadı",
+				"role": "Rol",
+				"searching": "Kullanıcılar aranıyor…",
+				"submit": "Üye ekle",
+				"title": "Üye ekle",
+				"user": "Kullanıcı",
+				"userPlaceholder": "Ad veya e-posta ara…",
+				"usersError": "Kullanıcılar yüklenemedi."
 			},
-			"clearSearch": "Clear search",
+			"clearSearch": "Aramayı temizle",
 			"columns": {
-				"actions": "Actions",
-				"created": "Created",
-				"members": "Members",
-				"owners": "Owners",
-				"projects": "Projects",
-				"workspace": "Workspace"
+				"actions": "İşlemler",
+				"created": "Oluşturulma",
+				"members": "Üyeler",
+				"owners": "Sahipler",
+				"projects": "Projeler",
+				"workspace": "Çalışma alanı"
 			},
 			"confirm": {
 				"remove": {
-					"action": "Remove member",
-					"description": "{{name}} loses access to {{workspace}} and its projects. Their account stays on this instance.",
-					"title": "Remove {{name}}?"
+					"action": "Üyeyi çıkar",
+					"description": "{{name}}, {{workspace}} çalışma alanına ve projelerine erişimini kaybeder. Hesabı bu sunucuda kalır.",
+					"title": "{{name}} çıkarılsın mı?"
 				},
 				"transfer": {
-					"action": "Make owner",
-					"description": "{{name}} becomes the only owner of {{workspace}}. Anyone who owns it now becomes an admin.",
-					"title": "Make {{name}} the owner?"
+					"action": "Sahip yap",
+					"description": "{{name}}, {{workspace}} çalışma alanının tek sahibi olur. Mevcut sahipler yönetici olur.",
+					"title": "{{name}} sahip yapılsın mı?"
 				},
-				"working": "Working…",
+				"working": "İşleniyor…",
 				"archive": {
-					"action": "Archive workspace",
-					"description": "Members will lose access until it's restored.",
-					"title": "Archive {{name}}?"
+					"action": "Çalışma alanını arşivle",
+					"description": "Geri yüklenene kadar üyeler erişimini kaybeder.",
+					"title": "{{name}} arşivlensin mi?"
 				},
 				"delete": {
-					"action": "Delete workspace",
-					"description": "Its projects, tasks, and files will be permanently deleted.",
-					"title": "Delete {{name}}?",
-					"typeName": "Type {{name}} to confirm"
+					"action": "Çalışma alanını sil",
+					"description": "Projeleri, talepleri ve dosyaları kalıcı olarak silinecek.",
+					"title": "{{name}} silinsin mi?",
+					"typeName": "Onaylamak için {{name}} yazın"
 				},
 				"restore": {
-					"action": "Restore workspace",
-					"title": "Restore {{name}}?"
+					"action": "Çalışma alanını geri yükle",
+					"title": "{{name}} geri yüklensin mi?"
 				}
 			},
 			"directoryTitle": "Tüm çalışma alanları",
-			"emptyDescription": "Try another name or slug.",
-			"emptyTitle": "No workspaces found",
-			"loadError": "Workspaces could not be loaded.",
-			"manage": "Manage",
-			"manageLabel": "Manage {{name}}",
+			"emptyDescription": "Başka bir ad veya slug deneyin.",
+			"emptyTitle": "Çalışma alanı bulunamadı",
+			"loadError": "Çalışma alanları yüklenemedi.",
+			"manage": "Yönet",
+			"manageLabel": "{{name}} alanını yönet",
 			"members": {
-				"actions": "Actions for {{name}}",
-				"add": "Add member",
-				"count_one": "{{count}} member",
-				"count_other": "{{count}} members",
-				"description": "Change roles, project access, and ownership, even if you aren't a member of this workspace.",
-				"editAccess": "Change project access for {{name}} ({{access}})",
-				"empty": "This workspace has no members.",
-				"loadError": "Members could not be loaded.",
-				"makeOwner": "Make owner",
-				"remove": "Remove from workspace",
-				"roleLabel": "Role for {{name}}",
-				"title": "Members of {{name}}"
+				"actions": "{{name}} için işlemler",
+				"add": "Üye ekle",
+				"count_one": "{{count}} üye",
+				"count_other": "{{count}} üye",
+				"description": "Bu çalışma alanının üyesi olmasanız bile rolleri, proje erişimini ve sahipliği değiştirin.",
+				"editAccess": "{{name}} için proje erişimini değiştir ({{access}})",
+				"empty": "Bu çalışma alanında hiç üye yok.",
+				"loadError": "Üyeler yüklenemedi.",
+				"makeOwner": "Sahip yap",
+				"remove": "Çalışma alanından çıkar",
+				"roleLabel": "{{name}} için rol",
+				"title": "{{name}} üyeleri"
 			},
-			"next": "Next",
-			"noOwner": "No owner",
-			"pagination": "Page {{current}} of {{total}}",
-			"previous": "Previous",
-			"refreshing": "Refreshing workspaces",
-			"retry": "Retry",
-			"searchCount_one": "{{count}} matching workspace",
-			"searchCount_other": "{{count}} matching workspaces",
-			"searchLabel": "Search workspaces",
+			"next": "Sonraki",
+			"noOwner": "Sahip yok",
+			"pagination": "Sayfa {{current}} / {{total}}",
+			"previous": "Önceki",
+			"refreshing": "Çalışma alanları yenileniyor",
+			"retry": "Tekrar dene",
+			"searchCount_one": "{{count}} eşleşen çalışma alanı",
+			"searchCount_other": "{{count}} eşleşen çalışma alanı",
+			"searchLabel": "Çalışma alanlarında ara",
 			"searchPlaceholder": "Ad veya slug ile ara",
 			"subtitle": "Üyesi olmadıklarınız dahil, bu Kaneo örneğindeki tüm çalışma alanları.",
 			"title": "Çalışma alanları",
 			"toast": {
-				"added": "Member added",
-				"addError": "Failed to add member",
-				"ownershipTransferred": "Ownership transferred",
-				"removed": "Member removed",
-				"removeError": "Failed to remove member",
-				"roleError": "Failed to update role",
-				"roleUpdated": "Role updated",
-				"transferError": "Failed to transfer ownership",
-				"archived": "Workspace archived",
-				"archiveError": "Could not archive workspace",
-				"deleted": "Workspace deleted",
-				"deleteError": "Could not delete workspace",
-				"restored": "Workspace restored",
-				"restoreError": "Could not restore workspace"
+				"added": "Üye eklendi",
+				"addError": "Üye eklenemedi",
+				"ownershipTransferred": "Sahiplik devredildi",
+				"removed": "Üye çıkarıldı",
+				"removeError": "Üye çıkarılamadı",
+				"roleError": "Rol güncellenemedi",
+				"roleUpdated": "Rol güncellendi",
+				"transferError": "Sahiplik devredilemedi",
+				"archived": "Çalışma alanı arşivlendi",
+				"archiveError": "Çalışma alanı arşivlenemedi",
+				"deleted": "Çalışma alanı silindi",
+				"deleteError": "Çalışma alanı silinemedi",
+				"restored": "Çalışma alanı geri yüklendi",
+				"restoreError": "Çalışma alanı geri yüklenemedi"
 			},
 			"actions": {
-				"archive": "Archive workspace",
-				"open": "Actions for {{name}}",
-				"restore": "Restore workspace"
+				"archive": "Çalışma alanını arşivle",
+				"open": "{{name}} için işlemler",
+				"restore": "Çalışma alanını geri yükle"
 			},
-			"archived": "Archived"
+			"archived": "Arşivlendi"
 		},
 		"workspaceImport": {
 			"back": {
-				"allSources": "All sources",
-				"changeKey": "Change key",
-				"overview": "Import overview"
+				"allSources": "Tüm kaynaklar",
+				"changeKey": "Anahtarı değiştir",
+				"overview": "İçe aktarma özeti"
 			},
 			"connect": {
-				"cancel": "Cancel",
-				"continue": "Continue",
-				"hideSecret": "Hide {{field}}",
-				"sectionDescription": "Kaneo only reads from {{source}}. The key is used for this import and never stored.",
-				"sectionTitle": "Connect",
-				"showSecret": "Show {{field}}",
-				"title": "Import from {{source}}",
-				"whereToFind": "Where to find it"
+				"cancel": "İptal",
+				"continue": "Devam et",
+				"hideSecret": "{{field}} gizle",
+				"sectionDescription": "Kaneo {{source}} kaynağından yalnızca okuma yapar. Anahtar bu içe aktarma için kullanılır ve asla saklanmaz.",
+				"sectionTitle": "Bağlan",
+				"showSecret": "{{field}} göster",
+				"title": "{{source}} üzerinden içe aktar",
+				"whereToFind": "Nerede bulunur"
 			},
 			"counts": {
-				"columns_one": "{{count, number}} column",
-				"columns_other": "{{count, number}} columns",
-				"comments_one": "{{count, number}} comment",
-				"comments_other": "{{count, number}} comments",
-				"labels_one": "{{count, number}} label",
-				"labels_other": "{{count, number}} labels",
-				"tasks_one": "{{count, number}} task",
-				"tasks_other": "{{count, number}} tasks"
+				"columns_one": "{{count, number}} sütun",
+				"columns_other": "{{count, number}} sütun",
+				"comments_one": "{{count, number}} yorum",
+				"comments_other": "{{count, number}} yorum",
+				"labels_one": "{{count, number}} etiket",
+				"labels_other": "{{count, number}} etiket",
+				"tasks_one": "{{count, number}} talep",
+				"tasks_other": "{{count, number}} talep"
 			},
 			"entry": {
-				"createProjectLink": "Import your projects",
-				"createProjectPrompt": "Moving from Jira, Linear, Trello or Plane?",
-				"projectsEmpty": "Import from another tool"
+				"createProjectLink": "Projelerinizi içe aktarın",
+				"createProjectPrompt": "Jira, Linear, Trello veya Plane'den mi taşınıyorsunuz?",
+				"projectsEmpty": "Başka bir araçtan içe aktar"
 			},
 			"history": {
-				"description": "Imports keep running on the server if you leave this page.",
-				"empty": "No imports yet. Imports you start show up here.",
-				"loadError": "Recent imports could not be loaded.",
-				"started": "Started {{time}}",
-				"title": "Recent imports"
+				"description": "Bu sayfadan ayrılsanız da içe aktarmalar sunucuda çalışmaya devam eder.",
+				"empty": "Henüz içe aktarma yok. Başlattığınız içe aktarmalar burada görünür.",
+				"loadError": "Son içe aktarmalar yüklenemedi.",
+				"started": "{{time}} başladı",
+				"title": "Son içe aktarmalar"
 			},
 			"kaneo": {
-				"apiKeyDescription": "In that Kaneo, open Settings, then API Keys.",
-				"apiKeyLabel": "API key",
-				"apiKeyPlaceholder": "Paste API key",
-				"urlDescription": "The instance you are moving from.",
-				"urlLabel": "Kaneo URL"
+				"apiKeyDescription": "O Kaneo örneğinde Ayarlar, ardından API Anahtarları bölümünü açın.",
+				"apiKeyLabel": "API anahtarı",
+				"apiKeyPlaceholder": "API anahtarını yapıştırın",
+				"urlDescription": "Taşındığınız Kaneo sunucusu.",
+				"urlLabel": "Kaneo URL'si"
 			},
 			"linear": {
-				"apiKeyDescription": "Read access is enough. You can revoke it after the import.",
-				"apiKeyLabel": "Personal API key",
-				"openSettings": "Open Linear settings",
-				"stepCreate": "Under Personal API keys, create a key with Read access.",
-				"stepOpen": "In Linear, open Settings, then Security and access.",
-				"stepPaste": "Copy it and paste it above."
+				"apiKeyDescription": "Okuma erişimi yeterlidir. İçe aktarmadan sonra anahtarı iptal edebilirsiniz.",
+				"apiKeyLabel": "Kişisel API anahtarı",
+				"openSettings": "Linear ayarlarını aç",
+				"stepCreate": "Kişisel API anahtarları altında Okuma erişimine sahip bir anahtar oluşturun.",
+				"stepOpen": "Linear'da Ayarlar, ardından Güvenlik ve erişim bölümünü açın.",
+				"stepPaste": "Kopyalayıp yukarıya yapıştırın."
 			},
 			"notAllowed": {
-				"description": "Importing creates projects, so it needs permission to manage workspace settings and create projects. Ask a workspace admin to run it.",
-				"title": "Only workspace admins can import"
+				"description": "İçe aktarma yeni projeler oluşturduğu için çalışma alanı ayarlarını yönetme ve proje oluşturma izni gerekir. İşlemi bir çalışma alanı yöneticisinden isteyin.",
+				"title": "Yalnızca çalışma alanı yöneticileri içe aktarabilir"
 			},
-			"opensInNewTab": "(opens in a new tab)",
-			"pageTitle": "Import",
+			"opensInNewTab": "(yeni sekmede açılır)",
+			"pageTitle": "İçe aktar",
 			"plane": {
-				"tokenDescription": "Profile settings, Developer, then Personal Access Tokens.",
-				"tokenLabel": "Personal access token",
-				"urlDescription": "Copy it from your browser while in Plane. Self-hosted works too.",
-				"urlLabel": "Workspace URL",
-				"urlPlaceholder": "https://app.plane.so/your-workspace"
+				"tokenDescription": "Profil ayarları, Geliştirici, ardından Kişisel Erişim Belirteçleri.",
+				"tokenLabel": "Kişisel erişim belirteci",
+				"urlDescription": "Plane'deyken tarayıcınızdan kopyalayın. Kendi sunucunuz da desteklenir.",
+				"urlLabel": "Çalışma alanı URL'si",
+				"urlPlaceholder": "https://app.plane.so/calisma-alaniniz"
 			},
 			"planka": {
-				"adminTip": "Use a PLANKA admin account. PLANKA only shows email addresses to admins, and card members are matched to people here by email.",
-				"apiKeyDescription": "Created in PLANKA under your account settings.",
-				"apiKeyLabel": "API key",
-				"apiKeyPlaceholder": "Paste API key",
-				"passwordDescription": "Used only to sign in for this import.",
-				"passwordLabel": "Password",
-				"signInApiKey": "API key",
-				"signInDescription": "Use an API key if your account signs in through SSO.",
-				"signInLabel": "Sign in with",
-				"signInPassword": "Email and password",
-				"urlDescription": "The address you open PLANKA at.",
-				"urlLabel": "PLANKA URL",
-				"usernameDescription": "The account you sign in to PLANKA with.",
-				"usernameLabel": "Email or username"
+				"adminTip": "Bir PLANKA yönetici hesabı kullanın. PLANKA e-posta adreslerini yalnızca yöneticilere gösterir ve kart üyeleri buradaki kişilerle e-postaya göre eşleştirilir.",
+				"apiKeyDescription": "PLANKA hesap ayarlarınız altında oluşturulur.",
+				"apiKeyLabel": "API anahtarı",
+				"apiKeyPlaceholder": "API anahtarını yapıştırın",
+				"passwordDescription": "Yalnızca bu içe aktarma için giriş yapmak amacıyla kullanılır.",
+				"passwordLabel": "Şifre",
+				"signInApiKey": "API anahtarı",
+				"signInDescription": "Hesabınız SSO ile giriş yapıyorsa API anahtarı kullanın.",
+				"signInLabel": "Giriş yöntemi",
+				"signInPassword": "E-posta ve şifre",
+				"urlDescription": "PLANKA'yı açtığınız adres.",
+				"urlLabel": "PLANKA URL'si",
+				"usernameDescription": "PLANKA'ya giriş yaptığınız hesap.",
+				"usernameLabel": "E-posta veya kullanıcı adı"
 			},
-			"retry": "Try again",
+			"retry": "Tekrar dene",
 			"run": {
-				"failedBadge": "Failed",
-				"failedNames_one": "{{names, list}} failed, so nothing was created for it.",
-				"failedNames_other": "{{names, list}} failed, so nothing was created for them.",
-				"failedTitle": "Import failed",
-				"finishedNote": "Imported tasks did not send notifications. Comments keep their original author and date.",
-				"finishedNoteNoComments": "Imported tasks did not send notifications.",
-				"finishedTitle": "Import finished",
-				"goToProjects": "Go to projects",
-				"importingBadge": "Importing",
-				"importingTitle": "Importing from {{source}}",
-				"importMore": "Import more",
-				"keyInMemory": "Your {{source}} key is only kept in memory until this import finishes.",
-				"leavePage": "You can leave this page. The import keeps running on the server.",
-				"loadError": "This import could not be loaded",
-				"noTasks": "No tasks",
-				"nothingImported": "Nothing was imported",
-				"notImported": "Not imported",
-				"open": "Open",
-				"openProject": "Open {{name}}",
-				"queued": "Queued",
-				"started": "Started {{time}}",
-				"starting": "Starting",
-				"took_one": "Took {{count}} minute",
-				"took_other": "Took {{count}} minutes",
-				"tookUnderMinute": "Took less than a minute",
-				"totals": "{{parts, list}} imported",
-				"waiting": "Waiting",
-				"warnings_one": "{{count}} warning",
-				"warnings_other": "{{count}} warnings"
+				"failedBadge": "Başarısız",
+				"failedNames_one": "{{names, list}} başarısız olduğu için hiçbir şey oluşturulmadı.",
+				"failedNames_other": "{{names, list}} başarısız olduğu için hiçbir şey oluşturulmadı.",
+				"failedTitle": "İçe aktarma başarısız oldu",
+				"finishedNote": "İçe aktarılan talepler bildirim göndermedi. Yorumlar özgün yazarlarını ve tarihlerini korur.",
+				"finishedNoteNoComments": "İçe aktarılan talepler bildirim göndermedi.",
+				"finishedTitle": "İçe aktarma tamamlandı",
+				"goToProjects": "Projelere git",
+				"importingBadge": "İçe aktarılıyor",
+				"importingTitle": "{{source}} üzerinden içe aktarılıyor",
+				"importMore": "Daha fazla içe aktar",
+				"keyInMemory": "{{source}} anahtarınız yalnızca bu içe aktarma bitene kadar bellekte tutulur.",
+				"leavePage": "Bu sayfadan ayrılabilirsiniz. İçe aktarma sunucuda çalışmaya devam eder.",
+				"loadError": "Bu içe aktarma yüklenemedi",
+				"noTasks": "Talep yok",
+				"nothingImported": "Hiçbir şey içe aktarılmadı",
+				"notImported": "İçe aktarılmadı",
+				"open": "Aç",
+				"openProject": "{{name}} projesini aç",
+				"queued": "Sırada",
+				"started": "{{time}} başladı",
+				"starting": "Başlatılıyor",
+				"took_one": "{{count}} dakika sürdü",
+				"took_other": "{{count}} dakika sürdü",
+				"tookUnderMinute": "Bir dakikadan az sürdü",
+				"totals": "{{parts, list}} içe aktarıldı",
+				"waiting": "Bekliyor",
+				"warnings_one": "{{count}} uyarı",
+				"warnings_other": "{{count}} uyarı"
 			},
 			"select": {
-				"back": "Back",
-				"clear": "Clear",
-				"commentsDescription": "Keeps each comment's original author and date.",
-				"commentsLabel": "Import comments",
-				"inviteMembers": "Invite members",
-				"membersNote": "Assignees are matched to members of {{workspace}} by email. Invite your team first so their tasks stay assigned.",
-				"membersNoteTrello": "Assignees are matched to members of {{workspace}} by email, or by full name for Trello. Invite your team first so their tasks stay assigned.",
-				"selectAll": "Select all",
-				"membersNoteJira": "Assignees are matched to members of {{workspace}} by email, or by full name when Jira hides the email. Invite your team first so their tasks stay assigned."
+				"back": "Geri",
+				"clear": "Temizle",
+				"commentsDescription": "Her yorumun özgün yazarını ve tarihini korur.",
+				"commentsLabel": "Yorumları içe aktar",
+				"inviteMembers": "Üyeleri davet et",
+				"membersNote": "Atanan kişiler {{workspace}} üyeleriyle e-postaya göre eşleştirilir. Taleplerinin atanmış kalması için önce ekibinizi davet edin.",
+				"membersNoteTrello": "Atanan kişiler {{workspace}} üyeleriyle e-postaya göre, Trello için ad soyada göre eşleştirilir. Taleplerinin atanmış kalması için önce ekibinizi davet edin.",
+				"selectAll": "Tümünü seç",
+				"membersNoteJira": "Atanan kişiler {{workspace}} üyeleriyle e-postaya göre veya Jira e-postayı gizlediğinde ad soyada göre eşleştirilir. Taleplerinin atanmış kalması için önce ekibinizi davet edin."
 			},
 			"sources": {
-				"connect": "Connect",
-				"connectTo": "Connect {{source}}",
-				"description": "Pick the tool you are moving from. Each project you choose becomes a new project here.",
+				"connect": "Bağlan",
+				"connectTo": "{{source}} bağla",
+				"description": "Taşındığınız aracı seçin. Seçtiğiniz her proje burada yeni bir proje olarak oluşturulur.",
 				"kaneo": {
-					"description": "Move projects between Kaneo Cloud and a self-hosted instance.",
-					"intro": "Projects from every workspace the key can see. Each one you pick is copied here.",
-					"pickerName": "Another Kaneo"
+					"description": "Projeleri Kaneo Cloud ile kendi barındırdığınız sunucu arasında taşıyın.",
+					"intro": "Anahtarın görebildiği her çalışma alanındaki projeler. Seçtiğiniz her biri buraya kopyalanır.",
+					"pickerName": "Başka bir Kaneo"
 				},
 				"linear": {
-					"description": "Teams, issues, labels, sub-issues and comments. Paste a personal API key.",
-					"intro": "Each Linear team becomes a project, with its workflow as columns."
+					"description": "Ekipler, sorunlar, etiketler, alt sorunlar ve yorumlar. Kişisel API anahtarı yapıştırın.",
+					"intro": "Her Linear ekibi, iş akışı sütunlar olacak şekilde bir proje haline gelir."
 				},
 				"plane": {
-					"description": "Projects, work items, sub-issues and comments. Cloud or self-hosted.",
-					"intro": "Each Plane project becomes a project here, with its states as columns."
+					"description": "Projeler, iş öğeleri, alt sorunlar ve yorumlar. Cloud veya kendi sunucunuz.",
+					"intro": "Her Plane projesi, durumları sütunlar olacak şekilde burada bir proje haline gelir."
 				},
 				"planka": {
-					"description": "Boards, lists, cards, checklists and comments from your PLANKA instance.",
-					"intro": "Each PLANKA board becomes a project, with its lists as columns."
+					"description": "PLANKA örneğinizdeki panolar, listeler, kartlar, kontrol listeleri ve yorumlar.",
+					"intro": "Her PLANKA panosu, listeleri sütunlar olacak şekilde bir proje haline gelir."
 				},
-				"title": "Choose a source",
+				"title": "Bir kaynak seçin",
 				"trello": {
-					"description": "Boards, lists, cards, checklists and comments. Authorize with one click.",
-					"intro": "Each Trello board becomes a project, with its lists as columns."
+					"description": "Panolar, listeler, kartlar, kontrol listeleri ve yorumlar. Tek tıkla yetkilendirin.",
+					"intro": "Her Trello panosu, listeleri sütunlar olacak şekilde bir proje haline gelir."
 				},
 				"jira": {
-					"description": "Projects, issues, sub-tasks, links and comments. Cloud or Data Center.",
-					"intro": "Each Jira project becomes a project here, with its workflow as columns."
+					"description": "Projeler, sorunlar, alt görevler, bağlantılar ve yorumlar. Cloud veya Data Center.",
+					"intro": "Her Jira projesi, iş akışı sütunlar olacak şekilde burada bir proje haline gelir."
 				}
 			},
 			"status": {
-				"failed": "Failed",
-				"imported": "Imported",
-				"importing": "Importing {{current}} of {{total}}",
-				"partial": "{{done}} of {{total}} imported",
-				"warnings_one": "Done with {{count}} warning",
-				"warnings_other": "Done with {{count}} warnings"
+				"failed": "Başarısız",
+				"imported": "İçe aktarıldı",
+				"importing": "{{current}} / {{total}} içe aktarılıyor",
+				"partial": "{{done}} / {{total}} içe aktarıldı",
+				"warnings_one": "{{count}} uyarı ile tamamlandı",
+				"warnings_other": "{{count}} uyarı ile tamamlandı"
 			},
 			"steps": {
-				"connect": "Connect",
-				"done": "(completed)",
-				"import": "Import",
-				"label": "Import steps"
+				"connect": "Bağlan",
+				"done": "(tamamlandı)",
+				"import": "İçe aktar",
+				"label": "İçe aktarma adımları"
 			},
-			"subtitle": "Bring your projects from another tool into {{workspace}}. Kaneo only reads from the source.",
-			"title": "Import",
+			"subtitle": "Başka bir araçtaki projelerinizi {{workspace}} çalışma alanına aktarın. Kaneo kaynaktan yalnızca okuma yapar.",
+			"title": "İçe aktar",
 			"toast": {
-				"failed": "Import from {{source}} failed",
-				"finished": "Import from {{source}} finished",
-				"partial": "Import from {{source}} finished with errors"
+				"failed": "{{source}} içe aktarması başarısız oldu",
+				"finished": "{{source}} içe aktarması tamamlandı",
+				"partial": "{{source}} içe aktarması hatalarla tamamlandı"
 			},
 			"trello": {
-				"apiKeyDescription": "In a Power-Up you own, open the Trello Auth tab and generate an API key (not the OAuth 2.0 tab) at",
-				"apiKeyLabel": "API key",
-				"apiKeyPlaceholder": "Paste API key",
-				"authorizeButton": "Authorize on Trello",
-				"authorizeDescription": "Opens Trello in a new tab. Read only, expires after a day.",
-				"authorizeLabel": "Authorize Kaneo",
-				"authorizeNeedsKey": "Enter the API key first. Read only, expires after a day.",
-				"tokenDescription": "Click Allow on Trello, then paste the token it shows you.",
-				"tokenLabel": "Token",
-				"tokenPlaceholder": "Paste token"
+				"apiKeyDescription": "Sahip olduğunuz bir Power-Up içinde Trello Auth sekmesini açın ve bir API anahtarı oluşturun (OAuth 2.0 sekmesi değil):",
+				"apiKeyLabel": "API anahtarı",
+				"apiKeyPlaceholder": "API anahtarını yapıştırın",
+				"authorizeButton": "Trello'da yetkilendir",
+				"authorizeDescription": "Trello'yu yeni sekmede açar. Salt okunurdur, bir gün sonra süresi dolar.",
+				"authorizeLabel": "Kaneo'yu yetkilendir",
+				"authorizeNeedsKey": "Önce API anahtarını girin. Salt okunurdur, bir gün sonra süresi dolar.",
+				"tokenDescription": "Trello'da İzin Ver'e tıklayın, ardından gösterilen belirteci yapıştırın.",
+				"tokenLabel": "Belirteç",
+				"tokenPlaceholder": "Belirteci yapıştırın"
 			},
 			"units": {
 				"board": {
-					"allImported_one": "{{count}} board imported.",
-					"allImported_other": "All {{count}} boards imported.",
-					"empty": "No boards found. Check that this key can see the boards you want to import.",
-					"found_one": "{{count}} board found. If you pick it, it becomes a new project in {{workspace}}.",
-					"found_other": "{{count}} boards found. Each one you pick becomes a new project in {{workspace}}.",
-					"importButton_one": "Import {{count}} board",
-					"importButton_other": "Import {{count}} boards",
-					"limit": "Pick up to {{max}} boards per import.",
-					"pick": "Pick the boards to bring over.",
-					"progress_one": "{{done}} of {{count}} board imported",
-					"progress_other": "{{done}} of {{count}} boards imported",
-					"runTitle_one": "{{source}}, {{count}} board",
-					"runTitle_other": "{{source}}, {{count}} boards",
-					"section": "Boards",
-					"someImported_one": "{{done}} of {{count}} board imported.",
-					"someImported_other": "{{done}} of {{count}} boards imported.",
-					"step": "Choose boards"
+					"allImported_one": "{{count}} pano içe aktarıldı.",
+					"allImported_other": "{{count}} panonun tamamı içe aktarıldı.",
+					"empty": "Pano bulunamadı. Bu anahtarın içe aktarmak istediğiniz panoları görebildiğini kontrol edin.",
+					"found_one": "{{count}} pano bulundu. Seçerseniz {{workspace}} içinde yeni bir proje olarak oluşturulur.",
+					"found_other": "{{count}} pano bulundu. Seçtiğiniz her biri {{workspace}} içinde yeni bir proje olarak oluşturulur.",
+					"importButton_one": "{{count}} panoyu içe aktar",
+					"importButton_other": "{{count}} panoyu içe aktar",
+					"limit": "Her içe aktarmada en fazla {{max}} pano seçin.",
+					"pick": "Aktarılacak panoları seçin.",
+					"progress_one": "{{done}} / {{count}} pano içe aktarıldı",
+					"progress_other": "{{done}} / {{count}} pano içe aktarıldı",
+					"runTitle_one": "{{source}}, {{count}} pano",
+					"runTitle_other": "{{source}}, {{count}} pano",
+					"section": "Panolar",
+					"someImported_one": "{{done}} / {{count}} pano içe aktarıldı.",
+					"someImported_other": "{{done}} / {{count}} pano içe aktarıldı.",
+					"step": "Panoları seç"
 				},
 				"project": {
-					"allImported_one": "{{count}} project imported.",
-					"allImported_other": "All {{count}} projects imported.",
-					"empty": "No projects found. Check that this key can see the projects you want to import.",
-					"found_one": "{{count}} project found. If you pick it, it becomes a new project in {{workspace}}.",
-					"found_other": "{{count}} projects found. Each one you pick becomes a new project in {{workspace}}.",
-					"importButton_one": "Import {{count}} project",
-					"importButton_other": "Import {{count}} projects",
-					"limit": "Pick up to {{max}} projects per import.",
-					"pick": "Pick the projects to bring over.",
-					"progress_one": "{{done}} of {{count}} project imported",
-					"progress_other": "{{done}} of {{count}} projects imported",
-					"runTitle_one": "{{source}}, {{count}} project",
-					"runTitle_other": "{{source}}, {{count}} projects",
-					"section": "Projects",
-					"someImported_one": "{{done}} of {{count}} project imported.",
-					"someImported_other": "{{done}} of {{count}} projects imported.",
-					"step": "Choose projects"
+					"allImported_one": "{{count}} proje içe aktarıldı.",
+					"allImported_other": "{{count}} projenin tamamı içe aktarıldı.",
+					"empty": "Proje bulunamadı. Bu anahtarın içe aktarmak istediğiniz projeleri görebildiğini kontrol edin.",
+					"found_one": "{{count}} proje bulundu. Seçerseniz {{workspace}} içinde yeni bir proje olarak oluşturulur.",
+					"found_other": "{{count}} proje bulundu. Seçtiğiniz her biri {{workspace}} içinde yeni bir proje olarak oluşturulur.",
+					"importButton_one": "{{count}} projeyi içe aktar",
+					"importButton_other": "{{count}} projeyi içe aktar",
+					"limit": "Her içe aktarmada en fazla {{max}} proje seçin.",
+					"pick": "Aktarılacak projeleri seçin.",
+					"progress_one": "{{done}} / {{count}} proje içe aktarıldı",
+					"progress_other": "{{done}} / {{count}} proje içe aktarıldı",
+					"runTitle_one": "{{source}}, {{count}} proje",
+					"runTitle_other": "{{source}}, {{count}} proje",
+					"section": "Projeler",
+					"someImported_one": "{{done}} / {{count}} proje içe aktarıldı.",
+					"someImported_other": "{{done}} / {{count}} proje içe aktarıldı.",
+					"step": "Projeleri seç"
 				},
 				"team": {
-					"allImported_one": "{{count}} team imported.",
-					"allImported_other": "All {{count}} teams imported.",
-					"empty": "No teams found. Check that this key can see the teams you want to import.",
-					"found_one": "{{count}} team found. If you pick it, it becomes a new project in {{workspace}}.",
-					"found_other": "{{count}} teams found. Each one you pick becomes a new project in {{workspace}}.",
-					"importButton_one": "Import {{count}} team",
-					"importButton_other": "Import {{count}} teams",
-					"limit": "Pick up to {{max}} teams per import.",
-					"pick": "Pick the teams to bring over.",
-					"progress_one": "{{done}} of {{count}} team imported",
-					"progress_other": "{{done}} of {{count}} teams imported",
-					"runTitle_one": "{{source}}, {{count}} team",
-					"runTitle_other": "{{source}}, {{count}} teams",
-					"section": "Teams",
-					"someImported_one": "{{done}} of {{count}} team imported.",
-					"someImported_other": "{{done}} of {{count}} teams imported.",
-					"step": "Choose teams"
+					"allImported_one": "{{count}} ekip içe aktarıldı.",
+					"allImported_other": "{{count}} ekibin tamamı içe aktarıldı.",
+					"empty": "Ekip bulunamadı. Bu anahtarın içe aktarmak istediğiniz ekipleri görebildiğini kontrol edin.",
+					"found_one": "{{count}} ekip bulundu. Seçerseniz {{workspace}} içinde yeni bir proje olarak oluşturulur.",
+					"found_other": "{{count}} ekip bulundu. Seçtiğiniz her biri {{workspace}} içinde yeni bir proje olarak oluşturulur.",
+					"importButton_one": "{{count}} ekibi içe aktar",
+					"importButton_other": "{{count}} ekibi içe aktar",
+					"limit": "Her içe aktarmada en fazla {{max}} ekip seçin.",
+					"pick": "Aktarılacak ekipleri seçin.",
+					"progress_one": "{{done}} / {{count}} ekip içe aktarıldı",
+					"progress_other": "{{done}} / {{count}} ekip içe aktarıldı",
+					"runTitle_one": "{{source}}, {{count}} ekip",
+					"runTitle_other": "{{source}}, {{count}} ekip",
+					"section": "Ekipler",
+					"someImported_one": "{{done}} / {{count}} ekip içe aktarıldı.",
+					"someImported_other": "{{done}} / {{count}} ekip içe aktarıldı.",
+					"step": "Ekipleri seç"
 				}
 			},
 			"jira": {
-				"emailDescription": "The email of your Atlassian account. Leave it empty for Jira Data Center.",
-				"emailLabel": "Email",
-				"nameMatchTip": "Jira often hides email addresses, so assignees may be matched to people here by full name.",
-				"openSettings": "Open Atlassian API tokens",
-				"stepCreate": "Create an API token and copy it.",
-				"stepOpen": "Open id.atlassian.com, then Security, then API tokens.",
-				"stepPaste": "Paste it with the email you sign in to Jira with.",
-				"tokenDescription": "Cloud: create one at id.atlassian.com. Data Center: use a personal access token.",
-				"tokenLabel": "API token",
-				"tokenPlaceholder": "Paste token",
-				"urlDescription": "Copy it from your browser. Data Center works too.",
-				"urlLabel": "Jira site URL",
-				"urlPlaceholder": "https://your-site.atlassian.net"
+				"emailDescription": "Atlassian hesabınızın e-posta adresi. Jira Data Center için boş bırakın.",
+				"emailLabel": "E-posta",
+				"nameMatchTip": "Jira genellikle e-posta adreslerini gizler; bu nedenle atanan kişiler buradaki kullanıcılarla ad soyada göre eşleştirilebilir.",
+				"openSettings": "Atlassian API belirteçlerini aç",
+				"stepCreate": "Bir API belirteci oluşturun ve kopyalayın.",
+				"stepOpen": "id.atlassian.com adresini açın, ardından Güvenlik ve API belirteçleri bölümüne gidin.",
+				"stepPaste": "Jira'ya giriş yaptığınız e-posta adresiyle birlikte yapıştırın.",
+				"tokenDescription": "Cloud: id.atlassian.com adresinden oluşturun. Data Center: kişisel erişim belirteci kullanın.",
+				"tokenLabel": "API belirteci",
+				"tokenPlaceholder": "Belirteci yapıştırın",
+				"urlDescription": "Tarayıcınızdan kopyalayın. Data Center da desteklenir.",
+				"urlLabel": "Jira site URL'si",
+				"urlPlaceholder": "https://siteniz.atlassian.net"
 			}
 		},
 		"chatIntegrations": {
@@ -2471,7 +2475,7 @@
 			"activeTitle": "{{provider}} üzerinde paylaşılıyor",
 			"channelHint": "Yalnızca bu listede gösterilen bir ad.",
 			"channelLabel": "Kanal",
-			"channelPlaceholder": "#team-updates",
+			"channelPlaceholder": "#ekip-guncellemeleri",
 			"disconnect": "Bağlantıyı kes",
 			"disconnectDescription": "Kaneo, {{provider}} üzerinde paylaşımı durdurur ve kayıtlı ayarları kaldırır.",
 			"disconnecting": "Bağlantı kesiliyor…",
@@ -2546,388 +2550,388 @@
 		},
 		"adminAuditLog": {
 			"actions": {
-				"sessionRevoked": "Revoked a session",
-				"sessionRevokedAll": "Revoked all sessions",
-				"userCreated": "Created user",
-				"userDeactivated": "Deactivated user",
-				"userDeleted": "Deleted user",
-				"userImpersonated": "Signed in as user",
-				"userPasswordSet": "Set user password",
-				"userReactivated": "Reactivated user",
-				"userRoleChanged": "Changed instance role",
-				"userUpdated": "Updated user details",
-				"workspaceMemberAdded": "Added workspace member",
-				"workspaceMemberRemoved": "Removed workspace member",
-				"workspaceMemberRoleChanged": "Changed workspace member role",
-				"workspaceOwnerTransferred": "Transferred workspace ownership",
-				"userAvatarChanged": "Changed profile picture",
-				"userAvatarRemoved": "Removed profile picture",
-				"userEmailVerified": "Marked email as verified",
-				"userPasswordResetSent": "Sent password reset link",
-				"userVerificationSent": "Sent verification email",
-				"apiKeyRevoked": "Revoked an API key",
-				"emailTestSent": "Sent test email",
-				"workspaceArchived": "Archived workspace",
-				"workspaceDeleted": "Deleted workspace",
-				"workspaceRestored": "Restored workspace",
-				"roleCreated": "Role created",
-				"roleDeleted": "Role deleted",
-				"roleUpdated": "Role updated",
-				"instanceSettingsUpdated": "Updated instance settings",
+				"sessionRevoked": "Bir oturum sonlandırıldı",
+				"sessionRevokedAll": "Tüm oturumlar sonlandırıldı",
+				"userCreated": "Kullanıcı oluşturuldu",
+				"userDeactivated": "Kullanıcı devre dışı bırakıldı",
+				"userDeleted": "Kullanıcı silindi",
+				"userImpersonated": "Kullanıcı olarak oturum açıldı",
+				"userPasswordSet": "Kullanıcı şifresi belirlendi",
+				"userReactivated": "Kullanıcı yeniden etkinleştirildi",
+				"userRoleChanged": "Sunucu rolü değiştirildi",
+				"userUpdated": "Kullanıcı bilgileri güncellendi",
+				"workspaceMemberAdded": "Çalışma alanı üyesi eklendi",
+				"workspaceMemberRemoved": "Çalışma alanı üyesi çıkarıldı",
+				"workspaceMemberRoleChanged": "Çalışma alanı üye rolü değiştirildi",
+				"workspaceOwnerTransferred": "Çalışma alanı sahipliği devredildi",
+				"userAvatarChanged": "Profil fotoğrafı değiştirildi",
+				"userAvatarRemoved": "Profil fotoğrafı kaldırıldı",
+				"userEmailVerified": "E-posta doğrulanmış olarak işaretlendi",
+				"userPasswordResetSent": "Şifre sıfırlama bağlantısı gönderildi",
+				"userVerificationSent": "Doğrulama e-postası gönderildi",
+				"apiKeyRevoked": "Bir API anahtarı iptal edildi",
+				"emailTestSent": "Test e-postası gönderildi",
+				"workspaceArchived": "Çalışma alanı arşivlendi",
+				"workspaceDeleted": "Çalışma alanı silindi",
+				"workspaceRestored": "Çalışma alanı geri yüklendi",
+				"roleCreated": "Rol oluşturuldu",
+				"roleDeleted": "Rol silindi",
+				"roleUpdated": "Rol güncellendi",
+				"instanceSettingsUpdated": "Sunucu ayarları güncellendi",
 				"pluginDataPurged": "Eklenti verileri silindi",
-				"webhookCreated": "Created webhook",
-				"webhookDeleted": "Deleted webhook",
-				"webhookSecretRotated": "Rotated webhook secret",
-				"webhookUpdated": "Updated webhook"
+				"webhookCreated": "Webhook oluşturuldu",
+				"webhookDeleted": "Webhook silindi",
+				"webhookSecretRotated": "Webhook gizli anahtarı yenilendi",
+				"webhookUpdated": "Webhook güncellendi"
 			},
 			"categories": {
-				"all": "All actions",
-				"session": "Sessions",
-				"user": "Users",
-				"workspace": "Workspaces",
-				"apiKey": "API keys",
-				"email": "Email",
-				"role": "Roles",
-				"instance": "Instance settings",
-				"webhook": "Webhooks"
+				"all": "Tüm işlemler",
+				"session": "Oturumlar",
+				"user": "Kullanıcılar",
+				"workspace": "Çalışma alanları",
+				"apiKey": "API anahtarları",
+				"email": "E-posta",
+				"role": "Roller",
+				"instance": "Sunucu ayarları",
+				"webhook": "Webhook'lar"
 			},
-			"categoryLabel": "Filter by category",
-			"clearFilter": "Show all actions",
+			"categoryLabel": "Kategoriye göre filtrele",
+			"clearFilter": "Tüm işlemleri göster",
 			"columns": {
-				"action": "Action",
-				"actor": "Administrator",
-				"target": "Target",
-				"time": "Time and IP"
+				"action": "İşlem",
+				"actor": "Yönetici",
+				"target": "Hedef",
+				"time": "Zaman ve IP"
 			},
-			"deletedActor": "Account deleted",
+			"deletedActor": "Hesap silindi",
 			"details": {
 				"change": "{{from}} → {{to}}",
-				"fields": "Changed {{fields}}",
+				"fields": "Değiştirilen alanlar: {{fields}}",
 				"memberChange": "{{member}}: {{from}} → {{to}}",
-				"memberWithRole": "{{member}} as {{role}}",
-				"noRole": "No role",
-				"reason": "Reason: {{reason}}",
-				"createdWithRole": "Role: {{role}}",
-				"sessionCount_one": "{{count}} session",
-				"sessionCount_other": "{{count}} sessions",
-				"workspaceContents": "{{members}} members, {{projects}} projects",
-				"permissionsChanged": "{{added}} permissions added, {{removed}} removed"
+				"memberWithRole": "{{role}} olarak {{member}}",
+				"noRole": "Rol yok",
+				"reason": "Neden: {{reason}}",
+				"createdWithRole": "Rol: {{role}}",
+				"sessionCount_one": "{{count}} oturum",
+				"sessionCount_other": "{{count}} oturum",
+				"workspaceContents": "{{members}} üye, {{projects}} proje",
+				"permissionsChanged": "{{added}} izin eklendi, {{removed}} izin kaldırıldı"
 			},
-			"directoryTitle": "Recorded actions",
-			"emptyTitle": "No actions recorded",
+			"directoryTitle": "Kayıtlı işlemler",
+			"emptyTitle": "Kayıtlı işlem yok",
 			"fields": {
-				"email": "email",
-				"emailVerified": "email verification",
-				"image": "avatar",
-				"name": "name"
+				"email": "e-posta",
+				"emailVerified": "e-posta doğrulaması",
+				"image": "profil fotoğrafı",
+				"name": "ad"
 			},
-			"loadError": "The audit log could not be loaded.",
+			"loadError": "Denetim günlüğü yüklenemedi.",
 			"mobileSummary": "{{actor}} · {{target}} · {{time}}",
-			"next": "Next",
-			"pagination": "Page {{current}} of {{total}}",
-			"previous": "Previous",
-			"refreshing": "Refreshing audit log",
-			"retry": "Retry",
+			"next": "Sonraki",
+			"pagination": "Sayfa {{current}} / {{total}}",
+			"previous": "Önceki",
+			"refreshing": "Denetim günlüğü yenileniyor",
+			"retry": "Tekrar dene",
 			"targetTypes": {
-				"user": "User",
-				"workspace": "Workspace",
-				"role": "Role",
-				"instance": "Instance",
+				"user": "Kullanıcı",
+				"workspace": "Çalışma alanı",
+				"role": "Rol",
+				"instance": "Sunucu",
 				"webhook": "Webhook"
 			},
-			"title": "Audit log",
-			"unknownActor": "Unknown"
+			"title": "Denetim günlüğü",
+			"unknownActor": "Bilinmeyen"
 		},
 		"sessions": {
-			"device": "{{browser}} on {{os}}",
-			"lastActive": "Active {{time}}",
-			"loadError": "Couldn't load sessions.",
-			"revoke": "Sign out",
-			"revokeConfirmDescription": "They'll be signed out right away.",
-			"revokeConfirmTitle": "Sign out {{device}}?",
-			"revokeLabel": "Sign out {{device}}",
-			"revoking": "Signing out...",
-			"signedIn": "Signed in {{date}}",
-			"thisDevice": "This device",
-			"toastRevoked": "Session signed out.",
-			"toastRevokeError": "Couldn't sign out the session.",
-			"unknownDevice": "Unknown device"
+			"device": "{{os}} üzerinde {{browser}}",
+			"lastActive": "Son etkinlik {{time}}",
+			"loadError": "Oturumlar yüklenemedi.",
+			"revoke": "Çıkış yap",
+			"revokeConfirmDescription": "Oturum hemen kapatılacak.",
+			"revokeConfirmTitle": "{{device}} oturumu kapatılsın mı?",
+			"revokeLabel": "{{device}} oturumunu kapat",
+			"revoking": "Çıkış yapılıyor...",
+			"signedIn": "{{date}} tarihinde giriş yapıldı",
+			"thisDevice": "Bu cihaz",
+			"toastRevoked": "Oturum kapatıldı.",
+			"toastRevokeError": "Oturum kapatılamadı.",
+			"unknownDevice": "Bilinmeyen cihaz"
 		},
 		"adminSystem": {
-			"checkedAt": "Checked {{time}}",
+			"checkedAt": "{{time}} kontrol edildi",
 			"email": {
-				"down": "Can't connect to the mail server ({{code}})",
-				"notConfigured": "Set SMTP_HOST and SMTP_FROM to turn on email.",
-				"ok": "Connected to the mail server",
-				"send": "Send test email",
-				"sending": "Sending…",
-				"sendTest": "Test email",
+				"down": "Posta sunucusuna bağlanılamıyor ({{code}})",
+				"notConfigured": "E-postayı etkinleştirmek için SMTP_HOST ve SMTP_FROM ayarlayın.",
+				"ok": "Posta sunucusuna bağlandı",
+				"send": "Test e-postası gönder",
+				"sending": "Gönderiliyor…",
+				"sendTest": "Test e-postası",
 				"smtp": "SMTP",
-				"title": "Email"
+				"title": "E-posta"
 			},
 			"instance": {
 				"api": "API",
-				"apiDescription": "Up {{uptime}} · Node {{node}}",
-				"database": "Database",
-				"databaseDown": "Can't reach PostgreSQL ({{code}})",
+				"apiDescription": "Çalışma süresi {{uptime}} · Node {{node}}",
+				"database": "Veritabanı",
+				"databaseDown": "PostgreSQL'e ulaşılamıyor ({{code}})",
 				"databaseVersion": "PostgreSQL {{version}}",
 				"latency": "{{ms}} ms",
-				"migrations_one": "{{count}} migration applied",
-				"migrations_other": "{{count}} migrations applied",
-				"realtime": "Live updates",
-				"realtimeConnections_one": "{{count}} open connection on this instance",
-				"realtimeConnections_other": "{{count}} open connections on this instance",
-				"realtimeInMemory": "delivered in memory",
-				"realtimeNotStarted": "WebSockets haven't started",
-				"realtimeRedis": "shared with other instances through Redis",
-				"realtimeRedisDown": "Redis is down, so only people on this instance get live updates",
+				"migrations_one": "{{count}} geçiş uygulandı",
+				"migrations_other": "{{count}} geçiş uygulandı",
+				"realtime": "Canlı güncellemeler",
+				"realtimeConnections_one": "Bu sunucuda {{count}} açık bağlantı",
+				"realtimeConnections_other": "Bu sunucuda {{count}} açık bağlantı",
+				"realtimeInMemory": "bellek içinde iletilir",
+				"realtimeNotStarted": "WebSocket bağlantıları başlatılmadı",
+				"realtimeRedis": "Redis üzerinden diğer sunucularla paylaşılır",
+				"realtimeRedisDown": "Redis çevrimdışı, bu nedenle yalnızca bu sunucudaki kullanıcılar canlı güncellemeleri alır",
 				"redis": "Redis",
-				"redisDown": "Can't reach Redis ({{code}})",
+				"redisDown": "Redis'e ulaşılamıyor ({{code}})",
 				"redisModes": {
-					"cluster": "Cluster",
+					"cluster": "Küme",
 					"sentinel": "Sentinel",
-					"standalone": "Standalone"
+					"standalone": "Tekil"
 				},
-				"redisNotConfigured": "Set REDIS_URL to share live updates across API instances.",
-				"redisOk": "{{mode}}, reachable",
-				"storage": "File storage",
-				"storageDown": "Can't reach the bucket ({{code}})",
-				"storageIncomplete": "Some S3 settings are missing, so uploads are off.",
-				"storageNotConfigured": "Set S3_ENDPOINT and S3_BUCKET to turn on uploads.",
-				"storageOk": "Bucket reachable",
-				"storageWarning": "Can't check the bucket with these credentials ({{code}}).",
-				"title": "Instance",
-				"version": "Kaneo version",
-				"versionUnknown": "Unknown"
+				"redisNotConfigured": "API sunucuları arasında canlı güncellemeleri paylaşmak için REDIS_URL ayarlayın.",
+				"redisOk": "{{mode}}, erişilebilir",
+				"storage": "Dosya depolama",
+				"storageDown": "Depolama alanına ulaşılamıyor ({{code}})",
+				"storageIncomplete": "Bazı S3 ayarları eksik olduğu için yüklemeler kapalı.",
+				"storageNotConfigured": "Yüklemeleri açmak için S3_ENDPOINT ve S3_BUCKET ayarlayın.",
+				"storageOk": "Depolama alanı erişilebilir",
+				"storageWarning": "Bu kimlik bilgileriyle depolama alanı kontrol edilemiyor ({{code}}).",
+				"title": "Sunucu",
+				"version": "Kaneo sürümü",
+				"versionUnknown": "Bilinmiyor"
 			},
 			"integrations": {
-				"available": "Available",
-				"connectedProjects_one": "Connected in {{count}} project",
-				"connectedProjects_other": "Connected in {{count}} projects",
-				"connectedUnknown": "Project count unavailable",
+				"available": "Kullanılabilir",
+				"connectedProjects_one": "{{count}} projede bağlı",
+				"connectedProjects_other": "{{count}} projede bağlı",
+				"connectedUnknown": "Proje sayısı alınamadı",
 				"instanceSetup": {
-					"down": "GitHub App unavailable",
-					"not_configured": "GitHub App not set up",
-					"ok": "GitHub App set up",
-					"warning": "Some GitHub App settings are missing"
+					"down": "GitHub App kullanılamıyor",
+					"not_configured": "GitHub App kurulu değil",
+					"ok": "GitHub App kurulu",
+					"warning": "Bazı GitHub App ayarları eksik"
 				},
-				"title": "Integrations"
+				"title": "Entegrasyonlar"
 			},
-			"loadError": "System status could not be loaded.",
-			"refresh": "Refresh",
-			"refreshing": "Checking…",
-			"retry": "Retry",
+			"loadError": "Sistem durumu yüklenemedi.",
+			"refresh": "Yenile",
+			"refreshing": "Kontrol ediliyor…",
+			"retry": "Tekrar dene",
 			"setupStatus": {
-				"down": "Down",
-				"not_configured": "Not configured",
-				"ok": "Configured",
-				"warning": "Incomplete"
+				"down": "Çevrimdışı",
+				"not_configured": "Yapılandırılmadı",
+				"ok": "Yapılandırıldı",
+				"warning": "Eksik"
 			},
 			"signIn": {
-				"emailOtpSignIn": "Email sign-in codes",
-				"guestAccess": "Guest access",
-				"off": "Off",
-				"on": "On",
-				"passwordRegistration": "Sign-up with a password",
-				"passwordSignIn": "Email and password sign-in",
-				"registration": "Registration",
-				"title": "Sign-in",
-				"workspaceCreation": "Workspace creation",
-				"customProvider": "OAuth or OpenID Connect"
+				"emailOtpSignIn": "E-posta giriş kodları",
+				"guestAccess": "Misafir erişimi",
+				"off": "Kapalı",
+				"on": "Açık",
+				"passwordRegistration": "Şifre ile kayıt",
+				"passwordSignIn": "E-posta ve şifre ile giriş",
+				"registration": "Kayıt",
+				"title": "Giriş",
+				"workspaceCreation": "Çalışma alanı oluşturma",
+				"customProvider": "OAuth veya OpenID Connect"
 			},
 			"status": {
-				"down": "Down",
-				"not_configured": "Not configured",
-				"ok": "Operational",
-				"warning": "Warning"
+				"down": "Çevrimdışı",
+				"not_configured": "Yapılandırılmadı",
+				"ok": "Çalışıyor",
+				"warning": "Uyarı"
 			},
-			"title": "System",
+			"title": "Sistem",
 			"toast": {
-				"testEmailError": "The test email could not be sent.",
-				"testEmailSent": "Test email sent to {{to}}"
+				"testEmailError": "Test e-postası gönderilemedi.",
+				"testEmailSent": "Test e-postası {{to}} adresine gönderildi"
 			}
 		},
 		"adminOverview": {
-			"activeUsers": "Active (30 days)",
-			"archivedWorkspaces": "Archived",
-			"configurationWarnings": "Configuration warnings",
-			"disabledUsers": "Disabled users",
-			"loadError": "Could not load the overview.",
-			"noActions": "No administrative actions",
-			"noUsers": "No users",
-			"recentActions": "Recent administrative actions",
-			"recentUsers": "Recent users",
-			"services": "Services",
-			"title": "Overview",
-			"totalUsers": "Total users",
-			"viewAuditLog": "View audit log",
-			"viewSystem": "View system",
-			"viewUsers": "View users",
+			"activeUsers": "Etkin (30 gün)",
+			"archivedWorkspaces": "Arşivlendi",
+			"configurationWarnings": "Yapılandırma uyarıları",
+			"disabledUsers": "Devre dışı kullanıcılar",
+			"loadError": "Genel bakış yüklenemedi.",
+			"noActions": "Yönetici işlemi yok",
+			"noUsers": "Kullanıcı yok",
+			"recentActions": "Son yönetici işlemleri",
+			"recentUsers": "Son kullanıcılar",
+			"services": "Hizmetler",
+			"title": "Genel bakış",
+			"totalUsers": "Toplam kullanıcı",
+			"viewAuditLog": "Denetim günlüğünü görüntüle",
+			"viewSystem": "Sistemi görüntüle",
+			"viewUsers": "Kullanıcıları görüntüle",
 			"warnings": {
-				"noSecondAdmin": "Only one administrator has access. Assign a second admin in User management.",
-				"redisUnreachable": "Redis is unavailable. Check the connection.",
-				"registrationWithoutEmail": "Registration is open without email. Configure SMTP or set DISABLE_REGISTRATION=true.",
-				"smtpNotConfigured": "Email is not configured. Set SMTP_HOST and SMTP_FROM.",
-				"smtpUnreachable": "Email is unavailable. Check SMTP settings.",
-				"storageIncomplete": "Storage setup is incomplete. Check S3 settings.",
-				"storageUnreachable": "Storage needs attention. Check S3 access."
+				"noSecondAdmin": "Yalnızca bir yöneticinin erişimi var. Kullanıcı yönetiminden ikinci bir yönetici atayın.",
+				"redisUnreachable": "Redis kullanılamıyor. Bağlantıyı kontrol edin.",
+				"registrationWithoutEmail": "Kayıt e-posta olmadan açık. SMTP yapılandırın veya DISABLE_REGISTRATION=true ayarlayın.",
+				"smtpNotConfigured": "E-posta yapılandırılmamış. SMTP_HOST ve SMTP_FROM ayarlayın.",
+				"smtpUnreachable": "E-posta kullanılamıyor. SMTP ayarlarını kontrol edin.",
+				"storageIncomplete": "Depolama kurulumu eksik. S3 ayarlarını kontrol edin.",
+				"storageUnreachable": "Depolama dikkat gerektiriyor. S3 erişimini kontrol edin."
 			},
-			"workspaces": "Workspaces"
+			"workspaces": "Çalışma alanları"
 		},
 		"adminRoles": {
-			"actions": "Actions for {{name}}",
-			"allPermissions": "All permissions",
-			"builtIn": "Built-in",
-			"create": "New role",
-			"deleteTitle": "Delete {{name}}?",
+			"actions": "{{name}} için işlemler",
+			"allPermissions": "Tüm izinler",
+			"builtIn": "Yerleşik",
+			"create": "Yeni rol",
+			"deleteTitle": "{{name}} silinsin mi?",
 			"dialog": {
-				"create": "Create role",
-				"createTitle": "New role",
-				"editTitle": "Edit role",
-				"name": "Name",
-				"nameHint": "Use 2–32 lowercase letters, digits, or hyphens, starting with a letter.",
-				"save": "Save"
+				"create": "Rol oluştur",
+				"createTitle": "Yeni rol",
+				"editTitle": "Rolü düzenle",
+				"name": "Ad",
+				"nameHint": "Bir harfle başlayan 2-32 küçük harf, rakam veya tire kullanın.",
+				"save": "Kaydet"
 			},
-			"edit": "Edit",
+			"edit": "Düzenle",
 			"groups": {
-				"instance": "Instance",
-				"users": "Users",
-				"workspaces": "Workspaces"
+				"instance": "Sunucu",
+				"users": "Kullanıcılar",
+				"workspaces": "Çalışma alanları"
 			},
-			"listTitle": "All roles",
-			"loadError": "Roles could not be loaded.",
-			"noPermissions": "No permissions",
-			"permissionCount_one": "{{count}} permission",
-			"permissionCount_other": "{{count}} permissions",
+			"listTitle": "Tüm roller",
+			"loadError": "Roller yüklenemedi.",
+			"noPermissions": "İzin yok",
+			"permissionCount_one": "{{count}} izin",
+			"permissionCount_other": "{{count}} izin",
 			"permissions": {
-				"auditRead": "View the audit log",
-				"instanceSettings": "Change instance settings",
-				"systemRead": "View system status",
-				"usersApiKeys": "View and revoke API keys",
-				"usersCreate": "Create users",
-				"usersCredentials": "Send password reset and verification emails",
-				"usersDelete": "Delete users",
-				"usersDisable": "Deactivate and reactivate users",
-				"usersRead": "View users",
-				"usersSessions": "View and end sessions",
-				"usersUpdate": "Edit users and their roles",
-				"workspacesArchive": "Archive and restore workspaces",
-				"workspacesDelete": "Delete workspaces",
-				"workspacesManage": "Manage workspace members",
-				"workspacesRead": "View workspaces and members"
+				"auditRead": "Denetim günlüğünü görüntüle",
+				"instanceSettings": "Sunucu ayarlarını değiştir",
+				"systemRead": "Sistem durumunu görüntüle",
+				"usersApiKeys": "API anahtarlarını görüntüle ve iptal et",
+				"usersCreate": "Kullanıcı oluştur",
+				"usersCredentials": "Şifre sıfırlama ve doğrulama e-postaları gönder",
+				"usersDelete": "Kullanıcıları sil",
+				"usersDisable": "Kullanıcıları devre dışı bırak ve yeniden etkinleştir",
+				"usersRead": "Kullanıcıları görüntüle",
+				"usersSessions": "Oturumları görüntüle ve sonlandır",
+				"usersUpdate": "Kullanıcıları ve rollerini düzenle",
+				"workspacesArchive": "Çalışma alanlarını arşivle ve geri yükle",
+				"workspacesDelete": "Çalışma alanlarını sil",
+				"workspacesManage": "Çalışma alanı üyelerini yönet",
+				"workspacesRead": "Çalışma alanlarını ve üyeleri görüntüle"
 			},
-			"title": "Roles",
+			"title": "Roller",
 			"toast": {
-				"created": "Role created",
-				"deleted": "Role deleted",
-				"error": "The role could not be saved.",
-				"updated": "Role updated"
+				"created": "Rol oluşturuldu",
+				"deleted": "Rol silindi",
+				"error": "Rol kaydedilemedi.",
+				"updated": "Rol güncellendi"
 			},
-			"userCount_one": "{{count}} user",
-			"userCount_other": "{{count}} users",
-			"viewUsers": "View users"
+			"userCount_one": "{{count}} kullanıcı",
+			"userCount_other": "{{count}} kullanıcı",
+			"viewUsers": "Kullanıcıları görüntüle"
 		},
 		"adminSettings": {
-			"defaultRole": "Default role for new users",
-			"general": "General",
-			"instanceName": "Instance name",
-			"instanceUrl": "Instance URL",
-			"instanceUrlMissing": "Set KANEO_CLIENT_URL",
-			"integrations": "Integrations",
-			"loadError": "Couldn't load instance settings.",
-			"lockedByEnv": "Set by {{name}}",
-			"passwordRegistrationEnabled": "Email and password sign-up",
-			"registration": "Registration",
-			"registrationEnabled": "Open registration",
-			"requireEmailVerification": "Require email verification",
+			"defaultRole": "Yeni kullanıcılar için varsayılan rol",
+			"general": "Genel",
+			"instanceName": "Sunucu adı",
+			"instanceUrl": "Sunucu URL'si",
+			"instanceUrlMissing": "KANEO_CLIENT_URL ayarlayın",
+			"integrations": "Entegrasyonlar",
+			"loadError": "Sunucu ayarları yüklenemedi.",
+			"lockedByEnv": "{{name}} ile ayarlandı",
+			"passwordRegistrationEnabled": "E-posta ve şifre ile kayıt",
+			"registration": "Kayıt",
+			"registrationEnabled": "Açık kayıt",
+			"requireEmailVerification": "E-posta doğrulaması zorunlu",
 			"requiresSmtp": "SMTP gerekli",
-			"signInProviders": "Sign-in providers",
-			"title": "Settings",
+			"signInProviders": "Giriş sağlayıcıları",
+			"title": "Ayarlar",
 			"toast": {
-				"error": "Couldn't save settings",
-				"saved": "Settings saved"
+				"error": "Ayarlar kaydedilemedi",
+				"saved": "Ayarlar kaydedildi"
 			},
-			"workspaceCreationRestricted": "Only administrators can create workspaces",
-			"workspaces": "Workspaces",
-			"save": "Save"
+			"workspaceCreationRestricted": "Yalnızca yöneticiler çalışma alanı oluşturabilir",
+			"workspaces": "Çalışma alanları",
+			"save": "Kaydet"
 		},
 		"adminWebhooks": {
-			"actions": "Actions for {{url}}",
-			"add": "Add webhook",
-			"attempts_one": "{{count}} attempt",
-			"attempts_other": "{{count}} attempts",
-			"categories": "Events",
-			"deleteTitle": "Delete webhook?",
-			"deliveries": "Recent deliveries",
-			"disabled": "Disabled",
-			"edit": "Edit webhook",
-			"empty": "No webhooks",
-			"enabled": "Enabled",
+			"actions": "{{url}} için işlemler",
+			"add": "Webhook ekle",
+			"attempts_one": "{{count}} deneme",
+			"attempts_other": "{{count}} deneme",
+			"categories": "Olaylar",
+			"deleteTitle": "Webhook silinsin mi?",
+			"deliveries": "Son teslimler",
+			"disabled": "Devre dışı",
+			"edit": "Webhook'u düzenle",
+			"empty": "Webhook yok",
+			"enabled": "Etkin",
 			"errors": {
-				"destination": "Destination blocked",
-				"disabled": "Webhook disabled",
-				"http": "HTTP error",
-				"interrupted": "Delivery interrupted",
-				"network": "Connection failed",
-				"response": "Invalid response",
-				"signing": "Signing failed",
-				"timeout": "Timed out"
+				"destination": "Hedef engellendi",
+				"disabled": "Webhook devre dışı",
+				"http": "HTTP hatası",
+				"interrupted": "Teslim kesintiye uğradı",
+				"network": "Bağlantı başarısız oldu",
+				"response": "Geçersiz yanıt",
+				"signing": "İmzalama başarısız oldu",
+				"timeout": "Zaman aşımına uğradı"
 			},
-			"failed": "Failed",
+			"failed": "Başarısız",
 			"httpStatus": "HTTP {{status}}",
-			"loadError": "Webhooks could not be loaded.",
-			"noDeliveries": "No deliveries",
-			"pending": "Pending",
-			"rotate": "Rotate secret",
-			"rotateTitle": "Rotate signing secret?",
-			"saveError": "The webhook could not be saved.",
-			"secretTitle": "Signing secret — save it now",
-			"sendTest": "Send test",
-			"setup": "Set NOTIFICATION_SECRET_ENCRYPTION_KEY to create webhooks.",
-			"signingSecret": "Signing secret",
-			"succeeded": "Delivered",
-			"testEvent": "Test event",
-			"testQueued": "Test event queued.",
-			"title": "Webhooks",
+			"loadError": "Webhook'lar yüklenemedi.",
+			"noDeliveries": "Teslim yok",
+			"pending": "Bekliyor",
+			"rotate": "Gizli anahtarı yenile",
+			"rotateTitle": "İmzalama gizli anahtarı yenilensin mi?",
+			"saveError": "Webhook kaydedilemedi.",
+			"secretTitle": "İmzalama gizli anahtarı: şimdi kaydedin",
+			"sendTest": "Test gönder",
+			"setup": "Webhook oluşturmak için NOTIFICATION_SECRET_ENCRYPTION_KEY ayarlayın.",
+			"signingSecret": "İmzalama gizli anahtarı",
+			"succeeded": "Teslim edildi",
+			"testEvent": "Test olayı",
+			"testQueued": "Test olayı sıraya alındı.",
+			"title": "Webhook'lar",
 			"url": "URL",
-			"save": "Save"
+			"save": "Kaydet"
 		},
 		"tangledIntegration": {
-			"active": "Enable this connection",
-			"baseUrl": "Tangled read API origin",
-			"branchPattern": "Branch naming pattern",
-			"connect": "Connect Tangled",
-			"disconnectDescription": "This removes the connection and its managed links. Manual links and tasks remain.",
-			"disconnectTitle": "Disconnect Tangled?",
-			"instructions": "Choose a spindle in Tangled, then create a signed webhook using the URL below. The Kaneo API must be publicly reachable without redirects. Pull request events are not linked automatically.",
-			"loadError": "Could not load the Tangled connection.",
-			"outcomeEmpty": "No Tangled deliveries have been processed yet.",
-			"outcomeError": "Could not load the latest delivery result.",
-			"outcomeLoading": "Loading the latest delivery result…",
+			"active": "Bu bağlantıyı etkinleştir",
+			"baseUrl": "Tangled okuma API kaynağı",
+			"branchPattern": "Dal adlandırma deseni",
+			"connect": "Tangled bağla",
+			"disconnectDescription": "Bu işlem bağlantıyı ve yönetilen bağlantıları kaldırır. Manuel bağlantılar ve talepler kalır.",
+			"disconnectTitle": "Tangled bağlantısı kesilsin mi?",
+			"instructions": "Tangled'da bir spindle seçin, ardından aşağıdaki URL ile imzalı bir webhook oluşturun. Kaneo API'si yönlendirme olmadan herkese açık erişilebilir olmalıdır. Pull request olayları otomatik olarak bağlanmaz.",
+			"loadError": "Tangled bağlantısı yüklenemedi.",
+			"outcomeEmpty": "Henüz işlenmiş bir Tangled teslimi yok.",
+			"outcomeError": "Son teslim sonucu yüklenemedi.",
+			"outcomeLoading": "Son teslim sonucu yükleniyor…",
 			"outcomes": {
-				"branchConflict": "The branch is linked to a different task. Review the existing link.",
-				"branchLinked": "A branch was linked to a task.",
-				"branchUnchanged": "The branch link is up to date.",
-				"branchUnmatched": "The branch name does not match this project's pattern.",
-				"prUnsupported": "Pull request events cannot be linked automatically yet.",
-				"repositoryChanged": "The repository identity changed. Verify and update the connection.",
-				"tagIgnored": "Tag updates are not linked to tasks.",
-				"taskNotFound": "No task matches the branch name.",
-				"upstreamFailed": "Could not read the current branch from Tangled. Check the read API and retry.",
-				"branchMissing": "The branch no longer exists. Scheduled reconciliation removes its link."
+				"branchConflict": "Dal farklı bir talebe bağlı. Mevcut bağlantıyı inceleyin.",
+				"branchLinked": "Bir dal bir talebe bağlandı.",
+				"branchUnchanged": "Dal bağlantısı güncel.",
+				"branchUnmatched": "Dal adı bu projenin deseniyle eşleşmiyor.",
+				"prUnsupported": "Pull request olayları henüz otomatik olarak bağlanamıyor.",
+				"repositoryChanged": "Depo kimliği değişti. Bağlantıyı doğrulayıp güncelleyin.",
+				"tagIgnored": "Etiket güncellemeleri taleplere bağlanmaz.",
+				"taskNotFound": "Dal adıyla eşleşen talep bulunamadı.",
+				"upstreamFailed": "Tangled üzerinden mevcut dal okunamadı. Okuma API'sini kontrol edip tekrar deneyin.",
+				"branchMissing": "Dal artık mevcut değil. Zamanlanmış uzlaştırma bağlantıyı kaldırır."
 			},
-			"removed": "Tangled connection removed",
-			"removeError": "Could not disconnect Tangled. Try again.",
-			"repositoryDid": "Repository DID",
-			"repositoryId": "Webhook repository identity (owner DID/name)",
-			"repositoryUrl": "Repository URL",
-			"retry": "Retry",
-			"saved": "Tangled connection saved",
-			"saveError": "Could not save the Tangled connection. Check the repository identity and read API, then retry.",
-			"secret": "Webhook secret",
-			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
-			"webhookUrl": "Webhook URL",
-			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
+			"removed": "Tangled bağlantısı kaldırıldı",
+			"removeError": "Tangled bağlantısı kesilemedi. Tekrar deneyin.",
+			"repositoryDid": "Depo DID",
+			"repositoryId": "Webhook depo kimliği (sahip DID/ad)",
+			"repositoryUrl": "Depo URL'si",
+			"retry": "Tekrar dene",
+			"saved": "Tangled bağlantısı kaydedildi",
+			"saveError": "Tangled bağlantısı kaydedilemedi. Depo kimliğini ve okuma API'sini kontrol edip tekrar deneyin.",
+			"secret": "Webhook gizli anahtarı",
+			"secretHint": "Mevcut gizli anahtarı korumak için boş bırakın. Tangled'da aynı gizli anahtarı kullanın.",
+			"webhookUrl": "Webhook URL'si",
+			"repositoryDidHint": "Depo DID değerini değiştirmek için Tangled bağlantısını kesip yeniden bağlayın."
 		}
 	},
 	"navigation": {
@@ -2959,10 +2963,10 @@
 			"invitations": "Davetler",
 			"more": "Daha fazla",
 			"backToBoard": "Panoya dön",
-			"home": "Home",
-			"inbox": "Inbox",
-			"invitePeople": "Invite people",
-			"myTasks": "My tasks"
+			"home": "Ana Sayfa",
+			"inbox": "Gelen Kutusu",
+			"invitePeople": "Kişileri davet et",
+			"myTasks": "Taleplerim"
 		},
 		"projectList": {
 			"viewProject": "Projeyi Görüntüle",
@@ -3189,24 +3193,24 @@
 			"days_other": "{{count}} gün"
 		},
 		"inbox": {
-			"back": "Inbox",
-			"earlier": "Earlier",
-			"emptyFilter": "Nothing here",
+			"back": "Gelen Kutusu",
+			"earlier": "Daha önce",
+			"emptyFilter": "Burada hiçbir şey yok",
 			"filters": {
-				"all": "All",
-				"label": "Filter notifications",
-				"mentions": "Mentions",
-				"unread": "Unread"
+				"all": "Tümü",
+				"label": "Bildirimleri filtrele",
+				"mentions": "Bahsetmeler",
+				"unread": "Okunmamış"
 			},
-			"openTask": "Open task",
-			"pageTitle": "Inbox",
-			"recentActivity": "Recent activity",
-			"selectPrompt": "Select a notification to read it",
-			"taskUnavailable": "This task is no longer available.",
-			"today": "Today",
-			"unread": "Unread",
-			"loadError": "Notifications couldn't be loaded.",
-			"taskLoadError": "This task couldn’t be loaded.",
+			"openTask": "Talebi aç",
+			"pageTitle": "Gelen Kutusu",
+			"recentActivity": "Son etkinlikler",
+			"selectPrompt": "Okumak için bir bildirim seçin",
+			"taskUnavailable": "Bu talep artık kullanılamıyor.",
+			"today": "Bugün",
+			"unread": "Okunmamış",
+			"loadError": "Bildirimler yüklenemedi.",
+			"taskLoadError": "Bu talep yüklenemedi.",
 			"actionError": "Gelen kutun güncellenemedi. Tekrar dene.",
 			"readCleared": "Okunmuş bildirimler silindi"
 		}
@@ -3319,15 +3323,15 @@
 					"renderFailed": "Mermaid diyagramı oluşturulamadı"
 				}
 			},
-			"importedFrom": "Imported from {{source}}",
-			"importedBy": "Imported by {{name}}",
+			"importedFrom": "{{source}} üzerinden içe aktarıldı",
+			"importedBy": "{{name}} tarafından içe aktarıldı",
 			"commentedOnForge": "{{forge}}'da yorum yaptı",
 			"deleted": "Yorum silindi",
 			"deleteDescription": "Bu yorum kalıcı olarak silinecek.",
 			"deleteTitle": "Yorum silinsin mi?",
 			"failedToDelete": "Yorum silinemedi"
 		},
-		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
+		"movedFromOtherProject": "talebi başka bir projeden \"{{to}}\" projesine taşıdı"
 	},
 	"tasks": {
 		"dateFilter": {
@@ -3377,7 +3381,7 @@
 			"ticketAmbiguous": "Talep kimliği birden fazla talep ile eşleşiyor",
 			"ticketAmbiguousDescription": "{{ticketId}} bu çalışma alanındaki birden fazla projedeki taleplerle eşleşiyor. Bağlantının çalışması için bu projelerden birine farklı bir anahtar verin.",
 			"ticketNotFoundDescription": "Bu çalışma alanında {{ticketId}} kimliğine sahip bir talep yok veya bu talebe erişiminiz yok.",
-			"customFields": "Custom Fields"
+			"customFields": "Özel Alanlar"
 		},
 		"detail": {
 			"subtaskOf": "Şunun alt talebi:",
@@ -3483,16 +3487,16 @@
 					"renderFailed": "Mermaid diyagramı oluşturulamadı"
 				},
 				"image": {
-					"large": "Large",
-					"medium": "Medium",
-					"reset": "Reset size",
-					"resizeHandle": "Resize image",
-					"small": "Small"
+					"large": "Büyük",
+					"medium": "Orta",
+					"reset": "Boyutu sıfırla",
+					"resizeHandle": "Görseli yeniden boyutlandır",
+					"small": "Küçük"
 				},
-				"saved": "Saved",
-				"saving": "Saving…",
-				"saveFailed": "Changes could not be saved",
-				"retrySave": "Retry"
+				"saved": "Kaydedildi",
+				"saving": "Kaydediliyor…",
+				"saveFailed": "Değişiklikler kaydedilemedi",
+				"retrySave": "Tekrar dene"
 			}
 		},
 		"entity": {
@@ -3531,7 +3535,20 @@
 			"deleteAction": "Talebi Sil",
 			"completeAria": "Alt talebi tamamlandı olarak işaretle",
 			"progress": "{{total}} alt görevin {{completed}} tanesi tamamlandı",
-			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask."
+			"noCompletionColumn": "Bu projede bu alt talebi tamamlamak veya yeniden açmak için eşleşen bir sütun yok.",
+			"removeChild": "{{title}} alt görevinin bağlantısını kaldır",
+			"removeParent": "{{title}} üst görevinin bağlantısını kaldır",
+			"unlink": "Bağlantıyı kaldır",
+			"unlinkError": "Görev bağlantısı kaldırılamadı",
+			"addExisting": "Mevcut alt görevi bağla",
+			"chooseParent": "Üst görevi bağla",
+			"create": "Alt görev oluştur",
+			"linkError": "Görev bağlanamadı",
+			"loading": "Görevler yükleniyor...",
+			"searchError": "Görevler yüklenemedi",
+			"searchPlaceholder": "Görevlerde ara...",
+			"searchPrompt": "Görev aramak için yazın",
+			"parentIndicator": "{{title}} görevinin alt görevi"
 		},
 		"properties": {
 			"title": "Özellikler",
@@ -3683,9 +3700,9 @@
 				"include": "içerir",
 				"exclude": "içermez"
 			},
-			"allCustomFieldValues": "All values",
-			"noCustomFieldValues": "No custom field values",
-			"noValuesUsedYet": "No values used yet"
+			"allCustomFieldValues": "Tüm değerler",
+			"noCustomFieldValues": "Özel alan değeri yok",
+			"noValuesUsedYet": "Henüz kullanılan değer yok"
 		},
 		"gantt": {
 			"searchPlaceholder": "Zamanlanmış talep ara...",
@@ -3701,11 +3718,11 @@
 			"resizeStart": "Başlangıç tarihini yeniden boyutlandır",
 			"resizeDue": "Bitiş tarihini yeniden boyutlandır",
 			"taskAriaLabel": "{{title}}: açmak veya taşımak için sürükleyin",
-			"jumpToToday": "Jump to today",
-			"previousPeriod": "Previous period",
-			"nextPeriod": "Next period",
-			"periodStart": "Timeline start date",
-			"showTaskDates": "Show task dates"
+			"jumpToToday": "Bugüne git",
+			"previousPeriod": "Önceki dönem",
+			"nextPeriod": "Sonraki dönem",
+			"periodStart": "Zaman çizelgesi başlangıç tarihi",
+			"showTaskDates": "Talep tarihlerini göster"
 		},
 		"delete": {
 			"title": "Talep Silinsin mi?",
@@ -3826,8 +3843,8 @@
 			}
 		},
 		"calendar": {
-			"wrapTaskTitles": "Wrap task titles",
-			"showAllTasks": "Show all tasks per day",
+			"wrapTaskTitles": "Talep başlıklarını satıra sığdır",
+			"showAllTasks": "Günde tüm talepleri göster",
 			"dayTasksAriaLabel": "{{date}} için tüm talepleri göster",
 			"moreTasks": "+{{count}} daha",
 			"nextMonth": "Sonraki ay",
@@ -3841,11 +3858,11 @@
 			"loadError": "Talepler yüklenemedi.",
 			"noTasksThisMonth": "Bu ay planlanmış bir şey yok"
 		},
-		"descriptionSearchLoading": "Searching full descriptions…",
-		"descriptionSearchError": "Description search failed. Results may be incomplete.",
-		"descriptionRetry": "Retry",
-		"descriptionLoading": "Loading description…",
-		"descriptionLoadError": "The description could not be loaded. Retry to load the current version.",
+		"descriptionSearchLoading": "Tam açıklamalarda aranıyor…",
+		"descriptionSearchError": "Açıklama araması başarısız oldu. Sonuçlar eksik olabilir.",
+		"descriptionRetry": "Tekrar dene",
+		"descriptionLoading": "Açıklama yükleniyor…",
+		"descriptionLoadError": "Açıklama yüklenemedi. Güncel sürümü yüklemek için tekrar deneyin.",
 		"checklistProgress": "{{total}} kontrol listesi öğesinin {{completed}} tanesi tamamlandı",
 		"customFields": {
 			"fields": "Alanlar",
@@ -3864,7 +3881,7 @@
 			"manage": "Alanları yönet"
 		},
 		"board": {
-			"reorderFailed": "Could not move task. Please try again.",
+			"reorderFailed": "Talep taşınamadı. Lütfen tekrar deneyin.",
 			"keyboardInstructions": "Önizleme için Boşluk, bu talebi açmak için Enter tuşuna basın. Taşımak için Alt veya Option ile ok tuşlarını kullanın.",
 			"loadErrorTitle": "Bu pano yüklenmedi",
 			"loadErrorDescription": "Görevler alınırken bir sorun oluştu. Bağlantınızı kontrol edip tekrar deneyin.",
@@ -3905,9 +3922,9 @@
 			"label": "Etkin filtreler",
 			"removeFilter": "{{name}} filtresini kaldır",
 			"noMatches": "Aramanızla veya filtrelerinizle eşleşen görev yok.",
-			"customFieldsLoading": "Loading custom-field values. Results are shown without custom-field filters.",
-			"customFieldsRefreshError": "Custom-field values could not be refreshed. Results may be out of date.",
-			"customFieldsUnavailable": "Custom-field values could not be loaded. Results are shown without custom-field filters."
+			"customFieldsLoading": "Özel alan değerleri yükleniyor. Sonuçlar özel alan filtreleri olmadan gösteriliyor.",
+			"customFieldsRefreshError": "Özel alan değerleri yenilenemedi. Sonuçlar güncel olmayabilir.",
+			"customFieldsUnavailable": "Özel alan değerleri yüklenemedi. Sonuçlar özel alan filtreleri olmadan gösteriliyor."
 		},
 		"filterMenu": {
 			"addFilter": "Filtre ekle…",
@@ -4018,11 +4035,11 @@
 			"reorderHandle": "Projeyi yeniden sırala",
 			"reorderError": "Projeler yeniden sıralanamadı",
 			"unavailable": {
-				"backToWorkspace": "Back to workspace",
-				"noAccessDescription": "Ask a workspace admin to give you access.",
-				"noAccessTitle": "You don't have access to this project",
-				"notFoundDescription": "This project doesn't exist or has been deleted.",
-				"notFoundTitle": "Project not found"
+				"backToWorkspace": "Çalışma alanına dön",
+				"noAccessDescription": "Erişim istemek için bir çalışma alanı yöneticisine başvurun.",
+				"noAccessTitle": "Bu projeye erişiminiz yok",
+				"notFoundDescription": "Bu proje mevcut değil veya silinmiş.",
+				"notFoundTitle": "Proje bulunamadı"
 			}
 		},
 		"search": {
@@ -4060,65 +4077,65 @@
 		},
 		"home": {
 			"activity": {
-				"commented": "commented",
-				"empty": "Nothing has happened in the last 30 days.",
-				"loadError": "Activity couldn't be loaded.",
-				"title": "Activity",
-				"updated": "updated the task"
+				"commented": "yorum yaptı",
+				"empty": "Son 30 günde hiçbir şey olmadı.",
+				"loadError": "Etkinlik yüklenemedi.",
+				"title": "Etkinlik",
+				"updated": "talebi güncelledi"
 			},
 			"greeting": {
-				"afternoon": "Good afternoon",
-				"evening": "Good evening",
-				"morning": "Good morning"
+				"afternoon": "İyi günler",
+				"evening": "İyi akşamlar",
+				"morning": "Günaydın"
 			},
-			"newTask": "New task",
-			"pageTitle": "Home",
+			"newTask": "Yeni talep",
+			"pageTitle": "Ana Sayfa",
 			"projects": {
-				"all": "All projects",
-				"tasks_one": "{{count}} task",
-				"tasks_other": "{{count}} tasks",
-				"title": "Your projects",
-				"loadError": "Projects couldn't be loaded."
+				"all": "Tüm projeler",
+				"tasks_one": "{{count}} talep",
+				"tasks_other": "{{count}} talep",
+				"title": "Projeleriniz",
+				"loadError": "Projeler yüklenemedi."
 			},
 			"upNext": {
-				"assigned_one": "{{count}} assigned to you",
-				"assigned_other": "{{count}} assigned to you",
-				"title": "Up next",
-				"viewAll": "View all"
+				"assigned_one": "Size atanan {{count}} talep",
+				"assigned_other": "Size atanan {{count}} talep",
+				"title": "Sıradakiler",
+				"viewAll": "Tümünü gör"
 			},
 			"week": {
-				"more_one": "+{{count}} more",
-				"more_other": "+{{count}} more",
-				"truncated": "The week preview includes only the first {{shown}} of {{total}} assigned tasks."
+				"more_one": "+{{count}} daha",
+				"more_other": "+{{count}} daha",
+				"truncated": "Hafta önizlemesi size atanan {{total}} talebin yalnızca ilk {{shown}} tanesini içerir."
 			}
 		},
 		"myTasks": {
-			"emptyDescription": "Tasks assigned to you across this workspace show up here.",
+			"emptyDescription": "Bu çalışma alanında size atanan talepler burada görünür.",
 			"groupBy": {
-				"dueDate": "Due date",
-				"label": "Group by",
-				"project": "Project"
+				"dueDate": "Bitiş tarihi",
+				"label": "Grupla",
+				"project": "Proje"
 			},
-			"pageTitle": "My tasks",
-			"truncated": "Showing the first {{shown}} of {{total}} tasks."
+			"pageTitle": "Taleplerim",
+			"truncated": "{{total}} talebin ilk {{shown}} tanesi gösteriliyor."
 		},
 		"myWork": {
 			"due": {
-				"later": "Later",
-				"noDueDate": "No due date",
-				"overdue": "Overdue",
-				"thisWeek": "This week",
-				"today": "Today",
-				"tomorrow": "Tomorrow"
+				"later": "Daha sonra",
+				"noDueDate": "Bitiş tarihi yok",
+				"overdue": "Gecikmiş",
+				"thisWeek": "Bu hafta",
+				"today": "Bugün",
+				"tomorrow": "Yarın"
 			},
-			"empty": "Nothing assigned to you",
-			"loadError": "Your tasks couldn't be loaded."
+			"empty": "Size atanmış bir şey yok",
+			"loadError": "Talepleriniz yüklenemedi."
 		},
 		"archived": {
-			"description": "Contact an administrator to restore access.",
-			"manage": "Manage workspaces",
-			"otherWorkspaces": "Go to workspaces",
-			"title": "Workspace archived"
+			"description": "Erişimi geri yüklemek için bir yöneticiyle iletişime geçin.",
+			"manage": "Çalışma alanlarını yönet",
+			"otherWorkspaces": "Çalışma alanlarına git",
+			"title": "Çalışma alanı arşivlendi"
 		}
 	},
 	"team": {
@@ -4160,7 +4177,7 @@
 				"role": "Rol",
 				"joined": "Katılım",
 				"actions": "İşlemler",
-				"projects": "Projects"
+				"projects": "Projeler"
 			},
 			"memberRolePending": "{{role}} (Beklemede)",
 			"ariaCancelInvitation": "Daveti iptal et",
@@ -4180,25 +4197,25 @@
 			"ariaInvitationActions": "Davet işlemleri"
 		},
 		"projectAccess": {
-			"allProjects": "All projects",
-			"allProjectsDescription": "Access every project in this workspace, including new ones.",
-			"description": "Choose which projects this person can see.",
-			"dialogDescription": "Choose which projects {{name}} can access.",
-			"dialogTitle": "Project access",
-			"editAria": "Change project access for {{name}} ({{access}})",
-			"label": "Project access",
-			"noProjects": "No projects in this workspace yet.",
-			"projectCount_one": "{{count}} project",
-			"projectCount_other": "{{count}} projects",
-			"projectsLabel": "Projects",
-			"save": "Save",
-			"selectAtLeastOne": "Choose at least one project.",
-			"selectedProjects": "Selected projects",
-			"selectedProjectsDescription": "Only access the projects you choose.",
-			"updateError": "Failed to update project access",
-			"updateSuccess": "Project access updated",
-			"archived": "Archived",
-			"allProjectsUnavailable": "Your own access is limited, so you can only give access to selected projects."
+			"allProjects": "Tüm projeler",
+			"allProjectsDescription": "Yeni projeler dahil bu çalışma alanındaki tüm projelere erişim.",
+			"description": "Bu kişinin hangi projeleri görebileceğini seçin.",
+			"dialogDescription": "{{name}} kullanıcısının hangi projelere erişebileceğini seçin.",
+			"dialogTitle": "Proje erişimi",
+			"editAria": "{{name}} için proje erişimini değiştir ({{access}})",
+			"label": "Proje erişimi",
+			"noProjects": "Bu çalışma alanında henüz proje yok.",
+			"projectCount_one": "{{count}} proje",
+			"projectCount_other": "{{count}} proje",
+			"projectsLabel": "Projeler",
+			"save": "Kaydet",
+			"selectAtLeastOne": "En az bir proje seçin.",
+			"selectedProjects": "Seçili projeler",
+			"selectedProjectsDescription": "Yalnızca seçtiğiniz projelere erişim.",
+			"updateError": "Proje erişimi güncellenemedi",
+			"updateSuccess": "Proje erişimi güncellendi",
+			"archived": "Arşivlendi",
+			"allProjectsUnavailable": "Kendi erişiminiz sınırlı olduğu için yalnızca seçili projelere erişim verebilirsiniz."
 		}
 	},
 	"publicProject": {
@@ -4239,220 +4256,220 @@
 		}
 	},
 	"press": {
-		"title": "Press kit",
-		"headline": "Kaneo press kit",
-		"intro": "Kaneo logos and product screenshots for articles, videos, and other media.",
-		"description": "Kaneo press resources: product information, logos, screenshots, and contact details for journalists and creators.",
-		"downloadKit": "Download all assets",
-		"boilerplateTitle": "About Kaneo",
-		"boilerplate": "Kaneo is an open-source project management platform created by Andrej Acevski. Teams can organize tasks in board and list views, assign work, set priorities and due dates, and connect GitHub. Kaneo is available under the MIT license for self-hosting, or as a managed service through Kaneo Cloud.",
-		"logosTitle": "Logos",
-		"darkLogo": "Dark wordmark",
-		"darkLogoAlt": "Dark Kaneo logo on a light background",
+		"title": "Basın kiti",
+		"headline": "Kaneo basın kiti",
+		"intro": "Makaleler, videolar ve diğer medya içerikleri için Kaneo logoları ve ürün ekran görüntüleri.",
+		"description": "Kaneo basın kaynakları: gazeteciler ve içerik üreticileri için ürün bilgileri, logolar, ekran görüntüleri ve iletişim bilgileri.",
+		"downloadKit": "Tüm varlıkları indir",
+		"boilerplateTitle": "Kaneo Hakkında",
+		"boilerplate": "Kaneo, Andrej Acevski tarafından oluşturulan açık kaynaklı bir proje yönetimi platformudur. Ekipler talepleri pano ve liste görünümlerinde düzenleyebilir, iş atayabilir, öncelik ve bitiş tarihi belirleyebilir ve GitHub bağlayabilir. Kaneo kendi sunucunuzda barındırma için MIT lisansı altında veya Kaneo Cloud üzerinden yönetilen hizmet olarak sunulur.",
+		"logosTitle": "Logolar",
+		"darkLogo": "Koyu kelime logosu",
+		"darkLogoAlt": "Açık arka plan üzerinde koyu Kaneo logosu",
 		"darkLogoDetail": "SVG",
-		"lightLogo": "Light wordmark",
-		"lightLogoAlt": "Light Kaneo logo on a dark background",
+		"lightLogo": "Açık kelime logosu",
+		"lightLogoAlt": "Koyu arka plan üzerinde açık Kaneo logosu",
 		"lightLogoDetail": "SVG",
-		"icon": "App icon",
-		"iconAlt": "Kaneo app icon",
+		"icon": "Uygulama simgesi",
+		"iconAlt": "Kaneo uygulama simgesi",
 		"iconDetail": "PNG, 512 × 512",
-		"download": "Download",
-		"screenshotsTitle": "Screenshots",
-		"lightScreenshot": "Board (light)",
-		"lightScreenshotAlt": "Kaneo board in light theme, with task cards arranged by status",
-		"darkScreenshot": "Board (dark)",
-		"darkScreenshotAlt": "Kaneo board in dark theme, with task cards arranged by status",
-		"contactTitle": "Press enquiries",
-		"contactBody": "Contact the Kaneo team for product questions, interviews, or additional materials.",
-		"usageContrast": "Choose the light wordmark for dark backgrounds and the dark wordmark for light backgrounds.",
-		"usageProportions": "Keep the original proportions and colours, without stretching or adding effects.",
-		"usageSpace": "Leave enough space around the logo to keep it clear and readable.",
-		"darkListScreenshot": "List (dark)",
-		"darkListScreenshotAlt": "Kaneo task list in dark theme, grouped by status with assignees, priorities, labels, and due dates",
-		"darkTaskScreenshot": "Task details (dark)",
-		"darkTaskScreenshotAlt": "Kaneo task details in dark theme, with a description, checklist, team comment, and task properties",
-		"darkTimelineScreenshot": "Timeline (dark)",
-		"darkTimelineScreenshotAlt": "Kaneo Gantt timeline in dark theme, showing scheduled tasks and their durations",
-		"lightListScreenshot": "List (light)",
-		"lightListScreenshotAlt": "Kaneo task list in light theme, grouped by status with assignees, priorities, labels, and due dates",
-		"lightTaskScreenshot": "Task details (light)",
-		"lightTaskScreenshotAlt": "Kaneo task details in light theme, with a description, checklist, team comment, and task properties",
-		"lightTimelineScreenshot": "Timeline (light)",
-		"lightTimelineScreenshotAlt": "Kaneo Gantt timeline in light theme, showing scheduled tasks and their durations"
+		"download": "İndir",
+		"screenshotsTitle": "Ekran görüntüleri",
+		"lightScreenshot": "Pano (açık)",
+		"lightScreenshotAlt": "Açık temada duruma göre düzenlenmiş talep kartlarıyla Kaneo panosu",
+		"darkScreenshot": "Pano (koyu)",
+		"darkScreenshotAlt": "Koyu temada duruma göre düzenlenmiş talep kartlarıyla Kaneo panosu",
+		"contactTitle": "Basın soruları",
+		"contactBody": "Ürün soruları, röportajlar veya ek materyaller için Kaneo ekibiyle iletişime geçin.",
+		"usageContrast": "Koyu arka planlar için açık kelime logosunu, açık arka planlar için koyu kelime logosunu seçin.",
+		"usageProportions": "Orijinal oranları ve renkleri koruyun; uzatmayın veya efekt eklemeyin.",
+		"usageSpace": "Logonun net ve okunabilir kalması için etrafında yeterli boşluk bırakın.",
+		"darkListScreenshot": "Liste (koyu)",
+		"darkListScreenshotAlt": "Koyu temada atananlar, öncelikler, etiketler ve bitiş tarihleriyle duruma göre gruplanmış Kaneo talep listesi",
+		"darkTaskScreenshot": "Talep detayları (koyu)",
+		"darkTaskScreenshotAlt": "Koyu temada açıklama, kontrol listesi, ekip yorumu ve talep özellikleriyle Kaneo talep detayları",
+		"darkTimelineScreenshot": "Zaman çizelgesi (koyu)",
+		"darkTimelineScreenshotAlt": "Koyu temada zamanlanmış talepleri ve sürelerini gösteren Kaneo Gantt zaman çizelgesi",
+		"lightListScreenshot": "Liste (açık)",
+		"lightListScreenshotAlt": "Açık temada atananlar, öncelikler, etiketler ve bitiş tarihleriyle duruma göre gruplanmış Kaneo talep listesi",
+		"lightTaskScreenshot": "Talep detayları (açık)",
+		"lightTaskScreenshotAlt": "Açık temada açıklama, kontrol listesi, ekip yorumu ve talep özellikleriyle Kaneo talep detayları",
+		"lightTimelineScreenshot": "Zaman çizelgesi (açık)",
+		"lightTimelineScreenshotAlt": "Açık temada zamanlanmış talepleri ve sürelerini gösteren Kaneo Gantt zaman çizelgesi"
 	},
 	"landing": {
 		"sponsors": {
 			"ciSponsor": "İş ortakları"
 		},
 		"founder": {
-			"title": "Why Kaneo exists",
-			"intro": "I'm Andrej, and I created Kaneo because I was tired of project management tools that got in the way more than they helped. After years of using bloated, overcomplicated platforms that distracted from actual work, I knew there had to be a better way.",
-			"problem": "The problem wasn't that these tools lacked features - it was that they had too many. Every notification, every unnecessary button, every complex workflow was pulling my team away from what mattered: building great products.",
-			"principle": "I believe the best tools are invisible. They should amplify your team's natural workflow, not force you to adapt to theirs. Kaneo is built on the principle that less is more - every feature exists because it solves a real problem, not because it looks impressive in a demo."
+			"title": "Kaneo neden var?",
+			"intro": "Ben Andrej. Yardım etmekten çok engel olan proje yönetimi araçlarından yorulduğum için Kaneo'yu oluşturdum. Gerçek işten uzaklaştıran şişkin ve gereksiz yere karmaşık platformları yıllarca kullandıktan sonra daha iyi bir yol olması gerektiğini biliyordum.",
+			"problem": "Sorun bu araçların özellik eksikliği değildi. Tam tersine, gereğinden fazla özellik vardı. Her bildirim, her gereksiz düğme, her karmaşık iş akışı ekibimi asıl önemli olandan uzaklaştırıyordu: harika ürünler geliştirmekten.",
+			"principle": "En iyi araçların görünmez olduğuna inanıyorum. Ekibinizin doğal iş akışını güçlendirmeli, sizi kendi düzenine uymaya zorlamamalıdır. Kaneo, azın çok olduğu ilkesiyle geliştirildi: her özellik bir demoda etkileyici görünmek için değil, gerçek bir sorunu çözdüğü için var."
 		},
 		"hero": {
-			"cloudCta": "Try Kaneo Cloud",
-			"trialNote": "14-day cloud trial. No credit card required.",
+			"cloudCta": "Kaneo Cloud'u dene",
+			"trialNote": "14 günlük bulut denemesi. Kredi kartı gerekmez.",
 			"github": "GitHub",
 			"productHunt": "Product Hunt",
-			"title": "Project management",
-			"titleAccent": "that doesn't become the project.",
-			"description": "Open-source project management with boards, Gantt charts, and GitHub integration. Self-host for free with SSO included, or let Kaneo Cloud handle the hosting.",
-			"pricingCta": "See pricing",
+			"title": "Proje yönetimi,",
+			"titleAccent": "başlı başına bir projeye dönüşmeyen.",
+			"description": "Bir takip aracını yönetmek yerine ürün geliştirmeyi tercih eden ekipler için panolar, Gantt grafikleri ve GitHub entegrasyonu. Kaneo Cloud barındırma, yedekleme ve güncellemeleri üstlenir, böylece dakikalar içinde başlayabilirsiniz.",
+			"pricingCta": "Fiyatlandırmayı gör",
 			"appStore": "App Store"
 		},
 		"navigation": {
-			"product": "Product",
-			"pricing": "Pricing",
-			"resources": "Resources",
-			"docs": "Documentation",
+			"product": "Ürün",
+			"pricing": "Fiyatlandırma",
+			"resources": "Kaynaklar",
+			"docs": "Belgeler",
 			"blog": "Blog",
-			"guides": "Guides",
-			"comparisons": "Compare tools",
-			"roadmap": "Roadmap",
+			"guides": "Rehberler",
+			"comparisons": "Araçları karşılaştır",
+			"roadmap": "Yol haritası",
 			"community": "Topluluk",
-			"menu": "Menu",
-			"closeMenu": "Close menu",
-			"home": "Kaneo home",
-			"signIn": "Sign In",
-			"getStarted": "Get Started"
+			"menu": "Menü",
+			"closeMenu": "Menüyü kapat",
+			"home": "Kaneo ana sayfası",
+			"signIn": "Giriş Yap",
+			"getStarted": "Başlayın"
 		},
 		"showcase": {
-			"label": "Kaneo product views",
-			"controls": "Choose a product view",
-			"play": "Play product views",
-			"pause": "Pause product views",
-			"board": "Board",
+			"label": "Kaneo ürün görünümleri",
+			"controls": "Bir ürün görünümü seçin",
+			"play": "Ürün görünümlerini oynat",
+			"pause": "Ürün görünümlerini duraklat",
+			"board": "Pano",
 			"list": "Backlog",
 			"gantt": "Gantt"
 		},
 		"features": {
 			"tasks": {
-				"label": "Subtasks & context",
-				"title": "Big tasks. Clear next steps.",
-				"description": "Break work into subtasks, assign each one, and track progress without losing the original brief. Every detail stays with the work."
+				"label": "Alt talepler ve bağlam",
+				"title": "Büyük işler. Net sonraki adımlar.",
+				"description": "İşi alt taleplere bölün, her birini atayın ve asıl özeti kaybetmeden ilerlemeyi takip edin. Her ayrıntı işin içinde kalır."
 			},
 			"github": {
-				"label": "GitHub integration",
-				"title": "From pull request to done.",
-				"description": "Issues and labels sync both ways. Linked pull requests move tasks through review to done as your code is opened and merged.",
-				"link": "Set up GitHub"
+				"label": "GitHub entegrasyonu",
+				"title": "Pull request'ten tamamlanmaya.",
+				"description": "Sorunlar ve etiketler çift yönlü senkronize edilir. Kodunuz açılıp birleştirildikçe bağlı pull request'ler talepleri incelemeden tamamlandı durumuna taşır.",
+				"link": "GitHub'ı kur"
 			},
 			"hosting": {
-				"title": "Run it on your own server.",
-				"description": "Deploy with Docker and keep your workspace on infrastructure you control.",
-				"link": "Self-host Kaneo"
+				"title": "Sizin için biz çalıştırıyoruz.",
+				"description": "Kaneo Cloud barındırma, yedekleme ve güncellemeleri üstlenir, böylece ekibinizden kimse takip aracı için nöbet tutmak zorunda kalmaz.",
+				"link": "Fiyatlandırmayı gör"
 			},
 			"source": {
-				"title": "The code is open, too.",
-				"description": "Read the source, report an issue, or contribute a change. Development happens on GitHub.",
-				"link": "View the source"
+				"title": "Kodu da açık.",
+				"description": "Kaynak kodu okuyun, sorun bildirin veya değişiklikle katkıda bulunun. Geliştirme GitHub üzerinde yapılır.",
+				"link": "Kaynak kodu gör"
 			},
 			"preview": {
-				"taskAlt": "Interactive Kaneo task and subtask preview.",
-				"githubAlt": "Interactive preview of a GitHub merge updating a Kaneo task.",
-				"taskTitle": "Publish the new homepage",
-				"taskDescription": "Update the copy and check the layout before the next release.",
-				"checklistDone": "Review the copy",
-				"checklistOpen": "Check the mobile layout",
-				"inProgress": "In Progress",
-				"high": "High",
-				"date": "Oct 12",
-				"design": "design",
-				"done": "Done",
-				"relationsAlt": "Interactive Kaneo task dependencies preview.",
-				"inReview": "In Review",
-				"trySubtasks": "Try checking off a subtask.",
-				"tryGithub": "Preview a merge to see the task update.",
-				"tryRelations": "Open a linked task to follow the connection.",
-				"mergeAction": "Preview merge",
-				"resetAction": "Reset preview",
-				"mergedHint": "Pull request merged. Task moved to Done.",
-				"progress": "{{completed}} of {{total}} subtasks complete",
-				"backToTask": "Back to the homepage task",
-				"releaseNotes": "Write the release notes",
-				"dependencyDescription": "The homepage is waiting on the mobile review. Keep the launch notes linked for context.",
-				"mobileDescription": "Check the new homepage on narrow screens before it goes live.",
-				"notesDescription": "Capture what changed for the launch announcement."
+				"taskAlt": "Etkileşimli Kaneo talep ve alt talep önizlemesi.",
+				"githubAlt": "Bir GitHub birleştirmesinin Kaneo talebini güncellemesinin etkileşimli önizlemesi.",
+				"taskTitle": "Yeni ana sayfayı yayınla",
+				"taskDescription": "Bir sonraki sürümden önce metni güncelleyin ve düzeni kontrol edin.",
+				"checklistDone": "Metni incele",
+				"checklistOpen": "Mobil düzeni kontrol et",
+				"inProgress": "Devam Ediyor",
+				"high": "Yüksek",
+				"date": "12 Eki",
+				"design": "tasarım",
+				"done": "Tamamlandı",
+				"relationsAlt": "Etkileşimli Kaneo talep bağımlılıkları önizlemesi.",
+				"inReview": "İncelemede",
+				"trySubtasks": "Bir alt talebi işaretlemeyi deneyin.",
+				"tryGithub": "Talebin güncellenmesini görmek için birleştirmeyi önizleyin.",
+				"tryRelations": "Bağlantıyı takip etmek için bağlı bir talebi açın.",
+				"mergeAction": "Birleştirmeyi önizle",
+				"resetAction": "Önizlemeyi sıfırla",
+				"mergedHint": "Pull request birleştirildi. Talep Tamamlandı durumuna taşındı.",
+				"progress": "{{total}} alt talepten {{completed}} tanesi tamamlandı",
+				"backToTask": "Ana sayfa talebine dön",
+				"releaseNotes": "Sürüm notlarını yaz",
+				"dependencyDescription": "Ana sayfa mobil incelemeyi bekliyor. Bağlam için lansman notlarını bağlı tutun.",
+				"mobileDescription": "Yayına almadan önce yeni ana sayfayı dar ekranlarda kontrol edin.",
+				"notesDescription": "Lansman duyurusu için nelerin değiştiğini not alın."
 			},
 			"relations": {
-				"label": "Linked tasks & dependencies",
-				"title": "See what’s holding things up.",
-				"description": "Connect blockers, follow dependencies, and keep related work close. Open a linked task to see the context behind the next step."
+				"label": "Bağlı talepler ve bağımlılıklar",
+				"title": "İşleri neyin beklettiğini görün.",
+				"description": "Engelleyicileri bağlayın, bağımlılıkları takip edin ve ilgili işleri bir arada tutun. Sonraki adımın bağlamını görmek için bağlı bir talebi açın."
 			}
 		},
 		"seo": {
-			"title": "Kaneo — Open-source, self-hosted project management",
-			"description": "Open-source project management with boards, Gantt charts, and GitHub integration. Self-host for free with SSO included, or use Kaneo Cloud."
+			"title": "Kaneo: Başlı başına bir projeye dönüşmeyen proje yönetimi",
+			"description": "Panolar, Gantt grafikleri ve GitHub entegrasyonu, Kaneo Cloud'da sizin için barındırılır. 14 günlük ücretsiz denemeyi başlatın, kredi kartı gerekmez."
 		},
 		"resources": {
-			"eyebrow": "Make it your own",
-			"title": "A clear path from trying it to using it.",
-			"description": "Set up your server, connect your tools, or compare Kaneo with your current tracker.",
+			"eyebrow": "Kendinize göre uyarlayın",
+			"title": "Denemekten kullanmaya net bir yol.",
+			"description": "Ekiplerin Kaneo'yu nasıl kullandığını görün, araçlarınızı bağlayın veya mevcut takip aracınızla karşılaştırın.",
 			"sso": {
-				"title": "Bring your own identity provider",
-				"description": "Configure OIDC single sign-on in the free self-hosted build."
+				"title": "Kendi kimlik sağlayıcınızı getirin",
+				"description": "Tek oturum açma (SSO) için Google, GitHub veya herhangi bir OIDC sağlayıcısını bağlayın."
 			},
 			"mcp": {
-				"title": "Connect your AI tools",
-				"description": "Use MCP to work with tasks and projects through an AI client."
+				"title": "Yapay zeka araçlarınızı bağlayın",
+				"description": "Bir yapay zeka istemcisi üzerinden talepler ve projelerle çalışmak için MCP kullanın."
 			},
 			"linear": {
-				"title": "Compare Kaneo and Linear",
-				"description": "See the differences in hosting, licensing, and workflow."
+				"title": "Kaneo ve Linear karşılaştırması",
+				"description": "Barındırma, lisanslama ve iş akışındaki farkları görün."
 			},
 			"startups": {
-				"description": "What a startup needs from a tracker, and what Kaneo Cloud costs as you hire.",
-				"title": "Project management for startups"
+				"description": "Bir girişimin takip aracından bekledikleri ve ekibiniz büyüdükçe Kaneo Cloud maliyeti.",
+				"title": "Girişimler için proje yönetimi"
 			}
 		},
 		"product": {
-			"title": "Before you get started",
-			"description": "The practical details about hosting, planning, and connecting your team.",
-			"overview": "Kaneo is an open-source, MIT-licensed project management platform with boards, backlog, Gantt and calendar views, custom fields, time tracking, and GitHub integration. Self-host it on your own infrastructure or use Kaneo Cloud.",
+			"title": "Başlamadan önce",
+			"description": "Barındırma, planlama ve ekibinizi bağlama hakkında pratik ayrıntılar.",
+			"overview": "Kaneo; panolar, backlog, Gantt ve takvim görünümleri, özel alanlar, zaman takibi ve GitHub entegrasyonu sunan bir proje yönetimi platformudur. Kaneo Cloud bunu sizin için çalıştırır; açık kaynak sürümü kendi sunucunuzda da barındırılabilir.",
 			"hosting": {
-				"question": "Is Kaneo free to self-host?",
-				"answer": "Yes. Kaneo is MIT licensed and free to self-host, with single sign-on included. Run the application alongside PostgreSQL using Docker Compose, or deploy with the official Helm chart. You manage infrastructure, updates, and backups.",
-				"link": "Read the installation guide"
+				"question": "Kaneo Cloud ne kadar tutar?",
+				"answer": "Kaneo Cloud, tüm özellikler dahil kullanıcı başına aylık $5 veya tek kullanıcı için aylık $4 tutarındadır; yıllık faturalandırmada iki ay ücretsizdir. Barındırma, yedeklemeler ve güncellemeler sizin için yönetilir. Her plan, kredi kartı gerektirmeyen 14 günlük ücretsiz denemeyle başlar.",
+				"link": "Fiyatlandırmayı gör"
 			},
 			"planning": {
-				"question": "Does Kaneo have Gantt charts?",
-				"answer": "Yes. Kaneo includes Gantt and calendar views alongside boards, lists, and backlog planning. Use task start dates and due dates to plan work on a timeline. Budgeting, baseline comparisons, and sprint burndown reports are outside its current scope.",
-				"link": "Compare planning features"
+				"question": "Kaneo'da Gantt grafikleri var mı?",
+				"answer": "Evet. Kaneo; pano, liste ve backlog planlamasının yanında Gantt ve takvim görünümleri içerir. İşleri zaman çizelgesinde planlamak için talep başlangıç ve bitiş tarihlerini kullanın. Bütçeleme, temel çizgi karşılaştırmaları ve sprint yanma raporları mevcut kapsamın dışındadır.",
+				"link": "Planlama özelliklerini karşılaştır"
 			},
 			"sso": {
-				"question": "Is single sign-on included?",
-				"answer": "Yes. The free self-hosted build supports Google, GitHub, Discord, and custom OAuth/OIDC providers. Configure your provider on your instance without purchasing a separate Kaneo edition.",
-				"link": "Configure OIDC"
+				"question": "Tek oturum açma (SSO) dahil mi?",
+				"answer": "Evet, ayrıca satın almanız gereken bir sürüm yok. Kaneo; Google, GitHub, Discord ve özel OAuth/OIDC sağlayıcılarını destekler. Sunucu yönetmeden kendi kimlik sağlayıcınızı bağlamak için kendi alan adınızı ve tek oturum açmayı içeren yönetilen bir kurulum seçin.",
+				"link": "Yönetilen kurulumları gör"
 			},
 			"agents": {
-				"question": "Can AI clients work with Kaneo?",
-				"answer": "Yes. Kaneo provides an MCP server through the @kaneo/mcp package and an HTTP endpoint. Compatible AI clients can read and update tasks using an API key tied to a user, subject to workspace permissions.",
-				"link": "Read the MCP guide"
+				"question": "Yapay zeka istemcileri Kaneo ile çalışabilir mi?",
+				"answer": "Evet. Kaneo, @kaneo/mcp paketi ve bir HTTP uç noktası üzerinden bir MCP sunucusu sağlar. Uyumlu yapay zeka istemcileri, çalışma alanı izinlerine bağlı olarak bir kullanıcıya ait API anahtarıyla talepleri okuyabilir ve güncelleyebilir.",
+				"link": "MCP rehberini oku"
 			},
 			"mobile": {
-				"answer": "Yes. Kaneo is on the App Store for iPhone and iPad, and Android is coming soon. The app is free for Kaneo Cloud accounts. Connecting it to a self-hosted server is a one-time $9.99 unlock per person, and like the rest of Kaneo, the app is open source.",
-				"link": "Download on the App Store",
-				"question": "Is there a mobile app?"
+				"answer": "Evet. Kaneo, iPhone ve iPad için App Store'da mevcuttur; Android ise yakında geliyor. Uygulama Kaneo Cloud hesapları için ücretsizdir. Kendi sunucunuzda barındırılan bir örneğe bağlamak kişi başına tek seferlik $9.99 ücretlidir ve Kaneo'nun geri kalanı gibi uygulama da açık kaynaklıdır.",
+				"link": "App Store'dan indir",
+				"question": "Mobil uygulama var mı?"
 			}
 		},
 		"comparison": {
-			"feature": "Feature",
-			"yes": "Yes",
-			"no": "No"
+			"feature": "Özellik",
+			"yes": "Evet",
+			"no": "Hayır"
 		},
 		"selfHostingGuide": {
-			"summary": "What self-hosting involves, with links to the maintained Docker Compose configuration and installation steps.",
-			"answer": "To self-host Kaneo, run the application and PostgreSQL with Docker Compose, configure your public URL and secrets, and put a TLS reverse proxy in front. The installation guide specifies at least 2 GB of RAM and 10 GB of disk space. Plan for ongoing updates, database backups, and storage for uploaded files.",
-			"requirements": "The documented minimum is 2 GB of RAM and 10 GB of disk space, with Docker 20.10 or newer and Docker Compose V2. Allow more capacity for your workload, database growth, and uploaded files.",
-			"compose": "Use the maintained compose.yml in the Docker Compose guide. It defines PostgreSQL, a persistent database volume, the Kaneo application, and health checks. Configure the environment file before starting the services; for production, pin an image version so updates are deliberate.",
-			"backups": "Back up both PostgreSQL and any object storage used for uploads. Choose a schedule based on how much work your team can afford to lose, store copies off the application server, and test restoring them before you need them.",
-			"worth": "Self-hosting makes sense when you need control over infrastructure and data, and someone can own maintenance. Include server capacity, storage, backups, and that maintenance time when comparing costs with a managed service.",
-			"minimum": "The installation guide specifies Docker 20.10 or newer, Docker Compose V2, at least 2 GB of RAM, and 10 GB of disk space. The Compose setup includes PostgreSQL. Redis is optional for a single API instance.",
-			"composeLink": "Docker Compose configuration",
-			"composeLinkDescription": "The maintained compose.yml with persistent storage and health checks.",
-			"startLink": "Start and verify the services",
-			"startLinkDescription": "Start the stack, inspect its status, and check that the application is available."
+			"summary": "Kendi sunucunuzda barındırmanın neleri kapsadığı, güncel tutulan Docker Compose yapılandırması ve kurulum adımlarına bağlantılar.",
+			"answer": "Kaneo'yu kendi sunucunuzda barındırmak için uygulamayı ve PostgreSQL'i Docker Compose ile çalıştırın, herkese açık URL'nizi ve gizli anahtarlarınızı yapılandırın ve önüne bir TLS ters proxy koyun. Kurulum rehberi en az 2 GB RAM ve 10 GB disk alanı önerir. Düzenli güncellemeler, veritabanı yedekleri ve yüklenen dosyalar için depolama planlayın.",
+			"requirements": "Belgelenen minimum gereksinimler; Docker 20.10 veya daha yenisi ve Docker Compose V2 ile birlikte 2 GB RAM ve 10 GB disk alanıdır. İş yükünüz, veritabanı büyümesi ve yüklenen dosyalar için ek kapasite ayırın.",
+			"compose": "Docker Compose rehberindeki güncel compose.yml dosyasını kullanın. PostgreSQL, kalıcı veritabanı birimi, Kaneo uygulaması ve sağlık kontrollerini tanımlar. Servisleri başlatmadan önce ortam dosyasını yapılandırın; üretim ortamı için güncellemelerin kontrollü olması adına bir imaj sürümü sabitleyin.",
+			"backups": "Hem PostgreSQL'i hem de yüklemeler için kullanılan nesne depolamasını yedekleyin. Ekibinizin kaybetmeyi göze alabileceği iş miktarına göre bir zamanlama seçin, kopyaları uygulama sunucusunun dışında saklayın ve ihtiyaç duymadan önce geri yüklemeyi test edin.",
+			"worth": "Altyapı ve veriler üzerinde kontrol gerekiyorsa ve bakımı üstlenecek biri varsa kendi sunucunuzda barındırmak mantıklıdır. Yönetilen bir hizmetle maliyet karşılaştırması yaparken sunucu kapasitesi, depolama, yedeklemeler ve bakım süresini de dahil edin.",
+			"minimum": "Kurulum rehberi Docker 20.10 veya daha yenisi, Docker Compose V2, en az 2 GB RAM ve 10 GB disk alanı belirtir. Compose kurulumu PostgreSQL içerir. Tek bir API örneği için Redis isteğe bağlıdır.",
+			"composeLink": "Docker Compose yapılandırması",
+			"composeLinkDescription": "Kalıcı depolama ve sağlık kontrolleriyle güncel compose.yml dosyası.",
+			"startLink": "Servisleri başlatın ve doğrulayın",
+			"startLinkDescription": "Yığını başlatın, durumunu inceleyin ve uygulamanın erişilebilir olduğunu kontrol edin."
 		}
 	},
 	"mobile": {
@@ -4509,19 +4526,19 @@
 				"photoUpdated": "Fotoğraf güncellendi"
 			},
 			"deleteAccount": {
-				"confirm": "Delete account",
-				"confirmLabel": "Type {{email}} to confirm",
-				"description": "Permanently delete your account and its data.",
-				"modalDescription": "This permanently deletes your account and cannot be undone. Workspaces only you belong to are deleted with it. Elsewhere, your tasks stay and become unassigned, and your comments are removed.",
-				"modalTitle": "Delete your account?",
-				"noPassword": "This account has no password. Leave the field empty.",
-				"password": "Password",
-				"passwordHint": "Leave empty if you sign in without a password.",
-				"sectionTitle": "Danger zone",
-				"sessionTooOld": "For your security, enter your password, or sign out and sign in again before deleting your account.",
-				"success": "Your account was deleted",
-				"title": "Delete account",
-				"wrongPassword": "That password is not correct."
+				"confirm": "Hesabı sil",
+				"confirmLabel": "Onaylamak için {{email}} yazın",
+				"description": "Hesabınızı ve verilerini kalıcı olarak silin.",
+				"modalDescription": "Bu işlem hesabınızı kalıcı olarak siler ve geri alınamaz. Yalnızca sizin üye olduğunuz çalışma alanları hesabınızla birlikte silinir. Diğer alanlarda talepleriniz atanmamış olarak kalır ve yorumlarınız kaldırılır.",
+				"modalTitle": "Hesabınız silinsin mi?",
+				"noPassword": "Bu hesabın şifresi yok. Alanı boş bırakın.",
+				"password": "Şifre",
+				"passwordHint": "Şifresiz giriş yapıyorsanız boş bırakın.",
+				"sectionTitle": "Tehlikeli bölge",
+				"sessionTooOld": "Güvenliğiniz için hesabınızı silmeden önce şifrenizi girin veya çıkış yapıp tekrar giriş yapın.",
+				"success": "Hesabınız silindi",
+				"title": "Hesabı sil",
+				"wrongPassword": "Bu şifre doğru değil."
 			}
 		},
 		"activity": {
@@ -4611,13 +4628,13 @@
 			"link": "Bağlantı",
 			"list": "Liste",
 			"placeholder": "Açıklama ekleyin… Markdown desteklenir.",
-			"applyLink": "Apply",
-			"checklist": "Checklist",
+			"applyLink": "Uygula",
+			"checklist": "Kontrol listesi",
 			"linkUrl": "URL",
-			"numberedList": "Numbered list",
-			"quote": "Quote",
-			"removeLink": "Remove link",
-			"hideKeyboard": "Hide keyboard"
+			"numberedList": "Numaralı liste",
+			"quote": "Alıntı",
+			"removeLink": "Bağlantıyı kaldır",
+			"hideKeyboard": "Klavyeyi gizle"
 		},
 		"errors": {
 			"apiKeyRejected": "Bu API anahtarı reddedildi.",
@@ -5079,13 +5096,13 @@
 			"togglePassword": "Parola görünürlüğünü değiştir",
 			"useApiKey": "API anahtarı kullan",
 			"unlock": {
-				"buy": "Unlock for {{price}}",
-				"buyNoPrice": "Unlock",
-				"message": "Signing in to Kaneo Cloud is always included. Connecting the app to a self-hosted server is a one-time purchase that supports Kaneo's development.",
-				"nothingToRestore": "No earlier purchase was found for this store account.",
-				"restore": "Restore purchase",
-				"title": "Connect your own server",
-				"unavailable": "Purchases aren't available right now. Try again later."
+				"buy": "{{price}} karşılığında kilidi aç",
+				"buyNoPrice": "Kilidi aç",
+				"message": "Kaneo Cloud'a giriş yapmak her zaman dahildir. Uygulamayı kendi barındırdığınız bir sunucuya bağlamak, Kaneo'nun geliştirilmesini destekleyen tek seferlik bir satın almadır.",
+				"nothingToRestore": "Bu mağaza hesabı için daha önce yapılmış bir satın alma bulunamadı.",
+				"restore": "Satın almayı geri yükle",
+				"title": "Kendi sunucunuzu bağlayın",
+				"unavailable": "Satın almalar şu anda kullanılamıyor. Daha sonra tekrar deneyin."
 			}
 		},
 		"taskDetail": {
@@ -5113,7 +5130,7 @@
 				"title": "Bağlantılar",
 				"titleLabel": "Başlık",
 				"url": "URL",
-				"openFailed": "Couldn’t open this link."
+				"openFailed": "Bu bağlantı açılamadı."
 			},
 			"menu": {
 				"delete": "Talebi sil",

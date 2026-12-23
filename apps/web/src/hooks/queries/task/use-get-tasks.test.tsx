@@ -6,6 +6,7 @@ import queryClient from "@/query-client";
 import useGetPublicProject from "../project/use-get-public-project";
 import { useCachedProject } from "./use-cached-project";
 import { useGetTasks } from "./use-get-tasks";
+import { refreshParentIndicators } from "@/lib/refresh-parent-indicators";
 
 const getTasks = vi.hoisted(() => vi.fn());
 const getPublicProject = vi.hoisted(() => vi.fn());
@@ -31,6 +32,54 @@ afterEach(() => {
 });
 
 describe("useGetTasks", () => {
+  it("reloads cleared parent indicators when an inactive board is revisited", async () => {
+    const board = {
+      id: "inactive",
+      workspaceId: "workspace",
+      columns: [
+        {
+          tasks: [
+            {
+              id: "child",
+              subtaskParents: [
+                { id: "parent", title: "Before", projectId: "p" },
+              ],
+            },
+          ],
+        },
+      ],
+      plannedTasks: [],
+      archivedTasks: [],
+    };
+    const updated = {
+      ...board,
+      columns: [
+        {
+          tasks: [
+            {
+              id: "child",
+              subtaskParents: [
+                { id: "parent", title: "After", projectId: "p" },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    queryClient.setQueryData(["tasks", "inactive"], board);
+    getTasks.mockResolvedValue(updated);
+    await refreshParentIndicators(queryClient, "workspace");
+    expect(queryClient.getQueryData(["tasks", "inactive"])).toMatchObject({
+      columns: [{ tasks: [{ subtaskParents: [] }] }],
+    });
+    expect(getTasks).not.toHaveBeenCalled();
+    const { result } = renderHook(() => useGetTasks("inactive"), {
+      wrapper: Wrapper,
+    });
+    await waitFor(() => expect(result.current.data).toEqual(updated));
+    expect(getTasks).toHaveBeenCalledOnce();
+  });
+
   it("refreshes a cached public board when revisited", async () => {
     queryClient.setQueryData(["public-project", "public-parent"], {
       columns: [{ tasks: [{ subtaskCounts: { completed: 0, total: 1 } }] }],

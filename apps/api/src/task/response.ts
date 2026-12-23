@@ -51,6 +51,18 @@ export const taskWithAssigneeSchema = taskSchema
     subtaskCounts: z
       .object({ completed: z.number(), total: z.number() })
       .optional(),
+    subtaskParents: z
+      .array(
+        z.object({
+          id: z.string(),
+          title: z.string(),
+          projectId: z.string(),
+        }),
+      )
+      .optional()
+      .openapi({
+        description: "Accessible parent tasks in the compact board view.",
+      }),
     parentSubtaskCounts: z
       .array(
         z.object({
@@ -126,6 +138,18 @@ export const boardTaskSchema = z
       .openapi({
         description:
           "Direct subtasks in the workspace. Completion follows the child's final columns and is preserved on archive. Public boards count only children in public projects.",
+      }),
+    subtaskParents: z
+      .array(
+        z.object({
+          id: z.string(),
+          title: z.string(),
+          projectId: z.string(),
+        }),
+      )
+      .optional()
+      .openapi({
+        description: "Accessible parent tasks; omitted from public boards.",
       }),
     labels: z.array(taskLabelSchema),
     externalLinks: z.array(taskExternalLinkSchema),
