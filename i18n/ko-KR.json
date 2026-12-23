@@ -3461,9 +3461,9 @@
 			"blocks": "후속 작업",
 			"selectTask": "연결할 작업 선택",
 			"types": {
-				"blocks": "차단함",
-				"related": "관련됨",
-				"blocked_by": "차단됨"
+				"blocks": "후속 작업",
+				"related": "관련 작업",
+				"blocked_by": "선행 작업"
 			},
 			"blockedBy": "선행 작업",
 			"parentPlaceholder": "상위 작업 설정…"
