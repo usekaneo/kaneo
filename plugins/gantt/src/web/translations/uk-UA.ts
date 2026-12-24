@@ -2,13 +2,13 @@ import type { Messages } from "./en-US.js";
 
 export const ukUA = {
   view: {
-    title: "Ґант",
+    title: "Гант",
   },
   status: {
     planned: "Заплановано",
   },
-  title: "Часова шкала Ґанта",
-  jumpToToday: "Jump to today",
+  title: "Часова шкала Ганта",
+  jumpToToday: "Перейти до сьогодні",
   hideTasks: "Сховати завдання",
   showTasks: "Показати завдання",
   noTasks: "Немає запланованих завдань",
@@ -21,8 +21,8 @@ export const ukUA = {
   resizeStart: "Змінити дату початку",
   resizeDue: "Змінити дату завершення",
   taskAriaLabel: "{{title}}: відкрити або перетягнути для переміщення",
-  previousPeriod: "Previous period",
-  nextPeriod: "Next period",
-  periodStart: "Timeline start date",
-  showTaskDates: "Show task dates",
+  previousPeriod: "Попередній період",
+  nextPeriod: "Наступний період",
+  periodStart: "Дата початку часової шкали",
+  showTaskDates: "Показувати дати завдань",
 } satisfies Messages;
