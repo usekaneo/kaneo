@@ -7,7 +7,7 @@ import type { FilterSubject } from "./filter-subject";
 type ActiveFiltersBarProps = {
   subjects: FilterSubject[];
   onClear: () => void;
-  hasActiveFilters?: boolean;
+  hasActiveFilters: boolean;
   customFieldValues?: {
     hasData: boolean;
     isLoading: boolean;
@@ -19,7 +19,7 @@ type ActiveFiltersBarProps = {
 export function ActiveFiltersBar({
   subjects,
   onClear,
-  hasActiveFilters = false,
+  hasActiveFilters,
   customFieldValues,
 }: ActiveFiltersBarProps) {
   const { t } = useTranslation();
