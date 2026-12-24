@@ -78,7 +78,7 @@ jobs:
       - name: Start disposable test instance
         run: docker compose -f tests/e2e/compose.yml up --no-build --wait --wait-timeout 180
       - name: Run browser smoke tests
-        run: pnpm test:e2e --fully-parallel --workers=3
+        run: pnpm --dir tests/e2e test --fully-parallel --workers=3
 
       - name: Collect instance logs
         if: failure()
@@ -94,7 +94,7 @@ jobs:
           retention-days: 7
       - name: Stop disposable test instance
         if: always()
-        run: docker compose -f tests/e2e/compose.yml down --volumes
+        run: docker compose -f tests/e2e/compose.yml down --volumes --timeout 1
 
   peekareq-tests:
     runs-on: blacksmith-4vcpu-ubuntu-2404
@@ -374,7 +374,7 @@ jobs:
           retention-days: 7
       - name: Remove disposable test services and data
         if: always()
-        run: docker compose --env-file /dev/null -p kaneo-ci -f scripts/ci/compose.yml --profile realtime --profile upgrade down -v
+        run: docker compose --env-file /dev/null -p kaneo-ci -f scripts/ci/compose.yml --profile realtime --profile upgrade down -v --timeout 1
 
   workflows:
     runs-on: blacksmith-4vcpu-ubuntu-2404
