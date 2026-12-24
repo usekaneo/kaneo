@@ -289,7 +289,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     services:
       postgres:
         image: postgres:18
@@ -589,9 +589,12 @@ jobs:
     needs: [smoke, smoke-dependencies, peekareq-tests, slop-labeler-tests, quality, typecheck, unit, unit-web, build, release-controls, integration, docker-build, workflows, storage, split-images, secret-scan]
     runs-on: blacksmith-4vcpu-ubuntu-2404
     steps:
-      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
+      # Every PR waits for this job, so fetch only the gate script.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          sparse-checkout: scripts/ci/ci-gate.mjs
+          sparse-checkout-cone-mode: false
       # The gate has no dependencies, so the runner's own Node is enough.
       - name: Reject failed, cancelled, and unexpected skipped checks
         env:
