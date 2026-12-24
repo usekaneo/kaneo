@@ -136,6 +136,7 @@
 							"core/operations/backups",
 							"core/operations/upgrades",
 							"core/operations/postgresql-18",
+							"core/operations/request-logs",
 							"core/operations/troubleshooting"
 						]
 					},
