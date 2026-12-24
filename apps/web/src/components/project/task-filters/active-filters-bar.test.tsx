@@ -45,6 +45,31 @@ it("renders nothing without active filters", () => {
   expect(container.firstChild).toBeNull();
 });
 
+it("keeps Clear all visible when active filters have no visible chip", () => {
+  const onClearAll = vi.fn();
+  render(
+    <ActiveFiltersBar
+      subjects={[subject({})]}
+      hasActiveFilters
+      onClear={onClearAll}
+    />,
+  );
+
+  expect(
+    screen.getByRole("region", { name: "tasks:filterBar.label" }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole("button", {
+      name: "tasks:filterBar.removeFilter:Priority",
+    }),
+  ).not.toBeInTheDocument();
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "common:actions.clearAll" }),
+  );
+  expect(onClearAll).toHaveBeenCalledOnce();
+});
+
 it("shows subject, operator and values, and clears them", () => {
   const onClearSubject = vi.fn();
   const onClearAll = vi.fn();

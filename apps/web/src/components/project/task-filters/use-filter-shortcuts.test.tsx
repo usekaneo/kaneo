@@ -11,18 +11,28 @@ const subject = (id: string, selected: string[]) =>
 function Harness({
   subjects,
   clearFilters,
+  hasActiveFilters,
 }: {
   subjects: FilterSubject[];
   clearFilters: () => void;
+  hasActiveFilters?: boolean;
 }) {
-  useFilterShortcuts(subjects, clearFilters);
+  useFilterShortcuts(subjects, clearFilters, hasActiveFilters);
   return null;
 }
 
-function renderFilters(subjects: FilterSubject[], clearFilters = vi.fn()) {
+function renderFilters(
+  subjects: FilterSubject[],
+  clearFilters = vi.fn(),
+  hasActiveFilters?: boolean,
+) {
   const view = (next: FilterSubject[]) => (
     <ShortcutTestWrapper>
-      <Harness subjects={next} clearFilters={clearFilters} />
+      <Harness
+        subjects={next}
+        clearFilters={clearFilters}
+        hasActiveFilters={hasActiveFilters}
+      />
     </ShortcutTestWrapper>
   );
   const { rerender } = render(view(subjects));
@@ -68,5 +78,16 @@ describe("useFilterShortcuts", () => {
     press({ key: "Ï", code: "KeyF", altKey: true, shiftKey: true });
 
     expect(clearFilters).not.toHaveBeenCalled();
+  });
+
+  it("clears hidden active filters with Alt+Shift+F without firing Shift+F", () => {
+    const status = subject("status", []);
+    const { clearFilters } = renderFilters([status], vi.fn(), true);
+
+    press({ key: "F", code: "KeyF", shiftKey: true });
+    expect(status.onClear).not.toHaveBeenCalled();
+
+    press({ key: "Ï", code: "KeyF", altKey: true, shiftKey: true });
+    expect(clearFilters).toHaveBeenCalledTimes(1);
   });
 });
