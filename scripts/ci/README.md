@@ -34,16 +34,23 @@ made each PR wait for a detection job first, and almost no PR qualified.
 Require `ci-result` in branch rules to gate PRs; it replaces the retired `browser-result` check.
 Workflow changes do not configure GitHub branch rules.
 
-Integration tests run in six shards. Within a shard, four workers run files in
+Integration tests run in twelve shards. Within a shard, four workers run files in
 parallel, each against its own database (`kaneo_w1_test` and so on), so lock
 checks on `pg_stat_activity` must filter on `current_database()`.
-`docker-build` runs its browser and realtime checks beside its upgrade test, on separate runners.
-Web unit tests run in `unit-web`; every other package's unit tests run in `unit`.
+`docker-build` runs its browser, Redis, and upgrade tests on separate runners.
+Web unit tests run in `unit-web`, in four shards. `unit` runs the API, the CLI, and the
+remaining packages separately; a new package joins the `packages` suite by default.
+`typecheck` checks the web app beside all other packages.
+`release-controls` tests the release, security, and CI scripts.
 
-The four quality checks share one job setup and dependency installation.
+Jobs that need the workspace use `.github/actions/setup-workspace`. It restores
+Node, pnpm, and the pnpm store from one cache. Only `quality` checks the lockfile
+against the supply-chain policies and saves that cache, so keep `primary` there.
+
+The three quality checks share one job setup and dependency installation.
 Each check has its own step and runs after ordinary check failures, provided installation succeeded and the job was not cancelled.
 Any failed check fails `quality`, and `ci-result` remains the final CI gate.
-The former `lint`, `i18n`, `openapi`, and `typecheck` check names are replaced by `quality`; update external consumers that require those individual job names.
+The former `lint`, `i18n`, and `openapi` check names are replaced by `quality`; update external consumers that require those individual job names.
 
 The separate PR title check uses the base branch's commitlint policy and reruns
 when the title changes. Helm validation also executes the existing secret and
