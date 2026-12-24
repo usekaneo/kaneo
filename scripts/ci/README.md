@@ -39,6 +39,7 @@ Workflow changes do not configure GitHub branch rules.
 Integration tests run in four shards. Within a shard, four workers run files in
 parallel, each against its own database (`kaneo_w1_test` and so on), so lock
 checks on `pg_stat_activity` must filter on `current_database()`.
+`docker-build` runs its browser and realtime checks beside its upgrade test, on separate runners.
 Web unit tests run in `unit-web`; every other package's unit tests run in `unit`.
 
 The four quality checks share one job setup and dependency installation.

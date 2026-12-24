@@ -313,6 +313,10 @@ jobs:
     if: ${{ !cancelled() && (needs.detect-pr-changes.result != 'success' || needs.detect-pr-changes.outputs.skip_expensive != 'true') }}
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [runtime, upgrade]
     steps:
       - name: Checkout repository
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
@@ -339,24 +343,32 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts --filter @kaneo/api...
       - run: npm ci --ignore-scripts
+        if: matrix.suite == 'runtime'
         working-directory: scripts/ui-review-bot
       # The runner image already has Chromium's libraries, so skip the slow apt step.
       - run: scripts/ui-review-bot/node_modules/.bin/playwright install --only-shell chromium
+        if: matrix.suite == 'runtime'
       - name: Allocate runtime test ports
         run: bash scripts/ci/gateway-env.sh >> "$GITHUB_ENV"
       - name: Start bundled image without Redis
+        if: matrix.suite == 'runtime'
         run: docker compose --env-file /dev/null -p kaneo-ci -f scripts/ci/compose.yml up -d --wait --wait-timeout 120 postgres minio app
       - name: Browser regression and workspace isolation
+        if: matrix.suite == 'runtime'
         run: node scripts/ci/browser.mjs "$KANEO_CI_APP_ORIGIN"
       - name: Verify realtime without Redis
+        if: matrix.suite == 'runtime'
         run: node scripts/ci/realtime.mjs "$KANEO_CI_APP_ORIGIN"
       - name: Start two API instances with Redis
+        if: matrix.suite == 'runtime'
         env:
           KANEO_CI_REDIS_URL: redis://redis:6379
         run: docker compose --env-file /dev/null -p kaneo-ci -f scripts/ci/compose.yml --profile realtime up -d --wait --wait-timeout 120 app second redis
       - name: Verify Redis fan-out
+        if: matrix.suite == 'runtime'
         run: node scripts/ci/realtime.mjs "$KANEO_CI_APP_ORIGIN" "$KANEO_CI_SECOND_ORIGIN"
       - name: Upgrade from the latest release for this branch
+        if: matrix.suite == 'upgrade'
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/ci/upgrade.sh
@@ -368,7 +380,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: failure()
         with:
-          name: runtime-failures
+          name: runtime-failures-${{ matrix.suite }}
           path: .cache/ci-results/
           include-hidden-files: true
           retention-days: 7
