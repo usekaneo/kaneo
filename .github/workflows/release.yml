@@ -61,7 +61,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 24.23.0
+          node-version: 24.24.0
           cache: pnpm
 
       - name: Install dependencies
@@ -123,7 +123,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 24.23.0
+          node-version: 24.24.0
           package-manager-cache: false
       - name: Wait for successful release branch CI on this exact commit
         env:
@@ -183,7 +183,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 24.23.0
+          node-version: 24.24.0
           cache: pnpm
 
       - name: Install dependencies
@@ -307,7 +307,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 24.23.0
+          node-version: 24.24.0
           package-manager-cache: false
 
       - name: Verify npm publication source and targets
