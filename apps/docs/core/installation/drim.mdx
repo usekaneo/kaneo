@@ -102,6 +102,8 @@ Run these from the directory holding your `docker-compose.yml`. drim tells you w
 - **Kaneo**, the API and web app in a single container
 - **Caddy**, the reverse proxy with automatic HTTPS, unless you pass `--no-reverse-proxy`
 
+drim's Caddy setup does not log requests. If you turn request logging on, [redact the secrets](/core/operations/request-logs#caddy) it would otherwise record.
+
 Services run with health checks and restart automatically unless explicitly stopped. PostgreSQL is only reachable on the internal Docker network, never published to the host.
 
 ## Configuration
