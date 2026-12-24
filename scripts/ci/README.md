@@ -4,7 +4,7 @@
 It checks formatting, translations, OpenAPI, types, unit/integration tests, site links, workflow syntax, real S3 uploads, and all three Dockerfiles.
 The bundled image runs against disposable PostgreSQL and MinIO services for browser, realtime, and upgrade tests.
 Runtime failures retain container logs, a browser screenshot, and a Playwright trace for seven days.
-PRs also run the independent **Chromium smoke tests** job unless change detection confirms an allowlisted docs/site-only change.
+PRs also run the independent **Chromium smoke tests** job.
 BrowserStack runs separately for main pushes, manual runs on main, and daily at 05:43 UTC.
 `browserstack-change-classification.mjs` skips Docker/cloud work only for proven runtime-neutral changes since a successful full validation less than 24 hours old.
 Skipped runs do not refresh that clock.
@@ -28,15 +28,13 @@ the previous image. It runs the MinIO binary directly with temporary test data.
   example a release commit containing `[skip ci]`), dispatch **CI** on main before
   dispatching **Release**. Dry runs don't wait or publish.
 
-PR change detection uses the paginated GitHub PR-files list and verifies base/head revisions and the declared file count.
-Only clearly allowlisted docs/site-only PRs may skip integration, storage, Docker image, and Chromium smoke jobs.
-Uncertainty runs all PR suites.
-The PR-only smoke job skips for recognized non-PR events; other application validation still runs in full.
+Every job starts immediately and every PR runs all of them. Skipping suites for docs-only PRs
+made each PR wait for a detection job first, and almost no PR qualified.
 `ci-result` rejects failures, cancellations, missing results, and unexpected skips.
 Require `ci-result` in branch rules to gate PRs; it replaces the retired `browser-result` check.
 Workflow changes do not configure GitHub branch rules.
 
-Integration tests run in four shards. Within a shard, four workers run files in
+Integration tests run in six shards. Within a shard, four workers run files in
 parallel, each against its own database (`kaneo_w1_test` and so on), so lock
 checks on `pg_stat_activity` must filter on `current_database()`.
 `docker-build` runs its browser and realtime checks beside its upgrade test, on separate runners.

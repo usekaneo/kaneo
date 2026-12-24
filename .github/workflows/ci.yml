@@ -15,31 +15,8 @@ permissions:
   contents: read
 
 jobs:
-  detect-pr-changes:
-    permissions:
-      contents: read
-      pull-requests: read
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    timeout-minutes: 5
-    outputs:
-      skip_expensive: ${{ steps.classify.outputs.skip_expensive }}
-    steps:
-      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: 24.23.0
-          package-manager-cache: false
-      - id: classify
-        name: Classify complete pull request diff
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/ci/pr-change-classification.mjs
-
   smoke:
-    needs: detect-pr-changes
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && (needs.detect-pr-changes.result != 'success' || needs.detect-pr-changes.outputs.skip_expensive != 'true') }}
+    if: ${{ github.event_name == 'pull_request' }}
     name: Chromium smoke tests
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 30
@@ -190,11 +167,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Test release security controls
-        run: |
-          docker pull nginx:1.30.6-alpine
-          node --test scripts/security/*.test.mjs scripts/ci/*.test.mjs scripts/release/*.test.mjs scripts/contribution-eligibility/*.test.mjs
-
       - name: Run unit tests
         env:
           # Let jsdom supply browser storage instead of Node's native storage.
@@ -252,18 +224,21 @@ jobs:
       - name: Build monorepo
         run: pnpm build
 
+      - name: Test release security controls
+        run: |
+          docker pull nginx:1.30.6-alpine
+          node --test scripts/security/*.test.mjs scripts/ci/*.test.mjs scripts/release/*.test.mjs scripts/contribution-eligibility/*.test.mjs
+
       - name: Check site metadata and internal links
         run: pnpm --filter @kaneo/site seo:check
 
   integration:
-    needs: detect-pr-changes
-    if: ${{ !cancelled() && (needs.detect-pr-changes.result != 'success' || needs.detect-pr-changes.outputs.skip_expensive != 'true') }}
     timeout-minutes: 15
     runs-on: blacksmith-4vcpu-ubuntu-2404
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     services:
       postgres:
         image: postgres:18
@@ -309,8 +284,6 @@ jobs:
         run: pnpm --filter @kaneo/api exec vp run test:integration:run --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   docker-build:
-    needs: detect-pr-changes
-    if: ${{ !cancelled() && (needs.detect-pr-changes.result != 'success' || needs.detect-pr-changes.outputs.skip_expensive != 'true') }}
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 30
     strategy:
@@ -430,8 +403,6 @@ jobs:
           fi
 
   storage:
-    needs: detect-pr-changes
-    if: ${{ !cancelled() && (needs.detect-pr-changes.result != 'success' || needs.detect-pr-changes.outputs.skip_expensive != 'true') }}
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 10
     steps:
@@ -468,8 +439,6 @@ jobs:
         run: docker rm -f -v kaneo-storage-ci
 
   split-images:
-    needs: detect-pr-changes
-    if: ${{ !cancelled() && (needs.detect-pr-changes.result != 'success' || needs.detect-pr-changes.outputs.skip_expensive != 'true') }}
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
     strategy:
@@ -585,18 +554,14 @@ jobs:
 
   ci-result:
     if: ${{ always() }}
-    needs: [detect-pr-changes, smoke, peekareq-tests, slop-labeler-tests, quality, unit, unit-web, build, integration, docker-build, workflows, storage, split-images, secret-scan]
+    needs: [smoke, peekareq-tests, slop-labeler-tests, quality, unit, unit-web, build, integration, docker-build, workflows, storage, split-images, secret-scan]
     runs-on: blacksmith-4vcpu-ubuntu-2404
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: 24.23.0
-          package-manager-cache: false
+      # The gate has no dependencies, so the runner's own Node is enough.
       - name: Reject failed, cancelled, and unexpected skipped checks
         env:
-          CI_SKIP_EXPENSIVE: ${{ needs.detect-pr-changes.outputs.skip_expensive }}
-          CI_GATE_JOBS: '{"detect-pr-changes":"${{ needs.detect-pr-changes.result }}","smoke":"${{ needs.smoke.result }}","peekareq-tests":"${{ needs.peekareq-tests.result }}","slop-labeler-tests":"${{ needs.slop-labeler-tests.result }}","quality":"${{ needs.quality.result }}","unit":"${{ needs.unit.result }}","unit-web":"${{ needs.unit-web.result }}","build":"${{ needs.build.result }}","integration":"${{ needs.integration.result }}","docker-build":"${{ needs.docker-build.result }}","workflows":"${{ needs.workflows.result }}","storage":"${{ needs.storage.result }}","split-images":"${{ needs.split-images.result }}","secret-scan":"${{ needs.secret-scan.result }}"}'
-        run: node scripts/ci/pr-change-classification.mjs
+          CI_GATE_JOBS: '{"smoke":"${{ needs.smoke.result }}","peekareq-tests":"${{ needs.peekareq-tests.result }}","slop-labeler-tests":"${{ needs.slop-labeler-tests.result }}","quality":"${{ needs.quality.result }}","unit":"${{ needs.unit.result }}","unit-web":"${{ needs.unit-web.result }}","build":"${{ needs.build.result }}","integration":"${{ needs.integration.result }}","docker-build":"${{ needs.docker-build.result }}","workflows":"${{ needs.workflows.result }}","storage":"${{ needs.storage.result }}","split-images":"${{ needs.split-images.result }}","secret-scan":"${{ needs.secret-scan.result }}"}'
+        run: node scripts/ci/ci-gate.mjs
