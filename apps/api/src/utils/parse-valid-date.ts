@@ -3,8 +3,10 @@
 export function parseValidDate(value: string) {
   const parsed = new Date(value);
   if (!Number.isFinite(parsed.getTime())) return null;
-  const day = /^\d{4}-\d{2}-\d{2}/.exec(value.trim())?.[0];
-  if (day) {
+  const written = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(value.trim());
+  if (written) {
+    const [, year = "", month = "", date = ""] = written;
+    const day = `${year}-${month.padStart(2, "0")}-${date.padStart(2, "0")}`;
     const calendar = new Date(day);
     if (
       !Number.isFinite(calendar.getTime()) ||
