@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import { defineConfig } from "vite-plus";
+import { BalancedSequencer } from "../../tests/api-integration/sharding/balanced-sequencer";
 
 export default defineConfig({
   test: {
@@ -8,6 +9,7 @@ export default defineConfig({
     setupFiles: ["../../tests/api-integration/setup.ts"],
     // setup.ts gives each worker its own database.
     maxWorkers: 4,
+    sequence: { sequencer: BalancedSequencer },
     hookTimeout: 60_000,
     testTimeout: 60_000,
     coverage: {
@@ -22,6 +24,10 @@ export default defineConfig({
       "@kaneo/email": resolve(
         __dirname,
         "../../tests/api-integration/mocks/email.ts",
+      ),
+      bcryptjs: resolve(
+        __dirname,
+        "../../tests/api-integration/mocks/bcryptjs.ts",
       ),
     },
   },
