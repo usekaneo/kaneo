@@ -4,5 +4,8 @@ These tests boot the Hono app with a real PostgreSQL database (see `setup.ts` fo
 
 - Run: `pnpm test:integration` from the repo root (requires Postgres and `DATABASE_URL`).
 - CI: `.github/workflows/ci.yml` starts Postgres and runs the same command.
+- Files run in parallel. Each worker uses its own database, derived from `DATABASE_URL`
+  (`kaneo_test` becomes `kaneo_w1_test`, `kaneo_w2_test`, …) and created on first use, so the
+  database user must be a superuser.
 
 Coverage is intentionally incremental: add new files under this directory for additional routes or behaviors, following existing helpers (`helpers/fixtures.ts`, `helpers/database.ts`, `helpers/auth.ts`).

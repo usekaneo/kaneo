@@ -6,6 +6,12 @@ export default defineConfig({
   plugins: [react()],
   test: {
     environment: "jsdom",
+    // Building jsdom per file took nearly half the run. VM contexts reuse the
+    // worker and keep files isolated; forks rather than threads because tests
+    // that set process.env.TZ need a real process.
+    pool: "vmForks",
+    // VM contexts can leak, so replace workers before they exhaust a CI runner.
+    vmMemoryLimit: "1GB",
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.test.{ts,tsx}", "vite-plugins/**/*.test.ts"],
     coverage: {

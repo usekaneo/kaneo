@@ -48,6 +48,7 @@ export function assessGate({ eventName, skipExpensive, jobs }) {
     "slop-labeler-tests",
     "quality",
     "unit",
+    "unit-web",
     "build",
     "integration",
     "docker-build",

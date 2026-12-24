@@ -36,6 +36,11 @@ The PR-only smoke job skips for recognized non-PR events; other application vali
 Require `ci-result` in branch rules to gate PRs; it replaces the retired `browser-result` check.
 Workflow changes do not configure GitHub branch rules.
 
+Integration tests run in four shards. Within a shard, four workers run files in
+parallel, each against its own database (`kaneo_w1_test` and so on), so lock
+checks on `pg_stat_activity` must filter on `current_database()`.
+Web unit tests run in `unit-web`; every other package's unit tests run in `unit`.
+
 The four quality checks share one job setup and dependency installation.
 Each check has its own step and runs after ordinary check failures, provided installation succeeded and the job was not cancelled.
 Any failed check fails `quality`, and `ci-result` remains the final CI gate.

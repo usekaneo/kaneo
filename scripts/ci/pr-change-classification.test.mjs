@@ -318,6 +318,7 @@ const successfulCiJobs = {
   "slop-labeler-tests": "success",
   quality: "success",
   unit: "success",
+  "unit-web": "success",
   build: "success",
   integration: "success",
   "docker-build": "success",

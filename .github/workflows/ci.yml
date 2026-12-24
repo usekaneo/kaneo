@@ -59,7 +59,7 @@ jobs:
       - name: Check browser-test dependency security regressions
         run: pnpm --dir tests/e2e test:security
 
-      - run: pnpm --dir tests/e2e exec playwright install --with-deps chromium
+      - run: pnpm --dir tests/e2e exec playwright install --only-shell chromium
 
       - name: Setup Blacksmith Builder
         uses: useblacksmith/setup-docker-builder@9657a6e02ca6445e6d6ce5ffaf370f4828dea50d # v2.4.0
@@ -78,7 +78,7 @@ jobs:
       - name: Start disposable test instance
         run: docker compose -f tests/e2e/compose.yml up --no-build --wait --wait-timeout 180
       - name: Run browser smoke tests
-        run: pnpm test:e2e
+        run: pnpm test:e2e --fully-parallel --workers=3
 
       - name: Collect instance logs
         if: failure()
@@ -199,7 +199,36 @@ jobs:
         env:
           # Let jsdom supply browser storage instead of Node's native storage.
           NODE_OPTIONS: --no-experimental-webstorage
-        run: pnpm test
+        # Web tests run in their own job. The root package's own test script would
+        # run every package again.
+        run: pnpm exec vp run --fail-if-no-match --filter '!@kaneo/web' --filter '!kaneo' test
+
+  unit-web:
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24.23.0
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run web unit tests
+        env:
+          # Let jsdom supply browser storage instead of Node's native storage.
+          NODE_OPTIONS: --no-experimental-webstorage
+        run: pnpm --filter @kaneo/web test
 
   build:
     runs-on: blacksmith-4vcpu-ubuntu-2404
@@ -242,13 +271,16 @@ jobs:
           POSTGRES_DB: kaneo_test
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
+          # Disposable data: trade crash safety for speed.
+          POSTGRES_INITDB_ARGS: -c fsync=off -c synchronous_commit=off -c full_page_writes=off
         ports:
           - 5432:5432
         options: >-
+          --tmpfs /var/lib/postgresql
           --health-cmd "pg_isready -U postgres -d kaneo_test"
-          --health-interval 10s
+          --health-interval 1s
           --health-timeout 5s
-          --health-retries 5
+          --health-retries 30
     env:
       NODE_ENV: test
       AUTH_SECRET: test-secret-with-at-least-32-chars
@@ -273,7 +305,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Run API integration tests
-        # Each shard has its own Postgres service; files within a shard stay serial.
+        # Each shard has its own Postgres service, and each worker its own database.
         run: pnpm --filter @kaneo/api exec vp run test:integration:run --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   docker-build:
@@ -308,7 +340,8 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts --filter @kaneo/api...
       - run: npm ci --ignore-scripts
         working-directory: scripts/ui-review-bot
-      - run: scripts/ui-review-bot/node_modules/.bin/playwright install --with-deps chromium
+      # The runner image already has Chromium's libraries, so skip the slow apt step.
+      - run: scripts/ui-review-bot/node_modules/.bin/playwright install --only-shell chromium
       - name: Allocate runtime test ports
         run: bash scripts/ci/gateway-env.sh >> "$GITHUB_ENV"
       - name: Start bundled image without Redis
@@ -540,7 +573,7 @@ jobs:
 
   ci-result:
     if: ${{ always() }}
-    needs: [detect-pr-changes, smoke, peekareq-tests, slop-labeler-tests, quality, unit, build, integration, docker-build, workflows, storage, split-images, secret-scan]
+    needs: [detect-pr-changes, smoke, peekareq-tests, slop-labeler-tests, quality, unit, unit-web, build, integration, docker-build, workflows, storage, split-images, secret-scan]
     runs-on: blacksmith-4vcpu-ubuntu-2404
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
@@ -553,5 +586,5 @@ jobs:
       - name: Reject failed, cancelled, and unexpected skipped checks
         env:
           CI_SKIP_EXPENSIVE: ${{ needs.detect-pr-changes.outputs.skip_expensive }}
-          CI_GATE_JOBS: '{"detect-pr-changes":"${{ needs.detect-pr-changes.result }}","smoke":"${{ needs.smoke.result }}","peekareq-tests":"${{ needs.peekareq-tests.result }}","slop-labeler-tests":"${{ needs.slop-labeler-tests.result }}","quality":"${{ needs.quality.result }}","unit":"${{ needs.unit.result }}","build":"${{ needs.build.result }}","integration":"${{ needs.integration.result }}","docker-build":"${{ needs.docker-build.result }}","workflows":"${{ needs.workflows.result }}","storage":"${{ needs.storage.result }}","split-images":"${{ needs.split-images.result }}","secret-scan":"${{ needs.secret-scan.result }}"}'
+          CI_GATE_JOBS: '{"detect-pr-changes":"${{ needs.detect-pr-changes.result }}","smoke":"${{ needs.smoke.result }}","peekareq-tests":"${{ needs.peekareq-tests.result }}","slop-labeler-tests":"${{ needs.slop-labeler-tests.result }}","quality":"${{ needs.quality.result }}","unit":"${{ needs.unit.result }}","unit-web":"${{ needs.unit-web.result }}","build":"${{ needs.build.result }}","integration":"${{ needs.integration.result }}","docker-build":"${{ needs.docker-build.result }}","workflows":"${{ needs.workflows.result }}","storage":"${{ needs.storage.result }}","split-images":"${{ needs.split-images.result }}","secret-scan":"${{ needs.secret-scan.result }}"}'
         run: node scripts/ci/pr-change-classification.mjs
