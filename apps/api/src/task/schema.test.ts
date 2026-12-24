@@ -11,6 +11,15 @@ describe("listTasksQuery due date filters", () => {
     },
   );
 
+  it.each(["2026-2-3", "2026-12-23 10:30:00"])(
+    "keeps accepting the parseable date %s",
+    (value) => {
+      expect(
+        listTasksQuery.safeParse({ dueBefore: value, dueAfter: value }).success,
+      ).toBe(true);
+    },
+  );
+
   it("allows omitting dueBefore and dueAfter", () => {
     expect(listTasksQuery.safeParse({}).success).toBe(true);
   });
@@ -21,7 +30,6 @@ describe("listTasksQuery due date filters", () => {
     "not-a-date",
     "2026-02-31",
     "2026-2-31",
-    "2026-2-3",
     "2026-13-01",
     "2026-12-23T25:00:00Z",
     "2026-12-23foo",
