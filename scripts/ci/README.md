@@ -46,7 +46,7 @@ remaining packages separately; a new package joins the `packages` suite by defau
 Jobs that need the workspace use `.github/actions/setup-workspace`. It restores
 Node, pnpm, and the pnpm store from one cache. Only `quality` checks the lockfile
 against the supply-chain policies and saves that cache, so keep `primary` there.
-The browser tests have their own lockfile and cache, which the first `smoke` shard saves.
+The browser tests have their own lockfile and cache, which `smoke-dependencies` saves because it also runs on main.
 
 The three quality checks share one job setup and dependency installation.
 Each check has its own step and runs after ordinary check failures, provided installation succeeded and the job was not cancelled.

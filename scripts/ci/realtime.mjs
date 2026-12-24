@@ -17,6 +17,7 @@ try {
   ).entries()) {
     const client = new Client(origin);
     await client.signin(fixture.client.email);
+    // Node's WebSocket accepts handshake headers, unlike the browser API.
     const socket = new WebSocket(
       `${origin.replace("http:", "ws:")}/api/ws/${fixture.project.id}?windowId=ci-${index}`,
       { headers: { Cookie: client.cookie, Origin: origin } },

@@ -37,7 +37,6 @@ jobs:
         with:
           directory: tests/e2e
           install-args: --ignore-scripts
-          primary: ${{ matrix.shard == 1 }}
 
       - run: pnpm --dir tests/e2e exec playwright install --only-shell chromium
 
@@ -100,6 +99,8 @@ jobs:
         with:
           directory: tests/e2e
           install-args: --ignore-scripts
+          # Smoke tests skip main, and new PRs can only restore caches from main.
+          primary: "true"
       - name: Check browser-test dependency security regressions
         run: pnpm --dir tests/e2e test:security
 
