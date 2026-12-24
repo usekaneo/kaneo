@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { assessGate } from "./ci-gate.mjs";
 
 const successfulCiJobs = {
+  "smoke-dependencies": "success",
   "peekareq-tests": "success",
   "slop-labeler-tests": "success",
   quality: "success",

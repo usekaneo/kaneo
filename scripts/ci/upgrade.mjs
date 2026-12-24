@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { request } from "node:http";
-import { createRequire } from "node:module";
 import { Client, localOrigin, ready, seed } from "./http.mjs";
 
 const [mode, inputOrigin, stateFile] = process.argv.slice(2);
@@ -18,26 +17,6 @@ const bytes = Buffer.from(
   "base64",
 );
 if (mode === "seed") {
-  const require = createRequire(
-    new URL("../../apps/api/package.json", import.meta.url),
-  );
-  const { S3Client, CreateBucketCommand } = require("@aws-sdk/client-s3");
-  const storage = new S3Client({
-    endpoint: minioOrigin,
-    region: "us-east-1",
-    forcePathStyle: true,
-    credentials: {
-      accessKeyId: "local-test-access",
-      secretAccessKey: "local-test-secret-only",
-    },
-  });
-  try {
-    await storage.send(new CreateBucketCommand({ Bucket: "kaneo-ci-test" }));
-  } catch (error) {
-    if (error.name !== "BucketAlreadyOwnedByYou") throw error;
-  } finally {
-    storage.destroy();
-  }
   const { client, account, workspace, project, task } = await seed(
     origin,
     "upgrade",

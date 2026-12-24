@@ -17,24 +17,24 @@ permissions:
 jobs:
   smoke:
     if: ${{ github.event_name == 'pull_request' }}
-    name: Chromium smoke tests
+    name: smoke (${{ matrix.shard }})
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     env:
       KANEO_E2E_HOST: localhost
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      - uses: ./.github/actions/setup-workspace
         with:
-          node-version: 24.23.0
-          package-manager-cache: false
-      - run: pnpm --dir tests/e2e install --frozen-lockfile --ignore-scripts
-
-      - name: Check browser-test dependency security regressions
-        run: pnpm --dir tests/e2e test:security
+          directory: tests/e2e
+          install-args: --ignore-scripts
+          primary: ${{ matrix.shard == 1 }}
 
       - run: pnpm --dir tests/e2e exec playwright install --only-shell chromium
 
@@ -55,7 +55,7 @@ jobs:
       - name: Start disposable test instance
         run: docker compose -f tests/e2e/compose.yml up --no-build --wait --wait-timeout 180
       - name: Run browser smoke tests
-        run: pnpm --dir tests/e2e test --fully-parallel --workers=4
+        run: pnpm --dir tests/e2e test --fully-parallel --workers=4 --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
       - name: Collect instance logs
         if: failure()
@@ -65,13 +65,40 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
-          name: browser-test-results
+          name: browser-test-results-${{ matrix.shard }}
           path: .cache/e2e/
           if-no-files-found: ignore
           retention-days: 7
       - name: Stop disposable test instance
         if: always()
         run: docker compose -f tests/e2e/compose.yml down --volumes --timeout 1
+
+  # Reports both shards under the name that external check consumers expect.
+  smoke-result:
+    if: ${{ always() && github.event_name == 'pull_request' }}
+    needs: smoke
+    name: Chromium smoke tests
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 5
+    steps:
+      - name: Require both smoke shards
+        env:
+          RESULT: ${{ needs.smoke.result }}
+        run: test "$RESULT" = success
+
+  smoke-dependencies:
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 5
+    steps:
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+        with:
+          directory: tests/e2e
+          install-args: --ignore-scripts
+      - name: Check browser-test dependency security regressions
+        run: pnpm --dir tests/e2e test:security
 
   peekareq-tests:
     runs-on: blacksmith-4vcpu-ubuntu-2404
@@ -142,12 +169,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The root package's own script would check every package again.
-        include:
-          - scope: web
-            filters: --filter @kaneo/web
-          - scope: packages
-            filters: --filter !@kaneo/web --filter !kaneo
+        scope: [web, packages]
     steps:
       - name: Checkout repository
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
@@ -159,10 +181,16 @@ jobs:
 
       - name: Run typecheck
         env:
-          FILTERS: ${{ matrix.filters }}
+          SCOPE: ${{ matrix.scope }}
         run: |
-          read -ra filters <<< "$FILTERS"
-          pnpm exec vp run --fail-if-no-match "${filters[@]}" typecheck
+          if [[ "$SCOPE" == web ]]; then
+            # The typed client reads API sources, which need their built packages.
+            pnpm exec vp run --fail-if-no-match --filter '@kaneo/api^...' build
+            pnpm exec vp run --fail-if-no-match --filter @kaneo/web typecheck
+          else
+            # The root package's own script would check every package again.
+            pnpm exec vp run --fail-if-no-match --filter '!@kaneo/web' --filter '!kaneo' typecheck
+          fi
 
   unit:
     runs-on: blacksmith-4vcpu-ubuntu-2404
@@ -558,7 +586,7 @@ jobs:
 
   ci-result:
     if: ${{ always() }}
-    needs: [smoke, peekareq-tests, slop-labeler-tests, quality, typecheck, unit, unit-web, build, release-controls, integration, docker-build, workflows, storage, split-images, secret-scan]
+    needs: [smoke, smoke-dependencies, peekareq-tests, slop-labeler-tests, quality, typecheck, unit, unit-web, build, release-controls, integration, docker-build, workflows, storage, split-images, secret-scan]
     runs-on: blacksmith-4vcpu-ubuntu-2404
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
@@ -567,5 +595,5 @@ jobs:
       # The gate has no dependencies, so the runner's own Node is enough.
       - name: Reject failed, cancelled, and unexpected skipped checks
         env:
-          CI_GATE_JOBS: '{"smoke":"${{ needs.smoke.result }}","peekareq-tests":"${{ needs.peekareq-tests.result }}","slop-labeler-tests":"${{ needs.slop-labeler-tests.result }}","quality":"${{ needs.quality.result }}","typecheck":"${{ needs.typecheck.result }}","unit":"${{ needs.unit.result }}","unit-web":"${{ needs.unit-web.result }}","build":"${{ needs.build.result }}","release-controls":"${{ needs.release-controls.result }}","integration":"${{ needs.integration.result }}","docker-build":"${{ needs.docker-build.result }}","workflows":"${{ needs.workflows.result }}","storage":"${{ needs.storage.result }}","split-images":"${{ needs.split-images.result }}","secret-scan":"${{ needs.secret-scan.result }}"}'
+          CI_GATE_JOBS: '{"smoke":"${{ needs.smoke.result }}","smoke-dependencies":"${{ needs.smoke-dependencies.result }}","peekareq-tests":"${{ needs.peekareq-tests.result }}","slop-labeler-tests":"${{ needs.slop-labeler-tests.result }}","quality":"${{ needs.quality.result }}","typecheck":"${{ needs.typecheck.result }}","unit":"${{ needs.unit.result }}","unit-web":"${{ needs.unit-web.result }}","build":"${{ needs.build.result }}","release-controls":"${{ needs.release-controls.result }}","integration":"${{ needs.integration.result }}","docker-build":"${{ needs.docker-build.result }}","workflows":"${{ needs.workflows.result }}","storage":"${{ needs.storage.result }}","split-images":"${{ needs.split-images.result }}","secret-scan":"${{ needs.secret-scan.result }}"}'
         run: node scripts/ci/ci-gate.mjs

@@ -4,9 +4,15 @@ description: Restore Node, pnpm, and the pnpm store from one cache, then install
 inputs:
   primary:
     description: >-
-      Set in exactly one job. It checks the lockfile against the supply-chain
-      policies and saves the cache, so the other jobs can skip both.
+      Set in exactly one job per directory. It checks the lockfile against the
+      supply-chain policies and saves the cache, so the other jobs can skip both.
     default: "false"
+  directory:
+    description: Directory whose lockfile to install. Each has its own cache.
+    default: "."
+  install-args:
+    description: Extra arguments for pnpm install.
+    default: ""
 
 runs:
   using: composite
@@ -19,7 +25,7 @@ runs:
         path: |
           ~/setup-pnpm
           ${{ runner.tool_cache }}/node/24.23.0
-        key: workspace-${{ runner.os }}-${{ runner.arch }}-node-24.23.0-${{ hashFiles('pnpm-lock.yaml', 'package.json') }}
+        key: workspace-${{ runner.os }}-${{ runner.arch }}-node-24.23.0-${{ hashFiles(format('{0}/pnpm-lock.yaml', inputs.directory), 'package.json') }}
 
     - name: Install pnpm
       if: steps.cache.outputs.cache-hit != 'true'
@@ -44,12 +50,12 @@ runs:
       shell: bash
       env:
         PRIMARY: ${{ inputs.primary }}
+        DIRECTORY: ${{ inputs.directory }}
+        INSTALL_ARGS: ${{ inputs.install-args }}
       run: |
-        if [[ "$PRIMARY" == true ]]; then
-          pnpm install --frozen-lockfile
-        else
-          pnpm install --frozen-lockfile --trust-lockfile
-        fi
+        read -ra args <<< "$INSTALL_ARGS"
+        [[ "$PRIMARY" == true ]] || args+=(--trust-lockfile)
+        pnpm --dir "$DIRECTORY" install --frozen-lockfile "${args[@]}"
 
     - name: Save Node, pnpm, and the pnpm store
       if: inputs.primary == 'true' && steps.cache.outputs.cache-hit != 'true'

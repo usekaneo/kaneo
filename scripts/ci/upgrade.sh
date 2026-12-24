@@ -46,6 +46,9 @@ mkdir -p .cache/ci-results
 printf 'Upgrade baseline: %s\n' "$KANEO_UPGRADE_IMAGE" | tee .cache/ci-results/upgrade-baseline.txt
 compose=(docker compose --env-file /dev/null -p kaneo-ci -f scripts/ci/compose.yml --profile upgrade)
 "${compose[@]}" up -d --wait --wait-timeout 120 upgrade
+curl --fail --silent --show-error --max-time 15 --request PUT --data-binary '' \
+  --aws-sigv4 aws:amz:us-east-1:s3 --user local-test-access:local-test-secret-only \
+  "$KANEO_CI_MINIO_ORIGIN/kaneo-ci-test"
 node scripts/ci/upgrade.mjs seed "$KANEO_CI_UPGRADE_ORIGIN" .cache/ci-results/upgrade-state.json
 "${compose[@]}" stop upgrade
 export KANEO_UPGRADE_IMAGE=kaneo:ci

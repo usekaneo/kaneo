@@ -4,7 +4,7 @@
 It checks formatting, translations, OpenAPI, types, unit/integration tests, site links, workflow syntax, real S3 uploads, and all three Dockerfiles.
 The bundled image runs against disposable PostgreSQL and MinIO services for browser, realtime, and upgrade tests.
 Runtime failures retain container logs, a browser screenshot, and a Playwright trace for seven days.
-PRs also run the independent **Chromium smoke tests** job.
+PRs also run browser smoke tests in two `smoke` shards; **Chromium smoke tests** reports their combined result.
 BrowserStack runs separately for main pushes, manual runs on main, and daily at 05:43 UTC.
 `browserstack-change-classification.mjs` skips Docker/cloud work only for proven runtime-neutral changes since a successful full validation less than 24 hours old.
 Skipped runs do not refresh that clock.
@@ -46,6 +46,7 @@ remaining packages separately; a new package joins the `packages` suite by defau
 Jobs that need the workspace use `.github/actions/setup-workspace`. It restores
 Node, pnpm, and the pnpm store from one cache. Only `quality` checks the lockfile
 against the supply-chain policies and saves that cache, so keep `primary` there.
+The browser tests have their own lockfile and cache, which the first `smoke` shard saves.
 
 The three quality checks share one job setup and dependency installation.
 Each check has its own step and runs after ordinary check failures, provided installation succeeded and the job was not cancelled.
