@@ -20,6 +20,7 @@ import { removeLabelFromGitea } from "../../plugins/gitea/utils/sync-label-to-gi
 import { removeLabelFromGitHub } from "../../plugins/github/utils/sync-label-to-github";
 import { removeLabelFromGitlab } from "../../plugins/gitlab/utils/sync-label-to-gitlab";
 import { assertAssignableUser } from "../../utils/assert-assignable-user";
+import { hasInstanceAdminRole } from "../../utils/instance-admin-role";
 import { publishTaskMutation } from "./task-mutation-effects";
 import {
   selectionChanged,
@@ -124,9 +125,17 @@ async function bulkUpdateTasks({
       .limit(1);
 
     if (!membership) {
-      throw new HTTPException(403, {
-        message: "You don't have access to this workspace",
-      });
+      const [user] = await db
+        .select({ role: userTable.role })
+        .from(userTable)
+        .where(eq(userTable.id, userId))
+        .limit(1);
+
+      if (!hasInstanceAdminRole(user?.role)) {
+        throw new HTTPException(403, {
+          message: "You don't have access to this workspace",
+        });
+      }
     }
   }
 
