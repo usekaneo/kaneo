@@ -257,32 +257,43 @@ test("another workspace member receives task edits in realtime", async ({
     const projectId = new URL(boardUrl).pathname
       .split("/project/")[1]
       .split("/")[0];
+    let latestSocket: WebSocket | undefined;
     let connectedSocket: WebSocket | undefined;
     const socketErrors: string[] = [];
     observer.on("console", (message) => {
       if (message.type() === "error") socketErrors.push(message.text());
+      if (message.text() === `websocket open /api/ws/${projectId}`)
+        connectedSocket = latestSocket;
     });
     observer.on("websocket", (socket) => {
       if (new URL(socket.url()).pathname !== `/api/ws/${projectId}`) return;
+      latestSocket = socket;
       socket.on("socketerror", (error) => socketErrors.push(String(error)));
-      socket.on("framesent", ({ payload }) => {
-        if (String(payload) === '{"type":"ping"}') connectedSocket = socket;
-      });
       socket.on("close", () => {
         if (connectedSocket === socket) connectedSocket = undefined;
       });
+    });
+    // Playwright's websocket event fires before the handshake succeeds, so have
+    // the page report when a socket opens. This also tolerates reconnects.
+    await observer.addInitScript(() => {
+      window.WebSocket = class extends window.WebSocket {
+        constructor(url: string | URL, protocols?: string | string[]) {
+          super(url, protocols);
+          this.addEventListener("open", () =>
+            console.debug(`websocket open ${new URL(this.url).pathname}`),
+          );
+        }
+      };
     });
     await observer.goto(boardUrl);
     await expect(
       observer.getByText("Collaborative task", { exact: true }),
     ).toBeVisible();
 
-    // Playwright's websocket event fires before the handshake succeeds. The app's
-    // native keepalive proves it is open and also tolerates its normal reconnects.
     await expect
       .poll(() => Boolean(connectedSocket), {
         timeout: 45_000,
-        message: "The project websocket must send its keepalive before editing",
+        message: "The project websocket must open before editing",
       })
       .toBe(true)
       .catch(async (error) => {

@@ -13,3 +13,7 @@
 .env.*
 !apps/web/.env.production
 *.log
+# Images never run tests, so a test-only change must not rebuild them.
+**/*.test.ts
+**/*.test.tsx
+**/vitest*.config.ts

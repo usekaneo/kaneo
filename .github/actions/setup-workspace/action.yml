@@ -1,0 +1,67 @@
+name: Set up workspace
+description: Restore Node, pnpm, and the pnpm store from one cache, then install dependencies.
+
+inputs:
+  primary:
+    description: >-
+      Set in exactly one job per directory. It checks the lockfile against the
+      supply-chain policies and saves the cache, so the other jobs can skip both.
+    default: "false"
+  directory:
+    description: Directory whose lockfile to install. Each has its own cache.
+    default: "."
+  install-args:
+    description: Extra arguments for pnpm install.
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - id: cache
+      name: Restore Node, pnpm, and the pnpm store
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        # pnpm/action-setup keeps pnpm and its store in ~/setup-pnpm.
+        path: |
+          ~/setup-pnpm
+          ${{ runner.tool_cache }}/node/24.23.0
+        key: workspace-${{ runner.os }}-${{ runner.arch }}-node-24.23.0-${{ hashFiles(format('{0}/pnpm-lock.yaml', inputs.directory), 'package.json') }}
+
+    - name: Install pnpm
+      if: steps.cache.outputs.cache-hit != 'true'
+      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+    - name: Use cached pnpm
+      if: steps.cache.outputs.cache-hit == 'true'
+      shell: bash
+      run: |
+        bin="$HOME/setup-pnpm/node_modules/.bin"
+        echo "PNPM_HOME=$bin" >> "$GITHUB_ENV"
+        printf '%s\n' "$bin" "$bin/bin" >> "$GITHUB_PATH"
+
+    # Takes Node from the restored tool cache, or downloads it.
+    - name: Set up Node.js
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      with:
+        node-version: 24.23.0
+        package-manager-cache: false
+
+    - name: Install dependencies
+      shell: bash
+      env:
+        PRIMARY: ${{ inputs.primary }}
+        DIRECTORY: ${{ inputs.directory }}
+        INSTALL_ARGS: ${{ inputs.install-args }}
+      run: |
+        read -ra args <<< "$INSTALL_ARGS"
+        [[ "$PRIMARY" == true ]] || args+=(--trust-lockfile)
+        pnpm --dir "$DIRECTORY" install --frozen-lockfile "${args[@]}"
+
+    - name: Save Node, pnpm, and the pnpm store
+      if: inputs.primary == 'true' && steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/setup-pnpm
+          ${{ runner.tool_cache }}/node/24.23.0
+        key: ${{ steps.cache.outputs.cache-primary-key }}

@@ -352,7 +352,7 @@ describe("API integration: recurring tasks", () => {
     const occurrence = createNextOccurrence(task.id, null);
     await vi.waitFor(async () => {
       const { rows } = await db.execute(
-        sql`select 1 from pg_stat_activity where wait_event_type = 'Lock'`,
+        sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`,
       );
       if (!rows.length) throw new Error("The claim is not waiting yet");
     });
@@ -399,7 +399,7 @@ describe("API integration: recurring tasks", () => {
     const edit = setRule(weekly);
     await vi.waitFor(async () => {
       const { rows } = await db.execute(
-        sql`select 1 from pg_stat_activity where wait_event_type = 'Lock'`,
+        sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`,
       );
       if (!rows.length) throw new Error("The edit is not waiting yet");
     });

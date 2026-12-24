@@ -94,8 +94,7 @@ videos appear in the Automate dashboard under **Kaneo**.
 3. Every push to `main` now runs **BrowserStack** automatically. To rerun it,
    open **Actions → BrowserStack → Run workflow**, selecting `main`.
 
-The CI workflow runs the independent **Chromium smoke tests** job for PRs, including forks, without cloud credentials.
-It skips that job only for qualifying docs/site-only PRs.
+The CI workflow runs these tests in two shards for PRs, including forks, without cloud credentials.
 **BrowserStack** runs Chrome on Windows and WebKit on macOS for runtime-relevant main pushes, manual runs on main, and its daily schedule at 05:43 UTC.
 A main push may skip cloud work only when its complete diff since a proven full validation is runtime-neutral and that validation is less than 24 hours old.
 Uncertain evidence, manual runs, and scheduled runs execute both engines in full.
@@ -107,7 +106,7 @@ credentials are passed only to its credential check and cloud test step. No
 production instance is contacted. Tests use synthetic accounts; invitation setup
 uses the normal API without sending email because SMTP is not configured.
 
-**Chromium smoke tests** keeps its display name for external check consumers.
+The **Chromium smoke tests** check reports both shards under one name for external check consumers.
 Require `ci-result` for PR gating; the former `browser-result` gate is retired.
 Workflow edits do not configure GitHub branch rules.
 The cloud check runs after merge and does not currently gate releases.

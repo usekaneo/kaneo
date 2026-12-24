@@ -15,51 +15,30 @@ permissions:
   contents: read
 
 jobs:
-  detect-pr-changes:
-    permissions:
-      contents: read
-      pull-requests: read
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    timeout-minutes: 5
-    outputs:
-      skip_expensive: ${{ steps.classify.outputs.skip_expensive }}
-    steps:
-      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: 24.23.0
-          package-manager-cache: false
-      - id: classify
-        name: Classify complete pull request diff
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/ci/pr-change-classification.mjs
-
   smoke:
-    needs: detect-pr-changes
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && (needs.detect-pr-changes.result != 'success' || needs.detect-pr-changes.outputs.skip_expensive != 'true') }}
-    name: Chromium smoke tests
+    if: ${{ github.event_name == 'pull_request' }}
+    name: smoke (${{ matrix.shard }})
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     env:
       KANEO_E2E_HOST: localhost
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      # The later "up" waits for this, or starts it itself if this failed.
+      - name: Start PostgreSQL in the background
+        run: docker compose -f tests/e2e/compose.yml up -d postgres > "$RUNNER_TEMP/postgres.log" 2>&1 &
+      - uses: ./.github/actions/setup-workspace
         with:
-          node-version: 24.23.0
-          package-manager-cache: false
-      - run: pnpm --dir tests/e2e install --frozen-lockfile --ignore-scripts
+          directory: tests/e2e
+          install-args: --ignore-scripts
 
-      - name: Check browser-test dependency security regressions
-        run: pnpm --dir tests/e2e test:security
-
-      - run: pnpm --dir tests/e2e exec playwright install --with-deps chromium
+      - run: pnpm --dir tests/e2e exec playwright install --only-shell chromium
 
       - name: Setup Blacksmith Builder
         uses: useblacksmith/setup-docker-builder@9657a6e02ca6445e6d6ce5ffaf370f4828dea50d # v2.4.0
@@ -78,7 +57,7 @@ jobs:
       - name: Start disposable test instance
         run: docker compose -f tests/e2e/compose.yml up --no-build --wait --wait-timeout 180
       - name: Run browser smoke tests
-        run: pnpm test:e2e
+        run: pnpm --dir tests/e2e test --fully-parallel --workers=4 --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
       - name: Collect instance logs
         if: failure()
@@ -88,13 +67,42 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
-          name: browser-test-results
+          name: browser-test-results-${{ matrix.shard }}
           path: .cache/e2e/
           if-no-files-found: ignore
           retention-days: 7
       - name: Stop disposable test instance
         if: always()
-        run: docker compose -f tests/e2e/compose.yml down --volumes
+        run: docker compose -f tests/e2e/compose.yml down --volumes --timeout 1
+
+  # Reports both shards under the name that external check consumers expect.
+  smoke-result:
+    if: ${{ always() && github.event_name == 'pull_request' }}
+    needs: smoke
+    name: Chromium smoke tests
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 5
+    steps:
+      - name: Require both smoke shards
+        env:
+          RESULT: ${{ needs.smoke.result }}
+        run: test "$RESULT" = success
+
+  smoke-dependencies:
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 5
+    steps:
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+        with:
+          directory: tests/e2e
+          install-args: --ignore-scripts
+          # Smoke tests skip main, and new PRs can only restore caches from main.
+          primary: "true"
+      - name: Check browser-test dependency security regressions
+        run: pnpm --dir tests/e2e test:security
 
   peekareq-tests:
     runs-on: blacksmith-4vcpu-ubuntu-2404
@@ -137,19 +145,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: 24.23.0
-          cache: pnpm
-
       - id: install
-        name: Install dependencies
+        name: Set up workspace
         timeout-minutes: 15
-        run: pnpm install --frozen-lockfile
+        uses: ./.github/actions/setup-workspace
+        with:
+          primary: "true"
 
       - name: Run Vite+ checks
         timeout-minutes: 15
@@ -166,89 +167,144 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm openapi:check
 
+  typecheck:
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [web, packages]
+    steps:
+      - name: Checkout repository
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
+        with:
+          persist-credentials: false
+
+      - name: Set up workspace
+        uses: ./.github/actions/setup-workspace
+
       - name: Run typecheck
-        timeout-minutes: 15
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: pnpm typecheck
+        env:
+          SCOPE: ${{ matrix.scope }}
+        run: |
+          if [[ "$SCOPE" == web ]]; then
+            # The typed client reads API sources, which need their built packages.
+            pnpm exec vp run --fail-if-no-match --filter '@kaneo/api^...' build
+            pnpm exec vp run --fail-if-no-match --filter @kaneo/web typecheck
+          else
+            # The root package's own script would check every package again.
+            pnpm exec vp run --fail-if-no-match --filter '!@kaneo/web' --filter '!kaneo' typecheck
+          fi
 
   unit:
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [api-1, api-2, cli, packages]
+    steps:
+      - name: Checkout repository
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
+        with:
+          persist-credentials: false
+
+      - name: Set up workspace
+        uses: ./.github/actions/setup-workspace
+
+      - name: Run unit tests
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          case "$SUITE" in
+            api-1)
+              pnpm --filter @kaneo/api exec vp run test:run --shard=1/2
+              pnpm --filter @kaneo/api exec node --import tsx scripts/mcp-tool-input-bounds.test.ts
+              ;;
+            api-2) pnpm --filter @kaneo/api exec vp run test:run --shard=2/2 ;;
+            cli) pnpm --filter @kaneo/cli test ;;
+            packages)
+              # Everything without its own suite, so new packages run by default.
+              # The root package's own test script would run every package again.
+              pnpm exec vp run --fail-if-no-match --filter '!@kaneo/api' --filter '!@kaneo/cli' \
+                --filter '!@kaneo/web' --filter '!kaneo' test
+              ;;
+            *) echo "Unknown suite: $SUITE" >&2; exit 1 ;;
+          esac
+
+  unit-web:
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Checkout repository
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
+        with:
+          persist-credentials: false
+
+      - name: Set up workspace
+        uses: ./.github/actions/setup-workspace
+
+      - name: Run web unit tests
+        env:
+          # Let jsdom supply browser storage instead of Node's native storage.
+          NODE_OPTIONS: --no-experimental-webstorage
+        run: pnpm --filter @kaneo/web exec vp run test:run --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+
+  build:
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [apps, site]
+    steps:
+      - name: Checkout repository
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
+
+      - name: Set up workspace
+        uses: ./.github/actions/setup-workspace
+
+      - name: Build apps and packages
+        if: matrix.scope == 'apps'
+        # The root package's own script would build every package again.
+        run: pnpm exec vp run --fail-if-no-match --filter '!@kaneo/site' --filter '!kaneo' build
+
+      - name: Build site
+        if: matrix.scope == 'site'
+        run: pnpm --filter @kaneo/site build
+
+      - name: Check site metadata and internal links
+        if: matrix.scope == 'site'
+        run: pnpm --filter @kaneo/site seo:check
+
+  release-controls:
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 24.23.0
-          cache: pnpm
+          persist-credentials: false
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Set up workspace
+        uses: ./.github/actions/setup-workspace
 
       - name: Test release security controls
         run: |
           docker pull nginx:1.30.6-alpine
           node --test scripts/security/*.test.mjs scripts/ci/*.test.mjs scripts/release/*.test.mjs scripts/contribution-eligibility/*.test.mjs
 
-      - name: Run unit tests
-        env:
-          # Let jsdom supply browser storage instead of Node's native storage.
-          NODE_OPTIONS: --no-experimental-webstorage
-        run: pnpm test
-
-  build:
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    timeout-minutes: 15
-    steps:
-      - name: Checkout repository
-        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: 24.23.0
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build monorepo
-        run: pnpm build
-
-      - name: Check site metadata and internal links
-        run: pnpm --filter @kaneo/site seo:check
-
   integration:
-    needs: detect-pr-changes
-    if: ${{ !cancelled() && (needs.detect-pr-changes.result != 'success' || needs.detect-pr-changes.outputs.skip_expensive != 'true') }}
     timeout-minutes: 15
     runs-on: blacksmith-4vcpu-ubuntu-2404
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_DB: kaneo_test
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d kaneo_test"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     env:
       NODE_ENV: test
       AUTH_SECRET: test-secret-with-at-least-32-chars
@@ -257,33 +313,56 @@ jobs:
       KANEO_CLIENT_URL: http://localhost:5173
       DISABLE_GUEST_ACCESS: "false"
     steps:
+      # A service container would delay every later step until it is healthy.
+      - name: Start PostgreSQL in the background
+        run: |
+          # Disposable data: trade crash safety for speed.
+          docker run --detach --name postgres --publish 5432:5432 \
+            --tmpfs /var/lib/postgresql \
+            --env POSTGRES_DB=kaneo_test --env POSTGRES_USER=postgres --env POSTGRES_PASSWORD=postgres \
+            --env POSTGRES_INITDB_ARGS='-c fsync=off -c synchronous_commit=off -c full_page_writes=off' \
+            postgres:18 > "$RUNNER_TEMP/postgres.log" 2>&1 &
+
       - name: Checkout repository
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Set up workspace
+        uses: ./.github/actions/setup-workspace
 
-      - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: 24.23.0
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Wait for PostgreSQL
+        run: |
+          # TCP only: the image's setup phase already listens on the Unix socket.
+          if ! timeout 60 bash -c 'until docker exec postgres pg_isready -q -h 127.0.0.1 -U postgres -d kaneo_test 2>/dev/null; do sleep 0.2; done'; then
+            cat "$RUNNER_TEMP/postgres.log"
+            docker logs postgres
+            exit 1
+          fi
 
       - name: Run API integration tests
-        # Each shard has its own Postgres service; files within a shard stay serial.
+        # Each shard has its own Postgres, and each worker its own database.
         run: pnpm --filter @kaneo/api exec vp run test:integration:run --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   docker-build:
-    needs: detect-pr-changes
-    if: ${{ !cancelled() && (needs.detect-pr-changes.result != 'success' || needs.detect-pr-changes.outputs.skip_expensive != 'true') }}
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [runtime, redis, upgrade]
     steps:
       - name: Checkout repository
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
+
+      # Pull and start these beside the image build. The later "up" waits for
+      # them, or starts them itself if this failed.
+      - name: Start databases and storage in the background
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          services=(postgres minio)
+          if [[ "$SUITE" == redis ]]; then services+=(redis); fi
+          docker compose --env-file /dev/null -p kaneo-ci -f scripts/ci/compose.yml \
+            up -d "${services[@]}" > "$RUNNER_TEMP/services.log" 2>&1 &
 
       - name: Setup Blacksmith Builder
         uses: useblacksmith/setup-docker-builder@9657a6e02ca6445e6d6ce5ffaf370f4828dea50d # v2.4.0
@@ -300,30 +379,34 @@ jobs:
           load: true
           tags: kaneo:ci
 
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: 24.23.0
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile --ignore-scripts --filter @kaneo/api...
+      # These scripts use only Node built-ins, so the runner's own Node is enough.
       - run: npm ci --ignore-scripts
+        if: matrix.suite == 'runtime'
         working-directory: scripts/ui-review-bot
-      - run: scripts/ui-review-bot/node_modules/.bin/playwright install --with-deps chromium
+      # The runner image already has Chromium's libraries, so skip the slow apt step.
+      - run: scripts/ui-review-bot/node_modules/.bin/playwright install --only-shell chromium
+        if: matrix.suite == 'runtime'
       - name: Allocate runtime test ports
         run: bash scripts/ci/gateway-env.sh >> "$GITHUB_ENV"
       - name: Start bundled image without Redis
+        if: matrix.suite == 'runtime'
         run: docker compose --env-file /dev/null -p kaneo-ci -f scripts/ci/compose.yml up -d --wait --wait-timeout 120 postgres minio app
       - name: Browser regression and workspace isolation
+        if: matrix.suite == 'runtime'
         run: node scripts/ci/browser.mjs "$KANEO_CI_APP_ORIGIN"
       - name: Verify realtime without Redis
+        if: matrix.suite == 'runtime'
         run: node scripts/ci/realtime.mjs "$KANEO_CI_APP_ORIGIN"
       - name: Start two API instances with Redis
+        if: matrix.suite == 'redis'
         env:
           KANEO_CI_REDIS_URL: redis://redis:6379
         run: docker compose --env-file /dev/null -p kaneo-ci -f scripts/ci/compose.yml --profile realtime up -d --wait --wait-timeout 120 app second redis
       - name: Verify Redis fan-out
+        if: matrix.suite == 'redis'
         run: node scripts/ci/realtime.mjs "$KANEO_CI_APP_ORIGIN" "$KANEO_CI_SECOND_ORIGIN"
       - name: Upgrade from the latest release for this branch
+        if: matrix.suite == 'upgrade'
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/ci/upgrade.sh
@@ -335,13 +418,13 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: failure()
         with:
-          name: runtime-failures
+          name: runtime-failures-${{ matrix.suite }}
           path: .cache/ci-results/
           include-hidden-files: true
           retention-days: 7
       - name: Remove disposable test services and data
         if: always()
-        run: docker compose --env-file /dev/null -p kaneo-ci -f scripts/ci/compose.yml --profile realtime --profile upgrade down -v
+        run: docker compose --env-file /dev/null -p kaneo-ci -f scripts/ci/compose.yml --profile realtime --profile upgrade down -v --timeout 1
 
   workflows:
     runs-on: blacksmith-4vcpu-ubuntu-2404
@@ -385,20 +468,13 @@ jobs:
           fi
 
   storage:
-    needs: detect-pr-changes
-    if: ${{ !cancelled() && (needs.detect-pr-changes.result != 'success' || needs.detect-pr-changes.outputs.skip_expensive != 'true') }}
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 10
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: 24.23.0
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-workspace
       - name: Start disposable S3 storage
         run: |
           docker run -d --name kaneo-storage-ci \
@@ -423,8 +499,6 @@ jobs:
         run: docker rm -f -v kaneo-storage-ci
 
   split-images:
-    needs: detect-pr-changes
-    if: ${{ !cancelled() && (needs.detect-pr-changes.result != 'success' || needs.detect-pr-changes.outputs.skip_expensive != 'true') }}
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
     strategy:
@@ -540,18 +614,17 @@ jobs:
 
   ci-result:
     if: ${{ always() }}
-    needs: [detect-pr-changes, smoke, peekareq-tests, slop-labeler-tests, quality, unit, build, integration, docker-build, workflows, storage, split-images, secret-scan]
+    needs: [smoke, smoke-dependencies, peekareq-tests, slop-labeler-tests, quality, typecheck, unit, unit-web, build, release-controls, integration, docker-build, workflows, storage, split-images, secret-scan]
     runs-on: blacksmith-4vcpu-ubuntu-2404
     steps:
-      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
+      # Every PR waits for this job, so fetch only the gate script.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: 24.23.0
-          package-manager-cache: false
+          sparse-checkout: scripts/ci/ci-gate.mjs
+          sparse-checkout-cone-mode: false
+      # The gate has no dependencies, so the runner's own Node is enough.
       - name: Reject failed, cancelled, and unexpected skipped checks
         env:
-          CI_SKIP_EXPENSIVE: ${{ needs.detect-pr-changes.outputs.skip_expensive }}
-          CI_GATE_JOBS: '{"detect-pr-changes":"${{ needs.detect-pr-changes.result }}","smoke":"${{ needs.smoke.result }}","peekareq-tests":"${{ needs.peekareq-tests.result }}","slop-labeler-tests":"${{ needs.slop-labeler-tests.result }}","quality":"${{ needs.quality.result }}","unit":"${{ needs.unit.result }}","build":"${{ needs.build.result }}","integration":"${{ needs.integration.result }}","docker-build":"${{ needs.docker-build.result }}","workflows":"${{ needs.workflows.result }}","storage":"${{ needs.storage.result }}","split-images":"${{ needs.split-images.result }}","secret-scan":"${{ needs.secret-scan.result }}"}'
-        run: node scripts/ci/pr-change-classification.mjs
+          CI_GATE_JOBS: '{"smoke":"${{ needs.smoke.result }}","smoke-dependencies":"${{ needs.smoke-dependencies.result }}","peekareq-tests":"${{ needs.peekareq-tests.result }}","slop-labeler-tests":"${{ needs.slop-labeler-tests.result }}","quality":"${{ needs.quality.result }}","typecheck":"${{ needs.typecheck.result }}","unit":"${{ needs.unit.result }}","unit-web":"${{ needs.unit-web.result }}","build":"${{ needs.build.result }}","release-controls":"${{ needs.release-controls.result }}","integration":"${{ needs.integration.result }}","docker-build":"${{ needs.docker-build.result }}","workflows":"${{ needs.workflows.result }}","storage":"${{ needs.storage.result }}","split-images":"${{ needs.split-images.result }}","secret-scan":"${{ needs.secret-scan.result }}"}'
+        run: node scripts/ci/ci-gate.mjs
