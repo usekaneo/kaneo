@@ -30,6 +30,9 @@ jobs:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
         with:
           persist-credentials: false
+      # The later "up" waits for this, or starts it itself if this failed.
+      - name: Start PostgreSQL in the background
+        run: docker compose -f tests/e2e/compose.yml up -d postgres > "$RUNNER_TEMP/postgres.log" 2>&1 &
       - uses: ./.github/actions/setup-workspace
         with:
           directory: tests/e2e
@@ -253,6 +256,10 @@ jobs:
   build:
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [apps, site]
     steps:
       - name: Checkout repository
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
@@ -260,10 +267,17 @@ jobs:
       - name: Set up workspace
         uses: ./.github/actions/setup-workspace
 
-      - name: Build monorepo
-        run: pnpm build
+      - name: Build apps and packages
+        if: matrix.scope == 'apps'
+        # The root package's own script would build every package again.
+        run: pnpm exec vp run --fail-if-no-match --filter '!@kaneo/site' --filter '!kaneo' build
+
+      - name: Build site
+        if: matrix.scope == 'site'
+        run: pnpm --filter @kaneo/site build
 
       - name: Check site metadata and internal links
+        if: matrix.scope == 'site'
         run: pnpm --filter @kaneo/site seo:check
 
   release-controls:
@@ -289,24 +303,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_DB: kaneo_test
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          # Disposable data: trade crash safety for speed.
-          POSTGRES_INITDB_ARGS: -c fsync=off -c synchronous_commit=off -c full_page_writes=off
-        ports:
-          - 5432:5432
-        options: >-
-          --tmpfs /var/lib/postgresql
-          --health-cmd "pg_isready -U postgres -d kaneo_test"
-          --health-interval 1s
-          --health-timeout 5s
-          --health-retries 30
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     env:
       NODE_ENV: test
       AUTH_SECRET: test-secret-with-at-least-32-chars
@@ -315,14 +312,33 @@ jobs:
       KANEO_CLIENT_URL: http://localhost:5173
       DISABLE_GUEST_ACCESS: "false"
     steps:
+      # A service container would delay every later step until it is healthy.
+      - name: Start PostgreSQL in the background
+        run: |
+          # Disposable data: trade crash safety for speed.
+          docker run --detach --name postgres --publish 5432:5432 \
+            --tmpfs /var/lib/postgresql \
+            --env POSTGRES_DB=kaneo_test --env POSTGRES_USER=postgres --env POSTGRES_PASSWORD=postgres \
+            --env POSTGRES_INITDB_ARGS='-c fsync=off -c synchronous_commit=off -c full_page_writes=off' \
+            postgres:18 > "$RUNNER_TEMP/postgres.log" 2>&1 &
+
       - name: Checkout repository
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
 
       - name: Set up workspace
         uses: ./.github/actions/setup-workspace
 
+      - name: Wait for PostgreSQL
+        run: |
+          # TCP only: the image's setup phase already listens on the Unix socket.
+          if ! timeout 60 bash -c 'until docker exec postgres pg_isready -q -h 127.0.0.1 -U postgres -d kaneo_test 2>/dev/null; do sleep 0.2; done'; then
+            cat "$RUNNER_TEMP/postgres.log"
+            docker logs postgres
+            exit 1
+          fi
+
       - name: Run API integration tests
-        # Each shard has its own Postgres service, and each worker its own database.
+        # Each shard has its own Postgres, and each worker its own database.
         run: pnpm --filter @kaneo/api exec vp run test:integration:run --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   docker-build:
@@ -335,6 +351,17 @@ jobs:
     steps:
       - name: Checkout repository
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
+
+      # Pull and start these beside the image build. The later "up" waits for
+      # them, or starts them itself if this failed.
+      - name: Start databases and storage in the background
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          services=(postgres minio)
+          if [[ "$SUITE" == redis ]]; then services+=(redis); fi
+          docker compose --env-file /dev/null -p kaneo-ci -f scripts/ci/compose.yml \
+            up -d "${services[@]}" > "$RUNNER_TEMP/services.log" 2>&1 &
 
       - name: Setup Blacksmith Builder
         uses: useblacksmith/setup-docker-builder@9657a6e02ca6445e6d6ce5ffaf370f4828dea50d # v2.4.0

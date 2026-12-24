@@ -34,13 +34,13 @@ made each PR wait for a detection job first, and almost no PR qualified.
 Require `ci-result` in branch rules to gate PRs; it replaces the retired `browser-result` check.
 Workflow changes do not configure GitHub branch rules.
 
-Integration tests run in sixteen shards. Within a shard, four workers run files in
+Integration tests run in twelve shards, balanced by test file size. Within a shard, four workers run files in
 parallel, each against its own database (`kaneo_w1_test` and so on), so lock
 checks on `pg_stat_activity` must filter on `current_database()`.
 `docker-build` runs its browser, Redis, and upgrade tests on separate runners.
 Web unit tests run in `unit-web`, in four shards. `unit` runs the API, the CLI, and the
 remaining packages separately; a new package joins the `packages` suite by default.
-`typecheck` checks the web app beside all other packages.
+`typecheck` checks the web app beside all other packages, and `build` builds the site beside them.
 `release-controls` tests the release, security, and CI scripts.
 
 Jobs that need the workspace use `.github/actions/setup-workspace`. It restores
