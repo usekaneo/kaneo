@@ -1,12 +1,12 @@
 import type { QueryClient } from "@tanstack/react-query";
 import getLabelsByTask from "@/fetchers/label/get-labels-by-task";
-import type { WorkspaceBoardQuery } from "@/fetchers/task/get-workspace-board";
 import getTask from "@/fetchers/task/get-task";
 import { HttpError } from "@/lib/http-error";
 import type Task from "@/types/task";
 import { patchWorkspaceBoardTask } from "./patch-workspace-board-task";
 import {
   hasActiveWorkspaceBoards,
+  queryOfWorkspaceBoard,
   updateActiveWorkspaceBoards,
   WORKSPACE_BOARD_KEY,
 } from "./update-active-workspace-boards";
@@ -27,14 +27,6 @@ function nextSequence(queryClient: QueryClient, taskId: string) {
   return sequence;
 }
 
-// See workspaceBoardQueryKey: the query is the third part of the key.
-function queryOf(queryKey: readonly unknown[]) {
-  const query = queryKey[2];
-  return typeof query === "object" && query !== null
-    ? (query as WorkspaceBoardQuery)
-    : undefined;
-}
-
 function applyToBoards(
   queryClient: QueryClient,
   taskId: string,
@@ -42,7 +34,7 @@ function applyToBoards(
 ) {
   updateActiveWorkspaceBoards(queryClient, (board, queryKey) =>
     patchWorkspaceBoardTask(board, taskId, update, {
-      query: queryOf(queryKey),
+      query: queryOfWorkspaceBoard(queryKey),
     }),
   );
 }

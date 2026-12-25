@@ -294,6 +294,17 @@ describe("API integration: workspace board", () => {
       `?workspaceId=${member.workspace.id}&labelIds=${workspaceBug.id}`,
     );
     expect(flatten(byGroup).map((task) => task.id)).toEqual([apiProgress.id]);
+    // The filter menu groups colors regardless of case.
+    await db
+      .update(schema.labelTable)
+      .set({ color: "RED" })
+      .where(eq(schema.labelTable.id, workspaceBug.id));
+    const byOtherCase = await board(
+      `?workspaceId=${member.workspace.id}&labelIds=${workspaceBug.id}`,
+    );
+    expect(flatten(byOtherCase).map((task) => task.id)).toEqual([
+      apiProgress.id,
+    ]);
     const byForeignLabel = await board(
       `?workspaceId=${member.workspace.id}&labelIds=${foreignBug.id}`,
     );

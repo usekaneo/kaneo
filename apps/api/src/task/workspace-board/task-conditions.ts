@@ -57,7 +57,8 @@ export function workspaceBoardTaskConditions(
   }
   if (filters.labelIds?.length) {
     // Every task carries its own copy of a label, so one id stands for every
-    // label with the same name and color in the workspaces on the board.
+    // label with the same name and color in the workspaces on the board. Color
+    // case is ignored, like the label groups in the web filter menu.
     const selected = alias(labelTable, "selected_label");
     conditions.push(
       sql`exists (
@@ -68,7 +69,7 @@ export function workspaceBoardTaskConditions(
             where ${inArray(selected.id, filters.labelIds)}
               and ${inArray(selected.workspaceId, [...workspaceIds])}
               and ${selected.name} = ${labelTable.name}
-              and ${selected.color} = ${labelTable.color}
+              and lower(${selected.color}) = lower(${labelTable.color})
           )
       )`,
     );

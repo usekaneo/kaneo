@@ -1,7 +1,16 @@
 import type { Query, QueryClient } from "@tanstack/react-query";
+import type { WorkspaceBoardQuery } from "@/fetchers/task/get-workspace-board";
 import type { ProjectWithTasks } from "@/types/project";
 
 export const WORKSPACE_BOARD_KEY = ["workspace-board"] as const;
+
+// See workspaceBoardQueryKey: the query is the third part of the key.
+export function queryOfWorkspaceBoard(queryKey: readonly unknown[]) {
+  const query = queryKey[2];
+  return typeof query === "object" && query !== null
+    ? (query as WorkspaceBoardQuery)
+    : undefined;
+}
 
 // A board nobody is looking at reloads when it mounts again
 // (refetchOnMount: "always"), so only boards on screen are kept current.

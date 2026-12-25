@@ -3,7 +3,10 @@ import {
   markBoardCacheChanged,
 } from "@/lib/board-cache-version";
 import type { QueryClient } from "@tanstack/react-query";
-import { updateActiveWorkspaceBoards } from "@/lib/workspace-board/update-active-workspace-boards";
+import {
+  queryOfWorkspaceBoard,
+  updateActiveWorkspaceBoards,
+} from "@/lib/workspace-board/update-active-workspace-boards";
 import type { ProjectWithTasks } from "@/types/project";
 import type Task from "@/types/task";
 
@@ -52,8 +55,11 @@ export function syncTaskLabelsInTasksCache(
   taskId: string,
   updater: TaskLabelsUpdater,
 ) {
-  updateActiveWorkspaceBoards(queryClient, (board) =>
-    updateTaskLabelsInProject(board, taskId, updater),
+  // Under a label filter the task may join or leave the board, so reload it.
+  updateActiveWorkspaceBoards(queryClient, (board, queryKey) =>
+    queryOfWorkspaceBoard(queryKey)?.labelIds
+      ? null
+      : updateTaskLabelsInProject(board, taskId, updater),
   );
   const boards = queryClient.getQueryCache().findAll({
     queryKey: ["tasks"],
