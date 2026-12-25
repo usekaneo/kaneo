@@ -3615,8 +3615,8 @@
 				"retrySave": "Повторить"
 			},
 			"description": {
-				"collapse": "Collapse",
-				"showMore": "Show more"
+				"collapse": "Свернуть",
+				"showMore": "Показать больше"
 			}
 		},
 		"entity": {

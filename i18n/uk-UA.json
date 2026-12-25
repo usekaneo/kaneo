@@ -3607,8 +3607,8 @@
 				"retrySave": "Повторити"
 			},
 			"description": {
-				"collapse": "Collapse",
-				"showMore": "Show more"
+				"collapse": "Згорнути",
+				"showMore": "Показати більше"
 			}
 		},
 		"entity": {

@@ -3486,8 +3486,8 @@
 				"retrySave": "Prøv igen"
 			},
 			"description": {
-				"collapse": "Collapse",
-				"showMore": "Show more"
+				"collapse": "Skjul",
+				"showMore": "Vis mere"
 			}
 		},
 		"entity": {

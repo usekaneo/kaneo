@@ -3987,8 +3987,8 @@
 			"subtaskOf": "Podzadanie zadania",
 			"titlePlaceholder": "Kliknij, aby dodać tytuł",
 			"description": {
-				"collapse": "Collapse",
-				"showMore": "Show more"
+				"collapse": "Zwiń",
+				"showMore": "Pokaż więcej"
 			}
 		},
 		"dueDate": {

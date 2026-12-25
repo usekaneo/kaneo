@@ -3499,8 +3499,8 @@
 				"retrySave": "Retry"
 			},
 			"description": {
-				"collapse": "Collapse",
-				"showMore": "Show more"
+				"collapse": "संक्षिप्त करें",
+				"showMore": "और दिखाएँ"
 			}
 		},
 		"entity": {

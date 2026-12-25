@@ -605,15 +605,6 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
     isDescriptionOverflowing && !isDescriptionExpanded && !isDragActive;
 
   useEffect(() => {
-    if (!editor || editor.isDestroyed) return;
-    const expand = () => setIsDescriptionExpanded(true);
-    editor.on("focus", expand);
-    return () => {
-      editor.off("focus", expand);
-    };
-  }, [editor]);
-
-  useEffect(() => {
     if (!editor?.isFocused) setIsDescriptionExpanded(false);
   }, [taskId, editor]);
 
@@ -1738,6 +1729,7 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
         )}
         onMouseMove={handleEditorMouseMove}
         onMouseLeave={handleEditorMouseLeave}
+        onFocusCapture={() => setIsDescriptionExpanded(true)}
       />
       {isDescriptionOverflowing && (
         <div className="mt-1 flex">

@@ -16,6 +16,7 @@ import TaskDescription from "./task-description";
 const mocks = vi.hoisted(() => ({
   t: (key: string) => key,
   save: vi.fn(),
+  canUpdateTasks: true,
   editor: null as Editor | null,
   tasks: new Map<
     string,
@@ -99,7 +100,9 @@ vi.mock("@/hooks/mutations/task/use-update-task-description", () => ({
   useUpdateTaskDescription: () => ({ mutateAsync: mocks.save }),
 }));
 vi.mock("@/hooks/use-workspace-permission", () => ({
-  useWorkspacePermission: () => ({ canUpdateTasks: () => true }),
+  useWorkspacePermission: () => ({
+    canUpdateTasks: () => mocks.canUpdateTasks,
+  }),
 }));
 vi.mock("@/lib/toast", () => ({
   toast: {
@@ -695,6 +698,50 @@ describe("TaskDescription", () => {
       unmount();
       resizeObserver.restore();
       coordsAtPos.mockRestore();
+    }
+  });
+
+  it("expands a read-only description when focus lands on a link below the clip", async () => {
+    const resizeObserver = stubResizeObserver();
+    mocks.canUpdateTasks = false;
+    const taskId = "read-only-link";
+    mocks.tasks.set(taskId, {
+      id: taskId,
+      description: `${LONG_DESCRIPTION}\n\n[Read the spec](https://example.com/spec)`,
+    });
+    const { container, unmount } = render(<TaskDescription taskId={taskId} />);
+    try {
+      await waitFor(() => expect(mocks.editor?.isDestroyed).toBe(false));
+      await waitFor(() => expect(mocks.editor?.isEditable).toBe(false));
+      await new Promise(requestAnimationFrame);
+      Object.defineProperty(mocks.editor!.view.dom, "scrollHeight", {
+        configurable: true,
+        value: 900,
+      });
+      act(() => resizeObserver.trigger());
+      await waitFor(() =>
+        expect(
+          container.querySelector(".kaneo-description-collapsed"),
+        ).not.toBeNull(),
+      );
+
+      const link = container.querySelector<HTMLAnchorElement>(
+        'a[href="https://example.com/spec"]',
+      );
+      expect(link).not.toBeNull();
+      act(() => {
+        link!.focus();
+      });
+      await waitFor(() =>
+        expect(
+          container.querySelector(".kaneo-description-collapsed"),
+        ).toBeNull(),
+      );
+      expect(link).toHaveFocus();
+    } finally {
+      mocks.canUpdateTasks = true;
+      unmount();
+      resizeObserver.restore();
     }
   });
 });

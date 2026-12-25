@@ -3499,8 +3499,8 @@
 				"retrySave": "重试"
 			},
 			"description": {
-				"collapse": "Collapse",
-				"showMore": "Show more"
+				"collapse": "收起",
+				"showMore": "显示更多"
 			}
 		},
 		"entity": {

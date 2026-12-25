@@ -3499,8 +3499,8 @@
 				"retrySave": "Erneut speichern"
 			},
 			"description": {
-				"collapse": "Collapse",
-				"showMore": "Show more"
+				"collapse": "Einklappen",
+				"showMore": "Mehr anzeigen"
 			}
 		},
 		"entity": {

@@ -3499,8 +3499,8 @@
 				"retrySave": "Tekrar dene"
 			},
 			"description": {
-				"collapse": "Collapse",
-				"showMore": "Show more"
+				"collapse": "Daralt",
+				"showMore": "Daha fazla göster"
 			}
 		},
 		"entity": {

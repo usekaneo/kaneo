@@ -3445,8 +3445,8 @@
 				"retrySave": "다시 시도"
 			},
 			"description": {
-				"collapse": "Collapse",
-				"showMore": "Show more"
+				"collapse": "접기",
+				"showMore": "더 보기"
 			}
 		},
 		"entity": {

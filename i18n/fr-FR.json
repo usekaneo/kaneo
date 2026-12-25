@@ -3553,8 +3553,8 @@
 				"retrySave": "Réessayer"
 			},
 			"description": {
-				"collapse": "Collapse",
-				"showMore": "Show more"
+				"collapse": "Réduire",
+				"showMore": "Afficher plus"
 			}
 		},
 		"entity": {
