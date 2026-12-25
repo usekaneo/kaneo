@@ -5,10 +5,10 @@ import {
 } from "./workspace-board-scope";
 
 describe("parseWorkspaceBoardScope", () => {
-  it("defaults to every workspace", () => {
-    expect(parseWorkspaceBoardScope(undefined)).toBe("all");
-    expect(parseWorkspaceBoardScope("nonsense")).toBe("all");
-    expect(parseWorkspaceBoardScope("workspace")).toBe("workspace");
+  it("defaults to the open workspace", () => {
+    expect(parseWorkspaceBoardScope(undefined)).toBe("workspace");
+    expect(parseWorkspaceBoardScope("nonsense")).toBe("workspace");
+    expect(parseWorkspaceBoardScope("all")).toBe("all");
   });
 });
 

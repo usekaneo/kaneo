@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import db, { schema } from "../../apps/api/src/database";
+import db, { getDatabasePool, schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
@@ -489,6 +489,23 @@ describe("API integration: workspace board", () => {
       `?workspaceId=${member.workspace.id}&labelIds=${ownBug.id}`,
     );
     expect(singleLabelled.pagination.total).toBe(0);
+  });
+
+  it("answers more scope=all requests at once than the pool has connections", async () => {
+    const member = await createWorkspaceMember();
+    mockAuthenticatedSession(member.user);
+    const { app } = createApp();
+    const count = getDatabasePool().options.max * 2;
+    const responses = await Promise.all(
+      Array.from({ length: count }, () =>
+        app.request(
+          `/api/task/workspace-board?workspaceId=${member.workspace.id}&scope=all`,
+        ),
+      ),
+    );
+    expect(responses.map((response) => response.status)).toEqual(
+      Array.from({ length: count }, () => 200),
+    );
   });
 
   it("rejects malformed query parameters", async () => {

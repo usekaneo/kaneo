@@ -1,8 +1,8 @@
 export type WorkspaceBoardScope = "workspace" | "all";
 
-/** Stored scopes from older or edited storage fall back to every workspace. */
+/** Other workspaces only join the board when the user asked for them. */
 export function parseWorkspaceBoardScope(raw: unknown): WorkspaceBoardScope {
-  return raw === "workspace" ? "workspace" : "all";
+  return raw === "all" ? "all" : "workspace";
 }
 
 /**

@@ -8,14 +8,19 @@ import type {
 import { splitRoles } from "../utils/split-roles";
 import { canReadWorkspace, type WorkspaceAccess } from "./can-read-workspace";
 
-async function loadStoredRoles(rows: (WorkspaceAccess & { id: string })[]) {
+type RoleReader = Pick<typeof db, "select">;
+
+async function loadStoredRoles(
+  rows: (WorkspaceAccess & { id: string })[],
+  reader: RoleReader,
+) {
   const pending = rows.filter((row) => !row.instanceAdmin);
   const workspaceIds = [...new Set(pending.map((row) => row.id))];
   const roles = [...new Set(pending.flatMap((row) => splitRoles(row.role)))];
   const byWorkspace = new Map<string, StoredRolePermission[]>();
   if (workspaceIds.length === 0 || roles.length === 0) return byWorkspace;
 
-  const stored = await db
+  const stored = await reader
     .select({
       workspaceId: workspaceRoleTable.workspaceId,
       role: workspaceRoleTable.role,
@@ -37,10 +42,15 @@ async function loadStoredRoles(rows: (WorkspaceAccess & { id: string })[]) {
   return byWorkspace;
 }
 
+/** Callers inside a transaction pass it as `reader`, so one request never waits for a second pooled connection. */
 export async function filterReadableWorkspaces<
   T extends WorkspaceAccess & { id: string },
->(rows: T[], permissions?: PermissionMap): Promise<T[]> {
-  const storedRoles = await loadStoredRoles(rows);
+>(
+  rows: T[],
+  permissions?: PermissionMap,
+  reader: RoleReader = db,
+): Promise<T[]> {
+  const storedRoles = await loadStoredRoles(rows, reader);
   return rows.filter((row) =>
     canReadWorkspace(row, storedRoles.get(row.id) ?? [], permissions),
   );

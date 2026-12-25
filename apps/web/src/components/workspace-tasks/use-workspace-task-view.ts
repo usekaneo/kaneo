@@ -28,7 +28,7 @@ export function useWorkspaceTaskView(workspaceId: string) {
   const [scope, setScope] = useStoredState(
     "kaneo:workspace-tasks-scope",
     parseWorkspaceBoardScope,
-    "all",
+    "workspace",
   );
   const weekStartsOn = useUserPreferencesStore((state) => state.weekStartsOn);
   const { data: memberships } = useGetWorkspaces();

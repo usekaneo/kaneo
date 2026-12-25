@@ -52,6 +52,7 @@ export async function boardWorkspaces(
   const readable = await filterReadableWorkspaces(
     memberships,
     BOARD_PERMISSIONS,
+    db,
   );
 
   const byId = new Map(anchors.map((item) => [item.id, item]));
