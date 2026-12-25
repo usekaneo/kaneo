@@ -3072,7 +3072,8 @@
 			"home": "Главная",
 			"inbox": "Входящие",
 			"invitePeople": "Пригласить людей",
-			"myTasks": "Мои задачи"
+			"myTasks": "Мои задачи",
+			"tasks": "Tasks"
 		},
 		"projectList": {
 			"viewProject": "Открыть проект",
@@ -3230,7 +3231,8 @@
 				"editorNumberedList": "Нумерованный список",
 				"editorCodeBlock": "Блок кода",
 				"editorUndo": "Отменить",
-				"editorRedo": "Повторить"
+				"editorRedo": "Повторить",
+				"goToWorkspaceTasks": "Go to workspace tasks"
 			},
 			"title": "Сочетания клавиш",
 			"searchPlaceholder": "Поиск по действию или клавише",
@@ -3824,7 +3826,8 @@
 				"priority": "Приоритет",
 				"assignee": "Исполнитель",
 				"dueDate": "Срок выполнения",
-				"labels": "Метки"
+				"labels": "Метки",
+				"project": "Project"
 			},
 			"operators": {
 				"isAnyOf": "любой из",
@@ -3838,7 +3841,13 @@
 			"selectedCount": "{{count}} выбрано",
 			"allCustomFieldValues": "Все значения",
 			"noCustomFieldValues": "Нет значений пользовательских полей",
-			"noValuesUsedYet": "Значения пока не используются"
+			"noValuesUsedYet": "Значения пока не используются",
+			"moreMembers_few": "{{count}} more people",
+			"moreMembers_many": "{{count}} more people",
+			"moreMembers_one": "{{count}} more person",
+			"moreMembers_other": "{{count}} more people",
+			"quickFilterLabel": "Filter by assignee",
+			"unassigned": "Unassigned"
 		},
 		"gantt": {
 			"searchPlaceholder": "Поиск запланированных задач...",
@@ -4344,6 +4353,19 @@
 			"manage": "Управление рабочими областями",
 			"otherWorkspaces": "Перейти к рабочим областям",
 			"title": "Рабочая область архивирована"
+		},
+		"tasks": {
+			"empty": "No open tasks",
+			"emptyDescription": "Tasks from every project you can see in this workspace show up here.",
+			"emptyFiltered": "No tasks match the current filters.",
+			"loadError": "Tasks couldn't be loaded.",
+			"moveFailed": "The task could not be moved.",
+			"moveNotAvailable": "{{project}} has no \"{{column}}\" column. Open the task to change its status.",
+			"pageTitle": "Tasks",
+			"retry": "Retry",
+			"showCompleted": "Show completed tasks",
+			"allWorkspaces": "All workspaces",
+			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
 		}
 	},
 	"team": {

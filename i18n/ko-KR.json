@@ -2917,7 +2917,8 @@
 			"home": "홈",
 			"inbox": "받은 편지함",
 			"invitePeople": "멤버 초대",
-			"myTasks": "내 작업"
+			"myTasks": "내 작업",
+			"tasks": "Tasks"
 		},
 		"projectList": {
 			"viewProject": "프로젝트 보기",
@@ -3075,7 +3076,8 @@
 				"editorNumberedList": "번호 목록",
 				"editorCodeBlock": "코드 블록",
 				"editorUndo": "실행 취소",
-				"editorRedo": "다시 실행"
+				"editorRedo": "다시 실행",
+				"goToWorkspaceTasks": "Go to workspace tasks"
 			},
 			"title": "키보드 단축키",
 			"searchPlaceholder": "작업 또는 키로 검색",
@@ -3635,7 +3637,8 @@
 				"priority": "우선순위",
 				"assignee": "담당자",
 				"dueDate": "마감일",
-				"labels": "라벨"
+				"labels": "라벨",
+				"project": "Project"
 			},
 			"operators": {
 				"isAnyOf": "다음 중 하나",
@@ -3648,7 +3651,10 @@
 			},
 			"allCustomFieldValues": "모든 값",
 			"noCustomFieldValues": "사용자 정의 필드 값 없음",
-			"noValuesUsedYet": "아직 사용된 값이 없습니다."
+			"noValuesUsedYet": "아직 사용된 값이 없습니다.",
+			"moreMembers_other": "{{count}} more people",
+			"quickFilterLabel": "Filter by assignee",
+			"unassigned": "Unassigned"
 		},
 		"calendar": {
 			"wrapTaskTitles": "작업 제목 줄 바꿈",
@@ -4064,6 +4070,19 @@
 			"manage": "워크스페이스 관리",
 			"otherWorkspaces": "워크스페이스 목록으로 이동",
 			"title": "보관된 워크스페이스입니다"
+		},
+		"tasks": {
+			"empty": "No open tasks",
+			"emptyDescription": "Tasks from every project you can see in this workspace show up here.",
+			"emptyFiltered": "No tasks match the current filters.",
+			"loadError": "Tasks couldn't be loaded.",
+			"moveFailed": "The task could not be moved.",
+			"moveNotAvailable": "{{project}} has no \"{{column}}\" column. Open the task to change its status.",
+			"pageTitle": "Tasks",
+			"retry": "Retry",
+			"showCompleted": "Show completed tasks",
+			"allWorkspaces": "All workspaces",
+			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
 		}
 	},
 	"team": {

@@ -9,12 +9,14 @@ import bulkOperation, {
 import deleteTask from "@/fetchers/task/delete-task";
 import { BulkDeleteError } from "./bulk-delete-error";
 import { reconcileDeletedTasks } from "./reconcile-deleted-tasks";
+import { WORKSPACE_BOARD_KEY } from "@/lib/workspace-board/update-active-workspace-boards";
 
 export function useBulkOperations() {
   const queryClientRef = useQueryClient();
 
   const invalidateCommon = () => {
     queryClientRef.invalidateQueries({ queryKey: ["tasks"] });
+    queryClientRef.invalidateQueries({ queryKey: WORKSPACE_BOARD_KEY });
     queryClientRef.invalidateQueries({ queryKey: ["projects"] });
     invalidateMyWork(queryClientRef);
   };

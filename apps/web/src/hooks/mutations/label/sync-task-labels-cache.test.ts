@@ -1,4 +1,4 @@
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import type { ProjectWithTasks } from "@/types/project";
 import { describe, expect, it } from "vite-plus/test";
 import {
@@ -224,3 +224,42 @@ it.each(["attach", "detach"])(
     client.clear();
   },
 );
+
+describe("workspace boards on screen", () => {
+  const label = { id: "bug", name: "Bug", color: "red" };
+
+  function show(query: Record<string, string>) {
+    const client = new QueryClient();
+    const queryKey = ["workspace-board", "w", query];
+    client.setQueryData(queryKey, {
+      columns: [{ id: "todo", tasks: [{ id: "task", labels: [label] }] }],
+      plannedTasks: [],
+      archivedTasks: [],
+    });
+    new QueryObserver(client, { queryKey, enabled: false }).subscribe(
+      () => undefined,
+    );
+    return { client, queryKey };
+  }
+
+  it("patches the card when no label filter is active", () => {
+    const { client, queryKey } = show({ includeCompleted: "false" });
+    removeLabelFromTaskInTasksCache(client, "task", label.id);
+    expect(
+      client.getQueryData<ProjectWithTasks>(queryKey)?.columns[0].tasks[0]
+        .labels,
+    ).toEqual([]);
+    expect(client.getQueryState(queryKey)?.isInvalidated).toBe(false);
+  });
+
+  it.each(["attach", "detach"])(
+    "reloads a label-filtered board after an %s",
+    (action) => {
+      const { client, queryKey } = show({ labelIds: "bug" });
+      if (action === "attach")
+        addLabelToTaskInTasksCache(client, "other", label);
+      else removeLabelFromTaskInTasksCache(client, "task", label.id);
+      expect(client.getQueryState(queryKey)?.isInvalidated).toBe(true);
+    },
+  );
+});

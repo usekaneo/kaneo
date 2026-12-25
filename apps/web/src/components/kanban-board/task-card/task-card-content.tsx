@@ -27,7 +27,7 @@ import { TaskParentIndicators } from "@/components/task-chips/task-parent-indica
 import { taskChipClass } from "@/components/task-chips/task-chip-class";
 import { useTaskCardFields } from "@/components/custom-fields/use-task-card-fields";
 import { useDeleteTask } from "@/hooks/mutations/task/use-delete-task";
-import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
+import useWorkspaceById from "@/hooks/queries/workspace/use-workspace-by-id";
 import { useGetActiveWorkspaceUsers } from "@/hooks/queries/workspace-users/use-get-active-workspace-users";
 import { cn } from "@/lib/cn";
 import { isKeyboardFocus } from "@/lib/is-keyboard-focus";
@@ -72,7 +72,7 @@ function TaskCardContent({
   const taskIsCompleted =
     isFinalColumn ?? isTaskCompleted(task.status, columns, task.columnId);
   const hasPriority = Boolean(task.priority) && task.priority !== "no-priority";
-  const { data: workspace } = useActiveWorkspace();
+  const workspace = useWorkspaceById(task.workspaceId);
   const workspaceId = workspace?.id ?? "";
   const { mutateAsync: deleteTask } = useDeleteTask();
   const {
@@ -187,7 +187,7 @@ function TaskCardContent({
                           : "text-board-id",
                       )}
                     >
-                      {projectSlug}-{task.number}
+                      {task.projectSlug ?? projectSlug}-{task.number}
                     </span>
                   )}
                 </div>
@@ -257,7 +257,7 @@ function TaskCardContent({
           <TaskCardContextMenuContent
             task={task}
             taskCardContext={{
-              projectId,
+              projectId: task.projectId,
               worskpaceId: workspace.id,
               workspaceSlug: workspace.slug,
             }}
