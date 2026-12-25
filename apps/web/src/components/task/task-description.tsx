@@ -22,6 +22,7 @@ import {
   Braces,
   Check,
   ChevronDown,
+  ChevronUp,
   Code,
   Copy,
   Heading2,
@@ -42,6 +43,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -73,6 +75,7 @@ import { toast } from "@/lib/toast";
 import { uploadTaskImage } from "@/lib/upload-task-image";
 import { ResizableImage } from "./extensions/resizable-image";
 import { SHIKI_CODEBLOCK_REFRESH_META } from "./extensions/shiki-code-block";
+import { useDescriptionOverflow } from "./use-description-overflow";
 import "tippy.js/dist/tippy.css";
 
 type TaskDescriptionProps = {
@@ -592,6 +595,27 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
     },
     [getOverlayPosition, handleAssetFileUpload, t, toShikiLanguage],
   );
+
+  const descriptionContentId = useId();
+  const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
+  const isDescriptionOverflowing = useDescriptionOverflow(
+    editor && !editor.isDestroyed ? editor.view.dom : null,
+  );
+  const isDescriptionCollapsed =
+    isDescriptionOverflowing && !isDescriptionExpanded && !isDragActive;
+
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    const expand = () => setIsDescriptionExpanded(true);
+    editor.on("focus", expand);
+    return () => {
+      editor.off("focus", expand);
+    };
+  }, [editor]);
+
+  useEffect(() => {
+    if (!editor?.isFocused) setIsDescriptionExpanded(false);
+  }, [taskId, editor]);
 
   useEffect(() => {
     if (!editor || !shikiHighlighter) return;
@@ -1706,12 +1730,44 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
       )}
 
       <EditorContent
+        id={descriptionContentId}
         editor={editor}
-        className="kaneo-tiptap-content"
+        className={cn(
+          "kaneo-tiptap-content",
+          isDescriptionCollapsed && "kaneo-description-collapsed",
+        )}
         onMouseMove={handleEditorMouseMove}
         onMouseLeave={handleEditorMouseLeave}
       />
-      {canEdit && (
+      {isDescriptionOverflowing && (
+        <div className="mt-1 flex">
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            className="text-muted-foreground"
+            aria-expanded={!isDescriptionCollapsed}
+            aria-controls={descriptionContentId}
+            onClick={() => {
+              if (isDescriptionExpanded) editor?.commands.blur();
+              setIsDescriptionExpanded((expanded) => !expanded);
+            }}
+          >
+            {isDescriptionCollapsed ? (
+              <>
+                <ChevronDown />
+                {t("tasks:detail.description.showMore")}
+              </>
+            ) : (
+              <>
+                <ChevronUp />
+                {t("tasks:detail.description.collapse")}
+              </>
+            )}
+          </Button>
+        </div>
+      )}
+      {canEdit && !isDescriptionCollapsed && (
         <button
           type="button"
           className="kaneo-editor-quick-attach"

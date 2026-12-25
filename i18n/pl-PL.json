@@ -3985,7 +3985,11 @@
 			"noActivity": "Nie znaleziono aktywności",
 			"openInFullPage": "Otwórz na pełnej stronie",
 			"subtaskOf": "Podzadanie zadania",
-			"titlePlaceholder": "Kliknij, aby dodać tytuł"
+			"titlePlaceholder": "Kliknij, aby dodać tytuł",
+			"description": {
+				"collapse": "Collapse",
+				"showMore": "Show more"
+			}
 		},
 		"dueDate": {
 			"clear": "Wyczyść datę",

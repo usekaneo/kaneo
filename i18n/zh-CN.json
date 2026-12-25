@@ -3497,6 +3497,10 @@
 				"saving": "正在保存…",
 				"saveFailed": "更改保存失败",
 				"retrySave": "重试"
+			},
+			"description": {
+				"collapse": "Collapse",
+				"showMore": "Show more"
 			}
 		},
 		"entity": {

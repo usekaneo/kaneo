@@ -3551,6 +3551,10 @@
 				"saving": "Guardando…",
 				"saveFailed": "No se pudieron guardar los cambios",
 				"retrySave": "Reintentar"
+			},
+			"description": {
+				"collapse": "Collapse",
+				"showMore": "Show more"
 			}
 		},
 		"entity": {

@@ -478,6 +478,23 @@ input:-webkit-autofill:active {
     outline: none;
   }
 
+  /* Long descriptions stop at the same height until they are expanded. The
+     mask fades the cut edge into whichever surface the task view sits on. */
+  .kaneo-description-collapsed {
+    max-height: 20rem;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      #000 calc(100% - 4rem),
+      transparent
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      #000 calc(100% - 4rem),
+      transparent
+    );
+  }
+
   .kaneo-tiptap-shell.is-drag-active,
   .kaneo-comment-editor-shell.is-drag-active {
     z-index: 90;

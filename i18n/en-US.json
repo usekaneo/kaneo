@@ -3377,6 +3377,10 @@
 			"openInFullPage": "Open in full page",
 			"titlePlaceholder": "Click to add a title",
 			"addDescription": "Add a description...",
+			"description": {
+				"showMore": "Show more",
+				"collapse": "Collapse"
+			},
 			"editor": {
 				"ariaLabel": "Task description editor",
 				"placeholder": "Write a description...",
