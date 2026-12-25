@@ -3497,6 +3497,10 @@
 				"saving": "Kaydediliyor…",
 				"saveFailed": "Değişiklikler kaydedilemedi",
 				"retrySave": "Tekrar dene"
+			},
+			"description": {
+				"collapse": "Daralt",
+				"showMore": "Daha fazla göster"
 			}
 		},
 		"entity": {

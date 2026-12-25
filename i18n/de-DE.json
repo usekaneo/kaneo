@@ -3497,6 +3497,10 @@
 				"saving": "Wird gespeichert…",
 				"saveFailed": "Speichern fehlgeschlagen",
 				"retrySave": "Erneut speichern"
+			},
+			"description": {
+				"collapse": "Einklappen",
+				"showMore": "Mehr anzeigen"
 			}
 		},
 		"entity": {

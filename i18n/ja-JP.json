@@ -3443,6 +3443,10 @@
 				"saving": "Saving…",
 				"saveFailed": "Changes could not be saved",
 				"retrySave": "Retry"
+			},
+			"description": {
+				"collapse": "折りたたむ",
+				"showMore": "もっと見る"
 			}
 		},
 		"entity": {

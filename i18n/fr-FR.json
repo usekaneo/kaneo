@@ -3551,6 +3551,10 @@
 				"saving": "Enregistrement…",
 				"saveFailed": "Impossible d'enregistrer les modifications",
 				"retrySave": "Réessayer"
+			},
+			"description": {
+				"collapse": "Réduire",
+				"showMore": "Afficher plus"
 			}
 		},
 		"entity": {

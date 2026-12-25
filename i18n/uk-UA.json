@@ -3605,6 +3605,10 @@
 				"saving": "Збереження…",
 				"saveFailed": "Не вдалося зберегти зміни",
 				"retrySave": "Повторити"
+			},
+			"description": {
+				"collapse": "Згорнути",
+				"showMore": "Показати більше"
 			}
 		},
 		"entity": {

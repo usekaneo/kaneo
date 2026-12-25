@@ -3497,6 +3497,10 @@
 				"saving": "Saving…",
 				"saveFailed": "Changes could not be saved",
 				"retrySave": "Retry"
+			},
+			"description": {
+				"collapse": "संक्षिप्त करें",
+				"showMore": "और दिखाएँ"
 			}
 		},
 		"entity": {

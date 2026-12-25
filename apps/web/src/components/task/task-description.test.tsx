@@ -16,6 +16,7 @@ import TaskDescription from "./task-description";
 const mocks = vi.hoisted(() => ({
   t: (key: string) => key,
   save: vi.fn(),
+  canUpdateTasks: true,
   editor: null as Editor | null,
   tasks: new Map<
     string,
@@ -99,7 +100,9 @@ vi.mock("@/hooks/mutations/task/use-update-task-description", () => ({
   useUpdateTaskDescription: () => ({ mutateAsync: mocks.save }),
 }));
 vi.mock("@/hooks/use-workspace-permission", () => ({
-  useWorkspacePermission: () => ({ canUpdateTasks: () => true }),
+  useWorkspacePermission: () => ({
+    canUpdateTasks: () => mocks.canUpdateTasks,
+  }),
 }));
 vi.mock("@/lib/toast", () => ({
   toast: {
@@ -113,6 +116,42 @@ vi.mock("@/lib/upload-task-image", () => ({ uploadTaskImage: vi.fn() }));
 vi.mock("@/lib/shiki-highlighter", () => ({
   getSharedShikiHighlighter: () => new Promise(() => {}),
 }));
+
+const LONG_DESCRIPTION = Array.from(
+  { length: 30 },
+  (_, index) => `Paragraph ${index + 1}`,
+).join("\n\n");
+
+function stubResizeObserver() {
+  const observers = new Set<() => void>();
+  const original = globalThis.ResizeObserver;
+  class FakeResizeObserver {
+    constructor(private readonly callback: () => void) {}
+    observe() {
+      observers.add(this.callback);
+    }
+    unobserve() {
+      observers.delete(this.callback);
+    }
+    disconnect() {
+      observers.delete(this.callback);
+    }
+  }
+  globalThis.ResizeObserver =
+    FakeResizeObserver as unknown as typeof ResizeObserver;
+  return {
+    trigger() {
+      for (const callback of [...observers]) callback();
+    },
+    restore() {
+      if (original === undefined) {
+        Reflect.deleteProperty(globalThis, "ResizeObserver");
+      } else {
+        globalThis.ResizeObserver = original;
+      }
+    },
+  };
+}
 
 describe("TaskDescription", () => {
   it("offers members of the task's project even under another workspace's route", async () => {
@@ -490,5 +529,219 @@ describe("TaskDescription", () => {
     });
     expect(popup.className).toContain("w-auto");
     expect(popup.className).not.toContain("w-full");
+  });
+
+  it("does not offer a collapse toggle for a short description", async () => {
+    mocks.tasks.set("short-description", {
+      id: "short-description",
+      description: "Short body",
+    });
+    const { container, unmount } = render(
+      <TaskDescription taskId="short-description" />,
+    );
+    try {
+      await waitFor(() =>
+        expect(
+          container.querySelector('[contenteditable="true"]'),
+        ).not.toBeNull(),
+      );
+      await new Promise(requestAnimationFrame);
+      expect(
+        container.querySelector(".kaneo-description-collapsed"),
+      ).toBeNull();
+      expect(
+        screen.queryByRole("button", {
+          name: "tasks:detail.description.showMore",
+        }),
+      ).toBeNull();
+    } finally {
+      unmount();
+    }
+  });
+
+  it("clips a long description until it is expanded and can collapse it again", async () => {
+    const resizeObserver = stubResizeObserver();
+    const taskId = "long-description";
+    mocks.tasks.set(taskId, { id: taskId, description: LONG_DESCRIPTION });
+    const { container, unmount } = render(<TaskDescription taskId={taskId} />);
+    try {
+      await waitFor(() => expect(mocks.editor?.isDestroyed).toBe(false));
+      await new Promise(requestAnimationFrame);
+      Object.defineProperty(mocks.editor!.view.dom, "scrollHeight", {
+        configurable: true,
+        value: 900,
+      });
+      act(() => resizeObserver.trigger());
+
+      await waitFor(() =>
+        expect(
+          container.querySelector(".kaneo-description-collapsed"),
+        ).not.toBeNull(),
+      );
+      // The whole document stays mounted while it is clipped, so expanding
+      // restores the description without rebuilding the editor.
+      expect(container.textContent).toContain("Paragraph 30");
+
+      const showMore = screen.getByRole("button", {
+        name: "tasks:detail.description.showMore",
+      });
+      expect(showMore).toHaveAttribute("aria-expanded", "false");
+      const contentId = showMore.getAttribute("aria-controls");
+      expect(contentId).toBeTruthy();
+      expect(document.getElementById(contentId!)).toHaveClass(
+        "kaneo-description-collapsed",
+      );
+
+      fireEvent.click(showMore);
+      await waitFor(() =>
+        expect(
+          container.querySelector(".kaneo-description-collapsed"),
+        ).toBeNull(),
+      );
+      const collapse = screen.getByRole("button", {
+        name: "tasks:detail.description.collapse",
+      });
+      expect(collapse).toHaveAttribute("aria-expanded", "true");
+
+      fireEvent.click(collapse);
+      await waitFor(() =>
+        expect(
+          container.querySelector(".kaneo-description-collapsed"),
+        ).not.toBeNull(),
+      );
+      expect(
+        screen.getByRole("button", {
+          name: "tasks:detail.description.showMore",
+        }),
+      ).toHaveAttribute("aria-expanded", "false");
+    } finally {
+      unmount();
+      resizeObserver.restore();
+    }
+  });
+
+  it("reveals the full editor when it is focused and keeps edits across collapse", async () => {
+    const resizeObserver = stubResizeObserver();
+    // jsdom doesn't lay out text, and focusing scrolls the selection into view.
+    const coordsAtPos = vi
+      .spyOn(EditorView.prototype, "coordsAtPos")
+      .mockReturnValue({ left: 0, right: 0, top: 0, bottom: 0 });
+    const taskId = "expanded-on-edit";
+    mocks.tasks.set(taskId, { id: taskId, description: LONG_DESCRIPTION });
+    const { container, unmount } = render(<TaskDescription taskId={taskId} />);
+    try {
+      await waitFor(() => expect(mocks.editor?.isDestroyed).toBe(false));
+      await new Promise(requestAnimationFrame);
+      Object.defineProperty(mocks.editor!.view.dom, "scrollHeight", {
+        configurable: true,
+        value: 900,
+      });
+      act(() => resizeObserver.trigger());
+      await waitFor(() =>
+        expect(
+          container.querySelector(".kaneo-description-collapsed"),
+        ).not.toBeNull(),
+      );
+
+      const editor = mocks.editor!;
+      act(() => {
+        editor.commands.focus();
+      });
+      await waitFor(() =>
+        expect(
+          container.querySelector(".kaneo-description-collapsed"),
+        ).toBeNull(),
+      );
+      expect(
+        screen.getByRole("button", {
+          name: "tasks:detail.description.collapse",
+        }),
+      ).toBeVisible();
+
+      mocks.save.mockClear();
+      act(() => {
+        editor.commands.insertContent(" edited");
+      });
+      await waitFor(() =>
+        expect(mocks.save.mock.calls.at(-1)?.[0].description).toContain(
+          "edited",
+        ),
+      );
+
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: "tasks:detail.description.collapse",
+        }),
+      );
+      await waitFor(() =>
+        expect(
+          container.querySelector(".kaneo-description-collapsed"),
+        ).not.toBeNull(),
+      );
+      expect(mocks.editor).toBe(editor);
+      expect(editor.isDestroyed).toBe(false);
+      expect(container.textContent).toContain("edited");
+
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: "tasks:detail.description.showMore",
+        }),
+      );
+      await waitFor(() =>
+        expect(
+          container.querySelector(".kaneo-description-collapsed"),
+        ).toBeNull(),
+      );
+      expect(mocks.editor).toBe(editor);
+      expect(container.textContent).toContain("edited");
+    } finally {
+      unmount();
+      resizeObserver.restore();
+      coordsAtPos.mockRestore();
+    }
+  });
+
+  it("expands a read-only description when focus lands on a link below the clip", async () => {
+    const resizeObserver = stubResizeObserver();
+    mocks.canUpdateTasks = false;
+    const taskId = "read-only-link";
+    mocks.tasks.set(taskId, {
+      id: taskId,
+      description: `${LONG_DESCRIPTION}\n\n[Read the spec](https://example.com/spec)`,
+    });
+    const { container, unmount } = render(<TaskDescription taskId={taskId} />);
+    try {
+      await waitFor(() => expect(mocks.editor?.isDestroyed).toBe(false));
+      await waitFor(() => expect(mocks.editor?.isEditable).toBe(false));
+      await new Promise(requestAnimationFrame);
+      Object.defineProperty(mocks.editor!.view.dom, "scrollHeight", {
+        configurable: true,
+        value: 900,
+      });
+      act(() => resizeObserver.trigger());
+      await waitFor(() =>
+        expect(
+          container.querySelector(".kaneo-description-collapsed"),
+        ).not.toBeNull(),
+      );
+
+      const link = container.querySelector<HTMLAnchorElement>(
+        'a[href="https://example.com/spec"]',
+      );
+      expect(link).not.toBeNull();
+      act(() => {
+        link!.focus();
+      });
+      await waitFor(() =>
+        expect(
+          container.querySelector(".kaneo-description-collapsed"),
+        ).toBeNull(),
+      );
+      expect(link).toHaveFocus();
+    } finally {
+      mocks.canUpdateTasks = true;
+      unmount();
+      resizeObserver.restore();
+    }
   });
 });
