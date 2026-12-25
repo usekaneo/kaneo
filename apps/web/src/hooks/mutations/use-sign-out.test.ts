@@ -1,4 +1,5 @@
-import { cleanup, renderHook } from "@testing-library/react";
+// @vitest-environment node
+// jsdom does not allow replacing `window`, which these tests need to do.
 import {
   afterEach,
   beforeEach,
@@ -9,7 +10,8 @@ import {
 } from "vite-plus/test";
 import { handleUnauthorized } from "@/lib/http-error";
 import { signOutState } from "@/lib/sign-out-state";
-import useSignOut from "./use-sign-out";
+// Every hook it calls is mocked, so it runs as a plain function.
+import createSignOut from "./use-sign-out";
 
 const m = vi.hoisted(() => ({
   signOut: vi.fn(),
@@ -66,7 +68,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  cleanup();
   signOutState.isRedirecting = false;
   vi.unstubAllGlobals();
 });
@@ -84,10 +85,10 @@ describe("custom OAuth sign-out", () => {
       return { data: { success: true }, error: null };
     });
 
-    const { result } = renderHook(() =>
-      useSignOut("https://idp.example.test/logout?client_id=kaneo"),
+    const signOut = createSignOut(
+      "https://idp.example.test/logout?client_id=kaneo",
     );
-    await result.current.mutateAsync();
+    await signOut.mutateAsync();
     // Cache cleanup and session listeners can still receive 401s until unload.
     handleUnauthorized();
 
@@ -107,10 +108,8 @@ describe("custom OAuth sign-out", () => {
   it("still logs out at the IdP when the ID token is unavailable", async () => {
     m.getIdToken.mockRejectedValue(new Error("Token unavailable"));
 
-    const { result } = renderHook(() =>
-      useSignOut("https://idp.example.test/logout"),
-    );
-    await result.current.mutateAsync();
+    const signOut = createSignOut("https://idp.example.test/logout");
+    await signOut.mutateAsync();
 
     expect(m.signOut).toHaveBeenCalledTimes(1);
     expect(new URL(location.href).searchParams.has("id_token_hint")).toBe(
@@ -128,12 +127,8 @@ describe("custom OAuth sign-out", () => {
         m.signOut.mockRejectedValue(new Error("Sign-out failed"));
       }
 
-      const { result } = renderHook(() =>
-        useSignOut("https://idp.example.test/logout"),
-      );
-      await expect(result.current.mutateAsync()).rejects.toThrow(
-        "Sign-out failed",
-      );
+      const signOut = createSignOut("https://idp.example.test/logout");
+      await expect(signOut.mutateAsync()).rejects.toThrow("Sign-out failed");
 
       expect(signOutState.isRedirecting).toBe(false);
       expect(location.href).toBe("https://kaneo.example.test/dashboard");
@@ -147,8 +142,8 @@ describe("custom OAuth sign-out", () => {
   );
 
   it("keeps local-only sign-out and unauthorized navigation working", async () => {
-    const { result } = renderHook(() => useSignOut());
-    await result.current.mutateAsync();
+    const signOut = createSignOut();
+    await signOut.mutateAsync();
 
     expect(m.getIdToken).not.toHaveBeenCalled();
     expect(m.navigate).toHaveBeenCalledWith({
@@ -171,10 +166,8 @@ describe("custom OAuth sign-out", () => {
       return { error: { message: "Sign-out failed" } };
     });
 
-    const { result } = renderHook(() => useSignOut());
-    await expect(result.current.mutateAsync()).rejects.toThrow(
-      "Sign-out failed",
-    );
+    const signOut = createSignOut();
+    await expect(signOut.mutateAsync()).rejects.toThrow("Sign-out failed");
 
     expect(location.replace).not.toHaveBeenCalled();
     expect(m.navigate).toHaveBeenLastCalledWith({
@@ -187,10 +180,8 @@ describe("custom OAuth sign-out", () => {
   it("does not end the session when pending edits cannot be saved", async () => {
     m.drain.mockResolvedValue(false);
 
-    const { result } = renderHook(() =>
-      useSignOut("https://idp.example.test/logout"),
-    );
-    await expect(result.current.mutateAsync()).rejects.toThrow(
+    const signOut = createSignOut("https://idp.example.test/logout");
+    await expect(signOut.mutateAsync()).rejects.toThrow(
       "tasks:detail.editor.saveFailed",
     );
 
@@ -202,8 +193,8 @@ describe("custom OAuth sign-out", () => {
   it("does not clear the query cache when pending edits cannot be saved", async () => {
     m.drain.mockResolvedValue(false);
 
-    const { result } = renderHook(() => useSignOut());
-    await expect(result.current.mutateAsync()).rejects.toThrow();
+    const signOut = createSignOut();
+    await expect(signOut.mutateAsync()).rejects.toThrow();
 
     expect(m.clearQueries).not.toHaveBeenCalled();
   });
@@ -211,12 +202,8 @@ describe("custom OAuth sign-out", () => {
   it("does not clear the query cache when sign-out returns an error", async () => {
     m.signOut.mockResolvedValue({ error: { message: "Sign-out failed" } });
 
-    const { result } = renderHook(() =>
-      useSignOut("https://idp.example.test/logout"),
-    );
-    await expect(result.current.mutateAsync()).rejects.toThrow(
-      "Sign-out failed",
-    );
+    const signOut = createSignOut("https://idp.example.test/logout");
+    await expect(signOut.mutateAsync()).rejects.toThrow("Sign-out failed");
 
     expect(m.clearQueries).not.toHaveBeenCalled();
   });
@@ -233,8 +220,8 @@ describe("query cache cleanup on sign-out", () => {
       return { data: { success: true }, error: null };
     });
 
-    const { result } = renderHook(() => useSignOut());
-    await result.current.mutateAsync();
+    const signOut = createSignOut();
+    await signOut.mutateAsync();
 
     expect(m.clearQueries).toHaveBeenCalledTimes(1);
     expect(m.clearMutations).toHaveBeenCalledTimes(1);
@@ -244,8 +231,8 @@ describe("query cache cleanup on sign-out", () => {
   });
 
   it("keeps the config and instance status the auth pages reuse", async () => {
-    const { result } = renderHook(() => useSignOut());
-    await result.current.mutateAsync();
+    const signOut = createSignOut();
+    await signOut.mutateAsync();
 
     const { predicate } = m.clearQueries.mock.calls[0][0] as {
       predicate: (query: { queryKey: unknown[] }) => boolean;
@@ -261,10 +248,8 @@ describe("query cache cleanup on sign-out", () => {
       hrefAtClear = location.href;
     });
 
-    const { result } = renderHook(() =>
-      useSignOut("https://idp.example.test/logout"),
-    );
-    await result.current.mutateAsync();
+    const signOut = createSignOut("https://idp.example.test/logout");
+    await signOut.mutateAsync();
 
     expect(m.clearQueries).toHaveBeenCalledTimes(1);
     expect(hrefAtClear).toBe("https://kaneo.example.test/dashboard");

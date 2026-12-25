@@ -7,11 +7,16 @@
 		"**/bower_components/**",
 		"**/vendor/**"
 	],
-	"baseBranchPatterns": ["develop"],
+	"baseBranchPatterns": ["main"],
 	"automerge": false,
 	"timezone": "Etc/UTC",
 	"schedule": ["before 6am on Monday"],
 	"prConcurrentLimit": 3,
+	"commitMessageAction": "update",
+	"pin": { "commitMessageAction": "pin" },
+	"pinDigest": { "commitMessageAction": "pin" },
+	"replacement": { "commitMessageAction": "replace" },
+	"rollback": { "commitMessageAction": "roll back" },
 	"vulnerabilityAlerts": {
 		"enabled": true,
 		"labels": ["security"],

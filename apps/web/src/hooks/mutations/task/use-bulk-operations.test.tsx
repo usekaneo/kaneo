@@ -4,9 +4,68 @@ import { expect, it, vi } from "vite-plus/test";
 import { useBulkOperations } from "./use-bulk-operations";
 
 const patch = vi.hoisted(() => vi.fn());
+const remove = vi.hoisted(() => vi.fn());
+vi.mock("@/fetchers/task/delete-task", () => ({ default: remove }));
 vi.mock("@kaneo/libs", () => ({
   client: { task: { bulk: { $patch: patch } } },
 }));
+
+it("reconciles successful deletions even when another deletion fails first", async () => {
+  const client = new QueryClient();
+  const task = { id: "removed", projectId: "p" };
+  const keep = { id: "kept", projectId: "p" };
+  const board = {
+    columns: [{ tasks: [task, keep] }],
+    plannedTasks: [],
+    archivedTasks: [],
+  };
+  client.setQueryData(["tasks", "p"], board);
+  client.setQueryData(["task", task.id], task);
+  client.setQueryData(["task", keep.id], keep);
+  client.setQueryData(["custom-field-values", task.id], ["deleted"]);
+  client.setQueryData(["custom-field-values", keep.id], ["untouched"]);
+  client.setQueryData(
+    ["task-relations", "parent"],
+    [
+      { sourceTaskId: "parent", targetTaskId: task.id },
+      { sourceTaskId: "parent", targetTaskId: keep.id },
+    ],
+  );
+  client.setQueryData(["custom-field-filter-values", "p"], []);
+  remove.mockRejectedValueOnce(new Error("failed")).mockResolvedValueOnce(task);
+  const { result, unmount } = renderHook(useBulkOperations, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+  try {
+    await act(async () => {
+      await expect(
+        result.current.bulkDelete([keep.id, task.id]),
+      ).rejects.toMatchObject({ deleted: [task] });
+    });
+    expect(client.getQueryData(["tasks", "p"])).toMatchObject({
+      columns: [{ tasks: [keep] }],
+    });
+    expect(client.getQueryData(["task", task.id])).toBeUndefined();
+    expect(client.getQueryData(["task", keep.id])).toEqual(keep);
+    expect(
+      client.getQueryData(["custom-field-values", task.id]),
+    ).toBeUndefined();
+    expect(client.getQueryData(["custom-field-values", keep.id])).toEqual([
+      "untouched",
+    ]);
+    expect(client.getQueryData(["task-relations", "parent"])).toEqual([
+      { sourceTaskId: "parent", targetTaskId: keep.id },
+    ]);
+    expect(
+      client.getQueryState(["custom-field-filter-values", "p"])?.isInvalidated,
+    ).toBe(true);
+  } finally {
+    unmount();
+    client.clear();
+  }
+});
 
 it("sends a backlog precondition only when requested and returns the server count", async () => {
   const client = new QueryClient();

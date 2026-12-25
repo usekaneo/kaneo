@@ -1,8 +1,12 @@
+import { parseISO } from "date-fns";
 import { i18n } from "./i18n";
 
 type DateInput = Date | string | number;
 
 function toDate(input: DateInput) {
+  if (typeof input === "string" && /^\d{4}-\d{2}-\d{2}$/.test(input)) {
+    return parseISO(input);
+  }
   return input instanceof Date ? input : new Date(input);
 }
 
@@ -30,9 +34,9 @@ export function formatDate(
   options?: Intl.DateTimeFormatOptions,
   locale?: string,
 ) {
-  return new Intl.DateTimeFormat(getLocale(locale), options).format(
-    toDate(value),
-  );
+  const date = toDate(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat(getLocale(locale), options).format(date);
 }
 
 export function formatDateShort(value: DateInput, locale?: string) {
@@ -77,6 +81,7 @@ export function formatRelativeTime(
 ) {
   const target = toDate(value);
   const diffMs = target.getTime() - now.getTime();
+  if (!Number.isFinite(diffMs)) return "";
   const diffSeconds = Math.round(diffMs / 1000);
   const absSeconds = Math.abs(diffSeconds);
 

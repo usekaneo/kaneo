@@ -8,15 +8,17 @@ export function taskStatus(
 ) {
   // Match the assigned-tasks API for duplicate slugs and legacy tasks without an ID.
   const column =
-    columns.find((col) => col.id === task.columnId) ??
-    columns.find((col) => col.slug === task.status && col.isFinal) ??
-    columns.find((col) => col.slug === task.status);
+    task.status === STATUS_PLANNED || task.status === STATUS_ARCHIVED
+      ? undefined
+      : (columns.find((col) => col.id === task.columnId) ??
+        columns.find((col) => col.slug === task.status && col.isFinal) ??
+        columns.find((col) => col.slug === task.status));
   // Task details can load even when the project columns request fails.
   const missingWorkflow =
-    columns.length === 0 &&
-    task.status !== STATUS_PLANNED &&
-    task.status !== STATUS_ARCHIVED;
+    columns.length === 0 && task.status !== STATUS_PLANNED;
   const late =
-    column?.isFinal || missingWorkflow ? 0 : daysOverdue(task.dueDate);
+    task.status === STATUS_ARCHIVED || column?.isFinal || missingWorkflow
+      ? 0
+      : daysOverdue(task.dueDate);
   return { column, late, overdue: late > 0 };
 }

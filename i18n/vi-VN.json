@@ -153,7 +153,11 @@
 					"orchid": "Tím phong lan",
 					"sky": "Xanh da trời"
 				},
-				"statusLoadError": "Project statuses couldn’t be loaded."
+				"statusLoadError": "Project statuses couldn’t be loaded.",
+				"statusChangedError": "Trạng thái đã chọn không khả dụng hoặc đã thay đổi. Hãy chọn lại trạng thái.",
+				"retryChangeTitle": "Bắt đầu lần thử mới cho tác vụ phụ?",
+				"retryChangeDescription": "Tác vụ phụ trước đó có thể đã được tạo hoặc vẫn đang được xử lý. Lần thử mới có thể tạo bản trùng lặp. Hãy kiểm tra bảng trước.",
+				"retryChangeConfirm": "Ti?p t?c ch?nh s?a"
 			}
 		},
 		"plugins": {
@@ -3269,7 +3273,11 @@
 			},
 			"importedFrom": "Imported from {{source}}",
 			"importedBy": "Imported by {{name}}",
-			"commentedOnForge": "đã bình luận trên {{forge}}"
+			"commentedOnForge": "đã bình luận trên {{forge}}",
+			"deleted": "Đã xóa bình luận",
+			"deleteDescription": "Bình luận này sẽ bị xóa vĩnh viễn.",
+			"deleteTitle": "Xóa bình luận?",
+			"failedToDelete": "Không thể xóa bình luận"
 		},
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},
@@ -3437,6 +3445,10 @@
 				"saving": "Saving…",
 				"saveFailed": "Changes could not be saved",
 				"retrySave": "Retry"
+			},
+			"description": {
+				"collapse": "Thu gọn",
+				"showMore": "Xem thêm"
 			}
 		},
 		"entity": {
@@ -3475,7 +3487,20 @@
 			"deleteAction": "Xóa công việc",
 			"completeAria": "Đánh dấu hoàn thành công việc con",
 			"progress": "Đã hoàn thành {{completed}} trên {{total}} công việc con",
-			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask."
+			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask.",
+			"removeChild": "Hủy liên kết tác vụ phụ {{title}}",
+			"removeParent": "Hủy liên kết tác vụ chính {{title}}",
+			"unlink": "Hủy liên kết",
+			"unlinkError": "Không thể hủy liên kết tác vụ",
+			"addExisting": "Liên kết tác vụ phụ hiện có",
+			"chooseParent": "Liên kết tác vụ chính",
+			"create": "Tạo tác vụ phụ",
+			"linkError": "Không thể liên kết tác vụ",
+			"loading": "Đang tải tác vụ...",
+			"searchError": "Không thể tải tác vụ",
+			"searchPlaceholder": "Tìm tác vụ...",
+			"searchPrompt": "Nhập để tìm tác vụ",
+			"parentIndicator": "Tác vụ phụ của {{title}}"
 		},
 		"properties": {
 			"title": "Thuộc tính",

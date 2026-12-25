@@ -33,7 +33,10 @@ export function PublicTaskRow({
   isCompleted,
   onTaskClick,
 }: PublicTaskRowProps) {
-  const taskIsCompleted = isCompleted ?? isTaskCompleted(task.status);
+  const dueStatus = getDueDateStatus(
+    task.dueDate,
+    isCompleted ?? isTaskCompleted(task.status),
+  );
   const { t } = useTranslation();
   const labels = task.labels || [];
   const externalLinks = task.externalLinks || [];
@@ -79,20 +82,13 @@ export function PublicTaskRow({
           </div>
         )}
 
-        {task.dueDate && (
+        {task.dueDate && dueStatus !== "no-due-date" && (
           <div
-            className={`flex items-center gap-1 text-[10px] px-2 py-1 rounded ${dueDateStatusColors[getDueDateStatus(task.dueDate, taskIsCompleted)]}`}
+            className={`flex items-center gap-1 text-[10px] px-2 py-1 rounded ${dueDateStatusColors[dueStatus]}`}
           >
-            {getDueDateStatus(task.dueDate, taskIsCompleted) === "overdue" && (
-              <CalendarX className="w-3 h-3" />
-            )}
-            {getDueDateStatus(task.dueDate, taskIsCompleted) === "due-soon" && (
-              <CalendarClock className="w-3 h-3" />
-            )}
-            {(getDueDateStatus(task.dueDate, taskIsCompleted) ===
-              "far-future" ||
-              getDueDateStatus(task.dueDate, taskIsCompleted) ===
-                "no-due-date") && <Calendar className="w-3 h-3" />}
+            {dueStatus === "overdue" && <CalendarX className="w-3 h-3" />}
+            {dueStatus === "due-soon" && <CalendarClock className="w-3 h-3" />}
+            {dueStatus === "far-future" && <Calendar className="w-3 h-3" />}
             <span>{formatDateShort(task.dueDate)}</span>
           </div>
         )}

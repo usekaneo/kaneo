@@ -1,5 +1,5 @@
 import { client } from "@kaneo/libs";
-
+import { requireRecordList } from "@/fetchers/require-record-list";
 import { HttpError } from "@/lib/http-error";
 
 async function getNotifications(workspaceId?: string) {
@@ -9,8 +9,7 @@ async function getNotifications(workspaceId?: string) {
     throw await HttpError.fromResponse(response);
   }
 
-  const data = await response.json();
-  return data;
+  return requireRecordList(await response.json());
 }
 
 export default getNotifications;

@@ -153,7 +153,11 @@
 					"orchid": "ऑर्किड",
 					"sky": "आकाश"
 				},
-				"statusLoadError": "Project statuses couldn’t be loaded."
+				"statusLoadError": "Project statuses couldn’t be loaded.",
+				"statusChangedError": "चुनी गई स्थिति उपलब्ध नहीं है या बदल गई है। फिर से कोई स्थिति चुनें।",
+				"retryChangeTitle": "उपकार्य के लिए नया प्रयास शुरू करें?",
+				"retryChangeDescription": "पिछला उपकार्य बन चुका हो सकता है या अभी संसाधित हो रहा हो सकता है। नया प्रयास डुप्लिकेट बना सकता है। पहले बोर्ड जाँचें।",
+				"retryChangeConfirm": "?????? ???? ????"
 			}
 		},
 		"plugins": {
@@ -3323,7 +3327,11 @@
 			},
 			"importedFrom": "Imported from {{source}}",
 			"importedBy": "Imported by {{name}}",
-			"commentedOnForge": "{{forge}} पर टिप्पणी की"
+			"commentedOnForge": "{{forge}} पर टिप्पणी की",
+			"deleted": "टिप्पणी हटा दी गई",
+			"deleteDescription": "यह टिप्पणी हमेशा के लिए हटा दी जाएगी।",
+			"deleteTitle": "टिप्पणी हटाएँ?",
+			"failedToDelete": "टिप्पणी हटाने में विफल"
 		},
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},
@@ -3491,6 +3499,10 @@
 				"saving": "Saving…",
 				"saveFailed": "Changes could not be saved",
 				"retrySave": "Retry"
+			},
+			"description": {
+				"collapse": "संक्षिप्त करें",
+				"showMore": "और दिखाएँ"
 			}
 		},
 		"entity": {
@@ -3529,7 +3541,20 @@
 			"deleteAction": "कार्य हटाएँ",
 			"completeAria": "उप-कार्य को पूर्ण चिह्नित करें",
 			"progress": "{{total}} में से {{completed}} उपकार्य पूरे हुए",
-			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask."
+			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask.",
+			"removeChild": "उपकार्य {{title}} का संबंध हटाएँ",
+			"removeParent": "मुख्य कार्य {{title}} का संबंध हटाएँ",
+			"unlink": "संबंध हटाएँ",
+			"unlinkError": "कार्य का संबंध हटाना विफल रहा",
+			"addExisting": "मौजूदा उपकार्य जोड़ें",
+			"chooseParent": "मुख्य कार्य जोड़ें",
+			"create": "उपकार्य बनाएँ",
+			"linkError": "कार्य जोड़ना विफल रहा",
+			"loading": "कार्य लोड हो रहे हैं...",
+			"searchError": "कार्य लोड नहीं हो सके",
+			"searchPlaceholder": "कार्य खोजें...",
+			"searchPrompt": "कार्य खोजने के लिए लिखें",
+			"parentIndicator": "{{title}} का उपकार्य"
 		},
 		"properties": {
 			"title": "गुण",

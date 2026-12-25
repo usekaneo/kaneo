@@ -17,6 +17,7 @@ function useGetCustomFieldValuesByProject(projectId: string) {
     queryKey: ["custom-field-values", projectId],
     queryFn: () => getCustomFieldValuesByProject({ projectId }),
     enabled: Boolean(projectId),
+    refetchOnMount: ({ state }) => state.isInvalidated,
   });
 }
 

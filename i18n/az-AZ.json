@@ -153,7 +153,11 @@
 					"orchid": "Orxideya rəngi",
 					"sky": "Səma mavisi"
 				},
-				"statusLoadError": "Project statuses couldn’t be loaded."
+				"statusLoadError": "Project statuses couldn’t be loaded.",
+				"statusChangedError": "Seçilmiş vəziyyət əlçatan deyil və ya dəyişib. Yenidən vəziyyət seçin.",
+				"retryChangeTitle": "Alt tapşırıq üçün yeni cəhd başlansın?",
+				"retryChangeDescription": "Əvvəlki alt tapşırıq artıq yaradılmış və ya hələ işlənməkdə ola bilər. Yeni cəhd dublikat yarada bilər. Əvvəlcə lövhəni yoxlayın.",
+				"retryChangeConfirm": "Redakt?y? davam et"
 			}
 		},
 		"plugins": {
@@ -3323,7 +3327,11 @@
 			},
 			"importedFrom": "Imported from {{source}}",
 			"importedBy": "Imported by {{name}}",
-			"commentedOnForge": "{{forge}}-da şərh yazdı"
+			"commentedOnForge": "{{forge}}-da şərh yazdı",
+			"deleted": "Şərh silindi",
+			"deleteDescription": "Bu şərh həmişəlik silinəcək.",
+			"deleteTitle": "Şərh silinsin?",
+			"failedToDelete": "Şərhi silmək alınmadı"
 		},
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},
@@ -3491,6 +3499,10 @@
 				"saving": "Saving…",
 				"saveFailed": "Changes could not be saved",
 				"retrySave": "Retry"
+			},
+			"description": {
+				"collapse": "Yığ",
+				"showMore": "Daha çox göstər"
 			}
 		},
 		"entity": {
@@ -3529,7 +3541,20 @@
 			"deleteAction": "Tapşırığı sil",
 			"completeAria": "Alt tapşırığı tamamlanmış kimi işarələ",
 			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask.",
-			"progress": "{{completed}} of {{total}} subtasks completed"
+			"progress": "{{completed}} of {{total}} subtasks completed",
+			"removeChild": "{{title}} alt tapşırığının əlaqəsini kəs",
+			"removeParent": "{{title}} əsas tapşırığının əlaqəsini kəs",
+			"unlink": "Əlaqəni kəs",
+			"unlinkError": "Tapşırığın əlaqəsini kəsmək mümkün olmadı",
+			"addExisting": "Mövcud alt tapşırığı əlaqələndir",
+			"chooseParent": "Əsas tapşırığı əlaqələndir",
+			"create": "Alt tapşırıq yarat",
+			"linkError": "Tapşırığı əlaqələndirmək mümkün olmadı",
+			"loading": "Tapşırıqlar yüklənir...",
+			"searchError": "Tapşırıqları yükləmək mümkün olmadı",
+			"searchPlaceholder": "Tapşırıqları axtar...",
+			"searchPrompt": "Axtarmaq üçün yazın",
+			"parentIndicator": "{{title}} tapşırığının alt tapşırığı"
 		},
 		"properties": {
 			"title": "Xüsusiyyətlər",

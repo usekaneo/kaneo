@@ -51,13 +51,24 @@
 
 Code, translations, documentation, and bug reports are welcome. Start with the [contributing guide](CONTRIBUTING.md) and [local development setup](ENVIRONMENT_SETUP.md). Pay particular attention to [contribution eligibility](https://github.com/usekaneo/kaneo/blob/main/CONTRIBUTING.md#contribution-eligibility).
 
-Join us on [Discord](https://discord.gg/rU4tSyhXXU), report bugs in [GitHub Issues](https://github.com/usekaneo/kaneo/issues), or submit and vote on feature requests at [Kaneo Feedback](https://feedback.kaneo.app).
+Join us on [Discord](https://discord.gg/rU4tSyhXXU) or share bugs and feature requests in [GitHub Issues](https://github.com/usekaneo/kaneo/issues).
 
 ## Sponsors
 
 Kaneo is open source. If you find it useful, consider [sponsoring the project](https://github.com/sponsors/andrejsshell) to help support ongoing development.
 
 ### Partners
+
+<p>
+  <a href="https://neon.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="apps/site/public/images/neon-logo-dark.svg" />
+      <img src="apps/site/public/images/neon-logo-light.svg" alt="Neon" width="246" />
+    </picture>
+  </a>
+</p>
+
+Sponsored by [Neon](https://neon.com).
 
 <p>
   <img src="apps/site/public/images/blacksmith-powered.png" alt="CI powered by Blacksmith" width="368" />
@@ -67,7 +78,7 @@ This project is tested with BrowserStack.
 
 ### Community sponsors
 
-<!-- sponsors --><a href="https://github.com/danielsada"><img src="https:&#x2F;&#x2F;github.com&#x2F;danielsada.png" width="60px" alt="User avatar: Daniel Sada" /></a><a href="https://github.com/randoneering"><img src="https:&#x2F;&#x2F;github.com&#x2F;randoneering.png" width="60px" alt="User avatar: (justin)randoneering" /></a><a href="https://github.com/barbanet"><img src="https:&#x2F;&#x2F;github.com&#x2F;barbanet.png" width="60px" alt="User avatar: Damián Culotta" /></a><a href="https://github.com/ryanilano"><img src="https:&#x2F;&#x2F;github.com&#x2F;ryanilano.png" width="60px" alt="User avatar: Ryan Ilano" /></a><a href="https://github.com/mortenbirkelund"><img src="https:&#x2F;&#x2F;github.com&#x2F;mortenbirkelund.png" width="60px" alt="User avatar: Morten Birkelund" /></a><a href="https://github.com/tiimk"><img src="https:&#x2F;&#x2F;github.com&#x2F;tiimk.png" width="60px" alt="User avatar: Tim" /></a><!-- sponsors -->
+<!-- sponsors --><a href="https://github.com/danielsada"><img src="https:&#x2F;&#x2F;github.com&#x2F;danielsada.png" width="60px" alt="User avatar: Daniel Sada" /></a><a href="https://github.com/randoneering"><img src="https:&#x2F;&#x2F;github.com&#x2F;randoneering.png" width="60px" alt="User avatar: (justin)randoneering" /></a><a href="https://github.com/barbanet"><img src="https:&#x2F;&#x2F;github.com&#x2F;barbanet.png" width="60px" alt="User avatar: Damián Culotta" /></a><a href="https://github.com/ryanilano"><img src="https:&#x2F;&#x2F;github.com&#x2F;ryanilano.png" width="60px" alt="User avatar: Ryan Ilano" /></a><a href="https://github.com/mortenbirkelund"><img src="https:&#x2F;&#x2F;github.com&#x2F;mortenbirkelund.png" width="60px" alt="User avatar: Morten Birkelund" /></a><a href="https://github.com/tiimk"><img src="https:&#x2F;&#x2F;github.com&#x2F;tiimk.png" width="60px" alt="User avatar: Tim" /></a><a href="https://github.com/Neon-Open-Source-Treasury"><img src="https:&#x2F;&#x2F;github.com&#x2F;Neon-Open-Source-Treasury.png" width="60px" alt="User avatar: Databricks Neon" /></a><!-- sponsors -->
 
 ## License
 

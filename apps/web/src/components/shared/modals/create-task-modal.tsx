@@ -1,5 +1,4 @@
 import { useLocation, useParams } from "@tanstack/react-router";
-import { produce } from "immer";
 import {
   CalendarIcon,
   CircleAlert,
@@ -13,7 +12,14 @@ import {
   TagIcon,
   SquarePlusIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { CustomFieldChip } from "@/components/custom-fields/custom-field-chip";
 import {
@@ -56,9 +62,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { Switch } from "@/components/ui/switch";
 import { useGetColumns } from "@/hooks/queries/column/use-get-columns";
-import { getColumnIcon } from "@/lib/column";
-import { getStatusDisplayLabel } from "@/lib/i18n/domain";
 import useCreateLabel from "@/hooks/mutations/label/use-create-label";
 import useCreateTask from "@/hooks/mutations/task/use-create-task";
 import useGetCustomFieldsByProject from "@/hooks/queries/custom-field/use-get-custom-fields-by-project";
@@ -76,20 +81,28 @@ import { isComposing } from "@/lib/is-composing";
 import { resolveLabelColor } from "@/lib/label-color";
 import { getPriorityIcon } from "@/lib/priority";
 import { toast } from "@/lib/toast";
+import { HttpError } from "@/lib/http-error";
 import { useAutoGrowTextarea } from "@/hooks/use-auto-grow-textarea";
 import { stripLineBreaks } from "@/lib/strip-line-breaks";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ProjectWithTasks } from "@/types/project";
-import type Task from "@/types/task";
+import { addCreatedTask } from "./add-created-task";
 import type { TaskRecurrence } from "@/types/task/recurrence";
-import { getInitialTaskColumn } from "./initial-task-column";
+import { CreateTaskStatusPicker } from "./create-task-status-picker";
+import {
+  getInitialTaskColumn,
+  selectableTaskColumns,
+} from "@/lib/initial-task-column";
 
 type CreateTaskModalProps = {
   open: boolean;
   onClose: () => void;
   status?: string;
+  initialColumnId?: string | null;
   projectId?: string;
   instant?: boolean;
+  parentTaskId?: string;
+  parentTaskTitle?: string;
 };
 
 type Priority = "no-priority" | "low" | "medium" | "high" | "urgent";
@@ -120,36 +133,21 @@ type Label = {
 
 type PopoverStep = "select" | "color";
 
-function normalizeTask(
-  task: Partial<Task> &
-    Pick<Task, "id" | "title" | "status" | "projectId" | "createdAt">,
-): Task {
-  return {
-    ...task,
-    number: task.number ?? null,
-    description: task.description ?? null,
-    priority: task.priority ?? null,
-    startDate: task.startDate ?? null,
-    dueDate: task.dueDate ?? null,
-    position: task.position ?? 0,
-    userId: task.userId ?? null,
-    assigneeId: task.assigneeId ?? task.userId ?? null,
-    assigneeName: task.assigneeName ?? null,
-    assigneeImage: task.assigneeImage ?? null,
-    labels: task.labels ?? [],
-    externalLinks: task.externalLinks ?? [],
-  };
-}
-
 function CreateTaskModalContent({
   open,
   onClose,
   status,
+  initialColumnId,
   projectId,
   instant = false,
+  parentTaskId,
+  parentTaskTitle,
 }: CreateTaskModalProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const pendingSubtaskRef = useRef<{ id: string; payload: string } | null>(
+    null,
+  );
 
   const labelColors = useMemo(
     () =>
@@ -237,7 +235,8 @@ function CreateTaskModalContent({
   const { canCreateTasks, canCreateLabels, canUpdateTasks } =
     useWorkspacePermission();
   const canAddTaskLabels = canCreateLabels() && canUpdateTasks();
-  const canCreateTaskCapability = canCreateTasks();
+  const canCreateTaskCapability =
+    canCreateTasks() && (!parentTaskId || canUpdateTasks());
   const canCreateLabelCapability = canCreateLabels();
 
   const [title, setTitle] = useState("");
@@ -256,8 +255,10 @@ function CreateTaskModalContent({
   const [priorityOpen, setPriorityOpen] = useState(false);
   const [assigneeOpen, setAssigneeOpen] = useState(false);
   const [createMore, setCreateMore] = useState(false);
+  const createMoreId = useId();
   const [labels, setLabels] = useState<Label[]>([]);
   const [discardConfirmationOpen, setDiscardConfirmationOpen] = useState(false);
+  const [retryConfirmationOpen, setRetryConfirmationOpen] = useState(false);
 
   const [labelsOpen, setLabelsOpen] = useState(false);
   const [labelsStep, setLabelsStep] = useState<PopoverStep>("select");
@@ -315,14 +316,27 @@ function CreateTaskModalContent({
     refetch: refetchColumns,
     isFetching: columnsFetching,
   } = useGetColumns(open ? resolvedProjectId : "", { refreshOnMount: true });
-  const initialColumn = getInitialTaskColumn(projectColumns, status);
-  const taskStatus = status ?? initialColumn?.slug ?? "planned";
-  const canSetRecurrence = !initialColumn?.isFinal;
+  const [chosenStatus, setChosenStatus] = useState<{
+    slug: string;
+    columnId?: string;
+  }>();
+  const [requiresStatusSelection, setRequiresStatusSelection] = useState(false);
+  const columns = useMemo(
+    () => selectableTaskColumns(projectColumns),
+    [projectColumns],
+  );
+  const taskStatus =
+    chosenStatus?.slug ??
+    status ??
+    columns.find((column) => !column.isFinal)?.slug ??
+    "planned";
+  const currentColumn = columns.find((column) => column.slug === taskStatus);
+  const canSetRecurrence = !currentColumn?.isFinal;
   useEffect(() => {
     if (!canSetRecurrence) setRecurrence(null);
   }, [canSetRecurrence]);
   const awaitingColumns =
-    !status &&
+    (!status || !!chosenStatus || initialColumnId != null) &&
     Boolean(resolvedProjectId) &&
     (!projectColumns || columnsFetching || columnsError);
 
@@ -438,6 +452,7 @@ function CreateTaskModalContent({
       startDate ||
       dueDate ||
       recurrence ||
+      chosenStatus ||
       selectedProjectId ||
       labels.length > 0 ||
       stagedAssetsRef.current.length > 0 ||
@@ -451,64 +466,6 @@ function CreateTaskModalContent({
 
     closeAndReset();
   };
-
-  const syncTaskIntoProject = useCallback(
-    (task: Task) => {
-      if (!activeRef.current) return;
-      const key = ["tasks", task.projectId];
-      const project = queryClient.getQueryData<ProjectWithTasks>(key);
-      if (!project) return;
-
-      const updatedProject = produce(project, (draft) => {
-        let existingTask:
-          | (typeof draft.columns)[number]["tasks"][number]
-          | undefined;
-
-        for (const column of draft.columns ?? []) {
-          const taskIndex = column.tasks.findIndex(
-            (columnTask) => columnTask.id === task.id,
-          );
-
-          if (taskIndex !== -1) {
-            existingTask = column.tasks[taskIndex];
-            column.tasks.splice(taskIndex, 1);
-            break;
-          }
-        }
-
-        if (task.status === "planned" || task.status === "archived") {
-          return;
-        }
-
-        const targetColumn = draft.columns?.find(
-          (column) => column.id === task.status,
-        );
-        if (!targetColumn) return;
-
-        targetColumn.tasks.push({
-          ...existingTask,
-          ...task,
-          assigneeId: task.userId,
-          assigneeName:
-            workspaceUsers?.members?.find(
-              (member) => member.userId === task.userId,
-            )?.user?.name ??
-            existingTask?.assigneeName ??
-            null,
-          assigneeImage:
-            workspaceUsers?.members?.find(
-              (member) => member.userId === task.userId,
-            )?.user?.image ??
-            existingTask?.assigneeImage ??
-            null,
-          position: task.position ?? 0,
-        });
-      });
-
-      queryClient.setQueryData(key, updatedProject);
-    },
-    [queryClient, workspaceUsers?.members],
-  );
 
   const stageAsset = useCallback(
     async (file: File) => {
@@ -540,6 +497,7 @@ function CreateTaskModalContent({
       pendingUploadsRef.current > 0 ||
       !canCreateTaskCapability ||
       awaitingColumns ||
+      requiresStatusSelection ||
       !title.trim() ||
       !resolvedProjectId ||
       assigneeUnconfirmed ||
@@ -560,44 +518,92 @@ function CreateTaskModalContent({
     submittingRef.current = true;
     setIsSubmitting(true);
     const description = descriptionRef.current.trim();
+    let firstSubtaskAttempt = false;
     try {
       let submitStatus = taskStatus;
-      if (!status) {
+      if (!status || chosenStatus || initialColumnId != null) {
         const workflow = await refetchColumns();
         if (!activeRef.current) return;
         if (workflow.isError || !workflow.data)
           throw new Error(t("common:modals.createTask.statusLoadError"));
-        submitStatus = getInitialTaskColumn(workflow.data)?.slug ?? "planned";
+        const selectedColumn =
+          chosenStatus ??
+          (initialColumnId != null && status
+            ? { slug: status, columnId: initialColumnId }
+            : undefined);
+        if (!selectedColumn) {
+          submitStatus = getInitialTaskColumn(workflow.data)?.slug ?? "planned";
+        } else if (
+          selectedColumn.slug !== "planned" ||
+          (!chosenStatus && initialColumnId != null)
+        ) {
+          const target = selectableTaskColumns(workflow.data).find(
+            (column) => column.slug === selectedColumn.slug,
+          );
+          if (
+            !target ||
+            target.id !== selectedColumn.columnId ||
+            (target.isFinal && recurrence)
+          ) {
+            setChosenStatus(undefined);
+            setRequiresStatusSelection(true);
+            throw new Error(t("common:modals.createTask.statusChangedError"));
+          }
+        }
+      }
+      const taskInput = {
+        title: title.trim(),
+        description,
+        userId: selectedUser?.id ?? "",
+        priority,
+        projectId: resolvedProjectId,
+        parentTaskId,
+        startDate: startDate ? startDate.toISOString() : undefined,
+        dueDate: dueDate ? dueDate.toISOString() : undefined,
+        recurrence: canSetRecurrence ? (recurrence ?? undefined) : undefined,
+        status: submitStatus,
+        draftAssetIds: stagedAssetsRef.current.filter((id) =>
+          description.includes(`/asset/${id}`),
+        ),
+        customFields: customFields
+          .filter(
+            (field) =>
+              !isCustomFieldValueEmpty(
+                field.type,
+                customFieldValues[field.id] ?? "",
+              ),
+          )
+          .map((field) => ({
+            fieldId: field.id,
+            value: customFieldValues[field.id] ?? "",
+          })),
+      };
+      let creationId: string | undefined;
+      if (parentTaskId) {
+        const payload = JSON.stringify(taskInput);
+        const pending = pendingSubtaskRef.current;
+        firstSubtaskAttempt = !pending;
+        if (pending && pending.payload !== payload) {
+          setRetryConfirmationOpen(true);
+          return;
+        }
+        creationId =
+          pending?.id ??
+          Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+            byte.toString(16).padStart(2, "0"),
+          ).join("");
+        pendingSubtaskRef.current = { id: creationId, payload };
       }
       didSubmitRef.current = true;
-      const savedTask = normalizeTask(
-        await createTask({
-          title: title.trim(),
-          description,
-          userId: selectedUser?.id ?? "",
-          priority,
-          projectId: resolvedProjectId,
-          startDate: startDate ? startDate.toISOString() : undefined,
-          dueDate: dueDate ? dueDate.toISOString() : undefined,
-          recurrence: canSetRecurrence ? (recurrence ?? undefined) : undefined,
-          status: submitStatus,
-          draftAssetIds: stagedAssetsRef.current.filter((id) =>
-            description.includes(`/asset/${id}`),
-          ),
-          customFields: customFields
-            .filter(
-              (field) =>
-                !isCustomFieldValueEmpty(
-                  field.type,
-                  customFieldValues[field.id] ?? "",
-                ),
-            )
-            .map((field) => ({
-              fieldId: field.id,
-              value: customFieldValues[field.id] ?? "",
-            })),
-        }),
-      );
+      const savedTask = await createTask({ ...taskInput, creationId });
+      pendingSubtaskRef.current = null;
+
+      if (activeRef.current) {
+        queryClient.setQueryData<ProjectWithTasks>(
+          ["tasks", savedTask.projectId],
+          (board) => addCreatedTask(board, savedTask, selectedUser),
+        );
+      }
 
       let labelAssignmentFailed = !canAddTaskLabels && labels.length > 0;
       for (const label of canAddTaskLabels ? labels : []) {
@@ -615,7 +621,6 @@ function CreateTaskModalContent({
 
       stagedAssetsRef.current = [];
       if (!activeRef.current) return;
-      syncTaskIntoProject(savedTask);
       toast.success(t("common:modals.createTask.successCreated"), {
         icon: SquarePlusIcon,
       });
@@ -647,6 +652,14 @@ function CreateTaskModalContent({
         closeAndReset();
       }
     } catch (error) {
+      if (
+        firstSubtaskAttempt &&
+        error instanceof HttpError &&
+        error.status < 500 &&
+        error.status !== 409
+      ) {
+        pendingSubtaskRef.current = null;
+      }
       didSubmitRef.current = false;
       if (!activeRef.current) {
         return;
@@ -675,7 +688,6 @@ function CreateTaskModalContent({
 
   const selectedPriority = priorityOptions.find((p) => p.value === priority);
 
-  const statusLabel = getStatusDisplayLabel(taskStatus, initialColumn?.name);
   useEffect(() => {
     if (labelsOpen && labelsStep === "select" && searchInputRef.current) {
       setTimeout(() => searchInputRef.current?.focus(), 100);
@@ -687,6 +699,7 @@ function CreateTaskModalContent({
       if (
         !open ||
         discardConfirmationOpen ||
+        retryConfirmationOpen ||
         isComposing(e) ||
         e.target === titleRef.current
       )
@@ -697,7 +710,7 @@ function CreateTaskModalContent({
         titleRef.current?.form?.requestSubmit();
       }
     },
-    [open, discardConfirmationOpen, titleRef],
+    [open, discardConfirmationOpen, retryConfirmationOpen, titleRef],
   );
 
   useEffect(() => {
@@ -717,25 +730,14 @@ function CreateTaskModalContent({
     setTimeout(resetLabelsPopover, 200);
   };
 
-  const toggleLabel = (labelName: string) => {
-    const existingLabel = labels.find((l) => l.name === labelName);
-    if (existingLabel) {
-      setLabels(labels.filter((l) => l.name !== labelName));
+  const toggleLabel = (label: (typeof workspaceLabels)[number]) => {
+    if (labels.some((item) => item.name === label.name)) {
+      removeLabel(label.name);
     } else {
-      const workspaceLabel = workspaceLabels.find((l) => l.name === labelName);
-      if (workspaceLabel) {
-        setLabels([
-          ...labels,
-          {
-            id: workspaceLabel.id,
-            name: workspaceLabel.name,
-            color: workspaceLabel.color,
-            taskId: null,
-            workspaceId: workspaceLabel.workspaceId || "",
-            createdAt: workspaceLabel.createdAt,
-          },
-        ]);
-      }
+      setLabels([
+        ...labels,
+        { ...label, taskId: null, workspaceId: label.workspaceId ?? "" },
+      ]);
     }
   };
 
@@ -805,7 +807,9 @@ function CreateTaskModalContent({
                 </BreadcrumbItem>
                 <BreadcrumbSeparator />
                 <BreadcrumbItem className="text-foreground font-medium text-sm">
-                  {t("common:modals.createTask.title")}
+                  {parentTaskId
+                    ? t("tasks:subtasks.create")
+                    : t("common:modals.createTask.title")}
                 </BreadcrumbItem>
               </BreadcrumbList>
             </Breadcrumb>
@@ -820,6 +824,13 @@ function CreateTaskModalContent({
           className="flex flex-col flex-1 min-h-0 space-y-6"
         >
           <div className="flex-1 min-h-0 overflow-y-auto space-y-6 px-6">
+            {parentTaskTitle && (
+              <p className="text-sm text-muted-foreground">
+                {t("tasks:subtasks.parentIndicator", {
+                  title: parentTaskTitle,
+                })}
+              </p>
+            )}
             <textarea
               ref={titleRef}
               rows={1}
@@ -913,6 +924,8 @@ function CreateTaskModalContent({
                               stagedAssetsRef.current.length === 0 &&
                               !submittingRef.current
                             ) {
+                              if (workspaceProject.id !== resolvedProjectId)
+                                setChosenStatus(undefined);
                               setSelectedProjectId(workspaceProject.id);
                               setProjectOpen(false);
                             }
@@ -930,14 +943,24 @@ function CreateTaskModalContent({
                   </PopoverContent>
                 </Popover>
               )}
-              <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-accent/50 text-foreground rounded-md text-xs font-medium border border-border">
-                {getColumnIcon(
-                  taskStatus,
-                  initialColumn?.isFinal,
-                  initialColumn?.icon,
-                )}
-                {statusLabel}
-              </div>
+              <CreateTaskStatusPicker
+                columns={columns}
+                status={taskStatus}
+                disabled={
+                  !resolvedProjectId ||
+                  columnsFetching ||
+                  columnsError ||
+                  isSubmitting
+                }
+                onSelect={(slug) => {
+                  setChosenStatus({
+                    slug,
+                    columnId: columns.find((column) => column.slug === slug)
+                      ?.id,
+                  });
+                  setRequiresStatusSelection(false);
+                }}
+              />
 
               <Popover open={startDateOpen} onOpenChange={setStartDateOpen}>
                 <PopoverTrigger asChild>
@@ -1187,7 +1210,7 @@ function CreateTaskModalContent({
                             key={label.id}
                             type="button"
                             className="w-full flex items-center gap-2 px-2 py-1.5 text-xs hover:bg-accent/50 text-left"
-                            onClick={() => toggleLabel(label.name)}
+                            onClick={() => toggleLabel(label)}
                           >
                             <div className="flex-shrink-0 w-3 flex justify-center">
                               {labels.some((l) => l.name === label.name) && (
@@ -1319,15 +1342,22 @@ function CreateTaskModalContent({
               </Button>
             </div>
           )}
+          {requiresStatusSelection && (
+            <p role="alert" className="px-6 py-2 text-sm text-destructive">
+              {t("common:modals.createTask.statusChangedError")}
+            </p>
+          )}
           <DialogFooter className="flex-shrink-0 border-t border-border bg-background px-6 py-4">
-            <div className="flex items-center gap-3 mr-auto">
-              <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer hover:text-foreground transition-colors">
-                <input
-                  type="checkbox"
-                  checked={createMore}
-                  onChange={(e) => setCreateMore(e.target.checked)}
-                  className="rounded border-border bg-background text-primary focus:ring-ring focus:ring-offset-0 focus:ring-2 transition-[border-color,box-shadow]"
-                />
+            <div className="mr-auto flex items-center gap-2">
+              <Switch
+                id={createMoreId}
+                checked={createMore}
+                onCheckedChange={setCreateMore}
+              />
+              <label
+                htmlFor={createMoreId}
+                className="cursor-pointer text-sm text-muted-foreground transition-colors hover:text-foreground"
+              >
                 {t("common:modals.createTask.createMore")}
               </label>
             </div>
@@ -1360,6 +1390,7 @@ function CreateTaskModalContent({
                 assigneeUnconfirmed ||
                 isSubmitting ||
                 awaitingColumns ||
+                requiresStatusSelection ||
                 isPreparingDraft
               }
               aria-busy={isPreparingDraft || isSubmitting}
@@ -1400,6 +1431,39 @@ function CreateTaskModalContent({
               onClick={closeAndReset}
             >
               {t("common:modals.createTask.discardButton")}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog
+        open={retryConfirmationOpen}
+        onOpenChange={setRetryConfirmationOpen}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t("common:modals.createTask.retryChangeTitle")}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("common:modals.createTask.retryChangeDescription")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogClose
+              render={<Button type="button" variant="outline" size="sm" />}
+            >
+              {t("common:actions.cancel")}
+            </AlertDialogClose>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={() => {
+                pendingSubtaskRef.current = null;
+                setRetryConfirmationOpen(false);
+              }}
+            >
+              {t("common:modals.createTask.retryChangeConfirm")}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

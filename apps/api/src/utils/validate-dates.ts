@@ -1,4 +1,5 @@
 import { HTTPException } from "hono/http-exception";
+import { parseValidDate } from "./parse-valid-date";
 
 /**
  * Validates and parses a date string. Throws an HTTPException if the string
@@ -10,8 +11,8 @@ export function validateAndParseDate(dateStr: string, fieldName: string): Date {
       message: `${fieldName} cannot be an empty string. Please provide a valid date or omit the field.`,
     });
   }
-  const parsed = new Date(dateStr);
-  if (Number.isNaN(parsed.getTime())) {
+  const parsed = parseValidDate(dateStr);
+  if (!parsed) {
     throw new HTTPException(400, {
       message: `Invalid ${fieldName} "${dateStr}". Please provide a valid date string (e.g. "2025-01-15" or "2025-01-15T10:30:00Z").`,
     });

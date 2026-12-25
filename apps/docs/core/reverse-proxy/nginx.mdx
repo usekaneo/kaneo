@@ -90,6 +90,12 @@ sudo nginx -t
 sudo systemctl reload nginx
 ```
 
+<Warning>
+  Nginx logs full request URLs by default, including password reset and
+  sign-in tokens. Set up a [redacted log format](/core/operations/request-logs#nginx)
+  before people start signing in.
+</Warning>
+
 ## Check the public URL
 
 ```bash

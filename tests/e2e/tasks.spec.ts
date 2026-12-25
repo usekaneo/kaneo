@@ -93,6 +93,113 @@ async function editTask(page: Page, title: string, updated: string) {
   expect(saved.ok()).toBe(true);
 }
 
+test("the board and create shortcut work when custom fields return an object", async ({
+  page,
+}) => {
+  await createWorkspace(page);
+  const boardUrl = await createProject(page);
+  const projectId = new URL(boardUrl).pathname.split("/").at(-2);
+  const fields = `/api/custom-field/project/${projectId}`;
+  await page.route(`**${fields}`, (route) => route.fulfill({ json: {} }));
+  const brokenFields = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === fields,
+  );
+  await page.reload();
+  await brokenFields;
+  await expect(
+    page.getByTitle("Add task", { exact: true }).first(),
+  ).toBeVisible();
+  await page.keyboard.press("c");
+  const title = "Review the release";
+  await page.getByPlaceholder("Task title", { exact: true }).fill(title);
+  await page.getByRole("button", { name: /Status.*To Do/ }).click();
+  await page.getByRole("option", { name: /In Progress/ }).click();
+  const created = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname === `/api/task/${projectId}`,
+  );
+  await page.getByRole("button", { name: "Create Task", exact: true }).click();
+  const response = await created;
+  expect(response.ok()).toBe(true);
+  const task = await response.json();
+  expect(task.status).toBe("in-progress");
+  await expect(
+    page.getByPlaceholder("Task title", { exact: true }),
+  ).toBeHidden();
+  await expect(page.getByText(title, { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(title, { exact: true })).toBeVisible();
+});
+
+for (const failure of ["before saving", "after saving"]) {
+  test(`retrying subtask creation that failed ${failure} keeps one child`, async ({
+    page,
+  }) => {
+    await createWorkspace(page);
+    const boardUrl = await createProject(page);
+    await createTask(page, "Parent task");
+    await page.getByText("Parent task", { exact: true }).click();
+    await page.getByRole("button", { name: "Add Sub-tasks" }).click();
+    const input = page.getByPlaceholder("Task title", { exact: true });
+    const title = "Check release notes";
+    await input.fill(title);
+    const projectId = new URL(boardUrl).pathname.split("/").at(-2);
+    const create = new RegExp(`/api/task/${projectId}$`);
+    await page.route(
+      create,
+      async (route) => {
+        if (failure === "before saving") {
+          await route.fulfill({
+            status: 503,
+            json: { message: "Unavailable" },
+          });
+          return;
+        }
+        // Let PostgreSQL commit, then drop the response.
+        const saved = await route.fetch();
+        await expect(saved).toBeOK();
+        await route.abort("connectionreset");
+      },
+      { times: 1 },
+    );
+    const submit = page.getByRole("button", {
+      name: "Create Task",
+      exact: true,
+    });
+    await submit.click();
+    if (failure === "before saving") {
+      await expect(
+        page.getByText("Unavailable", { exact: true }),
+      ).toBeVisible();
+    } else {
+      await expect(
+        page.locator('[data-slot="toast"][data-type="error"]'),
+      ).toBeVisible();
+    }
+    await expect(input).toHaveValue(title);
+    const retried = page.waitForResponse(
+      (response) =>
+        create.test(new URL(response.url()).pathname) &&
+        response.request().method() === "POST",
+    );
+    await submit.click();
+    expect((await retried).status()).toBe(
+      failure === "before saving" ? 200 : 409,
+    );
+    await expect(input).toBeHidden();
+    await expect(
+      page.getByRole("dialog").getByText(title, { exact: true }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(
+      page.getByRole("dialog").getByText(title, { exact: true }),
+    ).toBeVisible();
+    await page.goto(boardUrl);
+    await expect(page.getByText(title, { exact: true })).toHaveCount(1);
+  });
+}
+
 test("create a project and task, then persist a task edit", async ({
   page,
 }) => {
@@ -150,32 +257,43 @@ test("another workspace member receives task edits in realtime", async ({
     const projectId = new URL(boardUrl).pathname
       .split("/project/")[1]
       .split("/")[0];
+    let latestSocket: WebSocket | undefined;
     let connectedSocket: WebSocket | undefined;
     const socketErrors: string[] = [];
     observer.on("console", (message) => {
       if (message.type() === "error") socketErrors.push(message.text());
+      if (message.text() === `websocket open /api/ws/${projectId}`)
+        connectedSocket = latestSocket;
     });
     observer.on("websocket", (socket) => {
       if (new URL(socket.url()).pathname !== `/api/ws/${projectId}`) return;
+      latestSocket = socket;
       socket.on("socketerror", (error) => socketErrors.push(String(error)));
-      socket.on("framesent", ({ payload }) => {
-        if (String(payload) === '{"type":"ping"}') connectedSocket = socket;
-      });
       socket.on("close", () => {
         if (connectedSocket === socket) connectedSocket = undefined;
       });
+    });
+    // Playwright's websocket event fires before the handshake succeeds, so have
+    // the page report when a socket opens. This also tolerates reconnects.
+    await observer.addInitScript(() => {
+      window.WebSocket = class extends window.WebSocket {
+        constructor(url: string | URL, protocols?: string | string[]) {
+          super(url, protocols);
+          this.addEventListener("open", () =>
+            console.debug(`websocket open ${new URL(this.url).pathname}`),
+          );
+        }
+      };
     });
     await observer.goto(boardUrl);
     await expect(
       observer.getByText("Collaborative task", { exact: true }),
     ).toBeVisible();
 
-    // Playwright's websocket event fires before the handshake succeeds. The app's
-    // native keepalive proves it is open and also tolerates its normal reconnects.
     await expect
       .poll(() => Boolean(connectedSocket), {
         timeout: 45_000,
-        message: "The project websocket must send its keepalive before editing",
+        message: "The project websocket must open before editing",
       })
       .toBe(true)
       .catch(async (error) => {

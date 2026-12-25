@@ -1,3 +1,4 @@
+import { isComposing } from "@/lib/is-composing";
 import { Plus } from "lucide-react";
 import { type FocusEvent, type KeyboardEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -50,6 +51,7 @@ export function AddColumnRow({ onCreate }: AddColumnRowProps) {
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (isComposing(event.nativeEvent)) return;
     if (event.key === "Enter") {
       event.preventDefault();
       void submit(true);

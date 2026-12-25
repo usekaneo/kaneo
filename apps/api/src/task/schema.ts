@@ -1,4 +1,5 @@
 import { pagingNumber, z } from "../openapi";
+import { parseValidDate } from "../utils/parse-valid-date";
 import { MAX_TASK_POSITION } from "./controllers/next-task-position";
 import { isTimeZone } from "./is-time-zone";
 import { taskRecurrenceSchema } from "./recurrence/schema";
@@ -41,6 +42,13 @@ export const assignedTasksQuery = z.object({
 
 const priority = z.enum(VALID_PRIORITIES);
 
+const validDateFilter = z
+  .string()
+  .refine(
+    (value) => value.trim() !== "" && parseValidDate(value) !== null,
+    "Expected a valid date string",
+  );
+
 // Required object of optional filters: a RouteParameter cannot itself be optional.
 export const listTasksQuery = z.object({
   status: z.string().optional(),
@@ -54,8 +62,8 @@ export const listTasksQuery = z.object({
     .enum(["createdAt", "priority", "dueDate", "position", "title", "number"])
     .optional(),
   sortOrder: z.enum(["asc", "desc"]).optional(),
-  dueBefore: z.string().optional(),
-  dueAfter: z.string().optional(),
+  dueBefore: validDateFilter.optional(),
+  dueAfter: validDateFilter.optional(),
 });
 
 export const expectedColumnSchema = z.object({
@@ -98,22 +106,37 @@ export const bulkUpdateBody = z.object({
   }),
 });
 
-export const createTaskBody = z.object({
-  title: z.string(),
-  description: z.string(),
-  startDate: z.string().optional(),
-  dueDate: z.string().optional(),
-  priority,
-  status: z.string().openapi({ description: "The target column's slug." }),
-  userId: z.string().optional().openapi({ description: "Assignee, if any." }),
-  recurrence: taskRecurrenceSchema
-    .optional()
-    .openapi({ description: "Omit to create a task that does not repeat." }),
-  draftAssetIds: z.array(z.string()).max(100).optional(),
-  customFields: z
-    .array(z.object({ fieldId: z.string(), value: z.string() }))
-    .optional(),
-});
+export const createTaskBody = z
+  .object({
+    title: z.string(),
+    description: z.string(),
+    startDate: z.string().optional(),
+    dueDate: z.string().optional(),
+    priority,
+    status: z.string().openapi({ description: "The target column's slug." }),
+    userId: z.string().optional().openapi({ description: "Assignee, if any." }),
+    recurrence: taskRecurrenceSchema
+      .optional()
+      .openapi({ description: "Omit to create a task that does not repeat." }),
+    draftAssetIds: z.array(z.string()).max(100).optional(),
+    parentTaskId: z.string().min(1).optional().openapi({
+      description: "Create a subtask of this task in the same project.",
+    }),
+    creationId: z
+      .string()
+      .regex(/^[a-f0-9]{32}$/)
+      .optional()
+      .openapi({
+        description:
+          "Client-generated 128-bit hexadecimal task ID for safely retrying subtask creation. Requires parentTaskId; reusing an existing ID returns 409.",
+      }),
+    customFields: z
+      .array(z.object({ fieldId: z.string(), value: z.string() }))
+      .optional(),
+  })
+  .refine((body) => !body.creationId || !!body.parentTaskId, {
+    message: "creationId requires parentTaskId",
+  });
 
 export const updateTaskBody = z.object({
   title: z.string(),

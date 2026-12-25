@@ -17,7 +17,7 @@ const publish = workflow.jobs.npm.steps.find((step) =>
 ).run;
 const source = "a".repeat(40);
 
-function runPublish(versionSource) {
+function runPublish(versionSource, promoteLatest = true) {
   const fixture = mkdtempSync(join(tmpdir(), "kaneo-plugin-publish-"));
   try {
     writeFileSync(
@@ -54,6 +54,8 @@ fi
         GITHUB_SHA: source,
         RUNNER_TEMP: fixture,
         VERSION: "2.51.0",
+        MINOR: "2.51",
+        PROMOTE_LATEST: String(promoteLatest),
       },
     });
   } finally {
@@ -75,6 +77,12 @@ test("stamps the source on each newly published plugin package", () => {
       new RegExp(`publish .*/kaneo-${pkg}-2\\.51\\.0\\.tgz`),
     );
   }
+});
+
+test("publishes an older maintenance patch on its own npm dist-tag", () => {
+  const result = runPublish("missing", false);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.match(/--tag maintenance-2\.51/g)?.length, 2);
 });
 
 test("an npm release retry accepts only versions published from the same source", () => {

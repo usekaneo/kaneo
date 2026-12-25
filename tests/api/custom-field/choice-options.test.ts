@@ -11,6 +11,9 @@ describe("choice options", () => {
   it("reads only string options", () => {
     expect(readOptions(["a", 1, "b"])).toEqual(["a", "b"]);
     expect(readOptions(null)).toEqual([]);
+    expect(readOptions('["a","b"]')).toEqual(["a", "b"]);
+    expect(readOptions('{"foo":"bar"}')).toEqual([]);
+    expect(readOptions("invalid")).toEqual([]);
   });
 
   it("trims, drops blanks, and removes duplicates", () => {

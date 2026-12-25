@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { BulkDeleteError } from "@/hooks/mutations/task/bulk-delete-error";
 import useBulkSelectionStore from "@/store/bulk-selection";
 import { BulkBar } from "./bulk-bar";
 import { useBulkActions } from "./use-bulk-actions";
@@ -67,7 +68,7 @@ vi.mock("@/hooks/use-workspace-permission", () => ({
   }),
 }));
 
-vi.mock("@/lib/toast", () => ({ toast: { success } }));
+vi.mock("@/lib/toast", () => ({ toast: { success, error: vi.fn() } }));
 
 afterEach(() => {
   cleanup();
@@ -187,6 +188,31 @@ it("deletes only the tasks confirmed before selecting all with the keyboard", as
     );
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
+});
+
+it("retries only the failed part of the confirmed delete selection", async () => {
+  const { selectTasks, selectTask } = useBulkSelectionStore.getState();
+  selectTasks(["a", "b"]);
+  const { result } = renderHook(() => {
+    const { selectionTokens, removeFromSelection } = useBulkSelectionStore();
+    return useBulkActions(selectionTokens, removeFromSelection);
+  });
+  bulkDelete.mockRejectedValueOnce(
+    new BulkDeleteError([{ id: "a", projectId: "p" }], new Error("failed")),
+  );
+  act(() => result.current.deleteConfirm.request());
+  act(() => selectTask("c"));
+  await act(() => result.current.deleteConfirm.confirm());
+  expect(success).not.toHaveBeenCalled();
+  expect(result.current.deleteConfirm.count).toBe(1);
+  expect(useBulkSelectionStore.getState().selectedTaskIds).toEqual(
+    new Set(["b", "c"]),
+  );
+  await act(() => result.current.deleteConfirm.confirm());
+  expect(bulkDelete).toHaveBeenLastCalledWith(["b"]);
+  expect(useBulkSelectionStore.getState().selectedTaskIds).toEqual(
+    new Set(["c"]),
+  );
 });
 
 it.each(["priority", "archive", "delete"])(

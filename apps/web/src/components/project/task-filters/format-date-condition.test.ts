@@ -1,6 +1,8 @@
-import { expect, it } from "vite-plus/test";
-import { i18n } from "@/lib/i18n";
+import { beforeAll, expect, it } from "vite-plus/test";
+import { i18n, preloadNamespaces } from "@/lib/i18n";
 import { formatDateCondition } from "./format-date-condition";
+
+beforeAll(() => preloadNamespaces("en-US"));
 
 it("shows both chosen dates and the comparison in chip labels", () => {
   const t = i18n.getFixedT("en-US");

@@ -6,6 +6,7 @@ function useGetCustomFieldFilterValues(projectId: string) {
     queryKey: ["custom-field-filter-values", projectId],
     queryFn: () => getCustomFieldFilterValues({ projectId }),
     enabled: !!projectId,
+    refetchOnMount: ({ state }) => state.isInvalidated,
   });
 }
 

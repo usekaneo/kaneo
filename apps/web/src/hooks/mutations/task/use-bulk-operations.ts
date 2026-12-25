@@ -7,8 +7,9 @@ import bulkOperation, {
   type ExpectedColumn,
 } from "@/fetchers/task/bulk-operation";
 import deleteTask from "@/fetchers/task/delete-task";
+import { BulkDeleteError } from "./bulk-delete-error";
+import { reconcileDeletedTasks } from "./reconcile-deleted-tasks";
 import { WORKSPACE_BOARD_KEY } from "@/lib/workspace-board/update-active-workspace-boards";
-import { removeTasksFromRelations } from "./remove-task-from-relations";
 
 export function useBulkOperations() {
   const queryClientRef = useQueryClient();
@@ -30,11 +31,18 @@ export function useBulkOperations() {
 
   const bulkDelete = useMutation({
     mutationFn: async (taskIds: string[]) => {
-      await Promise.all(taskIds.map((id) => deleteTask(id)));
+      const results = await Promise.allSettled(taskIds.map(deleteTask));
+      const deleted = results.flatMap((item) =>
+        item.status === "fulfilled" ? [item.value] : [],
+      );
+      const failure = results.find((item) => item.status === "rejected");
+      if (failure) throw new BulkDeleteError(deleted, failure.reason);
+      return deleted;
     },
-    onSuccess: (_, taskIds) => {
-      removeTasksFromRelations(queryClientRef, taskIds);
-      invalidateCommon();
+    onSettled: (deleted, error) => {
+      const completed =
+        error instanceof BulkDeleteError ? error.deleted : deleted;
+      if (completed) reconcileDeletedTasks(queryClientRef, completed);
     },
   });
 

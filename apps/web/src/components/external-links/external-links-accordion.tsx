@@ -1,11 +1,4 @@
-import {
-  ChevronRight,
-  FolderGit,
-  GitMerge,
-  GitPullRequest,
-  Link,
-  X,
-} from "lucide-react";
+import { ChevronRight, FolderGit, Link, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { GithubIcon } from "@/components/icons/github-icon";
@@ -13,6 +6,7 @@ import { GitlabIcon } from "@/components/icons/gitlab-icon";
 import { SectionAddButton } from "@/components/task/sections/section-add-button";
 import { SectionHeader } from "@/components/task/sections/section-header";
 import { sectionRowClass } from "@/components/task/sections/section-row-class";
+import { PullRequestStatusIcon } from "@/components/task/task-pull-requests/pull-request-status-icon";
 import { Button } from "@/components/ui/button";
 import {
   Collapsible,
@@ -32,6 +26,10 @@ import useCreateExternalLink from "@/hooks/mutations/external-link/use-create-ex
 import useDeleteExternalLink from "@/hooks/mutations/external-link/use-delete-external-link";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { cn } from "@/lib/cn";
+import {
+  getPullRequestStatus,
+  pullRequestStatusLabels,
+} from "@/lib/pull-request";
 import type { ExternalLink } from "@/types/external-link";
 import { linkHost } from "./link-host";
 
@@ -123,8 +121,6 @@ export function ExternalLinksAccordion({
   };
 
   const getStatusBadge = (link: ExternalLink) => {
-    const isMerged = link.metadata?.merged === true;
-    const isDraft = link.metadata?.draft === true;
     const isPR = link.resourceType === "pull_request";
     const isIssue = link.resourceType === "issue";
     const isBranch = link.resourceType === "branch";
@@ -155,28 +151,11 @@ export function ExternalLinksAccordion({
 
     if (!isPR) return null;
 
-    if (isMerged) {
-      return (
-        <span className="flex items-center gap-1 font-medium text-info-foreground text-xs">
-          <GitMerge className="size-3" />
-          {t("settings:externalLinks.merged")}
-        </span>
-      );
-    }
-
-    if (isDraft) {
-      return (
-        <span className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-          <GitPullRequest className="size-3" />
-          {t("settings:externalLinks.draft")}
-        </span>
-      );
-    }
-
+    const status = getPullRequestStatus(link);
     return (
-      <span className="flex items-center gap-1 font-medium text-success-foreground text-xs">
-        <GitPullRequest className="size-3" />
-        {t("settings:externalLinks.open")}
+      <span className="flex items-center gap-1 font-medium text-muted-foreground text-xs">
+        <PullRequestStatusIcon status={status} />
+        {t(pullRequestStatusLabels[status])}
       </span>
     );
   };

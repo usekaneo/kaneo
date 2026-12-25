@@ -33,6 +33,7 @@ const mocks = vi.hoisted(() => ({
     {
       id: "parent-link",
       sourceTaskId: "parent-1",
+      sourceTask: { id: "parent-1", projectId: "project-2" },
       targetTaskId: "task-1",
       relationType: "subtask",
     },
@@ -40,6 +41,7 @@ const mocks = vi.hoisted(() => ({
       id: "child-link",
       sourceTaskId: "task-1",
       targetTaskId: "child-1",
+      targetTask: { id: "child-1", projectId: "project-3" },
       relationType: "subtask",
     },
   ],
@@ -233,12 +235,12 @@ describe("TaskShortcuts", () => {
     ).toEqual([
       {
         workspaceId: "workspace-1",
-        projectId: "project-1",
+        projectId: "project-2",
         taskId: "parent-1",
       },
       {
         workspaceId: "workspace-1",
-        projectId: "project-1",
+        projectId: "project-3",
         taskId: "child-1",
       },
     ]);

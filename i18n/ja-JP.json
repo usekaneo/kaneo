@@ -153,7 +153,11 @@
 					"orchid": "オーキッド",
 					"sky": "スカイ"
 				},
-				"statusLoadError": "Project statuses couldn’t be loaded."
+				"statusLoadError": "Project statuses couldn’t be loaded.",
+				"statusChangedError": "選択したステータスは利用できないか、変更されています。もう一度ステータスを選択してください。",
+				"retryChangeTitle": "サブタスクの新しい試行を開始しますか？",
+				"retryChangeDescription": "前のサブタスクは既に作成されたか、まだ処理中の可能性があります。新しい試行では重複が作成される場合があります。先にボードを確認してください。",
+				"retryChangeConfirm": "??????"
 			}
 		},
 		"plugins": {
@@ -3269,7 +3273,11 @@
 			},
 			"importedFrom": "Imported from {{source}}",
 			"importedBy": "Imported by {{name}}",
-			"commentedOnForge": "{{forge}} でコメント"
+			"commentedOnForge": "{{forge}} でコメント",
+			"deleted": "コメントを削除しました",
+			"deleteDescription": "このコメントは完全に削除されます。",
+			"deleteTitle": "コメントを削除しますか？",
+			"failedToDelete": "コメントの削除に失敗しました"
 		},
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},
@@ -3437,6 +3445,10 @@
 				"saving": "Saving…",
 				"saveFailed": "Changes could not be saved",
 				"retrySave": "Retry"
+			},
+			"description": {
+				"collapse": "折りたたむ",
+				"showMore": "もっと見る"
 			}
 		},
 		"entity": {
@@ -3475,7 +3487,20 @@
 			"deleteAction": "タスクを削除",
 			"completeAria": "サブタスクを完了にする",
 			"progress": "サブタスク {{total}} 件中 {{completed}} 件完了",
-			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask."
+			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask.",
+			"removeChild": "サブタスク {{title}} の関連付けを解除",
+			"removeParent": "親タスク {{title}} の関連付けを解除",
+			"unlink": "関連付けを解除",
+			"unlinkError": "タスクの関連付けを解除できませんでした",
+			"addExisting": "既存のサブタスクを関連付け",
+			"chooseParent": "親タスクを関連付け",
+			"create": "サブタスクを作成",
+			"linkError": "タスクを関連付けられませんでした",
+			"loading": "タスクを読み込み中...",
+			"searchError": "タスクを読み込めませんでした",
+			"searchPlaceholder": "タスクを検索...",
+			"searchPrompt": "入力してタスクを検索",
+			"parentIndicator": "{{title}} のサブタスク"
 		},
 		"properties": {
 			"title": "プロパティ",

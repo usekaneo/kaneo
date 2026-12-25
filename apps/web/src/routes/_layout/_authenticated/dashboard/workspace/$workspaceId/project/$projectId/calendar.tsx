@@ -186,6 +186,7 @@ function RouteComponent() {
         <ActiveFiltersBar
           subjects={view.subjects}
           onClear={view.filters.clearFilters}
+          hasActiveFilters={view.filters.hasActiveFilters}
           customFieldValues={view.filters.customFieldValues}
         />
       }

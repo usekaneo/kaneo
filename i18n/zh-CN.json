@@ -153,7 +153,11 @@
 					"orchid": "兰花紫",
 					"sky": "天空蓝"
 				},
-				"statusLoadError": "项目状态加载失败。"
+				"statusLoadError": "项目状态加载失败。",
+				"statusChangedError": "所选状态不可用或已更改。请重新选择状态。",
+				"retryChangeTitle": "开始新的子任务创建尝试？",
+				"retryChangeDescription": "之前的子任务可能已经创建或仍在处理中。新的尝试可能产生重复任务，请先检查看板。",
+				"retryChangeConfirm": "????"
 			}
 		},
 		"plugins": {
@@ -3323,7 +3327,11 @@
 			},
 			"importedFrom": "从 {{source}} 导入",
 			"importedBy": "由 {{name}} 导入",
-			"commentedOnForge": "在 {{forge}} 上评论"
+			"commentedOnForge": "在 {{forge}} 上评论",
+			"deleted": "评论已删除",
+			"deleteDescription": "这条评论将被永久删除。",
+			"deleteTitle": "删除评论？",
+			"failedToDelete": "删除评论失败"
 		},
 		"movedFromOtherProject": "将任务从其它项目移动到「{{to}}」"
 	},
@@ -3491,6 +3499,10 @@
 				"saving": "正在保存…",
 				"saveFailed": "更改保存失败",
 				"retrySave": "重试"
+			},
+			"description": {
+				"collapse": "收起",
+				"showMore": "显示更多"
 			}
 		},
 		"entity": {
@@ -3529,7 +3541,20 @@
 			"deleteAction": "删除任务",
 			"completeAria": "将子任务标记为完成",
 			"progress": "已完成 {{completed}}/{{total}} 个子任务",
-			"noCompletionColumn": "此项目没有可用于完成或重新打开该子任务的列。"
+			"noCompletionColumn": "此项目没有可用于完成或重新打开该子任务的列。",
+			"removeChild": "取消关联子任务 {{title}}",
+			"removeParent": "取消关联父任务 {{title}}",
+			"unlink": "取消关联",
+			"unlinkError": "无法取消关联任务",
+			"addExisting": "关联现有子任务",
+			"chooseParent": "关联父任务",
+			"create": "创建子任务",
+			"linkError": "无法关联任务",
+			"loading": "正在加载任务...",
+			"searchError": "无法加载任务",
+			"searchPlaceholder": "搜索任务...",
+			"searchPrompt": "输入内容以搜索任务",
+			"parentIndicator": "{{title}} 的子任务"
 		},
 		"properties": {
 			"title": "属性",

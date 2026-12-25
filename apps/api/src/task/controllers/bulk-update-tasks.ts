@@ -20,13 +20,17 @@ import { removeLabelFromGitea } from "../../plugins/gitea/utils/sync-label-to-gi
 import { removeLabelFromGitHub } from "../../plugins/github/utils/sync-label-to-github";
 import { removeLabelFromGitlab } from "../../plugins/gitlab/utils/sync-label-to-gitlab";
 import { assertAssignableUser } from "../../utils/assert-assignable-user";
+import { hasInstanceAdminRole } from "../../utils/instance-admin-role";
 import { publishTaskMutation } from "./task-mutation-effects";
 import {
   selectionChanged,
   type ExpectedColumn,
   lockConfirmedColumn,
 } from "./lock-confirmed-column";
-import { getSubtaskParentProjects } from "../get-subtask-parent-projects";
+import {
+  getSubtaskChildren,
+  getSubtaskParentProjects,
+} from "../get-subtask-parent-projects";
 import { assertValidPriority } from "../validate-task-fields";
 
 type BulkOperation =
@@ -121,9 +125,17 @@ async function bulkUpdateTasks({
       .limit(1);
 
     if (!membership) {
-      throw new HTTPException(403, {
-        message: "You don't have access to this workspace",
-      });
+      const [user] = await db
+        .select({ role: userTable.role })
+        .from(userTable)
+        .where(eq(userTable.id, userId))
+        .limit(1);
+
+      if (!hasInstanceAdminRole(user?.role)) {
+        throw new HTTPException(403, {
+          message: "You don't have access to this workspace",
+        });
+      }
     }
   }
 
@@ -441,6 +453,7 @@ async function bulkUpdateTasks({
           throw new HTTPException(409, {
             message: "Tasks changed projects; retry the operation",
           });
+        const children = await getSubtaskChildren(foundIds, tx);
         const assets = await tx
           .select({ objectKey: assetTable.objectKey })
           .from(assetTable)
@@ -449,10 +462,13 @@ async function bulkUpdateTasks({
           tx,
           assets.map((asset) => asset.objectKey),
         );
-        return tx.delete(taskTable).where(inArray(taskTable.id, foundIds));
+        const deleted = await tx
+          .delete(taskTable)
+          .where(inArray(taskTable.id, foundIds));
+        return { deleted, children };
       });
 
-      updatedCount = result.rowCount ?? foundIds.length;
+      updatedCount = result.deleted.rowCount ?? foundIds.length;
 
       for (const task of tasks) {
         await publishEvent("task.deleted", {
@@ -465,6 +481,10 @@ async function bulkUpdateTasks({
       }
       await publishEvent("subtask-parents.refresh", {
         projects: parentProjects,
+      });
+      const deletedIds = new Set(foundIds);
+      await publishEvent("subtask-children.refresh", {
+        children: result.children.filter((child) => !deletedIds.has(child.id)),
       });
       break;
     }

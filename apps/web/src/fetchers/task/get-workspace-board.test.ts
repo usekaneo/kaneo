@@ -28,7 +28,14 @@ function page(number: number, totalPages: number) {
           icon: null,
           isFinal: false,
           position: 0,
-          tasks: [{ id: `task-${number}`, labels: [], externalLinks: [] }],
+          tasks: [
+            {
+              id: `task-${number}`,
+              title: `Task ${number}`,
+              labels: [],
+              externalLinks: [],
+            },
+          ],
         },
       ],
       archivedTasks: [],

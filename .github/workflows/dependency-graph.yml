@@ -26,7 +26,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 24.23.0
+          node-version: 24.24.0
           package-manager-cache: false
       - name: Install submission dependencies without lifecycle scripts
         run: pnpm install --filter . --frozen-lockfile --ignore-scripts

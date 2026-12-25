@@ -1,4 +1,5 @@
 import { client } from "@kaneo/libs";
+import { isStringList } from "@/fetchers/require-record-list";
 import { HttpError } from "@/lib/http-error";
 
 export async function getDescriptionMatches(
@@ -7,6 +8,7 @@ export async function getDescriptionMatches(
   signal?: AbortSignal,
 ) {
   const ids = new Set<string>();
+  const cursors = new Set<string>();
   let after: string | undefined;
   while (true) {
     signal?.throwIfAborted();
@@ -19,10 +21,17 @@ export async function getDescriptionMatches(
     if (!response.ok)
       throw new HttpError(response.status, "Failed to search descriptions");
     const page = await response.json();
+    if (!isStringList(page.ids)) throw new Error("Invalid description matches");
     for (const id of page.ids) ids.add(id);
     if (page.nextCursor === null) break;
-    if (page.nextCursor === after || page.ids.length === 0)
+    if (
+      typeof page.nextCursor !== "string" ||
+      !page.nextCursor ||
+      cursors.has(page.nextCursor) ||
+      page.ids.length === 0
+    )
       throw new Error("Description search did not advance");
+    cursors.add(page.nextCursor);
     after = page.nextCursor;
   }
   signal?.throwIfAborted();

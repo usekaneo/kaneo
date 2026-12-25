@@ -7,7 +7,7 @@ import { HttpError } from "@/lib/http-error";
 import { getStatusDisplayLabel } from "@/lib/i18n/domain";
 import { toast } from "@/lib/toast";
 import type { ProjectWithTasks } from "@/types/project";
-import { getBacklogDestination } from "./get-backlog-destination";
+import { getInitialTaskColumn } from "@/lib/initial-task-column";
 
 export type MoveAllProps = {
   project?: ProjectWithTasks;
@@ -62,7 +62,7 @@ export function useMoveAllPlanned({ project, refetch }: MoveAllProps) {
       toast.info(t("tasks:backlog.noTasksToMove"));
       return;
     }
-    const column = getBacklogDestination(project.columns);
+    const column = getInitialTaskColumn(project.columns);
     if (!column) {
       toast.info(t("tasks:backlog.noOpenColumn"));
       return;
@@ -99,7 +99,7 @@ export function useMoveAllPlanned({ project, refetch }: MoveAllProps) {
         toast.error(t("tasks:bulk.moveToBoardError"));
         return;
       }
-      const column = getBacklogDestination(data.columns);
+      const column = getInitialTaskColumn(data.columns);
       if (
         data.id !== move.projectId ||
         data.workspaceId !== move.workspaceId ||

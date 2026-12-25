@@ -40,9 +40,38 @@ const subject = (overrides: Partial<FilterSubject>): FilterSubject => ({
 
 it("renders nothing without active filters", () => {
   const { container } = render(
-    <ActiveFiltersBar subjects={[subject({})]} onClear={vi.fn()} />,
+    <ActiveFiltersBar
+      subjects={[subject({})]}
+      hasActiveFilters={false}
+      onClear={vi.fn()}
+    />,
   );
   expect(container.firstChild).toBeNull();
+});
+
+it("keeps Clear all visible when active filters have no visible chip", () => {
+  const onClearAll = vi.fn();
+  render(
+    <ActiveFiltersBar
+      subjects={[subject({})]}
+      hasActiveFilters
+      onClear={onClearAll}
+    />,
+  );
+
+  expect(
+    screen.getByRole("region", { name: "tasks:filterBar.label" }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole("button", {
+      name: "tasks:filterBar.removeFilter:Priority",
+    }),
+  ).not.toBeInTheDocument();
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "common:actions.clearAll" }),
+  );
+  expect(onClearAll).toHaveBeenCalledOnce();
 });
 
 it("shows subject, operator and values, and clears them", () => {
@@ -53,6 +82,7 @@ it("shows subject, operator and values, and clears them", () => {
       subjects={[
         subject({ selected: ["high", "low"], onClear: onClearSubject }),
       ]}
+      hasActiveFilters
       onClear={onClearAll}
     />,
   );
@@ -77,6 +107,7 @@ it("shows the negative operator for an excluded subject", () => {
   render(
     <ActiveFiltersBar
       subjects={[subject({ selected: ["high"], negated: true })]}
+      hasActiveFilters
       onClear={vi.fn()}
     />,
   );
@@ -87,6 +118,7 @@ it("announces pending custom-field values without losing the selected filter", (
   render(
     <ActiveFiltersBar
       subjects={[subject({ id: "customField:size", selected: ["high"] })]}
+      hasActiveFilters
       onClear={vi.fn()}
       customFieldValues={{
         hasData: false,
@@ -109,6 +141,7 @@ it.each([false, true])(
     render(
       <ActiveFiltersBar
         subjects={[subject({ selected: ["high"] })]}
+        hasActiveFilters
         onClear={vi.fn()}
         customFieldValues={{ hasData, isLoading: false, isError: true, retry }}
       />,
@@ -137,6 +170,7 @@ it("closes the date filter popup after applying from an active chip", async () =
           onDateApply,
         }),
       ]}
+      hasActiveFilters
       onClear={vi.fn()}
     />,
   );
