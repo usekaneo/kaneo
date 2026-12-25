@@ -609,4 +609,123 @@ describe("registerTools", () => {
       }),
     ]);
   });
+
+  it("stages, uploads, and finalizes a file for attach_file_to_task", async () => {
+    const { server, tools } = createServerMock();
+    const client = {
+      json: vi
+        .fn()
+        .mockResolvedValueOnce({
+          key: "kaneo/shot.png",
+          uploadUrl: "https://storage.example/put?sig=1",
+          headers: { "content-type": "image/png" },
+        })
+        .mockResolvedValueOnce({
+          id: "asset-1",
+          url: "https://kaneo.example/api/asset/asset-1",
+        }),
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      registerTools(server as never, { client: client as never });
+      const fileBytes = Buffer.from("fake png bytes");
+      const result = await tools.get("attach_file_to_task")?.handler({
+        taskId: "task-1",
+        filename: "shot.png",
+        contentType: "image/png",
+        contentBase64: fileBytes.toString("base64"),
+      });
+
+      expect(result?.isError).toBe(false);
+      expect(client.json).toHaveBeenNthCalledWith(
+        1,
+        "/api/task/image-upload/task-1",
+        {
+          method: "PUT",
+          body: JSON.stringify({
+            filename: "shot.png",
+            contentType: "image/png",
+            size: fileBytes.length,
+            surface: "description",
+          }),
+        },
+      );
+      const [uploadUrl, uploadInit] = fetchMock.mock.calls[0];
+      expect(uploadUrl).toBe("https://storage.example/put?sig=1");
+      expect(uploadInit).toMatchObject({ method: "PUT" });
+      expect((uploadInit.headers as Headers).get("content-type")).toBe(
+        "image/png",
+      );
+      expect(new Uint8Array(uploadInit.body)).toEqual(
+        new Uint8Array(fileBytes),
+      );
+      expect(client.json).toHaveBeenLastCalledWith(
+        "/api/task/image-upload/task-1/finalize",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            key: "kaneo/shot.png",
+            filename: "shot.png",
+            contentType: "image/png",
+            size: fileBytes.length,
+            surface: "description",
+          }),
+        },
+      );
+      const payload = JSON.parse(result?.content[0]?.text ?? "{}");
+      expect(payload.assetId).toBe("asset-1");
+      expect(payload.markdown).toBe(
+        "![shot.png](https://kaneo.example/api/asset/asset-1)",
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("reports a storage failure for attach_file_to_task", async () => {
+    const { server, tools } = createServerMock();
+    const client = {
+      json: vi.fn().mockResolvedValueOnce({
+        key: "kaneo/shot.png",
+        uploadUrl: "https://storage.example/put?sig=1",
+        headers: {},
+      }),
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response("denied", { status: 403 }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      registerTools(server as never, { client: client as never });
+      const result = await tools.get("attach_file_to_task")?.handler({
+        taskId: "task-1",
+        filename: "shot.png",
+        contentType: "image/png",
+        contentBase64: Buffer.from("bytes").toString("base64"),
+      });
+      expect(result?.isError).toBe(true);
+      expect(result?.content[0]?.text).toContain("object storage failed");
+      expect(client.json).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("rejects invalid base64 without calling the API", async () => {
+    const { server, tools } = createServerMock();
+    const client = { json: vi.fn() };
+    registerTools(server as never, { client: client as never });
+    const result = await tools.get("attach_file_to_task")?.handler({
+      taskId: "task-1",
+      filename: "shot.png",
+      contentType: "image/png",
+      contentBase64: "!!!",
+    });
+    expect(result?.isError).toBe(true);
+    expect(result?.content[0]?.text).toContain("did not decode");
+    expect(client.json).not.toHaveBeenCalled();
+  });
 });

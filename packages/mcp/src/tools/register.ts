@@ -363,6 +363,95 @@ export function registerTools(
     },
   );
 
+  registerTool(
+    "attach_file_to_task",
+    {
+      description:
+        "Upload a file and attach it to a task. Pass the file bytes base64-encoded, " +
+        "plus its filename and content type. Uses Kaneo's presigned object-storage " +
+        "flow; returns the private asset URL and ready-to-use markdown for the task " +
+        "description or a comment. Keep the base64 payload under ~750,000 characters " +
+        "on MCP HTTP transports, which cap request bodies at 1 MiB.",
+      inputSchema: z.object({
+        taskId: nonEmptyString,
+        filename: nonEmptyString,
+        contentType: nonEmptyString,
+        contentBase64: z.string().min(1),
+        surface: z.enum(["description", "comment"]).default("description"),
+      }),
+    },
+    async (args) =>
+      run(async () => {
+        let bytes: Buffer;
+        try {
+          bytes = Buffer.from(args.contentBase64, "base64");
+        } catch {
+          throw new Error("contentBase64 is not valid base64.");
+        }
+        if (bytes.length === 0) {
+          throw new Error(
+            "contentBase64 did not decode to any bytes. Check the encoding.",
+          );
+        }
+        if (bytes.length > 10 * 1024 * 1024) {
+          throw new Error("File exceeds Kaneo's default 10 MiB upload limit.");
+        }
+
+        const staged = await client.json<{
+          key: string;
+          uploadUrl: string;
+          headers?: Record<string, string>;
+        }>(`/api/task/image-upload/${encodeURIComponent(args.taskId)}`, {
+          method: "PUT",
+          body: JSON.stringify({
+            filename: args.filename,
+            contentType: args.contentType,
+            size: bytes.length,
+            surface: args.surface,
+          }),
+        });
+
+        const uploadHeaders = new Headers(staged.headers);
+        if (!uploadHeaders.has("content-type")) {
+          uploadHeaders.set("content-type", args.contentType);
+        }
+        const upload = await fetch(staged.uploadUrl, {
+          method: "PUT",
+          body: new Uint8Array(bytes),
+          headers: uploadHeaders,
+          signal: AbortSignal.timeout(60_000),
+        });
+        if (!upload.ok) {
+          throw new Error(
+            `Uploading to object storage failed with status ${upload.status}.`,
+          );
+        }
+
+        const finalized = await client.json<{ id: string; url: string }>(
+          `/api/task/image-upload/${encodeURIComponent(args.taskId)}/finalize`,
+          {
+            method: "POST",
+            body: JSON.stringify({
+              key: staged.key,
+              filename: args.filename,
+              contentType: args.contentType,
+              size: bytes.length,
+              surface: args.surface,
+            }),
+          },
+        );
+
+        return {
+          assetId: finalized.id,
+          url: finalized.url,
+          filename: args.filename,
+          surface: args.surface,
+          markdown: `![${args.filename}](${finalized.url})`,
+          note: "The asset is attached to the task. Add the markdown to the task description or a comment to show it inline.",
+        };
+      }),
+  );
+
   const updateTaskSchema = z.object({
     taskId: nonEmptyString,
     title: optionalNonEmptyString,
