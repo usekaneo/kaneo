@@ -20,7 +20,6 @@ const m = vi.hoisted(() => ({
   deleteProject: vi.fn(),
   navigate: vi.fn(),
   invalidate: vi.fn(),
-  success: vi.fn(),
   error: vi.fn(),
 }));
 
@@ -37,10 +36,22 @@ vi.mock("@/hooks/mutations/project/use-delete-project", () => ({
   default: () => ({ mutateAsync: m.deleteProject, isPending: false }),
 }));
 vi.mock("@/lib/toast", () => ({
-  toast: { success: m.success, error: m.error },
+  toast: { success: vi.fn(), error: m.error },
 }));
 
 const project = { id: "p1", name: "Website" } as ProjectWithTasks;
+
+const deleteButton = { name: "settings:projectGeneral.deleteProject" };
+
+async function confirmDelete() {
+  fireEvent.click(screen.getByRole("button", deleteButton));
+  expect(m.deleteProject).not.toHaveBeenCalled();
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "settings:projectGeneral.deleteModalConfirm",
+    }),
+  );
+}
 
 describe("ProjectDangerZone", () => {
   afterEach(cleanup);
@@ -54,49 +65,28 @@ describe("ProjectDangerZone", () => {
     });
   });
 
-  it("asks before deleting and deletes on confirm", async () => {
-    render(
-      <ProjectDangerZone project={project} isCurrentProject workspaceId="w1" />,
-    );
-
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "settings:projectGeneral.deleteProject",
-      }),
-    );
-    expect(m.deleteProject).not.toHaveBeenCalled();
-
-    fireEvent.click(
-      await screen.findByRole("button", {
-        name: "settings:projectGeneral.deleteModalConfirm",
-      }),
-    );
-
-    await waitFor(() =>
-      expect(m.deleteProject).toHaveBeenCalledWith({ id: "p1" }),
-    );
-    await waitFor(() =>
-      expect(m.navigate).toHaveBeenCalledWith({
-        to: "/dashboard/workspace/$workspaceId",
-        params: { workspaceId: "w1" },
-      }),
-    );
-  });
-
-  it("keeps the delete button disabled while the store holds another project", () => {
-    render(
+  it("requires the current project and confirmation before deleting", async () => {
+    const { rerender } = render(
       <ProjectDangerZone
         project={project}
         isCurrentProject={false}
         workspaceId="w1"
       />,
     );
+    expect(screen.getByRole("button", deleteButton)).toBeDisabled();
 
-    expect(
-      screen.getByRole("button", {
-        name: "settings:projectGeneral.deleteProject",
+    rerender(
+      <ProjectDangerZone project={project} isCurrentProject workspaceId="w1" />,
+    );
+    await confirmDelete();
+    await waitFor(() =>
+      expect(m.navigate).toHaveBeenCalledWith({
+        to: "/dashboard/workspace/$workspaceId",
+        params: { workspaceId: "w1" },
       }),
-    ).toBeDisabled();
+    );
+    expect(m.deleteProject).toHaveBeenCalledWith({ id: "p1" });
+    expect(m.invalidate).toHaveBeenCalledWith({ queryKey: ["projects"] });
   });
 
   it("shows the error and does not navigate when deleting fails", async () => {
@@ -105,17 +95,7 @@ describe("ProjectDangerZone", () => {
       <ProjectDangerZone project={project} isCurrentProject workspaceId="w1" />,
     );
 
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "settings:projectGeneral.deleteProject",
-      }),
-    );
-    fireEvent.click(
-      await screen.findByRole("button", {
-        name: "settings:projectGeneral.deleteModalConfirm",
-      }),
-    );
-
+    await confirmDelete();
     await waitFor(() => expect(m.error).toHaveBeenCalledWith("Nope"));
     expect(m.navigate).not.toHaveBeenCalled();
   });

@@ -26,22 +26,18 @@ const values = [
   value("t1", "platforms", "multiselect", "[]", 3),
   value("t1", "customer", "text", "", 4),
   value("t1", "urgent", "boolean", "true", 5),
+  value("t1", "private", "text", "hidden", 6),
   value("t2", "points", "number", "3", 0),
 ];
 
 describe("cardFieldsForTask", () => {
-  it("keeps filled fields for the task in field order", () => {
-    expect(cardFieldsForTask(values, "t1", []).map((f) => f.fieldId)).toEqual([
+  it("keeps only visible filled fields for this task in field order", () => {
+    const fields = cardFieldsForTask(values, "t1", ["private"]);
+    expect(fields.map((f) => f.fieldId)).toEqual([
       "points",
       "release",
       "urgent",
     ]);
-  });
-
-  it("drops fields the person hid from cards", () => {
-    expect(
-      cardFieldsForTask(values, "t1", ["points"]).map((f) => f.fieldId),
-    ).toEqual(["release", "urgent"]);
   });
 
   it("returns nothing without data or values for the task", () => {

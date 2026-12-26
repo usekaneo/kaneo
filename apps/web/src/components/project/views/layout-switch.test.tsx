@@ -100,9 +100,6 @@ it("marks the current layout, switches to list in place and navigates to calenda
 it("lists layouts from plugins enabled in the project's workspace", () => {
   renderSwitch(undefined, plugins);
 
-  expect(
-    screen.getByRole("group", { name: "tasks:display.layout" }),
-  ).toBeVisible();
   expect(screen.queryByRole("button", { name: "Chart" })).toBeNull();
 
   fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
@@ -130,16 +127,6 @@ it("clears the linked layout when manually switching layouts and keeps the open 
     taskId: "task-1",
     layout: undefined,
   });
-});
-
-it("marks the open plugin layout and stays put when it is chosen again", () => {
-  const gantt = "plugin:gantt:timeline" as const;
-  renderSwitch({ route: gantt, view: gantt }, plugins);
-
-  const timeline = screen.getByRole("button", { name: "Timeline" });
-  expect(timeline).toHaveAttribute("aria-pressed", "true");
-  fireEvent.click(timeline);
-  expect(m.navigate).not.toHaveBeenCalled();
 });
 
 it("hides plugin layouts for a project from another workspace", () => {

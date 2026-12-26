@@ -1,70 +1,58 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
-import type { ReactNode } from "react";
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vite-plus/test";
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 import queryClient from "@/query-client";
 import useImportGithubIssues from "./use-import-github-issues";
 
-const { run } = vi.hoisted(() => ({ run: vi.fn() }));
-vi.mock("@/fetchers/github-integration/import-github-issues", () => ({
-  default: run,
-}));
 afterEach(() => {
-  cleanup();
-  queryClient.clear();
+  vi.restoreAllMocks();
 });
-beforeEach(() => {
-  run.mockReset();
-});
-describe("GitHub import cache refresh", () => {
-  it.each(["success", "failure"])(
-    "refreshes tasks, labels and saved progress after %s",
-    async (outcome) => {
-      const client = new QueryClient({
-        defaultOptions: { mutations: { retry: false } },
-      });
-      const wrapper = ({ children }: { children: ReactNode }) => (
-        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+
+it("refreshes tasks, labels and saved progress after a partial GitHub import", async () => {
+  const request = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(
+      Response.json(
+        { runId: "run-1", pending: true, imported: 4 },
+        { status: 202 },
+      ),
+    )
+    .mockRejectedValueOnce(
+      new TypeError("Connection lost after persisted page"),
+    );
+  const client = new QueryClient();
+  const keys = [
+    ["tasks", "project"],
+    ["labels", "workspace"],
+    ["projects", "workspace"],
+    ["assigned-tasks", "workspace"],
+    ["workspace-activity", "workspace"],
+    ["github-integration", "project"],
+  ];
+  for (const key of keys) queryClient.setQueryData(key, {});
+  const { result, unmount } = renderHook(useImportGithubIssues, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+  try {
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({ projectId: "project" }),
+      ).rejects.toThrow("Connection lost after persisted page");
+    });
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(String(request.mock.calls[1][1]?.body))).toEqual({
+      projectId: "project",
+      runId: "run-1",
+    });
+    for (const key of keys)
+      expect(queryClient.getQueryState(key)?.isInvalidated, key.join("/")).toBe(
+        true,
       );
-      const keys = [
-        ["tasks", "project"],
-        ["labels", "workspace"],
-        ["projects", "workspace"],
-        ["assigned-tasks", "workspace"],
-        ["workspace-activity", "workspace"],
-        ["github-integration", "project"],
-      ];
-      for (const key of keys) queryClient.setQueryData(key, {});
-      if (outcome === "success")
-        run.mockResolvedValue({
-          pending: false,
-          imported: 4,
-          updated: 0,
-          skipped: 0,
-        });
-      else
-        run.mockRejectedValue(
-          new Error("connection lost after persisted page"),
-        );
-      const { result } = renderHook(useImportGithubIssues, { wrapper });
-      act(() => result.current.mutate({ projectId: "project" }));
-      await waitFor(() =>
-        expect(
-          outcome === "success"
-            ? result.current.isSuccess
-            : result.current.isError,
-        ).toBe(true),
-      );
-      for (const key of keys)
-        expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
-      client.clear();
-    },
-  );
+  } finally {
+    unmount();
+    client.clear();
+    queryClient.clear();
+  }
 });

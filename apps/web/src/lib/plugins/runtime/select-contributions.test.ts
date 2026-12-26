@@ -39,12 +39,9 @@ function definition(config: Partial<WebPluginDefinition>): WebPluginDefinition {
 
 const progress = definition({
   projectViews: [{ id: "progress", title: "Progress", component: View }],
-  taskPanels: [{ id: "panel", title: "Panel", component: View }],
-  commands: [{ id: "recalc", title: "Recalculate", run: () => {} }],
 });
 
 const reports = definition({
-  pages: [{ id: "reports", title: "Reports", component: View }],
   projectViews: [{ id: "chart", title: "Chart", component: View }],
 });
 
@@ -97,10 +94,6 @@ describe("selectContributions", () => {
         ({ scope, item }) => `${scope.id}:${item.id}`,
       ),
     ).toEqual(["progress:progress", "reports:chart"]);
-    expect(
-      selectContributions(plugins, "pages").map(({ item }) => item.id),
-    ).toEqual(["reports"]);
-    expect(selectContributions(plugins, "commands")).toHaveLength(1);
   });
 
   it("looks up a single contribution with its load state", () => {
@@ -133,7 +126,14 @@ describe("normalizeWebDefinition", () => {
     const normalized = normalizeWebDefinition(
       definition({
         projectViews: [
-          { id: "a", title: "A", component: View },
+          {
+            id: "a",
+            title: "A",
+            component: View,
+            scope: "backlog",
+            display: "nope",
+            countsTask: 3,
+          },
           { id: "a", title: "Duplicate", component: View },
           { id: "", title: "No id", component: View },
           { id: "b", title: "No component" },
@@ -148,7 +148,9 @@ describe("normalizeWebDefinition", () => {
       }),
     );
 
-    expect(normalized.projectViews?.map((view) => view.title)).toEqual(["A"]);
+    expect(normalized.projectViews).toMatchObject([
+      { title: "A", scope: "board", display: undefined, countsTask: undefined },
+    ]);
     expect(normalized.commands?.map((command) => command.id)).toEqual(["run"]);
     expect(normalized.taskPanels).toEqual([]);
     expect(normalized.pages).toEqual([]);

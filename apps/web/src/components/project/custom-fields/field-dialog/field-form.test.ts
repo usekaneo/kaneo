@@ -2,7 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   EMPTY_FIELD_FORM,
   type FieldFormState,
-  formFromField,
   getFormIssue,
   removeOption,
   renameOption,
@@ -13,7 +12,6 @@ import {
   toUpdatePayload,
   visibleOptions,
 } from "@/components/project/custom-fields/field-dialog/field-form";
-import type { CustomFieldDefinition } from "@/components/project/custom-fields/types";
 
 const dropdown: FieldFormState = {
   ...EMPTY_FIELD_FORM,
@@ -22,50 +20,6 @@ const dropdown: FieldFormState = {
   options: ["Small", "Medium", "Large"],
   defaultValue: "Medium",
 };
-
-function definition(
-  overrides: Partial<CustomFieldDefinition>,
-): CustomFieldDefinition {
-  return {
-    id: "f1",
-    projectId: "p1",
-    name: "Field",
-    type: "text",
-    required: false,
-    defaultValue: null,
-    options: null,
-    hiddenOptions: [],
-    position: 0,
-    createdAt: "",
-    updatedAt: "",
-    ...overrides,
-  };
-}
-
-describe("formFromField", () => {
-  it("reads a multiselect field as a dropdown that allows several", () => {
-    expect(
-      formFromField(
-        definition({
-          type: "multiselect",
-          options: ["iOS", "Web"],
-          defaultValue: '["Web"]',
-        }),
-      ),
-    ).toMatchObject({
-      kind: "dropdown",
-      multiple: true,
-      defaultValue: "",
-      defaultValues: ["Web"],
-    });
-  });
-
-  it("reads a checkbox without a default as unchecked", () => {
-    expect(formFromField(definition({ type: "boolean" })).defaultValue).toBe(
-      "false",
-    );
-  });
-});
 
 describe("options", () => {
   it("drops the default with a removed option", () => {
@@ -86,19 +40,20 @@ describe("options", () => {
 });
 
 describe("type changes", () => {
-  it("resets the default when the type changes", () => {
-    expect(setKind(dropdown, "boolean")).toMatchObject({
-      kind: "boolean",
+  it("drops the old options and default when converting to a checkbox", () => {
+    expect(toUpdatePayload(setKind(dropdown, "boolean"))).toEqual({
+      name: "Size",
+      type: "boolean",
+      required: false,
       defaultValue: "false",
-      multiple: false,
     });
   });
 
   it("carries the default across allowing several", () => {
     const multiple = setMultiple(dropdown, true);
-    expect(multiple).toMatchObject({
-      defaultValue: "",
-      defaultValues: ["Medium"],
+    expect(toCreatePayload(multiple, "p1")).toMatchObject({
+      type: "multiselect",
+      defaultValue: '["Medium"]',
     });
     expect(setMultiple(multiple, false)).toMatchObject({
       defaultValue: "Medium",
@@ -125,44 +80,6 @@ describe("getFormIssue", () => {
         defaultValues: [],
       }),
     ).toBe("defaultRequired");
-  });
-});
-
-describe("payloads", () => {
-  it("creates a multiselect with a JSON default", () => {
-    expect(
-      toCreatePayload(
-        {
-          ...dropdown,
-          multiple: true,
-          defaultValue: "",
-          defaultValues: ["Small"],
-        },
-        "p1",
-      ),
-    ).toEqual({
-      projectId: "p1",
-      name: "Size",
-      type: "multiselect",
-      required: false,
-      defaultValue: '["Small"]',
-      options: ["Small", "Medium", "Large"],
-    });
-  });
-
-  it("leaves options out of other types and clears empty defaults", () => {
-    expect(
-      toUpdatePayload({
-        ...EMPTY_FIELD_FORM,
-        kind: "number",
-        name: " Estimate ",
-      }),
-    ).toEqual({
-      name: "Estimate",
-      type: "number",
-      required: false,
-      defaultValue: null,
-    });
   });
 });
 

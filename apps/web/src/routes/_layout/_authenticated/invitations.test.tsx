@@ -124,9 +124,10 @@ afterEach(() => {
 const skipForNow = () => screen.queryByText("invitations:skipForNow");
 
 async function renderPage() {
-  render(<InvitationsPage />);
+  const view = render(<InvitationsPage />);
   // Wait for the one-shot role refresh before checking either control.
   await act(async () => {});
+  return view;
 }
 
 describe("InvitationsPage", () => {
@@ -186,11 +187,11 @@ describe("InvitationsPage", () => {
         screen.getByRole("button", { name: "invitations:accept" }),
       );
       await waitFor(() =>
-        expect(setActive).toHaveBeenCalledWith({ organizationId: "org-1" }),
+        expect(toast.error).toHaveBeenCalledWith("Workspace unavailable"),
       );
+      expect(setActive).toHaveBeenCalledWith({ organizationId: "org-1" });
       expect(navigate).not.toHaveBeenCalled();
       expect(toast.success).not.toHaveBeenCalled();
-      expect(toast.error).toHaveBeenCalledWith("Workspace unavailable");
       expect(invalidateQueries).toHaveBeenCalledWith(
         expect.objectContaining({
           queryKey: ["invitations", "pending", invitation.email],
@@ -247,12 +248,6 @@ describe("InvitationsPage", () => {
       );
     });
 
-    it("offers to skip when creation is open", async () => {
-      await renderPage();
-
-      expect(skipForNow()).toBeInTheDocument();
-    });
-
     it("hides the skip from a restricted user", async () => {
       config.mockReturnValue({
         data: { disableWorkspaceCreation: true },
@@ -268,37 +263,17 @@ describe("InvitationsPage", () => {
       expect(screen.getByText("Kaneo")).toBeInTheDocument();
     });
 
-    it("keeps the skip for an instance admin", async () => {
-      config.mockReturnValue({
-        data: { disableWorkspaceCreation: true },
-        isPending: false,
-      });
-      getSession.mockResolvedValue({
-        data: { user: { id: "u1", role: "admin" } },
-        error: null,
-      });
-
-      await renderPage();
-
-      expect(skipForNow()).toBeInTheDocument();
-    });
-
-    it("waits for the config rather than offering a skip it will withdraw", async () => {
+    it("waits for config and lets the user continue if loading fails", async () => {
       config.mockReturnValue({ data: undefined, isPending: true });
-
-      await renderPage();
-
+      const { rerender } = await renderPage();
       expect(skipForNow()).not.toBeInTheDocument();
-    });
 
-    it("offers the skip when the config request fails", async () => {
-      // Settled with no data is an error, not a restriction, and this page
-      // has no view to fall back to.
       config.mockReturnValue({ data: undefined, isPending: false });
-
-      await renderPage();
-
-      expect(skipForNow()).toBeInTheDocument();
+      rerender(<InvitationsPage />);
+      fireEvent.click(
+        screen.getByRole("button", { name: "invitations:skipForNow" }),
+      );
+      expect(navigate).toHaveBeenCalledWith({ to: "/onboarding" });
     });
   });
 });

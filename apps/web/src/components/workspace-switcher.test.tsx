@@ -66,20 +66,7 @@ async function openMenu() {
   await screen.findByText("alpha");
 }
 
-it("limits shortcuts to the first nine sorted workspaces", async () => {
-  await openMenu();
-  const items = screen.getAllByRole("menuitem");
-  expect(items[0]).toHaveTextContent(/^alpha.*1$/);
-  expect(items[1]).toHaveTextContent(/^Beta.*2$/);
-  expect(items[8]).toHaveTextContent(/^Team 7.*9$/);
-  expect(items[9]).toHaveTextContent(/^Team 8$/);
-  expect(items[10]).toHaveTextContent(/^Zeta$/);
-  expect(fireEvent.keyDown(window, { key: "0", ctrlKey: true })).toBe(true);
-  expect(setActive).not.toHaveBeenCalled();
-});
-
 it.each([
-  { key: "1", ctrlKey: true, id: "a" },
   { key: "2", metaKey: true, id: "b" },
   { key: "9", ctrlKey: true, id: "7" },
 ])(
@@ -98,10 +85,17 @@ it.each([
   },
 );
 
-it("keeps the active workspace and reports a failed switch", async () => {
+it("keeps an unnumbered workspace clickable and reports a failed switch without navigating", async () => {
   setActive.mockResolvedValue({ error: { message: "Access changed" } });
   await openMenu();
-  fireEvent.click(screen.getByText("Team 2"));
+  const items = screen.getAllByRole("menuitem");
+  expect(items[8]).toHaveTextContent(/^Team 7.*9$/);
+  expect(items[9]).toHaveTextContent(/^Team 8$/);
+  expect(fireEvent.keyDown(window, { key: "0", ctrlKey: true })).toBe(true);
+  expect(setActive).not.toHaveBeenCalled();
+
+  fireEvent.click(items[9]);
   await waitFor(() => expect(showError).toHaveBeenCalledWith("Access changed"));
+  expect(setActive).toHaveBeenCalledWith({ organizationId: "8" });
   expect(navigate).not.toHaveBeenCalled();
 });

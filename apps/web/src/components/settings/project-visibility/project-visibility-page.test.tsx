@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -16,11 +17,9 @@ import {
 import { ProjectVisibilityPage } from "./project-visibility-page";
 
 const m = vi.hoisted(() => ({
-  project: { id: "p1", name: "Website", isPublic: false } as {
-    id: string;
-    name: string;
-    isPublic: boolean;
-  },
+  project: { id: "p1", name: "Website", isPublic: false },
+  copy: vi.fn(),
+  error: vi.fn(),
   canShare: false,
   canUpdate: true,
   update: vi.fn(),
@@ -50,7 +49,8 @@ vi.mock("@/hooks/mutations/project/use-update-project", () => ({
 vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: m.invalidate }),
 }));
-vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/copy-to-clipboard", () => ({ copyToClipboard: m.copy }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: m.error } }));
 
 describe("ProjectVisibilityPage", () => {
   afterEach(cleanup);
@@ -62,61 +62,84 @@ describe("ProjectVisibilityPage", () => {
     m.canUpdate = true;
   });
 
-  it("hides the link while the project is private", () => {
-    render(<ProjectVisibilityPage />);
-
-    expect(
-      screen.queryByLabelText("settings:projectVisibility.publicUrl"),
-    ).toBeNull();
-    expect(screen.queryByText("settings:projectVisibility.on")).toBeNull();
-  });
-
-  it("shows the badge and the link while the project is public", () => {
-    m.project = { ...m.project, isPublic: true };
-    render(<ProjectVisibilityPage />);
-
-    expect(screen.getByText("settings:projectVisibility.on")).toBeTruthy();
-    expect(
-      screen.getByLabelText("settings:projectVisibility.publicUrl"),
-    ).toHaveValue(`${window.location.origin}/public-project/p1`);
-  });
-
-  it("requires both sharing and editing access to change visibility", () => {
+  it("requires both permissions and stops sharing changes after revocation", () => {
     m.canShare = true;
     m.canUpdate = false;
-    render(<ProjectVisibilityPage />);
-    const toggle = screen.getByRole("switch");
+    const { rerender } = render(<ProjectVisibilityPage />);
+    const toggle = screen.getByRole("switch", {
+      name: "settings:projectVisibility.publicAccess",
+    });
+    expect(toggle).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(toggle);
+    expect(m.update).not.toHaveBeenCalled();
+
+    m.canUpdate = true;
+    rerender(<ProjectVisibilityPage />);
+    expect(toggle).not.toHaveAttribute("aria-disabled", "true");
+    m.canShare = false;
+    rerender(<ProjectVisibilityPage />);
     expect(toggle).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(toggle);
     expect(m.update).not.toHaveBeenCalled();
   });
 
-  it("refreshes the project list and details once after a visibility change", async () => {
+  it("only exposes the link while public and refreshes projects after each change", async () => {
     m.canShare = true;
-    render(<ProjectVisibilityPage />);
+    const { rerender } = render(<ProjectVisibilityPage />);
     const toggle = screen.getByRole("switch");
-    await waitFor(() =>
-      expect(toggle).not.toHaveAttribute("aria-disabled", "true"),
-    );
-    fireEvent.click(toggle);
-    await waitFor(() =>
-      expect(m.update).toHaveBeenCalledWith(
-        expect.objectContaining({ id: "p1", isPublic: true }),
-      ),
+    const publicUrl = () =>
+      screen.queryByLabelText("settings:projectVisibility.publicUrl");
+    expect(publicUrl()).toBeNull();
+
+    await act(async () => {
+      fireEvent.click(toggle);
+    });
+    expect(m.update).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "p1", isPublic: true }),
     );
     expect(m.invalidate).toHaveBeenCalledTimes(1);
     expect(m.invalidate).toHaveBeenCalledWith({ queryKey: ["projects"] });
+
+    m.project = { ...m.project, isPublic: true };
+    rerender(<ProjectVisibilityPage />);
+    expect(publicUrl()).toHaveValue(
+      `${window.location.origin}/public-project/p1`,
+    );
+    await act(async () => {
+      fireEvent.click(toggle);
+    });
+    expect(m.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "p1", isPublic: false }),
+    );
+    expect(m.invalidate).toHaveBeenCalledTimes(2);
   });
 
-  it("disables sharing as soon as permissions change", () => {
-    m.canShare = true;
-    const { rerender } = render(<ProjectVisibilityPage />);
-    const toggle = screen.getByRole("switch", {
-      name: "settings:projectVisibility.publicAccess",
+  it("can retry a failed copy and opens the same project link in a new tab", async () => {
+    m.project = { ...m.project, isPublic: true };
+    m.copy.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    render(<ProjectVisibilityPage />);
+
+    const url = `${window.location.origin}/public-project/p1`;
+    const open = screen.getByRole("link", {
+      name: "settings:projectVisibility.openPublicPage",
     });
-    expect(toggle).not.toHaveAttribute("aria-disabled", "true");
-    m.canShare = false;
-    rerender(<ProjectVisibilityPage />);
-    expect(toggle).toHaveAttribute("aria-disabled", "true");
+    expect(open).toHaveAttribute("href", url);
+    expect(open).toHaveAttribute("target", "_blank");
+    const copy = screen.getByRole("button", {
+      name: "settings:projectVisibility.copy",
+    });
+    fireEvent.click(copy);
+    await waitFor(() =>
+      expect(m.error).toHaveBeenCalledWith(
+        "settings:projectVisibility.copyError",
+      ),
+    );
+
+    fireEvent.click(copy);
+    await screen.findByRole("button", {
+      name: "settings:projectVisibility.copied",
+    });
+    expect(m.copy).toHaveBeenLastCalledWith(url);
+    expect(m.error).toHaveBeenCalledTimes(1);
   });
 });

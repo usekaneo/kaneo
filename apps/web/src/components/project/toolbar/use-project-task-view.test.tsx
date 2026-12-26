@@ -52,14 +52,20 @@ const project = {
   archivedTasks: [task("archived", "urgent")],
 } as unknown as ProjectWithTasks;
 
-it("counts scheduled tasks independently of the selected priority and respects subtask visibility", () => {
-  const { result, rerender } = renderHook(() =>
-    useProjectTaskView({
-      project,
-      projectId: "project",
-      workspaceId: "workspace",
-      scope: "schedule",
-    }),
+it("counts tasks in each view independently of filters and honors subtask visibility", () => {
+  type ViewProps = Pick<
+    Parameters<typeof useProjectTaskView>[0],
+    "project" | "scope"
+  >;
+  const initialProps: ViewProps = { project, scope: "schedule" };
+  const { result, rerender } = renderHook(
+    (props: ViewProps) =>
+      useProjectTaskView({
+        ...props,
+        projectId: "project",
+        workspaceId: "workspace",
+      }),
+    { initialProps },
   );
   const count = (subject: string, value: string) =>
     result.current.subjects
@@ -69,13 +75,22 @@ it("counts scheduled tasks independently of the selected priority and respects s
   expect(count("priority", "low")).toBe(1);
 
   state.includeSubtasks = true;
-  rerender();
+  rerender({ project, scope: "schedule" });
   expect(count("priority", "high")).toBe(2);
   expect(count("assignee", "member")).toBe(3);
   expect(count("labels", "label")).toBe(3);
   expect(count("status", "todo")).toBe(3);
 
   state.includeSubtasks = false;
-  rerender();
+  rerender({ project, scope: "board" });
   expect(count("priority", "high")).toBe(1);
+  expect(count("assignee", "member")).toBe(1);
+
+  rerender({ project, scope: "backlog" });
+  expect(count("priority", "low")).toBe(1);
+  expect(count("priority", "urgent")).toBe(1);
+  expect(count("priority", "high")).toBeUndefined();
+
+  rerender({ project: null, scope: "board" });
+  expect(count("priority", "high")).toBeUndefined();
 });

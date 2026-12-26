@@ -3,8 +3,7 @@ import { normalizeLinkHref } from "./normalize-link-href";
 
 describe("normalizeLinkHref", () => {
   it("adds https to bare domains", () => {
-    expect(normalizeLinkHref(" andrje.sh ")).toBe("https://andrje.sh");
-    expect(normalizeLinkHref("kaneo.app/docs?x=1")).toBe(
+    expect(normalizeLinkHref(" kaneo.app/docs?x=1 ")).toBe(
       "https://kaneo.app/docs?x=1",
     );
   });

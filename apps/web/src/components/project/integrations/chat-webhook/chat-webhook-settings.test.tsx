@@ -25,7 +25,7 @@ import {
 import { ChatWebhookSettings } from "./chat-webhook-settings";
 
 const mocks = vi.hoisted(() => ({
-  toastSuccess: vi.fn(),
+  toastError: vi.fn(),
 }));
 
 vi.mock("react-i18next", () => ({
@@ -33,7 +33,7 @@ vi.mock("react-i18next", () => ({
 }));
 
 vi.mock("@/lib/toast", () => ({
-  toast: { success: mocks.toastSuccess, error: vi.fn() },
+  toast: { success: vi.fn(), error: mocks.toastError },
 }));
 
 const slackUrl = "https://hooks.slack.com/services/T000/B000/XXXX";
@@ -109,14 +109,10 @@ describe("ChatWebhookSettings", () => {
     expect(request).toHaveBeenCalledTimes(2);
   });
 
-  it("rejects a URL that does not belong to the provider", async () => {
+  it("requires a URL before connecting with the chosen events", async () => {
     renderSettings(slackChatProvider, null);
 
     expect(screen.queryByRole("switch")).toBeNull();
-    fireEvent.change(
-      screen.getByLabelText("settings:chatIntegrations.webhookUrlLabel"),
-      { target: { value: "https://discord.com/api/webhooks/1/abc" } },
-    );
     fireEvent.click(
       screen.getByRole("button", { name: "settings:slackIntegration.connect" }),
     );
@@ -127,10 +123,6 @@ describe("ChatWebhookSettings", () => {
       ),
     ).toBeTruthy();
     expect(request).not.toHaveBeenCalled();
-  });
-
-  it("connects with the chosen events", async () => {
-    renderSettings(slackChatProvider, null);
 
     fireEvent.change(
       screen.getByLabelText("settings:chatIntegrations.webhookUrlLabel"),
@@ -139,11 +131,6 @@ describe("ChatWebhookSettings", () => {
     const events = within(
       screen.getByRole("group", { name: "settings:chatIntegrations.postWhen" }),
     );
-    expect(
-      events.getByRole("checkbox", {
-        name: "settings:chatIntegrations.events.taskCreated",
-      }),
-    ).toBeChecked();
     const priority = events.getByRole("checkbox", {
       name: "settings:chatIntegrations.events.taskPriorityChanged",
     });
@@ -156,7 +143,11 @@ describe("ChatWebhookSettings", () => {
     await screen.findByRole("switch");
     expect(requestBody("POST")).toEqual({
       webhookUrl: slackUrl,
-      events: { ...toChatEvents(), taskPriorityChanged: true },
+      events: {
+        ...toChatEvents(),
+        taskCreated: true,
+        taskPriorityChanged: true,
+      },
     });
   });
 
@@ -174,29 +165,36 @@ describe("ChatWebhookSettings", () => {
       }),
     );
 
-    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalled());
+    await waitFor(() => expect(request).toHaveBeenCalledOnce());
     expect(requestBody("PATCH")).toEqual({
       channelName: "#launch",
       events: toChatEvents(),
     });
   });
 
-  it("clears a replaced URL from the field after saving", async () => {
+  it("rejects a different provider and clears the replacement after saving", async () => {
     renderSettings(slackChatProvider, connectedIntegration);
 
     const urlInput = screen.getByLabelText(
       "settings:chatIntegrations.webhookUrlLabel",
     );
-    fireEvent.change(urlInput, { target: { value: slackUrl } });
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "settings:chatIntegrations.saveChanges",
-      }),
+    const save = screen.getByRole("button", {
+      name: "settings:chatIntegrations.saveChanges",
+    });
+    fireEvent.change(urlInput, {
+      target: { value: "https://discord.com/api/webhooks/1/abc" },
+    });
+    fireEvent.click(save);
+    await screen.findByText(
+      "settings:slackIntegration.validation.webhookInvalid",
     );
+    expect(request).not.toHaveBeenCalled();
 
-    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalled());
-    expect(requestBody("PATCH")).toMatchObject({ webhookUrl: slackUrl });
+    fireEvent.change(urlInput, { target: { value: slackUrl } });
+    fireEvent.click(save);
+
     await waitFor(() => expect(urlInput).toHaveValue(""));
+    expect(requestBody("PATCH")).toMatchObject({ webhookUrl: slackUrl });
   });
 
   it("pauses posting from the switch row", async () => {
@@ -220,27 +218,33 @@ describe("ChatWebhookSettings", () => {
     expect(requestBody("PATCH")).toEqual({ isActive: false });
   });
 
-  it("disconnects only after confirmation", async () => {
+  it("requires confirmation and keeps the dialog open to retry a failed disconnect", async () => {
     renderSettings(slackChatProvider, connectedIntegration);
 
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "settings:chatIntegrations.disconnect",
-      }),
-    );
+    const disconnect = { name: "settings:chatIntegrations.disconnect" };
+    fireEvent.click(screen.getByRole("button", disconnect));
     const dialog = await screen.findByRole("alertdialog");
     request
+      .mockResolvedValueOnce(
+        Response.json({ message: "Unavailable" }, { status: 503 }),
+      )
       .mockResolvedValueOnce(Response.json({ deleted: true }))
       .mockResolvedValueOnce(Response.json(null));
     expect(request).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", disconnect));
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledOnce());
+    requestBody("DELETE");
 
-    fireEvent.click(
-      within(dialog).getByRole("button", {
-        name: "settings:chatIntegrations.disconnect",
-      }),
+    request.mockClear();
+    const retry = await within(screen.getByRole("alertdialog")).findByRole(
+      "button",
+      disconnect,
     );
-
-    await waitFor(() => expect(screen.queryByRole("switch")).toBeNull());
+    fireEvent.click(retry);
+    await screen.findByRole("button", {
+      name: "settings:slackIntegration.connect",
+    });
+    expect(screen.queryByRole("switch")).toBeNull();
     requestBody("DELETE");
   });
 
@@ -257,7 +261,7 @@ describe("ChatWebhookSettings", () => {
       }),
     );
 
-    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalled());
+    await waitFor(() => expect(request).toHaveBeenCalledOnce());
     expect(requestBody("PATCH", discordChatProvider)).toEqual({
       channelName: null,
       events: toChatEvents(),

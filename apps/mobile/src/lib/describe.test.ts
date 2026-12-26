@@ -7,6 +7,7 @@ import {
   field,
   notificationActor,
 } from "./describe";
+import { formatDate } from "./format";
 import { i18n } from "./i18n";
 
 vi.mock("./api/client", () => ({ resolveUrl: vi.fn() }));
@@ -72,6 +73,14 @@ describe("custom field activity on tasks and in the workspace", () => {
       "updated a custom field",
     );
   });
+});
+
+it("describes the due day in the original calendar zone", () => {
+  const message = describeActivity("due_date_changed", {
+    newDueDate: "2026-04-05T17:00:00.000Z",
+    newDueDateTimeZone: "Asia/Bangkok",
+  });
+  expect(message).toContain(formatDate("2026-04-06"));
 });
 
 const comment: Notification = {

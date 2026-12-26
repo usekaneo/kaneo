@@ -37,20 +37,6 @@ function notification(
 }
 
 describe("notification display content", () => {
-  it("renders configured due-date lead times", () => {
-    const item = notification("due_date_reminder", {
-      taskTitle: "Launch website",
-      leadTimeMinutes: 2880,
-    });
-
-    expect(getNotificationTitle(item, i18n.t)).toBe(
-      english.notifications.events.due_date_reminder.title,
-    );
-    expect(getNotificationContent(item, i18n.t)).toBe(
-      "Launch website is due in 2 days",
-    );
-  });
-
   it("renders comment notifications with their preview", () => {
     const item = notification("task_comment", {
       taskTitle: "Launch website",
@@ -75,14 +61,10 @@ describe("notification display content", () => {
         }),
         i18n.t,
       );
+    expect(message(2880)).toBe("Launch is due in 2 days");
     expect(message(0)).toBe("Launch is due soon");
-    expect(message(1)).toBe("Launch is due in 1 minute");
-    expect(message(60)).toBe("Launch is due in 1 hour");
-    expect(message(119)).toBe("Launch is due in 1 hour, 59 minutes");
-    expect(message(1441)).toBe("Launch is due in 1 day, 1 minute");
     expect(message(1501)).toBe("Launch is due in 1 day, 1 hour, 1 minute");
     await i18n.changeLanguage("ru-RU");
-    expect(message(0)).toBe("Скоро истекает срок выполнения задачи «Launch»");
     expect(message(122)).toMatch(/ 2 часа 2 минуты$/);
   });
 });

@@ -1,21 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import { matchesCombo, parseCombo } from "./key-combo";
 
-const event = (
-  key: string,
-  code: string,
-  mods: Partial<
-    Record<"metaKey" | "ctrlKey" | "altKey" | "shiftKey", boolean>
-  > = {},
-) => ({
-  key,
-  code,
-  metaKey: false,
-  ctrlKey: false,
-  altKey: false,
-  shiftKey: false,
-  ...mods,
-});
+const event = (key: string, code: string, mods: KeyboardEventInit = {}) =>
+  new KeyboardEvent("keydown", { key, code, ...mods });
 
 describe("matchesCombo", () => {
   it("maps mod to Command on Mac and Control elsewhere", () => {
@@ -83,20 +70,6 @@ describe("matchesCombo", () => {
       matchesCombo(
         parseCombo("?"),
         event("?", "Slash", { shiftKey: true }),
-        true,
-      ),
-    ).toBe(true);
-    expect(matchesCombo(parseCombo("/"), event("/", "Slash"), true)).toBe(true);
-  });
-
-  it("names special keys", () => {
-    expect(matchesCombo(parseCombo("space"), event(" ", "Space"), true)).toBe(
-      true,
-    );
-    expect(
-      matchesCombo(
-        parseCombo("alt+arrowup"),
-        event("ArrowUp", "ArrowUp", { altKey: true }),
         true,
       ),
     ).toBe(true);

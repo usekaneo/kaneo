@@ -30,6 +30,7 @@ describe("range selection", () => {
     expect(store.getState().selectedTaskIds).toEqual(new Set(["b", "c", "d"]));
 
     store.getState().clearSelection();
+    expect(store.getState().selectionAnchorId).toBeNull();
     store.getState().setSelectionAnchor("b");
     store.getState().setAvailableTasks(["d", "e"]);
     store.getState().selectRange("e");
@@ -90,13 +91,6 @@ describe("range selection", () => {
       new Set(["a", "b", "c", "d", "e"]),
     );
   });
-
-  it("clears the anchor with the selection", () => {
-    store.getState().toggleSelection("b");
-    store.getState().clearSelection();
-    store.getState().selectRange("d");
-    expect(store.getState().selectedTaskIds).toEqual(new Set(["d"]));
-  });
 });
 
 describe("board selection switch", () => {
@@ -117,18 +111,6 @@ describe("board selection switch", () => {
     ]).toEqual(["b"]);
   });
 
-  it("forgets range anchors while selection is disabled", () => {
-    const store = useBulkSelectionStore.getState();
-    store.selectTask("a");
-    store.setSelectionEnabled(false);
-    store.setSelectionAnchor("b");
-    store.setSelectionEnabled(true);
-    store.selectRange("c");
-    expect([...useBulkSelectionStore.getState().selectedTaskIds]).toEqual([
-      "c",
-    ]);
-  });
-
   it("ignores every way of selecting while switched off", () => {
     const store = useBulkSelectionStore.getState();
     store.toggleSelection("a");
@@ -136,6 +118,7 @@ describe("board selection switch", () => {
     expect(useBulkSelectionStore.getState().selectedTaskIds.size).toBe(0);
 
     store.toggleSelection("b");
+    store.setSelectionAnchor("b");
     store.selectRange("c");
     store.selectTasks(["a", "b"]);
     store.selectAll();
@@ -143,9 +126,9 @@ describe("board selection switch", () => {
     expect(useBulkSelectionStore.getState().isSelectMode).toBe(false);
 
     store.setSelectionEnabled(true);
-    store.toggleSelection("b");
+    store.selectRange("c");
     expect([...useBulkSelectionStore.getState().selectedTaskIds]).toEqual([
-      "b",
+      "c",
     ]);
   });
 });

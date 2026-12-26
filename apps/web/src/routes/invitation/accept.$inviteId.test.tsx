@@ -29,18 +29,8 @@ const m = vi.hoisted(() => ({
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => options,
-  Link: ({
-    children,
-    to,
-    className,
-  }: {
-    children: ReactNode;
-    to: string;
-    className?: string;
-  }) => (
-    <a href={to} className={className}>
-      {children}
-    </a>
+  Link: ({ children, to }: { children: ReactNode; to: string }) => (
+    <a href={to}>{children}</a>
   ),
   useNavigate: () => m.navigate,
   useParams: () => ({ inviteId: "invitation-1" }),
@@ -104,11 +94,9 @@ afterEach(() => {
 describe("signed-out invitee", () => {
   it("sends an invitee without an account to sign-up with the invitation", () => {
     render(<AcceptInvitation />);
-    const create = screen.getByRole("button", {
-      name: "auth:invitation.createAccount",
-    });
-    expect(create).toHaveClass("whitespace-normal", "h-auto", "sm:h-auto");
-    fireEvent.click(create);
+    fireEvent.click(
+      screen.getByRole("button", { name: "auth:invitation.createAccount" }),
+    );
     expect(m.navigate).toHaveBeenCalledWith({
       to: "/auth/sign-up",
       search: { invitationId: "invitation-1", email: "invitee@kaneo.test" },
@@ -128,31 +116,6 @@ describe("signed-out invitee", () => {
 });
 
 describe("signed-in invitee", () => {
-  it("joins the workspace when the invited email is signed in", async () => {
-    m.session = {
-      data: { user: { email: "Invitee@kaneo.test", name: "Invitee" } },
-      isPending: false,
-    };
-    render(<AcceptInvitation />);
-    const join = screen.getByRole("button", { name: "auth:invitation.join" });
-    const later = screen.getByRole("link", { name: "auth:invitation.notNow" });
-    expect(later).toHaveAttribute("href", "/dashboard");
-    expect(join.parentElement).toHaveClass("flex-wrap");
-    for (const action of [join, later])
-      expect(action).toHaveClass("whitespace-normal", "h-auto", "sm:h-auto");
-    fireEvent.click(join);
-    await waitFor(() =>
-      expect(m.navigate).toHaveBeenCalledWith({
-        to: "/dashboard/workspace/$workspaceId",
-        params: { workspaceId: "workspace-1" },
-      }),
-    );
-    expect(m.acceptInvitation).toHaveBeenCalledWith({
-      invitationId: "invitation-1",
-    });
-    expect(m.setActive).toHaveBeenCalledWith({ organizationId: "workspace-1" });
-  });
-
   it("does not navigate to a workspace that failed to activate", async () => {
     m.session = {
       data: { user: { email: invitation.email, name: "Invitee" } },
@@ -165,13 +128,15 @@ describe("signed-in invitee", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "auth:invitation.join" }),
     );
-    await waitFor(() => expect(m.setActive).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Workspace unavailable"),
+    );
+    expect(m.setActive).toHaveBeenCalledWith({ organizationId: "workspace-1" });
     expect(m.navigate).not.toHaveBeenCalled();
     expect(toast.success).not.toHaveBeenCalled();
-    expect(toast.error).toHaveBeenCalledWith("Workspace unavailable");
   });
 
-  it("refreshes only the recipient's pending invitations after joining by link", async () => {
+  it("opens the joined workspace and refreshes only the recipient's invitations", async () => {
     m.session = {
       data: {
         user: { email: invitation.email.toUpperCase(), name: "Invitee" },
@@ -192,10 +157,23 @@ describe("signed-in invitee", () => {
     });
 
     render(<AcceptInvitation />);
+    expect(
+      screen.getByRole("link", { name: "auth:invitation.notNow" }),
+    ).toHaveAttribute("href", "/dashboard");
     fireEvent.click(
       screen.getByRole("button", { name: "auth:invitation.join" }),
     );
 
+    await waitFor(() =>
+      expect(m.navigate).toHaveBeenCalledWith({
+        to: "/dashboard/workspace/$workspaceId",
+        params: { workspaceId: "workspace-1" },
+      }),
+    );
+    expect(m.acceptInvitation).toHaveBeenCalledWith({
+      invitationId: invitation.id,
+    });
+    expect(m.setActive).toHaveBeenCalledWith({ organizationId: "workspace-1" });
     await waitFor(() =>
       expect(queryClient.getQueryData(queryKey)).toEqual([remaining]),
     );
@@ -212,16 +190,9 @@ describe("signed-in invitee", () => {
     expect(
       screen.queryByRole("button", { name: "auth:invitation.join" }),
     ).toBeNull();
-    const switchAccount = screen.getByRole("button", {
-      name: "auth:invitation.switchAccount",
-    });
-    expect(switchAccount.parentElement).toHaveClass("flex-wrap");
-    expect(switchAccount).toHaveClass(
-      "whitespace-normal",
-      "h-auto",
-      "sm:h-auto",
+    fireEvent.click(
+      screen.getByRole("button", { name: "auth:invitation.switchAccount" }),
     );
-    fireEvent.click(switchAccount);
     await waitFor(() =>
       expect(m.navigate).toHaveBeenCalledWith({
         to: "/auth/sign-in",

@@ -8,11 +8,8 @@ import {
   it,
   vi,
 } from "vite-plus/test";
-import { PublicTaskCard } from "@/components/public-project/task-card";
-import { PublicTaskRow } from "@/components/public-project/task-row";
 import { preloadNamespaces } from "@/lib/i18n";
 import type { ExternalLink } from "@/types/external-link";
-import type Task from "@/types/task";
 import { TaskPullRequests } from ".";
 
 const onParentClick = vi.fn();
@@ -37,19 +34,6 @@ function pullRequest(externalId: string, title: string): ExternalLink {
     metadata: { merged: false, draft: false },
   } as ExternalLink;
 }
-
-const task = {
-  id: "task-1",
-  title: "Linked task",
-  number: 1,
-  status: "in-progress",
-  priority: null,
-  dueDate: null,
-  userId: null,
-  assigneeId: null,
-  assigneeName: null,
-  projectId: "project-1",
-} as unknown as Task;
 
 describe("TaskPullRequests", () => {
   it("announces and links a closed pull request without activating its parent", () => {
@@ -94,30 +78,4 @@ describe("TaskPullRequests", () => {
     fireEvent.click(second);
     expect(onParentClick).not.toHaveBeenCalled();
   });
-
-  it.each([PublicTaskCard, PublicTaskRow])(
-    "%o keeps pull request links outside the public task button",
-    (Component) => {
-      const onTaskClick = vi.fn();
-      render(
-        <Component
-          task={{ ...task, externalLinks: [pullRequest("42", "Fix it")] }}
-          projectSlug="kan"
-          onTaskClick={onTaskClick}
-        />,
-      );
-
-      const taskButton = screen.getByRole("button");
-      const link = screen.getByRole("link", { name: /#42/ });
-      expect(link.closest("button, [role='button']")).toBeNull();
-
-      fireEvent.click(link);
-      expect(onTaskClick).not.toHaveBeenCalled();
-
-      fireEvent.click(taskButton);
-      expect(onTaskClick).toHaveBeenCalledWith(
-        expect.objectContaining({ id: "task-1" }),
-      );
-    },
-  );
 });

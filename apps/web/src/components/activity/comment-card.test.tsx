@@ -99,23 +99,11 @@ describe("CommentCard", () => {
     ).toBeVisible();
   });
 
-  it("attributes a synced comment to GitHub without a manual importer", () => {
-    renderCommentCard("github");
-    expect(
-      screen.getByText("activity:comment.importedFrom GitHub"),
-    ).toBeVisible();
-  });
-
-  it("does not label ordinary comments as imports", () => {
+  it("exposes the full timestamp of a local comment to keyboard users", async () => {
     renderCommentCard();
     expect(
       screen.queryByText(/activity:comment.importedFrom/),
     ).not.toBeInTheDocument();
-  });
-
-  it("exposes the full timestamp to keyboard users", async () => {
-    renderCommentCard();
-
     const trigger = screen.getByRole("button", {
       name: "Apr 5, 2026, 11:38 AM",
     });

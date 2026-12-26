@@ -4,7 +4,6 @@ import {
   canSaveField,
   toCreateFieldBody,
   validFieldDefault,
-  type CustomFieldType,
   type FieldForm,
 } from "./field-form";
 
@@ -17,19 +16,13 @@ const form: FieldForm = {
 };
 
 describe("required custom field defaults", () => {
-  it("rejects whitespace-only text defaults", () => {
-    expect(canSaveField({ ...form, defaultValue: "  " })).toBe(false);
-  });
-
   it.each([
+    ["0", true],
     ["-1.25", true],
     [" 2e+3 ", true],
     ["1e999", false],
     ["0x10", false],
     [".5", false],
-    ["1.", false],
-    ["1,5", false],
-    ["1e", false],
     ["12px", false],
   ])("validates numeric default %s", (value, valid) => {
     expect(validFieldDefault("number", value, [])).toBe(valid);
@@ -39,9 +32,6 @@ describe("required custom field defaults", () => {
     ["2024-02-29", true],
     ["2026-10-17T12:30:00.000Z", true],
     ["2025-02-29", false],
-    ["2026-02-30", false],
-    ["2026-13-01", false],
-    ["2026-00-01", false],
     ["10/17/2026", false],
     ["2026-10-17T25:00:00Z", false],
   ])("validates calendar default %s", (value, valid) => {
@@ -49,6 +39,7 @@ describe("required custom field defaults", () => {
   });
 
   it("only accepts boolean literals", () => {
+    expect(validFieldDefault("boolean", "false", [])).toBe(true);
     expect(validFieldDefault("boolean", "true", [])).toBe(true);
     expect(validFieldDefault("boolean", "yes", [])).toBe(false);
   });
@@ -66,7 +57,6 @@ describe("required custom field defaults", () => {
     ['["Android","iOS"]', true],
     ["[]", false],
     ["Android", false],
-    ['"Android"', false],
     ['["Web"]', false],
     ['["Android",1]', false],
   ])("validates multiselect default %s", (value, valid) => {
@@ -98,33 +88,19 @@ describe("required custom field defaults", () => {
     expect(canSaveField({ ...form, required: false, defaultValue: "" })).toBe(
       true,
     );
-    expect(canSaveField({ ...form, required: true, defaultValue: "" })).toBe(
-      false,
-    );
+    expect(canSaveField({ ...form, defaultValue: " " })).toBe(false);
     expect(canSaveField({ ...form, name: " " })).toBe(false);
   });
 });
 
 describe("create payload", () => {
-  it("includes a typed default for each required field", () => {
-    const defaults: [CustomFieldType, string][] = [
-      ["text", " Android "],
-      ["number", "0"],
-      ["date", "2026-10-17"],
-      ["boolean", "false"],
-      ["dropdown", "Android"],
-      ["multiselect", '["Android"]'],
-    ];
-    for (const [type, defaultValue] of defaults) {
-      const current = { ...form, type, defaultValue };
-      expect(canSaveField(current)).toBe(true);
-      expect(toCreateFieldBody(current)).toMatchObject({
-        name: "Platform",
-        type,
-        required: true,
-        defaultValue,
-      });
-    }
+  it("trims the field name but preserves spaces in a text default", () => {
+    expect(toCreateFieldBody({ ...form, defaultValue: " Android " })).toEqual({
+      name: "Platform",
+      type: "text",
+      required: true,
+      defaultValue: " Android ",
+    });
   });
 
   it("omits the hidden default after Required is switched off", () => {

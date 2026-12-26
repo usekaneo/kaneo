@@ -12,8 +12,6 @@ import {
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import type { DragEndEvent } from "@dnd-kit/core";
 import type { ProjectWithTasks } from "@/types/project";
-import { writeExpandedRows } from "@/lib/expanded-rows-storage";
-import useBulkSelectionStore from "@/store/bulk-selection";
 import ListView from "./index";
 
 const queryClient = new QueryClient();
@@ -63,7 +61,9 @@ vi.mock("@/hooks/queries/task-relation/use-get-project-task-relations", () => ({
     return { ...m.relations, refetch: m.refetchRelations };
   },
 }));
-vi.mock("./task-row", () => ({ default: () => null }));
+vi.mock("./task-row", () => ({
+  default: ({ rowId }: { rowId: string }) => rowId,
+}));
 vi.mock("../bulk-selection/bulk-toolbar", () => ({ default: () => null }));
 vi.mock("../shared/modals/create-task-modal", () => ({ default: () => null }));
 vi.mock("../shared/modals/archive-tasks-modal", () => ({
@@ -188,19 +188,15 @@ it("queues a filtered drop and keeps deleted rows out of both caches after refre
   expect(
     optimistic?.columns.map((column: { tasks: unknown[] }) => column.tasks),
   ).toEqual([[hidden], [target, { ...moving, position: 1, status: "doing" }]]);
-  await waitFor(() =>
-    expect(m.reorder).toHaveBeenCalledExactlyOnceWith({
-      projectId: "p",
-      tasks: [{ id: "moving", position: 1, status: "doing" }],
-      expectedTasks: [moving, hidden, target].map(
-        ({ id, status, position }) => ({
-          id,
-          status,
-          position,
-        }),
-      ),
-    }),
-  );
+  expect(m.reorder).toHaveBeenCalledExactlyOnceWith({
+    projectId: "p",
+    tasks: [{ id: "moving", position: 1, status: "doing" }],
+    expectedTasks: [moving, hidden, target].map(({ id, status, position }) => ({
+      id,
+      status,
+      position,
+    })),
+  });
 });
 
 it("blocks archive-all on partial boards and includes hidden tasks once complete", async () => {
@@ -308,40 +304,29 @@ it("says when subtasks could not be loaded, and retries on request", () => {
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
-it("lists each task once for range selection in first-visible order", () => {
-  writeExpandedRows("p", { a: true });
-  m.relations = {
-    data: [{ sourceTaskId: "a", targetTaskId: "c", relationType: "subtask" }],
-    isLoading: false,
-    isError: false,
-  };
+it("keeps header focus and collapses only the chosen duplicate-status section", () => {
   const project = {
     id: "p",
     workspaceId: "w",
-    columns: [
-      {
-        id: "todo",
-        slug: "todo",
-        name: "To do",
-        tasks: [
-          { id: "a", position: 0 },
-          { id: "b", position: 1 },
-          { id: "c", position: 2 },
-        ],
-      },
-    ],
-    plannedTasks: [],
-    archivedTasks: [],
+    columns: ["First", "Second"].map((name) => ({
+      id: "todo",
+      slug: "todo",
+      columnId: name,
+      name,
+      tasks: [{ id: `${name}-task`, status: "todo" }],
+    })),
   } as unknown as ProjectWithTasks;
-
   render(<ListView project={project} />, { wrapper: Providers });
-
-  // c follows its parent; its own top-level row is not listed a second time.
-  expect(useBulkSelectionStore.getState().availableTaskIds).toEqual([
-    "a",
-    "c",
-    "b",
-  ]);
+  const header = screen.getByRole("button", { name: /^Second/ });
+  expect(screen.getByText("Second-task")).toBeInTheDocument();
+  header.focus();
+  fireEvent.click(header);
+  expect(header).toHaveFocus();
+  expect(screen.queryByText("Second-task")).not.toBeInTheDocument();
+  expect(screen.getByText("First-task")).toBeInTheDocument();
+  fireEvent.click(header);
+  expect(header).toHaveFocus();
+  expect(screen.getByText("Second-task")).toBeInTheDocument();
 });
 
 it("keeps collapsed lanes per project after the list view unmounts", () => {

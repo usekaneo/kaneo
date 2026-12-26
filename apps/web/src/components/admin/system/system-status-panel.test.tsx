@@ -49,22 +49,7 @@ const system: AdminSystemStatus = {
     workspaceCreation: true,
     providers: [{ id: "custom", name: "Company SSO", status: "warning" }],
   },
-  integrations: [
-    {
-      type: "github",
-      name: "GitHub",
-      status: "not_configured",
-      requiresInstanceSetup: true,
-      connectedProjects: 0,
-    },
-    {
-      type: "gitea",
-      name: "Gitea",
-      status: "ok",
-      requiresInstanceSetup: false,
-      connectedProjects: 3,
-    },
-  ],
+  integrations: [],
 };
 
 function mockStatus(value: Partial<ReturnType<typeof useAdminSystemStatus>>) {
@@ -80,12 +65,11 @@ function mockStatus(value: Partial<ReturnType<typeof useAdminSystemStatus>>) {
   return refetch;
 }
 
-function mockSend(configured = {}) {
+function mockSend() {
   const mutate = vi.fn();
   vi.mocked(useSendAdminTestEmail).mockReturnValue({
     mutate,
     isPending: false,
-    ...configured,
   } as unknown as ReturnType<typeof useSendAdminTestEmail>);
   return mutate;
 }
@@ -109,7 +93,6 @@ describe("SystemStatusPanel", () => {
     render(<SystemStatusPanel />);
     fireEvent.click(screen.getByRole("button", { name: /adminSystem.retry/ }));
 
-    expect(screen.getByText("settings:adminSystem.loadError")).toBeTruthy();
     expect(refetch).toHaveBeenCalled();
   });
 
@@ -119,19 +102,12 @@ describe("SystemStatusPanel", () => {
 
     render(<SystemStatusPanel />);
 
-    expect(screen.getByText("v2.47.1")).toBeTruthy();
     expect(
       screen.getByText("settings:adminSystem.email.down|EAUTH"),
     ).toBeTruthy();
-    expect(
-      screen.getAllByText("settings:adminSystem.status.down"),
-    ).toHaveLength(1);
     expect(screen.getByText("Company SSO")).toBeTruthy();
     expect(
       screen.getByText("settings:adminSystem.setupStatus.warning"),
-    ).toBeTruthy();
-    expect(
-      screen.getByText("settings:adminSystem.integrations.available"),
     ).toBeTruthy();
   });
 
@@ -139,20 +115,19 @@ describe("SystemStatusPanel", () => {
     mockStatus({ data: system });
     const mutate = mockSend();
 
-    render(<SystemStatusPanel />);
+    const view = render(<SystemStatusPanel />);
     fireEvent.click(
       screen.getByRole("button", { name: /adminSystem.email.send$/ }),
     );
     expect(mutate).toHaveBeenCalledTimes(1);
 
-    cleanup();
     mockStatus({
       data: {
         ...system,
         email: { status: "not_configured", configured: false, errorCode: null },
       },
     });
-    render(<SystemStatusPanel />);
+    view.rerender(<SystemStatusPanel />);
     expect(
       screen.getByRole("button", { name: /adminSystem.email.send$/ }),
     ).toBeDisabled();

@@ -22,16 +22,12 @@ function heldWithMenu(isDragging: boolean) {
   return view;
 }
 
-it("closes the menu once a lifted card is moved", () => {
-  const { result } = heldWithMenu(true);
-  act(() => result.current.onTouchMove(touchAt(100, 115)));
-  expect(result.current.isMenuOpen).toBe(false);
-});
-
-it("keeps the menu open while the finger stays within the tolerance", () => {
+it("closes the lifted card's menu only after moving beyond tolerance", () => {
   const { result } = heldWithMenu(true);
   act(() => result.current.onTouchMove(touchAt(106, 94)));
   expect(result.current.isMenuOpen).toBe(true);
+  act(() => result.current.onTouchMove(touchAt(100, 115)));
+  expect(result.current.isMenuOpen).toBe(false);
 });
 
 it("keeps the menu open when the card isn't being dragged", () => {

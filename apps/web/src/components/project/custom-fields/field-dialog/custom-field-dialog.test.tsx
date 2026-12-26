@@ -168,8 +168,13 @@ describe("CustomFieldDialog", () => {
     ).toBeDisabled();
   });
 
-  it("locks the type when editing and saves with the update endpoint", async () => {
-    const { dialog } = renderDialog(platforms);
+  it("keeps the type locked and retains a rejected edit for retry", async () => {
+    const message = 'Cannot remove "Web" because tasks still use it.';
+    m.updateField.mockRejectedValueOnce(new Error(message));
+    const { dialog, onOpenChange } = renderDialog({
+      ...platforms,
+      defaultValue: '["iOS","Web"]',
+    });
     const dropdown = within(dialog).getByRole("radio", {
       name: "settings:customFields.types.dropdown",
     });
@@ -189,24 +194,26 @@ describe("CustomFieldDialog", () => {
     expect(addOption).toHaveValue("Android");
     fireEvent.keyDown(addOption, { key: "Enter" });
 
-    fireEvent.click(
-      within(dialog).getByRole("button", {
-        name: "settings:customFields.save",
-      }),
-    );
-    await waitFor(() =>
-      expect(m.updateField).toHaveBeenCalledWith({
-        id: "f1",
-        data: {
-          name: "Platforms",
-          type: "multiselect",
-          required: false,
-          defaultValue: null,
-          options: ["iOS", "Android"],
-          hiddenOptions: [],
-        },
-      }),
-    );
+    const save = within(dialog).getByRole("button", {
+      name: "settings:customFields.save",
+    });
+    fireEvent.click(save);
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+
+    fireEvent.click(save);
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(m.updateField).toHaveBeenLastCalledWith({
+      id: "f1",
+      data: {
+        name: "Platforms",
+        type: "multiselect",
+        required: false,
+        defaultValue: '["iOS"]',
+        options: ["iOS", "Android"],
+        hiddenOptions: [],
+      },
+    });
     expect(m.createField).not.toHaveBeenCalled();
   });
 
@@ -238,23 +245,5 @@ describe("CustomFieldDialog", () => {
         }),
       }),
     );
-  });
-
-  it("keeps the dialog open and shows the API error", async () => {
-    m.updateField.mockRejectedValue(
-      new Error('Can\'t remove "Web" because tasks still use it.'),
-    );
-    const { dialog, onOpenChange } = renderDialog(platforms);
-    fireEvent.click(
-      within(dialog).getByRole("button", {
-        name: "settings:customFields.save",
-      }),
-    );
-    await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith(
-        'Can\'t remove "Web" because tasks still use it.',
-      ),
-    );
-    expect(onOpenChange).not.toHaveBeenCalledWith(false);
   });
 });

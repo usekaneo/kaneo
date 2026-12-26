@@ -63,7 +63,7 @@ function sharedModuleFileName(specifier: string): string {
   return `${specifier.replace(/^@/, "").replace(/[^A-Za-z0-9]+/g, "-")}.js`;
 }
 
-export function exportableNames(keys: Iterable<string>): string[] {
+function exportableNames(keys: Iterable<string>): string[] {
   return [...new Set(keys)]
     .filter(
       (key) =>

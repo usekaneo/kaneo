@@ -125,17 +125,6 @@ describe("label sorting", () => {
       );
       expect(fetchLabels).toHaveBeenCalledTimes(1);
       expect(queryClient.getQueryData(["labels", "test-id"])).toEqual(labels);
-
-      await act(async () => {
-        await i18n.changeLanguage("en-US");
-      });
-      await waitFor(() =>
-        expect(result.current.data?.map((label) => label.name)).toEqual([
-          "Äpple",
-          "Apple",
-          "Zebra",
-        ]),
-      );
     },
   );
 

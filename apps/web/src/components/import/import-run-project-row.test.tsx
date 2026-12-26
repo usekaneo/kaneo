@@ -67,8 +67,8 @@ function renderRow(value: ImportRunProject, message: string | null = null) {
 }
 
 describe("ImportRunProjectRow", () => {
-  it("summarizes a finished project and links to its board", () => {
-    renderRow(project({}));
+  it("links to the completed board and reveals warnings on demand", () => {
+    renderRow(project({ warnings: ["Bo Chen is not in Acme."] }));
 
     expect(screen.getByText(/counts\.tasks:86/)).toBeInTheDocument();
     expect(
@@ -76,6 +76,16 @@ describe("ImportRunProjectRow", () => {
         name: "settings:workspaceImport.run.openProject:Design",
       }),
     ).toHaveAttribute("href", "/board/p1");
+
+    const toggle = screen.getByRole("button", {
+      name: /settings:workspaceImport\.run\.warnings:1/,
+    });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(toggle);
+
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Bo Chen is not in Acme.")).toBeInTheDocument();
   });
 
   it("shows the live message for the project being imported", () => {
@@ -86,9 +96,6 @@ describe("ImportRunProjectRow", () => {
 
     expect(
       screen.getByText("Reading comments (300 so far)"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("settings:workspaceImport.run.importingBadge"),
     ).toBeInTheDocument();
     expect(screen.queryByRole("link")).toBeNull();
   });
@@ -103,22 +110,5 @@ describe("ImportRunProjectRow", () => {
     );
 
     expect(screen.getByText("Linear rate limit reached.")).toBeInTheDocument();
-    expect(
-      screen.getByText("settings:workspaceImport.run.failedBadge"),
-    ).toBeInTheDocument();
-  });
-
-  it("reveals warnings on demand", () => {
-    renderRow(project({ warnings: ["Bo Chen is not in Acme."] }));
-
-    const toggle = screen.getByRole("button", {
-      name: /settings:workspaceImport\.run\.warnings:1/,
-    });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-
-    fireEvent.click(toggle);
-
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText("Bo Chen is not in Acme.")).toBeInTheDocument();
   });
 });

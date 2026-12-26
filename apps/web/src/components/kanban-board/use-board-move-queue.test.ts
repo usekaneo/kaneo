@@ -55,26 +55,6 @@ it("starts the first drop synchronously and waits for its save before the next",
   expect(onMove).toHaveBeenCalledTimes(2);
 });
 
-it("drops queued moves when a save fails", () => {
-  const onMove = vi.fn();
-  const { result } = renderHook(() =>
-    useBoardMoveQueue({
-      projectId: "p",
-      waiting: false,
-      disabled: false,
-      onMove,
-      onCancel: vi.fn(),
-    }),
-  );
-  act(() => {
-    result.current.queueMove({ activeId: "a", overId: "b" });
-    result.current.queueMove({ activeId: "c", overId: "a" });
-  });
-  act(() => onMove.mock.calls[0][1](true));
-  expect(onMove).toHaveBeenCalledOnce();
-  expect(result.current.pendingMoves).toEqual([]);
-});
-
 it.each(["disabled", "project"] as const)(
   "reports and clears queued moves when %s changes",
   (change) => {

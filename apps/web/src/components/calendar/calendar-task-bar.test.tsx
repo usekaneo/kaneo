@@ -1,5 +1,5 @@
 import enUS from "@i18n/en-US.json";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createInstance } from "i18next";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import CalendarTaskBar from "./calendar-task-bar";
@@ -35,6 +35,7 @@ const segment = {
     title: "Design review",
     number: 12,
     status: "in-review",
+    subtasks: [{ id: "child", title: "Child" }],
     scheduleStart: new Date(2026, 7, 10),
     scheduleEnd: new Date(2026, 7, 12),
   },
@@ -45,16 +46,26 @@ const segment = {
   continuesAfter: false,
 };
 
-it("announces the task title and its scheduled range", () => {
+it("announces a grouped range and opens its parent without starting a drag", () => {
+  const onOpenTask = vi.fn();
+  const onStartDrag = vi.fn();
   render(
     <CalendarTaskBar
       segment={segment}
       projectSlug="KAN"
-      onOpenTask={vi.fn()}
+      onOpenTask={onOpenTask}
+      onStartDrag={onStartDrag}
     />,
   );
 
-  expect(screen.getByRole("button")).toHaveAccessibleName(
+  const card = screen.getByRole("button");
+  expect(card).toHaveAccessibleName(
     "Design review, 2026-08-10 – 2026-08-12: open task",
   );
+  expect(card).toContainElement(screen.getByText("Child"));
+  expect(card).toHaveAttribute("draggable", "false");
+  fireEvent.dragStart(card);
+  expect(onStartDrag).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Child"));
+  expect(onOpenTask).toHaveBeenCalledExactlyOnceWith("t1");
 });

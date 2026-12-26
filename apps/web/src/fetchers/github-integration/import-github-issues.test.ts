@@ -62,24 +62,6 @@ describe("resumable GitHub import client", () => {
       [{ json: { projectId: "project", runId: "run-1" } }],
     ]);
   });
-  it("resumes a saved run after refresh", async () => {
-    request.mockResolvedValueOnce(
-      Response.json({ ...progress, pending: false }),
-    );
-    await importGithubIssues({ projectId: "project", runId: "run-1" });
-    expect(request).toHaveBeenCalledWith({
-      json: { projectId: "project", runId: "run-1" },
-    });
-  });
-  it("surfaces failures after partial progress instead of reporting success", async () => {
-    request
-      .mockResolvedValueOnce(Response.json(progress, { status: 202 }))
-      .mockRejectedValueOnce(new TypeError("connection lost"));
-    await expect(importGithubIssues({ projectId: "project" })).rejects.toThrow(
-      "connection lost",
-    );
-    expect(request).toHaveBeenCalledTimes(2);
-  });
   it("backs off for busy imports and stops after five retries", async () => {
     vi.useFakeTimers();
     request.mockImplementation(async () =>
@@ -103,17 +85,19 @@ describe("resumable GitHub import client", () => {
     await rejection;
     expect(request).toHaveBeenCalledTimes(6);
   });
-  it.each([
-    [403, "FORBIDDEN"],
-    [409, "CONFLICT"],
-    [502, "BAD_GATEWAY"],
-  ])("does not automatically restart on HTTP %i", async (status, code) => {
+  it("does not restart a saved run on conflict", async () => {
     request.mockResolvedValueOnce(
-      Response.json({ message: "paused", code }, { status }),
+      Response.json({ message: "paused", code: "CONFLICT" }, { status: 409 }),
     );
     await expect(
       importGithubIssues({ projectId: "project", runId: "run-1" }),
-    ).rejects.toMatchObject({ status, message: "paused", code });
-    expect(request).toHaveBeenCalledTimes(1);
+    ).rejects.toMatchObject({
+      status: 409,
+      message: "paused",
+      code: "CONFLICT",
+    });
+    expect(request.mock.calls).toEqual([
+      [{ json: { projectId: "project", runId: "run-1" } }],
+    ]);
   });
 });

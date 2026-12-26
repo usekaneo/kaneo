@@ -12,7 +12,8 @@ const navigate = vi.hoisted(() => vi.fn());
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate }));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string) => key,
+    t: (key: string, options?: { title?: string }) =>
+      options?.title ? options.title : key,
     i18n: { resolvedLanguage: "en-US" },
   }),
   initReactI18next: { type: "3rdParty", init: vi.fn() },
@@ -47,6 +48,9 @@ vi.mock("@/hooks/mutations/task/use-delete-task", () => ({
 }));
 vi.mock("@/hooks/queries/workspace/use-active-workspace", () => ({
   default: () => ({}),
+}));
+vi.mock("@/hooks/queries/workspace/use-get-workspaces", () => ({
+  default: () => ({ data: [] }),
 }));
 vi.mock(
   "@/hooks/queries/workspace-users/use-get-active-workspace-users",
@@ -143,17 +147,20 @@ it("starts a drag when the card body is held", async () => {
   await wait(60);
 });
 
-it("opens a chip's picker on tap without starting a drag", async () => {
+it("opens a chip on tap and ignores a hold inside its portaled picker", async () => {
   render(<TaskCard task={task} isFinalColumn={false} />, { wrapper });
   const chip = screen.getByTitle(/^tasks:priority.label/);
   fireEvent.touchStart(chip, touchAt);
   fireEvent.touchEnd(chip);
   fireEvent.click(chip);
-  expect(
-    await screen.findByPlaceholderText("tasks:bulk.priorityPlaceholder"),
-  ).toBeVisible();
+  const search = await screen.findByPlaceholderText(
+    "tasks:bulk.priorityPlaceholder",
+  );
+  expect(search).toBeVisible();
   expect(navigate).not.toHaveBeenCalled();
+  fireEvent.touchStart(search, touchAt);
   await holdPastDelay();
+  fireEvent.touchEnd(search);
   expect(onDragStart).not.toHaveBeenCalled();
 });
 
@@ -183,18 +190,6 @@ it("doesn't start a drag when the hidden custom fields button is held", async ()
   expect(onDragStart).not.toHaveBeenCalled();
 });
 
-it("doesn't start a drag when the portaled picker is held", async () => {
-  render(<TaskCard task={task} isFinalColumn={false} />, { wrapper });
-  fireEvent.click(screen.getByTitle(/^tasks:priority.label/));
-  const search = await screen.findByPlaceholderText(
-    "tasks:bulk.priorityPlaceholder",
-  );
-  fireEvent.touchStart(search, touchAt);
-  await holdPastDelay();
-  fireEvent.touchEnd(search);
-  expect(onDragStart).not.toHaveBeenCalled();
-});
-
 it("keeps details in the rendered open column despite a final column sharing its slug", () => {
   const view = render(<TaskCard task={task} isFinalColumn={false} />, {
     wrapper,
@@ -205,13 +200,14 @@ it("keeps details in the rendered open column despite a final column sharing its
   expect(screen.getByText("Open work")).toBeVisible();
 });
 
-it("shows both parent and subtask controls on a nested parent", () => {
+it("opens a parent in another project from a card that also has children", () => {
   render(
     <TaskCard
       task={{
         ...task,
+        workspaceId: "workspace",
         subtaskParents: [
-          { id: "parent", title: "Parent", projectId: "project" },
+          { id: "parent", title: "Parent", projectId: "other-project" },
         ],
         subtaskCounts: { completed: 0, total: 1 },
       }}
@@ -219,12 +215,18 @@ it("shows both parent and subtask controls on a nested parent", () => {
     />,
     { wrapper },
   );
-  const parent = screen.getByRole("button", {
-    name: "tasks:subtasks.parentIndicator",
-  });
-  const children = screen.getByRole("button", {
-    name: "tasks:subtasks.progress",
-  });
+  const parent = screen.getByRole("button", { name: "Parent" });
   expect(parent).toBeVisible();
-  expect(children).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "tasks:subtasks.progress" }),
+  ).toBeVisible();
+  fireEvent.click(parent);
+  expect(navigate).toHaveBeenCalledExactlyOnceWith({
+    to: "/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId",
+    params: {
+      workspaceId: "workspace",
+      projectId: "other-project",
+      taskId: "parent",
+    },
+  });
 });

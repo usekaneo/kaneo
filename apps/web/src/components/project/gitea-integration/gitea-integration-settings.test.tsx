@@ -114,7 +114,6 @@ describe("connected Gitea repository", () => {
     const importButton = screen.getByRole("button", {
       name: "settings:codeHosting.importIssues",
     });
-    expect(importButton).toBeEnabled();
     fireEvent.click(importButton);
     await waitFor(() => expect(m.importIssues).toHaveBeenCalledWith("project"));
   });
@@ -213,33 +212,25 @@ describe("Gitea setup", () => {
       }),
       { target: { value: "my_org/repo" } },
     );
-    expect(
-      await screen.findByText(verified.message, {}, { timeout: 2000 }),
-    ).toBeInTheDocument();
-    expect(m.verify).toHaveBeenCalledWith({
-      projectId: "project",
+    await screen.findByText(verified.message, {}, { timeout: 2000 });
+    const data = {
       baseUrl: "https://gitea.example",
       accessToken: "token",
       repositoryOwner: "my_org",
       repositoryName: "repo",
-    });
+    };
     fireEvent.click(
       screen.getByRole("button", {
         name: "settings:codeHosting.connectRepository",
       }),
     );
     await waitFor(() =>
-      expect(m.create).toHaveBeenCalledWith({
-        projectId: "project",
-        data: {
-          baseUrl: "https://gitea.example",
-          accessToken: "token",
-          repositoryOwner: "my_org",
-          repositoryName: "repo",
-        },
-      }),
+      expect(m.create).toHaveBeenCalledWith({ projectId: "project", data }),
     );
-    expect(m.verify).toHaveBeenCalledTimes(1);
+    expect(m.verify).toHaveBeenCalledExactlyOnceWith({
+      projectId: "project",
+      ...data,
+    });
   });
 });
 

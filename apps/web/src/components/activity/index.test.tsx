@@ -44,10 +44,7 @@ vi.mock("@/lib/format", () => ({
   formatRelativeTime: () => "2 hours ago",
 }));
 
-function renderStatusChange(actor: {
-  userId?: string;
-  externalUserName?: string;
-}) {
+function renderStatusChange(externalUserName?: string) {
   return render(
     <Activity
       activity={{
@@ -57,9 +54,9 @@ function renderStatusChange(actor: {
         content: null,
         createdAt: "2026-04-05T09:38:50.000Z",
         eventData: { oldStatus: "in-progress", newStatus: "in-review" },
-        userId: actor.userId ?? null,
-        externalUserName: actor.externalUserName ?? null,
-        externalSource: actor.externalUserName ? "github" : null,
+        userId: null,
+        externalUserName,
+        externalSource: externalUserName ? "github" : null,
       }}
     />,
   );
@@ -67,29 +64,20 @@ function renderStatusChange(actor: {
 
 describe("Activity", () => {
   it("names the forge user who changed the status", () => {
-    renderStatusChange({ externalUserName: "GitHub · Mira" });
+    renderStatusChange("GitHub · Mira");
 
     expect(screen.getByText("GitHub · Mira")).toBeTruthy();
     expect(screen.queryByText("Mira")).toBeNull();
     expect(screen.queryByText("Someone")).toBeNull();
   });
 
-  it("names the workspace member who changed the status", () => {
-    renderStatusChange({
-      userId: "user-1",
-      externalUserName: "GitHub · octocat",
-    });
-
-    expect(screen.getByText("Mira")).toBeTruthy();
-  });
-
   it("falls back to someone when the status change has no actor", () => {
-    renderStatusChange({});
+    renderStatusChange();
 
     expect(screen.getByText("Someone")).toBeTruthy();
   });
 
-  it("renders field names and values as literal text beside the actor", () => {
+  it("prefers the member over the forge actor and keeps changes literal", () => {
     const { container } = render(
       <Activity
         activity={{
@@ -99,6 +87,8 @@ describe("Activity", () => {
           content: "fallback",
           createdAt: "2026-04-05T09:38:50.000Z",
           userId: "user-1",
+          externalUserName: "GitHub · octocat",
+          externalSource: "github",
           eventData: {
             fieldId: "field-1",
             fieldName: "R&D <team>",

@@ -122,7 +122,7 @@ describe("custom-field filters with project queries", () => {
         resolve = done;
       });
       vi.mocked(getCustomFieldValuesByProject).mockReturnValue(pending);
-      const { result, rerender } = renderHook(
+      const { result } = renderHook(
         () => {
           const filters = useTaskFiltersWithLabelsSupport(null, "project-1");
           useTaskCardFields("project-1", task.id);
@@ -137,7 +137,6 @@ describe("custom-field filters with project queries", () => {
         result.current.filterTasks([{ ...task, priority: "low" }]),
       ).toEqual([]);
       expect(result.current.filters.customFields).toEqual({ size: ["L"] });
-      rerender();
       expect(getCustomFieldValuesByProject).toHaveBeenCalledTimes(1);
       expect(
         client.getQueryData(["custom-field-values", task.id]),
@@ -418,9 +417,7 @@ it("restores old combination filters as individual choices without parsing liter
 });
 
 it.each([
-  { literal: '["A"]', otherOptions: ["B"] },
   { literal: "[]", otherOptions: ["B"] },
-  { literal: '["A","B"]', otherOptions: ["A"] },
   { literal: '["A"]', otherOptions: ["A"], retry: true },
 ])(
   "keeps a converted dropdown filter $literal when only the literal matches and other options are $otherOptions (retry=$retry)",
@@ -492,7 +489,6 @@ it.each([
 );
 
 it.each([
-  { legacy: '["A","B"]', used: [] },
   { legacy: '  ["A","B"]  ', used: [] },
   { legacy: '["A","B"]', used: ['["A","B"]', JSON.stringify(['["A","B"]'])] },
 ])(

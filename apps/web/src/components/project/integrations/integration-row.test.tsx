@@ -1,4 +1,11 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { IntegrationDefinition } from "@/components/project/integrations/integration-definitions";
 import { IntegrationRow } from "@/components/project/integrations/integration-row";
@@ -40,9 +47,6 @@ describe("IntegrationRow", () => {
     );
     expect(screen.getByText("Integration settings")).toBeVisible();
     rerender(<IntegrationRow {...props} disabled />);
-    expect(
-      screen.getByText("settings:projectIntegrations.turnedOffByAdmin"),
-    ).toBeVisible();
     expect(screen.queryByText("Integration settings")).toBeNull();
     expect(
       screen.queryByRole("button", {
@@ -60,18 +64,21 @@ describe("IntegrationRow", () => {
       }),
     );
     const dialog = screen.getByRole("alertdialog");
-    fireEvent.click(dialog.querySelectorAll("button")[1]!);
+    expect(disconnect).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: "settings:chatIntegrations.disconnect",
+      }),
+    );
     expect(disconnect).toHaveBeenCalledWith("p1");
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   });
 
-  it("does not offer Connect while the status is loading", () => {
-    render(
-      <IntegrationRow
-        integration={integration}
-        projectId="p1"
-        status={{ state: "loading" }}
-        onRetry={vi.fn()}
-      />,
+  it("offers a connection only after a failed read is retried successfully", () => {
+    const onRetry = vi.fn();
+    const props = { integration, projectId: "p1", onRetry };
+    const { rerender } = render(
+      <IntegrationRow {...props} status={{ state: "loading" }} />,
     );
     const trigger = screen.getByRole("button", {
       name: "common:empty.loading",
@@ -84,55 +91,14 @@ describe("IntegrationRow", () => {
       }),
     ).toBeNull();
     expect(screen.queryByText("Integration settings")).toBeNull();
-  });
 
-  it("offers a retry after a failed read instead of a connection form", () => {
-    const onRetry = vi.fn();
-    render(
-      <IntegrationRow
-        integration={integration}
-        projectId="p1"
-        status={{ state: "unavailable" }}
-        onRetry={onRetry}
-      />,
-    );
-    expect(screen.getByRole("status")).toHaveTextContent("common:error.title");
+    rerender(<IntegrationRow {...props} status={{ state: "unavailable" }} />);
     fireEvent.click(
       screen.getByRole("button", { name: "common:error.tryAgain" }),
     );
     expect(onRetry).toHaveBeenCalledOnce();
     expect(screen.queryByText("Integration settings")).toBeNull();
-  });
-  it("keeps an open panel mounted after a background status failure", () => {
-    const props = { integration, projectId: "p1", onRetry: vi.fn() };
-    const { rerender } = render(
-      <IntegrationRow {...props} status={{ state: "connected" }} />,
-    );
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "settings:projectIntegrations.configure",
-      }),
-    );
-    const panel = screen.getByText("Integration settings");
-    rerender(<IntegrationRow {...props} status={{ state: "unavailable" }} />);
-    expect(screen.getByText("Integration settings")).toBe(panel);
-    fireEvent.click(
-      screen.getByRole("button", { name: "settings:projectIntegrations.done" }),
-    );
-    expect(
-      screen.getByRole("button", { name: "common:error.tryAgain" }),
-    ).toBeEnabled();
-  });
-
-  it("offers Connect after a successful unconfigured status read", () => {
-    render(
-      <IntegrationRow
-        integration={integration}
-        projectId="p1"
-        status={{ state: "disconnected" }}
-        onRetry={vi.fn()}
-      />,
-    );
+    rerender(<IntegrationRow {...props} status={{ state: "disconnected" }} />);
     fireEvent.click(
       screen.getByRole("button", {
         name: "settings:projectIntegrations.connect",
@@ -149,26 +115,27 @@ describe("IntegrationRow", () => {
     ).toBeVisible();
   });
 
-  it("allows configuration of a paused integration", () => {
-    render(
+  it("keeps a paused panel open after a background status failure", () => {
+    const props = { integration, projectId: "p1", onRetry: vi.fn() };
+    const { rerender } = render(
       <IntegrationRow
-        integration={integration}
-        projectId="p1"
+        {...props}
         status={{ state: "paused", detail: "acme/web" }}
-        onRetry={vi.fn()}
       />,
     );
-    expect(screen.getByText("acme/web")).toBeVisible();
     fireEvent.click(
       screen.getByRole("button", {
         name: "settings:projectIntegrations.configure",
       }),
     );
-    expect(screen.getByText("Integration settings")).toBeVisible();
+    const panel = screen.getByText("Integration settings");
+    rerender(<IntegrationRow {...props} status={{ state: "unavailable" }} />);
+    expect(screen.getByText("Integration settings")).toBe(panel);
+    fireEvent.click(
+      screen.getByRole("button", { name: "settings:projectIntegrations.done" }),
+    );
     expect(
-      screen.getByRole("button", {
-        name: "settings:projectIntegrations.done",
-      }),
+      screen.getByRole("button", { name: "common:error.tryAgain" }),
     ).toBeEnabled();
   });
 });

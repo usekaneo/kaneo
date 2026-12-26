@@ -355,7 +355,7 @@ describe("task page switching tasks in place (#2149)", () => {
     const page = await openTask("parent");
     vi.useFakeTimers();
     fireEvent.change(screen.getByDisplayValue("Parent task"), {
-      target: { value: "Edited title" },
+      target: { value: "Edited  task\n  title\r\nhere" },
     });
 
     page.navigateTo("subtask");
@@ -364,7 +364,10 @@ describe("task page switching tasks in place (#2149)", () => {
     });
 
     expect(m.updateTitle).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ id: "parent", title: "Edited title" }),
+      expect.objectContaining({
+        id: "parent",
+        title: "Edited  task title here",
+      }),
     );
     expect(screen.getByDisplayValue("Subtask")).toBeInTheDocument();
   });

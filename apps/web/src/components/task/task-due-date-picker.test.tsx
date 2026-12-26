@@ -39,6 +39,10 @@ describe("TaskDueDatePicker permissions", () => {
       expect(
         screen.getByText("tasks:due.tomorrow").closest("[aria-current]"),
       ).toBeTruthy();
+      expect(screen.getByText("Clear date")).toBeInTheDocument();
+      expect(
+        screen.queryByText("tasks:popover.recurrence.toggle"),
+      ).not.toBeInTheDocument();
     } finally {
       vi.useRealTimers();
       vi.unstubAllEnvs();
@@ -113,14 +117,6 @@ describe("TaskDueDatePicker permissions", () => {
     expect(onRecurrenceChange).toHaveBeenCalledWith(
       expect.objectContaining({ weekdays: [1, 4] }),
     );
-  });
-
-  it("keeps date editing available without offering to enable recurrence", () => {
-    render(<TaskDueDatePicker {...props} recurrence={null} />);
-    expect(screen.getByText("Clear date")).toBeInTheDocument();
-    expect(
-      screen.queryByText("tasks:popover.recurrence.toggle"),
-    ).not.toBeInTheDocument();
   });
 
   it("allows stopping a series without offering rule edits", () => {

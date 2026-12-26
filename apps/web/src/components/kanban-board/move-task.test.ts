@@ -31,27 +31,14 @@ describe("board moves", () => {
   it("preserves hidden tasks while producing only focused ordering changes", () => {
     const original = board();
     const moved = moveBoardTask(original, "a", "b")!;
-    expect(moved.project.columns[0].tasks.map((task) => task.id)).toEqual([
-      "hidden",
-      "b",
-      "a",
-    ]);
-    expect(moved.project.columns[0].tasks.map((task) => task.title)).toEqual([
-      "keep hidden",
-      "keep b",
-      "keep a",
+    const [active, hidden, target] = original.columns[0].tasks;
+    expect(moved.project.columns[0].tasks).toEqual([
+      hidden,
+      target,
+      { ...active, position: 3 },
     ]);
     expect(moved.tasks).toEqual([{ id: "a", position: 3 }]);
     expect(original.columns[0].tasks[0].id).toBe("a");
-  });
-
-  it("moves across columns without copying unrelated task fields", () => {
-    const moved = moveBoardTask(board(), "a", "doing")!;
-    expect(moved.tasks).toEqual([{ id: "a", position: 1, status: "doing" }]);
-    expect(moved.project.columns[1].tasks.map((task) => task.id)).toEqual([
-      "c",
-      "a",
-    ]);
   });
 
   it("updates only the moved task on a board sorted by task number", () => {
@@ -78,15 +65,11 @@ describe("board moves", () => {
     },
   );
 
-  it.each([
-    { positions: [-2_147_483_648, -8, -4], appendOnly: false },
-    { positions: [-2_147_483_648, -8, -4], appendOnly: true },
-    { positions: [0, 1, 2_147_483_647], appendOnly: false },
-    { positions: [0, 1, 2_147_483_647], appendOnly: true },
-  ])(
-    "appends after $positions while keeping the original snapshot (appendOnly=$appendOnly)",
-    ({ positions, appendOnly }) => {
+  it.each([false, true])(
+    "appends after legacy negatives and keeps the original snapshot (appendOnly=%s)",
+    (appendOnly) => {
       const original = board();
+      const positions = [-2_147_483_648, -8, -4];
       original.columns[0].tasks.forEach((task, i) => {
         task.position = positions[i];
       });
@@ -130,6 +113,11 @@ it("patches a remote reorder without removing hidden cards or replacing concurre
 it("rolls back a failed drag while preserving a newer title edit", () => {
   const previous = board();
   const moved = moveBoardTask(previous, "a", "doing")!;
+  expect(moved.tasks).toEqual([{ id: "a", position: 1, status: "doing" }]);
+  expect(moved.project.columns[1].tasks.map((task) => task.id)).toEqual([
+    "c",
+    "a",
+  ]);
   const current = structuredClone(moved.project);
   const card = current.columns
     .flatMap((column) => column.tasks)

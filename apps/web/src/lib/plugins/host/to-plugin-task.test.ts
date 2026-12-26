@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { flattenBoardTasks, toIsoDate, toPluginTask } from "./to-plugin-task";
+import { flattenBoardTasks, toPluginTask } from "./to-plugin-task";
 
 const task = {
   id: "t1",
@@ -16,15 +16,6 @@ const task = {
   position: 3,
   labels: [],
 };
-
-describe("toIsoDate", () => {
-  it("normalises Date objects and rejects invalid timestamps", () => {
-    expect(toIsoDate(new Date("2026-10-07T12:00:00Z"))).toBe(
-      "2026-10-07T12:00:00.000Z",
-    );
-    expect(toIsoDate("not a date")).toBeNull();
-  });
-});
 
 describe("toPluginTask", () => {
   it("presents the start and due day in the same zone while preserving both instants", () => {
@@ -46,7 +37,12 @@ describe("toPluginTask", () => {
   });
 
   it("keeps only the stable plugin fields", () => {
-    expect(toPluginTask(task)).toEqual({
+    const projected = toPluginTask({
+      ...task,
+      startDate: "invalid",
+      dueDate: new Date(task.dueDate),
+    });
+    expect(projected).toEqual({
       id: "t1",
       projectId: "p1",
       number: 7,

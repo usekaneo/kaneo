@@ -14,7 +14,7 @@ function Harness() {
   return <ProjectSearch value={value} onChange={setValue} />;
 }
 
-it("starts as an icon and opens a search field", () => {
+it("focuses search by click or shortcut and keeps a query on blur", () => {
   render(<Harness />);
   expect(screen.queryByRole("searchbox")).toBeNull();
 
@@ -22,13 +22,13 @@ it("starts as an icon and opens a search field", () => {
   const field = screen.getByRole("searchbox", { name: "tasks:toolbar.search" });
   expect(field).toHaveFocus();
 
-  fireEvent.change(field, { target: { value: "invite" } });
-  fireEvent.blur(field);
-  expect(screen.getByRole("searchbox")).toHaveValue("invite");
-});
+  fireEvent.keyDown(field, { key: "Escape" });
+  expect(screen.queryByRole("searchbox")).toBeNull();
 
-it("opens with Cmd or Ctrl and F", () => {
-  render(<Harness />);
   fireEvent.keyDown(window, { key: "f", metaKey: true });
-  expect(screen.getByRole("searchbox")).toHaveFocus();
+  const reopened = screen.getByRole("searchbox");
+  expect(reopened).toHaveFocus();
+  fireEvent.change(reopened, { target: { value: "invite" } });
+  fireEvent.blur(reopened);
+  expect(screen.getByRole("searchbox")).toHaveValue("invite");
 });

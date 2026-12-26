@@ -187,51 +187,40 @@ afterEach(() => {
 });
 
 describe("TaskDescription pending saves", () => {
-  it.each(["paste", "picker"])(
-    "saves all files from one %s in order",
-    async (source) => {
-      const files = [
-        new File(["image"], "photo.png", { type: "image/png" }),
-        new File(["pdf"], "notes.pdf", { type: "application/pdf" }),
-      ];
-      uploadMock.mockImplementation(async ({ file }) => ({
-        ...asset,
-        filename: file.name,
-        url: `/api/asset/${file.name}`,
-        mimeType: file.type,
-        kind: file.type === "image/png" ? "image" : "attachment",
-      }));
-      const view = render(<TaskDescription taskId="task-a" />);
-      await waitFor(() =>
-        expect(view.container.textContent).toContain("alpha"),
-      );
-      await settle();
-      if (source === "picker") {
-        fireEvent.click(view.getByLabelText("tasks:detail.editor.attachFile"));
-        const input =
-          view.container.querySelector<HTMLInputElement>('input[type="file"]')!;
-        expect(input.multiple).toBe(true);
-        fireEvent.change(input, { target: { files } });
-      } else {
-        fireEvent.paste(latestEditor().view.dom, {
-          clipboardData: { files, getData: () => "" },
-        });
-      }
+  it("saves all files from one picker selection in order", async () => {
+    const files = [
+      new File(["image"], "photo.png", { type: "image/png" }),
+      new File(["pdf"], "notes.pdf", { type: "application/pdf" }),
+    ];
+    uploadMock.mockImplementation(async ({ file }) => ({
+      ...asset,
+      filename: file.name,
+      url: `/api/asset/${file.name}`,
+      mimeType: file.type,
+      kind: file.type === "image/png" ? "image" : "attachment",
+    }));
+    const view = render(<TaskDescription taskId="task-a" />);
+    await waitFor(() => expect(view.container.textContent).toContain("alpha"));
+    await settle();
+    fireEvent.click(view.getByLabelText("tasks:detail.editor.attachFile"));
+    const input =
+      view.container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    expect(input.multiple).toBe(true);
+    fireEvent.change(input, { target: { files } });
 
-      await act(async () => {});
-      expect(uploadMock).toHaveBeenCalledTimes(2);
-      await vi.waitFor(
-        () =>
-          expect(mocks.mutateAsync).toHaveBeenCalledWith(
-            expect.objectContaining({
-              id: "task-a",
-              description: expect.stringMatching(/photo\.png[\s\S]*notes\.pdf/),
-            }),
-          ),
-        { timeout: DEBOUNCE_MS * 4 },
-      );
-    },
-  );
+    await act(async () => {});
+    expect(uploadMock).toHaveBeenCalledTimes(2);
+    await vi.waitFor(
+      () =>
+        expect(mocks.mutateAsync).toHaveBeenCalledWith(
+          expect.objectContaining({
+            id: "task-a",
+            description: expect.stringMatching(/photo\.png[\s\S]*notes\.pdf/),
+          }),
+        ),
+      { timeout: DEBOUNCE_MS * 4 },
+    );
+  });
 
   it("inserts an uploaded image into a replacement editor and saves it", async () => {
     const resolveUpload = deferredUpload();

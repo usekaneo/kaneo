@@ -13,7 +13,6 @@ const m = vi.hoisted(() => ({
     archivedTasks: [],
   } as unknown,
   retry: vi.fn(),
-  viewMode: "board" as "board" | "list",
   linkedLayout: undefined as "board" | "list" | undefined,
   isError: true,
   isFetching: false,
@@ -49,7 +48,7 @@ vi.mock("@/hooks/queries/task/use-get-tasks", () => ({
 vi.mock("@/store/user-preferences", () => ({
   useUserPreferencesStore: (
     selector: (state: { viewMode: "board" | "list" }) => unknown,
-  ) => selector({ viewMode: m.viewMode }),
+  ) => selector({ viewMode: "board" }),
 }));
 vi.mock("@/store/background", () => ({
   useBackgroundStore: () => ({ background: null }),
@@ -102,7 +101,6 @@ vi.mock("@/components/task/task-details-sheet", () => ({
 const Component = (Route as unknown as { component: ComponentType }).component;
 afterEach(() => {
   cleanup();
-  m.viewMode = "board";
   m.linkedLayout = undefined;
   m.isError = true;
   m.isFetching = false;
@@ -111,11 +109,6 @@ afterEach(() => {
   m.projectTasks = undefined;
 });
 
-it("opens a linked List view when the saved default is Board", () => {
-  m.linkedLayout = "list";
-  render(<Component />);
-  expect(screen.getByLabelText("Project list")).toBeVisible();
-});
 it("projects optimistic board tasks with the active filter and sort", () => {
   m.sort = { field: "number", direction: "desc" };
   render(<Component />);
@@ -136,15 +129,16 @@ it("keeps the cached board visible and disables reordering when a refresh fails"
   expect(m.retry).toHaveBeenCalledOnce();
 });
 
-it("keeps list moves enabled while a complete board refetches", () => {
-  m.viewMode = "list";
+it("opens a linked list and enables moves only after a complete load", () => {
+  m.linkedLayout = "list";
   m.isError = false;
   m.isFetching = true;
   const { rerender } = render(<Component />);
   const list = screen.getByLabelText("Project list");
-  expect(list.getAttribute("data-drag-disabled")).toBe("true");
+  expect(list).toBeVisible();
+  expect(list).toHaveAttribute("data-drag-disabled", "true");
 
   m.isSuccess = true;
   rerender(<Component />);
-  expect(list.getAttribute("data-drag-disabled")).toBe("false");
+  expect(list).toHaveAttribute("data-drag-disabled", "false");
 });

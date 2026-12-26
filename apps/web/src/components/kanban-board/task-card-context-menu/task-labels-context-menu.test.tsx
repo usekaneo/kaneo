@@ -29,7 +29,6 @@ const mocks = vi.hoisted(() => ({
   refetchTask: vi.fn(),
   refetchWorkspace: vi.fn(),
   attachPending: false,
-  detachPending: false,
 }));
 
 vi.mock("react-i18next", () => ({
@@ -51,7 +50,7 @@ vi.mock("@/hooks/mutations/label/use-attach-label-to-task", () => ({
 vi.mock("@/hooks/mutations/label/use-detach-label-from-task", () => ({
   default: () => ({
     mutateAsync: mocks.detach,
-    isPending: mocks.detachPending,
+    isPending: false,
   }),
 }));
 
@@ -67,7 +66,6 @@ beforeEach(() => {
   mocks.attach.mockResolvedValue(undefined);
   mocks.detach.mockResolvedValue(undefined);
   mocks.attachPending = false;
-  mocks.detachPending = false;
   mocks.getTaskLabels.mockReturnValue({
     data: [],
     isLoading: false,
@@ -92,6 +90,7 @@ afterEach(() => {
 });
 
 async function openLabels() {
+  const view = render(menu());
   fireEvent.contextMenu(screen.getByText("Task"));
   const trigger = await screen.findByRole("menuitem", {
     name: "tasks:properties.labels",
@@ -100,24 +99,23 @@ async function openLabels() {
   expect(mocks.getWorkspaceLabels).not.toHaveBeenCalled();
   trigger.focus();
   fireEvent.keyDown(trigger, { key: "ArrowRight" });
+  return view;
 }
 
-function renderMenu() {
-  render(
+function menu() {
+  return (
     <ContextMenu>
       <ContextMenuTrigger>Task</ContextMenuTrigger>
       <ContextMenuContent>
         <TaskLabelsContextMenu taskId="task-1" workspaceId="workspace-1" />
       </ContextMenuContent>
-    </ContextMenu>,
+    </ContextMenu>
   );
 }
 
 describe("TaskLabelsContextMenu", () => {
-  it("loads labels only after opening the submenu and attaches the workspace label", async () => {
-    renderMenu();
-    expect(mocks.getTaskLabels).not.toHaveBeenCalled();
-    await openLabels();
+  it("loads on open, attaches the template and detaches the saved assignment", async () => {
+    const { rerender } = await openLabels();
     const option = await screen.findByRole("menuitemcheckbox", { name: "Bug" });
     expect(screen.queryByText("Other")).not.toBeInTheDocument();
     expect(option).toHaveAttribute("aria-checked", "false");
@@ -128,21 +126,18 @@ describe("TaskLabelsContextMenu", () => {
         taskId: "task-1",
       }),
     );
-    expect(screen.getByRole("menuitemcheckbox", { name: "Bug" })).toBeVisible();
-  });
+    expect(option).toBeVisible();
 
-  it("detaches the task assignment rather than its workspace template", async () => {
     mocks.getTaskLabels.mockReturnValue({
       data: [assignment],
       isLoading: false,
       isError: false,
       refetch: mocks.refetchTask,
     });
-    renderMenu();
-    await openLabels();
-    const option = await screen.findByRole("menuitemcheckbox", { name: "Bug" });
-    expect(option).toHaveAttribute("aria-checked", "true");
-    fireEvent.click(option);
+    rerender(menu());
+    const assigned = screen.getByRole("menuitemcheckbox", { name: "Bug" });
+    expect(assigned).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(assigned);
     await waitFor(() =>
       expect(mocks.detach).toHaveBeenCalledWith({
         labelId: "label-assignment",
@@ -152,33 +147,14 @@ describe("TaskLabelsContextMenu", () => {
 
   it("disables changes while a mutation is pending and reports mutation errors", async () => {
     mocks.attachPending = true;
-    const { rerender } = render(
-      <ContextMenu defaultOpen>
-        <ContextMenuTrigger>Task</ContextMenuTrigger>
-        <ContextMenuContent>
-          <TaskLabelsContextMenu taskId="task-1" workspaceId="workspace-1" />
-        </ContextMenuContent>
-      </ContextMenu>,
-    );
-    const trigger = await screen.findByRole("menuitem", {
-      name: "tasks:properties.labels",
-    });
-    trigger.focus();
-    fireEvent.keyDown(trigger, { key: "ArrowRight" });
+    const { rerender } = await openLabels();
     expect(
       await screen.findByRole("menuitemcheckbox", { name: "Bug" }),
     ).toHaveAttribute("aria-disabled", "true");
 
     mocks.attachPending = false;
     mocks.attach.mockRejectedValue(new Error("Could not save"));
-    rerender(
-      <ContextMenu defaultOpen>
-        <ContextMenuTrigger>Task</ContextMenuTrigger>
-        <ContextMenuContent>
-          <TaskLabelsContextMenu taskId="task-1" workspaceId="workspace-1" />
-        </ContextMenuContent>
-      </ContextMenu>,
-    );
+    rerender(menu());
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Bug" }));
     await waitFor(() =>
       expect(mocks.toastError).toHaveBeenCalledWith("Could not save"),
@@ -191,7 +167,6 @@ describe("TaskLabelsContextMenu", () => {
       isError: true,
       refetch: mocks.refetchTask,
     });
-    renderMenu();
     await openLabels();
     fireEvent.click(
       await screen.findByRole("menuitem", {

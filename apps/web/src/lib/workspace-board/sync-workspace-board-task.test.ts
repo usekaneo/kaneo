@@ -122,6 +122,8 @@ describe("syncWorkspaceBoardTask", () => {
     await flush();
     expect(client.getQueryState(key)?.fetchStatus).toBe("idle");
     expect(tasksOf(client, 0)).toEqual(["a:mine"]);
+    expect(getTask).not.toHaveBeenCalled();
+    expect(getLabelsByTask).not.toHaveBeenCalled();
   });
 
   it("applies known fields at once and the server state afterwards", async () => {
@@ -147,20 +149,6 @@ describe("syncWorkspaceBoardTask", () => {
     const task =
       client.getQueryData<ProjectWithTasks>(key)?.columns[1].tasks[0];
     expect(task).toMatchObject({ projectSlug: "P", labels: [{ id: "l" }] });
-  });
-
-  it("skips the server read when asked", async () => {
-    const client = new QueryClient();
-    show(client);
-    syncWorkspaceBoardTask(
-      client,
-      { id: "a", projectId: "p" },
-      { title: "mine" },
-      { refresh: false },
-    );
-    await flush();
-    expect(getTask).not.toHaveBeenCalled();
-    expect(tasksOf(client, 0)).toEqual(["a:mine"]);
   });
 
   it("lets the latest edit win over a slower earlier read", async () => {

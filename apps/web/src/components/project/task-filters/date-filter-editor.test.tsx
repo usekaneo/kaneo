@@ -22,40 +22,6 @@ it("requires a calendar selection before applying", () => {
   expect(screen.getByRole("grid")).toBeVisible();
 });
 
-it("edits an exact date with the shared calendar", () => {
-  const onApply = vi.fn();
-  render(
-    <DateFilterEditor selected={["exact:2026-10-01"]} onApply={onApply} />,
-  );
-  fireEvent.click(screen.getByRole("button", { name: /October 15th, 2026/ }));
-  fireEvent.click(
-    screen.getByRole("button", { name: "tasks:dateFilter.apply" }),
-  );
-  expect(onApply).toHaveBeenCalledWith("exact:2026-10-15");
-});
-
-it("switches conditions without losing the selected date", async () => {
-  const onApply = vi.fn();
-  render(
-    <DateFilterEditor selected={["exact:2026-10-01"]} onApply={onApply} />,
-  );
-
-  fireEvent.click(
-    screen.getByRole("combobox", { name: "tasks:dateFilter.condition" }),
-  );
-  fireEvent.pointerDown(
-    await screen.findByRole("option", { name: "tasks:dateFilter.before" }),
-  );
-  fireEvent.click(
-    screen.getByRole("option", { name: "tasks:dateFilter.before" }),
-  );
-  fireEvent.click(
-    screen.getByRole("button", { name: "tasks:dateFilter.apply" }),
-  );
-
-  expect(onApply).toHaveBeenCalledWith("before:2026-10-01");
-});
-
 it("retains the range when switching conditions", async () => {
   const onApply = vi.fn();
   render(

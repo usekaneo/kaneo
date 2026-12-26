@@ -1,14 +1,5 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import {
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vite-plus/test";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, beforeAll, expect, it, vi } from "vite-plus/test";
 import { preloadNamespaces } from "@/lib/i18n";
 import { TaskProgressBadges } from "./task-progress-badges";
 
@@ -19,87 +10,28 @@ vi.mock("@/store/user-preferences", () => ({
 }));
 
 beforeAll(() => preloadNamespaces("en-US"));
-afterEach(cleanup);
-
-beforeEach(() => {
+afterEach(() => {
+  cleanup();
   preferences.showTaskItemCounts = true;
 });
 
-describe("TaskProgressBadges", () => {
-  it("keeps checklist and subtask completion independent", () => {
-    render(
-      <TaskProgressBadges
-        task={{
-          description: "- [x] One\n- [ ] Two\n- [ ] Three",
-          subtaskCounts: { completed: 2, total: 2 },
-        }}
-      />,
-    );
-    const subtasks = screen.getByRole("button", {
-      name: "2 of 2 subtasks completed",
-    });
-    const checklist = screen.getByRole("button", {
-      name: "1 of 3 checklist items completed",
-    });
-    expect(subtasks).toHaveTextContent("2/2");
-    expect(checklist).toHaveTextContent("1/3");
-  });
+it("keeps subtask progress visible when checklist counts are turned off", () => {
+  const task = {
+    description: "- [x] One\n- [ ] Two\n- [ ] Three",
+    subtaskCounts: { completed: 2, total: 2 },
+  };
+  const { rerender } = render(<TaskProgressBadges task={task} asText />);
+  expect(screen.getByTitle("2 of 2 subtasks completed")).toHaveTextContent(
+    "2/2",
+  );
+  expect(
+    screen.getByTitle("1 of 3 checklist items completed"),
+  ).toHaveTextContent("1/3");
 
-  it("shows subtasks when description checklist counts are disabled", () => {
-    preferences.showTaskItemCounts = false;
-    render(
-      <TaskProgressBadges
-        task={{
-          description: "- [ ] One",
-          subtaskCounts: { completed: 0, total: 3 },
-        }}
-      />,
-    );
-    expect(
-      screen.getByRole("button", { name: "0 of 3 subtasks completed" }),
-    ).toBeVisible();
-    expect(screen.getAllByRole("button")).toHaveLength(1);
-  });
-
-  it("hides absent and empty counters", () => {
-    const { rerender } = render(
-      <TaskProgressBadges task={{ description: null }} />,
-    );
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
-    rerender(
-      <TaskProgressBadges
-        task={{
-          description: "Plain text",
-          subtaskCounts: { completed: 0, total: 0 },
-        }}
-      />,
-    );
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
-  });
-
-  it("provides a tooltip and preserves the card's open action", async () => {
-    const open = vi.fn();
-    render(
-      <TooltipProvider delay={0}>
-        {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- reproduces the task card click boundary */}
-        <div onClick={open} role="presentation">
-          <TaskProgressBadges
-            task={{
-              description: null,
-              subtaskCounts: { completed: 2, total: 5 },
-            }}
-          />
-        </div>
-      </TooltipProvider>,
-    );
-    const badge = screen.getByRole("button", {
-      name: "2 of 5 subtasks completed",
-    });
-    fireEvent.mouseEnter(badge);
-    expect(await screen.findByText("2 of 5 subtasks completed")).toBeVisible();
-    fireEvent.click(badge);
-    expect(open).toHaveBeenCalledOnce();
-  });
+  preferences.showTaskItemCounts = false;
+  rerender(<TaskProgressBadges task={task} asText />);
+  expect(screen.queryByTitle(/checklist items completed/)).toBeNull();
+  expect(screen.getByTitle("2 of 2 subtasks completed")).toBeVisible();
 });
 
 it.each([
@@ -110,12 +42,11 @@ it.each([
   (task) => {
     render(
       <TaskProgressBadges
+        asText
         task={{ ...task, subtaskCounts: { completed: 1, total: 2 } }}
       />,
     );
-    expect(screen.getAllByRole("button")).toHaveLength(1);
-    expect(
-      screen.getByRole("button", { name: "1 of 2 subtasks completed" }),
-    ).toBeVisible();
+    expect(screen.queryByTitle(/checklist item/)).toBeNull();
+    expect(screen.getByTitle("1 of 2 subtasks completed")).toBeVisible();
   },
 );

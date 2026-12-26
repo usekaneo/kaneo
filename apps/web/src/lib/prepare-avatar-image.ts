@@ -13,7 +13,7 @@ function isSupportedOutputType(type: string) {
   return (SUPPORTED_OUTPUT_TYPES as readonly string[]).includes(type);
 }
 
-export function getCoverCropRect(width: number, height: number) {
+function getCoverCropRect(width: number, height: number) {
   const side = Math.min(width, height);
 
   return {

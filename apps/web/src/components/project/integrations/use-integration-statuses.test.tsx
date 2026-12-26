@@ -98,32 +98,7 @@ describe("useIntegrationStatuses", () => {
       expect(fetcher).toHaveBeenCalledWith("p1");
     expect(result.current.statuses.github.state).toBe("disconnected");
   });
-  it("keeps pending requests unknown until configuration arrives", async () => {
-    let resolve!: (value: unknown) => void;
-    fetchers.github.mockReturnValue(
-      new Promise((done) => {
-        resolve = done;
-      }),
-    );
-    const { result } = renderHook(() => useIntegrationStatuses("p1"), {
-      wrapper,
-    });
-    expect(result.current.statuses.github.state).toBe("loading");
-    await act(async () => {
-      resolve({
-        repositoryOwner: "acme",
-        repositoryName: "web",
-        isActive: true,
-      });
-    });
-    await waitFor(() =>
-      expect(result.current.statuses.github).toEqual({
-        state: "connected",
-        detail: "acme/web",
-      }),
-    );
-  });
-  it("starts with an unknown status when switching projects", async () => {
+  it("hides repository details until the current project loads", async () => {
     fetchers.github.mockImplementation((projectId: string) =>
       projectId === "p1"
         ? Promise.resolve({
@@ -137,8 +112,12 @@ describe("useIntegrationStatuses", () => {
       ({ projectId }) => useIntegrationStatuses(projectId),
       { initialProps: { projectId: "p1" }, wrapper },
     );
+    expect(result.current.statuses.github.state).toBe("loading");
     await waitFor(() =>
-      expect(result.current.statuses.github.state).toBe("connected"),
+      expect(result.current.statuses.github).toEqual({
+        state: "connected",
+        detail: "acme/web",
+      }),
     );
     rerender({ projectId: "p2" });
     expect(result.current.statuses.github.state).toBe("loading");
@@ -176,10 +155,6 @@ describe("useIntegrationStatuses", () => {
   });
 
   it.each([
-    {
-      data: { repositoryOwner: "acme", repositoryName: "web", isActive: true },
-      expected: { state: "connected", detail: "acme/web" },
-    },
     {
       data: { repositoryOwner: "acme", repositoryName: "web", isActive: null },
       expected: { state: "paused", detail: "acme/web" },

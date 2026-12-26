@@ -57,6 +57,7 @@ beforeEach(() => {
           taskNumber: 2,
         },
         { type: "task", id: "current", title: "Current task" },
+        { type: "task", id: "linked", title: "Linked task" },
       ],
     },
     isFetching: false,
@@ -84,35 +85,44 @@ function openPicker(direction: "parent" | "child") {
 }
 
 describe("SubtaskLinkPicker", () => {
-  it.each(["parent", "child"] as const)(
-    "links the selected %s in the correct direction",
-    async (direction) => {
-      openPicker(direction);
-      expect(screen.queryByText("Current task")).not.toBeInTheDocument();
-      fireEvent.click(await screen.findByText("Existing task"));
-      await waitFor(() => expect(mocks.close).toHaveBeenCalledOnce());
-      expect(mocks.create).toHaveBeenCalledWith({
-        sourceTaskId: direction === "parent" ? "candidate" : "current",
-        targetTaskId: direction === "parent" ? "current" : "candidate",
-        relationType: "subtask",
-        confirmExisting: true,
-      });
-    },
-  );
+  it("links a parent by click", async () => {
+    openPicker("parent");
+    fireEvent.click(await screen.findByText("Existing task"));
+    await waitFor(() => expect(mocks.close).toHaveBeenCalledOnce());
+    expect(mocks.create).toHaveBeenCalledExactlyOnceWith({
+      sourceTaskId: "candidate",
+      targetTaskId: "current",
+      relationType: "subtask",
+      confirmExisting: true,
+    });
+  });
 
-  it("does not offer already linked tasks", () => {
+  it("excludes self and linked tasks, then links a child by keyboard", async () => {
     mocks.relations.mockReturnValue({
       data: [
         {
           relationType: "subtask",
-          sourceTaskId: "candidate",
+          sourceTaskId: "linked",
           targetTaskId: "current",
         },
       ],
       isPending: false,
     });
     openPicker("child");
-    expect(screen.queryByText("Existing task")).not.toBeInTheDocument();
+    expect(screen.queryByText("Current task")).toBeNull();
+    expect(screen.queryByText("Linked task")).toBeNull();
+    const input = screen.getByPlaceholderText(
+      "tasks:subtasks.searchPlaceholder",
+    );
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(mocks.close).toHaveBeenCalledOnce());
+    expect(mocks.create).toHaveBeenCalledExactlyOnceWith({
+      sourceTaskId: "current",
+      targetTaskId: "candidate",
+      relationType: "subtask",
+      confirmExisting: true,
+    });
   });
 
   it("reports failed links and leaves the picker open", async () => {
@@ -131,15 +141,5 @@ describe("SubtaskLinkPicker", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "tasks:subtasks.searchError",
     );
-  });
-
-  it("supports selecting with the keyboard", async () => {
-    openPicker("child");
-    const input = screen.getByPlaceholderText(
-      "tasks:subtasks.searchPlaceholder",
-    );
-    fireEvent.keyDown(input, { key: "ArrowDown" });
-    fireEvent.keyDown(input, { key: "Enter" });
-    await waitFor(() => expect(mocks.create).toHaveBeenCalledOnce());
   });
 });

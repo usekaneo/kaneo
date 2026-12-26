@@ -86,9 +86,7 @@ beforeEach(() => {
       },
     ],
   });
-  mocks.getProject.mockImplementation(({ id }: { id: string }) => ({
-    data: id ? { id, slug: id === "life" ? "LIF" : "HOM" } : undefined,
-  }));
+  mocks.getProject.mockReturnValue({ data: undefined });
 });
 
 afterEach(() => {
@@ -181,39 +179,34 @@ describe("parent task link", () => {
     expect(screen.getByText("Parent task")).toBeInTheDocument();
   });
 
-  it("uses the parent's project for the label and destination", () => {
-    renderChild();
-    const button = screen.getByRole("button", {
-      name: /LIF-5\s*Parent task/,
-    });
-    expect(screen.queryByText("HOM-5")).not.toBeInTheDocument();
-    fireEvent.click(button);
-    expect(mocks.navigate).toHaveBeenCalledWith({
+  it("opens the right parent before and after its project label loads", () => {
+    const view = renderChild();
+    fireEvent.click(
+      screen.getByRole("button", { name: /Subtask of\s*Parent task/ }),
+    );
+    const destination = {
       to: "/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId",
       params: {
         workspaceId: "workspace",
         projectId: "life",
         taskId: "parent",
       },
-    });
-  });
-
-  it("opens the parent even while its project is loading", () => {
-    mocks.getProject.mockReturnValue({ data: undefined });
-    renderChild();
+    };
+    expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith(destination);
+    mocks.getProject.mockImplementation(({ id }: { id: string }) => ({
+      data: { id, slug: id === "life" ? "LIF" : "HOM" },
+    }));
+    view.rerender(
+      <TaskDetailsContent
+        taskId="child"
+        projectId="home"
+        workspaceId="workspace"
+      />,
+    );
     fireEvent.click(
-      screen.getByRole("button", {
-        name: /Subtask of\s*Parent task/,
-      }),
+      screen.getByRole("button", { name: /LIF-5\s*Parent task/ }),
     );
-    expect(mocks.navigate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        params: {
-          workspaceId: "workspace",
-          projectId: "life",
-          taskId: "parent",
-        },
-      }),
-    );
+    expect(mocks.navigate).toHaveBeenCalledTimes(2);
+    expect(mocks.navigate).toHaveBeenLastCalledWith(destination);
   });
 });

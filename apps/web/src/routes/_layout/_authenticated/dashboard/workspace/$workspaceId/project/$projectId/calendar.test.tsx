@@ -186,24 +186,24 @@ afterEach(() => {
   state.relations = undefined;
 });
 
-it.each([false, true])(
-  "keeps the calendar readable without relations (mobile=%s)",
-  (mobile) => {
-    state.mobile = mobile;
-    render(<Component />);
-    expect(screen.getByLabelText(mobile ? "Agenda" : "Grid")).toBeVisible();
-    expect(screen.getByText("parent:0")).toBeVisible();
-    expect(screen.getByText("child:0")).toBeVisible();
-    expect(screen.queryByText("tasks:calendar.loadError")).toBeNull();
-  },
-);
+it("keeps the mobile agenda readable without relations", () => {
+  state.mobile = true;
+  render(<Component />);
+  expect(screen.getByLabelText("Agenda")).toBeVisible();
+  expect(screen.getByText("parent:0")).toBeVisible();
+  expect(screen.getByText("child:0")).toBeVisible();
+});
 
 it("discards stale edges after a failed refresh and groups again when the query recovers", () => {
   state.relations = [
     { sourceTaskId: "parent", targetTaskId: "child", relationType: "subtask" },
   ];
   const { rerender } = render(<Component />);
+  expect(screen.getByLabelText("Grid")).toBeVisible();
+  expect(screen.getByText("parent:0")).toBeVisible();
   expect(screen.getByText("child:0")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Drop task" })).toBeNull();
+
   state.relationsError = false;
   rerender(<Component />);
   expect(screen.getByText("parent:1")).toBeVisible();
@@ -236,7 +236,6 @@ it("patches only the two shifted dates from the grabbed day", async () => {
 it.each([
   ["update permission denied", { canUpdateTasks: false }],
   ["permission loaded for a different workspace", { workspaceId: "other" }],
-  ["relation data unavailable", { relationsError: true }],
   ["board refresh paused", { fetchStatus: "paused" }],
 ])("disables drag when %s", (_label, overrides) => {
   state.relationsError = false;

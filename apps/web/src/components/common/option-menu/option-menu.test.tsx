@@ -52,6 +52,13 @@ describe("OptionMenu", () => {
   it("picks an option by its number", () => {
     const { onSelect, input } = renderMenu();
 
+    expect(screen.getByRole("option", { name: "Done" })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    expect(screen.getByRole("option", { name: /To Do/ })).not.toHaveAttribute(
+      "aria-current",
+    );
     fireEvent.keyDown(input, { key: "2" });
 
     expect(onSelect).toHaveBeenCalledWith("done");
@@ -72,17 +79,5 @@ describe("OptionMenu", () => {
     fireEvent.keyDown(input, { key: "1" });
 
     expect(onSelect).not.toHaveBeenCalled();
-  });
-
-  it("marks the current value", () => {
-    renderMenu();
-
-    expect(screen.getByRole("option", { name: "Done" })).toHaveAttribute(
-      "aria-current",
-      "true",
-    );
-    expect(screen.getByRole("option", { name: /To Do/ })).not.toHaveAttribute(
-      "aria-current",
-    );
   });
 });

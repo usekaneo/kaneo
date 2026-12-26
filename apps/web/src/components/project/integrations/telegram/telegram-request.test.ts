@@ -18,12 +18,19 @@ function values(overrides: Partial<TelegramFormValues> = {}) {
 }
 
 describe("buildTelegramRequest", () => {
-  it("rejects a topic ID that is not a positive number", () => {
+  it("rejects an empty chat ID", () => {
+    expect(buildTelegramRequest(values({ chatId: " " }), false)).toMatchObject({
+      kind: "invalid",
+      field: "chatId",
+    });
+  });
+
+  it("rejects a zero or non-decimal topic ID", () => {
     expect(
       buildTelegramRequest(values({ threadId: "0" }), false),
     ).toMatchObject({ kind: "invalid", field: "threadId" });
     expect(
-      buildTelegramRequest(values({ threadId: "abc" }), true),
+      buildTelegramRequest(values({ threadId: "1e2" }), true),
     ).toMatchObject({ kind: "invalid", field: "threadId" });
   });
 
@@ -34,19 +41,6 @@ describe("buildTelegramRequest", () => {
     expect(
       buildTelegramRequest(values({ botToken: "not-a-token" }), true),
     ).toMatchObject({ kind: "invalid", field: "botToken" });
-  });
-
-  it("creates with optional fields left out", () => {
-    expect(buildTelegramRequest(values({ threadId: "42" }), false)).toEqual({
-      kind: "create",
-      json: {
-        botToken: token,
-        chatId: "-1001234567890",
-        threadId: 42,
-        chatLabel: undefined,
-        events: toChatEvents(),
-      },
-    });
   });
 
   it("keeps the saved token and clears optional fields on update", () => {

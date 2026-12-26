@@ -90,15 +90,19 @@ describe("bounded board cache updates", () => {
     expect(sorted?.columns[0].tasks.map((task) => task.id)).toEqual(["b", "a"]);
   });
 
-  it("preserves metadata and the assignee when updating a single field", () => {
+  it("restores a 64 KiB description without losing the assignee or metadata", () => {
     const client = new QueryClient();
-    client.setQueryData(["tasks", "p"], board());
-    updateBoardTaskCache(client, "p", "a", { title: "new" });
+    const current = board();
+    current.columns[0].tasks[0].descriptionDeferred = true;
+    client.setQueryData(["tasks", "p"], current);
+    const description = "x".repeat(64 * 1024);
+    updateBoardTaskCache(client, "p", "a", { description });
     expect(
       client.getQueryData<ProjectWithTasks>(["tasks", "p"])?.columns[0]
         .tasks[0],
     ).toMatchObject({
-      title: "new",
+      description,
+      descriptionDeferred: false,
       assigneeId: "u",
       labels: [{ id: "label" }],
       subtaskCounts: { completed: 1, total: 3 },

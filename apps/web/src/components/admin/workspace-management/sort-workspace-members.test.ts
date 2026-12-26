@@ -4,9 +4,9 @@ import { sortWorkspaceMembers } from "./sort-workspace-members";
 describe("sortWorkspaceMembers", () => {
   it("lists owners first and keeps everyone else in order", () => {
     const members = [
-      { id: "a", role: "member" },
+      { id: "a", role: "owners" },
       { id: "b", role: "owner" },
-      { id: "c", role: "viewer" },
+      { id: "c", role: "admin" },
       { id: "d", role: "admin,owner" },
     ];
 

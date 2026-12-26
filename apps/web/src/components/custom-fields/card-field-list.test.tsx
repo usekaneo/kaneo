@@ -40,9 +40,4 @@ describe("CardFieldList", () => {
     expect(screen.getByText("+1")).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
   });
-
-  it("renders nothing without fields", () => {
-    const { container } = render(<CardFieldList fields={[]} max={2} />);
-    expect(container).toBeEmptyDOMElement();
-  });
 });

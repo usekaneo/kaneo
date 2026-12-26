@@ -5,15 +5,15 @@ const ada = {
   id: "ada",
   name: "Ada Lovelace",
   email: "ada@example.com",
-  role: "user,admin",
+  role: "user,support",
 };
 
 describe("buildUserUpdate", () => {
-  it("trims the name and normalizes the email", () => {
+  it("normalizes names and email without replacing a current custom role", () => {
     expect(
       buildUserUpdate(
         ada,
-        { name: "  Ada  ", email: " ADA@Example.com ", role: "admin" },
+        { name: "  Ada  ", email: " ADA@Example.com ", role: "support" },
         "someone-else",
       ),
     ).toEqual({ userId: "ada", name: "Ada", email: "ada@example.com" });
@@ -34,16 +34,6 @@ describe("buildUserUpdate", () => {
         "someone-else",
       ),
     ).toBeNull();
-  });
-
-  it("assigns the chosen role on its own", () => {
-    expect(
-      buildUserUpdate(
-        ada,
-        { name: "Ada", email: "ada@example.com", role: "support" },
-        "someone-else",
-      ),
-    ).toMatchObject({ role: "support" });
   });
 
   it("never changes your own role", () => {

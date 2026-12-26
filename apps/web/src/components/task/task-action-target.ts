@@ -29,7 +29,7 @@ function findField(element: HTMLElement) {
   return element;
 }
 
-export function findTaskAction(name: TaskActionName) {
+function findTaskAction(name: TaskActionName) {
   const candidates = document.querySelectorAll<HTMLElement>(
     `[data-task-view] [data-task-action="${name}"]`,
   );

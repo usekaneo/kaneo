@@ -16,12 +16,6 @@ const empty: BoardFilters = {
 };
 
 describe("toWorkspaceBoardQuery", () => {
-  it("sends nothing but the completion flag when no filter is set", () => {
-    expect(toWorkspaceBoardQuery(empty, false)).toEqual({
-      includeCompleted: "false",
-    });
-  });
-
   it("joins multi-value filters with commas", () => {
     expect(
       toWorkspaceBoardQuery(
@@ -128,21 +122,11 @@ describe("toWorkspaceBoardQuery", () => {
     ).toBe("w1");
   });
 
-  it("keeps undated tasks a client-side filter", () => {
-    const query = toWorkspaceBoardQuery(
-      { ...empty, dueDate: ["noDueDate", "dueThisWeek"] },
-      false,
-    );
-    expect(query.dueAfter).toBeUndefined();
-    expect(query.dueBefore).toBeUndefined();
-  });
-
   it("keeps a week next to a custom date condition a client-side filter", () => {
     const query = toWorkspaceBoardQuery(
       { ...empty, dueDate: ["dueThisWeek", "after:2026-12-01"] },
       false,
     );
-    expect(query.dueAfter).toBeUndefined();
-    expect(query.dueBefore).toBeUndefined();
+    expect(query).toEqual({ includeCompleted: "false" });
   });
 });

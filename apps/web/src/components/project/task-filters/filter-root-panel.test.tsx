@@ -16,10 +16,6 @@ vi.mock("react-i18next", async (importOriginal) => ({
 
 beforeEach(() => {
   vi.useFakeTimers();
-  // The submenu opens to the left of the root list.
-  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
-    DOMRect.fromRect({ x: 0, y: 0, width: 200, height: 300 }),
-  );
 });
 
 afterEach(() => {
@@ -56,7 +52,10 @@ const advance = (ms: number) =>
     vi.advanceTimersByTime(ms);
   });
 
-const openLabelsSubmenu = () => {
+const openLabelsSubmenu = (x = 0) => {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+    DOMRect.fromRect({ x, y: 0, width: 200, height: 300 }),
+  );
   render(<FilterRootPanel subjects={subjects} />);
   fireEvent.pointerMove(row("Labels"), { clientX: 300, clientY: 20 });
   fireEvent.pointerEnter(row("Labels"));
@@ -81,12 +80,14 @@ it("keeps the submenu open while the pointer crosses a sibling toward it", () =>
   expect(screen.queryByText("Alice")).not.toBeInTheDocument();
 });
 
-it("switches to the sibling once the pointer stops on it", () => {
-  openLabelsSubmenu();
+it("waits for the pointer to stop when the submenu flips to the right", () => {
+  openLabelsSubmenu(400);
 
   fireEvent.pointerEnter(row("Assignee"));
-  fireEvent.pointerMove(row("Assignee"), { clientX: 280, clientY: 40 });
-  advance(240);
+  fireEvent.pointerMove(row("Assignee"), { clientX: 320, clientY: 40 });
+  advance(120);
+  expect(screen.getByText("Bug")).toBeInTheDocument();
+  advance(120);
   expect(screen.getByText("Alice")).toBeInTheDocument();
   expect(screen.queryByText("Bug")).not.toBeInTheDocument();
 });
@@ -95,7 +96,7 @@ it("switches right away when the pointer moves away from the submenu", () => {
   openLabelsSubmenu();
 
   fireEvent.pointerEnter(row("Assignee"));
-  fireEvent.pointerMove(row("Assignee"), { clientX: 300, clientY: 40 });
+  fireEvent.pointerMove(row("Assignee"), { clientX: 320, clientY: 40 });
   advance(120);
   expect(screen.getByText("Alice")).toBeInTheDocument();
 });
@@ -110,4 +111,21 @@ it("still opens the highlighted submenu right away with ArrowRight", () => {
   fireEvent.keyDown(input, { key: "ArrowRight" });
   expect(screen.getByText("Alice")).toBeInTheDocument();
   expect(screen.queryByText("Bug")).not.toBeInTheDocument();
+});
+
+it("searches core and custom values and toggles only the matching subject", () => {
+  const size: FilterSubject = {
+    ...subject("customField:size", "Size", "Large"),
+    kind: "customField",
+  };
+  const priority = subject("priority", "Priority", "Low");
+  render(<FilterRootPanel subjects={[priority, size]} />);
+  expect(screen.getByText("tasks:common.customFields")).toBeVisible();
+
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: " L " } });
+  expect(row("Low")).toHaveTextContent("Priority");
+  expect(row("Large")).toHaveTextContent("Size");
+  fireEvent.click(row("Large"));
+  expect(size.onToggle).toHaveBeenCalledWith("Large");
+  expect(priority.onToggle).not.toHaveBeenCalled();
 });

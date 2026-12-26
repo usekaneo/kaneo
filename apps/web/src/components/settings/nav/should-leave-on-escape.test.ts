@@ -39,18 +39,15 @@ describe("shouldLeaveOnEscape", () => {
     expect(shouldLeaveOnEscape(escapeFrom(input), document)).toBe(false);
   });
 
-  it.each(["switch", "checkbox", "radio"])(
-    "leaves Escape to a focused %s control",
-    (role) => {
-      const control = document.createElement("button");
-      control.setAttribute("role", role);
-      const child = document.createElement("span");
-      control.append(child);
-      document.body.append(control);
-      expect(shouldLeaveOnEscape(escapeFrom(control), document)).toBe(false);
-      expect(shouldLeaveOnEscape(escapeFrom(child), document)).toBe(false);
-    },
-  );
+  it("leaves Escape to a focused switch or its children", () => {
+    const control = document.createElement("button");
+    control.setAttribute("role", "switch");
+    const child = document.createElement("span");
+    control.append(child);
+    document.body.append(control);
+    expect(shouldLeaveOnEscape(escapeFrom(control), document)).toBe(false);
+    expect(shouldLeaveOnEscape(escapeFrom(child), document)).toBe(false);
+  });
 
   it("leaves Escape to buttons within a settings form", () => {
     const form = document.createElement("form");
@@ -70,36 +67,29 @@ describe("shouldLeaveOnEscape", () => {
     );
   });
 
-  it.each(["toast-popup", "tooltip-popup"])("ignores a visible %s", (slot) => {
+  it("ignores a visible toast", () => {
     const popup = document.createElement("div");
-    popup.dataset.slot = slot;
+    popup.dataset.slot = "toast-popup";
     document.body.append(popup);
 
     expect(shouldLeaveOnEscape(escapeFrom(document.body), document)).toBe(true);
   });
 
-  it.each([
-    "dialog-popup",
-    "alert-dialog-popup",
-    "sheet-popup",
-    "menu-popup",
-    "select-popup",
-    "combobox-popup",
-    "autocomplete-popup",
-    "popover-popup",
-    "command-dialog-popup",
-    "preview-card-content",
-  ])("leaves Escape to an open %s", (slot) => {
-    const popup = document.createElement("div");
-    popup.dataset.slot = slot;
-    document.body.append(popup);
-
-    expect(shouldLeaveOnEscape(escapeFrom(document.body), document)).toBe(
-      false,
-    );
-    popup.setAttribute("data-closed", "");
-    expect(shouldLeaveOnEscape(escapeFrom(document.body), document)).toBe(true);
-  });
+  it.each(["sheet-popup", "select-popup", "preview-card-content"])(
+    "leaves Escape to an open %s",
+    (slot) => {
+      const popup = document.createElement("div");
+      popup.dataset.slot = slot;
+      document.body.append(popup);
+      expect(shouldLeaveOnEscape(escapeFrom(document.body), document)).toBe(
+        false,
+      );
+      popup.setAttribute("data-closed", "");
+      expect(shouldLeaveOnEscape(escapeFrom(document.body), document)).toBe(
+        true,
+      );
+    },
+  );
 
   it("ignores a mounted popup inside a hidden container", () => {
     const positioner = document.createElement("div");

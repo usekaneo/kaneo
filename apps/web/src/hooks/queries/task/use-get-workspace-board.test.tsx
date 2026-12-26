@@ -23,37 +23,6 @@ function wrapper(client: QueryClient) {
   );
 }
 
-it("skips progress snapshots when refreshing a cached board", async () => {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  getWorkspaceBoard.mockResolvedValue({ id: "workspace-board:w", columns: [] });
-  const { result } = renderHook(
-    () => useGetWorkspaceBoard("w", { includeCompleted: "false" }),
-    { wrapper: wrapper(client) },
-  );
-  await waitFor(() => expect(result.current.data).toBeDefined());
-
-  await act(() => result.current.refetch());
-  expect(getWorkspaceBoard).toHaveBeenCalledTimes(2);
-  expect(getWorkspaceBoard.mock.calls[1][3]).toBeUndefined();
-});
-
-it("waits while disabled", async () => {
-  const client = new QueryClient();
-  renderHook(
-    () =>
-      useGetWorkspaceBoard(
-        "w",
-        { includeCompleted: "false" },
-        { enabled: false },
-      ),
-    { wrapper: wrapper(client) },
-  );
-  await new Promise((resolve) => setTimeout(resolve, 10));
-  expect(getWorkspaceBoard).not.toHaveBeenCalled();
-});
-
 it("discards a field read that started before the workspace board poll", async () => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
@@ -63,9 +32,12 @@ it("discards a field read that started before the workspace board poll", async (
     projects: [{ id: "p" }],
     columns: [],
   });
-  const { result } = renderHook(() => useGetWorkspaceBoard("w", {}), {
-    wrapper: wrapper(client),
-  });
+  const { result, rerender } = renderHook(
+    (enabled: boolean) => useGetWorkspaceBoard("w", {}, { enabled }),
+    { wrapper: wrapper(client), initialProps: false },
+  );
+  expect(getWorkspaceBoard).not.toHaveBeenCalled();
+  rerender(true);
   await waitFor(() => expect(result.current.data).toBeDefined());
   const queryKey = ["custom-field-values", "p"];
   let finishOld!: (value: string[]) => void;
@@ -78,6 +50,7 @@ it("discards a field read that started before the workspace board poll", async (
   });
   expect(read).toHaveBeenCalledOnce();
   await act(() => result.current.refetch());
+  expect(getWorkspaceBoard.mock.calls[1][3]).toBeUndefined();
   await act(async () => finishOld(["stale"]));
   expect(read).toHaveBeenCalledTimes(2);
   expect(client.getQueryData(queryKey)).toEqual(["current"]);

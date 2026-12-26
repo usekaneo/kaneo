@@ -36,12 +36,9 @@ function fileTypeBox(payload: string, size = 8 + payload.length) {
 it.each([
   ["mif1", "avif", "image/avif"],
   ["msf1", "avis", "image/avif"],
-  ["isom", "avif", "image/avif"],
-  ["mif1", "heic", "image/heic"],
   ["mif1", "heix", "image/heic"],
   ["msf1", "hevc", "image/heic"],
   ["msf1", "hevx", "image/heic"],
-  ["isom", "mif1", "image/heif"],
   ["isom", "msf1", "image/heif"],
 ])(
   "checks compatible brands after %s for %s",

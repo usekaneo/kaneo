@@ -36,20 +36,40 @@ const tasks = Array.from({ length: 18 }, (_, index) => ({
 }));
 
 describe("MonthGrid visibility settings", () => {
-  it("keeps the default three bars plus an overflow hint", () => {
+  it("opens a hidden task from the whole day's list, then closes it", async () => {
+    const onOpenTask = vi.fn();
+    const parent = {
+      ...tasks[9],
+      subtasks: [{ id: "child", title: "Child" }],
+    };
     render(
       <MonthGrid
         weeks={[week]}
-        tasks={tasks}
+        tasks={tasks.map((task) => (task.id === parent.id ? parent : task))}
         visibleMonth={week[0]}
         maxLanes={3}
-        onOpenTask={vi.fn()}
+        projectSlug="KAN"
+        onOpenTask={onOpenTask}
       />,
     );
+
     expect(screen.getAllByRole("button", { name: /open task/ })).toHaveLength(
       3,
     );
-    expect(screen.getByText("+15 more")).toBeInTheDocument();
+    expect(screen.queryByText("Task 9")).toBeNull();
+    const more = screen.getByRole("button", {
+      name: "tasks:calendar.dayTasksAriaLabel",
+    });
+    expect(more).toHaveTextContent("+15 more");
+    fireEvent.click(more);
+    expect(await screen.findByText("KAN-9")).toBeVisible();
+    expect(screen.getAllByText("Task 0")).toHaveLength(2);
+    expect(screen.getByText("Task 9").closest("button")).toContainElement(
+      screen.getByText("Child"),
+    );
+    fireEvent.click(screen.getByText("Child"));
+    expect(onOpenTask).toHaveBeenCalledExactlyOnceWith(parent.id);
+    expect(screen.queryByText("Task 9")).toBeNull();
   });
 
   it("respects the lane cap when titles wrap", () => {
@@ -148,37 +168,11 @@ describe("MonthGrid visibility settings", () => {
     expect(
       screen.getByRole("button", { name: "Task 0: open task" }),
     ).toHaveAttribute("draggable", "false");
-  });
-
-  it("retains multi-day tasks on every covered date when cards are wrapped", () => {
-    const spanning = [
-      {
-        id: "spanning",
-        title: "Multi-day",
-        number: 200,
-        status: "in-progress",
-        scheduleStart: week[1],
-        scheduleEnd: week[3],
-      },
-    ];
-    render(
-      <MonthGrid
-        weeks={[week]}
-        tasks={spanning}
-        visibleMonth={week[0]}
-        maxLanes={3}
-        wrapTaskTitles
-        showAllTasks
-        onOpenTask={vi.fn()}
-      />,
-    );
-    expect(screen.getAllByText("Multi-day")).toHaveLength(3);
-    expect(screen.getByTestId("calendar-day-2026-08-03")).toContainElement(
-      screen.getAllByText("Multi-day")[0],
-    );
-    expect(screen.getByTestId("calendar-day-2026-08-05")).toContainElement(
-      screen.getAllByText("Multi-day")[2],
-    );
+    expect(
+      screen.queryByRole("button", {
+        name: "tasks:calendar.dayTasksAriaLabel",
+      }),
+    ).toBeNull();
   });
 
   it("retains the grabbed day when dragging a wrapped copy", () => {
@@ -194,6 +188,10 @@ describe("MonthGrid visibility settings", () => {
         onMoveTask={onMoveTask}
         onOpenTask={vi.fn()}
       />,
+    );
+    expect(screen.getAllByText("Task 0")).toHaveLength(3);
+    expect(screen.getByTestId("calendar-day-2026-08-02")).toContainElement(
+      screen.getAllByText("Task 0")[0],
     );
     const weekRow = screen.getByTestId(
       "calendar-day-2026-08-02",
@@ -240,7 +238,7 @@ describe("MonthGrid visibility settings", () => {
       />,
     );
     const weekRow = container.querySelector<HTMLElement>(
-      "[style*='grid-template-rows']",
+      "[data-calendar-week]",
     );
     expect(weekRow).not.toBeNull();
     vi.spyOn(weekRow!, "getBoundingClientRect").mockReturnValue({
@@ -300,7 +298,7 @@ describe("MonthGrid visibility settings", () => {
     const { container, rerender } = render(
       <MonthGrid {...props} tasks={[original]} />,
     );
-    const row = container.querySelector("[style*='grid-template-rows']")!;
+    const row = container.querySelector("[data-calendar-week]")!;
     vi.spyOn(row, "getBoundingClientRect").mockReturnValue({
       left: 0,
       width: 700,

@@ -250,9 +250,15 @@ describe("cross-project subtask progress", () => {
     mocks.deleteRelation.mockResolvedValue({});
     renderCrossProjectChild(false);
     expect(mocks.getMembers).toHaveBeenCalledWith("workspace-1");
-    fireEvent.click(
-      screen.getByRole("button", { name: "tasks:subtasks.removeChild" }),
-    );
+    const button = screen.getByRole("button", {
+      name: "tasks:subtasks.removeChild",
+    });
+    fireEvent.mouseDown(button);
+    button.focus();
+    expect(fireEvent.keyDown(button, { key: "Enter" })).toBe(true);
+    expect(fireEvent.keyDown(button, { key: " " })).toBe(true);
+    expect(mocks.navigate).not.toHaveBeenCalled();
+    fireEvent.click(button);
     await waitFor(() =>
       expect(mocks.deleteRelation).toHaveBeenCalledWith("relation"),
     );
@@ -294,17 +300,6 @@ describe("cross-project subtask progress", () => {
     expect(screen.getByRole("button", { name: "Child" })).toBeInTheDocument();
   });
 
-  it("does not intercept keyboard activation of the unlink button", () => {
-    renderCrossProjectChild(false);
-    const button = screen.getByRole("button", {
-      name: "tasks:subtasks.removeChild",
-    });
-    fireEvent.mouseDown(button);
-    button.focus();
-    expect(fireEvent.keyDown(button, { key: "Enter" })).toBe(true);
-    expect(fireEvent.keyDown(button, { key: " " })).toBe(true);
-    expect(mocks.navigate).not.toHaveBeenCalled();
-  });
   it("does not intercept keyboard input in the create dialog", () => {
     renderCrossProjectChild(false);
     fireEvent.mouseDown(screen.getByRole("button", { name: "Child" }));
@@ -359,32 +354,6 @@ describe("cross-project subtask progress", () => {
     },
   );
   it.each([true, false])(
-    "toggles completion=%s using the child's columns",
-    async (completed) => {
-      mocks.fetchColumns.mockResolvedValue([
-        { slug: "queued", isFinal: false },
-        { slug: "shipped", isFinal: true },
-      ]);
-      renderCrossProjectChild(completed);
-      expect(screen.getByText(completed ? "1/1" : "0/1")).toBeVisible();
-      const toggle = screen.getByRole("button", {
-        name: "tasks:subtasks.completeAria",
-      });
-      expect(toggle).toHaveAttribute("aria-pressed", String(completed));
-      fireEvent.click(toggle);
-      await waitFor(() =>
-        expect(mocks.updateStatus).toHaveBeenCalledWith(
-          expect.objectContaining({
-            id: "child",
-            projectId: "child-project",
-            status: completed ? "queued" : "shipped",
-          }),
-        ),
-      );
-      expect(mocks.fetchColumns).toHaveBeenCalledWith("child-project");
-    },
-  );
-  it.each([true, false])(
     "uses displayed completion=%s and skips a status shared by open and final columns",
     async (completed) => {
       mocks.fetchColumns.mockResolvedValue([
@@ -394,15 +363,18 @@ describe("cross-project subtask progress", () => {
         { slug: "shipped", isFinal: true },
       ]);
       renderCrossProjectChild(completed, "review");
+      expect(screen.getByText(completed ? "1/1" : "0/1")).toBeVisible();
       const toggle = screen.getByRole("button", {
         name: "tasks:subtasks.completeAria",
       });
       expect(toggle).toHaveAttribute("aria-pressed", String(completed));
       fireEvent.click(toggle);
       await waitFor(() => expect(mocks.updateStatus).toHaveBeenCalledOnce());
+      expect(mocks.fetchColumns).toHaveBeenCalledWith("child-project");
       expect(mocks.updateStatus).toHaveBeenCalledWith(
         expect.objectContaining({
           id: "child",
+          projectId: "child-project",
           status: completed ? "queued" : "shipped",
         }),
       );
@@ -429,17 +401,4 @@ describe("cross-project subtask progress", () => {
       expect(mocks.updateStatus).not.toHaveBeenCalled();
     },
   );
-  it("does not invent a status when the workflow has no final column", async () => {
-    mocks.fetchColumns.mockResolvedValue([{ slug: "queued", isFinal: false }]);
-    renderCrossProjectChild(false);
-    fireEvent.click(
-      screen.getByRole("button", { name: "tasks:subtasks.completeAria" }),
-    );
-    await waitFor(() =>
-      expect(mocks.toastError).toHaveBeenCalledWith(
-        "tasks:subtasks.noCompletionColumn",
-      ),
-    );
-    expect(mocks.updateStatus).not.toHaveBeenCalled();
-  });
 });

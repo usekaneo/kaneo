@@ -38,17 +38,6 @@ it("sends the picker's time zone for both individual and bulk due days", async (
   expect(send).toHaveBeenLastCalledWith({ json: { ...update, value: null } });
 });
 
-it("preserves the backlog precondition without adding a date zone", async () => {
-  const update = {
-    taskIds: ["one"],
-    operation: "updateStatus" as const,
-    value: "to-do",
-    expectedBacklog: { projectId: "project", columnId: "column" },
-  };
-  await bulkOperation(update);
-  expect(send).toHaveBeenLastCalledWith({ json: update });
-});
-
 it.each(["Asia/Bangkok", undefined])(
   "keeps the original due instant and zone (%s) when changing a title",
   async (dueDateTimeZone) => {

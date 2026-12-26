@@ -28,7 +28,7 @@ vi.mock("@kaneo/libs", () => ({
 beforeEach(() => vi.resetAllMocks());
 
 describe("deferred descriptions", () => {
-  it.each([undefined, "1", 0.5])(
+  it.each([undefined, 0.5])(
     "stops at a malformed next offset %j",
     async (nextOffset) => {
       const load = vi

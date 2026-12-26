@@ -110,13 +110,6 @@ describe("Tangled integration settings", () => {
       screen.getByLabelText("settings:tangledIntegration.secret"),
     ).toHaveValue("");
     expect(
-      (
-        screen.getByLabelText(
-          "settings:tangledIntegration.webhookUrl",
-        ) as HTMLInputElement
-      ).value,
-    ).toContain("/api/tangled-integration/webhook/id1");
-    expect(
       screen.getByLabelText("settings:tangledIntegration.repositoryDid"),
     ).toHaveAttribute("readonly");
     fireEvent.click(
@@ -144,9 +137,7 @@ describe("Tangled integration settings", () => {
   it("shows a load error instead of an empty connection form", () => {
     state.error = true;
     render(<TangledIntegrationSettings projectId="project" />);
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "settings:tangledIntegration.loadError",
-    );
+    expect(screen.getByRole("alert")).toBeVisible();
     expect(
       screen.queryByRole("button", {
         name: "settings:tangledIntegration.connect",

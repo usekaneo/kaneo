@@ -58,21 +58,7 @@ describe("NotifyMeSection", () => {
     updatePreferences.mockResolvedValue(undefined);
   });
 
-  it("saves a switch immediately", () => {
-    render(<NotifyMeSection preferences={preferences} />);
-
-    fireEvent.click(
-      screen.getByRole("switch", {
-        name: "settings:notificationsPage.eventTaskAssignments",
-      }),
-    );
-
-    expect(updatePreferences).toHaveBeenCalledWith({
-      taskAssignmentEnabled: false,
-    });
-  });
-
-  it("restores a switch when saving it fails", async () => {
+  it("saves a switch immediately and restores it on failure", async () => {
     updatePreferences.mockRejectedValueOnce(new Error("nope"));
     render(<NotifyMeSection preferences={preferences} />);
     const toggle = screen.getByRole("switch", {
@@ -81,26 +67,12 @@ describe("NotifyMeSection", () => {
 
     await act(async () => {
       fireEvent.click(toggle);
+      expect(updatePreferences).toHaveBeenCalledWith({
+        taskStatusChangeEnabled: false,
+      });
     });
 
     expect(toggle.getAttribute("aria-checked")).toBe("true");
-  });
-
-  it("saves a valid lead time after a short pause", () => {
-    vi.useFakeTimers();
-    render(<NotifyMeSection preferences={preferences} />);
-
-    fireEvent.change(leadTimeInput(), { target: { value: "2" } });
-    expect(updatePreferences).not.toHaveBeenCalled();
-
-    act(() => {
-      vi.advanceTimersByTime(LEAD_TIME_SAVE_DELAY_MS);
-    });
-
-    expect(updatePreferences).toHaveBeenCalledTimes(1);
-    expect(updatePreferences).toHaveBeenCalledWith({
-      dueDateReminderLeadTimeMinutes: 2880,
-    });
   });
 
   it("shows the inline error and does not save a cleared lead time", () => {
@@ -201,8 +173,12 @@ describe("NotifyMeSection", () => {
     vi.useFakeTimers();
     render(<NotifyMeSection preferences={preferences} />);
     fireEvent.change(leadTimeInput(), { target: { value: "2" } });
+    expect(updatePreferences).not.toHaveBeenCalled();
     await act(async () => {
       vi.advanceTimersByTime(LEAD_TIME_SAVE_DELAY_MS);
+    });
+    expect(updatePreferences).toHaveBeenCalledExactlyOnceWith({
+      dueDateReminderLeadTimeMinutes: 2880,
     });
     updatePreferences.mockRejectedValueOnce(new Error("failed"));
     fireEvent.change(leadTimeInput(), { target: { value: "3" } });

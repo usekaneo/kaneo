@@ -92,11 +92,6 @@ describe("useGetTasks", () => {
       wrapper: Wrapper,
     });
     await waitFor(() => expect(result.current.data).toEqual(updated));
-    expect(getPublicProject).toHaveBeenCalledWith(
-      { id: "public-parent" },
-      expect.any(AbortSignal),
-      expect.any(Function),
-    );
   });
 
   it("refreshes cached parent progress on return without a parent socket", async () => {
@@ -226,28 +221,7 @@ it("does not restart a cancelled initial board after a queued local invalidation
   expect(queryClient.getQueryData(["tasks", "cancelled"])).toBeUndefined();
 });
 
-it("keeps board refetches working after a passive cache reader mounts", async () => {
-  const previous = { id: "active", slug: "OLD", columns: [] };
-  const updated = { ...previous, slug: "NEW" };
-  getTasks.mockResolvedValueOnce(previous).mockResolvedValueOnce(updated);
-
-  renderHook(() => useGetTasks("active"), { wrapper: Wrapper });
-  await waitFor(() =>
-    expect(queryClient.getQueryData(["tasks", "active"])).toEqual(previous),
-  );
-
-  const reader = renderHook(() => useCachedProject((project) => project.slug), {
-    wrapper: Wrapper,
-  });
-  expect(reader.result.current).toBe("OLD");
-  await act(async () => {
-    await queryClient.invalidateQueries({ queryKey: ["tasks", "active"] });
-  });
-  await waitFor(() => expect(reader.result.current).toBe("NEW"));
-  expect(getTasks).toHaveBeenCalledTimes(2);
-});
-
-it("lets passive readers select a first page without caching a partial board", async () => {
+it("keeps passive readers current through first-page progress and refetch", async () => {
   let complete!: (board: unknown) => void;
   const firstPage = { id: "active", slug: "FIRST", columns: [] };
   const final = { ...firstPage, slug: "FINAL" };
@@ -267,4 +241,11 @@ it("lets passive readers select a first page without caching a partial board", a
   expect(queryClient.getQueryData(["tasks", "active"])).toBeUndefined();
   act(() => complete(final));
   await waitFor(() => expect(reader.result.current).toBe("FINAL"));
+
+  getTasks.mockResolvedValueOnce({ ...final, slug: "UPDATED" });
+  await act(async () => {
+    await queryClient.invalidateQueries({ queryKey: ["tasks", "active"] });
+  });
+  await waitFor(() => expect(reader.result.current).toBe("UPDATED"));
+  expect(getTasks).toHaveBeenCalledTimes(2);
 });

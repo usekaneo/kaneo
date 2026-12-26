@@ -29,7 +29,7 @@ function updateTaskLabels(
   };
 }
 
-export function updateTaskLabelsInProject(
+function updateTaskLabelsInProject(
   project: ProjectWithTasks,
   taskId: string,
   updater: TaskLabelsUpdater,

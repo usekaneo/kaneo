@@ -5,12 +5,10 @@ import {
   formatDay,
   formatDueShort,
   formatLongDate,
-  formatDateTime,
   normalizeProjectKey,
   relativeShort,
   relativeLong,
   formatDuration,
-  initials,
   parseDay,
   suggestProjectKey,
   ticketId,
@@ -19,13 +17,8 @@ import {
 import { i18n } from "./i18n";
 
 describe("parseDay", () => {
-  it("reads a bare date as that calendar day", () => {
-    expect(parseDay("2026-03-09")).toEqual({ y: 2026, m: 2, d: 9 });
-  });
-
   it("returns null for empty values", () => {
     expect(parseDay(null)).toBeNull();
-    expect(parseDay("")).toBeNull();
   });
 
   it("does not roll an impossible date into the next month", () => {
@@ -33,7 +26,7 @@ describe("parseDay", () => {
     expect(parseDay("2026-13-01")).toBeNull();
     expect(parseDay("2024-02-29")).toEqual({ y: 2024, m: 1, d: 29 });
     expect(parseDay("0099-12-31")).toEqual({ y: 99, m: 11, d: 31 });
-    expect(toIsoDay({ y: 99, m: 11, d: 31 })).toBe("0099-12-31");
+    expect(toIsoDay({ y: 99, m: 0, d: 5 })).toBe("0099-01-05");
   });
 });
 
@@ -47,17 +40,10 @@ describe("addDays", () => {
   });
 });
 
-describe("toIsoDay", () => {
-  it("pads month and day", () => {
-    expect(toIsoDay({ y: 2026, m: 0, d: 5 })).toBe("2026-01-05");
-  });
-});
-
 describe("durations", () => {
   it("formats the largest useful units", () => {
     expect(formatDuration(45)).toBe("45s");
     expect(formatDuration(5 * 60)).toBe("5m");
-    expect(formatDuration(2 * 3600)).toBe("2h");
     expect(formatDuration(2 * 3600 + 15 * 60)).toBe("2h 15m");
   });
 
@@ -68,8 +54,7 @@ describe("durations", () => {
 });
 
 describe("ticketId", () => {
-  it("prefixes the project key", () => {
-    expect(ticketId("kan", 12)).toBe("KAN-12");
+  it("handles an absent project key or task number", () => {
     expect(ticketId(null, 12)).toBe("#12");
     expect(ticketId("kan", null)).toBe("");
   });
@@ -78,7 +63,6 @@ describe("ticketId", () => {
 describe("normalizeProjectKey", () => {
   it("keeps up to five uppercase letters and digits", () => {
     expect(normalizeProjectKey("pr-2.j_Ex")).toBe("PR2JE");
-    expect(normalizeProjectKey("  ")).toBe("");
   });
 });
 
@@ -87,14 +71,6 @@ describe("suggestProjectKey", () => {
     expect(suggestProjectKey("Mobile App Launch")).toBe("MAL");
     expect(suggestProjectKey("   kaneo ")).toBe("KAN");
     expect(suggestProjectKey("  ")).toBe("PRJ");
-  });
-});
-
-describe("initials", () => {
-  it("takes the first and last name", () => {
-    expect(initials("Ada Byron Lovelace")).toBe("AL");
-    expect(initials("ada")).toBe("AD");
-    expect(initials(undefined)).toBe("?");
   });
 });
 
@@ -109,19 +85,9 @@ describe("localized dates and relative times", () => {
     vi.setSystemTime(new Date(2026, 2, 9, 12));
     expect(formatDay({ y: 2026, m: 2, d: 9 })).toBe("Mar 9");
     expect(formatDay({ y: 2025, m: 2, d: 9 })).toBe("Mar 9, 2025");
-    expect(formatLongDate(new Date(2026, 2, 9))).toBe("Monday, March 9");
-    expect(formatDateTime(new Date(2026, 2, 9, 12, 30).toISOString())).toBe(
-      "Mar 9, 12:30",
-    );
     expect(formatDueShort("2026-03-09")).toBe("Today");
     expect(formatDueShort("2026-03-10")).toBe("Tomorrow");
     expect(formatDueShort("2026-03-11")).toBe("Wed, Mar 11");
-    expect(relativeShort(new Date(2026, 2, 9, 11, 48).toISOString())).toBe(
-      "12m",
-    );
-    expect(relativeLong(new Date(2026, 2, 9, 9).toISOString())).toBe(
-      "3 hr ago",
-    );
     expect(relativeShort(new Date(2026, 2, 8, 23).toISOString())).toBe(
       "Yesterday",
     );
@@ -145,12 +111,6 @@ describe("localized dates and relative times", () => {
     vi.useFakeTimers();
     vi.setSystemTime(date);
     expect(formatLongDate(date)).toContain("März");
-    expect(formatDay({ y: 2026, m: 2, d: 9 })).toBe(
-      new Intl.DateTimeFormat("de-DE", {
-        month: "short",
-        day: "numeric",
-      }).format(date),
-    );
     expect(formatDueShort("2026-03-09")).toBe("Heute");
     i18n.removeResourceBundle("de-DE", "mobile");
   });

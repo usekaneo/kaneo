@@ -110,10 +110,13 @@ describe("TaskTimeTracking", () => {
     refetch.mockReset();
   });
 
-  it("starts a timer when there is no running entry", async () => {
+  it("starts my own timer while another user's timer runs", async () => {
     vi.setSystemTime(new Date("2026-09-11T12:00:00Z"));
-    entries = [closed("e1", "u2", 3600)];
+    entries = [{ ...closed("run2", "u2", 0), endTime: null, duration: null }];
     render(<TaskTimeTracking taskId="t1" />);
+    expect(
+      screen.queryByRole("button", { name: "tasks:timeTracking.stop" }),
+    ).toBeNull();
 
     fireEvent.click(
       screen.getByRole("button", { name: "tasks:timeTracking.start" }),
@@ -127,35 +130,15 @@ describe("TaskTimeTracking", () => {
     );
   });
 
-  it("hides the timer controls without task-update permission", () => {
+  it("shows logged time without timer controls to a read-only user", () => {
     canEdit = false;
-    entries = [closed("e1", "u1", 3600)];
+    entries = [closed("e1", "u1", 3600), closed("e2", "u2", 900)];
     render(<TaskTimeTracking taskId="t1" />);
+    expect(screen.getByText("1h 15m")).toBeVisible();
 
     expect(
       screen.queryByRole("button", { name: "tasks:timeTracking.start" }),
     ).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: "tasks:timeTracking.stop" }),
-    ).toBeNull();
-  });
-
-  it("shows the summed total of logged time", () => {
-    entries = [closed("e1", "u1", 3600), closed("e2", "u2", 900)];
-    render(<TaskTimeTracking taskId="t1" />);
-
-    // 3600 + 900 = 4500s = 1h 15m
-    expect(screen.getByText("1h 15m")).toBeTruthy();
-  });
-
-  it("still offers Start when only another user has a running entry", () => {
-    entries = [{ ...closed("run2", "u2", 0), endTime: null, duration: null }];
-    render(<TaskTimeTracking taskId="t1" />);
-
-    // Another user's open timer must not present me a Stop for their entry.
-    expect(
-      screen.getByRole("button", { name: "tasks:timeTracking.start" }),
-    ).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: "tasks:timeTracking.stop" }),
     ).toBeNull();
@@ -173,17 +156,17 @@ describe("TaskTimeTracking", () => {
       expect(toastError).toHaveBeenCalledWith("tasks:timeTracking.startError"),
     );
   });
-  it("disables Start while loading entries", () => {
+
+  it("keeps Start disabled from loading through failure and offers a retry", () => {
     isLoading = true;
-    render(<TaskTimeTracking taskId="t1" />);
+    const { rerender } = render(<TaskTimeTracking taskId="t1" />);
     expect(
       screen.getByRole("button", { name: "tasks:timeTracking.start" }),
     ).toBeDisabled();
-  });
 
-  it("offers retry and disables Start when entries cannot be loaded", () => {
+    isLoading = false;
     isError = true;
-    render(<TaskTimeTracking taskId="t1" />);
+    rerender(<TaskTimeTracking taskId="t1" />);
     expect(
       screen.getByRole("button", { name: "tasks:timeTracking.start" }),
     ).toBeDisabled();

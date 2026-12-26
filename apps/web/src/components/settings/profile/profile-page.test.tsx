@@ -1,4 +1,10 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import {
   afterEach,
   beforeEach,
@@ -11,12 +17,9 @@ import { ProfilePage } from "./profile-page";
 
 const m = vi.hoisted(() => ({
   managedFields: [] as string[],
-  config: undefined as
-    | {
-        customOAuthName: string | null;
-        customOAuthAccountUrl: string | null;
-      }
-    | undefined,
+  accountUrl: null as string | null,
+  remove: vi.fn(),
+  refetchUser: vi.fn(),
   user: {
     id: "user-1",
     name: "Jane Doe",
@@ -32,13 +35,15 @@ vi.mock("react-i18next", () => ({
   }),
 }));
 vi.mock("@/components/providers/auth-provider/hooks/use-auth", () => ({
-  default: () => ({ user: m.user, refetchUser: vi.fn() }),
+  default: () => ({ user: m.user, refetchUser: m.refetchUser }),
 }));
 vi.mock("@/hooks/queries/user/use-managed-profile-fields", () => ({
   default: () => m.managedFields,
 }));
 vi.mock("@/hooks/queries/config/use-get-config", () => ({
-  default: () => ({ data: m.config }),
+  default: () => ({
+    data: { customOAuthName: "Keycloak", customOAuthAccountUrl: m.accountUrl },
+  }),
 }));
 vi.mock("@/hooks/mutations/use-update-user-profile", () => ({
   default: () => ({ mutateAsync: vi.fn() }),
@@ -47,7 +52,7 @@ vi.mock("@/hooks/mutations/use-update-user-avatar", () => ({
   default: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/mutations/use-remove-user-avatar", () => ({
-  default: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  default: () => ({ mutateAsync: m.remove, isPending: false }),
 }));
 vi.mock("@/components/settings/profile/delete-account-section", () => ({
   DeleteAccountSection: () => null,
@@ -70,55 +75,46 @@ function avatarButton(action: "upload" | "remove") {
   });
 }
 
+async function removeAvatar() {
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "settings:informationPage.avatar.remove",
+    }),
+  );
+  await waitFor(() => expect(m.refetchUser).toHaveBeenCalled());
+  expect(m.remove).toHaveBeenCalled();
+}
+
 describe("ProfilePage", () => {
   afterEach(cleanup);
 
   beforeEach(() => {
+    vi.clearAllMocks();
     m.managedFields = [];
-    m.config = { customOAuthName: "Keycloak", customOAuthAccountUrl: null };
-    m.user = {
-      id: "user-1",
-      name: "Jane Doe",
-      email: "jane@example.com",
-      image: "https://id.example.com/jane.png",
-    };
+    m.accountUrl = null;
+    m.user.image = "https://id.example.com/jane.png";
   });
 
-  it("keeps the name and picture editable when nothing is managed", () => {
-    render(<ProfilePage />);
-
+  it("lets people edit their name and remove an unmanaged picture", async () => {
+    const { rerender } = render(<ProfilePage />);
     expect(nameInput()).toBeEnabled();
-    expect(avatarButton("upload")).toBeTruthy();
-    expect(avatarButton("remove")).toBeTruthy();
-    expect(
-      screen.getByText("settings:informationPage.avatar.hint"),
-    ).toBeTruthy();
-    expect(screen.queryByText("settings:managedProfile.note")).toBeNull();
+    await removeAvatar();
+
+    m.user.image = null;
+    rerender(<ProfilePage />);
+    expect(avatarButton("remove")).toBeNull();
+    expect(avatarButton("upload")).toBeEnabled();
   });
 
-  it("shows the managed name and picture read-only with a hint", () => {
+  it("directs edits of managed names and pictures to the provider", () => {
     m.managedFields = ["name", "image"];
+    m.accountUrl = ACCOUNT_URL;
     render(<ProfilePage />);
 
     expect(nameInput()).toBeDisabled();
     expect(nameInput()).toHaveValue("Jane Doe");
     expect(avatarButton("upload")).toBeNull();
     expect(avatarButton("remove")).toBeNull();
-    expect(
-      screen.queryByText("settings:informationPage.avatar.hint"),
-    ).toBeNull();
-    expect(screen.getAllByText("settings:managedProfile.note")).toHaveLength(2);
-    expect(screen.queryByRole("link")).toBeNull();
-  });
-
-  it("links each managed field to the provider's account page", () => {
-    m.managedFields = ["name", "image"];
-    m.config = {
-      customOAuthName: "Keycloak",
-      customOAuthAccountUrl: ACCOUNT_URL,
-    };
-    render(<ProfilePage />);
-
     const links = screen.getAllByRole("link", {
       name: "settings:managedProfile.edit|Keycloak",
     });
@@ -128,13 +124,14 @@ describe("ProfilePage", () => {
     }
   });
 
-  it("still lets people remove a picture they uploaded in Kaneo", () => {
+  it("still lets a managed user remove an earlier Kaneo upload", async () => {
     m.managedFields = ["image"];
     m.user.image = "/api/user/avatar/avatar-1";
     render(<ProfilePage />);
 
-    expect(avatarButton("remove")).toBeTruthy();
     expect(avatarButton("upload")).toBeNull();
     expect(nameInput()).toBeEnabled();
+    expect(screen.queryByRole("link")).toBeNull();
+    await removeAvatar();
   });
 });

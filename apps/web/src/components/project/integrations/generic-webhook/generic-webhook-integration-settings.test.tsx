@@ -89,17 +89,9 @@ describe("GenericWebhookIntegrationSettings", () => {
     mocks.deleteIntegration.mockReset().mockResolvedValue(undefined);
   });
 
-  it("creates an opt-in project reminder webhook with its lead time", async () => {
+  it("requires an endpoint and sends fractional reminder hours in minutes", async () => {
     render(<GenericWebhookIntegrationSettings projectId="project-1" />);
 
-    const events = within(
-      screen.getByRole("group", {
-        name: "settings:genericWebhookIntegration.eventsTitle",
-      }),
-    );
-    expect(events.getAllByRole("checkbox")).toHaveLength(
-      Object.keys(toGenericWebhookEvents()).length,
-    );
     expect(
       screen.queryByLabelText(
         "settings:genericWebhookIntegration.reminderLeadTimeLabel",
@@ -109,20 +101,30 @@ describe("GenericWebhookIntegrationSettings", () => {
     fireEvent.click(eventCheckbox("dueDateReminder"));
 
     expect(leadTimeInput()).toHaveValue(24);
-    setEndpoint("https://example.com/hooks/kaneo");
-    fireEvent.change(leadTimeInput(), { target: { value: "48" } });
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "settings:genericWebhookIntegration.connect",
-      }),
+    const connect = screen.getByRole("button", {
+      name: "settings:genericWebhookIntegration.connect",
+    });
+    fireEvent.click(connect);
+    await screen.findByText(
+      "settings:genericWebhookIntegration.validation.webhookInvalid",
     );
+    expect(mocks.saveIntegration).not.toHaveBeenCalled();
+
+    const secret = screen.getByLabelText(
+      /settings:genericWebhookIntegration\.secretLabel/,
+    );
+    fireEvent.change(secret, { target: { value: " s " } });
+    setEndpoint("https://example.com/hooks/kaneo");
+    fireEvent.change(leadTimeInput(), { target: { value: "1.5" } });
+    fireEvent.click(connect);
 
     await waitFor(() =>
       expect(mocks.saveIntegration).toHaveBeenCalledWith({
         kind: "create",
         json: expect.objectContaining({
           webhookUrl: "https://example.com/hooks/kaneo",
-          dueDateReminderLeadTimeMinutes: 2880,
+          secret: "s",
+          dueDateReminderLeadTimeMinutes: 90,
           events: expect.objectContaining({
             dueDateReminder: true,
             taskDeleted: false,
@@ -136,48 +138,7 @@ describe("GenericWebhookIntegrationSettings", () => {
     );
   });
 
-  it("creates a webhook with the opt-in task lifecycle events enabled", async () => {
-    render(<GenericWebhookIntegrationSettings projectId="project-1" />);
-
-    setEndpoint("https://example.com/hooks/kaneo");
-    fireEvent.click(eventCheckbox("dueDateReminder"));
-    fireEvent.change(leadTimeInput(), { target: { value: "" } });
-    fireEvent.click(eventCheckbox("dueDateReminder"));
-    for (const event of [
-      "taskDeleted",
-      "taskMoved",
-      "taskDueDateChanged",
-      "taskAssigneeChanged",
-      "taskUnassigned",
-    ]) {
-      fireEvent.click(eventCheckbox(event));
-    }
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "settings:genericWebhookIntegration.connect",
-      }),
-    );
-
-    await waitFor(() =>
-      expect(mocks.saveIntegration).toHaveBeenCalledWith({
-        kind: "create",
-        json: expect.objectContaining({
-          events: expect.objectContaining({
-            taskDeleted: true,
-            taskMoved: true,
-            taskDueDateChanged: true,
-            taskAssigneeChanged: true,
-            taskUnassigned: true,
-          }),
-        }),
-      }),
-    );
-    expect(mocks.saveIntegration.mock.calls[0][0].json).not.toHaveProperty(
-      "dueDateReminderLeadTimeMinutes",
-    );
-  });
-
-  it("blocks an invalid reminder time until reminders are disabled", async () => {
+  it("blocks an excessive lead time but omits a cleared time after opting out", async () => {
     render(<GenericWebhookIntegrationSettings projectId="project-1" />);
 
     setEndpoint("https://example.com/hooks/kaneo");
@@ -196,7 +157,10 @@ describe("GenericWebhookIntegrationSettings", () => {
     ).toBeTruthy();
     expect(mocks.saveIntegration).not.toHaveBeenCalled();
 
+    fireEvent.change(leadTimeInput(), { target: { value: "" } });
+    expect(leadTimeInput()).toHaveValue(0);
     fireEvent.click(eventCheckbox("dueDateReminder"));
+    fireEvent.click(eventCheckbox("taskUnassigned"));
     fireEvent.click(
       screen.getByRole("button", {
         name: "settings:genericWebhookIntegration.connect",
@@ -208,7 +172,10 @@ describe("GenericWebhookIntegrationSettings", () => {
         kind: "create",
         json: expect.objectContaining({
           webhookUrl: "https://example.com/hooks/kaneo",
-          events: expect.objectContaining({ dueDateReminder: false }),
+          events: expect.objectContaining({
+            dueDateReminder: false,
+            taskUnassigned: true,
+          }),
         }),
       }),
     );
@@ -217,21 +184,21 @@ describe("GenericWebhookIntegrationSettings", () => {
     );
   });
 
-  it("keeps the saved endpoint when the field is left empty", async () => {
+  it("rejects a non-HTTP replacement and preserves stored credentials when cleared", async () => {
     mocks.integration = connectedIntegration;
     render(<GenericWebhookIntegrationSettings projectId="project-1" />);
-
-    expect(
-      screen.getByText(
-        "settings:genericWebhookIntegration.secretHintConfigured",
-      ),
-    ).toBeTruthy();
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "settings:chatIntegrations.saveChanges",
-      }),
+    const save = screen.getByRole("button", {
+      name: "settings:chatIntegrations.saveChanges",
+    });
+    setEndpoint("ftp://host.test");
+    fireEvent.click(save);
+    await screen.findByText(
+      "settings:genericWebhookIntegration.validation.webhookInvalid",
     );
+    expect(mocks.saveIntegration).not.toHaveBeenCalled();
 
+    setEndpoint("");
+    fireEvent.click(save);
     await waitFor(() =>
       expect(mocks.saveIntegration).toHaveBeenCalledWith({
         kind: "update",

@@ -64,13 +64,6 @@ describe("shortcut registry", () => {
     expect(event.defaultPrevented).toBe(false);
   });
 
-  it("runs single keys and prevents the default action", () => {
-    const { handler } = add("c");
-    const event = press("c", "KeyC");
-    expect(handler).toHaveBeenCalledTimes(1);
-    expect(event.defaultPrevented).toBe(true);
-  });
-
   it("runs two key sequences within the timeout only", () => {
     const { handler } = add("g i");
     press("g", "KeyG");
@@ -87,7 +80,7 @@ describe("shortcut registry", () => {
     const sequence = add("g i").handler;
     const single = add("c").handler;
     press("g", "KeyG");
-    press("c", "KeyC");
+    expect(press("c", "KeyC").defaultPrevented).toBe(true);
     expect(sequence).not.toHaveBeenCalled();
     expect(single).toHaveBeenCalledTimes(1);
   });
@@ -108,16 +101,11 @@ describe("shortcut registry", () => {
   });
 
   it("ignores plain keys while typing unless allowed", () => {
-    document.body.innerHTML = "<input /><div contenteditable='true'></div>";
+    document.body.innerHTML = "<input />";
     const input = document.querySelector("input") as Element;
     const plain = add("c").handler;
-    const palette = add("mod+k", vi.fn(), "global", {
-      allowInInput: true,
-    }).handler;
     press("c", "KeyC", {}, input);
-    press("k", "KeyK", { metaKey: true }, input);
     expect(plain).not.toHaveBeenCalled();
-    expect(palette).toHaveBeenCalledTimes(1);
 
     const help = add("?|mod+/", vi.fn(), "global", {
       allowInInput: true,
@@ -146,7 +134,7 @@ describe("shortcut registry", () => {
     expect(handler).toHaveBeenCalledTimes(1);
   });
 
-  it("leaves Enter and Space to focused buttons", () => {
+  it("leaves Enter to a focused button", () => {
     document.body.innerHTML = "<button>Save</button>";
     const { handler } = add("enter");
     const event = press(
@@ -161,7 +149,7 @@ describe("shortcut registry", () => {
     expect(handler).toHaveBeenCalledTimes(1);
   });
 
-  it("treats Enter and Space on a shortcut surface as shortcuts", () => {
+  it("handles Space on a shortcut surface but leaves nested controls alone", () => {
     document.body.innerHTML =
       '<div role="button" tabindex="0" data-shortcut-surface><button id="inner"></button></div>';
     const surface = document.querySelector(
@@ -184,6 +172,7 @@ describe("shortcut registry", () => {
       id: "switchWorkspace",
       bindings: [parseBinding("o w")],
       scope: "global",
+      listing: { label: "Switch", keys: ["o w"], category: "general" },
       handler: vi.fn(),
     });
     registry.register({
@@ -195,45 +184,12 @@ describe("shortcut registry", () => {
     press("o", "KeyO");
     expect(registry.getPendingKey()).toBe("o");
     expect(
-      registry.getContinuations().map((item) => [item.id, item.next.key]),
+      registry
+        .getContinuations()
+        .map(({ id, next, label }) => [id, next.key, label]),
     ).toEqual([
-      ["switchWorkspace", "w"],
-      ["openProject", "p"],
+      ["switchWorkspace", "w", "Switch"],
+      ["openProject", "p", undefined],
     ]);
-  });
-
-  it("lists labelled shortcuts while they are registered", () => {
-    const notified = vi.fn();
-    registry.subscribe(notified);
-    const unregister = registry.register({
-      id: "plugin:gantt:timeline",
-      bindings: [parseBinding("v g")],
-      scope: "view",
-      listing: { label: "Timeline", keys: ["v g"], category: "views" },
-      handler: vi.fn(),
-    });
-    add("v x");
-
-    expect(registry.getListed()).toEqual([
-      {
-        id: "plugin:gantt:timeline",
-        label: "Timeline",
-        keys: ["v g"],
-        category: "views",
-      },
-    ]);
-    expect(notified).toHaveBeenCalled();
-
-    press("v", "KeyV");
-    expect(registry.getContinuations()).toEqual([
-      {
-        id: "plugin:gantt:timeline",
-        next: expect.objectContaining({ key: "g" }),
-        label: "Timeline",
-      },
-    ]);
-
-    unregister();
-    expect(registry.getListed()).toEqual([]);
   });
 });

@@ -20,13 +20,10 @@ import { OnboardingFlow } from "./onboarding-flow";
 
 const m = vi.hoisted(() => ({
   navigate: vi.fn(),
-  preloadRoute: vi.fn(() => Promise.resolve()),
-  prefetchBoard: vi.fn(),
   createWorkspace: vi.fn(),
   createProject: vi.fn(),
   importTasks: vi.fn(),
   config: vi.fn(),
-  authUser: vi.fn(),
   getSession: vi.fn(),
   getBilling: vi.fn(),
   inviteMember: vi.fn(),
@@ -39,10 +36,10 @@ const m = vi.hoisted(() => ({
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-router")>()),
   useNavigate: () => m.navigate,
-  useRouter: () => ({ preloadRoute: m.preloadRoute }),
+  useRouter: () => ({ preloadRoute: () => Promise.resolve() }),
 }));
 vi.mock("@/hooks/queries/task/prefetch-board", () => ({
-  prefetchBoard: m.prefetchBoard,
+  prefetchBoard: vi.fn(),
 }));
 vi.mock("@/hooks/queries/config/use-get-config", () => ({
   default: () => m.config(),
@@ -56,12 +53,11 @@ vi.mock("@/lib/toast", () => ({
 vi.mock("@/lib/auth-client", () => ({
   authClient: {
     organization: { create: m.createWorkspace },
-    getSession: (options: unknown) => m.getSession(options),
-    signOut: () => m.signOut(),
+    getSession: m.getSession,
   },
 }));
 vi.mock("@/fetchers/billing/get-billing", () => ({
-  getBilling: (workspaceId: string) => m.getBilling(workspaceId),
+  getBilling: m.getBilling,
 }));
 vi.mock("@/hooks/mutations/billing/use-billing-actions", () => ({
   useCreateCheckout: () => ({ mutate: m.checkout, isPending: false }),
@@ -74,7 +70,7 @@ vi.mock("@/fetchers/project/create-project", () => ({
 }));
 vi.mock("@/fetchers/task/import-tasks", () => ({ default: m.importTasks }));
 vi.mock("@/components/providers/auth-provider/hooks/use-auth", () => ({
-  default: () => ({ user: m.authUser(), refetchUser: vi.fn() }),
+  default: () => ({ user: { email: "sam@example.com", role: "user" } }),
 }));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -94,12 +90,6 @@ beforeEach(() => {
   });
   m.createProject.mockResolvedValue({ id: "project-1" });
   m.importTasks.mockResolvedValue({ results: { successful: 5, failed: 0 } });
-  m.authUser.mockReturnValue({
-    id: "u1",
-    name: "Sam Lee",
-    email: "sam@example.com",
-    role: "user",
-  });
   m.getSession.mockResolvedValue({
     data: { user: { id: "u1", role: "user" } },
     error: null,
@@ -186,18 +176,6 @@ async function createWorkspace(options?: Parameters<typeof walkToProject>[0]) {
 }
 
 describe("OnboardingFlow steps", () => {
-  it("builds the preview from the answers before anything is created", async () => {
-    await walkToProject();
-    fireEvent.change(screen.getByLabelText("auth:onboarding.project.label"), {
-      target: { value: "Website relaunch" },
-    });
-
-    expect(screen.getAllByText("Acme").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Website relaunch").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("WR-1").length).toBeGreaterThan(0);
-    expect(m.createWorkspace).not.toHaveBeenCalled();
-  });
-
   it("asks for a workspace name before moving on", async () => {
     render(<OnboardingFlow />);
     await settled();
@@ -210,8 +188,9 @@ describe("OnboardingFlow steps", () => {
   });
 
   it("creates the workspace and starter project once, then opens it from Ready", async () => {
-    await createWorkspace();
-
+    await walkToProject();
+    expect(m.createWorkspace).not.toHaveBeenCalled();
+    fireEvent.click(continueButton());
     expect(
       await screen.findByText("auth:onboarding.ready.title"),
     ).toBeInTheDocument();
@@ -256,6 +235,9 @@ describe("OnboardingFlow steps", () => {
     await createWorkspace();
     expect(m.createWorkspace).toHaveBeenCalledTimes(1);
     expect(m.toastError).toHaveBeenCalledWith("Invalid slug format");
+    expect(
+      screen.getByText("auth:onboarding.project.title"),
+    ).toBeInTheDocument();
     expect(m.createProject).not.toHaveBeenCalled();
   });
 
@@ -313,16 +295,6 @@ describe("OnboardingFlow steps", () => {
     await waitFor(() => expect(m.navigate).toHaveBeenCalledWith(toBoard));
   });
 
-  it("stays on the project step and keeps the answers when creation fails", async () => {
-    m.createWorkspace.mockRejectedValueOnce(new Error("slug taken"));
-    await createWorkspace();
-
-    expect(
-      screen.getByText("auth:onboarding.project.title"),
-    ).toBeInTheDocument();
-    expect(m.createProject).not.toHaveBeenCalled();
-  });
-
   it("uses the configured provider logout without a competing sign-in navigation", async () => {
     m.config.mockReturnValue({
       data: { customOAuthLogoutUrl: "https://idp.example.test/end-session" },
@@ -361,38 +333,22 @@ describe("OnboardingFlow invites", () => {
   const sendButton = () =>
     screen.getByRole("button", { name: "auth:onboarding.invite.send" });
 
-  it("invites each filled address once and moves on", async () => {
-    await createWorkspace({ smtp: true });
-    const [first, second] = await screen.findAllByPlaceholderText(
-      "auth:onboarding.cloud.invite.emailPlaceholder",
-    );
-    fireEvent.change(first, { target: { value: "a@example.com" } });
-    fireEvent.change(second, { target: { value: "A@example.com" } });
-    fireEvent.click(sendButton());
-
-    expect(
-      await screen.findByText("auth:onboarding.ready.title"),
-    ).toBeInTheDocument();
-    expect(m.inviteMember).toHaveBeenCalledTimes(1);
-    expect(m.inviteMember).toHaveBeenCalledWith({
-      email: "a@example.com",
-      workspaceId: "workspace-1",
-      role: "member",
-    });
-  });
-
-  it("keeps only failed addresses for a retry", async () => {
+  it("deduplicates invitations and retries only failed addresses", async () => {
     m.inviteMember.mockImplementation(({ email }: { email: string }) =>
       email === "b@example.com"
         ? Promise.reject(new Error("already a member"))
         : Promise.resolve({ id: "invite-1" }),
     );
     await createWorkspace({ smtp: true });
-    const [first, second] = await screen.findAllByPlaceholderText(
+    const [first, second, third] = await screen.findAllByPlaceholderText(
       "auth:onboarding.cloud.invite.emailPlaceholder",
     );
     fireEvent.change(first, { target: { value: "a@example.com" } });
+    const progress = screen.getByRole("progressbar");
+    expect(progress).toHaveAttribute("aria-valuenow", "4");
+    expect(progress).toHaveAttribute("aria-valuemax", "4");
     fireEvent.change(second, { target: { value: "b@example.com" } });
+    fireEvent.change(third, { target: { value: "A@example.com" } });
     fireEvent.click(sendButton());
 
     await waitFor(() =>
@@ -404,6 +360,12 @@ describe("OnboardingFlow invites", () => {
     );
     expect(screen.getByDisplayValue("b@example.com")).toBeInTheDocument();
 
+    expect(m.inviteMember).toHaveBeenCalledTimes(2);
+    expect(m.inviteMember).toHaveBeenCalledWith({
+      email: "a@example.com",
+      workspaceId: "workspace-1",
+      role: "member",
+    });
     m.inviteMember.mockReset();
     m.inviteMember.mockResolvedValue({ id: "invite-2" });
     fireEvent.click(sendButton());
@@ -433,44 +395,18 @@ describe("OnboardingFlow invites", () => {
     expect(first).toHaveFocus();
     expect(m.inviteMember).not.toHaveBeenCalled();
   });
+});
 
-  it("can skip invites", async () => {
-    await createWorkspace({ smtp: true });
+describe("OnboardingFlow plan step", () => {
+  it("lets a cloud team skip invitations before choosing a plan", async () => {
+    m.getBilling.mockResolvedValue(trialBilling);
+    await createWorkspace({ cloud: true });
     fireEvent.click(
       await screen.findByRole("button", {
         name: "auth:onboarding.cloud.invite.skip",
       }),
     );
-
-    expect(
-      await screen.findByText("auth:onboarding.ready.title"),
-    ).toBeInTheDocument();
     expect(m.inviteMember).not.toHaveBeenCalled();
-  });
-});
-
-describe("OnboardingFlow plan step", () => {
-  it("offers the trial or a plan on cloud, and the trial opens the workspace", async () => {
-    m.getBilling.mockResolvedValue(trialBilling);
-    await createWorkspace({ cloud: true, usage: "solo" });
-
-    expect(
-      await screen.findByText("auth:onboarding.plan.title"),
-    ).toBeInTheDocument();
-    expect(screen.queryByText("auth:onboarding.invite.title")).toBeNull();
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "auth:onboarding.cloud.plan.continueTrial",
-      }),
-    );
-
-    await waitFor(() => expect(m.navigate).toHaveBeenCalledWith(toBoard));
-    expect(m.checkout).not.toHaveBeenCalled();
-  });
-
-  it("subscribes to the recommended plan right away", async () => {
-    m.getBilling.mockResolvedValue(trialBilling);
-    await createWorkspace({ cloud: true, usage: "solo" });
     fireEvent.click(
       await screen.findByRole("button", {
         name: "auth:onboarding.plan.subscribe",
@@ -478,7 +414,7 @@ describe("OnboardingFlow plan step", () => {
     );
 
     expect(m.checkout).toHaveBeenCalledWith({
-      plan: "personal",
+      plan: "team",
       interval: "annual",
     });
     expect(m.navigate).not.toHaveBeenCalled();
@@ -523,16 +459,19 @@ describe("OnboardingFlow plan step", () => {
     });
     await createWorkspace({ cloud: true, usage: "solo" });
 
-    expect(
-      await screen.findByRole("button", {
-        name: "auth:onboarding.plan.subscribe",
-      }),
-    ).toBeInTheDocument();
+    const subscribe = await screen.findByRole("button", {
+      name: "auth:onboarding.plan.subscribe",
+    });
     expect(
       screen.queryByRole("button", {
         name: "auth:onboarding.cloud.plan.continueTrial",
       }),
     ).toBeNull();
+    fireEvent.click(subscribe);
+    expect(m.checkout).toHaveBeenCalledWith({
+      plan: "personal",
+      interval: "annual",
+    });
   });
 
   it("ends on Ready when billing cannot be read", async () => {
@@ -546,14 +485,6 @@ describe("OnboardingFlow plan step", () => {
 });
 
 describe("OnboardingFlow access", () => {
-  it("offers the flow when anyone may create a workspace", async () => {
-    render(<OnboardingFlow />);
-    await settled();
-
-    expect(creationForm()).toBeInTheDocument();
-    expect(restricted()).not.toBeInTheDocument();
-  });
-
   it("explains the restriction instead of offering a flow that would fail", async () => {
     m.config.mockReturnValue({
       data: { disableWorkspaceCreation: true },
@@ -564,9 +495,6 @@ describe("OnboardingFlow access", () => {
 
     expect(restricted()).toBeInTheDocument();
     expect(creationForm()).not.toBeInTheDocument();
-    expect(
-      screen.getByText("auth:onboarding.restrictedCheckInvitations"),
-    ).toBeInTheDocument();
   });
 
   it("still offers the flow to an instance admin when creation is restricted", async () => {
@@ -585,21 +513,21 @@ describe("OnboardingFlow access", () => {
     expect(restricted()).not.toBeInTheDocument();
   });
 
-  it("shows progress while the decision is pending", async () => {
+  it("waits for config and offers the flow on failure without refreshing the role twice", async () => {
     m.config.mockReturnValue({ data: undefined, isPending: true });
-    render(<OnboardingFlow />);
+    const { rerender } = render(<OnboardingFlow />);
     await settled();
 
     expect(screen.getByRole("status")).toBeInTheDocument();
     expect(creationForm()).not.toBeInTheDocument();
     expect(restricted()).not.toBeInTheDocument();
-  });
 
-  it("falls back to the flow when the config request fails", async () => {
     m.config.mockReturnValue({ data: undefined, isPending: false });
-    render(<OnboardingFlow />);
+    rerender(<OnboardingFlow />);
     await settled();
-
+    expect(m.getSession).toHaveBeenCalledExactlyOnceWith({
+      query: { disableCookieCache: true },
+    });
     expect(creationForm()).toBeInTheDocument();
     expect(restricted()).not.toBeInTheDocument();
   });
@@ -618,19 +546,6 @@ describe("OnboardingFlow access", () => {
     await settled();
 
     expect(creationForm()).toBeInTheDocument();
-  });
-
-  it("re-reads the role past the cookie cache, once", async () => {
-    const { rerender } = render(<OnboardingFlow />);
-    await settled();
-    expect(m.getSession).toHaveBeenCalledWith({
-      query: { disableCookieCache: true },
-    });
-
-    m.getSession.mockClear();
-    rerender(<OnboardingFlow />);
-    await settled();
-    expect(m.getSession).not.toHaveBeenCalled();
   });
 
   it("does not bring the first step back if config recovers after creation", async () => {

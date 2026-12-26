@@ -6,6 +6,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { toChatEvents } from "../chat-webhook/chat-events";
 import type { TelegramIntegration } from "@/fetchers/telegram-integration";
 import { TelegramIntegrationSettings } from "./telegram-integration-settings";
 
@@ -43,18 +44,11 @@ const connected: NonNullable<TelegramIntegration> = {
   projectId: "project-1",
   serverUrl: "https://tg.example.com",
   chatId: "chat",
-  threadId: null,
-  chatLabel: null,
+  threadId: 7,
+  chatLabel: "Engineering",
   botTokenConfigured: true,
   maskedBotToken: "12345678:xxxx…xxxx",
-  events: {
-    taskCreated: true,
-    taskStatusChanged: true,
-    taskPriorityChanged: false,
-    taskTitleChanged: false,
-    taskDescriptionChanged: false,
-    taskCommentCreated: true,
-  },
+  events: toChatEvents(),
   isActive: true,
   createdAt: "2026-09-26T00:00:00.000Z",
   updatedAt: "2026-09-26T00:00:00.000Z",
@@ -90,7 +84,11 @@ describe("Telegram server URL", () => {
   it("rejects an invalid server URL and sends a valid one without the trailing slash", async () => {
     render(<TelegramIntegrationSettings projectId="project-1" />);
     type("botTokenLabel", token);
-    type("chatIdLabel", "chat");
+    type("chatIdLabel", "-1001234567890");
+    fireEvent.change(
+      screen.getByLabelText(/settings:telegramIntegration\.threadIdLabel/),
+      { target: { value: "42" } },
+    );
     type("serverUrlLabel", "tg.example.com");
     submit("connect");
 
@@ -107,10 +105,35 @@ describe("Telegram server URL", () => {
     await waitFor(() =>
       expect(saveIntegration).toHaveBeenCalledWith({
         kind: "create",
-        json: expect.objectContaining({
+        json: {
           botToken: token,
           serverUrl: "https://tg.example.com/proxy",
-        }),
+          chatId: "-1001234567890",
+          threadId: 42,
+          chatLabel: undefined,
+          events: toChatEvents(),
+        },
+      }),
+    );
+  });
+
+  it("edits a chat without resending the stored token or equivalent server URL", async () => {
+    state.integration = connected;
+    render(<TelegramIntegrationSettings projectId="project-1" />);
+    type("serverUrlLabel", "https://tg.example.com/");
+    type("chatIdLabel", "other-chat");
+    submit("saveChanges");
+
+    await waitFor(() =>
+      expect(saveIntegration).toHaveBeenCalledWith({
+        kind: "update",
+        json: {
+          botToken: undefined,
+          chatId: "other-chat",
+          threadId: 7,
+          chatLabel: "Engineering",
+          events: toChatEvents(),
+        },
       }),
     );
   });

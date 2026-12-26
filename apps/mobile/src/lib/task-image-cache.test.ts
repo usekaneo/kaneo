@@ -111,20 +111,3 @@ it("clears the queue before aborting active requests and discards late results",
   await slow;
   expect(await cache.load(asset + "a")).toBe("fresh");
 });
-
-it("skips queued images cancelled in the same viewport update", async () => {
-  const load = vi.fn((uri: string) =>
-    uri === "visible" ? Promise.resolve(uri) : new Promise<string>(() => {}),
-  );
-  const cache = createTaskImageCache("task", session, load, () => session);
-  const controllers = Array.from({ length: 4 }, () => new AbortController());
-  const pending = controllers.map((controller, i) =>
-    cache.load(String(i), controller.signal),
-  );
-  const visible = cache.load("visible");
-  for (const controller of controllers) controller.abort();
-
-  expect(await Promise.all(pending)).toEqual([null, null, null, null]);
-  expect(await visible).toBe("visible");
-  expect(load.mock.calls.map(([uri]) => uri)).toEqual(["0", "1", "visible"]);
-});

@@ -24,19 +24,20 @@ describe("trackSignup", () => {
   it("records a signup once per user on this device", () => {
     trackSignup({ id: "user-1" });
     trackSignup({ id: "user-1" });
-
-    expect(plausible).toHaveBeenCalledTimes(1);
-    expect(plausible).toHaveBeenCalledWith("Signup", {
-      props: { guest: false },
-    });
-  });
-
-  it("marks guest accounts", () => {
     trackSignup({ id: "guest-1", isAnonymous: true });
 
-    expect(plausible).toHaveBeenCalledWith("Signup", {
-      props: { guest: true },
+    expect(plausible.mock.calls).toEqual([
+      ["Signup", { props: { guest: false } }],
+      ["Signup", { props: { guest: true } }],
+    ]);
+  });
+
+  it("keeps signup working if the analytics provider throws", () => {
+    plausible.mockImplementationOnce(() => {
+      throw new Error("blocked");
     });
+    expect(() => trackSignup({ id: "user-1" })).not.toThrow();
+    expect(plausible).toHaveBeenCalledOnce();
   });
 
   it("stores nothing when analytics is not loaded", () => {
@@ -54,12 +55,10 @@ describe("trackFirstTask", () => {
     expect(plausible).not.toHaveBeenCalled();
 
     trackSignup({ id: "user-1" });
+    plausible.mockClear();
     trackFirstTask();
     trackFirstTask();
 
-    expect(plausible).toHaveBeenCalledWith("First Task", undefined);
-    expect(
-      plausible.mock.calls.filter(([event]) => event === "First Task"),
-    ).toHaveLength(1);
+    expect(plausible).toHaveBeenCalledExactlyOnceWith("First Task", undefined);
   });
 });

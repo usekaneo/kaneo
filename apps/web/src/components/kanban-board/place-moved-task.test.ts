@@ -33,12 +33,6 @@ describe("placeMovedTask", () => {
     expect(positions(tasks)).toEqual([0, 1, 2, 3]);
   });
 
-  it("puts a task dropped at the top below the first position", () => {
-    const tasks = column(99, 1, 2, 3, 4);
-    placeMovedTask(tasks, 0);
-    expect(positions(tasks)).toEqual([0, 1, 2, 3, 4]);
-  });
-
   it.each([
     { initial: [99, -8, -4], index: 0 },
     { initial: [-8, 99, -4], index: 1 },
@@ -58,13 +52,7 @@ describe("placeMovedTask", () => {
     expect(positions(tasks)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
   });
 
-  it("shifts later tasks when earlier ones cannot go below zero", () => {
-    const tasks = column(0, 1, 99, 2, 3);
-    placeMovedTask(tasks, 2);
-    expect(positions(tasks)).toEqual([0, 1, 2, 3, 4]);
-  });
-
-  it("stops a local shift before an unrelated legacy tail", () => {
+  it("shifts forward from zero and stops before a legacy tail", () => {
     const tasks = column(0, 1, 99, 2, 10, null);
     placeMovedTask(tasks, 2);
     expect(positions(tasks)).toEqual([0, 1, 2, 3, 10, null]);

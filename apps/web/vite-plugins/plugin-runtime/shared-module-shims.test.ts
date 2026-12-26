@@ -1,47 +1,30 @@
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vite-plus/test";
-import {
-  createImportMap,
-  createSharedModuleShim,
-  exportableNames,
-  sharedModuleUrl,
-} from "./shared-module-shims";
+import { createImportMap, createSharedModuleShim } from "./shared-module-shims";
 
 const GLOBAL = "__KANEO_SHARED_MODULES__";
-
-describe("exportableNames", () => {
-  it("keeps sorted identifiers and drops default, __esModule and invalid keys", () => {
-    expect(
-      exportableNames([
-        "useState",
-        "default",
-        "__esModule",
-        "Children",
-        "not-valid",
-        "1abc",
-        "delete",
-        "$value",
-        "useState",
-      ]),
-    ).toEqual(["$value", "Children", "useState"]);
-  });
-});
 
 describe("createSharedModuleShim", () => {
   it("exports the same default and named values the host installed", async () => {
     const host = {
       default: { marker: true },
-      useEffect: () => {},
       useState: () => "state",
+      __esModule: true,
+      "invalid-key": 1,
+      delete: 2,
     };
-    const shim = createSharedModuleShim("react", Object.keys(host), GLOBAL);
+    const shim = createSharedModuleShim(
+      "react",
+      [...Object.keys(host), "useState"],
+      GLOBAL,
+    );
     vi.stubGlobal(GLOBAL, { react: host });
     try {
       const url = `data:text/javascript,${encodeURIComponent(shim.source)}`;
       const shared = await import(/* @vite-ignore */ url);
       expect(shared.default).toBe(host.default);
-      expect(shared.useEffect).toBe(host.useEffect);
+      expect(Object.keys(shared)).not.toContain("__esModule");
       expect(shared.useState).toBe(host.useState);
     } finally {
       vi.unstubAllGlobals();
@@ -90,13 +73,7 @@ describe("createImportMap", () => {
         "@tanstack/react-query": "/plugin-runtime/tanstack-react-query.js",
       },
     });
-  });
-
-  it("respects a nested base with or without a trailing slash", () => {
-    expect(sharedModuleUrl("/kaneo/", "react.js")).toBe(
-      "/kaneo/plugin-runtime/react.js",
-    );
-    expect(sharedModuleUrl("/kaneo", "react.js")).toBe(
+    expect(createImportMap(shims, "/kaneo").imports.react).toBe(
       "/kaneo/plugin-runtime/react.js",
     );
   });

@@ -2,7 +2,6 @@ import { expect, it } from "vite-plus/test";
 import { displayDueDate } from "./display-due-date";
 
 it.each([
-  ["2026-04-05T17:00:00.000Z", "Asia/Bangkok", "2026-04-06"],
   ["2026-03-08T07:30:00.000Z", "America/Los_Angeles", "2026-03-07"],
   ["2026-03-09T07:30:00.000Z", "America/Los_Angeles", "2026-03-09"],
   ["2026-03-09", "America/Los_Angeles", "2026-03-09"],

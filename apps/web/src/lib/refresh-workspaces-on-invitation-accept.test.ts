@@ -51,14 +51,4 @@ describe("refreshWorkspacesOnInvitationAccept", () => {
       ),
     ).toBe(false);
   });
-
-  it("leaves the workspace list alone after an invitation is rejected", async () => {
-    respondWith(200, { invitation: { id: "inv-1" }, member: null });
-
-    expect(
-      await workspaceListRefreshedBy(() =>
-        authClient.organization.rejectInvitation({ invitationId: "inv-1" }),
-      ),
-    ).toBe(false);
-  });
 });

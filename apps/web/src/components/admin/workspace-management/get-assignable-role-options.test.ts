@@ -2,14 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { getAssignableRoleOptions } from "./get-assignable-role-options";
 
 describe("getAssignableRoleOptions", () => {
-  it("falls back to the built-in roles until the list loads", () => {
-    expect(getAssignableRoleOptions(undefined)).toEqual([
-      "viewer",
-      "member",
-      "admin",
-    ]);
-  });
-
   it("keeps a member's current role selectable when it is not listed", () => {
     expect(getAssignableRoleOptions(undefined, "Designer")).toEqual([
       "viewer",

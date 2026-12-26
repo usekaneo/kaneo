@@ -41,21 +41,18 @@ describe("toggleSubtaskCompletion", () => {
     },
   );
 
-  it.each([true, false])(
-    "rejects ambiguous and reserved destinations from completion=%s",
-    async (isCompleted) => {
-      vi.mocked(api.columns).mockResolvedValue([
-        open,
-        final,
-        { ...open, slug: "archived", isFinal: !isCompleted },
-        { ...open, slug: "planned", isFinal: !isCompleted },
-      ]);
-      await expect(
-        toggleSubtaskCompletion({ ...child, isCompleted }),
-      ).rejects.toThrow(i18n.t("tasks:subtasks.noCompletionColumn"));
-      expect(api.updateStatus).not.toHaveBeenCalled();
-    },
-  );
+  it("rejects ambiguous and reserved destinations when reopening", async () => {
+    vi.mocked(api.columns).mockResolvedValue([
+      open,
+      final,
+      { ...open, slug: "archived" },
+      { ...open, slug: "planned" },
+    ]);
+    await expect(
+      toggleSubtaskCompletion({ ...child, isCompleted: true }),
+    ).rejects.toThrow(i18n.t("tasks:subtasks.noCompletionColumn"));
+    expect(api.updateStatus).not.toHaveBeenCalled();
+  });
 
   it("does not substitute an open column when there is no final column", async () => {
     vi.mocked(api.columns).mockResolvedValue([open]);

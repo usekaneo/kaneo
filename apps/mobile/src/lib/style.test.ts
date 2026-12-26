@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { hasRole, priorityLabel, roleLabel } from "./style";
+import { hasRole, roleLabel } from "./style";
 
 describe("hasRole", () => {
   it("finds a role among comma-separated roles", () => {
@@ -9,20 +9,6 @@ describe("hasRole", () => {
   });
 });
 
-describe("roleLabel", () => {
-  it("labels known roles and joins comma-separated ones", () => {
-    expect(roleLabel("owner")).toBe("Owner");
-    expect(roleLabel("admin,viewer")).toBe("Admin, Viewer");
-  });
-
-  it("capitalizes custom roles", () => {
-    expect(roleLabel("auditor")).toBe("Auditor");
-  });
-});
-
-describe("priorityLabel", () => {
-  it("falls back to no priority when none is set", () => {
-    expect(priorityLabel("urgent")).toBe("Urgent");
-    expect(priorityLabel(null)).toBe("No priority");
-  });
+it("displays custom roles alongside built-in roles", () => {
+  expect(roleLabel("admin, auditor")).toBe("Admin, Auditor");
 });

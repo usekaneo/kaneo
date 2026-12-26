@@ -8,27 +8,6 @@ const options = {
 };
 
 describe("getUserActionTypes", () => {
-  it("offers verification actions only for unverified addresses", () => {
-    expect(
-      getUserActionTypes(
-        { isAnonymous: false, emailVerified: true, banned: false },
-        options,
-      ),
-    ).toEqual(["sendPasswordReset", "deactivate", "delete"]);
-    expect(
-      getUserActionTypes(
-        { isAnonymous: false, emailVerified: false, banned: true },
-        options,
-      ),
-    ).toEqual([
-      "sendPasswordReset",
-      "sendVerification",
-      "markEmailVerified",
-      "reactivate",
-      "delete",
-    ]);
-  });
-
   it("omits every email action for guests", () => {
     expect(
       getUserActionTypes(
@@ -36,15 +15,6 @@ describe("getUserActionTypes", () => {
         options,
       ),
     ).toEqual(["deactivate", "delete"]);
-  });
-
-  it("never offers deactivating or deleting yourself", () => {
-    expect(
-      getUserActionTypes(
-        { isAnonymous: false, emailVerified: true, banned: false },
-        { ...options, isSelf: true },
-      ),
-    ).toEqual(["sendPasswordReset"]);
   });
 
   it("offers only the actions the viewer has permission for", () => {

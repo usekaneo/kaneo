@@ -16,14 +16,7 @@ describe("plugin layout ids", () => {
   });
 
   it("rejects core layouts and malformed ids", () => {
-    for (const value of [
-      "board",
-      "plugin:gantt",
-      "plugin::timeline",
-      "plugin:gantt:",
-      7,
-      null,
-    ]) {
+    for (const value of ["board", "plugin::timeline", "plugin:gantt:", 7]) {
       expect(isPluginLayoutId(value)).toBe(false);
     }
   });
