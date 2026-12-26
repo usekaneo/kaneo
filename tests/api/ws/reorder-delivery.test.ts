@@ -34,42 +34,44 @@ afterEach(async () => {
   await shutdownWebSocketAdapter();
   vi.useRealTimers();
 });
-it.each([1, 2])(
-  "delivers %i committed reorder batch through the real subscriber and local adapter",
-  async (batches) => {
-    vi.useFakeTimers();
-    await initializeWebSocketAdapter();
-    const ws = { send: vi.fn(), close: vi.fn() };
-    const connection = addConnection(
-      "project",
-      ws as unknown as WSContext,
-      "observer",
-      "window",
-      "workspace",
-    );
-    const tasks = [
-      { id: "one", position: 1, status: "to-do" },
-      { id: "two", position: 0, status: "to-do" },
-    ];
-    try {
-      for (let index = 0; index < batches; index++)
-        await publishEvent(
-          "tasks.reordered",
-          { projectId: "project", userId: "actor", tasks },
-          { waitForHandlers: true },
-        );
-      await vi.advanceTimersByTimeAsync(100);
-      expect(ws.send).toHaveBeenCalledTimes(batches);
-      expect(JSON.parse(ws.send.mock.calls[0][0])).toEqual({
+it("delivers both committed reorders through the real subscriber and local adapter", async () => {
+  vi.useFakeTimers();
+  await initializeWebSocketAdapter();
+  const ws = { send: vi.fn(), close: vi.fn() };
+  const connection = addConnection(
+    "project",
+    ws as unknown as WSContext,
+    "observer",
+    "window",
+    "workspace",
+  );
+  const tasks = [
+    { id: "one", position: 1, status: "to-do" },
+    { id: "two", position: 0, status: "to-do" },
+  ];
+  const batches = [
+    tasks,
+    tasks.map((task) => ({ ...task, position: 1 - task.position })),
+  ];
+  try {
+    for (const batch of batches)
+      await publishEvent(
+        "tasks.reordered",
+        { projectId: "project", userId: "actor", tasks: batch },
+        { waitForHandlers: true },
+      );
+    await vi.advanceTimersByTimeAsync(100);
+    expect(ws.send.mock.calls.map(([message]) => JSON.parse(message))).toEqual(
+      batches.map((batch) => ({
         type: "TASKS_REORDERED",
         projectId: "project",
-        tasks,
-      });
-    } finally {
-      removeConnection("project", connection);
-    }
-  },
-);
+        tasks: batch,
+      })),
+    );
+  } finally {
+    removeConnection("project", connection);
+  }
+});
 
 vi.mock("../../../apps/api/src/ws/project-read-access", () => ({
   getProjectReadAccess: async (

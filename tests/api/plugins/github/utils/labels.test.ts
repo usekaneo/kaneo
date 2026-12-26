@@ -21,10 +21,7 @@ function createOctokitMock() {
 }
 
 describe("github labels helpers", () => {
-  it("returns explicit and fallback colors", () => {
-    expect(getLabelColor("priority:urgent")).toBe("EF4444");
-    expect(getLabelColor("status:done")).toBe("10B981");
-    expect(getLabelColor("custom:label")).toBe("6B7280");
+  it("uses the fallback color for labels matching object properties", () => {
     expect(getLabelColor("constructor")).toBe("6B7280");
   });
 

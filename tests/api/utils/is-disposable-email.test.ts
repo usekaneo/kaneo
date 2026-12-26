@@ -16,11 +16,6 @@ describe("isDisposableEmail", () => {
     expect(isDisposableEmail("bawyjip1wakez5.ao8@wmd.mimimail.me")).toBe(true);
   });
 
-  it("flags common well-known disposable providers", () => {
-    expect(isDisposableEmail("foo@mailinator.com")).toBe(true);
-    expect(isDisposableEmail("foo@yopmail.com")).toBe(true);
-  });
-
   it("allows real provider domains", () => {
     expect(isDisposableEmail("foo@gmail.com")).toBe(false);
     expect(isDisposableEmail("foo@outlook.com")).toBe(false);
@@ -33,7 +28,6 @@ describe("isDisposableEmail", () => {
   });
 
   it("handles malformed inputs gracefully", () => {
-    expect(isDisposableEmail("")).toBe(false);
     expect(isDisposableEmail("no-at-sign")).toBe(false);
     expect(isDisposableEmail("trailing-at@")).toBe(false);
   });

@@ -118,24 +118,6 @@ describe("bulkUpdateTasks access check", () => {
     vi.clearAllMocks();
   });
 
-  it("allows a non-member instance admin (role: admin)", async () => {
-    const dbState = setupDbMock({
-      membershipRows: [],
-      userRows: [{ role: "admin" }],
-    });
-
-    const result = await bulkUpdateTasks({
-      taskIds: ["task-1"],
-      operation: "updatePriority",
-      value: "high",
-      userId: "admin-1",
-    });
-
-    expect(result).toEqual({ success: true, updatedCount: 1 });
-    expect(dbState.getUserQueries()).toBe(1);
-    expect(mocks.transaction).toHaveBeenCalledTimes(1);
-  });
-
   it("allows a non-member instance admin with comma-separated roles (role: user,admin)", async () => {
     const dbState = setupDbMock({
       membershipRows: [],

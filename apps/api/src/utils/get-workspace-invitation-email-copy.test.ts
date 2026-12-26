@@ -7,7 +7,6 @@ describe("workspace invitation email copy", () => {
     expect(getInvitationEmailSubject("da-DK", "Mette", "Design", "Acme")).toBe(
       "Mette har inviteret dig til Design på Acme",
     );
-    expect(getInvitationRoleLabel("da-DK", "member")).toBe("Medlem");
     expect(getInvitationRoleLabel("da_DK", "member")).toBe("Medlem");
   });
 

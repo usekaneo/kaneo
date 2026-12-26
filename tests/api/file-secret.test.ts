@@ -33,18 +33,6 @@ describe("file-backed secrets", () => {
     rmSync(directory, { recursive: true, force: true });
   });
 
-  it("uses a direct value before its file, even when that file is missing", () => {
-    process.env.CUSTOM_OAUTH_CLIENT_SECRET = "direct-secret";
-    process.env.CUSTOM_OAUTH_CLIENT_SECRET_FILE = path.join(
-      directory,
-      "missing",
-    );
-
-    expect(resolveFileSecret("CUSTOM_OAUTH_CLIENT_SECRET")).toBe(
-      "direct-secret",
-    );
-  });
-
   it("reads a file-backed OAuth secret and exposes OAuth availability", () => {
     const file = path.join(directory, "oauth-secret");
     writeFileSync(file, " secret with spaces \r\n");

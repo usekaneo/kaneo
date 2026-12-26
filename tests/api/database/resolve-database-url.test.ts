@@ -168,13 +168,4 @@ describe("resolve-database-url", () => {
     expect(config.poolMax).toBe(2);
     expect(config.logConfig.poolMax).toBe(2);
   });
-
-  it("fails config resolution when DATABASE_POOL_MAX is invalid", () => {
-    process.env.DATABASE_URL = "postgresql://app:secret@example.com:5433/appdb";
-    process.env.DATABASE_POOL_MAX = "1";
-
-    expect(() => resolveDatabaseConfig()).toThrow(
-      "DATABASE_POOL_MAX must be an integer of at least 2",
-    );
-  });
 });

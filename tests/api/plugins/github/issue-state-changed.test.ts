@@ -63,7 +63,7 @@ beforeEach(() => {
   m.tasks.mockResolvedValue({ id: "task", projectId: "project" });
   m.status.mockResolvedValue({ applied: false });
 });
-it.each(["null", "[]", "42", '"text"', "invalid JSON"])(
+it.each(["null", "invalid JSON"])(
   "continues through all linked rows when metadata is %s",
   async (metadata) => {
     m.links
@@ -104,35 +104,6 @@ it("retains the Kaneo-origin skip rule for valid metadata", async () => {
   expect(m.status).not.toHaveBeenCalled();
 });
 
-// Ownership locking is covered by integration-task-scope.test.ts. These cases
-// exercise provider behavior with the transaction's existing database mock.
-vi.mock(
-  "../../../../apps/api/src/plugins/github/services/integration-task-scope",
-  async (importOriginal) => {
-    const actual =
-      await importOriginal<
-        typeof import("../../../../apps/api/src/plugins/github/services/integration-task-scope")
-      >();
-    return {
-      ...actual,
-      withIntegrationTask: async (
-        _taskId: string,
-        _integration: unknown,
-        apply: (
-          database: unknown,
-          afterCommit: (effect: () => Promise<void>) => void,
-        ) => Promise<unknown>,
-      ) => {
-        const database = (await import("../../../../apps/api/src/database"))
-          .default;
-        const effects: Array<() => Promise<void>> = [];
-        const result = await apply(database, (effect) => effects.push(effect));
-        for (const effect of effects) await effect();
-        return result;
-      },
-    };
-  },
-);
 it("skips a reopen that Kaneo already applied", async () => {
   m.find.mockResolvedValue([{ id: "integration-1" }]);
   m.links.mockResolvedValue({
@@ -147,23 +118,26 @@ it("skips a reopen that Kaneo already applied", async () => {
 
 vi.mock(
   "../../../../apps/api/src/plugins/github/services/with-integration-link",
-  async () => ({
+  () => ({
     withIntegrationLink: async (
       link: unknown,
-      integration: unknown,
+      _integration: unknown,
       apply: (
         database: unknown,
         afterCommit: (effect: () => Promise<void>) => void,
         link: unknown,
       ) => Promise<unknown>,
     ) => {
-      const { withIntegrationTask } =
-        await import("../../../../apps/api/src/plugins/github/services/integration-task-scope");
-      return withIntegrationTask(
-        (link as { taskId: string }).taskId,
-        integration as Parameters<typeof withIntegrationTask>[1],
-        (database, afterCommit) => apply(database, afterCommit, link),
+      const database = (await import("../../../../apps/api/src/database"))
+        .default;
+      const effects: Array<() => Promise<void>> = [];
+      const result = await apply(
+        database,
+        (effect) => effects.push(effect),
+        link,
       );
+      for (const effect of effects) await effect();
+      return result;
     },
   }),
 );

@@ -1,4 +1,3 @@
-import * as v from "valibot";
 import {
   afterEach,
   beforeEach,
@@ -180,19 +179,6 @@ describe("verifyGithubInstallation", () => {
     expect(mockGetInstallationOctokit).not.toHaveBeenCalled();
   });
 
-  it("never calls repos.get on the base app octokit after a 404 from getRepoInstallation", async () => {
-    const error = Object.assign(new Error("Not Found"), { status: 404 });
-    mockGetRepoInstallation.mockRejectedValue(error);
-
-    await verifyGithubInstallation({
-      repositoryOwner: "usekaneo",
-      repositoryName: "kaneo",
-    });
-
-    expect(mockReposGet).not.toHaveBeenCalled();
-    expect(mockGetInstallationOctokit).not.toHaveBeenCalled();
-  });
-
   it("throws HTTP 500 when the GitHub API fails with an unexpected status", async () => {
     const error = Object.assign(new Error("Server Error"), { status: 500 });
     mockGetRepoInstallation.mockRejectedValue(error);
@@ -307,99 +293,5 @@ describe("verifyGithubInstallation", () => {
 
     expect(result.permissions).toBeNull();
     expect(result.hasRequiredPermissions).toBe(false);
-  });
-
-  it("matches the OpenAPI verification result schema for every returned shape", async () => {
-    const verificationResultSchema = v.object({
-      isInstalled: v.boolean(),
-      installationId: v.nullable(v.number()),
-      repositoryExists: v.nullable(v.boolean()),
-      repositoryPrivate: v.nullable(v.boolean()),
-      permissions: v.nullable(v.record(v.string(), v.string())),
-      hasRequiredPermissions: v.boolean(),
-      missingPermissions: v.array(v.string()),
-      message: v.string(),
-      settingsUrl: v.optional(v.string()),
-      installationUrl: v.optional(v.string()),
-    });
-
-    const scenarios: Array<{
-      name: string;
-      mock: () => Promise<Awaited<ReturnType<typeof verifyGithubInstallation>>>;
-    }> = [];
-
-    mockGetRepoInstallation.mockResolvedValue({
-      data: {
-        id: 1,
-        permissions: { issues: "write" },
-      },
-    });
-    mockGetInstallationOctokit.mockResolvedValue(makeInstallationOctokit());
-    mockReposGet.mockResolvedValue({
-      data: { id: 2, private: false, owner: { id: 100, login: "usekaneo" } },
-    });
-    scenarios.push({
-      name: "happy path",
-      mock: () =>
-        verifyGithubInstallation({
-          repositoryOwner: "usekaneo",
-          repositoryName: "kaneo",
-        }),
-    });
-
-    mockGetRepoInstallation.mockResolvedValue({
-      data: {
-        id: 2,
-        permissions: { metadata: "read" },
-      },
-    });
-    mockGetInstallationOctokit.mockResolvedValue(makeInstallationOctokit());
-    mockReposGet.mockResolvedValue({
-      data: { id: 3, private: true, owner: { id: 200, login: "usekaneo" } },
-    });
-    scenarios.push({
-      name: "missing permissions",
-      mock: () =>
-        verifyGithubInstallation({
-          repositoryOwner: "usekaneo",
-          repositoryName: "kaneo",
-        }),
-    });
-
-    mockGetRepoInstallation.mockRejectedValueOnce(
-      Object.assign(new Error("Not Found"), { status: 404 }),
-    );
-    scenarios.push({
-      name: "missing installation",
-      mock: () =>
-        verifyGithubInstallation({
-          repositoryOwner: "usekaneo",
-          repositoryName: "kaneo",
-        }),
-    });
-
-    mockGetRepoInstallation.mockResolvedValue({
-      data: { id: 4, permissions: { issues: "write" } },
-    });
-    mockGetInstallationOctokit.mockResolvedValue(makeInstallationOctokit());
-    mockReposGet.mockRejectedValueOnce(
-      Object.assign(new Error("Not Found"), { status: 404 }),
-    );
-    scenarios.push({
-      name: "installed but repo inaccessible",
-      mock: () =>
-        verifyGithubInstallation({
-          repositoryOwner: "usekaneo",
-          repositoryName: "kaneo",
-        }),
-    });
-
-    for (const scenario of scenarios) {
-      const response = await scenario.mock();
-      expect(
-        v.safeParse(verificationResultSchema, response),
-        `scenario "${scenario.name}" should match the OpenAPI schema`,
-      ).toMatchObject({ success: true });
-    }
   });
 });

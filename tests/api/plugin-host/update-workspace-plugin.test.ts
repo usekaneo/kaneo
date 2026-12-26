@@ -87,29 +87,6 @@ describe("updateWorkspacePlugin", () => {
     });
   });
 
-  it("writes only the settings when the request leaves enabled out", async () => {
-    getWorkspacePlugin.mockResolvedValue({
-      pluginId: "progress",
-      enabled: false,
-      settings: { token: "kept" },
-    });
-    saveWorkspacePlugin.mockImplementation(
-      async (pluginId, _workspaceId, write) => ({ pluginId, ...write.insert }),
-    );
-
-    await updateWorkspacePlugin("progress", "workspace-1", { settings: {} });
-
-    expect(saveWorkspacePlugin).toHaveBeenCalledWith(
-      "progress",
-      "workspace-1",
-      {
-        insert: { enabled: false, settings: { token: "kept" } },
-        update: { settings: { token: "kept" } },
-      },
-      { token: "kept" },
-    );
-  });
-
   it("does not announce a change it refused to save", async () => {
     getWorkspacePlugin.mockResolvedValue(undefined);
 

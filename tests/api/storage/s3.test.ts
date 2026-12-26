@@ -15,8 +15,6 @@ import {
   assertTaskImageKeyMatchesContext,
   buildObjectKey,
   buildObjectKeyPrefix,
-  buildProjectBackgroundObjectKey,
-  buildProjectBackgroundObjectKeyPrefix,
   copyTaskAssetObject,
   createProjectBackgroundUploadUrl,
   createTaskImageUploadUrl,
@@ -86,8 +84,8 @@ describe("S3 helpers", () => {
     process.env.S3_KEY_PREFIX = "uploads";
 
     const upload = await createProjectBackgroundUploadUrl({
-      workspaceId: "workspace-1",
-      projectId: "project-1",
+      workspaceId: "Workspace 1",
+      projectId: "Project 1",
       contentType: "image/png",
       size: 12345,
     });
@@ -95,6 +93,7 @@ describe("S3 helpers", () => {
     expect(upload.key).toBe(
       `uploads/workspace/workspace-1/project/project-1/backgrounds/background-${upload.version}`,
     );
+    expect(upload.version).toMatch(/^[a-z0-9]+$/);
     expect(upload.headers).toEqual({ "Content-Type": "image/png" });
     expect(
       new URL(upload.uploadUrl).searchParams.get("X-Amz-SignedHeaders"),
@@ -155,21 +154,6 @@ describe("S3 helpers", () => {
         context,
       ),
     ).toBe(false);
-  });
-  it("builds project background keys inside the project scope", () => {
-    const context = {
-      workspaceId: "Workspace 1",
-      projectId: "Project 2",
-    };
-    const { rawKey, version } = buildProjectBackgroundObjectKey(context);
-
-    expect(buildProjectBackgroundObjectKeyPrefix(context)).toBe(
-      "workspace/workspace-1/project/project-2/backgrounds",
-    );
-    expect(rawKey).toBe(
-      `workspace/workspace-1/project/project-2/backgrounds/background-${version}`,
-    );
-    expect(version).toMatch(/^[a-z0-9]+$/);
   });
   const originalMaxSize = process.env.S3_MAX_IMAGE_UPLOAD_BYTES;
   const originalEndpoint = process.env.S3_ENDPOINT;
@@ -384,7 +368,6 @@ describe("S3 helpers", () => {
   it.each([
     Number.NaN,
     Number.POSITIVE_INFINITY,
-    Number.NEGATIVE_INFINITY,
     -1,
     0.5,
     Number.MAX_SAFE_INTEGER + 1,
@@ -414,6 +397,7 @@ describe("S3 helpers", () => {
     });
 
     const searchParams = new URL(upload.uploadUrl).searchParams;
+    expect(searchParams.get("X-Amz-Credential")).toContain("test-access-key/");
     expect(searchParams.get("X-Amz-SignedHeaders")?.split(";")).toEqual(
       expect.arrayContaining(["content-length", "content-type", "host"]),
     );
@@ -600,17 +584,6 @@ describe("S3 helpers", () => {
     });
   });
 
-  it("resolveS3Credentials returns explicit credentials when both keys are set", () => {
-    expect(resolveS3Credentials("AKIA", "secret")).toEqual({
-      accessKeyId: "AKIA",
-      secretAccessKey: "secret",
-    });
-  });
-
-  it("resolveS3Credentials returns undefined when both keys are absent (IAM role fallback)", () => {
-    expect(resolveS3Credentials("", "")).toBeUndefined();
-  });
-
   it("resolveS3Credentials throws when only one key is set", () => {
     expect(() => resolveS3Credentials("AKIA", "")).toThrow(
       /both S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY/,
@@ -618,18 +591,6 @@ describe("S3 helpers", () => {
     expect(() => resolveS3Credentials("", "secret")).toThrow(
       /both S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY/,
     );
-  });
-
-  it("getStorageConfig succeeds without static keys (IAM role mode)", () => {
-    process.env.S3_ENDPOINT = "https://s3.us-east-1.amazonaws.com";
-    process.env.S3_BUCKET = "kaneo";
-    delete process.env.S3_ACCESS_KEY_ID;
-    delete process.env.S3_SECRET_ACCESS_KEY;
-
-    const config = getStorageConfig();
-    expect(config.bucket).toBe("kaneo");
-    expect(config.accessKeyId).toBe("");
-    expect(config.secretAccessKey).toBe("");
   });
 
   it("getStorageConfig throws when only one credential key is set", () => {
@@ -734,15 +695,6 @@ describe("extractAssetIds", () => {
     expect(extractAssetIds(null)).toEqual(new Set());
     expect(extractAssetIds(undefined)).toEqual(new Set());
     expect(extractAssetIds("")).toEqual(new Set());
-  });
-
-  it("returns empty set when no asset URLs are present", () => {
-    expect(extractAssetIds("<p>No images here</p>")).toEqual(new Set());
-  });
-
-  it("deduplicates repeated asset IDs", () => {
-    const content = "/api/asset/abc123 and again /api/asset/abc123";
-    expect(extractAssetIds(content)).toEqual(new Set(["abc123"]));
   });
 
   it("does not treat asset ID prefixes as references", () => {

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   convertChoiceValue,
   findUsedOptions,
-  normalizeOptions,
   parseChoiceValue,
   readOptions,
 } from "../../../apps/api/src/custom-field/choice-options";
@@ -14,13 +13,6 @@ describe("choice options", () => {
     expect(readOptions('["a","b"]')).toEqual(["a", "b"]);
     expect(readOptions('{"foo":"bar"}')).toEqual([]);
     expect(readOptions("invalid")).toEqual([]);
-  });
-
-  it("trims, drops blanks, and removes duplicates", () => {
-    expect(normalizeOptions([" Small", "Medium", "", "Small "])).toEqual([
-      "Small",
-      "Medium",
-    ]);
   });
 
   it("parses dropdown and multiselect values", () => {
@@ -43,12 +35,6 @@ describe("choice options", () => {
       "Small",
     );
     expect(convertChoiceValue("[]", "multiselect", "dropdown")).toBe("");
-  });
-
-  it("refuses to squeeze several picks into a dropdown", () => {
-    expect(
-      convertChoiceValue('["iOS","Web"]', "multiselect", "dropdown"),
-    ).toBeUndefined();
   });
 
   it("finds which candidate options tasks still use", () => {

@@ -90,7 +90,7 @@ describe("sensitive account routes require a session", () => {
       { id: "readonly-key", permissions: { task: ["read"] } },
       { id: "unrestricted-key", permissions: null },
     ])(
-      `${method} ${url} rejects API keys even for an owner with a cookie`,
+      `${method} ${url} rejects $id even for an owner with a cookie`,
       async (key) => {
         const response = await request(appFor(key), url, method);
         expect(response.status).toBe(403);

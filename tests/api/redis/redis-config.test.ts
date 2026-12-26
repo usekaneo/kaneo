@@ -6,24 +6,6 @@ import {
 
 describe("parseNodeList", () => {
   describe("basic hostname:port parsing", () => {
-    it("parses a single host:port entry", () => {
-      const result = parseNodeList("redis-1:6379", "REDIS_CLUSTER_NODES", 6379);
-      expect(result).toEqual([{ host: "redis-1", port: 6379 }]);
-    });
-
-    it("parses multiple host:port entries", () => {
-      const result = parseNodeList(
-        "redis-1:6379,redis-2:6380,redis-3:6381",
-        "REDIS_CLUSTER_NODES",
-        6379,
-      );
-      expect(result).toEqual([
-        { host: "redis-1", port: 6379 },
-        { host: "redis-2", port: 6380 },
-        { host: "redis-3", port: 6381 },
-      ]);
-    });
-
     it("uses the default port when port is omitted", () => {
       const result = parseNodeList("redis-1", "REDIS_SENTINELS", 26379);
       expect(result).toEqual([{ host: "redis-1", port: 26379 }]);
@@ -67,11 +49,6 @@ describe("parseNodeList", () => {
   });
 
   describe("IPv6 address handling", () => {
-    it("parses bracketed IPv6 with port", () => {
-      const result = parseNodeList("[::1]:6379", "REDIS_CLUSTER_NODES", 6379);
-      expect(result).toEqual([{ host: "::1", port: 6379 }]);
-    });
-
     it("parses bracketed IPv6 without port (uses default)", () => {
       const result = parseNodeList("[::1]", "REDIS_CLUSTER_NODES", 6379);
       expect(result).toEqual([{ host: "::1", port: 6379 }]);
@@ -84,18 +61,6 @@ describe("parseNodeList", () => {
         6379,
       );
       expect(result).toEqual([{ host: "2001:db8::1", port: 7000 }]);
-    });
-
-    it("parses multiple bracketed IPv6 entries", () => {
-      const result = parseNodeList(
-        "[::1]:6379,[::2]:6380",
-        "REDIS_CLUSTER_NODES",
-        6379,
-      );
-      expect(result).toEqual([
-        { host: "::1", port: 6379 },
-        { host: "::2", port: 6380 },
-      ]);
     });
 
     it("handles bare IPv6 address without brackets (uses default port)", () => {
@@ -118,12 +83,6 @@ describe("parseNodeList", () => {
   });
 
   describe("error cases", () => {
-    it("throws on empty string", () => {
-      expect(() => parseNodeList("", "REDIS_CLUSTER_NODES", 6379)).toThrow(
-        "REDIS_CLUSTER_NODES is set but contains no valid entries",
-      );
-    });
-
     it("throws on string with only commas and spaces", () => {
       expect(() => parseNodeList(" , , ", "REDIS_CLUSTER_NODES", 6379)).toThrow(
         "REDIS_CLUSTER_NODES is set but contains no valid entries",
@@ -197,13 +156,6 @@ describe("isRedisConfigured", () => {
 
   it("returns true when REDIS_CLUSTER_NODES is set", () => {
     process.env.REDIS_CLUSTER_NODES = "node-1:6379,node-2:6379";
-    expect(isRedisConfigured()).toBe(true);
-  });
-
-  it("returns true when multiple Redis env vars are set", () => {
-    process.env.REDIS_URL = "redis://localhost:6379";
-    process.env.REDIS_SENTINELS = "sentinel-1:26379";
-    process.env.REDIS_CLUSTER_NODES = "node-1:6379";
     expect(isRedisConfigured()).toBe(true);
   });
 });

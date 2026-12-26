@@ -101,11 +101,14 @@ describe("getProviderMetadata", () => {
   });
 
   it.each([
-    ["an error status", () => new Response("down", { status: 500 })],
+    ["an error status", () => Response.json(DOCUMENT, { status: 500 })],
     ["invalid JSON", () => new Response("not json")],
     [
       "a body over the size limit",
-      () => new Response("x".repeat(MAX_PROVIDER_DOCUMENT_BYTES + 1)),
+      () =>
+        new Response(
+          JSON.stringify(DOCUMENT).padEnd(MAX_PROVIDER_DOCUMENT_BYTES + 1),
+        ),
     ],
   ])("treats %s as unavailable", async (_name, respond) => {
     vi.stubGlobal(

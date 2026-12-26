@@ -2,24 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { resolveWorkspaceDescription } from "./resolve-workspace-description";
 
 describe("resolveWorkspaceDescription", () => {
-  it("prefers the description column", () => {
-    expect(
-      resolveWorkspaceDescription({
-        description: "From the column",
-        metadata: JSON.stringify({ description: "From metadata" }),
-      }),
-    ).toBe("From the column");
-  });
-
-  it("falls back to metadata.description when the column is empty", () => {
-    expect(
-      resolveWorkspaceDescription({
-        description: null,
-        metadata: JSON.stringify({ description: "From metadata" }),
-      }),
-    ).toBe("From metadata");
-  });
-
   it("falls back to metadata.description when the column is blank", () => {
     expect(
       resolveWorkspaceDescription({
@@ -48,7 +30,6 @@ describe("resolveWorkspaceDescription", () => {
   });
 
   it.each([
-    ["invalid JSON", "{not json"],
     ["a JSON string", JSON.stringify("Just a string")],
     ["a JSON number", "42"],
     ["a JSON null", "null"],

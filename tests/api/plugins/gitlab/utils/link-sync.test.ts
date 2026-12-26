@@ -20,18 +20,6 @@ function writtenAgo(
 }
 
 describe("isEchoOf", () => {
-  it("treats the same value written by the other side as an echo", () => {
-    expect(isEchoOf(writtenAgo(500, "Fix login"), "kaneo", "Fix login")).toBe(
-      true,
-    );
-  });
-
-  it("keeps a different value arriving right after a write", () => {
-    expect(isEchoOf(writtenAgo(500, "Fix login"), "kaneo", "Fix logout")).toBe(
-      false,
-    );
-  });
-
   it("keeps the value once the echo window has passed, so a revert still lands", () => {
     expect(
       isEchoOf(
@@ -46,10 +34,6 @@ describe("isEchoOf", () => {
     expect(
       isEchoOf(writtenAgo(500, "Fix login", "gitlab"), "kaneo", "Fix login"),
     ).toBe(false);
-  });
-
-  it("is not an echo when there is nothing recorded", () => {
-    expect(isEchoOf(undefined, "kaneo", "Fix login")).toBe(false);
   });
 
   it("is not an echo when the recorded timestamp is unusable", () => {
@@ -71,23 +55,10 @@ describe("parseLinkSyncMetadata", () => {
     expect(parseLinkSyncMetadata(undefined, context)).toEqual({});
   });
 
-  it("returns an empty object rather than throwing on unparseable metadata", () => {
-    expect(parseLinkSyncMetadata("{not json", context)).toEqual({});
-  });
-
   it("ignores metadata that parses to something other than an object", () => {
     expect(parseLinkSyncMetadata("null", context)).toEqual({});
     expect(parseLinkSyncMetadata('"kaneo"', context)).toEqual({});
     expect(parseLinkSyncMetadata("[1,2]", context)).toEqual({});
-  });
-
-  it("keeps the fields a previous write left behind", () => {
-    expect(
-      parseLinkSyncMetadata('{"state":"open","createdFrom":"kaneo"}', context),
-    ).toEqual({
-      state: "open",
-      createdFrom: "kaneo",
-    });
   });
 });
 

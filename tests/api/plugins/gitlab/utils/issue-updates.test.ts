@@ -111,23 +111,21 @@ describe("GitLab issue update recovery", () => {
 
 describe("GitLab label reapplication", () => {
   const write = <T>(send: () => Promise<T>) => send();
-  it.each(["priority:medium", "status:to-do"])(
-    "preserves %s when it is added and removed together",
-    async (name) => {
-      fetchMock
-        .mockResolvedValueOnce(Response.json([{ id: 1, name }]))
-        .mockResolvedValueOnce(Response.json(issue));
-      await updateIssueLabelsGitlab(
-        config,
-        1,
-        { add: [name], remove: [name] },
-        write,
-      );
-      expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({
-        add_labels: name,
-      });
-    },
-  );
+  it("preserves a label added and removed together", async () => {
+    const name = "status:to-do";
+    fetchMock
+      .mockResolvedValueOnce(Response.json([{ id: 1, name }]))
+      .mockResolvedValueOnce(Response.json(issue));
+    await updateIssueLabelsGitlab(
+      config,
+      1,
+      { add: [name], remove: [name] },
+      write,
+    );
+    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({
+      add_labels: name,
+    });
+  });
   it("still removes a replaced label", async () => {
     fetchMock
       .mockResolvedValueOnce(Response.json([{ id: 1, name: "priority:high" }]))

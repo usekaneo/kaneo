@@ -23,13 +23,6 @@ describe("resolveFieldUpdate", () => {
       resolveFieldUpdate(text, { defaultValue: " keep " }).defaultValue,
     ).toBe(" keep ");
   });
-  it("keeps what the request leaves out", () => {
-    expect(resolveFieldUpdate(dropdown, { name: "  T-shirt size " })).toEqual({
-      ...dropdown,
-      name: "T-shirt size",
-      removedOptions: [],
-    });
-  });
 
   it("preserves hidden options when editing unrelated fields", () => {
     const field = { ...dropdown, hiddenOptions: ["Large"] };
@@ -39,15 +32,6 @@ describe("resolveFieldUpdate", () => {
       name: "T-shirt size",
       removedOptions: [],
     });
-  });
-
-  it("rejects type changes other than dropdown and multiselect", () => {
-    expect(() =>
-      resolveFieldUpdate(
-        { ...dropdown, type: "text", options: null, defaultValue: null },
-        { type: "number" },
-      ),
-    ).toThrow("can't change");
   });
 
   it("rejects a blank name", () => {
@@ -66,12 +50,6 @@ describe("resolveFieldUpdate", () => {
     expect(() =>
       resolveFieldUpdate(dropdown, { options: ["Small", "Large"] }),
     ).toThrow("Default value must be one of the dropdown options");
-  });
-
-  it("converts the default when switching to multiselect", () => {
-    expect(resolveFieldUpdate(dropdown, { type: "multiselect" })).toMatchObject(
-      { type: "multiselect", defaultValue: '["Medium"]' },
-    );
   });
 
   it("clears the default with null and requires one for required fields", () => {

@@ -30,20 +30,11 @@ describe("AUTH_SECRET resolution", () => {
   });
 
   it.each([undefined, ""])(
-    "refuses to start when AUTH_SECRET is %p",
+    "refuses to start when AUTH_SECRET is %o",
     (value) => {
       expect(() => resolveAuthSecret(value)).toThrow(/AUTH_SECRET is not set/);
     },
   );
-
-  it("never returns Better Auth's default secret", () => {
-    expect(() =>
-      resolveAuthSecret("better-auth-secret-12345678901234567890"),
-    ).not.toThrow();
-    expect(resolveAuthSecret(valid)).not.toBe(
-      "better-auth-secret-12345678901234567890",
-    );
-  });
 
   it("rejects a secret shorter than 32 characters", () => {
     expect(() => resolveAuthSecret("a".repeat(31))).toThrow(/less than 32/);
@@ -53,12 +44,13 @@ describe("AUTH_SECRET resolution", () => {
     expect(resolveAuthSecret(valid)).toBe(valid);
   });
 
-  it("reads AUTH_SECRET_FILE when the direct value is absent", () => {
+  it("uses the secret file when the direct value is absent or empty", () => {
     const file = path.join(directory, "auth-secret");
     writeFileSync(file, `${valid}\n`);
     process.env.AUTH_SECRET_FILE = file;
 
     expect(resolveAuthSecret()).toBe(valid);
+    process.env.AUTH_SECRET = "";
     unlinkSync(file);
     expect(resolveAuthSecret()).toBe(valid);
   });

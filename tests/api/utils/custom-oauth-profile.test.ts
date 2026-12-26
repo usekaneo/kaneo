@@ -61,32 +61,6 @@ describe("mapCustomOAuthProfileToUser", () => {
       ),
     ).toEqual({ name: "Jane Doe", locale: "de" });
   });
-
-  it("maps a managed picture and locale", () => {
-    expect(
-      mapCustomOAuthProfileToUser(
-        {
-          name: "Jane Doe",
-          picture: "https://id.example.com/jane.png",
-          locale: "de",
-        },
-        ["image", "locale"],
-      ),
-    ).toEqual({
-      name: "Jane Doe",
-      image: "https://id.example.com/jane.png",
-      locale: "de-DE",
-    });
-  });
-
-  it("clears an unusable managed picture and locale", () => {
-    expect(
-      mapCustomOAuthProfileToUser(
-        { name: "Jane Doe", picture: "javascript:alert(1)", locale: "sv" },
-        ["image", "locale"],
-      ),
-    ).toEqual({ name: "Jane Doe", image: undefined, locale: null });
-  });
 });
 
 describe("readCustomOAuthPicture", () => {
@@ -94,13 +68,6 @@ describe("readCustomOAuthPicture", () => {
     const base = "https://id.example.com/";
     return `${base}${"a".repeat(length - base.length)}`;
   };
-
-  it.each([
-    "https://id.example.com/jane.png",
-    "http://id.example.com/jane.png",
-  ])("keeps %s", (picture) => {
-    expect(readCustomOAuthPicture({ picture })).toBe(picture);
-  });
 
   it("trims the claim", () => {
     expect(
@@ -113,7 +80,7 @@ describe("readCustomOAuthPicture", () => {
     ["https:id.example.com/jane.png", "https://id.example.com/jane.png"],
     ["http:/path", "http://path/"],
     ["https:\\api/x", "https://api/x"],
-  ])("stores %p as the absolute URL %p", (picture, expected) => {
+  ])("stores %o as the absolute URL %o", (picture, expected) => {
     expect(readCustomOAuthPicture({ picture })).toBe(expected);
   });
 
@@ -139,7 +106,7 @@ describe("readCustomOAuthPicture", () => {
     "data:image/png;base64,AAAA",
     "/avatars/jane.png",
     "id.example.com/jane.png",
-  ])("treats %p as absent", (picture) => {
+  ])("treats %o as absent", (picture) => {
     expect(readCustomOAuthPicture({ picture })).toBeNull();
   });
 });

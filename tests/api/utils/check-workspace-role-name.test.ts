@@ -43,12 +43,9 @@ describe("checkWorkspaceRoleName", () => {
     expect(checkWorkspaceRoleName("   ").ok).toBe(false);
   });
 
-  it.each([" qa", "qa ", " ".repeat(64) + "qa"])(
-    "rejects a padded role name",
-    (name) => {
-      expect(checkWorkspaceRoleName(name).ok).toBe(false);
-    },
-  );
+  it.each([" qa", "qa "])("rejects the padded role name %o", (name) => {
+    expect(checkWorkspaceRoleName(name).ok).toBe(false);
+  });
 
   it("rejects control characters", () => {
     expect(checkWorkspaceRoleName("qa\nlead").ok).toBe(false);

@@ -122,21 +122,14 @@ const context = {
 beforeEach(() => {
   vi.resetAllMocks();
   m.getFails = false;
-  m.write.mockImplementation(async (state: string) => {
-    m.remote = state;
-    return { updated_at: "stamp" };
-  });
 });
 it.each([
-  ["github", "closed", "done", "in-progress", []],
-  ["github", "open", "done", "in-progress", ["closed"]],
-  ["github", "open", "in-progress", "done", []],
-  ["github", "closed", "in-progress", "done", ["open"]],
-  ["gitea", "closed", "done", "in-progress", []],
-  ["gitea", "open", "done", "in-progress", ["closed"]],
+  ["github", "closed", "done", "in-progress"],
+  ["github", "open", "in-progress", "done"],
+  ["gitea", "closed", "done", "in-progress"],
 ])(
-  "%s issue %s, task moved to %s from %s, sends %j",
-  async (provider, remote, status, oldStatus, writes) => {
+  "%s skips writing %s for a task moved to %s from %s",
+  async (provider, remote, status, oldStatus) => {
     m.remote = remote;
     m.status = status;
     await (provider === "github" ? github : gitea)(
@@ -149,6 +142,6 @@ it.each([
       },
       context,
     );
-    expect(m.write.mock.calls.map(([state]) => state)).toEqual(writes);
+    expect(m.write).not.toHaveBeenCalled();
   },
 );

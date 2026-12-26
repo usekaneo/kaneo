@@ -83,31 +83,23 @@ describe("batched workspace permission grants", () => {
     state.rows.set(schema.workspaceUserTable, [
       { workspaceId: "workspace", role: "limited" },
     ]);
-    state.rows.set(schema.workspaceRoleTable, [
-      {
-        workspaceId: "workspace",
-        role: "limited",
-        permission: '{"task":["read"]}',
-      },
-    ]);
-    expect(
+    const role = {
+      workspaceId: "workspace",
+      role: "limited",
+      permission: '{"task":["read"]}',
+    };
+    const canRead = async () =>
       (await workspacePermissionGrants("user")).allows("workspace", {
         task: ["read"],
-      }),
-    ).toBe(true);
-    state.rows.set(schema.workspaceRoleTable, [
-      { workspaceId: "workspace", role: "limited", permission: "{}" },
-    ]);
-    expect(
-      (await workspacePermissionGrants("user")).allows("workspace", {
-        task: ["read"],
-      }),
-    ).toBe(false);
+      });
+
+    state.rows.set(schema.workspaceRoleTable, [role]);
+    expect(await canRead()).toBe(true);
+    state.rows.set(schema.workspaceRoleTable, [{ ...role, permission: "{}" }]);
+    expect(await canRead()).toBe(false);
+
+    state.rows.set(schema.workspaceRoleTable, [role]);
     state.rows.set(schema.userTable, []);
-    expect(
-      (await workspacePermissionGrants("user")).allows("workspace", {
-        task: ["read"],
-      }),
-    ).toBe(false);
+    expect(await canRead()).toBe(false);
   });
 });

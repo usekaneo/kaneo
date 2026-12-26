@@ -1,4 +1,3 @@
-import { isLegacyRequest } from "@modelcontextprotocol/server";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import mcpRoutes from "../../apps/api/src/mcp";
 import { createModernMcpHandler } from "../../apps/api/src/mcp/modern";
@@ -246,26 +245,6 @@ describe("MCP 2026-07-28 stateless HTTP", () => {
     expect(body.result.content[0].text).toContain('"status": "qa"');
   });
 
-  it("keeps legacy initialize traffic on the sessionful route", async () => {
-    const legacy = new Request("http://mcp.test/mcp", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "initialize",
-        params: {
-          protocolVersion: "2025-06-18",
-          capabilities: {},
-          clientInfo: { name: "legacy", version: "1.0.0" },
-        },
-      }),
-    });
-
-    expect(await isLegacyRequest(legacy)).toBe(true);
-    expect(await isLegacyRequest(modernRequest("tools/list", 2))).toBe(false);
-  });
-
   it("rejects non-POST requests before cloning for protocol classification", async () => {
     const request = new Request("http://mcp.test/mcp", {
       method: "GET",
@@ -434,7 +413,9 @@ describe("MCP 2026-07-28 stateless HTTP", () => {
           authorization: "Bearer test-token",
           ...(contentType ? { "content-type": contentType } : {}),
         },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+        body: new TextEncoder().encode(
+          JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+        ),
       });
 
       expect(response.status).toBe(415);

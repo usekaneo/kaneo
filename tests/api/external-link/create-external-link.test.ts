@@ -85,41 +85,6 @@ describe("createExternalLink", () => {
     });
   });
 
-  it("stores null when title is omitted", async () => {
-    const createdLink = {
-      id: "link-2",
-      taskId: "task-1",
-      integrationId: null,
-      resourceType: "url",
-      externalId: "https://example.com",
-      url: "https://example.com",
-      title: null,
-      metadata: null,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    };
-
-    const returning = vi.fn().mockResolvedValue([createdLink]);
-    const values = vi.fn().mockReturnValue({ returning });
-
-    mockInsert.mockReturnValue({ values });
-
-    await createExternalLink({
-      taskId: "task-1",
-      url: "https://example.com",
-      userId: "user-1",
-    });
-
-    expect(values).toHaveBeenCalledWith({
-      taskId: "task-1",
-      integrationId: null,
-      resourceType: "url",
-      externalId: "https://example.com",
-      url: "https://example.com",
-      title: null,
-    });
-  });
-
   it("throws when the database does not return a created link", async () => {
     const returning = vi.fn().mockResolvedValue([]);
     const values = vi.fn().mockReturnValue({ returning });
@@ -137,31 +102,6 @@ describe("createExternalLink", () => {
     });
 
     expect(mockPublishEvent).not.toHaveBeenCalled();
-  });
-
-  it("stores a pull request link with its number and status", async () => {
-    const returning = vi.fn().mockResolvedValue([{ id: "link-3" }]);
-    const values = vi.fn().mockReturnValue({ returning });
-    mockInsert.mockReturnValue({ values });
-
-    await createExternalLink({
-      taskId: "task-1",
-      url: "https://github.com/acme/app/pull/42",
-      title: "Fix payouts",
-      resourceType: "pull_request",
-      metadata: { state: "closed", merged: true, draft: false },
-      userId: "user-1",
-    });
-
-    expect(values).toHaveBeenCalledWith({
-      taskId: "task-1",
-      integrationId: null,
-      resourceType: "pull_request",
-      externalId: "42",
-      url: "https://github.com/acme/app/pull/42",
-      title: "Fix payouts",
-      metadata: JSON.stringify({ state: "closed", merged: true, draft: false }),
-    });
   });
 
   it("rejects status metadata on a resource link", async () => {

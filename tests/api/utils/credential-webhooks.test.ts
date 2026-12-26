@@ -41,18 +41,15 @@ describe.each(clients)(
       expect(isSensitiveOutboundRequest()).toBe(false);
     });
 
-    it.each([302, 503])(
-      "omits upstream response text for HTTP %s",
-      async (status) => {
-        const response = new Response("UPSTREAM_SECRET", { status });
-        const read = vi.spyOn(response, "text");
-        vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
-        await expect(
-          send("https://service.example/webhooks/SECRET"),
-        ).rejects.toThrow(`Outbound request failed: http (HTTP ${status})`);
-        expect(read).not.toHaveBeenCalled();
-      },
-    );
+    it("omits upstream response text on HTTP failure", async () => {
+      const response = new Response("UPSTREAM_SECRET", { status: 503 });
+      const read = vi.spyOn(response, "text");
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+      await expect(
+        send("https://service.example/webhooks/SECRET"),
+      ).rejects.toThrow("Outbound request failed: http (HTTP 503)");
+      expect(read).not.toHaveBeenCalled();
+    });
 
     it("discards secret-bearing network errors and their causes", async () => {
       vi.stubGlobal(

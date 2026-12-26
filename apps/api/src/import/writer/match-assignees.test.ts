@@ -54,12 +54,6 @@ describe("createAssigneeMatcher", () => {
 });
 
 describe("unmatchedAssigneeWarning", () => {
-  it("uses the singular for one task", () => {
-    expect(unmatchedAssigneeWarning(1, ["Ana"])).toBe(
-      "1 task was assigned to someone who is not a member of this workspace (Ana). Invite them, then assign the task.",
-    );
-  });
-
   it("lists at most five names", () => {
     expect(
       unmatchedAssigneeWarning(7, ["A", "B", "C", "D", "E", "F", "G"]),

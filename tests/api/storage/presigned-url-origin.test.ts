@@ -37,12 +37,6 @@ describe("withPresignedUrlOrigin", () => {
     expect(withPresignedUrlOrigin(signed, undefined)).toBe(signed);
   });
 
-  it("refuses a value that is not an origin", () => {
-    expect(() =>
-      withPresignedUrlOrigin(signed, "https://kaneo.example.com/uploads"),
-    ).toThrow("S3_PRESIGNED_URL_ORIGIN must be an origin");
-  });
-
   it("replaces only the origin and keeps the signed path and query", () => {
     expect(withPresignedUrlOrigin(signed, "https://Kaneo.Example.com/")).toBe(
       "https://kaneo.example.com/kaneo/workspace/w1/a%20b.png?X-Amz-Signature=abc&X-Amz-SignedHeaders=content-length%3Bcontent-type%3Bhost",

@@ -1,31 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  INTERNAL_EVENT_NAMES,
-  mapInternalEvent,
-} from "../../../apps/api/src/plugin-host/events/map-internal-event";
+import { mapInternalEvent } from "../../../apps/api/src/plugin-host/events/map-internal-event";
 
 const common = { taskId: "task-1", projectId: "project-1", userId: "user-1" };
 
 describe("mapInternalEvent", () => {
-  it("subscribes to the internal events behind the SDK catalog", () => {
-    expect([...INTERNAL_EVENT_NAMES].sort()).toEqual(
-      [
-        "comment.created",
-        "project.moved",
-        "task.assignee_changed",
-        "task.created",
-        "task.deleted",
-        "task.description_changed",
-        "task.due_date_changed",
-        "task.moved",
-        "task.priority_changed",
-        "task.status_changed",
-        "task.title_changed",
-        "task.unassigned",
-      ].sort(),
-    );
-  });
-
   it("maps task.created with the acting user, not the assignee", () => {
     expect(
       mapInternalEvent("task.created", {

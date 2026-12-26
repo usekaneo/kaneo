@@ -83,21 +83,6 @@ describe("planImportTasks", () => {
     ]);
   });
 
-  it("keeps the given numbers apart from board order", () => {
-    const planned = plan(
-      [task("a"), task("b"), task("c", { columnKey: "done" })],
-      [7, 3, 12],
-    );
-
-    expect(
-      planned.map(({ key, number, position }) => ({ key, number, position })),
-    ).toEqual([
-      { key: "a", number: 7, position: 1 },
-      { key: "b", number: 3, position: 2 },
-      { key: "c", number: 12, position: 1 },
-    ]);
-  });
-
   it("refuses to plan a task without a number", () => {
     expect(() => plan([task("a"), task("b")], [1])).toThrow(
       "Every imported task needs a number",

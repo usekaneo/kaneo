@@ -22,7 +22,6 @@ describe("isDisallowedAddress", () => {
   // 10/8 does on a plain VPC.
   it("blocks the shared address space", () => {
     expect(isDisallowedAddress("100.64.0.0")).toBe(true);
-    expect(isDisallowedAddress("100.64.0.1")).toBe(true);
     expect(isDisallowedAddress("100.100.100.100")).toBe(true);
     expect(isDisallowedAddress("100.127.255.255")).toBe(true);
   });
@@ -30,12 +29,10 @@ describe("isDisallowedAddress", () => {
   it("leaves the rest of 100.0.0.0/8 alone", () => {
     expect(isDisallowedAddress("100.63.255.255")).toBe(false);
     expect(isDisallowedAddress("100.128.0.0")).toBe(false);
-    expect(isDisallowedAddress("100.0.0.1")).toBe(false);
   });
 
   it("allows a routable address", () => {
     expect(isDisallowedAddress("8.8.8.8")).toBe(false);
-    expect(isDisallowedAddress("93.184.216.34")).toBe(false);
     expect(isDisallowedAddress("example.com")).toBe(false);
   });
 
@@ -69,24 +66,24 @@ vi.mock("node:dns/promises", () => ({ lookup: vi.fn() }));
 afterEach(() => vi.unstubAllEnvs());
 
 describe("destination lookup errors", () => {
-  it.each(["Gitea", "GitLab", "Generic webhook"])(
-    "keeps the %s source label and an unreachable code without DNS details",
-    async (label) => {
-      vi.stubEnv("KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS", "");
-      vi.mocked(lookup).mockRejectedValueOnce(new Error("private DNS details"));
-      await expect(
-        assertPublicDestination("https://missing.example.test", label),
-      ).rejects.toMatchObject({
-        message: `${label} destination could not be resolved`,
-        code: "ENOTFOUND",
-      });
-      vi.mocked(lookup).mockResolvedValueOnce([]);
-      await expect(
-        assertPublicDestination("https://missing.example.test", label),
-      ).rejects.toMatchObject({
-        message: `${label} destination could not be resolved`,
-        code: "ENOTFOUND",
-      });
-    },
-  );
+  it("keeps the source label and an unreachable code without DNS details", async () => {
+    vi.stubEnv("KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS", "");
+    vi.mocked(lookup).mockRejectedValueOnce(new Error("private DNS details"));
+    await expect(
+      assertPublicDestination("https://missing.example.test", "Gitea"),
+    ).rejects.toMatchObject({
+      message: "Gitea destination could not be resolved",
+      code: "ENOTFOUND",
+    });
+    vi.mocked(lookup).mockResolvedValueOnce([]);
+    await expect(
+      assertPublicDestination(
+        "https://missing.example.test",
+        "Generic webhook",
+      ),
+    ).rejects.toMatchObject({
+      message: "Generic webhook destination could not be resolved",
+      code: "ENOTFOUND",
+    });
+  });
 });

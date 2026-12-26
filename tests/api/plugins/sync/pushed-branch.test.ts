@@ -12,6 +12,6 @@ it.each([
   { ref: "refs/tags/KAN-1" },
   { ref: "refs/heads/main" },
   { ref: "refs/heads/KAN-1", after: "0".repeat(40) },
-])("ignores protected, non-branch and deleted refs", (event) => {
+])("ignores the protected, non-branch or deleted ref $ref", (event) => {
   expect(pushedBranch(event)).toBeNull();
 });

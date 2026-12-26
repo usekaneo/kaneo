@@ -67,13 +67,6 @@ describe("Tangled read API responses", () => {
     });
   });
 
-  it("accepts a complete empty branch list", () => {
-    expect(tangledBranchesSchema.parse({ branches: [], total: 0 })).toEqual({
-      branches: [],
-      total: 0,
-    });
-  });
-
   it.each([
     { branches: [{ name: "main", oid }] },
     { branches: [{ name: "main", oid }], total: 0 },

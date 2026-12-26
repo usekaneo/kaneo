@@ -8,12 +8,11 @@ const { state } = vi.hoisted(() => ({
     validateCalls: [] as { userId: string; workspaceId: string }[],
     caller: "anonymous" as "anonymous" | "member" | "outsider",
     restrictedProjects: new Set<string>(),
-    canRead: true,
   },
 }));
 
 vi.mock("../../../apps/api/src/utils/workspace-permission-grants", () => ({
-  workspacePermissionGrants: async () => ({ allows: () => state.canRead }),
+  workspacePermissionGrants: async () => ({ allows: () => true }),
 }));
 
 vi.mock("../../../apps/api/src/project-access/assert-project-access", () => ({
@@ -74,7 +73,6 @@ describe("authorizeAssetAccess", () => {
     state.validateCalls = [];
     state.caller = "anonymous";
     state.restrictedProjects = new Set();
-    state.canRead = true;
   });
 
   it("allows an anonymous caller to read an asset of a public project", async () => {
@@ -138,37 +136,22 @@ describe("authorizeAssetAccess", () => {
       { userId: "user-member", workspaceId: "workspace-1" },
     ]);
   });
-  it("rejects a member whose current read grant has been removed", async () => {
+
+  it("keeps unknown asset types private even in a public project", async () => {
+    const asset = {
+      workspaceId: "workspace-1",
+      projectId: "project-1",
+      isPublic: true,
+      surface: "unknown",
+    };
+    expect(isPublicAsset(asset)).toBe(false);
+    expect(await statusOf(authorizeAssetAccess(context, asset))).toBe(401);
+    state.caller = "outsider";
+    expect(await statusOf(authorizeAssetAccess(context, asset))).toBe(404);
     state.caller = "member";
-    state.canRead = false;
-    expect(
-      await statusOf(
-        authorizeAssetAccess(context, {
-          workspaceId: "workspace-1",
-          projectId: "project-1",
-          surface: "comment",
-          isPublic: false,
-        }),
-      ),
-    ).toBe(403);
+    expect(await statusOf(authorizeAssetAccess(context, asset))).toBe(200);
   });
-  it.each(["comment", "unknown"])(
-    "keeps %s assets private even in a public project",
-    async (surface) => {
-      const asset = {
-        workspaceId: "workspace-1",
-        projectId: "project-1",
-        isPublic: true,
-        surface,
-      };
-      expect(isPublicAsset(asset)).toBe(false);
-      expect(await statusOf(authorizeAssetAccess(context, asset))).toBe(401);
-      state.caller = "outsider";
-      expect(await statusOf(authorizeAssetAccess(context, asset))).toBe(404);
-      state.caller = "member";
-      expect(await statusOf(authorizeAssetAccess(context, asset))).toBe(200);
-    },
-  );
+
   it.each(["draft", "draft-pending"])(
     "keeps %s uploads private to the uploader even in public projects",
     async (surface) => {

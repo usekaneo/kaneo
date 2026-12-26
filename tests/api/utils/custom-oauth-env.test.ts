@@ -17,25 +17,16 @@ afterEach(() => {
 });
 
 describe("parseManagedProfileFields", () => {
-  it.each(["", " , ,"])("manages nothing for %p", (value) => {
+  it.each(["", " , ,"])("manages nothing for %o", (value) => {
     expect(parseManagedProfileFields(value)).toEqual([]);
   });
 
-  it("reads CUSTOM_OAUTH_MANAGED_PROFILE_FIELDS by default", () => {
-    vi.stubEnv("CUSTOM_OAUTH_MANAGED_PROFILE_FIELDS", "image");
-    expect(parseManagedProfileFields()).toEqual(["image"]);
-  });
-
-  it("trims, ignores case and empty entries, and keeps a stable order", () => {
-    expect(parseManagedProfileFields(" Locale ,IMAGE,, name ")).toEqual([
+  it("trims, deduplicates and orders fields regardless of case or blanks", () => {
+    expect(parseManagedProfileFields(" Locale ,IMAGE,, name,NAME ")).toEqual([
       "name",
       "image",
       "locale",
     ]);
-  });
-
-  it("lists a repeated field once", () => {
-    expect(parseManagedProfileFields("name,NAME")).toEqual(["name"]);
   });
 
   it("refuses an unknown field", () => {
@@ -46,7 +37,7 @@ describe("parseManagedProfileFields", () => {
 });
 
 describe("parseCustomOAuthAccountUrl", () => {
-  it.each(["", "  "])("is unset for %p", (value) => {
+  it.each(["", "  "])("is unset for %o", (value) => {
     expect(parseCustomOAuthAccountUrl(value)).toBeNull();
   });
 
@@ -56,7 +47,7 @@ describe("parseCustomOAuthAccountUrl", () => {
       "https://keycloak.example.com/realms/acme/account",
     ],
     ["http://id.example.com", "http://id.example.com/"],
-  ])("accepts %p", (value, expected) => {
+  ])("accepts %o", (value, expected) => {
     expect(parseCustomOAuthAccountUrl(value)).toBe(expected);
   });
 
@@ -65,7 +56,7 @@ describe("parseCustomOAuthAccountUrl", () => {
     "javascript:alert(1)",
     "/realms/acme/account",
     "not a url",
-  ])("refuses %p", (value) => {
+  ])("refuses %o", (value) => {
     expect(() => parseCustomOAuthAccountUrl(value)).toThrow(
       "CUSTOM_OAUTH_ACCOUNT_URL must be an absolute http or https URL.",
     );

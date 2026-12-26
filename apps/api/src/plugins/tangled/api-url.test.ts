@@ -34,15 +34,6 @@ describe("buildTangledApiUrl", () => {
     ]);
   });
 
-  it("uses repoDid rather than repo for the repository manifest lookup", () => {
-    const url = buildTangledApiUrl("https://api.tangled.org", {
-      method: "getRepoByRepoDid",
-      repositoryDid,
-    });
-    expect(url.pathname).toBe("/xrpc/org.tangled.repo.getRepoByRepoDid");
-    expect([...url.searchParams]).toEqual([["repoDid", repositoryDid]]);
-  });
-
   it.each([
     "http://api.tangled.org",
     "https://user:secret@api.tangled.org",

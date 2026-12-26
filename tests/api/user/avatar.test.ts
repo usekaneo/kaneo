@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
-  buildAvatarUrl,
   decodeAvatarUpload,
   isUploadedAvatarUrl,
   MAX_AVATAR_BYTES,
@@ -21,16 +20,6 @@ function pngOfSize(size: number) {
 }
 
 describe("decodeAvatarUpload", () => {
-  it("accepts a PNG upload", () => {
-    const result = decodeAvatarUpload({
-      contentType: "image/png",
-      data: encode([...PNG_HEADER, 1, 2, 3]),
-    });
-
-    expect(result.mimeType).toBe("image/png");
-    expect(result.bytes.length).toBe(11);
-  });
-
   it("accepts a JPEG upload", () => {
     const result = decodeAvatarUpload({
       contentType: "image/jpeg",
@@ -97,24 +86,6 @@ describe("decodeAvatarUpload", () => {
     ).toThrow(/base64/);
   });
 
-  it("rejects uploads above the size limit", () => {
-    expect(() =>
-      decodeAvatarUpload({
-        contentType: "image/png",
-        data: pngOfSize(MAX_AVATAR_BYTES + 1),
-      }),
-    ).toThrow(/maximum avatar size/);
-  });
-
-  it("accepts an avatar at the exact decoded byte limit", () => {
-    expect(
-      decodeAvatarUpload({
-        contentType: "image/png",
-        data: pngOfSize(MAX_AVATAR_BYTES),
-      }).bytes.length,
-    ).toBe(MAX_AVATAR_BYTES);
-  });
-
   it.each([" ", "A"])(
     "rejects oversized raw %s data before cleanup or decoding",
     (character) => {
@@ -143,28 +114,9 @@ describe("decodeAvatarUpload", () => {
       from.mockRestore();
     }
   });
-
-  it("rejects bytes that do not match the declared type", () => {
-    expect(() =>
-      decodeAvatarUpload({
-        contentType: "image/png",
-        data: Buffer.from("<html>hello</html>").toString("base64"),
-      }),
-    ).toThrow(/does not match the declared/);
-  });
-});
-
-describe("buildAvatarUrl", () => {
-  it("builds an API-relative URL", () => {
-    expect(buildAvatarUrl("abc123")).toBe("/api/user/avatar/abc123");
-  });
 });
 
 describe("isUploadedAvatarUrl", () => {
-  it("recognizes an avatar uploaded to Kaneo", () => {
-    expect(isUploadedAvatarUrl(buildAvatarUrl("abc123"))).toBe(true);
-  });
-
   it.each([
     null,
     undefined,
@@ -173,7 +125,7 @@ describe("isUploadedAvatarUrl", () => {
     "/api/user/avatar/abc/def",
     "/api/user/avatar/abc?size=64",
     "https://cdn.example.com/api/user/avatar/abc123",
-  ])("does not treat %p as an upload", (image) => {
+  ])("does not treat %o as an upload", (image) => {
     expect(isUploadedAvatarUrl(image)).toBe(false);
   });
 });

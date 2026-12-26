@@ -97,7 +97,7 @@ it.each([
   { status: 429 },
   { status: 404, response: { headers: { "retry-after": "120" } } },
 ])(
-  "does not create or assign a label after a throttled lookup",
+  "does not create or assign a label after a throttled lookup (HTTP $status)",
   async (error) => {
     issues.getLabel.mockRejectedValueOnce(error);
     await syncLabelToGitHub("task", "bug", "red");

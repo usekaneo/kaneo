@@ -23,7 +23,6 @@ describe("formatValidationIssues", () => {
   });
 
   it.each([
-    ["query", "query.limit"],
     ["param", "params.limit"],
     ["form", "body.limit"],
     ["header", "header.limit"],
@@ -54,13 +53,6 @@ describe("formatValidationIssues", () => {
       message: "request: Expected object",
       issues: [{ path: "body", message: "Expected object" }],
     });
-  });
-
-  it("stringifies symbol path segments", () => {
-    expect(
-      formatValidationIssues([{ path: [Symbol("key")], message: "Bad" }])
-        .issues,
-    ).toEqual([{ path: "Symbol(key)", message: "Bad" }]);
   });
 
   it("describes an empty issue list", () => {

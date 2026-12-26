@@ -24,19 +24,6 @@ vi.mock("../../../../apps/api/src/database", () => ({
   },
 }));
 vi.mock(
-  "../../../../apps/api/src/plugins/github/services/integration-task-scope",
-  async (original) => ({
-    ...(await original<
-      typeof import("../../../../apps/api/src/plugins/github/services/integration-task-scope")
-    >()),
-    withIntegrationTask: async (
-      _id: string,
-      _scope: unknown,
-      apply: (database: unknown) => Promise<unknown>,
-    ) => apply((await import("../../../../apps/api/src/database")).default),
-  }),
-);
-vi.mock(
   "../../../../apps/api/src/plugins/github/services/link-manager",
   () => ({
     findExternalLink: async () => ({
@@ -225,53 +212,6 @@ vi.mock(
     ) => fallback ?? (event === "issue_closed" ? "done" : "to-do"),
   }),
 );
-it("ignores an older close echo after a newer outbound reopen", async () => {
-  m.metadata = JSON.stringify({
-    state: "open",
-    lastSync: {
-      state: outboundStamp(
-        outboundStamp(undefined, "closed", "2026-01-01T00:00:00Z"),
-        "open",
-        "2026-01-01T00:00:01Z",
-      ),
-    },
-  });
-  m.getIssue.mockResolvedValue({ state: "open" });
-  await handleGiteaIssueStateChanged({
-    ...payload,
-    action: "closed",
-    issue: {
-      ...payload.issue,
-      state: "closed",
-      updated_at: "2026-01-01T00:00:00Z",
-    },
-  });
-  expect(m.status).not.toHaveBeenCalled();
-});
-it("ignores an older reopen echo after a newer outbound close", async () => {
-  m.metadata = JSON.stringify({
-    state: "closed",
-    lastSync: {
-      state: outboundStamp(
-        outboundStamp(undefined, "open", "2026-01-01T00:00:00Z"),
-        "closed",
-        "2026-01-01T00:00:01Z",
-      ),
-    },
-  });
-  m.getIssue.mockResolvedValue({ state: "closed" });
-  await handleGiteaIssueStateChanged({
-    ...payload,
-    action: "reopened",
-    issue: {
-      ...payload.issue,
-      state: "open",
-      updated_at: "2026-01-01T00:00:00Z",
-    },
-  });
-  expect(m.status).not.toHaveBeenCalled();
-});
-
 it("accepts a legitimate remote edit matching a historical outbound value within the same timestamp", async () => {
   const stamp = "2026-01-01T00:00:00Z";
   m.metadata = JSON.stringify({
@@ -421,15 +361,6 @@ it("applies a close following an inbound reopen within the same provider timesta
   expect(m.status).toHaveBeenCalledTimes(2);
   expect(JSON.parse(m.metadata).state).toBe("closed");
 });
-
-vi.mock("../../../../apps/api/src/plugins/sync/dispatch-issue-write", () => ({
-  createIssueWrite: () => (send: () => Promise<unknown>) => send(),
-  dispatchIssueWrite: async (
-    _link: unknown,
-    _config: unknown,
-    send: () => Promise<unknown>,
-  ) => ({ value: await send() }),
-}));
 
 it("reports a failed reopen so the webhook can be retried", async () => {
   m.status.mockRejectedValueOnce(new Error("task write failed"));

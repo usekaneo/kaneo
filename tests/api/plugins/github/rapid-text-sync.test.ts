@@ -51,23 +51,6 @@ function link(field: string, source: string, value: string) {
   };
 }
 describe("rapid github text edits", () => {
-  it("sends a second local title even immediately after the first sync", async () => {
-    m.current.title = "Second title";
-    m.links.mockResolvedValue([link("title", "kaneo", "First title")]);
-    await handleTaskTitleChanged(
-      {
-        taskId: "task",
-        projectId: "project",
-        userId: "user",
-        oldTitle: "First title",
-        newTitle: "Second title",
-      },
-      context,
-    );
-    expect(m.update).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "Second title" }),
-    );
-  });
   it("sends a different title immediately after an incoming github title", async () => {
     m.current.title = "Local correction";
     m.links.mockResolvedValue([link("title", "github", "Remote title")]);

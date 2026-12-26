@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
-  createBranchRegex,
   extractExplicitTaskNumber,
   extractTaskNumber,
   extractTaskNumberFromBranch,
@@ -10,16 +9,6 @@ const baseConfig = { branchPattern: "{slug}-{number}" };
 
 afterEach(() => {
   vi.restoreAllMocks();
-});
-
-describe("createBranchRegex", () => {
-  it("matches default patterns and optional suffixes", () => {
-    const regex = createBranchRegex("{slug}-{number}-{title}", "KAN");
-
-    expect(regex.test("kan-7-polish-sidebar")).toBe(true);
-    expect(regex.test("kan-7-polish-sidebar-part-2")).toBe(true);
-    expect(regex.test("ops-7-polish-sidebar")).toBe(false);
-  });
 });
 
 it.each(["kan-42-", "kan-42-fix-the-login-bug"])(
@@ -35,12 +24,6 @@ describe("extractTaskNumberFromBranch", () => {
     expect(extractTaskNumberFromBranch("RAD-7", baseConfig, "R.D")).toBeNull();
     expect(extractTaskNumberFromBranch("R+D-8", baseConfig, "R+D")).toBe(8);
     expect(extractTaskNumberFromBranch("A(1)-9", baseConfig, "A(1)")).toBe(9);
-  });
-
-  it("uses the default branch pattern", () => {
-    expect(
-      extractTaskNumberFromBranch("kan-17-refine-search", baseConfig, "KAN"),
-    ).toBe(17);
   });
 
   it("supports custom regex patterns", () => {
@@ -230,8 +213,6 @@ describe("explicit task references in pull request bodies", () => {
     "Resolves #61",
     "Closes 61",
     "Fixes acme/repo#61",
-    "task42",
-    "Refactor task61 renderer",
   ])("does not interpret %s as a local task", (body) => {
     const projectSlug = "KAN";
 
@@ -286,18 +267,6 @@ describe("extractTaskNumber", () => {
         "KAN",
       ),
     ).toBe(0);
-  });
-
-  it("does not confuse the remote closing issue with a project key", () => {
-    expect(
-      extractTaskNumber(
-        "codex/kan-42-copy-message-text",
-        "feat(KAN-42): copy message text",
-        "Closes #61",
-        baseConfig,
-        "KAN",
-      ),
-    ).toBe(42);
   });
 
   it("leaves issue-only references for remote issue resolution", () => {

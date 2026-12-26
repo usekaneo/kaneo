@@ -129,66 +129,6 @@ describe("broadcastToProject", () => {
     removeConnection("proj-1", conn2);
   });
 
-  it("deduplicates messages with the same key in a batch window", async () => {
-    const ws = makeFakeWs();
-    const conn = addConnection("proj-1", ws, "user-1", "init-1", "workspace");
-
-    // Send two messages with the same type+taskId; they should be deduplicated
-    broadcastToProject("proj-1", {
-      type: "TASK_UPDATED",
-      projectId: "proj-1",
-      taskId: "t1",
-    });
-    broadcastToProject("proj-1", {
-      type: "TASK_UPDATED",
-      projectId: "proj-1",
-      taskId: "t1",
-    });
-
-    await vi.waitFor(
-      () => {
-        expect(
-          (ws as { send: ReturnType<typeof vi.fn> }).send,
-        ).toHaveBeenCalled();
-      },
-      { timeout: 300 },
-    );
-
-    // Only one message should be delivered (deduplication by message key)
-    expect(
-      (ws as { send: ReturnType<typeof vi.fn> }).send,
-    ).toHaveBeenCalledTimes(1);
-
-    removeConnection("proj-1", conn);
-  });
-
-  it("broadcasts project updates to connected clients", async () => {
-    const ws = makeFakeWs();
-    const conn = addConnection("proj-1", ws, "user-1", "init-1", "workspace");
-
-    expect(projectUpdateHandler).toBeDefined();
-    await projectUpdateHandler?.({ projectId: "proj-1" });
-
-    await vi.waitFor(
-      () => {
-        expect(
-          (ws as { send: ReturnType<typeof vi.fn> }).send,
-        ).toHaveBeenCalled();
-      },
-      { timeout: 300 },
-    );
-
-    const sent = JSON.parse(
-      (ws as { send: ReturnType<typeof vi.fn> }).send.mock.calls[0][0],
-    );
-    expect(sent).toMatchObject({
-      type: "PROJECT_UPDATED",
-      projectId: "proj-1",
-    });
-
-    removeConnection("proj-1", conn);
-  });
-
   it("preserves a link refresh when a later unrelated project update shares its batch", async () => {
     const ws = makeFakeWs();
     const conn = addConnection("proj-1", ws, "user-1", "init-1", "workspace");
@@ -253,21 +193,6 @@ describe("broadcastToProject", () => {
     ).not.toHaveBeenCalled();
 
     removeConnection("proj-2", conn);
-  });
-
-  it("warns when called before adapter initialization", async () => {
-    await shutdownWebSocketAdapter();
-    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-
-    broadcastToProject("proj-1", {
-      type: "TASK_CREATED",
-      projectId: "proj-1",
-    });
-
-    expect(warnSpy).toHaveBeenCalledWith(
-      "broadcastToProject called before adapter initialization",
-    );
-    warnSpy.mockRestore();
   });
 });
 

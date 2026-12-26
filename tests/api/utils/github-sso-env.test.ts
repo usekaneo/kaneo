@@ -45,16 +45,6 @@ describe("github-sso-env", () => {
     expect(isGithubSsoConfigured()).toBe(true);
   });
 
-  it("falls back to legacy GITHUB_CLIENT_* when OAuth vars are unset", () => {
-    process.env.GITHUB_CLIENT_ID = "legacy-id";
-    process.env.GITHUB_CLIENT_SECRET = "legacy-secret";
-    expect(getGithubSsoOAuthCredentials()).toEqual({
-      clientId: "legacy-id",
-      clientSecret: "legacy-secret",
-    });
-    expect(isGithubSsoConfigured()).toBe(true);
-  });
-
   it("returns empty credentials when nothing is configured", () => {
     expect(getGithubSsoOAuthCredentials()).toEqual({
       clientId: "",
@@ -71,5 +61,6 @@ describe("github-sso-env", () => {
       clientId: "legacy-id",
       clientSecret: "legacy-secret",
     });
+    expect(isGithubSsoConfigured()).toBe(true);
   });
 });

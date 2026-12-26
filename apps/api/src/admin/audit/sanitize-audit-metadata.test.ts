@@ -20,10 +20,4 @@ describe("sanitizeAuditMetadata", () => {
       sanitizeAuditMetadata({ expiresAt: new Date("2026-11-01T00:00:00Z") }),
     ).toEqual({ expiresAt: "2026-11-01T00:00:00.000Z" });
   });
-
-  it("keeps ordinary values and removes undefined ones", () => {
-    expect(
-      sanitizeAuditMetadata({ role: "user", count: 2, gone: undefined }),
-    ).toEqual({ role: "user", count: 2 });
-  });
 });

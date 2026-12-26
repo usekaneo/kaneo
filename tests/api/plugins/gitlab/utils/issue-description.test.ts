@@ -5,12 +5,6 @@ import { taskDescriptionFromIssue } from "../../../../../apps/api/src/plugins/gi
 const taskId = "uhapfwllr062kqj36fd7k1eq";
 
 describe("taskDescriptionFromIssue", () => {
-  it("removes the footer Kaneo appended to a description", () => {
-    expect(
-      taskDescriptionFromIssue(formatIssueBody("Ten attempts per IP.", taskId)),
-    ).toBe("Ten attempts per IP.");
-  });
-
   it("returns an empty description when the body is only the footer", () => {
     expect(taskDescriptionFromIssue(formatIssueBody("", taskId))).toBe("");
   });

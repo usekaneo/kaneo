@@ -29,10 +29,4 @@ describe("checkWorkspaceName", () => {
     expect(checkWorkspaceName("").ok).toBe(false);
     expect(checkWorkspaceName("   ").ok).toBe(false);
   });
-
-  it("returns the rejection reason as a string", () => {
-    const r = checkWorkspaceName("a".repeat(150));
-    expect(r.ok).toBe(false);
-    if (!r.ok) expect(typeof r.reason).toBe("string");
-  });
 });

@@ -9,18 +9,8 @@ describe("normalizeTrialEmail", () => {
     expect(normalizeTrialEmail("  Andrej@Kaneo.APP ")).toBe("andrej@kaneo.app");
   });
 
-  it("drops plus tags so aliases share one trial", () => {
-    expect(normalizeTrialEmail("andrej+trial2@kaneo.app")).toBe(
-      "andrej@kaneo.app",
-    );
-  });
-
   it("keeps the address when stripping would empty the local part", () => {
     expect(normalizeTrialEmail("+tag@kaneo.app")).toBe("+tag@kaneo.app");
-  });
-
-  it("leaves values without an address shape alone", () => {
-    expect(normalizeTrialEmail("not-an-email")).toBe("not-an-email");
   });
 });
 

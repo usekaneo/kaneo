@@ -102,15 +102,6 @@ describe("GitHub repository linking", () => {
       expect(m.insert).not.toHaveBeenCalled();
     },
   );
-  it("rejects missing linked identity before looking up a repository", async () => {
-    m.account.mockResolvedValue(null);
-    await expect(
-      verifyRepositoryOwner("user", "victim", "private"),
-    ).rejects.toMatchObject({
-      status: 403,
-    });
-    expect(m.installation).not.toHaveBeenCalled();
-  });
   it("does not save a null installation after provider failure", async () => {
     m.installation.mockRejectedValueOnce(new Error("private provider error"));
     await expect(

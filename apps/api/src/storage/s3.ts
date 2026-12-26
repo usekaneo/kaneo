@@ -294,7 +294,7 @@ export function buildObjectKey(context: TaskImageUploadContext) {
   return `${objectKeyPrefix}/${fileName}`;
 }
 
-export function buildProjectBackgroundObjectKey(
+function buildProjectBackgroundObjectKey(
   context: Pick<ProjectBackgroundUploadContext, "workspaceId" | "projectId">,
 ) {
   const objectKeyPrefix = buildProjectBackgroundObjectKeyPrefix(context);
@@ -308,7 +308,7 @@ export function buildProjectBackgroundObjectKey(
   };
 }
 
-export function buildProjectBackgroundObjectKeyPrefix(
+function buildProjectBackgroundObjectKeyPrefix(
   context: Pick<ProjectBackgroundUploadContext, "workspaceId" | "projectId">,
 ) {
   return [

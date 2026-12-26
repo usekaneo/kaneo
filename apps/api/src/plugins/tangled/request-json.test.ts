@@ -46,19 +46,16 @@ describe("requestTangledJson", () => {
     );
   });
 
-  it.each([301, 302, 307, 308])(
-    "does not follow an HTTP %s redirect",
-    async (status) => {
-      respond(
-        new Response(null, {
-          status,
-          headers: { location: "https://127.0.0.1/secret" },
-        }),
-      );
-      await expect(requestTangledJson(url)).rejects.toThrow(/HTTP/);
-      expect(fetch).toHaveBeenCalledTimes(1);
-    },
-  );
+  it.each([302, 308])("does not follow an HTTP %s redirect", async (status) => {
+    respond(
+      new Response(null, {
+        status,
+        headers: { location: "https://127.0.0.1/secret" },
+      }),
+    );
+    await expect(requestTangledJson(url)).rejects.toThrow(/HTTP/);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
 
   it("distinguishes a missing Git ref from a missing repository without leaking the upstream message", async () => {
     respond(

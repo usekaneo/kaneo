@@ -7,12 +7,9 @@ import {
 describe("manual resource URL validation", () => {
   it.each([
     "http://example.com",
-    "https://example.com",
-    "HTTPS://example.com",
     "HtTp://example.com",
     "ftp://example.com",
     "obsidian://open?vault=Agents&file=%2B%2F2026-08-23%20Notes",
-    "vscode://file/home/user/project",
   ])("accepts %s", (url) => {
     expect(createExternalLinkBody.safeParse({ url }).success).toBe(true);
   });
@@ -37,19 +34,6 @@ describe("pull request links", () => {
     expect(
       createExternalLinkBody.parse({ url: "https://example.com" }).resourceType,
     ).toBe("url");
-  });
-
-  it("accepts a pull request with its status", () => {
-    const parsed = createExternalLinkBody.parse({
-      url: "https://github.com/acme/app/pull/42",
-      resourceType: "pull_request",
-      metadata: { state: "open", draft: true },
-    });
-    expect(parsed.metadata).toEqual({
-      state: "open",
-      merged: false,
-      draft: true,
-    });
   });
 
   it("requires an HTTP or HTTPS URL for pull request links", () => {

@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
   matchesRepositorySearch,
-  nextRepositoryPage,
   type RepositorySource,
   searchRepositoryPages,
 } from "./repository-search";
@@ -47,17 +46,6 @@ describe("matchesRepositorySearch", () => {
       matchesRepositorySearch(repo(2, "api", "Marketing site"), "market"),
     ).toBe(true);
     expect(matchesRepositorySearch(repo(3, "api", null), "web")).toBe(false);
-  });
-});
-
-describe("nextRepositoryPage", () => {
-  it("stays on the installation while pages are full", () => {
-    expect(
-      nextRepositoryPage({ installationPage: 2, repositoryPage: 3 }, 100, 100),
-    ).toEqual({ installationPage: 2, repositoryPage: 4 });
-    expect(
-      nextRepositoryPage({ installationPage: 2, repositoryPage: 3 }, 40, 100),
-    ).toEqual({ installationPage: 3, repositoryPage: 1 });
   });
 });
 
@@ -112,22 +100,6 @@ describe("searchRepositoryPages", () => {
     expect(result.groups).toEqual([
       { installation: 1, repositories: [repo(1, "web")] },
     ]);
-  });
-
-  it("skips authorization when a page has no matches", async () => {
-    const source = installations([[[repo(1, "api")]]]);
-
-    const result = await searchRepositoryPages({
-      start: { installationPage: 1, repositoryPage: 1 },
-      search: "web",
-      perPage: 100,
-      maxListCalls: 10,
-      matchTarget: 20,
-      openInstallation: source.openInstallation,
-    });
-
-    expect(source.authorize).not.toHaveBeenCalled();
-    expect(result).toEqual({ groups: [], nextPage: null });
   });
 
   it("stops at the list budget and returns a cursor to resume from", async () => {

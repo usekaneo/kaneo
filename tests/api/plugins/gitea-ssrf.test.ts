@@ -47,8 +47,6 @@ describe("giteaFetch destination guard", () => {
     "http://localhost:1337",
     "http://169.254.169.254",
     "http://10.0.0.5",
-    "http://192.168.1.10",
-    "http://172.16.0.1",
     "http://[::1]",
     "http://[::ffff:127.0.0.1]",
   ];

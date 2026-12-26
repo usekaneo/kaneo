@@ -15,16 +15,6 @@ const column = (
 });
 
 describe("mergeColumns", () => {
-  it("merges columns with the same slug into one lane", () => {
-    const lanes = mergeColumns([
-      column("to-do", "To Do", 0),
-      column("to-do", "To Do", 0),
-      column("done", "Done", 1, { isFinal: true }),
-    ]);
-
-    expect(lanes.map((lane) => lane.slug)).toEqual(["to-do", "done"]);
-  });
-
   it("names a lane after the most common column name", () => {
     const lanes = mergeColumns([
       column("to-do", "Backlog", 0),

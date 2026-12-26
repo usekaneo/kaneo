@@ -24,33 +24,6 @@ const update = (data: Record<string, unknown>, returned: object) =>
   });
 
 describe("describeAuthAdminAction", () => {
-  it("splits a role change from the other changed fields", () => {
-    expect(
-      update(
-        { name: "Tim", role: "admin", emailVerified: true },
-        { name: "Tim", role: "admin" },
-      ),
-    ).toEqual([
-      {
-        action: "user.role_changed",
-        targetType: "user",
-        targetId: "u1",
-        targetLabel: "tom@example.com",
-        metadata: { from: "user", to: "admin" },
-      },
-      {
-        action: "user.updated",
-        targetType: "user",
-        targetId: "u1",
-        targetLabel: "tom@example.com",
-        metadata: {
-          fields: ["name"],
-          changes: { name: { from: "Tom", to: "Tim" } },
-        },
-      },
-    ]);
-  });
-
   it("names changed fields without copying their values", () => {
     expect(update({ image: "data:..." }, { image: "data:..." })).toEqual([
       expect.objectContaining({

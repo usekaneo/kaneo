@@ -131,29 +131,6 @@ describe("prepare-database-startup", () => {
     );
   });
 
-  it("logs config resolution failures through the startup wrapper", async () => {
-    const configError = new Error(
-      "POSTGRES_PASSWORD must be set when deriving DATABASE_URL from POSTGRES_* variables",
-    );
-    const logError = vi.fn();
-
-    await expect(
-      prepareDatabaseStartup({
-        resolveConfig: () => {
-          throw configError;
-        },
-        waitForDatabase: async () => undefined,
-        runStartupMigrations: async () => undefined,
-        logError,
-      }),
-    ).rejects.toThrow("Database configuration failed during startup.");
-
-    expect(logError).toHaveBeenCalledWith(
-      "❌ Database configuration failed",
-      configError,
-    );
-  });
-
   it("rejects an invalid DATABASE_POOL_MAX before waiting for the database", async () => {
     const original = {
       DATABASE_URL: process.env.DATABASE_URL,

@@ -106,13 +106,17 @@ describe("verifyGiteaAccess — fetch integration", () => {
     });
 
     expect(result.isInstalled).toBe(false);
+    expect(result.repositoryExists).toBe(false);
     expect(result.failureReason).toBe("redirected");
     expect(result.message).toContain("redirected");
     expect(result.message).toContain("HTTP 308");
   });
 
-  it("returns a redirect-specific message when the API responds with 301", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(makeResponse(301, ""));
+  it("reports a 301 redirect during repository lookup after token verification", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(makeResponse(200, { id: 1, login: "owner" }))
+      .mockResolvedValueOnce(makeResponse(301, ""));
     vi.stubGlobal("fetch", fetchMock as unknown as typeof fetch);
 
     const result = await verifyGiteaAccess({
@@ -122,6 +126,7 @@ describe("verifyGiteaAccess — fetch integration", () => {
       repositoryName: "repo",
     });
 
+    expect(result.isInstalled).toBe(false);
     expect(result.failureReason).toBe("redirected");
     expect(result.message).toContain("HTTP 301");
   });

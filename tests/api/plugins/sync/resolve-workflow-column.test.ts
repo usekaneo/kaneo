@@ -51,18 +51,6 @@ describe("resolveWorkflowColumnSlug", () => {
         mockDb,
       ),
     ).resolves.toBeNull();
-    await expect(
-      resolveWorkflowColumnSlug("proj-1", "gitlab", "pr_opened", null, mockDb),
-    ).resolves.toBeNull();
-    await expect(
-      resolveWorkflowColumnSlug(
-        "proj-1",
-        "gitea",
-        "issue_closed",
-        null,
-        mockDb,
-      ),
-    ).resolves.toBeNull();
   });
 
   it("returns null when project has no columns and fallbackStatus is null", async () => {
@@ -96,14 +84,4 @@ describe("resolveWorkflowColumnSlug", () => {
       ),
     ).resolves.toBe("waiting");
   });
-
-  it.each(["github", "gitlab", "gitea"] as const)(
-    "applies a mapped %s rule when there is no fallback",
-    async (provider) => {
-      const db = createMockDb(customColumns, { columnId: "col-review" });
-      await expect(
-        resolveWorkflowColumnSlug("proj-1", provider, "pr_opened", null, db),
-      ).resolves.toBe("review");
-    },
-  );
 });

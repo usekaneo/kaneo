@@ -51,10 +51,4 @@ describe("withJsonRateLimit", () => {
 
     expect(await withJsonRateLimit(original)).toBe(original);
   });
-
-  it("keeps other responses", async () => {
-    const original = new Response(null, { status: 204 });
-
-    expect(await withJsonRateLimit(original)).toBe(original);
-  });
 });

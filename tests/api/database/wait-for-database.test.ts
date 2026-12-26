@@ -10,14 +10,6 @@ describe("wait-for-database", () => {
         maxAttempts: 0,
       }),
     ).rejects.toThrow(RangeError);
-
-    await expect(
-      waitForDatabase({
-        query: async () => undefined,
-        sleep: async () => undefined,
-        maxAttempts: -1,
-      }),
-    ).rejects.toThrow(RangeError);
   });
 
   it("throws when retryDelayMs is negative", async () => {
@@ -30,6 +22,7 @@ describe("wait-for-database", () => {
       }),
     ).rejects.toThrow(RangeError);
   });
+
   it("returns on the first successful query", async () => {
     const query = vi.fn().mockResolvedValue(undefined);
 

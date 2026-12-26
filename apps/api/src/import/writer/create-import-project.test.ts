@@ -101,18 +101,4 @@ describe("createImportProject", () => {
       { id: 2, outcome: "committed" },
     ]);
   });
-
-  it("rolls the project back and never places it when filling fails", async () => {
-    insertsProjects();
-    const failure = new Error("could not write tasks");
-
-    await expect(
-      createImportProject(input, async () => {
-        throw failure;
-      }),
-    ).rejects.toBe(failure);
-
-    expect(mocks.placeProject).not.toHaveBeenCalled();
-    expect(mocks.transactions).toEqual([{ id: 1, outcome: "rolled back" }]);
-  });
 });

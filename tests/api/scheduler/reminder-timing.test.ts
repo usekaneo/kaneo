@@ -16,7 +16,6 @@ describe("reminderMinutes", () => {
       "2026-09-23T10:00:00.000Z",
       true,
     ],
-    ["a delayed scheduler run", "2026-09-23T10:05:00.000Z", true],
     ["catch-up before expiration", "2026-09-23T23:59:59.999Z", true],
     ["after expiration", "2026-09-24T00:00:00.000Z", false],
   ])("handles %s", (_description, now, expected) => {

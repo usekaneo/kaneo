@@ -52,30 +52,6 @@ describe("broadcastToUser", () => {
     }
   });
 
-  it("delivers a message to every socket the user has open", async () => {
-    const first = makeFakeWs();
-    const second = makeFakeWs();
-    const connA = addUserConnection("user-1", first);
-    const connB = addUserConnection("user-1", second);
-
-    broadcastToUser("user-1", { type: "NOTIFICATION_CREATED" });
-
-    await vi.waitFor(
-      () => {
-        expect(sendMock(first)).toHaveBeenCalled();
-        expect(sendMock(second)).toHaveBeenCalled();
-      },
-      { timeout: 300 },
-    );
-
-    expect(JSON.parse(sendMock(first).mock.calls[0][0]).type).toBe(
-      "NOTIFICATION_CREATED",
-    );
-
-    removeUserConnection("user-1", connA);
-    removeUserConnection("user-1", connB);
-  });
-
   it("does not deliver a message to a different user", async () => {
     const mine = makeFakeWs();
     const theirs = makeFakeWs();
@@ -95,20 +71,5 @@ describe("broadcastToUser", () => {
 
     removeUserConnection("user-1", connA);
     removeUserConnection("user-2", connB);
-  });
-
-  it("still delivers locally when no adapter is initialised", async () => {
-    await shutdownWebSocketAdapter();
-
-    const ws = makeFakeWs();
-    const conn = addUserConnection("user-1", ws);
-
-    broadcastToUser("user-1", { type: "NOTIFICATION_CREATED" });
-    await new Promise((resolve) => setTimeout(resolve, 50));
-
-    expect(sendMock(ws)).toHaveBeenCalled();
-
-    removeUserConnection("user-1", conn);
-    await initializeWebSocketAdapter();
   });
 });

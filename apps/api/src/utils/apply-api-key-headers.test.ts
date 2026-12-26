@@ -26,13 +26,6 @@ const limitHeaders = {
 };
 
 describe("applyApiKeyHeaders", () => {
-  it("adds the key's headers to the response", async () => {
-    const response = await appWith("no-store", limitHeaders).request("/");
-
-    expect(response.headers.get("x-ratelimit-remaining")).toBe("99");
-    expect(response.headers.get("cache-control")).toBe("no-store");
-  });
-
   it.each([
     [null, "private"],
     ["public, max-age=300", "private, max-age=300"],

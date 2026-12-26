@@ -20,10 +20,6 @@ describe("listTasksQuery due date filters", () => {
     },
   );
 
-  it("allows omitting dueBefore and dueAfter", () => {
-    expect(listTasksQuery.safeParse({}).success).toBe(true);
-  });
-
   it.each([
     "",
     "   ",

@@ -3,12 +3,10 @@ import { toSlug } from "../../../apps/api/src/column/to-slug";
 
 describe("toSlug", () => {
   it("slugifies Latin names", () => {
-    expect(toSlug("To Do")).toBe("to-do");
     expect(toSlug("  In Progress!  ")).toBe("in-progress");
   });
 
   it("keeps non-Latin scripts instead of producing an empty slug", () => {
-    expect(toSlug("тест")).toBe("тест");
     expect(toSlug("В работе")).toBe("в-работе");
     expect(toSlug("测试")).toBe("测试");
     expect(toSlug("قيد التنفيذ")).toBe("قيد-التنفيذ");

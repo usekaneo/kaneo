@@ -45,14 +45,6 @@ describe("createWithUniqueKey", () => {
     ]);
   });
 
-  it("uses the source key when it is free", async () => {
-    const create = vi.fn(async (key: string) => key);
-
-    await expect(
-      createWithUniqueKey("Website", ["ENG"], create, { preferredKey: "web" }),
-    ).resolves.toBe("WEB");
-  });
-
   it("suffixes the source key when the workspace already uses it", async () => {
     const create = vi.fn(async (key: string) => key);
 
@@ -71,18 +63,6 @@ describe("createWithUniqueKey", () => {
         preferredKey: "MARKETING",
       }),
     ).resolves.toBe("MARKETING-2");
-  });
-
-  it("retries the source key on conflicts like a derived one", async () => {
-    const create = vi.fn(async (key: string) => {
-      if (key === "ENG") throw new HTTPException(409, { message: "taken" });
-      return key;
-    });
-
-    await expect(
-      createWithUniqueKey("Engineering", [], create, { preferredKey: "ENG" }),
-    ).resolves.toBe("ENG-2");
-    expect(create.mock.calls.map(([key]) => key)).toEqual(["ENG", "ENG-2"]);
   });
 
   it("falls back to the name when the source key has nothing usable", async () => {

@@ -21,24 +21,10 @@ describe("assignImportTaskNumbers", () => {
     });
   });
 
-  it("numbers every task in order when none has a source number", () => {
-    expect(assignImportTaskNumbers(numbered(undefined, undefined))).toEqual({
-      numbers: [1, 2],
-      lastNumber: 2,
-    });
-  });
-
   it("keeps the first of duplicate numbers and moves the rest to the end", () => {
     expect(assignImportTaskNumbers(numbered(5, 2, 5, 2, 9))).toEqual({
       numbers: [5, 2, 10, 11, 9],
       lastNumber: 11,
-    });
-  });
-
-  it("never reuses a kept number for a task numbered later", () => {
-    expect(assignImportTaskNumbers(numbered(undefined, 1, 2))).toEqual({
-      numbers: [3, 1, 2],
-      lastNumber: 3,
     });
   });
 

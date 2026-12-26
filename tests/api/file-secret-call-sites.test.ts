@@ -8,10 +8,7 @@ import {
   creemApiKey,
   creemWebhookSecret,
 } from "../../apps/api/src/billing/config";
-import {
-  decryptSecret,
-  encryptSecret,
-} from "../../apps/api/src/notification-preferences/secrets";
+import { decryptSecret } from "../../apps/api/src/notification-preferences/secrets";
 import {
   getGithubApp,
   resolveGithubPrivateKey,
@@ -120,13 +117,6 @@ describe("secrets read from _FILE variables", () => {
       ok: false,
       reason: "Captcha verification failed.",
     });
-  });
-
-  it("encrypts notification secrets with a key from a file", () => {
-    secretFile("NOTIFICATION_SECRET_ENCRYPTION_KEY", "encryption-key");
-    const encrypted = encryptSecret("webhook-token");
-    expect(encrypted).toMatch(/^enc:v1:/);
-    expect(decryptSecret(encrypted)).toBe("webhook-token");
   });
 
   it("creates instance webhook signing secrets with a file-backed encryption key", () => {

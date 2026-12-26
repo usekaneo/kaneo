@@ -21,7 +21,6 @@ describe("github format helpers", () => {
 
   it.each([
     "",
-    "A description",
     "  whitespace around text  ",
     "Details\n\n---\nA manual separator",
   ])(

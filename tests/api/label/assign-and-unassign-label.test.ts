@@ -161,6 +161,7 @@ describe("unassignLabelFromTask", () => {
     await unassignLabelFromTask("label-task-1", "user-1");
 
     expect(mockDelete).toHaveBeenCalledTimes(1);
+    expect(mockRemoveLabelFromGitHub).toHaveBeenCalledWith("task-1", "bug");
     expect(mockPublishEvent).toHaveBeenCalledWith("task.label_unassigned", {
       label: TASK_LABEL,
       task: TASK,
@@ -189,18 +190,6 @@ describe("unassignLabelFromTask", () => {
     expect(inspect(log.mock.calls, { depth: null })).not.toContain(
       "private provider response",
     );
-  });
-
-  it("calls removeLabelFromGitHub with the deleted task's id and name", async () => {
-    mockFindFirst.mockResolvedValue(TASK_LABEL);
-    mockSelect.mockReturnValue(makeSelectMock([TASK]));
-    mockDelete.mockReturnValue(makeDeleteMock(TASK_LABEL));
-    mockRemoveLabelFromGitHub.mockResolvedValue(undefined);
-    mockRemoveLabelFromGitea.mockResolvedValue(undefined);
-
-    await unassignLabelFromTask("label-task-1", "user-1");
-
-    expect(mockRemoveLabelFromGitHub).toHaveBeenCalledWith("task-1", "bug");
   });
 
   it("rejects when the label is a workspace definition (taskId is null)", async () => {
@@ -327,24 +316,6 @@ describe("assignLabelToTask", () => {
 
     expect(result).toEqual(TASK_LABEL);
     expect(mockInsert).toHaveBeenCalledTimes(1);
-    expect(mockSyncLabelToGitHub).not.toHaveBeenCalled();
-    expect(mockSyncLabelToGitea).not.toHaveBeenCalled();
-    expect(mockPublishEvent).not.toHaveBeenCalled();
-  });
-
-  it("falls back to the existing task label when the workspace insert returns no row", async () => {
-    mockAssignmentReads(WORKSPACE_LABEL);
-    mockSelect.mockReturnValueOnce(makeSelectMock([TASK_LABEL]));
-    const insertChain = makeInsertMock(undefined);
-    mockInsert.mockReturnValue(insertChain);
-
-    const result = await assignLabelToTask("label-ws-1", "task-1", "user-1");
-
-    expect(result).toEqual(TASK_LABEL);
-    expect(result.taskId).toBe("task-1");
-    expect(mockTransaction).toHaveBeenCalledTimes(1);
-    expect(mockInsert).toHaveBeenCalledTimes(1);
-    expect(mockSelect).toHaveBeenCalledTimes(3);
     expect(mockDelete).not.toHaveBeenCalled();
     expect(mockSyncLabelToGitHub).not.toHaveBeenCalled();
     expect(mockSyncLabelToGitea).not.toHaveBeenCalled();

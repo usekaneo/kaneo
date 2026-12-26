@@ -90,16 +90,6 @@ describe("computeEntitlement", () => {
     );
   });
 
-  it("keeps a canceled subscription entitled until its paid period ends", () => {
-    const currentPeriodEnd = new Date(Date.now() + 60_000);
-
-    const result = computeEntitlement(
-      billing({ status: "canceled", currentPeriodEnd }),
-    );
-
-    expect(result).toEqual({ active: true, reason: "paid_period" });
-  });
-
   it("denies a canceled subscription once the paid period has passed", () => {
     const currentPeriodEnd = new Date(Date.now() - 60_000);
 

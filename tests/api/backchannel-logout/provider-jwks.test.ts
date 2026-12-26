@@ -122,18 +122,20 @@ describe("providerJwks", () => {
     await expect(jwksFetch()).resolves.toEqual(KEYS);
   });
 
-  it.each([{}, { keys: "rsa" }, { keys: [1] }, [KEYS]])(
-    "treats the malformed key set %j as unavailable",
-    async (document) => {
-      vi.stubGlobal(
-        "fetch",
-        vi.fn(async () => Response.json(document)),
-      );
-      await expect(providerJwks(jwksUrl()).jwksFetch()).rejects.toBeInstanceOf(
-        LogoutProviderUnavailable,
-      );
-    },
-  );
+  it.each([
+    ["missing keys", {}],
+    ["a string instead of a key list", { keys: "rsa" }],
+    ["a non-object key", { keys: [1] }],
+    ["an array around the document", [KEYS]],
+  ])("treats a key set with %s as unavailable", async (_, document) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json(document)),
+    );
+    await expect(providerJwks(jwksUrl()).jwksFetch()).rejects.toBeInstanceOf(
+      LogoutProviderUnavailable,
+    );
+  });
 
   it("fetches once for many tokens with unknown key IDs", async () => {
     const fetchMock = serveKeys();

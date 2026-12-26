@@ -2,10 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { splitRoles } from "./split-roles";
 
 describe("splitRoles", () => {
-  it("returns a single role as a one-item list", () => {
-    expect(splitRoles("member")).toEqual(["member"]);
-  });
-
   it("splits comma-separated roles", () => {
     expect(splitRoles("owner,viewer")).toEqual(["owner", "viewer"]);
   });

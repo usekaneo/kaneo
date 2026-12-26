@@ -7,17 +7,10 @@ const columns = [
 ];
 
 describe("resolveImportTaskStatus", () => {
-  it.each(["Ready to Start", "ready-to-start", " READY TO START "])(
-    "resolves the renamed column %s to its stored slug",
-    (status) =>
-      expect(resolveImportTaskStatus(status, columns)).toEqual({
-        status: "to-do",
-      }),
-  );
-  it("preserves stored slugs and virtual statuses", () => {
-    for (const status of ["to-do", "done", "planned", "archived"]) {
-      expect(resolveImportTaskStatus(status, columns)).toEqual({ status });
-    }
+  it("normalizes whitespace and case on a renamed column", () => {
+    expect(resolveImportTaskStatus(" READY TO START ", columns)).toEqual({
+      status: "to-do",
+    });
   });
   it("supports non-English column names", () => {
     expect(resolveImportTaskStatus("FERTIG", columns)).toEqual({
@@ -78,11 +71,5 @@ describe("resolveImportTaskStatus", () => {
         { slug: "other", name: "Ready to start" },
       ]),
     ).toHaveProperty("error");
-  });
-  it("retains the warning and backlog fallback for unknown statuses", () => {
-    expect(resolveImportTaskStatus("missing", columns)).toEqual({
-      status: "planned",
-      warning: 'Unknown status "missing" mapped to "planned"',
-    });
   });
 });

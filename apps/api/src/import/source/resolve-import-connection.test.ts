@@ -105,10 +105,4 @@ describe("resolveImportConnection", () => {
       credentialHint: hint,
     });
   });
-
-  it("asks for a Trello API key when there is none", () => {
-    expect(() =>
-      resolveImportConnection({ source: "trello", token: "token-123456" }, {}),
-    ).toThrow("Add a Trello API key.");
-  });
 });

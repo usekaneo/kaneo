@@ -129,18 +129,4 @@ describe("resolveRedisMode priority resolution", () => {
       }),
     );
   });
-
-  it("passes REDIS_PASSWORD to Sentinel config", () => {
-    process.env.REDIS_SENTINELS = "sentinel-1:26379";
-    process.env.REDIS_PASSWORD = "redispass";
-
-    const result = resolveRedisMode();
-
-    expect(result).toEqual(
-      expect.objectContaining({
-        mode: "sentinel",
-        password: "redispass",
-      }),
-    );
-  });
 });

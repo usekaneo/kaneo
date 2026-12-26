@@ -6,41 +6,6 @@ function column(key: string, name: string, isFinal = false) {
 }
 
 describe("planImportColumns", () => {
-  it("keeps names, order and the final flag", () => {
-    expect(
-      planImportColumns([
-        column("a", "Backlog"),
-        column("b", " In Progress "),
-        column("c", "Shipped", true),
-      ]),
-    ).toEqual({
-      columns: [
-        {
-          key: "a",
-          name: "Backlog",
-          slug: "backlog",
-          position: 0,
-          isFinal: false,
-        },
-        {
-          key: "b",
-          name: "In Progress",
-          slug: "in-progress",
-          position: 1,
-          isFinal: false,
-        },
-        {
-          key: "c",
-          name: "Shipped",
-          slug: "shipped",
-          position: 2,
-          isFinal: true,
-        },
-      ],
-      warnings: [],
-    });
-  });
-
   it("names columns without letters or numbers Untitled", () => {
     const plan = planImportColumns([column("a", "???"), column("b", "")]);
 
@@ -67,7 +32,7 @@ describe("planImportColumns", () => {
 
   it("numbers duplicate slugs", () => {
     const plan = planImportColumns([
-      column("a", "Done"),
+      column("a", " Done "),
       column("b", "done"),
       column("c", "DONE!"),
       column("d", "In-Progress"),

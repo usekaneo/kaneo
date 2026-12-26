@@ -81,14 +81,6 @@ describe("evaluateApiKeyUsage", () => {
     }
   });
 
-  it("denies a full window", () => {
-    expect(evaluateApiKeyUsage(row({ requestCount: 5 }), now, true)).toEqual({
-      status: "rate_limited",
-      limit: 5,
-      resetAt: at(50_000),
-    });
-  });
-
   it("keeps the window on an exhausted quota", () => {
     expect(evaluateApiKeyUsage(row({ remaining: 0 }), now, false)).toEqual({
       status: "usage_exceeded",

@@ -60,19 +60,6 @@ afterEach(async () => {
 });
 
 describe("loadConfiguredPlugins", () => {
-  it("loads official plugins without a config file", async () => {
-    const officialBaseDir = await officialGantt();
-
-    const loaded = await loadConfiguredPlugins({ officialBaseDir });
-    expect(
-      loaded.map(({ id, packageName, official }) => ({
-        id,
-        packageName,
-        official,
-      })),
-    ).toEqual([{ id: "gantt", packageName: "@kaneo/gantt", official: true }]);
-  });
-
   it("loads nothing when plugins are disabled", async () => {
     vi.stubEnv("DISABLE_PLUGINS", "true");
 

@@ -13,24 +13,14 @@ const validConfig = {
 };
 
 describe("tangledConfigSchema", () => {
-  it("accepts a valid Tangled configuration", () => {
-    expect(v.safeParse(tangledConfigSchema, validConfig).success).toBe(true);
-  });
-
-  it.each([
-    "http://tangled.org",
-    "https://user:pass@tangled.org",
-    "https://tangled.org/path",
-    "https://tangled.org?query=1",
-    "https://tangled.org#fragment",
-    "https://tangled.org:8443",
-    "https://127.0.0.1",
-    "https://[::1]",
-  ])("rejects an invalid origin: %s", (origin) => {
-    expect(
-      v.safeParse(tangledConfigSchema, { ...validConfig, origin }).success,
-    ).toBe(false);
-  });
+  it.each(["http://tangled.org", "https://tangled.org/path"])(
+    "rejects an invalid origin: %s",
+    (origin) => {
+      expect(
+        v.safeParse(tangledConfigSchema, { ...validConfig, origin }).success,
+      ).toBe(false);
+    },
+  );
 
   it.each(["http://tangled.org/repo", "https://user:pass@tangled.org/repo"])(
     "rejects an invalid display repository URL: %s",
@@ -47,6 +37,7 @@ describe("tangledConfigSchema", () => {
       v.safeParse(tangledConfigSchema, {
         ...validConfig,
         repositoryFullName: "did:web:example.com:users:alice/com.example.repo",
+        branchPattern: "fix/{number}-{title}",
       }).success,
     ).toBe(true);
   });

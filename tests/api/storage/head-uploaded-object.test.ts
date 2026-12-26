@@ -33,22 +33,6 @@ describe("headUploadedObject", () => {
     vi.useRealTimers();
   });
 
-  it("returns the object metadata on the first successful check", async () => {
-    const send = vi.fn().mockResolvedValue({ ContentLength: 12 });
-
-    await expect(
-      settle(
-        headUploadedObject(
-          { send },
-          "kaneo",
-          "a.png",
-          new AbortController().signal,
-        ),
-      ),
-    ).resolves.toEqual({ ContentLength: 12 });
-    expect(send).toHaveBeenCalledTimes(1);
-  });
-
   it("retries while storage briefly refuses a fresh upload", async () => {
     const send = vi
       .fn()

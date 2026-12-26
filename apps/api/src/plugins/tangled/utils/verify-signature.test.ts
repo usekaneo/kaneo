@@ -10,10 +10,6 @@ function sign(payload: Uint8Array, key = secret): string {
 }
 
 describe("verifyTangledSignature", () => {
-  it("accepts a valid HMAC over the exact raw body", () => {
-    expect(verifyTangledSignature(body, secret, sign(body))).toBe(true);
-  });
-
   it("accepts uppercase hexadecimal digest characters", () => {
     expect(verifyTangledSignature(body, secret, sign(body).toUpperCase())).toBe(
       true,

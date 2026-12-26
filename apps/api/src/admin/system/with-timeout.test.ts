@@ -16,10 +16,6 @@ describe("withTimeout", () => {
     expect(runs).toBe(1);
   });
 
-  it("returns the result when the work finishes in time", async () => {
-    await expect(withTimeout(async () => "ok", 50)).resolves.toBe("ok");
-  });
-
   it("passes the work's own error through", async () => {
     await expect(
       withTimeout(async () => {

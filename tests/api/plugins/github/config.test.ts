@@ -1,28 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  branchPatterns,
-  defaultGitHubConfig,
-  validateGitHubConfig,
-} from "../../../../apps/api/src/plugins/github/config";
+import { validateGitHubConfig } from "../../../../apps/api/src/plugins/github/config";
 
 describe("github config", () => {
-  it("exposes the supported branch patterns", () => {
-    expect(branchPatterns).toContain("{slug}-{number}");
-    expect(branchPatterns).toContain("fix/{number}-{title}");
-  });
-
-  it("builds default config values", () => {
-    expect(defaultGitHubConfig).toEqual({
-      branchPattern: "{slug}-{number}",
-      commentTaskLinkOnGitHubIssue: true,
-      statusTransitions: {
-        onBranchPush: "in-progress",
-        onPROpen: "in-review",
-        onPRMerge: "done",
-      },
-    });
-  });
-
   it("validates valid config", async () => {
     await expect(
       validateGitHubConfig({

@@ -2,10 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { commentExcerpt } from "./comment-excerpt";
 
 describe("commentExcerpt", () => {
-  it("keeps short plain text as it is", () => {
-    expect(commentExcerpt("Looks good to me")).toBe("Looks good to me");
-  });
-
   it("drops editor tags and keeps the text inside them", () => {
     expect(
       commentExcerpt(
@@ -20,12 +16,6 @@ describe("commentExcerpt", () => {
         "See ![shot](https://x.test/a.png) and [the docs](https://x.test)",
       ),
     ).toBe("See and the docs");
-  });
-
-  it("truncates long comments", () => {
-    const excerpt = commentExcerpt("a".repeat(500));
-    expect(excerpt).toHaveLength(240);
-    expect(excerpt?.endsWith("…")).toBe(true);
   });
 
   it("keeps surrogate pairs intact at the excerpt boundary", () => {

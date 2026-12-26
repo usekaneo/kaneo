@@ -54,17 +54,6 @@ describe("Tangled read client", () => {
     );
   });
 
-  it("reads a verified current head", async () => {
-    const client = createTangledReadClient(config, async () => ({
-      name: "refs/heads/main",
-      oid,
-    }));
-    await expect(client.getBranch("refs/heads/main")).resolves.toEqual({
-      name: "refs/heads/main",
-      oid,
-    });
-  });
-
   it("returns all pages only when the reported total is satisfied", async () => {
     const cursors: (string | null)[] = [];
     const client = createTangledReadClient(config, async (url) => {

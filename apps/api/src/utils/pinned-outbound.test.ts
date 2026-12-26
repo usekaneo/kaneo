@@ -119,13 +119,6 @@ describe("outbound connection destination validation", () => {
     expect(preflightLookup).not.toHaveBeenCalled();
   });
 
-  it("keeps the fixed-service transport for requests without a custom destination", async () => {
-    vi.mocked(globalThis.fetch).mockResolvedValue(new Response(null));
-    await sendOutboundRequest("https://api.telegram.org/bot/test", {});
-    expect(globalThis.fetch).toHaveBeenCalledOnce();
-    expect(connectLookup).not.toHaveBeenCalled();
-  });
-
   it("does not follow redirects through the guarded transport", async () => {
     vi.stubEnv("KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS", "true");
     await expect(

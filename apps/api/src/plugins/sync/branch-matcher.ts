@@ -7,10 +7,7 @@ function escapePattern(text: string) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-export function createBranchRegex(
-  pattern: string,
-  projectSlug: string,
-): RegExp {
+function createBranchRegex(pattern: string, projectSlug: string): RegExp {
   const regexPattern = escapePattern(pattern)
     .replace("\\{number\\}", "(\\d+)")
     // The web client drops non-ASCII characters, so a title can be empty.

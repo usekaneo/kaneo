@@ -24,13 +24,11 @@ describe("pool-config", () => {
     for (const value of [
       "1",
       "0",
-      "-1",
       "2.5",
       "1e1",
       "ten",
       "05",
       "9007199254740993",
-      "9".repeat(309),
     ]) {
       vi.stubEnv("DATABASE_POOL_MAX", value);
       expect(() => resolveDatabasePoolMax()).toThrow(

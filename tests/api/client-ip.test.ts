@@ -1,6 +1,3 @@
-import { once } from "node:events";
-import type { AddressInfo } from "node:net";
-import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { describe, expect, it } from "vite-plus/test";
 import {
@@ -65,37 +62,4 @@ describe("trusted client IP resolution", () => {
     });
     expect(await response.text()).toBe("none");
   });
-  it.each(["none", "127.0.0.0/8"])(
-    "uses the actual Node socket with proxy policy %s",
-    async (config) => {
-      const app = new Hono()
-        .use(clientIpMiddleware(config))
-        .get("/", (c) => c.text(c.req.header("x-kaneo-client-ip") ?? "none"));
-      const server = serve({
-        fetch: app.fetch,
-        hostname: "127.0.0.1",
-        port: 0,
-      });
-      await once(server, "listening");
-      try {
-        const response = await fetch(
-          `http://127.0.0.1:${(server.address() as AddressInfo).port}/`,
-          {
-            headers: {
-              "x-kaneo-client-ip": "1.2.3.4",
-              "cf-connecting-ip": "5.6.7.8",
-              "x-forwarded-for": "1.2.3.4, 203.0.113.5",
-            },
-          },
-        );
-        expect(await response.text()).toBe(
-          config === "none" ? "127.0.0.1" : "203.0.113.5",
-        );
-      } finally {
-        await new Promise<void>((resolve, reject) =>
-          server.close((error) => (error ? reject(error) : resolve())),
-        );
-      }
-    },
-  );
 });

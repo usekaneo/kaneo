@@ -98,6 +98,7 @@ describe("deliverEvent", () => {
   });
 
   it("gives each handler its own copy of the event", async () => {
+    const reader = vi.fn();
     await deliverEvent(
       [
         plugin("mutating", {
@@ -107,17 +108,12 @@ describe("deliverEvent", () => {
             },
           ],
         }),
-        plugin("reader", {
-          "task.deleted": [
-            (received) => {
-              expect(received).toMatchObject({ title: "Gone" });
-            },
-          ],
-        }),
+        plugin("reader", { "task.deleted": [reader] }),
       ],
       new Set(["mutating", "reader"]),
       event,
     );
+    expect(reader).toHaveBeenCalledWith(event);
     expect(event).toMatchObject({ title: "Gone" });
   });
 });
