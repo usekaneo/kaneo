@@ -14,7 +14,7 @@ import {
 } from "../notification/controllers/create-notification";
 import { workspaceIsActive } from "../workspace/archive/active-workspace-sql";
 import { reminderDueCondition } from "./reminder-due-condition";
-import { isReminderDue, remainingLeadMinutes } from "./reminder-timing";
+import { reminderMinutes } from "./reminder-timing";
 
 type ReminderType = "configured_before" | "overdue";
 
@@ -30,6 +30,8 @@ async function getTasksNeedingReminder(now: Date, reminderType: ReminderType) {
       title: taskTable.title,
       userId: taskTable.userId,
       dueDate: taskTable.dueDate,
+      dueDateTimeZone: taskTable.dueDateTimeZone,
+      createdAt: taskTable.createdAt,
       projectId: taskTable.projectId,
       leadTimeMinutes:
         userNotificationPreferenceTable.dueDateReminderLeadTimeMinutes,
@@ -87,6 +89,8 @@ async function processReminder(
     title: string;
     userId: string | null;
     dueDate: Date | null;
+    dueDateTimeZone: string | null;
+    createdAt: Date;
     projectId: string;
     leadTimeMinutes: number | null;
   },
@@ -97,8 +101,14 @@ async function processReminder(
   const now = new Date();
   const leadTimeMinutes =
     reminderType === "overdue" ? 0 : (task.leadTimeMinutes ?? 1440);
-  if (!isReminderDue({ dueDate: task.dueDate, leadTimeMinutes, now })) return;
-  const remaining = remainingLeadMinutes(task.dueDate, now);
+  const remaining = reminderMinutes({
+    dueDate: task.dueDate,
+    dueDateTimeZone: task.dueDateTimeZone,
+    createdAt: task.createdAt,
+    leadTimeMinutes,
+    now,
+  });
+  if (remaining === null) return;
 
   const notification = await db.transaction(async (tx) => {
     const [claimed] = await tx
@@ -123,8 +133,11 @@ async function processReminder(
         eventData: {
           taskTitle: task.title,
           reminderType,
-          leadTimeMinutes: reminderType === "overdue" ? 0 : remaining,
+          leadTimeMinutes: remaining,
           dueDate: task.dueDate?.toISOString() ?? null,
+          ...(task.dueDateTimeZone && {
+            dueDateTimeZone: task.dueDateTimeZone,
+          }),
         },
         resourceId: task.id,
         resourceType: "task",

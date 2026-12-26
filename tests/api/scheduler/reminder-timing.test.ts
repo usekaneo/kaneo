@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import { isReminderDue } from "../../../apps/api/src/scheduler/reminder-timing";
+import { reminderMinutes } from "../../../apps/api/src/scheduler/reminder-timing";
 
-describe("isReminderDue", () => {
+describe("reminderMinutes", () => {
   const dueDate = new Date("2026-09-23T00:00:00.000Z");
 
   it.each([
@@ -21,7 +21,11 @@ describe("isReminderDue", () => {
     ["after expiration", "2026-09-24T00:00:00.000Z", false],
   ])("handles %s", (_description, now, expected) => {
     expect(
-      isReminderDue({ dueDate, leadTimeMinutes: 14 * 60, now: new Date(now) }),
+      reminderMinutes({
+        dueDate,
+        leadTimeMinutes: 14 * 60,
+        now: new Date(now),
+      }) !== null,
     ).toBe(expected);
   });
 
@@ -30,11 +34,11 @@ describe("isReminderDue", () => {
     ["2026-09-23T00:00:00.001Z", false],
   ])("bounds catch-up to 24 hours at %s", (now, expected) => {
     expect(
-      isReminderDue({
+      reminderMinutes({
         dueDate,
         leadTimeMinutes: 2 * 24 * 60,
         now: new Date(now),
-      }),
+      }) !== null,
     ).toBe(expected);
   });
 
@@ -44,7 +48,8 @@ describe("isReminderDue", () => {
     ["2026-09-24T00:00:00.000Z", true],
   ])("uses next midnight for a zero lead time at %s", (now, expected) => {
     expect(
-      isReminderDue({ dueDate, leadTimeMinutes: 0, now: new Date(now) }),
+      reminderMinutes({ dueDate, leadTimeMinutes: 0, now: new Date(now) }) !==
+        null,
     ).toBe(expected);
   });
 
@@ -59,12 +64,12 @@ describe("isReminderDue", () => {
     "handles due date %s with %i minutes lead time",
     (due, leadTimeMinutes, now) => {
       expect(
-        isReminderDue({
+        reminderMinutes({
           dueDate: new Date(due),
           leadTimeMinutes,
           now: new Date(now),
         }),
-      ).toBe(true);
+      ).toBe(leadTimeMinutes);
     },
   );
 });

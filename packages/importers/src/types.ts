@@ -43,6 +43,7 @@ export type ImportedTask = {
   priority: ImportedPriority;
   startDate?: string;
   dueDate?: string;
+  dueDateTimeZone?: string;
   createdAt?: string;
   assignee?: ImportedPerson;
   labelKeys: string[];

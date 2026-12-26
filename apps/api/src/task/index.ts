@@ -31,10 +31,7 @@ import {
   hasWorkspacePermission,
   requireWorkspacePermission,
 } from "../utils/require-workspace-permission";
-import {
-  validateAndParseDate,
-  validateDateRange,
-} from "../utils/validate-dates";
+import { validateAndParseDate } from "../utils/validate-dates";
 import { workspaceAccess } from "../utils/workspace-access-middleware";
 import bulkUpdateTasks from "./controllers/bulk-update-tasks";
 import createTask from "./controllers/create-task";
@@ -73,6 +70,7 @@ import {
   getDescriptionPage,
 } from "./description-pages";
 import "./recurrence/subscribe";
+import { parseDueDate } from "./parse-due-date";
 import {
   assignedTasksSchema,
   boardSchema,
@@ -463,7 +461,7 @@ const updateTaskRoute = createRoute({
   tags: ["Tasks"],
   summary: "Update task",
   description:
-    "Replace every field of a task. Use the single-field routes for narrower edits.",
+    "Replace every field of a task. Repeating the saved due timestamp without a time zone preserves its calendar zone. Use the single-field routes for narrower edits.",
   middleware: [
     workspaceAccess.fromTask(),
     requireWorkspacePermission({ task: ["update"] }),
@@ -693,7 +691,8 @@ const updateTaskDueDateRoute = createRoute({
   path: "/due-date/{id}",
   tags: ["Tasks"],
   summary: "Update task due date",
-  description: "Set or clear a task's due date.",
+  description:
+    "Send a date or timestamp to set the due date. Omit both date and time zone to clear it.",
   middleware: [
     workspaceAccess.fromTask(),
     requireWorkspacePermission({ task: ["update"] }),
@@ -1027,6 +1026,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       description,
       startDate,
       dueDate,
+      dueDateTimeZone,
       priority,
       status,
       userId,
@@ -1050,12 +1050,6 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       startDate !== undefined
         ? validateAndParseDate(startDate, "startDate")
         : undefined;
-    const parsedDueDate =
-      dueDate !== undefined
-        ? validateAndParseDate(dueDate, "dueDate")
-        : undefined;
-
-    validateDateRange(parsedStartDate, parsedDueDate);
 
     const task = await createTask({
       projectId,
@@ -1064,7 +1058,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       title,
       description,
       startDate: parsedStartDate,
-      dueDate: parsedDueDate,
+      ...parseDueDate(dueDate, dueDateTimeZone),
       priority,
       status,
       recurrence,
@@ -1133,6 +1127,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       description,
       startDate,
       dueDate,
+      dueDateTimeZone,
       priority,
       status,
       projectId,
@@ -1146,19 +1141,13 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       startDate !== undefined
         ? validateAndParseDate(startDate, "startDate")
         : undefined;
-    const parsedDueDate =
-      dueDate !== undefined
-        ? validateAndParseDate(dueDate, "dueDate")
-        : undefined;
-
-    validateDateRange(parsedStartDate, parsedDueDate);
 
     const task = await updateTask({
       id,
       title,
       status,
       startDate: parsedStartDate,
-      dueDate: parsedDueDate,
+      ...parseDueDate(dueDate, dueDateTimeZone),
       projectId,
       description,
       priority,
@@ -1247,8 +1236,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
 
     const task = await updateTaskDueDate({
       id,
-      dueDateTimeZone,
-      dueDate: dueDate ? validateAndParseDate(dueDate, "dueDate") : null,
+      ...parseDueDate(dueDate || null, dueDateTimeZone),
       currentUserId,
     });
 

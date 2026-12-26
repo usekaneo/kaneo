@@ -530,6 +530,7 @@ describe("readProject on Jira Cloud", () => {
         description: "Ship it, cc @Grace Hopper",
         priority: "urgent",
         dueDate: "2024-06-30T00:00:00.000Z",
+        dueDateTimeZone: "UTC",
         createdAt: "2024-01-01T10:00:00.000Z",
         assignee: { name: "Ada Lovelace", email: "ada@example.com" },
         labelKeys: ["frontend"],

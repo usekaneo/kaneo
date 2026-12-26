@@ -1,4 +1,5 @@
 import { RESERVED_COLUMN_SLUGS, toColumnSlug } from "../keys.js";
+import { mapDueDate } from "../map-due-date.js";
 import { checklistSection, joinSections } from "../markdown.js";
 import type {
   PlankaBoard,
@@ -109,9 +110,9 @@ export function formatComment(comment: PlankaComment): string {
 export const DEFAULT_PRIORITY = "no-priority";
 
 export function toDueDate(card: PlankaCard): string | undefined {
-  if (!card.dueDate) return undefined;
-  const parsed = new Date(card.dueDate);
-  return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
+  // The standalone importer sends a single string to the task API.
+  const { dueDate, dueDateTimeZone } = mapDueDate(card.dueDate);
+  return dueDateTimeZone === "UTC" ? dueDate?.slice(0, 10) : dueDate;
 }
 
 export function boardProjectName(

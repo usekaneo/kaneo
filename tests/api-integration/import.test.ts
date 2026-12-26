@@ -99,6 +99,8 @@ function plankaProject(memberEmail: string): ImportedProject {
         key: "t3",
         columnKey: null,
         title: "Someday",
+        dueDate: "2026-03-08T05:00:00.000Z",
+        dueDateTimeZone: "America/New_York",
         description: "",
         priority: "low",
         labelKeys: [],
@@ -507,6 +509,11 @@ describe("API integration: import from other tools", () => {
     expect(first?.description).toBe("Draft **all** pages");
     expect(first?.createdAt.toISOString()).toBe("2023-05-06T07:08:09.000Z");
     expect(first?.dueDate?.toISOString()).toBe("2024-02-01T00:00:00.000Z");
+    expect(first?.dueDateTimeZone).toBeNull();
+    expect(someday).toMatchObject({
+      dueDate: new Date("2026-03-08T05:00:00.000Z"),
+      dueDateTimeZone: "America/New_York",
+    });
 
     const definitions = await db
       .select({

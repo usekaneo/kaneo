@@ -323,6 +323,7 @@ describe("connectLinear", () => {
         description: "",
         priority: "no-priority",
         dueDate: "2024-06-30T00:00:00.000Z",
+        dueDateTimeZone: "UTC",
         createdAt: "2024-01-01T00:00:00.000Z",
         labelKeys: [],
         comments: [],

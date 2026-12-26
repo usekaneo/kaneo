@@ -220,6 +220,7 @@ describe("mapBoard tasks", () => {
             due: "2024-05-01T12:00:00.000Z",
             start: "2024-04-01T00:00:00.000Z",
           }),
+          card("5f0000000000000000000002", "l-todo", 2, { due: "2024-05-02" }),
         ],
       }),
       { owner },
@@ -230,6 +231,11 @@ describe("mapBoard tasks", () => {
       startDate: "2024-04-01T00:00:00.000Z",
       dueDate: "2024-05-01T12:00:00.000Z",
       createdAt: "2020-07-04T04:05:20.000Z",
+    });
+    expect(project.tasks[0]?.dueDateTimeZone).toBeUndefined();
+    expect(project.tasks[1]).toMatchObject({
+      dueDate: "2024-05-02T00:00:00.000Z",
+      dueDateTimeZone: "UTC",
     });
   });
 

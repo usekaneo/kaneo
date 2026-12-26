@@ -389,6 +389,7 @@ describe("readProject", () => {
       title: "Item w-parent",
       description: "Spec\n\n- [x] outline",
       dueDate: "2026-04-01T00:00:00.000Z",
+      dueDateTimeZone: "UTC",
       assignee: { name: "Jane Doe", email: "jane@example.com" },
       labelKeys: ["l-bug"],
       comments: [],

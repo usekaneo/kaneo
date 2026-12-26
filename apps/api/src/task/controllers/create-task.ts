@@ -32,6 +32,7 @@ import {
 } from "../validate-task-fields";
 import { claimTaskNumber } from "./claim-task-numbers";
 import { nextTaskPosition } from "./next-task-position";
+import { dueDateResolver } from "./resolve-due-date";
 
 type CustomFieldInput = {
   fieldId: string;
@@ -62,6 +63,7 @@ async function createTask({
   status,
   startDate,
   dueDate,
+  dueDateTimeZone,
   description,
   priority,
   recurrence,
@@ -76,7 +78,8 @@ async function createTask({
   title: string;
   status: string;
   startDate?: Date;
-  dueDate?: Date;
+  dueDate?: Date | null;
+  dueDateTimeZone?: string | null;
   description?: string;
   priority?: string;
   recurrence?: TaskRecurrence;
@@ -85,6 +88,10 @@ async function createTask({
   parentTaskId?: string;
   creationId?: string;
 }) {
+  const resolvedDueDate = dueDateResolver(
+    dueDate ?? null,
+    dueDateTimeZone,
+  )(startDate ?? null);
   const resolvedStatus = status || "to-do";
   const resolvedPriority = priority || "no-priority";
   const normalizedCustomFields = deduplicateCustomFields(customFields);
@@ -204,7 +211,8 @@ async function createTask({
           status: resolvedStatus,
           columnId: column?.id ?? null,
           startDate: startDate || null,
-          dueDate: dueDate || null,
+          dueDate: resolvedDueDate,
+          dueDateTimeZone,
           description: description || "",
           priority: resolvedPriority,
           recurrence: recurrence ?? null,

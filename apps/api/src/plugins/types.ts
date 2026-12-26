@@ -92,6 +92,8 @@ export type TaskDueDateChangedEvent = {
   title: string;
   oldDueDate: Date | null;
   newDueDate: Date | null;
+  oldDueDateTimeZone?: string | null;
+  newDueDateTimeZone?: string | null;
 };
 
 export type TaskAssigneeChangedEvent = {

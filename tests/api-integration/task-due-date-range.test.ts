@@ -139,6 +139,10 @@ it.each(["single", "bulk"])(
       mode === "bulk" ? new Date(day) : null,
       late,
     ]);
+    expect(tasks.map((t) => t.dueDateTimeZone)).toEqual([
+      mode === "bulk" ? "America/Los_Angeles" : null,
+      "America/Los_Angeles",
+    ]);
     expect(await db.query.taskReminderSentTable.findMany()).toHaveLength(1);
     expect(
       (await update("2030-03-13T07:00:00.000Z", "Nope/Invalid")).status,

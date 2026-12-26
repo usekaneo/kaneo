@@ -109,7 +109,7 @@ const board = {
       },
     ],
     cards: [
-      card({ id: "c2", name: "Second", position: 2 }),
+      card({ id: "c2", name: "Second", position: 2, dueDate: "2026-03-08" }),
       card({
         id: "c1",
         name: "First",
@@ -391,7 +391,12 @@ describe("readProject", () => {
       createdAt: "2026-01-02T08:00:00.000Z",
       labelKeys: ["lb2", "lb1"],
     });
-    expect(project.tasks[1]?.description).toBe("");
+    expect(first?.dueDateTimeZone).toBeUndefined();
+    expect(project.tasks[1]).toMatchObject({
+      description: "",
+      dueDate: "2026-03-08T00:00:00.000Z",
+      dueDateTimeZone: "UTC",
+    });
   });
 
   it("keeps only used labels with hex colors in label order", async () => {

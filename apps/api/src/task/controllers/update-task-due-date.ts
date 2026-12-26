@@ -1,8 +1,7 @@
 import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { dueDateResolver } from "./resolve-due-date";
-import db from "../../database";
-import { getProjectWorkspaceId } from "../../utils/assert-assignable-user";
+import { withLockedTask } from "./with-locked-task";
 import { taskTable } from "../../database/schema";
 import {
   publishTaskMutation,
@@ -17,52 +16,38 @@ async function updateTaskDueDate({
 }: {
   id: string;
   dueDate: Date | null;
-  dueDateTimeZone?: string;
+  dueDateTimeZone?: string | null;
   currentUserId: string;
 }) {
-  let existingTask = await db.query.taskTable.findFirst({
-    where: eq(taskTable.id, id),
-  });
+  const { before, after, workspaceId } = await withLockedTask(
+    id,
+    async (tx, locked) => {
+      const changes = {
+        dueDate: dueDateResolver(input, dueDateTimeZone)(locked.startDate),
+        dueDateTimeZone: dueDateTimeZone ?? null,
+      };
 
-  if (!existingTask) {
-    throw new HTTPException(404, {
-      message: "Task not found",
-    });
-  }
+      const [task] = await tx
+        .update(taskTable)
+        .set(changes)
+        .where(eq(taskTable.id, id))
+        .returning();
+      if (!task) {
+        throw new HTTPException(500, {
+          message: "Failed to update task due date",
+        });
+      }
+      await recordTaskMutation(tx, locked, changes, currentUserId);
+      return task;
+    },
+  );
 
-  const { updatedTask, workspaceId } = await db.transaction(async (tx) => {
-    const [locked] = await tx
-      .select()
-      .from(taskTable)
-      .where(eq(taskTable.id, id))
-      .for("update");
-    if (!locked) throw new HTTPException(404, { message: "Task not found" });
-    const dueDate = dueDateResolver(input, dueDateTimeZone)(locked.startDate);
-    existingTask = locked;
-    const workspaceId = await getProjectWorkspaceId(locked.projectId, tx);
-
-    const [task] = await tx
-      .update(taskTable)
-      .set({ dueDate: dueDate || null })
-      .where(eq(taskTable.id, id))
-      .returning();
-    if (task)
-      await recordTaskMutation(tx, existingTask, { dueDate }, currentUserId);
-    return { updatedTask: task, workspaceId };
-  });
-
-  if (!updatedTask) {
-    throw new HTTPException(500, {
-      message: "Failed to update task due date",
-    });
-  }
-
-  await publishTaskMutation(existingTask, updatedTask, currentUserId, {
+  await publishTaskMutation(before, after, currentUserId, {
     workspaceId,
     fields: ["dueDate"],
   });
 
-  return updatedTask;
+  return after;
 }
 
 export default updateTaskDueDate;

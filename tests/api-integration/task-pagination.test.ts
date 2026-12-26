@@ -60,6 +60,74 @@ function allTasks(board: {
   ];
 }
 describe("bounded task pages", () => {
+  it.each(["project", "workspace"])(
+    "filters and sorts %s pages by the selected day before limiting",
+    async (view) => {
+      const { app, project, member } = await fixture(0);
+      const [early, previous, late, exact] = await db
+        .insert(schema.taskTable)
+        .values(
+          [
+            {
+              title: "Monday in Kiritimati",
+              dueDate: new Date("2026-10-04T10:00:00Z"),
+              dueDateTimeZone: "Pacific/Kiritimati",
+            },
+            {
+              title: "Sunday at the same instant",
+              dueDate: new Date("2026-10-04T10:00:00Z"),
+              dueDateTimeZone: "UTC",
+            },
+            {
+              title: "Clamped Monday in LA",
+              dueDate: new Date("2026-10-06T03:00:00Z"),
+              dueDateTimeZone: "America/Los_Angeles",
+            },
+            {
+              title: "Legacy Monday afternoon",
+              dueDate: new Date("2026-10-05T13:00:00Z"),
+              dueDateTimeZone: null,
+            },
+          ].map((item, index) => ({
+            ...item,
+            projectId: project.id,
+            number: index + 1,
+            status: "to-do",
+          })),
+        )
+        .returning();
+      const path =
+        view === "project"
+          ? `/api/task/tasks/${project.id}?sortBy=dueDate`
+          : `/api/task/workspace-board?workspaceId=${member.workspace.id}`;
+      const range =
+        "&dueAfter=2026-10-04T22:00:00.000Z&dueBefore=2026-10-05T21:59:59.999Z";
+      const instant = await app.request(path + range);
+      expect(instant.status).toBe(200);
+      expect(allTasks((await instant.json()).data).map((t) => t.id)).toEqual([
+        exact.id,
+      ]);
+      const ids: string[] = [];
+      for (const page of [1, 2, 3]) {
+        const response = await app.request(
+          path +
+            range +
+            `&dueDateFilterTimeZone=Europe%2FBerlin&limit=1&page=${page}`,
+        );
+        expect(response.status).toBe(200);
+        const body = await response.json();
+        expect(body.pagination.total).toBe(3);
+        ids.push(...allTasks(body.data).map((t) => t.id));
+      }
+      expect(ids.slice(0, 2).sort()).toEqual([early.id, late.id].sort());
+      expect(ids[2]).toBe(exact.id);
+      expect(ids).not.toContain(previous.id);
+      expect(
+        (await app.request(path + "&dueDateFilterTimeZone=invalid")).status,
+      ).toBe(400);
+    },
+  );
+
   it("bounds the default and retrieves every bucket with deterministic tied-position ordering", async () => {
     const { project, app, tasks } = await fixture();
     const first = await app.request(`/api/task/tasks/${project.id}`);

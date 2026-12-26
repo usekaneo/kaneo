@@ -242,6 +242,13 @@
             ],
             "format": "date-time"
           },
+          "dueDateTimeZone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Time zone of the selected due day. Read dueDate in this zone to display the calendar date. Null for timestamps with no recorded zone."
+          },
           "recurrence": {
             "anyOf": [
               {
@@ -1017,7 +1024,14 @@
               "null"
             ],
             "format": "date-time",
-            "description": "The soonest due date among the project's open tasks."
+            "description": "The soonest due date among the project's tasks."
+          },
+          "dueDateTimeZone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Time zone of the selected due day. Read dueDate in this zone to display the calendar date. Null for timestamps with no recorded zone."
           }
         },
         "required": [
@@ -1183,6 +1197,13 @@
               "null"
             ],
             "format": "date-time"
+          },
+          "dueDateTimeZone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Time zone of the selected due day. Read dueDate in this zone to display the calendar date. Null for timestamps with no recorded zone."
           },
           "projectName": {
             "type": "string"
@@ -1593,6 +1614,13 @@
             ],
             "format": "date-time"
           },
+          "dueDateTimeZone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Time zone of the selected due day. Read dueDate in this zone to display the calendar date. Null for timestamps with no recorded zone."
+          },
           "recurrence": {
             "anyOf": [
               {
@@ -1848,6 +1876,13 @@
               "null"
             ],
             "format": "date-time"
+          },
+          "dueDateTimeZone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Time zone of the selected due day. Read dueDate in this zone to display the calendar date. Null for timestamps with no recorded zone."
           },
           "startDate": {
             "type": [
@@ -7786,6 +7821,17 @@
             "required": false,
             "name": "dueAfter",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "IANA viewer time zone. When set, filters and sorting compare calendar due dates at midnight in this zone. Timestamps without a recorded zone keep their exact instant."
+            },
+            "required": false,
+            "description": "IANA viewer time zone. When set, filters and sorting compare calendar due dates at midnight in this zone. Timestamps without a recorded zone keep their exact instant.",
+            "name": "dueDateFilterTimeZone",
+            "in": "query"
           }
         ],
         "responses": {
@@ -13118,6 +13164,17 @@
           {
             "schema": {
               "type": "string",
+              "maxLength": 100,
+              "description": "IANA viewer time zone. When set, filters and sorting compare calendar due dates at midnight in this zone. Timestamps without a recorded zone keep their exact instant."
+            },
+            "required": false,
+            "description": "IANA viewer time zone. When set, filters and sorting compare calendar due dates at midnight in this zone. Timestamps without a recorded zone keep their exact instant.",
+            "name": "dueDateFilterTimeZone",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "enum": [
                 "true",
                 "false"
@@ -13331,6 +13388,17 @@
             "required": false,
             "name": "dueAfter",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "IANA viewer time zone. When set, filters and sorting compare calendar due dates at midnight in this zone. Timestamps without a recorded zone keep their exact instant."
+            },
+            "required": false,
+            "description": "IANA viewer time zone. When set, filters and sorting compare calendar due dates at midnight in this zone. Timestamps without a recorded zone keep their exact instant.",
+            "name": "dueDateFilterTimeZone",
+            "in": "query"
           }
         ],
         "responses": {
@@ -13408,7 +13476,7 @@
                   "dueDateTimeZone": {
                     "type": "string",
                     "maxLength": 100,
-                    "description": "For calendar-day due date edits, send the picker's time zone alongside its timestamp. A same-day selection before the start time uses the start time. Omit for exact instants."
+                    "description": "IANA time zone for the selected due day. Send with dueDate (value for bulk edits). The day expires at the next local midnight. A same-day selection before the start time uses the start time. Without a zone, YYYY-MM-DD uses UTC and timestamps retain their instant and 24-hour duration."
                   },
                   "taskIds": {
                     "type": "array",
@@ -14043,6 +14111,14 @@
                   "dueDate": {
                     "type": "string"
                   },
+                  "dueDateTimeZone": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 100,
+                    "description": "IANA time zone for the selected due day. Send with dueDate (value for bulk edits). The day expires at the next local midnight. A same-day selection before the start time uses the start time. Without a zone, YYYY-MM-DD uses UTC and timestamps retain their instant and 24-hour duration."
+                  },
                   "priority": {
                     "type": "string",
                     "enum": [
@@ -14488,7 +14564,7 @@
           "Tasks"
         ],
         "summary": "Update task",
-        "description": "Replace every field of a task. Use the single-field routes for narrower edits.",
+        "description": "Replace every field of a task. Repeating the saved due timestamp without a time zone preserves its calendar zone. Use the single-field routes for narrower edits.",
         "parameters": [
           {
             "schema": {
@@ -14518,6 +14594,14 @@
                   },
                   "dueDate": {
                     "type": "string"
+                  },
+                  "dueDateTimeZone": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 100,
+                    "description": "IANA time zone for the selected due day. Send with dueDate (value for bulk edits). The day expires at the next local midnight. A same-day selection before the start time uses the start time. Without a zone, YYYY-MM-DD uses UTC and timestamps retain their instant and 24-hour duration."
                   },
                   "priority": {
                     "type": "string",
@@ -14678,6 +14762,11 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "dueDateTimeZone": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "IANA time zone for the selected due day. Send with dueDate (value for bulk edits). The day expires at the next local midnight. A same-day selection before the start time uses the start time. Without a zone, YYYY-MM-DD uses UTC and timestamps retain their instant and 24-hour duration."
                   },
                   "userId": {
                     "type": [
@@ -15056,6 +15145,14 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "dueDateTimeZone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 100,
+                          "description": "IANA time zone for the selected due day. Send with dueDate (value for bulk edits). The day expires at the next local midnight. A same-day selection before the start time uses the start time. Without a zone, YYYY-MM-DD uses UTC and timestamps retain their instant and 24-hour duration."
                         },
                         "userId": {
                           "type": [
@@ -15443,7 +15540,7 @@
           "Tasks"
         ],
         "summary": "Update task due date",
-        "description": "Set or clear a task's due date.",
+        "description": "Send a date or timestamp to set the due date. Omit both date and time zone to clear it.",
         "parameters": [
           {
             "schema": {
@@ -15467,7 +15564,7 @@
                   "dueDateTimeZone": {
                     "type": "string",
                     "maxLength": 100,
-                    "description": "For calendar-day due date edits, send the picker's time zone alongside its timestamp. A same-day selection before the start time uses the start time. Omit for exact instants."
+                    "description": "IANA time zone for the selected due day. Send with dueDate (value for bulk edits). The day expires at the next local midnight. A same-day selection before the start time uses the start time. Without a zone, YYYY-MM-DD uses UTC and timestamps retain their instant and 24-hour duration."
                   }
                 }
               }

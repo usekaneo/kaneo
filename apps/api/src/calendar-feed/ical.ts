@@ -4,6 +4,7 @@ export type CalendarTask = {
   description: string | null;
   startDate: Date | null;
   dueDate: Date | null;
+  dueDateTimeZone?: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -68,17 +69,31 @@ function calendarHeader(name: string) {
 }
 
 function eventFormatter(timeZone: string) {
-  const formatter = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  });
+  const formatters = new Map<string, Intl.DateTimeFormat>();
+  function formatter(zone: string) {
+    let value = formatters.get(zone);
+    if (!value) {
+      value = new Intl.DateTimeFormat("en-US", {
+        timeZone: zone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      });
+      formatters.set(zone, value);
+    }
+    return value;
+  }
   return (task: CalendarTask) => {
     const scheduledDate = task.startDate ?? task.dueDate;
     if (!scheduledDate) return [];
-    const start = calendarDate(scheduledDate, formatter);
-    const due = calendarDate(task.dueDate ?? scheduledDate, formatter);
+    const due = calendarDate(
+      task.dueDate ?? scheduledDate,
+      formatter(task.dueDateTimeZone ?? timeZone),
+    );
+    const start =
+      task.startDate && task.startDate.getTime() !== task.dueDate?.getTime()
+        ? calendarDate(task.startDate, formatter(timeZone))
+        : due;
     return [
       "BEGIN:VEVENT",
       `UID:${task.id}@kaneo`,

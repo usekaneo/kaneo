@@ -13,19 +13,34 @@ import { enqueueDescriptionNotifications } from "../../plugins/description-notif
 import { scheduleOrphanedAssetCleanup } from "../../storage/cleanup-assets";
 import { getSubtaskParentProjects } from "../get-subtask-parent-projects";
 import { notifyDescriptionMentions } from "../notify-description-mentions";
+import {
+  dueDateActivityData,
+  dueDateChanged,
+  shouldResetDueDateReminders,
+} from "../due-date-change";
 
 type Task = typeof taskTable.$inferSelect;
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Changes = Partial<
   Pick<
     Task,
-    "title" | "status" | "priority" | "description" | "userId" | "dueDate"
+    | "title"
+    | "status"
+    | "priority"
+    | "description"
+    | "userId"
+    | "dueDate"
+    | "dueDateTimeZone"
   >
 >;
 export type TaskBefore = Pick<
   Task,
   "id" | "projectId" | "title" | "status" | "priority" | "userId" | "dueDate"
-> & { description?: string | null; columnId?: string | null };
+> & {
+  description?: string | null;
+  columnId?: string | null;
+  dueDateTimeZone?: string | null;
+};
 
 export async function recordTaskMutation(
   tx: Transaction,
@@ -126,29 +141,19 @@ export async function recordTaskMutation(
     }
   }
 
-  if (
-    changes.dueDate !== undefined &&
-    before.dueDate?.getTime() !== changes.dueDate?.getTime()
-  ) {
+  if (changes.dueDate !== undefined && dueDateChanged(before, changes)) {
     activities.push({
       taskId: before.id,
       type: "due_date_changed",
       userId: userId ?? null,
       content: null,
-      eventData: {
-        oldDueDate:
-          before.dueDate instanceof Date
-            ? before.dueDate.toISOString()
-            : (before.dueDate ?? null),
-        newDueDate:
-          changes.dueDate instanceof Date
-            ? changes.dueDate.toISOString()
-            : (changes.dueDate ?? null),
-      },
+      eventData: dueDateActivityData(before, changes),
     });
-    await tx
-      .delete(taskReminderSentTable)
-      .where(eq(taskReminderSentTable.taskId, before.id));
+    if (shouldResetDueDateReminders(before, changes)) {
+      await tx
+        .delete(taskReminderSentTable)
+        .where(eq(taskReminderSentTable.taskId, before.id));
+    }
   }
 
   if (activities.length > 0) {
@@ -248,12 +253,14 @@ export async function publishTaskMutation(
   }
   if (
     (!options.fields || options.fields.includes("dueDate")) &&
-    before.dueDate?.getTime() !== after.dueDate?.getTime()
+    dueDateChanged(before, after)
   )
     await publishEvent("task.due_date_changed", {
       ...common,
       oldDueDate: before.dueDate,
       newDueDate: after.dueDate,
+      oldDueDateTimeZone: before.dueDateTimeZone,
+      newDueDateTimeZone: after.dueDateTimeZone,
       type: "due_date_changed",
     });
   if (

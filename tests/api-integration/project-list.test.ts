@@ -13,13 +13,20 @@ type ProjectListEntry = typeof schema.projectTable.$inferSelect & {
     completionPercentage: number;
     totalTasks: number;
     dueDate: string | null;
+    dueDateTimeZone: string | null;
   };
   tasks?: unknown;
 };
 
 async function seedTasks(
   projectId: string,
-  tasks: { title: string; status: string; dueDate?: Date; number: number }[],
+  tasks: {
+    title: string;
+    status: string;
+    dueDate?: Date;
+    dueDateTimeZone?: string;
+    number: number;
+  }[],
 ) {
   for (const task of tasks) {
     await db.insert(schema.taskTable).values({
@@ -27,6 +34,7 @@ async function seedTasks(
       title: task.title,
       status: task.status,
       dueDate: task.dueDate ?? null,
+      dueDateTimeZone: task.dueDateTimeZone,
       number: task.number,
     });
   }
@@ -75,8 +83,20 @@ describe("API integration: project list payload", () => {
     const later = new Date("2026-03-01T00:00:00.000Z");
 
     await seedTasks(project.id, [
-      { title: "Open", status: "to-do", dueDate: later, number: 1 },
-      { title: "Closed", status: "done", dueDate: earliest, number: 2 },
+      {
+        title: "Open",
+        status: "to-do",
+        dueDate: later,
+        dueDateTimeZone: "America/New_York",
+        number: 1,
+      },
+      {
+        title: "Closed",
+        status: "done",
+        dueDate: earliest,
+        dueDateTimeZone: "Asia/Bangkok",
+        number: 2,
+      },
       { title: "Filed", status: "archived", number: 3 },
       { title: "Doing", status: "in-progress", number: 4 },
     ]);
@@ -93,6 +113,7 @@ describe("API integration: project list payload", () => {
     expect(payload[0].statistics).toMatchObject({
       totalTasks: 4,
       completionPercentage: 50,
+      dueDateTimeZone: "Asia/Bangkok",
     });
     expect(new Date(payload[0].statistics.dueDate as string)).toEqual(earliest);
   });
@@ -113,6 +134,7 @@ describe("API integration: project list payload", () => {
       totalTasks: 0,
       completionPercentage: 0,
       dueDate: null,
+      dueDateTimeZone: null,
     });
     expect(payload[0].tasks).toBeUndefined();
   });
