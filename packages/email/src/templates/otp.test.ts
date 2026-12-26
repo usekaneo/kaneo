@@ -5,16 +5,16 @@ import { OTP_EXPIRY_SECONDS } from "../otp-expiry";
 import OtpEmail from "./otp";
 
 describe("OtpEmail", () => {
-  it("renders OTP and verification copy in HTML", async () => {
-    const html = await render(createElement(OtpEmail, { otp: "123456" }));
-    expect(html).toContain("123456");
-    expect(html).toContain("verification code");
-  });
+  it("shows the code once with leading zeros intact in HTML and plain text", async () => {
+    const email = createElement(OtpEmail, { otp: "001234" });
+    const html = await render(email);
+    const text = await render(email, { plainText: true });
 
-  it("keeps the code in one piece so it copies cleanly", async () => {
-    const html = await render(createElement(OtpEmail, { otp: "482913" }));
-    expect(html).toMatch(/>482913</);
-    expect(html).not.toMatch(/>4</);
+    expect(html).toContain("Verification code");
+    expect(html).toContain(">001234<");
+    expect(html.match(/001234/g)).toHaveLength(1);
+    expect(text).toMatch(/^001234$/m);
+    expect(text.match(/001234/g)).toHaveLength(1);
   });
 
   it.each([
