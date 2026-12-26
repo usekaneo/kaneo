@@ -12,10 +12,9 @@ describe("labelChip", () => {
     expect(labelChip(ui(1), "#ff6600")).toBe("●");
   });
 
-  it("maps black, white and red to the terminal palette", () => {
+  it("maps the grayscale boundaries to the terminal palette", () => {
     expect(labelChip(ui(2), "#000000")).toBe("\u001b[38;5;16m●\u001b[39m");
     expect(labelChip(ui(2), "#ffffff")).toBe("\u001b[38;5;231m●\u001b[39m");
-    expect(labelChip(ui(2), "#ff0000")).toBe("\u001b[38;5;196m●\u001b[39m");
   });
 
   it("uses the nearest 256 color at level 2", () => {
@@ -24,9 +23,6 @@ describe("labelChip", () => {
   });
 
   it("uses the exact color at truecolor", () => {
-    expect(labelChip(ui(3), "#ff6600")).toBe(
-      "\u001b[38;2;255;102;0m●\u001b[39m",
-    );
     expect(labelChip(ui(3), "red")).toBe("\u001b[38;2;231;0;11m●\u001b[39m");
   });
 

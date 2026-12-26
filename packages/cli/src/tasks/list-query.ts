@@ -95,7 +95,7 @@ export function checkDueWindow(
   return Result.succeed(undefined);
 }
 
-export function hasLabels(
+function hasLabels(
   task: Pick<BoardTask, "labels">,
   wanted: ReadonlyArray<string>,
 ): boolean {

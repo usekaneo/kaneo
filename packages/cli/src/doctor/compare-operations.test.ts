@@ -17,22 +17,13 @@ const document = {
   },
 };
 
-describe("operationKey", () => {
-  it("ignores the /api prefix, parameter names and trailing slashes", () => {
-    expect(operationKey("get", "/api/task/{taskId}")).toBe("GET /task/{}");
-    expect(operationKey("GET", "/task/{id}/")).toBe("GET /task/{}");
-    expect(operationKey("put", "/api/task/:id")).toBe("PUT /task/{}");
-    expect(operationKey("get", "/api")).toBe("GET /");
-  });
-});
-
 describe("missingOperations", () => {
   it("lists the operations the server does not document", () => {
     expect(
       missingOperations(
         [
           { method: "GET", path: "/api/user/me" },
-          { method: "GET", path: "/api/task/{ticketId}" },
+          { method: "GET", path: "/api/task/:ticketId/" },
           { method: "PATCH", path: "/api/task/{id}" },
           { method: "GET", path: "/api/task/assigned" },
           { method: "DELETE", path: "/api/project/{id}" },

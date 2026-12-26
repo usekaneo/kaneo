@@ -1,4 +1,6 @@
+import { Result } from "effect";
 import { describe, expect, it } from "vite-plus/test";
+import { parseIntegration, parseWorkflowEvent } from "./events.js";
 import { matchRule } from "./match-rule.js";
 import type { RuleJson } from "./rule-json.js";
 
@@ -22,29 +24,30 @@ describe("matchRule", () => {
       kind: "found",
       rule: gitlabMerged,
     });
+    expect(matchRule(rules, { id: "nope" })).toEqual({ kind: "none" });
   });
 
   it("finds the only rule for an event", () => {
-    expect(matchRule(rules, { event: "branch_push" })).toEqual({
+    const event = Result.getOrThrow(parseWorkflowEvent("push"));
+    expect(matchRule(rules, { event })).toEqual({
       kind: "found",
       rule: githubPush,
+    });
+    expect(matchRule(rules, { event: "issue_closed" })).toEqual({
+      kind: "none",
     });
   });
 
   it("asks for the integration when an event has several rules", () => {
-    expect(matchRule(rules, { event: "pr_merged" })).toEqual({
+    const event = Result.getOrThrow(parseWorkflowEvent("MR-merged"));
+    expect(matchRule(rules, { event })).toEqual({
       kind: "ambiguous",
       rules: [githubMerged, gitlabMerged],
     });
-    expect(
-      matchRule(rules, { event: "pr_merged", integration: "gitlab" }),
-    ).toEqual({ kind: "found", rule: gitlabMerged });
-  });
-
-  it("reports when nothing matches", () => {
-    expect(matchRule(rules, { event: "issue_closed" })).toEqual({
-      kind: "none",
+    const integration = Result.getOrThrow(parseIntegration(" GitLab "));
+    expect(matchRule(rules, { event, integration })).toEqual({
+      kind: "found",
+      rule: gitlabMerged,
     });
-    expect(matchRule(rules, { id: "nope" })).toEqual({ kind: "none" });
   });
 });

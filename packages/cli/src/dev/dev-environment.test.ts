@@ -55,25 +55,24 @@ describe("devApiUrl", () => {
     const env = { ...shell, DEV_PATH: "" };
     expect(devApiUrl(file, undefined, env)).toBe("http://localhost:4110");
     expect(devApiUrl(undefined, file, env)).toBe("http://localhost:4110");
+    expect(
+      devApiUrl(
+        `KANEO_API_URL=http://localhost:\${KANEO_API_KEY:-4108}`,
+        undefined,
+        shell,
+      ),
+    ).toBe("http://localhost:4108");
   });
 });
 
 describe("devEnvironment", () => {
-  it("uses its own config file and the dev API", () => {
-    const env = devEnvironment(
-      shell,
-      "/repo/packages/cli/.kaneo-dev/config.json",
-      "http://localhost:4000",
-    );
-    expect(env.KANEO_CONFIG).toBe("/repo/packages/cli/.kaneo-dev/config.json");
-    expect(env.KANEO_API_URL).toBe("http://localhost:4000");
-    expect(env.KANEO_JSON).toBe("true");
-  });
-
   it("never sends a real login or API key to the dev API", () => {
+    const env = devEnvironment(shell, "/dev/config.json", DEFAULT_DEV_API_URL);
+    expect(env.KANEO_CONFIG).toBe("/dev/config.json");
+    expect(env.KANEO_JSON).toBe("true");
     const session = resolveSession({
       flags: noFlags,
-      env: devEnvironment(shell, "/dev/config.json", DEFAULT_DEV_API_URL),
+      env,
       config: installedLogin,
       configProblem: Option.none(),
       repo: undefined,
@@ -164,30 +163,6 @@ describe("devSettings", () => {
     );
     expect(devSettings(moduleUrl).apiUrl).toBe("http://localhost:4104");
     expect(process.env.KANEO_API_URL).toBe("https://shell.example");
-  });
-
-  it("allows shell port interpolation but isolates installed CLI overrides", ({
-    onTestFinished,
-  }) => {
-    const { root, moduleUrl } = checkout(onTestFinished);
-    vi.stubEnv("KANEO_API_URL", "https://installed.example");
-    vi.stubEnv("KANEO_API_KEY", "1234");
-    vi.stubEnv("DEV_PORT", "4108");
-    onTestFinished(() => {
-      vi.unstubAllEnvs();
-    });
-    writeFileSync(
-      join(root, ".env"),
-      "KANEO_API_URL=http://localhost:$DEV_PORT",
-    );
-    const fromShell = devSettings(moduleUrl);
-    expect(fromShell.apiUrl).toBe("http://localhost:4108");
-    writeFileSync(
-      join(root, ".env"),
-      `KANEO_API_URL=http://localhost:\${KANEO_API_KEY:-4108}`,
-    );
-    expect(devSettings(moduleUrl)).toEqual(fromShell);
-    expect(process.env.KANEO_API_URL).toBe("https://installed.example");
   });
 
   it("uses API defaults for missing values without merging lower-priority files", ({

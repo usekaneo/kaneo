@@ -1,6 +1,7 @@
 import { Effect, Layer, Option, Result } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 import { KaneoApiLayer } from "../api/kaneo-api.js";
+import { resolvedTask as parent } from "../task-view/test-task-view.js";
 import type { ResolvedTask } from "../tasks/resolve-task.js";
 import {
   captureOutput,
@@ -12,38 +13,6 @@ import {
   testSession,
 } from "../testing/test-layers.js";
 import { linkToParent, projectOrParent } from "./link-subtask.js";
-
-const parent: ResolvedTask = {
-  task: {
-    id: "parent",
-    projectId: "p1",
-    number: 1,
-    title: "Auth overhaul",
-    description: null,
-    status: "to-do",
-    priority: "no-priority",
-    startDate: null,
-    dueDate: null,
-    createdAt: "2026-10-08T10:00:00.000Z",
-    assigneeId: null,
-    assigneeName: null,
-  },
-  workspaceId: "ws_1",
-  project: {
-    id: "p1",
-    workspaceId: "ws_1",
-    slug: "kan",
-    name: "Kaneo Web",
-    icon: null,
-    description: null,
-    archivedAt: null,
-    position: 0,
-    lastTaskNumber: 9,
-  },
-  columns: [],
-  ticketId: "KAN-1",
-  url: "https://kaneo.test/task/parent",
-};
 
 function run(parentTask: ResolvedTask | undefined, respond: Responder) {
   const recorded: RecordedRequest[] = [];
@@ -69,24 +38,24 @@ describe("linkToParent", () => {
     const { recorded, result } = run(parent, () =>
       json({
         id: "r1",
-        sourceTaskId: "parent",
+        sourceTaskId: "t12",
         targetTaskId: "child",
         relationType: "subtask",
       }),
     );
     expect(await result).toEqual(
       Result.succeed({
-        id: "parent",
-        ticketId: "KAN-1",
-        title: "Auth overhaul",
-        url: "https://kaneo.test/task/parent",
+        id: "t12",
+        ticketId: "KAN-12",
+        title: parent.task.title,
+        url: parent.url,
       }),
     );
     expect(recorded[0]).toMatchObject({
       method: "POST",
       url: "https://kaneo.test/api/task-relation",
       body: {
-        sourceTaskId: "parent",
+        sourceTaskId: "t12",
         targetTaskId: "child",
         relationType: "subtask",
       },
@@ -103,8 +72,8 @@ describe("linkToParent", () => {
       expect(outcome.failure).toMatchObject({
         _tag: "InvalidArgument",
         message:
-          "Created KAN-9, but could not make it a subtask of KAN-1: Missing permission",
-        hint: "Link it with kaneo task relation add KAN-9 subtask-of KAN-1",
+          "Created KAN-9, but could not make it a subtask of KAN-12: Missing permission",
+        hint: "Link it with kaneo task relation add KAN-9 subtask-of KAN-12",
       });
     }
   });
@@ -117,17 +86,10 @@ describe("linkToParent", () => {
 });
 
 describe("projectOrParent", () => {
-  it("prefers the -p flag", () => {
+  it("uses the parent project unless -p overrides it", () => {
     expect(projectOrParent(Option.some("MOB"), parent)).toEqual(
       Option.some("MOB"),
     );
-  });
-
-  it("uses the parent's project without -p", () => {
     expect(projectOrParent(Option.none(), parent)).toEqual(Option.some("p1"));
-  });
-
-  it("leaves the project open without a parent", () => {
-    expect(projectOrParent(Option.none(), undefined)).toEqual(Option.none());
   });
 });

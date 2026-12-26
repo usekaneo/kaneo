@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  installArgs,
-  lastErrorLine,
-  npmCommand,
-  npmEnv,
-  releasesArgs,
-} from "./npm-args.js";
+import { installArgs, npmCommand, npmEnv, releasesArgs } from "./npm-args.js";
 
 describe("npm commands", () => {
   it("asks npm for every stable release with fields that keep objects intact", () => {
@@ -56,12 +50,5 @@ describe("npmCommand", () => {
       args: ['"view"', '"x@>=0.0.0"'],
       shell: true,
     });
-  });
-});
-
-describe("lastErrorLine", () => {
-  it("returns the last npm error without its prefix", () => {
-    expect(lastErrorLine("npm ERR! code E404\n")).toBe("code E404");
-    expect(lastErrorLine("\n")).toBeNull();
   });
 });

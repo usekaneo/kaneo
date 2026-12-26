@@ -50,7 +50,7 @@ export function classifyFailure(
   };
 }
 
-export function renderFailure(ui: Ui, failure: Failure): string[] {
+function renderFailure(ui: Ui, failure: Failure): string[] {
   const { theme, glyphs } = ui;
   const lines = [`${theme.danger(glyphs.cross)} ${failure.message}`];
   if (failure.hint)

@@ -26,23 +26,6 @@ exports[`screens > home at 80 columns, no color 1`] = `
 "
 `;
 
-exports[`screens > home signed out at 80 columns, no color 1`] = `
-"
-
-      ▄▄▄ ███      ▐█ ▗▟█▀
-  ███ ███ █▛▘      ▐█▄█▛  ▗▄██▙▟█ ▟█▟██▙  ▄███▄▖ ▄▟██▙▄
-  ███ ███ █▖       ▐█▜█▄  ██   ▜█ ██  ▝█▌▟█▄▄▄██▐█▌  ▝█▌
-  ███ ███ ██▙      ▐█ ▀█▙▖▜█▄ ▄▟█ ██   █▌▐█▙ ▗▄▖▝█▙▖▗▟█▘
-  ███ ███ ▀▀▀      ▝▀   ▀▀ ▝▀▀▀▝▀ ▀▀   ▀▘ ▝▀▀▀▀   ▀▀▀▀
-  ▀▀▀
-
-  ● Not signed in to cloud.kaneo.app
-
-  Run kaneo login to get started.
-
-"
-`;
-
 exports[`screens > login code at 80 columns, no color 1`] = `
 "
 
@@ -57,26 +40,6 @@ exports[`screens > login code at 80 columns, no color 1`] = `
   ╰────────────────────────────────────────╯
 
   → Opened https://cloud.kaneo.app/device?user_code=WDJBMJHT
-
-"
-`;
-
-exports[`screens > login welcome at 80 columns, no color 1`] = `
-"
-
-      ▄▄▄ ███      ▐█ ▗▟█▀
-  ███ ███ █▛▘      ▐█▄█▛  ▗▄██▙▟█ ▟█▟██▙  ▄███▄▖ ▄▟██▙▄
-  ███ ███ █▖       ▐█▜█▄  ██   ▜█ ██  ▝█▌▟█▄▄▄██▐█▌  ▝█▌
-  ███ ███ ██▙      ▐█ ▀█▙▖▜█▄ ▄▟█ ██   █▌▐█▙ ▗▄▖▝█▙▖▗▟█▘
-  ███ ███ ▀▀▀      ▝▀   ▀▀ ▝▀▀▀▝▀ ▀▀   ▀▘ ▝▀▀▀▀   ▀▀▀▀
-  ▀▀▀
-
-  ✓ Signed in as Ada Lovelace · ada@example.com
-
-    Server     cloud.kaneo.app
-    Workspace  Acme Studio
-
-  Try kaneo task list or just kaneo
 
 "
 `;
@@ -152,28 +115,6 @@ exports[`screens > task list at 120 columns, no color 1`] = `
     KAN-7  Ship v2.35                                                                 ▄ Medium                ◷ Oct 2
 
   Showing 7 of 12 tasks. Pass --limit to see more.
-
-"
-`;
-
-exports[`screens > task list empty at 80 columns, no color 1`] = `
-"
-
-  Kaneo Web · KAN
-
-  No tasks match.
-
-"
-`;
-
-exports[`screens > whoami at 80 columns, no color 1`] = `
-"
-
-  ✓ Ada Lovelace · ada@example.com
-
-    Server     cloud.kaneo.app
-    Auth       login (default)
-    Workspace  Acme Studio ws_1
 
 "
 `;

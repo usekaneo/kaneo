@@ -30,7 +30,7 @@ function formatMarkdownUrl(value: string): string {
   return `<${value.replace(/[<>]/gu, encodeURIComponent)}>`;
 }
 
-export function fileMarkdown(file: UploadedFile): string {
+function fileMarkdown(file: UploadedFile): string {
   if (file.kind === "image") {
     return `![${escapeMarkdownText(altTextFor(file.name))}](${formatMarkdownUrl(file.url)})`;
   }

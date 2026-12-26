@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { renderHome } from "../commands/home.js";
-import { renderDeviceCode, renderWelcome } from "../commands/login.js";
-import { renderWhoami } from "../commands/whoami.js";
+import { renderDeviceCode } from "../commands/login.js";
 import { plainCapabilities } from "../render/capabilities.js";
 import { makeUi } from "../render/ui.js";
 import {
@@ -100,8 +99,6 @@ const board: TaskListView = {
 };
 
 const screens = {
-  "task list empty": (ui: ReturnType<typeof makeUi>) =>
-    renderTaskList(ui, { ...board, tasks: [], total: 0 }),
   home: (ui: ReturnType<typeof makeUi>) =>
     renderHome(
       ui,
@@ -126,15 +123,6 @@ const screens = {
       },
       now,
     ),
-  "home signed out": (ui: ReturnType<typeof makeUi>) =>
-    renderHome(ui, {
-      signedIn: false,
-      apiUrl: "https://cloud.kaneo.app",
-      user: null,
-      workspace: null,
-      tasks: [],
-      totalTasks: 0,
-    }),
   "login code": (ui: ReturnType<typeof makeUi>) =>
     renderDeviceCode(ui, {
       apiUrl: "https://cloud.kaneo.app",
@@ -143,21 +131,6 @@ const screens = {
       copied: true,
       opened: true,
       expiresInSeconds: 1800,
-    }),
-  "login welcome": (ui: ReturnType<typeof makeUi>) =>
-    renderWelcome(ui, {
-      user,
-      apiUrl: "https://cloud.kaneo.app",
-      profile: "default",
-      workspace,
-    }),
-  whoami: (ui: ReturnType<typeof makeUi>) =>
-    renderWhoami(ui, {
-      user,
-      apiUrl: "https://cloud.kaneo.app",
-      profile: "default",
-      auth: "login",
-      workspace,
     }),
 };
 

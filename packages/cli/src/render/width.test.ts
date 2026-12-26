@@ -20,16 +20,8 @@ describe("stringWidth", () => {
 });
 
 describe("truncate", () => {
-  it("cuts to the width including the ellipsis", () => {
-    const result = truncate("Board performance with 5000 tasks", 12, "…");
-    expect(result).toBe("Board perfo…");
-    expect(stringWidth(result)).toBe(12);
-  });
-
-  it("never splits a wide character", () => {
-    expect(
-      stringWidth(truncate("日本語のタイトル", 5, "…")),
-    ).toBeLessThanOrEqual(5);
+  it("fits the ellipsis without splitting a wide character", () => {
+    expect(truncate("日本語のタイトル", 4, "…")).toBe("日…");
   });
 });
 

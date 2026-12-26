@@ -168,9 +168,14 @@ it.each([
   },
 );
 
-it.each([400, 403, 409, 500])(
-  "does not split edits after an unrelated HTTP %s error",
-  async (status) => {
+it.each([
+  { status: 400, tag: "InvalidRequest" },
+  { status: 403, tag: "PermissionDenied" },
+  { status: 409, tag: "Conflict" },
+  { status: 500, tag: "ServerError" },
+])(
+  "does not split edits after an unrelated HTTP $status error",
+  async ({ status, tag }) => {
     const { result, requests } = await runCommand(
       ["task", "edit", "t12", "--title", "New", "--priority", "high"],
       (path, _, method) =>
@@ -178,7 +183,7 @@ it.each([400, 403, 409, 500])(
           ? json({ message: "Edit failed" }, status)
           : respond(path),
     );
-    expect(result).toMatchObject({ _tag: "Failure" });
+    expect(result).toMatchObject({ _tag: "Failure", failure: { _tag: tag } });
     expect(requests.filter(({ method }) => method !== "GET")).toHaveLength(1);
   },
 );

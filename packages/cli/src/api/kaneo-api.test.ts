@@ -82,6 +82,7 @@ describe("KaneoApi", () => {
     ).result;
     expect(Result.isFailure(forbidden) && forbidden.failure).toMatchObject({
       _tag: "PermissionDenied",
+      message: "Insufficient permissions",
       missingPermissions: ["task:read"],
     });
     const missing = await run(
@@ -92,6 +93,22 @@ describe("KaneoApi", () => {
       _tag: "NotFound",
       message: "Task not found",
     });
+  });
+
+  it("recognizes both session-only responses as distinct from denied permissions", async () => {
+    const current = await run(getUser, () =>
+      json({ code: "SESSION_REQUIRED", message: "Forbidden" }, 403),
+    ).result;
+    const legacy = await run(
+      getUser,
+      () => new Response("A user session is required", { status: 403 }),
+    ).result;
+    expect(Result.isFailure(current) && current.failure._tag).toBe(
+      "SessionRequired",
+    );
+    expect(Result.isFailure(legacy) && legacy.failure._tag).toBe(
+      "SessionRequired",
+    );
   });
 
   it("forgets an expired stored token without changing the active profile", async () => {

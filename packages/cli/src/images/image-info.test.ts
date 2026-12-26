@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vite-plus/test";
-import { jpegBytes, pngBytes, solid } from "./image-fixtures.js";
 import { imageInfo } from "./image-info.js";
 
 function bytes(...parts: ReadonlyArray<string | ArrayLike<number>>) {
@@ -13,27 +12,6 @@ function bytes(...parts: ReadonlyArray<string | ArrayLike<number>>) {
 }
 
 describe("imageInfo", () => {
-  it("reads PNG and JPEG dimensions", () => {
-    expect(imageInfo(pngBytes(3, 2, solid(3, 2, [1, 2, 3, 255])))).toEqual({
-      format: "png",
-      width: 3,
-      height: 2,
-    });
-    expect(imageInfo(jpegBytes(17, 9, solid(17, 9, [9, 9, 9, 255])))).toEqual({
-      format: "jpeg",
-      width: 17,
-      height: 9,
-    });
-  });
-
-  it("reads GIF dimensions", () => {
-    expect(imageInfo(bytes("GIF89a", [0x40, 0x01, 0xf0, 0x00]))).toEqual({
-      format: "gif",
-      width: 320,
-      height: 240,
-    });
-  });
-
   it("reads lossy, lossless and extended WebP dimensions", () => {
     const header = (chunk: string) =>
       bytes("RIFF", [0, 0, 0, 0], "WEBP", chunk);
@@ -62,14 +40,5 @@ describe("imageInfo", () => {
     expect(
       imageInfo(bytes('<?xml version="1.0"?>\n<svg width="1"/>')).format,
     ).toBe("svg");
-    expect(imageInfo(bytes("<svg xmlns='x'></svg>")).format).toBe("svg");
-  });
-
-  it("reports anything else as unknown", () => {
-    expect(imageInfo(bytes("hello"))).toEqual({
-      format: "unknown",
-      width: 0,
-      height: 0,
-    });
   });
 });

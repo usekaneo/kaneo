@@ -23,6 +23,17 @@ describe("placeAvatar", () => {
     ]);
   });
 
+  it("pads the avatar column when the account text is taller", () => {
+    const short = { ...picture("beside"), lines: ["AAAA"] };
+    expect(placeAvatar(account, short, 80)).toEqual([
+      "",
+      "  AAAA   ✓ Ada",
+      "      ",
+      "           Server     kaneo.test",
+      "",
+    ]);
+  });
+
   it("stacks the avatar above in narrow terminals and for graphics", () => {
     const above = [
       "",

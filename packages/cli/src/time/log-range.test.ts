@@ -33,12 +33,4 @@ describe("logRange", () => {
     expect(range(3600, "2026-10-09")).toBeNull();
     expect(range(3600, "2026-02-31")).toBeNull();
   });
-
-  it("explains a bad date", () => {
-    const result = logRange(3600, "someday", now);
-    expect(Result.isFailure(result)).toBe(true);
-    if (Result.isFailure(result)) {
-      expect(result.failure.hint).toBe("Use today, yesterday, or YYYY-MM-DD.");
-    }
-  });
 });

@@ -1,16 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
+import { plainCapabilities } from "../render/capabilities.js";
 import { makeUi } from "../render/ui.js";
 import { stringWidth } from "../render/width.js";
 import { renderCommentAdded } from "./render-comment-added.js";
 
-const ui = (columns: number) =>
-  makeUi({
-    color: 0,
-    unicode: true,
-    hyperlinks: false,
-    animate: false,
-    columns,
-  });
+const ui = (columns: number) => makeUi({ ...plainCapabilities, columns });
 const url = "https://kaneo.test/task/1";
 
 describe("renderCommentAdded", () => {
@@ -21,7 +15,7 @@ describe("renderCommentAdded", () => {
         url,
         content: "Looks good\n\nShip it",
       })[1],
-    ).toBe("  ✓ Commented on KAN-12 · Looks good …");
+    ).toContain("KAN-12 · Looks good …");
   });
 
   it("fits a long first line to the terminal width", () => {

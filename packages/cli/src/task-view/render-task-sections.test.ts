@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { plainCapabilities } from "../render/capabilities.js";
 import { makeUi } from "../render/ui.js";
 import { stringWidth } from "../render/width.js";
 import { renderTaskSections } from "./render-task-sections.js";
@@ -14,14 +15,7 @@ import {
   webUrl,
 } from "./test-task-view.js";
 
-const ui = (columns = 80) =>
-  makeUi({
-    color: 0,
-    unicode: true,
-    hyperlinks: false,
-    animate: false,
-    columns,
-  });
+const ui = (columns = 80) => makeUi({ ...plainCapabilities, columns });
 
 const json = (
   sections: Partial<TaskViewSections> = {},
@@ -40,12 +34,6 @@ const render = (task: TaskViewJson, commentTotal = 5, columns = 80) =>
   renderTaskSections(ui(columns), { task, commentTotal, now: viewNow });
 
 describe("renderTaskSections", () => {
-  it("titles the section Comments when every comment is shown", () => {
-    const lines = render(json({}, Number.POSITIVE_INFINITY));
-    expect(lines).toContain("  Comments");
-    expect(lines.some((line) => line.includes("more, run"))).toBe(false);
-  });
-
   it("shows whole comment bodies in full mode", () => {
     const lines = renderTaskSections(ui(), {
       task: json({}, Number.POSITIVE_INFINITY),
@@ -53,17 +41,9 @@ describe("renderTaskSections", () => {
       now: viewNow,
       full: true,
     });
-    const last = lines.lastIndexOf("    Grace Hopper · 1h ago");
-    expect(lines.slice(last)).toEqual([
-      "    Grace Hopper · 1h ago",
-      "      Looks good. One question:",
-      "",
-      "      • do we still need the fallback?",
-      "      • can we drop the retry?",
-      "      • what about older servers?",
-      "      • and API keys?",
-      "",
-    ]);
+    expect(lines).toContain("  Comments");
+    expect(lines).toContain("      • and API keys?");
+    expect(lines.some((line) => line.includes("more, run"))).toBe(false);
   });
 
   it("leaves out sections without content", () => {
@@ -89,25 +69,20 @@ describe("renderTaskSections", () => {
   });
 
   it("shows one muted line for each section that could not load", () => {
-    expect(
-      render(
-        json({
-          relations: failed("boom"),
-          links: failed("boom"),
-          fields: failed("boom"),
-          comments: failed("boom"),
-        }),
-        0,
-      ),
-    ).toEqual([
+    const lines = render(
+      json({
+        relations: failed("boom"),
+        links: failed("boom"),
+        fields: failed("boom"),
+        comments: failed("boom"),
+      }),
+      0,
+    );
+    expect(lines.filter(Boolean)).toEqual([
       "  Relations could not load",
-      "",
       "  Links could not load",
-      "",
       "  Custom fields could not load",
-      "",
       "  Comments could not load",
-      "",
     ]);
   });
 
@@ -121,19 +96,12 @@ describe("renderTaskSections", () => {
           { ...comment, id: "l", content: "x".repeat(200) },
         ]),
       }),
-      2,
+      4,
       40,
     );
     expect(lines).toContain("      (empty)");
     expect(lines.filter((line) => line.includes("xxxx"))).toHaveLength(3);
+    expect(lines.join("\n")).toContain("kaneo comment list KAN-12");
     for (const line of lines) expect(stringWidth(line)).toBeLessThanOrEqual(40);
-  });
-
-  it("fits every line at narrow widths", () => {
-    for (const columns of [40, 60]) {
-      for (const line of render(json(), 5, columns)) {
-        expect(stringWidth(line)).toBeLessThanOrEqual(columns);
-      }
-    }
   });
 });

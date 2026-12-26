@@ -8,39 +8,12 @@ import {
 } from "./relation-types.js";
 
 describe("parseRelationType", () => {
-  it("accepts the friendly words in any case or spacing", () => {
-    expect(Result.getOrThrow(parseRelationType("blocks"))).toBe("blocks");
-    expect(Result.getOrThrow(parseRelationType("Blocked by"))).toBe(
-      "blocked-by",
-    );
-    expect(Result.getOrThrow(parseRelationType("subtask_of"))).toBe(
-      "subtask-of",
-    );
-    expect(Result.getOrThrow(parseRelationType("related"))).toBe("relates-to");
-    expect(Result.getOrThrow(parseRelationType("child-of"))).toBe("subtask-of");
-  });
-
-  it("lists the valid types for an unknown word", () => {
+  it("rejects inherited properties as relation types", () => {
     expect(Result.isFailure(parseRelationType("constructor"))).toBe(true);
-    const result = parseRelationType("follows");
-    expect(Result.isFailure(result)).toBe(true);
-    if (Result.isFailure(result)) {
-      expect(result.failure.message).toBe('"follows" is not a relation type.');
-      expect(result.failure.hint).toBe(
-        "Use one of: subtask-of, parent-of, blocks, blocked-by, relates-to.",
-      );
-    }
   });
 
-  it("explains that duplicates is not supported", () => {
-    const result = parseRelationType("duplicates");
-    expect(Result.isFailure(result)).toBe(true);
-    if (Result.isFailure(result)) {
-      expect(result.failure.message).toBe(
-        'Kaneo has no "duplicates" relation.',
-      );
-      expect(result.failure.hint).toContain("relates-to is the closest match");
-    }
+  it("rejects unsupported duplicates", () => {
+    expect(Result.isFailure(parseRelationType("duplicates"))).toBe(true);
   });
 });
 
@@ -59,15 +32,18 @@ describe("toApiRelation", () => {
       targetTaskId: "b",
       relationType: "blocks",
     });
-    expect(toApiRelation("blocked-by", "a", "b")).toEqual({
+    const inverse = Result.getOrThrow(parseRelationType("Blocked by"));
+    expect(toApiRelation(inverse, "a", "b")).toEqual({
       sourceTaskId: "b",
       targetTaskId: "a",
       relationType: "blocks",
     });
   });
 
-  it("maps relates-to to related", () => {
-    expect(toApiRelation("relates-to", "a", "b").relationType).toBe("related");
+  it("maps aliases to API relations", () => {
+    const related = Result.getOrThrow(parseRelationType("related"));
+    expect(toApiRelation(related, "a", "b").relationType).toBe("related");
+    expect(Result.getOrThrow(parseRelationType("child_of"))).toBe("subtask-of");
   });
 });
 

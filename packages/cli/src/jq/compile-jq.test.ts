@@ -5,7 +5,7 @@ import { compileJq } from "./compile-jq.js";
 
 const tasks = [
   { ticketId: "KAN-1", title: "Fix login", status: "done", due: undefined },
-  { ticketId: "KAN-2", title: "Ship", status: "todo" },
+  { ticketId: "KAN-2", title: "Ship\u001b]0;pwned\u0007", status: "todo" },
 ];
 
 async function jq(expression: string, input: unknown) {
@@ -15,15 +15,13 @@ async function jq(expression: string, input: unknown) {
 
 describe("compileJq", () => {
   it("filters JSON input and emits raw strings or compact objects per result", async () => {
-    expect(await jq('.[] | select(.status == "todo") | .ticketId', tasks)).toBe(
-      "KAN-2\n",
+    expect(await jq('.[] | select(.status == "todo") | .title', tasks)).toBe(
+      "Ship]0;pwned\n",
     );
+    expect(await jq(".[]", [])).toBe("");
     expect(await jq('map(has("due"))', tasks)).toBe("[false,false]\n");
     expect(await jq(".[] | {id: .ticketId}", tasks)).toBe(
       '{"id":"KAN-1"}\n{"id":"KAN-2"}\n',
-    );
-    expect(await jq('.[] | "\\(.ticketId): \\(.title)"', tasks)).toBe(
-      "KAN-1: Fix login\nKAN-2: Ship\n",
     );
   });
 

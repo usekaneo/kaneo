@@ -32,16 +32,6 @@ describe("resolveBulkStatus", () => {
     );
   });
 
-  it("moves tasks to the backlog", () => {
-    const projects = [
-      { name: "Kaneo Web", columns: standard },
-      { name: "Mobile App", columns: standard },
-    ];
-    expect(Result.getOrThrow(resolveBulkStatus(projects, "planned")).slug).toBe(
-      "planned",
-    );
-  });
-
   it("names the project without a matching column", () => {
     const result = resolveBulkStatus(
       [

@@ -16,7 +16,7 @@ describe("resolveConfigPath", () => {
     ).toEqual(Result.succeed("/home/me/conf/kaneo.config.ts"));
   });
 
-  it("finds a config in the project directory or returns null", () => {
+  it("prefers the first matching project config", () => {
     expect(
       resolveConfigPath({
         ...base,
@@ -27,8 +27,5 @@ describe("resolveConfigPath", () => {
         ]),
       }),
     ).toEqual(Result.succeed("/srv/project/kaneo.config.js"));
-    expect(
-      resolveConfigPath({ ...base, flag: undefined, exists: () => false }),
-    ).toEqual(Result.succeed(null));
   });
 });

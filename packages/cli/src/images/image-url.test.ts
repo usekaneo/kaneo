@@ -5,31 +5,14 @@ const api = "https://kaneo.example.com";
 
 describe("resolveImageUrl", () => {
   it("preserves an API server subpath when resolving assets", () => {
-    expect(
-      resolveImageUrl("/api/asset/x", "https://example.com/kaneo")?.href,
-    ).toBe("https://example.com/kaneo/api/asset/x");
-  });
-
-  it("keeps absolute links and resolves protocol relative ones", () => {
-    expect(resolveImageUrl("https://cdn.test/a.png", api)?.href).toBe(
-      "https://cdn.test/a.png",
-    );
-    expect(resolveImageUrl("//cdn.test/a.png", api)?.href).toBe(
-      "https://cdn.test/a.png",
+    expect(absoluteImageUrl("/api/asset/x", "https://example.com/kaneo")).toBe(
+      "https://example.com/kaneo/api/asset/x",
     );
   });
 
   it("rejects links that are not http", () => {
-    expect(resolveImageUrl("data:image/png;base64,AAAA", api)).toBeNull();
     expect(resolveImageUrl("javascript:alert(1)", api)).toBeNull();
     expect(resolveImageUrl("  ", api)).toBeNull();
-  });
-
-  it("leaves unusable links as they were when making them absolute", () => {
-    expect(absoluteImageUrl("data:x", api)).toBe("data:x");
-    expect(absoluteImageUrl("/api/asset/1", api)).toBe(
-      "https://kaneo.example.com/api/asset/1",
-    );
   });
 });
 

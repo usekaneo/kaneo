@@ -109,7 +109,7 @@ function splitWord(word: string, width: number): string[] {
   return parts;
 }
 
-export function wrapText(
+function wrapText(
   text: string,
   width: number,
   firstPrefix = "",

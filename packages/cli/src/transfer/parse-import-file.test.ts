@@ -1,6 +1,7 @@
 import { Result, Schema } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 import { TaskExport } from "../api/export-import.js";
+import { resolvedTask } from "../task-view/test-task-view.js";
 import { planImport } from "./import-plan.js";
 import { parseImportDocument } from "./parse-import-file.js";
 
@@ -27,12 +28,18 @@ describe("parseImportDocument", () => {
         description: null,
         exportedAt: base.dueDate,
       },
-      tasks: tasks.map((task) => ({ ...task, labels: [] })),
+      tasks: tasks.map((task) => ({
+        ...task,
+        labels: [{ name: "Bug", color: "red" }],
+      })),
     });
     const candidates = Result.getOrThrow(
       parseImportDocument(JSON.stringify(document), "-"),
     );
-    expect(planImport(candidates, []).tasks).toStrictEqual(tasks);
+    expect(candidates[0]?.labels).toBe(1);
+    const plan = planImport(candidates, []);
+    expect(plan.tasks).toStrictEqual(tasks);
+    expect(plan.unknown).toEqual([]);
   });
 
   it("allows later starts on the same calendar day in the due zone", () => {
@@ -80,52 +87,16 @@ describe("parseImportDocument", () => {
     },
   );
 
-  it("reads the document written by kaneo task export", () => {
-    const content = JSON.stringify({
-      project: { name: "Kaneo Web", slug: "kan" },
-      tasks: [
-        {
-          title: "Fix login",
-          description: "",
-          status: "in-progress",
-          priority: "urgent",
-          dueDate: "2026-10-05T19:19:55.960Z",
-          startDate: null,
-          userId: null,
-          labels: [{ name: "Bug", color: "red" }],
-        },
-      ],
-    });
-    expect(
-      Result.getOrThrow(parseImportDocument(content, "tasks.json")),
-    ).toEqual([
-      {
-        title: "Fix login",
-        description: "",
-        status: "in-progress",
-        priority: "urgent",
-        dueDate: "2026-10-05T19:19:55.960Z",
-        startDate: null,
-        userId: null,
-        labels: 1,
-      },
+  it("uses board order for missing statuses and preserves explicit nulls", () => {
+    const content = JSON.stringify([
+      { title: " Write docs " },
+      { title: "Fix login", status: "done", userId: "u1", dueDate: null },
     ]);
-  });
-
-  it("accepts a bare list with only titles", () => {
-    expect(
-      Result.getOrThrow(parseImportDocument('[{"title":" Write docs "}]', "-")),
-    ).toEqual([
-      {
-        title: "Write docs",
-        description: undefined,
-        status: undefined,
-        priority: undefined,
-        startDate: undefined,
-        dueDate: undefined,
-        userId: undefined,
-        labels: 0,
-      },
+    const candidates = Result.getOrThrow(parseImportDocument(content, "-"));
+    const columns = [...resolvedTask.columns].reverse();
+    expect(planImport(candidates, columns).tasks).toStrictEqual([
+      { title: "Write docs", status: "to-do" },
+      { title: "Fix login", status: "done", userId: "u1", dueDate: null },
     ]);
   });
 

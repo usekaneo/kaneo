@@ -14,7 +14,7 @@ export type CommentJson = {
 
 const EDIT_GRACE_MS = 1000;
 
-export function isEdited(createdAt: string, updatedAt: string): boolean {
+function isEdited(createdAt: string, updatedAt: string): boolean {
   const created = Date.parse(createdAt);
   const updated = Date.parse(updatedAt);
   return (

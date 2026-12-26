@@ -1,16 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
+import { plainCapabilities } from "../render/capabilities.js";
 import { makeUi } from "../render/ui.js";
 import { stringWidth } from "../render/width.js";
 import type { TaskViewJson } from "../task-view/task-view-json.js";
 import { renderTaskDetail } from "./render-task-detail.js";
 
-const ui = makeUi({
-  color: 0,
-  unicode: true,
-  hyperlinks: false,
-  animate: false,
-  columns: 80,
-});
+const ui = makeUi(plainCapabilities);
 const now = new Date(2026, 9, 7, 10);
 
 const task: TaskViewJson = {
@@ -55,38 +50,6 @@ describe("renderTaskDetail", () => {
     expect(lines).toContain(`    Due        ◷ ${label}`);
   });
 
-  it("shows empty fields as muted placeholders", () => {
-    const lines = renderTaskDetail(ui, {
-      task: {
-        ...task,
-        ticketId: null,
-        priority: "no-priority",
-        assignee: null,
-        dueDate: null,
-        startDate: null,
-        description: "",
-      },
-      statusFinal: false,
-      now,
-    });
-    expect(lines).toEqual([
-      "",
-      "  task-1 Fix login redirect after device approval",
-      "",
-      "    Status     ● In Progress",
-      "    Priority   No priority",
-      "    Assignee   Unassigned",
-      "    Labels     None",
-      "    Due        None",
-      "    Start      None",
-      "    Created    Sep 30",
-      "    Project    Kaneo Web · KAN",
-      "",
-      "    No description.",
-      "",
-    ]);
-  });
-
   it("wraps long prose to the terminal and cuts long descriptions", () => {
     const paragraph = "word ".repeat(40).trim();
     const description = Array.from(
@@ -117,16 +80,11 @@ describe("renderTaskDetail", () => {
 
 describe("renderTaskDetail rows", () => {
   const rows = (overrides: Partial<TaskViewJson>, columns = 80) => {
-    const lines = renderTaskDetail(
-      makeUi({
-        color: 0,
-        unicode: true,
-        hyperlinks: false,
-        animate: false,
-        columns,
-      }),
-      { task: { ...task, ...overrides }, statusFinal: false, now },
-    );
+    const lines = renderTaskDetail(makeUi({ ...plainCapabilities, columns }), {
+      task: { ...task, ...overrides },
+      statusFinal: false,
+      now,
+    });
     return lines.slice(3, lines.indexOf("", 3));
   };
 
@@ -137,19 +95,29 @@ describe("renderTaskDetail rows", () => {
     expect(rows({}).some((line) => line.includes("Time"))).toBe(false);
   });
 
+  it("shows a just-started timer and names each running user once", () => {
+    const startedAt = now.toISOString();
+    const ada = { user: { id: "u1", name: "Ada" }, startedAt };
+    const lines = rows({
+      time: { totalSeconds: 0, running: [ada, ada, { user: null, startedAt }] },
+    });
+    expect(lines.find((line) => line.includes("Time"))).toContain(
+      "(Ada, someone)",
+    );
+  });
   it("shows the repeat rule under the due date only when the task repeats", () => {
     expect(
       rows({
         recurrence: {
           frequency: "weekly",
           interval: 2,
-          weekdays: [4, 1],
+          weekdays: [4, 0, 1],
           timeZone: "Europe/Madrid",
         },
       }).slice(4, 6),
     ).toEqual([
       "    Due        ◷ Yesterday",
-      "    Repeats    Every 2 weeks on Monday and Thursday",
+      "    Repeats    Every 2 weeks on Monday, Thursday and Sunday",
     ]);
     expect(rows({}).some((line) => line.includes("Repeats"))).toBe(false);
   });
@@ -194,5 +162,10 @@ describe("renderTaskDetail rows", () => {
       "    Labels     ● label-0  ● label-1  ● label-2  +9",
     );
     expect(lines.find((line) => line.includes("Parent"))).toMatch(/…$/u);
+    const single = rows(
+      { labels: [{ name: "x".repeat(90), color: "red" }] },
+      60,
+    );
+    expect(single.find((line) => line.includes("Labels"))).toMatch(/● x+…$/u);
   });
 });

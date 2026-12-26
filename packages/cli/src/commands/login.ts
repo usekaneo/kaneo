@@ -69,7 +69,7 @@ export function renderDeviceCode(
   ];
 }
 
-export function renderWelcome(ui: Ui, result: LoginResult): string[] {
+function renderWelcome(ui: Ui, result: LoginResult): string[] {
   const { theme, glyphs } = ui;
   const workspace = result.workspace
     ? result.workspace.name

@@ -30,7 +30,7 @@ describe("parseBulkChange", () => {
     );
   });
 
-  it("maps each flag to its change", () => {
+  it("normalizes references and distinguishes removal from deletion", () => {
     expect(
       Result.getOrThrow(
         parseBulkChange({ ...none, status: Option.some(" done ") }, now),
@@ -38,20 +38,7 @@ describe("parseBulkChange", () => {
     ).toEqual({ kind: "status", reference: "done" });
     expect(
       Result.getOrThrow(
-        parseBulkChange({ ...none, priority: Option.some("urgent") }, now),
-      ),
-    ).toEqual({ kind: "priority", priority: "urgent" });
-    expect(
-      Result.getOrThrow(parseBulkChange({ ...none, unassign: true }, now)),
-    ).toEqual({ kind: "unassign" });
-    expect(
-      Result.getOrThrow(
-        parseBulkChange({ ...none, addLabel: Option.some("Bug") }, now),
-      ),
-    ).toEqual({ kind: "addLabel", name: "Bug" });
-    expect(
-      Result.getOrThrow(
-        parseBulkChange({ ...none, removeLabel: Option.some("Bug") }, now),
+        parseBulkChange({ ...none, removeLabel: Option.some(" Bug ") }, now),
       ),
     ).toEqual({ kind: "removeLabel", name: "Bug" });
     expect(

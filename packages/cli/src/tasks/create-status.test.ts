@@ -31,20 +31,17 @@ describe("createStatus", () => {
     expect(slugOf(createStatus([], undefined, "Kaneo Web"))).toBeNull();
   });
 
-  it("accepts the same aliases as kaneo task status", () => {
-    const result = createStatus(columns, "doing", "Kaneo Web");
-    expect(Result.isSuccess(result) && result.success?.slug).toBe(
-      "in-progress",
-    );
-  });
-
-  it("accepts the backlog", () => {
-    expect(slugOf(createStatus(columns, "planned", "Kaneo Web"))).toBe(
-      "planned",
-    );
+  it("uses the virtual backlog until a real column claims that name", () => {
+    expect(slugOf(createStatus([], "planned", "Kaneo Web"))).toBe("planned");
     expect(slugOf(createStatus(columns, "backlog", "Kaneo Web"))).toBe(
       "planned",
     );
+    const real = column("ideas", "Backlog", 2);
+    expect(
+      Result.getOrThrow(
+        createStatus([...columns, real], "backlog", "Kaneo Web"),
+      ),
+    ).toBe(real);
   });
 
   it("lists the columns when nothing matches", () => {

@@ -26,7 +26,7 @@ function authLabel(session: SessionShape): WhoamiResult["auth"] {
   return "login";
 }
 
-export function renderWhoami(
+function renderWhoami(
   ui: Ui,
   result: WhoamiResult,
   avatar: Avatar | null = null,

@@ -13,7 +13,7 @@ import {
 import type { TokenSource } from "../services/session.js";
 import type { ErrorBody } from "./error-body.js";
 
-export type FailedResponse = {
+type FailedResponse = {
   readonly status: number;
   readonly body: ErrorBody;
   readonly retryAfterSeconds: number | null;
