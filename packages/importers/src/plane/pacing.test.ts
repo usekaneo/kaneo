@@ -18,17 +18,8 @@ function setup(responses: Response[]) {
 }
 
 describe("pauseUntil", () => {
-  it("does not pause while requests remain or headers are missing", () => {
+  it("does not pause for incomplete rate limit headers", () => {
     const reset = String(NOW / 1000 + 30);
-    expect(
-      pauseUntil(
-        new Headers({
-          "X-RateLimit-Remaining": "2",
-          "X-RateLimit-Reset": reset,
-        }),
-        NOW,
-      ),
-    ).toBe(0);
     expect(pauseUntil(new Headers({ "X-RateLimit-Remaining": "0" }), NOW)).toBe(
       0,
     );
@@ -45,27 +36,6 @@ describe("pauseUntil", () => {
       ),
     ).toBe(0);
   });
-
-  it("ignores reset times in the past and accepts relative seconds", () => {
-    expect(
-      pauseUntil(
-        new Headers({
-          "X-RateLimit-Remaining": "0",
-          "X-RateLimit-Reset": String(NOW / 1000 - 5),
-        }),
-        NOW,
-      ),
-    ).toBe(0);
-    expect(
-      pauseUntil(
-        new Headers({
-          "X-RateLimit-Remaining": "0",
-          "X-RateLimit-Reset": "12",
-        }),
-        NOW,
-      ),
-    ).toBe(NOW + 12_000);
-  });
 });
 
 describe("createPacedFetch", () => {
@@ -76,7 +46,7 @@ describe("createPacedFetch", () => {
         "X-RateLimit-Reset": String(NOW / 1000 + 20),
       }),
       respond({
-        "X-RateLimit-Remaining": "59",
+        "X-RateLimit-Remaining": "2",
         "X-RateLimit-Reset": String(NOW / 1000 + 80),
       }),
     ]);
@@ -111,7 +81,7 @@ describe("createPacedFetch", () => {
     const { paced, sleep } = setup([
       respond({
         "X-RateLimit-Remaining": "0",
-        "X-RateLimit-Reset": String(NOW / 1000 + 600),
+        "X-RateLimit-Reset": "600",
       }),
     ]);
     const controller = new AbortController();

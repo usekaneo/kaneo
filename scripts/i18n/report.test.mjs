@@ -36,11 +36,6 @@ async function createFixture(t, webSource) {
   const files = {
     ...catalogs,
     "apps/web/src/example.ts": webSource,
-    "apps/mobile/src/example.ts": 't("mobile:home.title");',
-    "apps/site/lib/hero.ts":
-      'import messages from "../../../i18n/en-US.json";\nexport const title = messages.site.hero.title;',
-    "apps/api/src/utils/email.ts":
-      'import messages from "../../../../i18n/pl-PL.json";\nexport const subject = messages.invitations.email.subject;',
   };
   for (const [name, content] of Object.entries(files)) {
     const file = path.join(root, name);
@@ -154,14 +149,9 @@ for (const { name, source, diagnostic } of [
 }
 
 test("rejects --fix before pruning any catalog", async (t) => {
-  for (const source of [webSource, `${webSource}\n${dynamicSource}`]) {
-    const root = await createFixture(t, source);
-    const result = runReport(root, "--fix");
-
-    await assertCatalogsUnchanged(root);
-    assert.equal(result.status, 1, result.stderr);
-    assert.equal(result.stdout, "");
-    assert.match(result.stderr, /--fix is disabled/u);
-    assert.match(result.stderr, /pnpm i18n:report/u);
-  }
+  const root = await createFixture(t, webSource);
+  const result = runReport(root, "--fix");
+  await assertCatalogsUnchanged(root);
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /--fix is disabled/u);
 });

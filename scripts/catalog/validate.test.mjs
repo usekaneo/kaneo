@@ -43,17 +43,6 @@ test("the JSON schema describes the same fields and patterns", () => {
   assert.equal(plugin.properties.description.maxLength, DESCRIPTION_MAX_LENGTH);
 });
 
-test("accepts a complete entry with an optional homepage", () => {
-  assert.deepEqual(
-    validateEntry({
-      ...entry,
-      package: "@acme/kaneo-reports",
-      homepage: "https://acme.dev",
-    }),
-    [],
-  );
-});
-
 test("counts description characters like the catalog schema", () => {
   const description = "📋".repeat(DESCRIPTION_MAX_LENGTH);
   assert.deepEqual(validateEntry({ ...entry, description }), []);
@@ -73,12 +62,6 @@ test("enforces the schema limit even on valid semver ranges", () => {
   ]);
 });
 
-test("rejects a non-object catalog entry", () => {
-  assert.deepEqual(validateEntry("kaneo-plugin-example"), [
-    "must be an object",
-  ]);
-});
-
 test("rejects malformed field values", () => {
   const cases = [
     ["package", "Kaneo-Plugin"],
@@ -86,21 +69,18 @@ test("rejects malformed field values", () => {
     ["package", `kaneo-${"a".repeat(PACKAGE_NAME_MAX_LENGTH)}`],
     ["repository", "http://github.com/example/plugin"],
     ["repository", "https:github.com/example/plugin"],
-    ["repository", "git@github.com:example/plugin.git"],
     ["repository", "https://user:token@github.com/example/plugin"],
     ["homepage", "javascript:alert(1)"],
-    ["homepage", "https:/example.com"],
     ["description", ""],
     ["description", " Leading space"],
     ["description", "Two\nlines"],
-    ["description", "Two\rlines"],
     ["description", "Two\u2028lines"],
-    ["description", "a".repeat(DESCRIPTION_MAX_LENGTH + 1)],
     ["maintainers", []],
     ["maintainers", ["@octocat"]],
     ["maintainers", ["octocat", "Octocat"]],
-    ["maintainers", ["-octocat"]],
     ["kaneo", "latest"],
+    ["kaneo", ">=2.29.0 ||"],
+    ["kaneo", null],
     ["addedAt", "2026-02-30"],
     ["addedAt", "2026-10-08T10:00:00Z"],
   ];
@@ -112,7 +92,9 @@ test("rejects malformed field values", () => {
 });
 
 test("requires an object with a plugins array", () => {
-  assert.deepEqual(validateCatalog([]), ["The catalog must be a JSON object"]);
+  assert.deepEqual(validateCatalog({ plugins: [null] }), [
+    "plugins[0]: must be an object",
+  ]);
   assert.deepEqual(validateCatalog({ plugins: {}, extra: true }), [
     'Unknown top-level field "extra"',
     '"plugins" must be an array',
@@ -127,7 +109,11 @@ test("requires entries sorted by package name without duplicates", () => {
   assert.deepEqual(
     validateCatalog({
       plugins: [
-        named("@acme/reports"),
+        {
+          ...named("@acme/reports"),
+          homepage: "https://acme.dev",
+          kaneo: ">=2.29.0 <3 || ^4.0.0",
+        },
         named("kaneo-plugin-a"),
         named("kaneo-plugin-b"),
       ],

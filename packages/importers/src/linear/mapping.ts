@@ -32,7 +32,7 @@ export function mapPriority(
   return (priority != null && PRIORITIES[priority]) || "no-priority";
 }
 
-export function sortIssues(
+function sortIssues(
   issues: LinearIssue[],
   states: LinearWorkflowState[],
 ): LinearIssue[] {

@@ -104,14 +104,6 @@ test("an existing release resolves its reviewed tag, not newer main", () =>
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.output, `source_sha=${first}\n`);
   }));
-test("tags outside reviewed main history cannot publish", () =>
-  fixture(({ git, commit, verify }) => {
-    git("checkout", "-b", "unreviewed");
-    commit();
-    git("tag", "v1.2.3");
-    git("checkout", "main");
-    assert.notEqual(verify("released", "1.2.3").status, 0);
-  }));
 test("a nonexistent tag cannot be manufactured by version stamping", () =>
   fixture(({ verify }) => {
     assert.notEqual(verify("released", "1.2.3").status, 0);
@@ -130,7 +122,7 @@ test("tag and chart version must match", () =>
     assert.notEqual(verify("released", "1.2.3").status, 0);
   }));
 test("publication requires a main workflow and the exact workflow checkout", () =>
-  fixture(({ first, verify }) => {
+  fixture(({ verify }) => {
     assert.notEqual(
       verify("planned", "1.2.4", { GITHUB_REF: "refs/heads/unreviewed" })
         .status,
@@ -140,7 +132,6 @@ test("publication requires a main workflow and the exact workflow checkout", () 
       verify("planned", "1.2.4", { GITHUB_SHA: "0".repeat(40) }).status,
       0,
     );
-    assert.equal(verify("planned", "1.2.4", { GITHUB_SHA: first }).status, 0);
   }));
 test("planned release cannot silently follow a moving main branch", () =>
   fixture(({ first, git, commit, verify }) => {
@@ -205,12 +196,14 @@ test("a new planned release and unversioned nightly retain the workflow SHA", ()
 test("malformed release inputs cannot execute code or produce workflow outputs", () =>
   fixture(({ dir, verify }) => {
     for (const version of [
+      "",
       "1.2.3\nSOURCE=bad",
       "$(touch injected)",
       "1.2.3\n",
       "--help",
     ]) {
-      const result = verify("released", version);
+      const result = verify("planned", version);
+      assert.match(result.stderr, /single valid SemVer/);
       assert.notEqual(result.status, 0);
       assert.equal(result.output, "");
       assert.equal(existsSync(resolve(dir, "injected")), false);

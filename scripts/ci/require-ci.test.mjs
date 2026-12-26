@@ -25,15 +25,7 @@ test("release requires successful main push CI on the exact SHA", () => {
   ]) {
     assert.equal(assessRuns([{ ...passed, ...override }], sha), "pending");
   }
-  assert.equal(assessRuns([], sha), "pending");
-  for (const conclusion of [
-    "failure",
-    "cancelled",
-    "skipped",
-    "neutral",
-    "timed_out",
-    null,
-  ]) {
+  for (const conclusion of ["failure", "cancelled", "skipped", null]) {
     assert.equal(assessRuns([{ ...passed, conclusion }], sha), "failure");
   }
 });

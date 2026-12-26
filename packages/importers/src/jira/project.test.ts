@@ -37,10 +37,9 @@ function issue(
 
 const ISSUES = [
   issue("10", DONE, { attachment: [{}], parent: { id: "11" } }),
-  issue("11", DOING, { labels: ["ux"], attachment: [{}, {}] }),
+  issue("11", DOING, { attachment: [{}, {}] }),
   issue("12", BACKLOG, { attachment: [{}], parent: { id: "998" } }),
   issue("13", TODO, {
-    attachment: [],
     issuelinks: [
       { type: { name: "Blocks" }, outwardIssue: { id: "11" } },
       { type: { name: "Relates" }, outwardIssue: { id: "999" } },
@@ -54,7 +53,7 @@ function project(
 ) {
   return mapJiraProject({
     baseUrl: "https://acme.atlassian.net",
-    project: { id: "100", key: "ABC", name: " Alpha ", description: " Core " },
+    project: { id: "100", key: "ABC", name: "Alpha" },
     statusGroups: [{ name: "Task", statuses: [BACKLOG, TODO, DOING, DONE] }],
     boardColumns: [
       { name: "Backlog", statuses: [{ id: "1" }] },
@@ -64,18 +63,7 @@ function project(
     ],
     boardUnavailable: false,
     issues: ISSUES,
-    comments: new Map([
-      [
-        "11",
-        [
-          {
-            author: { displayName: "Ada" },
-            renderedBody: "<p>Looks good</p>",
-            created: "2024-01-02T00:00:00.000+0000",
-          },
-        ],
-      ],
-    ]),
+    comments: new Map(),
     ...overrides,
   });
 }
@@ -84,14 +72,6 @@ describe("mapJiraProject", () => {
   it("places issues in board columns, backlog first, keeping rank order", () => {
     const result = project();
 
-    expect(result.name).toBe("Alpha");
-    expect(result.key).toBe("ABC");
-    expect(result.description).toBe("Core");
-    expect(result.columns).toEqual([
-      { key: "column-2", name: "To Do", isFinal: false },
-      { key: "column-3", name: "In Progress", isFinal: false },
-      { key: "column-4", name: "Done", isFinal: true },
-    ]);
     expect(result.tasks.map((task) => [task.key, task.columnKey])).toEqual([
       ["12", null],
       ["13", "column-2"],
@@ -99,39 +79,21 @@ describe("mapJiraProject", () => {
       ["14", "column-3"],
       ["10", "column-4"],
     ]);
-    expect(result.tasks.find((task) => task.key === "11")?.comments).toEqual([
-      {
-        author: { name: "Ada" },
-        body: "Looks good",
-        createdAt: "2024-01-02T00:00:00.000Z",
-      },
-    ]);
-    expect(result.labels.map((label) => label.key)).toEqual(["ux"]);
-    expect(result.relations).toEqual([
-      { sourceKey: "11", targetKey: "10", type: "subtask" },
-      { sourceKey: "13", targetKey: "11", type: "blocks" },
-    ]);
     expect(result.warnings).toEqual([
       "3 issues have attachments, which are not imported.",
       "2 parent or issue links point to other projects, so they were not imported.",
     ]);
   });
 
-  it("uses statuses when the board has no usable columns", () => {
+  it("falls back to the project key and statuses for an unnamed, backlog-only board", () => {
     const result = project({
+      project: { id: "100", key: "ABC", name: " " },
       boardColumns: [{ name: "Backlog", statuses: [{ id: "1" }] }],
       issues: [],
     });
     expect(result.columns.map((column) => column.key)).toEqual(["2", "3", "4"]);
     expect(result.tasks).toEqual([]);
     expect(result.warnings).toEqual([]);
-  });
-
-  it("falls back to the key when the project has no name", () => {
-    const result = project({
-      project: { id: "100", key: "ABC", name: " " },
-      issues: [],
-    });
     expect(result.name).toBe("ABC");
     expect(result).not.toHaveProperty("description");
   });

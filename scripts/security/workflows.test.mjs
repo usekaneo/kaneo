@@ -67,31 +67,14 @@ test("issue notifications preserve untrusted text without Discord mentions", () 
     rmSync(dir, { recursive: true, force: true });
   }
 });
-for (const version of ["1.2.3", "0.0.1-rc.1", "2.3.4+build.1"]) {
-  test(`release version accepts ${version}`, () => {
-    const result = spawnSync(
-      process.execPath,
-      [
-        "scripts/security/validate-release-version.mjs",
-        version,
-        "--new-version",
-      ],
-      { cwd: root },
-    );
-    assert.equal(result.status, 0, String(result.stderr));
-  });
-}
-for (const version of [
-  "",
-  "1.2",
-  "01.2.3",
-  "1.2.3-01",
-  "1.2.3\nX=bad",
-  "$(touch /tmp/kaneo-injection)1.2.3",
-  '1.2.3"; exit 0; #',
-  "--help",
+
+for (const [version, valid] of [
+  ["1.2.3-rc.1+build.1", true],
+  ["1.2", false],
+  ["01.2.3", false],
+  ["1.2.3-01", false],
 ]) {
-  test(`release version rejects ${JSON.stringify(version)}`, () => {
+  test(`release version ${valid ? "accepts" : "rejects"} ${version}`, () => {
     const result = spawnSync(
       process.execPath,
       [
@@ -99,11 +82,12 @@ for (const version of [
         version,
         "--new-version",
       ],
-      { cwd: root },
+      { cwd: root, encoding: "utf8" },
     );
-    assert.notEqual(result.status, 0);
+    assert.equal(result.status === 0, valid, result.stderr);
   });
 }
+
 test("release version must match the checked-out package manifest", () => {
   const version = JSON.parse(
     readFileSync(path.join(root, "package.json")),

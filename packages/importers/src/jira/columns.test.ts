@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { JiraStatus } from "./api-types.js";
 import {
-  collectStatuses,
   planBoardColumns,
   planStatusColumns,
   resolveColumnKey,
@@ -44,7 +43,7 @@ describe("planBoardColumns", () => {
       [
         { name: "Backlog", statuses: ids(BACKLOG) },
         { name: "To Do", statuses: ids(TODO) },
-        { name: "Doing", statuses: ids(DOING, REVIEW) },
+        { name: "Doing", statuses: ids(DOING, REVIEW, TODO) },
         { name: "Rejected", statuses: ids(WONT) },
         { name: "Empty", statuses: [] },
         { name: "Shipped", statuses: ids(DONE) },
@@ -80,17 +79,6 @@ describe("planBoardColumns", () => {
       { key: "column-1", name: "Open", isFinal: false },
       { key: "column-2", name: "Untitled", isFinal: true },
     ]);
-  });
-
-  it("keeps the first column a status was placed in", () => {
-    const plan = planBoardColumns(
-      [
-        { name: "A", statuses: ids(TODO) },
-        { name: "B", statuses: ids(TODO, DONE) },
-      ],
-      CATEGORIES,
-    );
-    expect(plan.columnKeyByStatus.get("2")).toBe("column-1");
   });
 });
 
@@ -131,22 +119,5 @@ describe("resolveColumnKey", () => {
     expect(resolveColumnKey(plan, "7", CATEGORIES)).toBe("column-3");
     expect(resolveColumnKey(plan, "4", CATEGORIES)).toBeNull();
     expect(resolveColumnKey(plan, "unknown", CATEGORIES)).toBeNull();
-  });
-});
-
-describe("collectStatuses", () => {
-  it("dedupes statuses across issue types and adds statuses only seen on issues", () => {
-    const statuses = collectStatuses(
-      [
-        { name: "Task", statuses: [TODO, DOING, DONE] },
-        { name: "Sub-task", statuses: [TODO, DONE] },
-      ],
-      [
-        { id: "i1", key: "ABC-1", fields: { status: DOING } },
-        { id: "i2", key: "ABC-2", fields: { status: ARCHIVED } },
-        { id: "i3", key: "ABC-3", fields: null },
-      ],
-    );
-    expect(statuses.map((item) => item.id)).toEqual(["2", "3", "5", "7"]);
   });
 });

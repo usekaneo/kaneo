@@ -1,50 +1,23 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import type { FetchLike } from "../types.js";
 import { PlankaClient } from "./client.js";
 
 const BASE = "https://planka.example.com";
 
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
+it("prefers the token over an API key on a self-hosted instance", async () => {
+  const fetch = vi.fn<FetchLike>(async () => Response.json({ items: [] }));
+  const client = new PlankaClient({
+    baseUrl: "http://localhost:3000//",
+    token: "jwt-token",
+    apiKey: "secret-key",
+    fetch,
   });
-}
-
-function recorder(respond: (url: string) => Response) {
-  const calls: { url: string; headers: Headers }[] = [];
-  const fetch: FetchLike = async (url, init) => {
-    calls.push({ url, headers: new Headers(init?.headers) });
-    return respond(url);
-  };
-  return { calls, fetch };
-}
-
-function emptyProjects() {
-  return recorder(() => json({ items: [], included: {} }));
-}
-
-describe("PlankaClient auth headers", () => {
-  it("prefers the token when both are supplied", async () => {
-    const { calls, fetch } = emptyProjects();
-    await new PlankaClient({
-      baseUrl: BASE,
-      token: "jwt-token",
-      apiKey: "secret-key",
-      fetch,
-    }).listProjects();
-
-    expect(calls[0]?.headers.get("authorization")).toBe("Bearer jwt-token");
-    expect(calls[0]?.headers.get("x-api-key")).toBeNull();
-  });
-
-  it("keeps the credentials when scoped to another signal", async () => {
-    const { calls, fetch } = emptyProjects();
-    const client = new PlankaClient({ baseUrl: BASE, apiKey: "k", fetch });
-    await client.withSignal(new AbortController().signal).listProjects();
-
-    expect(calls[0]?.headers.get("x-api-key")).toBe("k");
-  });
+  await client.listProjects();
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(fetch.mock.calls[0]?.[0]).toBe("http://localhost:3000/api/projects");
+  const headers = new Headers(fetch.mock.calls[0]?.[1]?.headers);
+  expect(headers.get("authorization")).toBe("Bearer jwt-token");
+  expect(headers.has("x-api-key")).toBe(false);
 });
 
 describe("isAuthenticated", () => {
@@ -59,97 +32,29 @@ describe("isAuthenticated", () => {
   });
 });
 
-describe("baseUrl", () => {
-  it("strips trailing slashes and assumes https", () => {
-    expect(new PlankaClient({ baseUrl: "planka.example.com/" }).baseUrl).toBe(
-      "https://planka.example.com",
-    );
-    expect(
-      new PlankaClient({ baseUrl: "http://localhost:3000//" }).baseUrl,
-    ).toBe("http://localhost:3000");
-  });
-});
-
 describe("login", () => {
-  it("explains the accept-terms step", async () => {
-    const { fetch } = recorder(() =>
-      json({ code: "E_FORBIDDEN", step: "accept-terms" }, 403),
-    );
-
-    await expect(
-      new PlankaClient({ baseUrl: BASE, fetch }).login("sam", "pw"),
-    ).rejects.toThrow(
-      "This PLANKA instance requires you to accept its terms before the API will issue a token. Sign in once through the PLANKA web UI, accept the terms, then try again.",
-    );
-  });
-
-  it("points two-factor accounts at an API key", async () => {
-    const { fetch } = recorder(() =>
-      json({ code: "E_FORBIDDEN", step: "verify-totp" }, 403),
-    );
-
-    await expect(
-      new PlankaClient({ baseUrl: BASE, fetch }).login("sam", "pw"),
-    ).rejects.toThrow(
-      "This PLANKA account has two-factor authentication enabled, which password login cannot complete. Create a PLANKA API key for the account and use it instead.",
-    );
-  });
+  it.each([
+    [403, { step: "accept-terms" }, /accept.*terms/i],
+    [403, { step: "verify-totp" }, /two-factor.*API key/i],
+    [200, {}, /did not return an access token/i],
+  ] as const)(
+    "explains a login response without a token (%#)",
+    async (status, body, message) => {
+      const client = new PlankaClient({
+        baseUrl: BASE,
+        fetch: async () => Response.json(body, { status }),
+      });
+      await expect(client.login("sam", "pw")).rejects.toThrow(message);
+    },
+  );
 
   it("reports a rejected password without echoing it", async () => {
-    const { fetch } = recorder(() => json({ code: "E_UNAUTHORIZED" }, 401));
-
-    const error = await new PlankaClient({ baseUrl: BASE, fetch })
-      .login("sam", "hunter2")
-      .catch((reason: unknown) => reason);
-
-    expect(error).toBeInstanceOf(Error);
-    expect((error as Error).message).toBe(
-      "PLANKA /api/access-tokens: unauthorized (HTTP 401), check your PLANKA credentials or token",
-    );
-    expect((error as Error).message).not.toContain("hunter2");
-  });
-
-  it("fails clearly when no token comes back", async () => {
-    const { fetch } = recorder(() => json({}));
-
-    await expect(
-      new PlankaClient({ baseUrl: BASE, fetch }).login("sam", "pw"),
-    ).rejects.toThrow(
-      "PLANKA did not return an access token. Create a PLANKA API key for the account and use it instead.",
-    );
-  });
-});
-
-describe("listComments", () => {
-  it("pages with beforeId and returns the comments oldest first", async () => {
-    const pages: Record<string, unknown> = {
-      [`${BASE}/api/cards/c1/comments`]: {
-        items: [
-          { id: "m3", cardId: "c1", userId: "u1", text: "third" },
-          { id: "m2", cardId: "c1", userId: "u2", text: "second" },
-        ],
-        included: { users: [{ id: "u1", name: "Sam" }] },
-      },
-      [`${BASE}/api/cards/c1/comments?beforeId=m2`]: {
-        items: [{ id: "m1", cardId: "c1", userId: "u2", text: "first" }],
-        included: { users: [{ id: "u2", name: "Ana" }] },
-      },
-      [`${BASE}/api/cards/c1/comments?beforeId=m1`]: { items: [] },
-    };
-    const { calls, fetch } = recorder((url) => json(pages[url] ?? {}, 200));
-
-    const result = await new PlankaClient({
+    const client = new PlankaClient({
       baseUrl: BASE,
-      apiKey: "k",
-      fetch,
-    }).listComments("c1");
-
-    expect(calls.map((call) => call.url)).toEqual(Object.keys(pages));
-    expect(result.comments.map((comment) => comment.text)).toEqual([
-      "first",
-      "second",
-      "third",
-    ]);
-    expect(result.users.map((user) => user.id).sort()).toEqual(["u1", "u2"]);
+      fetch: async () => Response.json({ message: "hunter2" }, { status: 401 }),
+    });
+    const error = client.login("sam", "hunter2");
+    await expect(error).rejects.toThrow(/HTTP 401/);
+    await expect(error).rejects.not.toThrow("hunter2");
   });
 });

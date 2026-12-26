@@ -30,7 +30,7 @@ const PRIORITIES: ImportedPriority[] = [
 
 const RELATION_TYPES: ImportedRelationType[] = ["subtask", "blocks", "related"];
 
-export const UNKNOWN_AUTHOR = "Unknown user";
+const UNKNOWN_AUTHOR = "Unknown user";
 
 export function mapPriority(
   value: string | null | undefined,

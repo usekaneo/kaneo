@@ -16,13 +16,14 @@ assert.equal(
 );
 // GHSA-mrhx-c7xc-m3w5; upstream v4 fix: colinhacks/zod#6652, v3 tracking: #6653.
 const require = createRequire(import.meta.url);
-for (const entry of ["index", "v3/index", "v4/index", "v4-mini/index"]) {
+// The root and v3/index both re-export v3/external in each module format.
+for (const entry of ["index", "v4/index", "v4-mini/index"]) {
   for (const format of ["js", "cjs"]) {
     const z =
       format === "js"
         ? await import(pathToFileURL(`${dir}/${entry}.js`))
         : require(`${dir}/${entry}.cjs`);
-    const v3 = entry === "index" || entry === "v3/index";
+    const v3 = entry === "index";
     const label = `${entry}.${format}`;
     const refined = (fn) =>
       v3 ? z.string().refine(fn) : z.string().check(z.refine(fn));
@@ -112,17 +113,13 @@ for (const entry of ["index", "v3/index", "v4/index", "v4-mini/index"]) {
       assert.deepEqual(parse(union, ["a", "b"]).data, ["a", "b"]);
     });
     if (v3) {
-      test(`${label}: v3 transforms, preprocess, error maps, and set/map APIs remain`, async () => {
+      test(`${label}: v3 transforms, preprocessing and error maps remain`, async () => {
         const schema = z.preprocess(
           (v) => v.slice(0, 2),
           z.array(z.string().transform((v) => v.toUpperCase())).max(2),
         );
         assert.deepEqual(schema.parse(["a", "b", "c"]), ["A", "B"]);
         assert.deepEqual(await schema.parseAsync(["a", "b", "c"]), ["A", "B"]);
-        assert.deepEqual(
-          z.map(z.string(), z.number()).parse(new Map([["a", 1]])),
-          new Map([["a", 1]]),
-        );
         const limited = z.array(z.string()).max(1);
         const failure = limited.safeParse(["a", "b"], {
           errorMap: (issue, ctx) => ({

@@ -34,37 +34,19 @@ afterEach(() => {
 });
 
 describe("InlineCodeInputRule", () => {
-  it("formats inline code when typing `` then moving inside, typing text, moving right, and pressing Space", () => {
+  it("formats text typed between paired backticks on Space", () => {
     const instance = createEditor();
     instance.commands.focus("end");
 
-    // 1. Type ``
     typeText(instance, "``");
-    expect(instance.getText()).toBe("``");
-
-    // 2. Move Left between the two backticks and type "hi"
     const posAfterPair = instance.state.selection.from;
     instance.commands.setTextSelection(posAfterPair - 1);
     typeText(instance, "hi");
-    expect(instance.getText()).toBe("`hi`");
-
-    // 3. Move Right past the closing backtick and press Space
     const posInside = instance.state.selection.from;
     instance.commands.setTextSelection(posInside + 1);
     typeText(instance, " ");
 
-    const paragraph = instance.getJSON().content?.[0];
-    expect(paragraph?.content).toEqual([
-      {
-        type: "text",
-        text: "hi",
-        marks: [{ type: "code" }],
-      },
-      {
-        type: "text",
-        text: " ",
-      },
-    ]);
+    expect(instance.getHTML()).toBe("<p><code>hi</code> </p>");
   });
 
   it("keeps the caret after the space when text input arrives before the selection update", () => {
@@ -89,14 +71,7 @@ describe("InlineCodeInputRule", () => {
 
     typeText(instance, "`hi`");
 
-    const paragraph = instance.getJSON().content?.[0];
-    expect(paragraph?.content).toEqual([
-      {
-        type: "text",
-        text: "hi",
-        marks: [{ type: "code" }],
-      },
-    ]);
+    expect(instance.getHTML()).toBe("<p><code>hi</code></p>");
   });
 
   it.each([
@@ -121,13 +96,7 @@ describe("InlineCodeInputRule", () => {
 
     typeText(instance, "``hi` ");
 
-    const paragraph = instance.getJSON().content?.[0];
-    expect(paragraph?.content).toEqual([
-      {
-        type: "text",
-        text: "``hi` ",
-      },
-    ]);
+    expect(instance.getHTML()).toBe("<p>``hi` </p>");
   });
 
   it("keeps literal backticks and active code mark intact inside existing inline code", () => {
@@ -137,13 +106,6 @@ describe("InlineCodeInputRule", () => {
 
     typeText(instance, "`hi` x");
 
-    const paragraph = instance.getJSON().content?.[0];
-    expect(paragraph?.content).toEqual([
-      {
-        type: "text",
-        text: "`hi` x",
-        marks: [{ type: "code" }],
-      },
-    ]);
+    expect(instance.getHTML()).toBe("<p><code>`hi` x</code></p>");
   });
 });

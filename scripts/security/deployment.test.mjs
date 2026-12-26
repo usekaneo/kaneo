@@ -6,31 +6,6 @@ import path from "node:path";
 import { test } from "node:test";
 
 const root = path.resolve(import.meta.dirname, "../..");
-const entrypoint = readFileSync(
-  path.join(root, "deploy/kaneo-entrypoint.sh"),
-  "utf8",
-);
-const encoder = entrypoint.slice(
-  entrypoint.indexOf("urlencode()"),
-  entrypoint.indexOf('api_pid=""'),
-);
-for (const value of [
-  "-password",
-  "--require=bad",
-  "-p",
-  "space &/#%!'",
-  "äöü",
-]) {
-  test(`database credentials preserve ${JSON.stringify(value)}`, () => {
-    const result = spawnSync(
-      "sh",
-      ["-c", `${encoder}\nurlencode "$1"`, "test", value],
-      { encoding: "utf8" },
-    );
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(decodeURIComponent(result.stdout), value);
-  });
-}
 
 test("minimal Compose configuration uses matching DB defaults without a published DB port", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "kaneo-compose-test-"));

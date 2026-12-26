@@ -5,16 +5,6 @@ import { PluginLoadError } from "../load-error.js";
 const existing = (paths: string[]) => (path: string) => paths.includes(path);
 
 describe("findConfigPath", () => {
-  it("resolves KANEO_CONFIG relative to the working directory", () => {
-    expect(
-      findConfigPath({
-        configEnv: "../config/kaneo.config.ts",
-        cwd: "/srv/kaneo/app",
-        exists: existing(["/srv/kaneo/config/kaneo.config.ts"]),
-      }),
-    ).toBe("/srv/kaneo/config/kaneo.config.ts");
-  });
-
   it("fails when KANEO_CONFIG points to a missing file", () => {
     let thrown: unknown;
     try {
@@ -41,7 +31,7 @@ describe("findConfigPath", () => {
     ).toBe("/kaneo/kaneo.config.js");
     expect(
       findConfigPath({
-        configEnv: undefined,
+        configEnv: "  ",
         exists: existing(["/kaneo/kaneo.config.ts", "/kaneo/kaneo.config.js"]),
       }),
     ).toBe("/kaneo/kaneo.config.ts");

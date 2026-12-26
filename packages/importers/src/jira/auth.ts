@@ -53,7 +53,7 @@ export function resolveJiraAuth(
   };
 }
 
-export function basicAuthorization(user: string, secret: string): string {
+function basicAuthorization(user: string, secret: string): string {
   let binary = "";
   for (const byte of new TextEncoder().encode(`${user}:${secret}`)) {
     binary += String.fromCharCode(byte);

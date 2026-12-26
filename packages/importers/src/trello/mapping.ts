@@ -84,7 +84,7 @@ export function mapColumns(openLists: TrelloList[]): ImportedColumn[] {
   });
 }
 
-export function mapLabel(label: TrelloLabel): ImportedLabel {
+function mapLabel(label: TrelloLabel): ImportedLabel {
   return {
     key: label.id,
     name: label.name?.trim() || trelloColorName(label.color) || "Label",

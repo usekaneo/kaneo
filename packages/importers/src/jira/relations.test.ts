@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { JiraIssue, JiraIssueLink } from "./api-types.js";
-import { isBlocksLink, mapRelations } from "./relations.js";
+import { mapRelations } from "./relations.js";
 
 const BLOCKS = { name: "Blocks", inward: "is blocked by", outward: "blocks" };
 const RELATES = {
@@ -34,7 +34,12 @@ describe("mapRelations", () => {
     const result = mapRelations([
       issue("1", [{ type: BLOCKS, outwardIssue: { id: "2" } }]),
       issue("2", [{ type: BLOCKS, inwardIssue: { id: "1" } }]),
-      issue("3", [{ type: BLOCKS, inwardIssue: { id: "2" } }]),
+      issue("3", [
+        {
+          type: { name: "Dependency", outward: "Blocks" },
+          inwardIssue: { id: "2" },
+        },
+      ]),
     ]);
     expect(result.relations).toEqual([
       { sourceKey: "1", targetKey: "2", type: "blocks" },
@@ -76,14 +81,5 @@ describe("mapRelations", () => {
       issue("3", [{ type: RELATES, outwardIssue: { id: "3" } }]),
     ]);
     expect(result).toEqual({ relations: [], external: 4 });
-  });
-});
-
-describe("isBlocksLink", () => {
-  it("recognizes renamed blocks links by their outward wording", () => {
-    expect(
-      isBlocksLink({ type: { name: "Dependency", outward: "Blocks" } }),
-    ).toBe(true);
-    expect(isBlocksLink({})).toBe(false);
   });
 });

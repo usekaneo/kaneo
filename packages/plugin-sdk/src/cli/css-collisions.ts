@@ -14,7 +14,7 @@ export function findHostCollisions(css: string): string[] {
   return collisions;
 }
 
-export function tailwindPrefixFor(pluginId: string): string {
+function tailwindPrefixFor(pluginId: string): string {
   return pluginId.toLowerCase().replace(/[^a-z]/g, "") || "plugin";
 }
 

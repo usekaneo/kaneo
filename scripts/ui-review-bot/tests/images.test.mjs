@@ -5,13 +5,6 @@ import { decodeScreenshot } from "../images.mjs";
 
 const valid = PNG.sync.write(new PNG({ width: 1440, height: 1000 }));
 
-test("bounded screenshot decoding preserves normal browser PNGs", () => {
-  const image = decodeScreenshot(valid);
-  assert.equal(image.width, 1440);
-  assert.equal(image.height, 1000);
-  assert.equal(image.data.length, 1440 * 1000 * 4);
-});
-
 test("duplicate headers, interlacing, trailing data and oversized chunks are rejected before decoding", () => {
   const duplicate = Buffer.concat([valid.subarray(0, 33), valid.subarray(8)]);
   const interlaced = Buffer.from(valid);

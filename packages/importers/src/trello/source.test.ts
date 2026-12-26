@@ -43,7 +43,7 @@ const me = {
 const boardContent: TrelloBoard = {
   id: "b1",
   name: "Roadmap",
-  desc: "Board notes",
+  desc: " Board notes ",
   lists: [
     { id: "l-done", name: "Done", pos: 300, closed: false },
     { id: "l-todo", name: "To Do", pos: 100, closed: false },
@@ -58,6 +58,7 @@ const boardContent: TrelloBoard = {
       pos: 1,
       idMembers: ["m-sam", "m-owner"],
       idLabels: ["lb-1"],
+      badges: { attachments: 2 },
     },
     {
       id: "c1",
@@ -190,17 +191,14 @@ describe("connectTrello auth", () => {
   });
 
   it("reports a token that expires later on", async () => {
-    let expired = false;
     const trello = fakeTrello({
       "/1/members/me": () => me,
-      "/1/boards/b1": () =>
-        expired ? new Response("invalid token", { status: 401 }) : boardContent,
+      "/1/boards/b1": () => new Response("invalid token", { status: 401 }),
     });
     const source = await connectTrello(
       { apiKey: API_KEY, token: TOKEN },
       { fetch: trello.fetch },
     );
-    expired = true;
 
     await expect(
       source.readProject("b1", { includeComments: false }),
@@ -253,18 +251,12 @@ describe("listProjects", () => {
 describe("readProject", () => {
   it("reads the whole board in one call", async () => {
     const trello = fakeTrello(boardRoutes());
-    const progress: string[] = [];
     const source = await connectTrello(
       { apiKey: API_KEY, token: TOKEN },
       { fetch: trello.fetch },
     );
 
-    const project = await source.readProject("b1", {
-      includeComments: false,
-      onProgress: (message) => progress.push(message),
-    });
-
-    expect(progress).toEqual(["Reading board"]);
+    const project = await source.readProject("b1", { includeComments: false });
     expect(trello.paths()).toEqual(["/1/members/me", "/1/boards/b1"]);
     const query = trello.calls[1]?.url.searchParams;
     expect(query?.get("cards")).toBe("all");
@@ -319,6 +311,7 @@ describe("readProject", () => {
       warnings: [
         "1 card had more than one member. Kaneo keeps one assignee per task, so only the first member was kept.",
         "Trello does not share members' email addresses, so assignees are matched to Kaneo members by full name.",
+        "Attachments on 1 card, custom fields, Power-Up data, and stickers are not imported.",
       ],
     });
   });
@@ -327,7 +320,24 @@ describe("readProject", () => {
     const firstPage = Array.from({ length: 1000 }, (_, offset) =>
       commentAction(2000 - offset, offset % 2 === 0 ? "c1" : "c2"),
     );
-    const secondPage = [commentAction(5, "c1"), commentAction(3, "c1")];
+    const secondPage: TrelloCommentAction[] = [
+      {
+        ...commentAction(5, "c1"),
+        idMemberCreator: me.id,
+        memberCreator: { id: me.id, fullName: me.fullName },
+      },
+      {
+        ...commentAction(3, "c1"),
+        data: { text: "**Oldest**", card: { id: "c1" } },
+        memberCreator: {
+          id: "m-sam",
+          fullName: "Sam Smith",
+          email: "private@example.com",
+        },
+      },
+      { id: "anonymous", data: { text: "Guest", card: { id: "c2" } } },
+      { id: "blank", data: { text: " ", card: { id: "c1" } } },
+    ];
     const trello = fakeTrello(
       boardRoutes({
         "/1/boards/b1/actions": (url) =>
@@ -353,24 +363,21 @@ describe("readProject", () => {
     expect(actionCalls[0]?.url.searchParams.get("limit")).toBe("1000");
     expect(actionCalls[0]?.url.searchParams.has("before")).toBe(false);
     expect(actionCalls[1]?.url.searchParams.get("before")).toBe("act-01001");
-    expect(progress).toEqual([
-      "Reading board",
-      "Reading comments (1000 so far)",
-      "Reading comments (1002 so far)",
-    ]);
+    expect(progress).toContain("Reading comments (1004 so far)");
 
     const first = project.tasks.find((task) => task.key === "c1");
     const second = project.tasks.find((task) => task.key === "c2");
     expect(first?.comments).toHaveLength(502);
-    expect(second?.comments).toHaveLength(500);
+    expect(second?.comments).toHaveLength(501);
+    expect(second?.comments[0]).toEqual({ author: {}, body: "Guest" });
     expect(first?.comments.slice(0, 2)).toEqual([
       {
         author: { name: "Sam Smith" },
-        body: "Comment 3",
+        body: "**Oldest**",
         createdAt: "2024-01-01T00:03:00.000Z",
       },
       {
-        author: { name: "Sam Smith" },
+        author: { name: "Olive Owner", email: "olive@example.com" },
         body: "Comment 5",
         createdAt: "2024-01-01T00:05:00.000Z",
       },

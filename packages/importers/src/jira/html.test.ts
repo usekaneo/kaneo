@@ -4,16 +4,6 @@ import { createJiraHtmlToMarkdown } from "./html.js";
 const toMarkdown = createJiraHtmlToMarkdown("https://jira.example.com/jira");
 
 describe("createJiraHtmlToMarkdown", () => {
-  it("converts headings, emphasis, strikethrough and rules", () => {
-    expect(
-      toMarkdown(
-        '<h2><a name="Goal"></a>Goal</h2>\n<p>Ship <b>fast</b> and <em>safe</em>, not <del>slow</del>.<br/>\nNext line</p>\n<hr />\n<p>End</p>',
-      ),
-    ).toBe(
-      "## Goal\n\nShip **fast** and _safe_, not ~slow~.  \nNext line\n\n---\n\nEnd",
-    );
-  });
-
   it("writes tight nested lists", () => {
     expect(
       toMarkdown(

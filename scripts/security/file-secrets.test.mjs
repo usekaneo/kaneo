@@ -75,9 +75,10 @@ test("bundled startup checks secret files without exporting their contents", () 
   }
 });
 
-test("direct values override unreadable secret-file paths", () => {
+test("startup encodes direct credentials and ignores unreadable secret files", () => {
   const result = runStartup({
-    POSTGRES_PASSWORD: "direct-password",
+    POSTGRES_USER: "-p",
+    POSTGRES_PASSWORD: "--require=ä &/#%!'",
     POSTGRES_PASSWORD_FILE: "/missing/postgres-password",
     AUTH_SECRET: "a".repeat(32),
     AUTH_SECRET_FILE: "/missing/auth-secret",
@@ -85,7 +86,7 @@ test("direct values override unreadable secret-file paths", () => {
 
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(result.stdout.trimEnd().split("\n").slice(-2), [
-    "postgresql://kaneo:direct-password@postgres:5432/kaneo",
+    "postgresql://-p:--require%3D%C3%A4%20%26%2F%23%25%21%27@postgres:5432/kaneo",
     "a".repeat(32),
   ]);
 });

@@ -1,170 +1,100 @@
-import { describe, expect, it, vi } from "vite-plus/test";
-import { registerTools } from "./register.js";
-
-type RegisteredTool = {
-  name: string;
-  config: {
-    inputSchema?: { parse: (args: unknown) => unknown };
-    annotations?: { readOnlyHint?: boolean };
-  };
-  handler: (args: Record<string, unknown>) => Promise<{
-    content: Array<{ type: string; text: string }>;
-    isError?: boolean;
-  }>;
-};
-
-function createServerMock() {
-  const tools = new Map<string, RegisteredTool>();
-
-  return {
-    server: {
-      registerTool(
-        name: string,
-        config: RegisteredTool["config"],
-        handler: RegisteredTool["handler"],
-      ) {
-        tools.set(name, { name, config, handler });
-      },
-    },
-    tools,
-  };
-}
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { registerTools, type ToolRegistrar } from "./register.js";
 
 describe("registerTools", () => {
-  it("sets the read-only hint only on tools that read data", () => {
-    const { server, tools } = createServerMock();
-    const client = { json: vi.fn() };
+  type Handler = Parameters<ToolRegistrar["registerTool"]>[2];
+  const tools = new Map<string, Handler>();
+  const readOnly = new Set<string>();
+  const client = { usingApiKey: false, json: vi.fn() };
+  registerTools(
+    {
+      registerTool(name, config, handler) {
+        tools.set(name, handler);
+        if (config.annotations?.readOnlyHint) readOnly.add(name);
+      },
+    },
+    { client },
+  );
 
-    registerTools(server as never, { client: client as never });
-
-    const readOnlyTools = [
-      "whoami",
-      "list_workspaces",
-      "list_projects",
-      "get_project",
-      "list_tasks",
-      "get_task",
-      "get_task_by_ticket_id",
-      "list_task_comments",
-      "list_workspace_labels",
-      "get_task_relations",
-      "list_workspace_members",
-      "search",
-      "list_project_columns",
-      "list_project_custom_fields",
-      "get_task_custom_field_values",
-      "list_task_time_entries",
-      "get_time_entry",
-      "list_task_activity",
-      "list_notifications",
-    ];
-    expect(readOnlyTools.every((name) => tools.has(name))).toBe(true);
-    for (const [name, tool] of tools) {
-      expect(tool.config.annotations?.readOnlyHint === true).toBe(
-        readOnlyTools.includes(name),
-      );
-    }
+  beforeEach(() => {
+    client.usingApiKey = false;
+    client.json.mockReset().mockResolvedValue({});
   });
 
-  it("uses the API-key current-user endpoint for whoami", async () => {
-    const { server, tools } = createServerMock();
-    const client = {
-      usingApiKey: true,
-      json: vi.fn().mockResolvedValue({
-        id: "user-1",
-        name: "Mohiuddin",
-        email: "user@example.com",
-        role: "user",
-        token: "unexpected-user-secret",
-      }),
-    };
+  it("sets the read-only hint only on tools that read data", () => {
+    expect(readOnly).toEqual(
+      new Set([
+        "whoami",
+        "list_workspaces",
+        "list_projects",
+        "get_project",
+        "list_tasks",
+        "get_task",
+        "get_task_by_ticket_id",
+        "list_task_comments",
+        "list_workspace_labels",
+        "get_task_relations",
+        "list_workspace_members",
+        "search",
+        "list_project_columns",
+        "list_project_custom_fields",
+        "get_task_custom_field_values",
+        "list_task_time_entries",
+        "get_time_entry",
+        "list_task_activity",
+        "list_notifications",
+      ]),
+    );
+  });
 
-    registerTools(server as never, { client: client as never });
+  const user = { id: "user-1", name: "Mohiuddin", email: "user@example.com" };
 
-    const result = await tools.get("whoami")?.handler({});
+  it("uses the API-key endpoint and filters private fields for whoami", async () => {
+    client.usingApiKey = true;
+    const profile = { ...user, role: "user" };
+    client.json.mockResolvedValue({
+      ...profile,
+      token: "unexpected-user-secret",
+    });
 
-    expect(client.json).toHaveBeenCalledWith("/api/user/me", {
+    const result = await tools.get("whoami")?.({});
+
+    expect(client.json).toHaveBeenCalledExactlyOnceWith("/api/user/me", {
       method: "GET",
     });
-    expect(result?.isError).toBe(false);
-    expect(result?.content).toEqual([
-      {
-        type: "text",
-        text: JSON.stringify(
-          {
-            id: "user-1",
-            name: "Mohiuddin",
-            email: "user@example.com",
-            role: "user",
-          },
-          null,
-          2,
-        ),
-      },
-    ]);
+    expect(result).toEqual({
+      content: [{ type: "text", text: JSON.stringify(profile, null, 2) }],
+      isError: false,
+    });
   });
 
-  it.each(["user", null, undefined])(
-    "returns only safe user fields for whoami with session authentication and role %s",
-    async (role) => {
-      const { server, tools } = createServerMock();
-      const client = {
-        usingApiKey: false,
-        json: vi.fn().mockResolvedValue({
-          user: {
-            id: "user-1",
-            name: "Mohiuddin",
-            email: "user@example.com",
-            role,
-            token: "unexpected-user-secret",
-          },
-          session: {
-            id: "session-1",
-            token: "live-session-secret",
-            expiresAt: "2026-11-08T00:00:00.000Z",
-            ipAddress: "192.0.2.1",
-            userAgent: "MCP client",
-          },
-          token: "unexpected-response-secret",
-        }),
-      };
-
-      registerTools(server as never, { client: client as never });
-
-      const result = await tools.get("whoami")?.handler({});
-
-      expect(client.json).toHaveBeenCalledWith("/api/auth/get-session", {
-        method: "GET",
+  it.each([{}, { role: null }])(
+    "returns only safe fields for a session user with %j",
+    async (fields) => {
+      const profile = { ...user, ...fields };
+      client.json.mockResolvedValue({
+        user: { ...profile, token: "unexpected-user-secret" },
+        session: { token: "live-session-secret", ipAddress: "192.0.2.1" },
+        token: "unexpected-response-secret",
       });
-      expect(result?.isError).toBe(false);
-      expect(result?.content).toEqual([
-        {
-          type: "text",
-          text: JSON.stringify(
-            {
-              id: "user-1",
-              name: "Mohiuddin",
-              email: "user@example.com",
-              role,
-            },
-            null,
-            2,
-          ),
-        },
-      ]);
+
+      const result = await tools.get("whoami")?.({});
+
+      expect(client.json).toHaveBeenCalledExactlyOnceWith(
+        "/api/auth/get-session",
+        { method: "GET" },
+      );
+      expect(result).toEqual({
+        content: [{ type: "text", text: JSON.stringify(profile, null, 2) }],
+        isError: false,
+      });
     },
   );
 
   it("returns null for whoami when there is no session", async () => {
-    const { server, tools } = createServerMock();
-    const client = {
-      usingApiKey: false,
-      json: vi.fn().mockResolvedValue(null),
-    };
+    client.json.mockResolvedValue(null);
 
-    registerTools(server as never, { client: client as never });
-
-    const result = await tools.get("whoami")?.handler({});
+    const result = await tools.get("whoami")?.({});
 
     expect(result).toEqual({
       content: [{ type: "text", text: "null" }],
@@ -172,49 +102,40 @@ describe("registerTools", () => {
     });
   });
 
-  it("builds the expected query string for list_tasks", async () => {
-    const { server, tools } = createServerMock();
-    const client = {
-      json: vi.fn().mockResolvedValue([{ id: "task-1" }]),
-    };
+  it("requires a timestamp for list_tasks filters and passes through legacy arrays", async () => {
+    const list = tools.get("list_tasks");
+    const tasks = [{ id: "task-1" }];
+    client.json.mockResolvedValue(tasks);
 
-    registerTools(server as never, { client: client as never });
-
-    const result = await tools.get("list_tasks")?.handler({
+    const invalid = await list?.({
+      projectId: "project 1",
+      dueBefore: "2026-04-04",
+    });
+    expect(invalid?.isError).toBe(true);
+    const result = await list?.({
       projectId: "project 1",
       status: "open",
       page: 2,
       relatedPage: 3,
       sortOrder: "desc",
+      dueBefore: "2026-04-04T00:00:00Z",
     });
 
-    expect(client.json).toHaveBeenCalledWith(
-      "/api/task/tasks/project%201?status=open&page=2&relatedPage=3&sortOrder=desc",
+    expect(client.json).toHaveBeenCalledExactlyOnceWith(
+      "/api/task/tasks/project%201?status=open&page=2&relatedPage=3&sortOrder=desc&dueBefore=2026-04-04T00%3A00%3A00Z",
       { method: "GET" },
     );
     expect(result).toEqual({
-      content: [
-        {
-          type: "text",
-          text: JSON.stringify([{ id: "task-1" }], null, 2),
-        },
-      ],
+      content: [{ type: "text", text: JSON.stringify(tasks, null, 2) }],
       isError: false,
     });
   });
 
-  it("gets one task by ticket ID with an optional workspace", async () => {
-    const { server, tools } = createServerMock();
-    const client = {
-      json: vi.fn().mockResolvedValue({ id: "task-1", number: 12 }),
-    };
-    registerTools(server as never, { client: client as never });
-
+  it("looks up a ticket globally or within a workspace or project", async () => {
     const tool = tools.get("get_task_by_ticket_id");
-    expect(tool).toBeDefined();
-    await tool?.handler({ ticketId: "KAN-12" });
-    await tool?.handler({ ticketId: "KAN-12", workspaceId: "workspace 1" });
-    await tool?.handler({ ticketId: "KAN-12", projectId: "project 1" });
+    await tool?.({ ticketId: "KAN-12" });
+    await tool?.({ ticketId: "KAN-12", workspaceId: "workspace 1" });
+    await tool?.({ ticketId: "KAN-12", projectId: "project 1" });
 
     expect(client.json).toHaveBeenNthCalledWith(
       1,
@@ -234,11 +155,8 @@ describe("registerTools", () => {
   });
 
   it("passes a calendar day and zone through both due-date tools", async () => {
-    const { server, tools } = createServerMock();
-    const client = { json: vi.fn().mockResolvedValue({ id: "task-1" }) };
-    registerTools(server as never, { client: client as never });
     const due = { dueDate: "2026-03-08", dueDateTimeZone: "America/New_York" };
-    await tools.get("create_task")?.handler({
+    await tools.get("create_task")?.({
       projectId: "project-1",
       title: "Test",
       description: "",
@@ -246,85 +164,69 @@ describe("registerTools", () => {
       status: "open",
       ...due,
     });
-    await tools
-      .get("update_task_due_date")
-      ?.handler({ taskId: "task-1", ...due });
-    expect(client.json).toHaveBeenCalledTimes(2);
-    for (const [, init] of client.json.mock.calls) {
-      expect(JSON.parse(init.body)).toMatchObject(due);
-    }
-    const invalid = await tools
-      .get("update_task_due_date")
-      ?.handler({ taskId: "task-1", dueDateTimeZone: "UTC" });
+    await tools.get("update_task_due_date")?.({ taskId: "task-1", ...due });
+    expect(
+      client.json.mock.calls.map(([path, init]) => [
+        path,
+        init.method,
+        JSON.parse(init.body),
+      ]),
+    ).toMatchObject([
+      ["/api/task/project-1", "POST", due],
+      ["/api/task/due-date/task-1", "PUT", due],
+    ]);
+
+    const invalid = await tools.get("update_task_due_date")?.({
+      taskId: "task-1",
+      dueDateTimeZone: "UTC",
+    });
     expect(invalid?.isError).toBe(true);
     expect(client.json).toHaveBeenCalledTimes(2);
   });
 
-  it("fetches the current task and sends a full body for update_task", async () => {
-    const { server, tools } = createServerMock();
-    const client = {
-      json: vi
-        .fn()
-        .mockResolvedValueOnce({
-          title: "Draft spec",
-          description: "Write docs",
-          userId: "assignee-1",
-          dueDate: "2026-04-05T17:00:00Z",
-          dueDateTimeZone: "Asia/Bangkok",
-          status: "open",
-          priority: "medium",
-          projectId: "project-1",
-          position: 4,
-        })
-        .mockResolvedValueOnce({ id: "task-1", status: "done" }),
-    };
+  const task = {
+    title: "Draft spec",
+    description: "Write docs",
+    userId: "assignee-1",
+    status: "open",
+    priority: "medium",
+    projectId: "project-1",
+    position: 4,
+  };
+  const existing = {
+    ...task,
+    dueDate: "2026-04-05T17:00:00Z",
+    dueDateTimeZone: "Asia/Bangkok",
+  };
+  const date = { dueDate: "2026-04-09", dueDateTimeZone: "Europe/Berlin" };
+  const instant = { dueDate: "2026-04-09T15:15:00Z" };
 
-    registerTools(server as never, { client: client as never });
-
-    const result = await tools.get("update_task")?.handler({
+  it.each([
+    [{ status: "done" }, { ...existing, status: "done" }],
+    [{ dueDate: null }, task],
+    [instant, { ...task, ...instant }],
+    [date, { ...task, ...date }],
+  ])("sends a full update_task body for %j", async (patch, expected) => {
+    client.json.mockResolvedValueOnce(existing);
+    const result = await tools.get("update_task")?.({
       taskId: "task-1",
-      status: "done",
+      ...patch,
     });
 
     expect(client.json).toHaveBeenNthCalledWith(1, "/api/task/task-1", {
       method: "GET",
     });
-    const putCall = client.json.mock.calls[1];
-    expect(putCall?.[0]).toBe("/api/task/task-1");
-    const putBody = JSON.parse(
-      String((putCall?.[1] as { body?: string })?.body ?? "{}"),
-    );
-    expect(putBody).toEqual(
-      expect.objectContaining({
-        title: "Draft spec",
-        description: "Write docs",
-        userId: "assignee-1",
-        dueDate: "2026-04-05T17:00:00Z",
-        dueDateTimeZone: "Asia/Bangkok",
-        status: "done",
-        priority: "medium",
-        projectId: "project-1",
-        position: 4,
-      }),
-    );
+    const [path, init] = client.json.mock.calls[1] ?? [];
+    expect(path).toBe("/api/task/task-1");
+    expect(init.method).toBe("PUT");
+    expect(JSON.parse(init.body)).toEqual(expected);
     expect(result?.isError).toBe(false);
   });
 
   it("fetches the current project and sends a full body for update_project", async () => {
-    const { server, tools } = createServerMock();
-    const client = {
-      json: vi
-        .fn()
-        .mockResolvedValueOnce({
-          name: "Roadmap",
-          slug: "roadmap",
-        })
-        .mockResolvedValueOnce({ id: "project-1", name: "Roadmap v2" }),
-    };
+    client.json.mockResolvedValueOnce({ name: "Roadmap", slug: "roadmap" });
 
-    registerTools(server as never, { client: client as never });
-
-    const result = await tools.get("update_project")?.handler({
+    const result = await tools.get("update_project")?.({
       id: "project-1",
       name: "Roadmap v2",
     });
@@ -332,12 +234,10 @@ describe("registerTools", () => {
     expect(client.json).toHaveBeenNthCalledWith(1, "/api/project/project-1", {
       method: "GET",
     });
-    const putCall = client.json.mock.calls[1];
-    expect(putCall?.[0]).toBe("/api/project/project-1");
-    const putBody = JSON.parse(
-      String((putCall?.[1] as { body?: string })?.body ?? "{}"),
-    );
-    expect(putBody).toEqual({
+    const [path, init] = client.json.mock.calls[1] ?? [];
+    expect(path).toBe("/api/project/project-1");
+    expect(init.method).toBe("PUT");
+    expect(JSON.parse(init.body)).toEqual({
       name: "Roadmap v2",
       icon: "Layout",
       slug: "roadmap",
@@ -348,14 +248,9 @@ describe("registerTools", () => {
   });
 
   it("returns an MCP error result when the client request fails", async () => {
-    const { server, tools } = createServerMock();
-    const client = {
-      json: vi.fn().mockRejectedValue(new Error("boom")),
-    };
+    client.json.mockRejectedValue(new Error("boom"));
 
-    registerTools(server as never, { client: client as never });
-
-    const result = await tools.get("whoami")?.handler({});
+    const result = await tools.get("whoami")?.({});
 
     expect(result).toEqual({
       content: [
@@ -368,48 +263,18 @@ describe("registerTools", () => {
     });
   });
 
-  it("validates label colors as hex values", () => {
-    const { server, tools } = createServerMock();
-    const client = { json: vi.fn() };
-
-    registerTools(server as never, { client: client as never });
-
-    const schema = tools.get("create_label")?.config.inputSchema;
-    expect(schema).toBeDefined();
-    expect(() =>
-      schema?.parse({
-        name: "Bug",
-        color: "red",
-        workspaceId: "workspace-1",
-      }),
-    ).toThrow(/hex color/i);
-  });
-
-  it("validates task date filters as ISO datetimes with timezone", () => {
-    const { server, tools } = createServerMock();
-    const client = { json: vi.fn() };
-
-    registerTools(server as never, { client: client as never });
-
-    const schema = tools.get("list_tasks")?.config.inputSchema;
-    expect(schema).toBeDefined();
-    expect(() =>
-      schema?.parse({
-        projectId: "project-1",
-        dueBefore: "2026-04-04",
-      }),
-    ).toThrow();
+  it("rejects a non-hex label color before calling the API", async () => {
+    const result = await tools.get("create_label")?.({
+      name: "Bug",
+      color: "red",
+      workspaceId: "workspace-1",
+    });
+    expect(result?.isError).toBe(true);
+    expect(client.json).not.toHaveBeenCalled();
   });
 
   it("lists a project's custom field definitions", async () => {
-    const { server, tools } = createServerMock();
-    const client = { json: vi.fn().mockResolvedValue([]) };
-
-    registerTools(server as never, { client: client as never });
-
-    await tools
-      .get("list_project_custom_fields")
-      ?.handler({ projectId: "project 1" });
+    await tools.get("list_project_custom_fields")?.({ projectId: "project 1" });
 
     expect(client.json).toHaveBeenCalledWith(
       "/api/custom-field/project/project%201",
@@ -417,14 +282,7 @@ describe("registerTools", () => {
   });
 
   it("reads a task's custom field values", async () => {
-    const { server, tools } = createServerMock();
-    const client = { json: vi.fn().mockResolvedValue([]) };
-
-    registerTools(server as never, { client: client as never });
-
-    await tools
-      .get("get_task_custom_field_values")
-      ?.handler({ taskId: "task 1" });
+    await tools.get("get_task_custom_field_values")?.({ taskId: "task 1" });
 
     expect(client.json).toHaveBeenCalledWith("/api/custom-field/task/task%201");
   });
@@ -437,14 +295,11 @@ describe("registerTools", () => {
     ["2026-10-17", "2026-10-17"],
     [null, ""],
   ])("sets custom field value %j as %j", async (value, encoded) => {
-    const { server, tools } = createServerMock();
-    const client = { json: vi.fn().mockResolvedValue({ id: "value-1" }) };
-
-    registerTools(server as never, { client: client as never });
-
-    const result = await tools
-      .get("set_task_custom_field_value")
-      ?.handler({ taskId: "task-1", fieldId: "field-1", value });
+    const result = await tools.get("set_task_custom_field_value")?.({
+      taskId: "task-1",
+      fieldId: "field-1",
+      value,
+    });
 
     expect(client.json).toHaveBeenCalledWith("/api/custom-field/value", {
       method: "PUT",
@@ -458,14 +313,9 @@ describe("registerTools", () => {
   });
 
   it("rejects a custom field value that is missing or an object", async () => {
-    const { server, tools } = createServerMock();
-    const client = { json: vi.fn() };
-
-    registerTools(server as never, { client: client as never });
-
     const tool = tools.get("set_task_custom_field_value");
-    const missing = await tool?.handler({ taskId: "task-1", fieldId: "f" });
-    const object = await tool?.handler({
+    const missing = await tool?.({ taskId: "task-1", fieldId: "f" });
+    const object = await tool?.({
       taskId: "task-1",
       fieldId: "f",
       value: { option: "a" },
@@ -476,55 +326,22 @@ describe("registerTools", () => {
     expect(client.json).not.toHaveBeenCalled();
   });
 
-  it("creates a task relation with the expected body", async () => {
-    const { server, tools } = createServerMock();
-    const client = {
-      json: vi.fn().mockResolvedValue({ id: "rel-1", relationType: "blocks" }),
-    };
+  it("only sends supported task relations to the API", async () => {
+    const create = tools.get("create_task_relation");
+    const link = { sourceTaskId: "task-1", targetTaskId: "task-2" };
 
-    registerTools(server as never, { client: client as never });
-
-    const result = await tools.get("create_task_relation")?.handler({
-      sourceTaskId: "task-1",
-      targetTaskId: "task-2",
-      relationType: "blocks",
-    });
-
-    expect(client.json).toHaveBeenCalledWith("/api/task-relation", {
-      method: "POST",
-      body: JSON.stringify({
-        sourceTaskId: "task-1",
-        targetTaskId: "task-2",
-        relationType: "blocks",
-      }),
-    });
+    const invalid = await create?.({ ...link, relationType: "duplicate" });
+    expect(invalid?.isError).toBe(true);
+    const result = await create?.({ ...link, relationType: "blocks" });
     expect(result?.isError).toBe(false);
-  });
-
-  it("validates relationType for create_task_relation", () => {
-    const { server, tools } = createServerMock();
-    const client = { json: vi.fn() };
-
-    registerTools(server as never, { client: client as never });
-
-    const schema = tools.get("create_task_relation")?.config.inputSchema;
-    expect(schema).toBeDefined();
-    expect(() =>
-      schema?.parse({
-        sourceTaskId: "task-1",
-        targetTaskId: "task-2",
-        relationType: "duplicate",
-      }),
-    ).toThrow();
+    expect(client.json).toHaveBeenCalledExactlyOnceWith("/api/task-relation", {
+      method: "POST",
+      body: JSON.stringify({ ...link, relationType: "blocks" }),
+    });
   });
 
   it("gets task relations by task id", async () => {
-    const { server, tools } = createServerMock();
-    const client = { json: vi.fn().mockResolvedValue([]) };
-
-    registerTools(server as never, { client: client as never });
-
-    await tools.get("get_task_relations")?.handler({ taskId: "task 1" });
+    await tools.get("get_task_relations")?.({ taskId: "task 1" });
 
     expect(client.json).toHaveBeenCalledWith("/api/task-relation/task%201", {
       method: "GET",
@@ -532,12 +349,7 @@ describe("registerTools", () => {
   });
 
   it("deletes a task relation by id", async () => {
-    const { server, tools } = createServerMock();
-    const client = { json: vi.fn().mockResolvedValue({}) };
-
-    registerTools(server as never, { client: client as never });
-
-    await tools.get("delete_task_relation")?.handler({ id: "rel-1" });
+    await tools.get("delete_task_relation")?.({ id: "rel-1" });
 
     expect(client.json).toHaveBeenCalledWith("/api/task-relation/rel-1", {
       method: "DELETE",
@@ -545,10 +357,8 @@ describe("registerTools", () => {
   });
 
   it("deletes a task-associated label without an obsolete preflight", async () => {
-    const { server, tools } = createServerMock();
-    const client = { json: vi.fn().mockResolvedValue({ id: "label-1" }) };
-    registerTools(server as never, { client: client as never });
-    const result = await tools.get("delete_label")?.handler({ id: "label-1" });
+    client.json.mockResolvedValue({ id: "label-1" });
+    const result = await tools.get("delete_label")?.({ id: "label-1" });
     expect(client.json).toHaveBeenCalledExactlyOnceWith("/api/label/label-1", {
       method: "DELETE",
       signal: expect.any(AbortSignal),
@@ -557,19 +367,14 @@ describe("registerTools", () => {
   });
 
   it("resumes workspace label deletion until the API completes it", async () => {
-    const { server, tools } = createServerMock();
-    const client = {
-      json: vi
-        .fn()
-        .mockResolvedValueOnce({
-          id: "label-1",
-          taskId: null,
-          pendingDeletion: true,
-        })
-        .mockResolvedValueOnce({ id: "label-1", taskId: null }),
-    };
-    registerTools(server as never, { client: client as never });
-    const result = await tools.get("delete_label")?.handler({ id: "label-1" });
+    client.json
+      .mockResolvedValueOnce({
+        id: "label-1",
+        taskId: null,
+        pendingDeletion: true,
+      })
+      .mockResolvedValueOnce({ id: "label-1", taskId: null });
+    const result = await tools.get("delete_label")?.({ id: "label-1" });
     expect(result?.isError).toBe(false);
     expect(client.json).toHaveBeenCalledTimes(2);
     expect(client.json).toHaveBeenNthCalledWith(2, "/api/label/label-1", {
@@ -579,24 +384,19 @@ describe("registerTools", () => {
   });
 
   it("returns saved progress when the overall deletion deadline expires", async () => {
-    const { server, tools } = createServerMock();
     const controller = new AbortController();
     const timeout = vi
       .spyOn(AbortSignal, "timeout")
       .mockReturnValue(controller.signal);
     const progress = { id: "large", pendingDeletion: true };
-    const client = {
-      json: vi
-        .fn()
-        .mockResolvedValueOnce(progress)
-        .mockImplementationOnce(async () => {
-          controller.abort();
-          throw new DOMException("Timed out", "TimeoutError");
-        }),
-    };
+    client.json
+      .mockResolvedValueOnce(progress)
+      .mockImplementationOnce(async () => {
+        controller.abort();
+        throw new DOMException("Timed out", "TimeoutError");
+      });
     try {
-      registerTools(server as never, { client: client as never });
-      const result = await tools.get("delete_label")?.handler({ id: "large" });
+      const result = await tools.get("delete_label")?.({ id: "large" });
       expect(timeout).toHaveBeenCalledWith(10_000);
       expect(result?.isError).toBe(false);
       expect(client.json).toHaveBeenCalledTimes(2);
@@ -615,12 +415,8 @@ describe("registerTools", () => {
   });
 
   it("returns resumable progress when a cascade exceeds one tool call", async () => {
-    const { server, tools } = createServerMock();
-    const client = {
-      json: vi.fn().mockResolvedValue({ pendingDeletion: true }),
-    };
-    registerTools(server as never, { client: client as never });
-    const result = await tools.get("delete_label")?.handler({ id: "large" });
+    client.json.mockResolvedValue({ pendingDeletion: true });
+    const result = await tools.get("delete_label")?.({ id: "large" });
     expect(result?.isError).toBe(false);
     expect(client.json).toHaveBeenCalledTimes(100);
     expect(result?.content).toEqual([

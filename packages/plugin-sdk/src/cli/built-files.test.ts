@@ -18,24 +18,17 @@ it("reports an unreadable output directory instead of skipping bundle validation
   await expect(listBuiltFiles(root)).rejects.toMatchObject({ code: "ENOTDIR" });
 });
 
-it("lists a server-only build without requiring a web directory", async () => {
-  const root = await project();
-  await mkdir(join(root, "dist"));
-  await writeFile(join(root, "dist/server.js"), "export {};");
-  await writeFile(join(root, "dist/index.js"), "");
-  await expect(listBuiltFiles(root)).resolves.toEqual([
-    { path: "dist/index.js", bytes: 0 },
-    { path: "dist/server.js", bytes: 10 },
-  ]);
-});
-
 it("checks nested web bundles and stylesheets from the build inventory", async () => {
   const root = await project();
   await mkdir(join(root, "dist/web"), { recursive: true });
   await writeFile(join(root, "dist/index.js"), "");
   await writeFile(
     join(root, "dist/web/index.js"),
-    'import "unavailable-module";',
+    `import "react";
+     import "../index.js";
+     import "data:text/javascript,1";
+     import "unavailable-module";
+     await import("node:fs");`,
   );
   await writeFile(join(root, "dist/web/index.css"), ".hidden{display:none}");
   await writeFile(
@@ -48,6 +41,7 @@ it("checks nested web bundles and stylesheets from the build inventory", async (
     }),
   );
   const files = await listBuiltFiles(root);
+  expect(files).toContainEqual({ path: "dist/index.js", bytes: 0 });
   const issues = await checkOutputs(
     root,
     await readManifest(root),
@@ -55,9 +49,11 @@ it("checks nested web bundles and stylesheets from the build inventory", async (
     false,
     files,
   );
+  expect(issues.errors).toHaveLength(3);
   expect(issues.errors).toEqual(
     expect.arrayContaining([
       expect.stringContaining("unavailable-module"),
+      expect.stringContaining('imports "node:fs"'),
       expect.stringContaining("dist/web/index.css"),
     ]),
   );

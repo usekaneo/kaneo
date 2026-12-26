@@ -1,27 +1,30 @@
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import {
-  configSource,
   createTempDir,
   removeTempDirs,
   writeFiles,
 } from "../testing/fixtures.js";
+import { findConfigPath } from "./find-config-path.js";
 import { loadDeclaredPlugins } from "./load-declared-plugins.js";
 
 afterEach(removeTempDirs);
 
-async function config(source: string) {
-  const dir = await createTempDir();
-  await writeFiles(dir, { "kaneo.config.mjs": source });
-  return join(dir, "kaneo.config.mjs");
-}
-
 describe("loadDeclaredPlugins", () => {
-  it("leaves out built-in plugins the config turns off", async () => {
-    const declared = await loadDeclaredPlugins(
-      await config(configSource([], "official: { gantt: false },")),
-      { officialBaseDir: await createTempDir() },
-    );
+  it("excludes the built-in disabled by a relative, toggle-only config", async () => {
+    const dir = await createTempDir();
+    await writeFiles(dir, {
+      "kaneo.config.mjs": "export default { official: { gantt: false } };",
+    });
+    const path = findConfigPath({
+      cwd: join(dir, "app"),
+      configEnv: "../kaneo.config.mjs",
+    });
+    const declared = await loadDeclaredPlugins(path, { officialBaseDir: dir });
+    expect(declared.config).toEqual({
+      official: { gantt: false },
+      plugins: [],
+    });
     expect(declared.descriptors).toEqual([]);
     expect(declared.skippedOfficial).toEqual([]);
   });

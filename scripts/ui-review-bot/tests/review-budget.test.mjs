@@ -127,23 +127,6 @@ test("missing initialization, exhausted budget and bad authorization send no pai
   );
 });
 
-test("timeouts retain reservations; replays do not silently retry", async (t) => {
-  const { db, env } = await setup(t);
-  let calls = 0;
-  const provider = async () => {
-    calls++;
-    throw new Error("timeout");
-  };
-  assert.equal((await reviewModel(request(), env, provider)).status, 502);
-  assert.equal((await reviewModel(request(), env, provider)).status, 409);
-  const row = db
-    .prepare("SELECT reserved, charged, status FROM review_requests")
-    .get();
-  assert.equal(row.status, "reserved");
-  assert.equal(row.charged, row.reserved);
-  assert.equal(calls, 1);
-});
-
 test("unknown costs remain reserved and provider overspend halts later requests", async (t) => {
   const { db, env } = await setup(t);
   assert.equal(
@@ -231,21 +214,17 @@ test("schema-invalid replies are charged but cannot replay as successful cached 
 
 test("a new review can retry an unresolved request while retaining its earlier reservation", async (t) => {
   const { db, env } = await setup(t);
-  const first = await reviewModel(request(), env, async () => {
+  const provider = t.mock.fn(async () => {
     throw Error("timeout");
   });
-  assert.equal(first.status, 502);
-  const reserved = db
-    .prepare("SELECT charged FROM review_requests")
-    .get().charged;
-  assert.equal(
-    (
-      await reviewModel(request(), env, async () => {
-        throw Error("No automatic replay");
-      })
-    ).status,
-    409,
-  );
+  assert.equal((await reviewModel(request(), env, provider)).status, 502);
+  assert.equal((await reviewModel(request(), env, provider)).status, 409);
+  assert.equal(provider.mock.callCount(), 1);
+  const { reserved, charged, status } = db
+    .prepare("SELECT reserved, charged, status FROM review_requests")
+    .get();
+  assert.equal(status, "reserved");
+  assert.equal(charged, reserved);
   const second = await reviewModel(
     request("review", "a".repeat(64), "22222222-2222-4222-8222-222222222222"),
     env,

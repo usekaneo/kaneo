@@ -3,7 +3,7 @@ import type {
   PluginStorage,
   StorageEntry,
 } from "@kaneo/plugin-sdk/server";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import type { Kaneo } from "./context.js";
 import { registerEvents } from "./events.js";
 import { progressKey } from "./progress-key.js";
@@ -83,33 +83,40 @@ function setup() {
 }
 
 describe("project.moved", () => {
-  it("moves the project's progress to the destination workspace", async () => {
+  it("moves every page of the project without overwriting newer progress", async () => {
     const { storage, moveProject } = setup();
     const source = storage("workspace-a");
-    await source.set(progressKey("project-1", "task-1"), 40);
-    await source.set(progressKey("project-1", "task-2"), 100);
-    await source.set(progressKey("project-2", "task-3"), 10);
+    const destination = storage("workspace-b");
+    for (let task = 0; task < 1001; task++) {
+      await source.set(progressKey("project-1", `task-${task}`), task % 101);
+    }
+    const expected = new Map(source.data);
+    const newer = progressKey("project-1", "task-1");
+    await destination.set(newer, 75);
+    expected.set(newer, 75);
+    const unrelated = progressKey("project-2", "task-3");
+    await source.set(unrelated, 10);
 
     await moveProject("project-1", "workspace-a", "workspace-b");
 
-    expect(Object.fromEntries(storage("workspace-b").data)).toEqual({
-      [progressKey("project-1", "task-1")]: 40,
-      [progressKey("project-1", "task-2")]: 100,
-    });
-    expect(Object.fromEntries(source.data)).toEqual({
-      [progressKey("project-2", "task-3")]: 10,
-    });
+    expect(destination.data).toEqual(expected);
+    expect(source.data).toEqual(new Map([[unrelated, 10]]));
   });
 
-  it("keeps a value set in the destination after the move", async () => {
+  it("lets a queued retry recover progress after a failed destination write", async () => {
     const { storage, moveProject } = setup();
     const key = progressKey("project-1", "task-1");
     await storage("workspace-a").set(key, 40);
-    await storage("workspace-b").set(key, 75);
+    vi.spyOn(storage("workspace-b"), "set").mockRejectedValueOnce(
+      new Error("write failed"),
+    );
 
-    await moveProject("project-1", "workspace-a", "workspace-b");
+    const failed = moveProject("project-1", "workspace-a", "workspace-b");
+    const retry = moveProject("project-1", "workspace-a", "workspace-b");
 
-    expect(await storage("workspace-b").get(key)).toBe(75);
+    await expect(failed).rejects.toThrow("write failed");
+    await retry;
+    expect(await storage("workspace-b").get(key)).toBe(40);
     expect(storage("workspace-a").data.size).toBe(0);
   });
 
@@ -126,21 +133,5 @@ describe("project.moved", () => {
       [progressKey("project-2", "task-1")]: 40,
     });
     expect(storage("workspace-a").data.size).toBe(0);
-  });
-
-  it("moves more entries than one storage page holds", async () => {
-    const { storage, moveProject } = setup();
-    const source = storage("workspace-a");
-    for (let task = 0; task < 2500; task++) {
-      await source.set(progressKey("project-1", `task-${task}`), task % 101);
-    }
-
-    await moveProject("project-1", "workspace-a", "workspace-b");
-
-    expect(source.data.size).toBe(0);
-    expect(storage("workspace-b").data.size).toBe(2500);
-    expect(
-      await storage("workspace-b").get(progressKey("project-1", "task-2499")),
-    ).toBe(2499 % 101);
   });
 });

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 import { sendTestEmail } from "./send-email";
 
 const smtp = vi.hoisted(() => ({
@@ -16,28 +16,31 @@ vi.mock("nodemailer", () => ({
 }));
 vi.mock("dotenv-mono", () => ({ config: () => {} }));
 
-describe("sendTestEmail", () => {
-  afterEach(() => vi.unstubAllEnvs());
+afterEach(() => vi.unstubAllEnvs());
 
-  it("bounds only the test transport and closes it after a stalled send fails", async () => {
-    vi.stubEnv("SMTP_HOST", "smtp.example.test");
-    vi.stubEnv("SMTP_FROM", "kaneo@example.test");
-    smtp.testSend.mockRejectedValue(
-      Object.assign(new Error("timeout"), { code: "ETIMEDOUT" }),
-    );
+it("bounds only the test transport and closes it after a stalled send fails", async () => {
+  vi.stubEnv("SMTP_HOST", "smtp.example.test");
+  vi.stubEnv("SMTP_FROM", "kaneo@example.test");
+  vi.stubEnv("KANEO_CLIENT_URL", "https://kaneo.example.com");
+  smtp.testSend.mockRejectedValue(
+    Object.assign(new Error("timeout"), { code: "ETIMEDOUT" }),
+  );
 
-    await expect(
-      sendTestEmail("admin@example.test", "Test", {}),
-    ).rejects.toMatchObject({ code: "ETIMEDOUT" });
+  await expect(
+    sendTestEmail("admin@example.test", "Test", {}),
+  ).rejects.toMatchObject({ code: "ETIMEDOUT" });
 
-    expect(smtp.createTransport).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        connectionTimeout: 10_000,
-        greetingTimeout: 10_000,
-        socketTimeout: 10_000,
-      }),
-    );
-    expect(smtp.sharedSend).not.toHaveBeenCalled();
-    expect(smtp.close).toHaveBeenCalledOnce();
-  });
+  const html = smtp.testSend.mock.calls[0]?.[0].html;
+  expect(html).toContain("admin@example.test");
+  expect(html).toContain("kaneo.example.com");
+  expect(html).not.toMatch(/href="https?:\/\/kaneo\.example\.com/);
+  expect(smtp.createTransport).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 10_000,
+    }),
+  );
+  expect(smtp.sharedSend).not.toHaveBeenCalled();
+  expect(smtp.close).toHaveBeenCalledOnce();
 });

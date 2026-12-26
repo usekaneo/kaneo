@@ -28,11 +28,6 @@ const schema = {
 } satisfies SettingsSchema;
 
 describe("parseSettings", () => {
-  it("stores only explicitly set values", () => {
-    const result = parseSettings(schema, { label: "Ops", limit: 3 });
-    expect(result).toEqual({ ok: true, values: { label: "Ops", limit: 3 } });
-  });
-
   it("reports every invalid field", () => {
     const result = parseSettings(schema, {
       limit: 50,
@@ -68,35 +63,26 @@ describe("parseSettings", () => {
     expect(result).toEqual({ ok: true, values: { label: "Ops" } });
   });
 
-  it("drops unknown keys and dedupes multiselect values", () => {
+  it("stores only explicit, known values and deduplicates selections", () => {
     const result = parseSettings(schema, {
       label: "Ops",
+      limit: 3,
       days: ["mon", "mon", "tue"],
       extra: true,
     });
     expect(result).toEqual({
       ok: true,
-      values: { label: "Ops", days: ["mon", "tue"] },
+      values: { label: "Ops", limit: 3, days: ["mon", "tue"] },
     });
   });
 });
 
-describe("readSettings", () => {
-  it("applies defaults and ignores stale values", () => {
-    expect(
-      readSettings(schema, { label: "Ops", limit: 99, mode: "gone" }),
-    ).toEqual({
-      label: "Ops",
-      limit: 5,
-      enabled: false,
-      days: ["mon"],
-    });
-  });
-
-  it("hides secrets from the public view", () => {
-    expect(toPublicSettings(schema, { label: "Ops", token: "abc" })).toEqual({
-      values: { label: "Ops", limit: 5, enabled: false, days: ["mon"] },
-      configuredSecrets: ["token"],
-    });
+it("recovers stale settings and exposes the stored secret only to the server", () => {
+  const stored = { label: "Ops", limit: 99, mode: "gone", token: "abc" };
+  const values = { label: "Ops", limit: 5, enabled: false, days: ["mon"] };
+  expect(readSettings(schema, stored)).toEqual({ ...values, token: "abc" });
+  expect(toPublicSettings(schema, stored)).toEqual({
+    values,
+    configuredSecrets: ["token"],
   });
 });

@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  findModuleSpecifiers,
-  isRelativeSpecifier,
-  isUrlSpecifier,
-  packageNameOf,
-} from "./module-specifiers.js";
+import { findModuleSpecifiers, packageNameOf } from "./module-specifiers.js";
 
 describe("findModuleSpecifiers", () => {
   it("finds static, side-effect, dynamic, require and type references", () => {
@@ -30,11 +25,7 @@ type E = import("hono").Hono;`;
 });
 
 describe("specifier helpers", () => {
-  it("classifies specifiers and package names", () => {
-    expect(isRelativeSpecifier("./chunks/a.js")).toBe(true);
-    expect(isRelativeSpecifier("react")).toBe(false);
-    expect(isUrlSpecifier("data:text/javascript,1")).toBe(true);
-    expect(isUrlSpecifier("node:fs")).toBe(false);
+  it("extracts dependency names from scoped and unscoped subpaths", () => {
     expect(packageNameOf("@tanstack/react-query/build")).toBe(
       "@tanstack/react-query",
     );
