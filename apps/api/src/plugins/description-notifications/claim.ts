@@ -4,7 +4,7 @@ import { taskDescriptionNotificationTable as pending } from "../../database/sche
 
 // Lease a bounded batch atomically across API replicas. An interrupted
 // worker leaves the rows available to the next process after one minute.
-export function claimDescriptionNotifications() {
+export async function claimDescriptionNotifications() {
   const now = sql`timezone('UTC', statement_timestamp())`;
   const due = db
     .select({ id: pending.id })

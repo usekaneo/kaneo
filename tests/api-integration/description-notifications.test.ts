@@ -12,7 +12,8 @@ import { plugins, post } from "./helpers/outgoing-webhooks";
 import db, { schema } from "../../apps/api/src/database";
 import { subscribeToEvent } from "../../apps/api/src/events";
 import { drainEventWork } from "../../apps/api/src/events/pending";
-import { claimDescriptionNotifications } from "../../apps/api/src/plugins/description-notifications/claim";
+import { OutboundRequestError } from "../../apps/api/src/utils/outbound-request";
+import * as notificationClaims from "../../apps/api/src/plugins/description-notifications/claim";
 import { deliverDescriptionNotifications } from "../../apps/api/src/plugins/description-notifications/deliver";
 import {
   initializeEventSubscriptions,
@@ -385,6 +386,53 @@ it("retries failed destinations independently without logging raw failures", asy
   );
 });
 
+it("reports a failed claim by operation and SQLSTATE without exposing the query", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const claim = vi.spyOn(notificationClaims, "claimDescriptionNotifications");
+  claim.mockRejectedValueOnce(
+    new Error("SQL parameters: a private task", {
+      cause: Object.assign(new Error("private driver message"), {
+        code: "40001",
+      }),
+    }),
+  );
+  try {
+    expect(await deliverDescriptionNotifications()).toEqual({ degraded: true });
+    expect(log).toHaveBeenCalledWith(
+      "Description notification database failure",
+      { phase: "claim", code: "40001" },
+    );
+    expect(inspect(log.mock.calls, { depth: null })).not.toContain("private");
+  } finally {
+    claim.mockRestore();
+    log.mockRestore();
+  }
+});
+
+it("reports safe handler diagnostics and marks the check degraded until recovery", async () => {
+  const { save } = await fixture(["slack", "mattermost"]);
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  post.slack.mockRejectedValueOnce(new OutboundRequestError("http", 429));
+  post.mattermost.mockRejectedValueOnce(new Error("secret destination URL"));
+  await save("Private body");
+  await makeDue();
+  expect(await deliverDescriptionNotifications()).toEqual({ degraded: true });
+  expect(log).toHaveBeenCalledWith(
+    "Description notification failed",
+    expect.objectContaining({
+      integrationId: expect.any(String),
+      attempts: 1,
+      provider: "slack",
+      error: "Outbound request failed: http (HTTP 429)",
+    }),
+  );
+  expect(inspect(log.mock.calls, { depth: null })).not.toMatch(
+    /secret destination URL|Private body|https:/,
+  );
+  await makeDue();
+  expect(await deliverDescriptionNotifications()).toEqual({ degraded: false });
+});
+
 it("retires a persistently failing notification after the third attempt", async () => {
   const { save } = await fixture();
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -402,7 +450,9 @@ it("reclaims an interrupted worker's delivery after its lease expires", async ()
   const { save } = await fixture();
   await save("Ready");
   await makeDue();
-  expect(await claimDescriptionNotifications()).toHaveLength(1);
+  expect(await notificationClaims.claimDescriptionNotifications()).toHaveLength(
+    1,
+  );
   await deliverDescriptionNotifications();
   expect(post.webhook).not.toHaveBeenCalled();
   await makeDue();
