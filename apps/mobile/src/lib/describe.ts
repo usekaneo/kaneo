@@ -1,5 +1,6 @@
 import { formatCustomFieldChange } from "@i18n/format-custom-field-change";
 import type { Json, Notification } from "./api/types";
+import { displayDueDate } from "./display-due-date";
 import { formatDate } from "./format";
 import { i18n } from "./i18n";
 import { toPlainText } from "./markdown";
@@ -96,7 +97,10 @@ export function describeActivity(
         : i18n.t("mobile:notificationText.activity.customFieldSet", change);
     }
     case "due_date_changed": {
-      const due = str(data, "newDueDate");
+      const due = displayDueDate({
+        dueDate: str(data, "newDueDate"),
+        dueDateTimeZone: str(data, "newDueDateTimeZone"),
+      });
       return due
         ? i18n.t("mobile:notificationText.activity.dueDateSet", {
             date: formatDate(due),

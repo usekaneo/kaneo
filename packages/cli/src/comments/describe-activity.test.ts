@@ -91,6 +91,17 @@ describe("describeActivity", () => {
     expect(
       summary({
         type: "due_date_changed",
+        eventData: {
+          oldDueDate: "2026-10-07T10:00:00.000Z",
+          oldDueDateTimeZone: "Pacific/Honolulu",
+          newDueDate: "2026-10-07T10:00:00.000Z",
+          newDueDateTimeZone: "Pacific/Kiritimati",
+        },
+      }),
+    ).toBe("changed the due date from Oct 7 to Oct 8");
+    expect(
+      summary({
+        type: "due_date_changed",
         eventData: { oldDueDate: null, newDueDate: "2026-10-12T12:00:00.000Z" },
       }),
     ).toBe("set the due date to Oct 12");

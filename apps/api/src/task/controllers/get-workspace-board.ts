@@ -11,6 +11,7 @@ import { validateAndParseDate } from "../../utils/validate-dates";
 import { boundedTaskRead, type TaskReadDatabase } from "../bounded-read";
 import { boardDescription, descriptionDeferred } from "../description-pages";
 import { priorityRank } from "../priority-rank";
+import { dueDateForQuery } from "../due-date-query";
 import {
   boardWorkspaces,
   type WorkspaceBoardScope,
@@ -28,6 +29,7 @@ export type WorkspaceBoardOptions = {
   labelIds?: string[];
   dueBefore?: string;
   dueAfter?: string;
+  dueDateFilterTimeZone?: string;
   includeCompleted?: boolean;
   page?: number;
   limit?: number;
@@ -139,6 +141,7 @@ async function getWorkspaceBoardPage(
         priority: taskTable.priority,
         startDate: taskTable.startDate,
         dueDate: taskTable.dueDate,
+        dueDateTimeZone: taskTable.dueDateTimeZone,
         recurrence: taskTable.recurrence,
         position: taskTable.position,
         createdAt: taskTable.createdAt,
@@ -157,7 +160,7 @@ async function getWorkspaceBoardPage(
       .leftJoin(userTable, eq(taskTable.userId, userTable.id))
       .where(whereClause)
       .orderBy(
-        sql`${taskTable.dueDate} asc nulls last`,
+        sql`${dueDateForQuery(options.dueDateFilterTimeZone)} asc nulls last`,
         desc(priorityRank),
         asc(taskTable.position),
         asc(taskTable.createdAt),

@@ -86,7 +86,7 @@ export function renderTaskList(ui: Ui, view: TaskListView): string[] {
         header: "Due",
         optional: true,
         cell: (task): Cell =>
-          dueSegments(ui, task.dueDate, finalSlugs.has(task.status), view.now),
+          dueSegments(ui, task, finalSlugs.has(task.status), view.now),
       },
     ],
     { width: ui.caps.columns, indent: 4, gap: 2 },

@@ -26,6 +26,22 @@ const columns = [
 ];
 
 describe("scheduleTasks", () => {
+  it("keeps a zoned start and due day on one bar across time zones", () => {
+    const [bar] = scheduleTasks(
+      [
+        task({
+          startDate: "2026-04-08T00:00:00.000Z",
+          dueDate: "2026-04-08T01:00:00.000Z",
+          startDay: "2026-04-07",
+          dueDay: "2026-04-07",
+        }),
+      ],
+      columns,
+    );
+    expect(bar?.scheduleStart).toEqual(parseISO("2026-04-07"));
+    expect(bar?.scheduleEnd).toEqual(parseISO("2026-04-07"));
+  });
+
   it("drops unscheduled tasks and fills a missing start or due date", () => {
     const scheduled = scheduleTasks(
       [
@@ -39,6 +55,21 @@ describe("scheduleTasks", () => {
     expect(scheduled[1]?.scheduleStart).toEqual(parseISO("2026-09-04"));
     expect(scheduled[1]?.scheduleEnd).toEqual(parseISO("2026-09-04"));
   });
+
+  it.each([null, "2026-04-05T17:00:00.000Z"])(
+    "uses the selected due day with start %s while keeping the original instant",
+    (startDate) => {
+      const dated = task({
+        startDate,
+        dueDate: "2026-04-05T17:00:00.000Z",
+        dueDay: "2026-04-06",
+      });
+      const [scheduled] = scheduleTasks([dated], columns);
+      expect(scheduled?.scheduleStart).toEqual(parseISO("2026-04-06"));
+      expect(scheduled?.scheduleEnd).toEqual(parseISO("2026-04-06"));
+      expect(scheduled?.dueDate).toBe(dated.dueDate);
+    },
+  );
 
   it("swaps reversed dates", () => {
     const [scheduled] = scheduleTasks(

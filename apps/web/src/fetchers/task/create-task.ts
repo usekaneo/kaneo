@@ -36,6 +36,9 @@ async function createTask(
       status,
       startDate: startDate?.toISOString() || undefined,
       dueDate: dueDate?.toISOString() || undefined,
+      dueDateTimeZone: dueDate
+        ? Intl.DateTimeFormat().resolvedOptions().timeZone || undefined
+        : undefined,
       priority,
       recurrence,
       customFields,

@@ -78,6 +78,29 @@ it("does not expire a newer session after a late 401", async () => {
   }
 });
 
+it("sends the picker's zone when creating a task with a due day", async () => {
+  const fetch = vi.fn().mockResolvedValue(new Response("{}"));
+  vi.stubGlobal("fetch", fetch);
+  const body = {
+    title: "Due tomorrow",
+    description: "",
+    status: "to-do",
+    priority: "low",
+    dueDate: new Date(2030, 2, 10).toISOString(),
+  };
+  await api.createTask("project-1", body);
+  expect(fetch).toHaveBeenCalledExactlyOnceWith(
+    "https://kaneo.example/api/task/project-1",
+    expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({
+        ...body,
+        dueDateTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      }),
+    }),
+  );
+});
+
 it("includes the local calendar zone when choosing a due day", async () => {
   const fetch = vi.fn().mockResolvedValue(new Response("{}"));
   vi.stubGlobal("fetch", fetch);

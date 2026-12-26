@@ -31,6 +31,7 @@
 		"typecheck": "vp run check:types"
 	},
 	"devDependencies": {
+		"@kaneo/calendar": "workspace:*",
 		"@kaneo/plugin-sdk": "workspace:*",
 		"@kaneo/typescript-config": "workspace:*",
 		"@tailwindcss/vite": "^4.3.3",

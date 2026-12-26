@@ -12,7 +12,7 @@ import {
 } from "../plugins/generic-webhook/config";
 import { sendDueDateReminder } from "../plugins/generic-webhook/events";
 import { reminderDueCondition } from "./reminder-due-condition";
-import { isReminderDue, remainingLeadMinutes } from "./reminder-timing";
+import { reminderMinutes } from "./reminder-timing";
 import { activeIntegrationCondition } from "../plugins/active-integration-condition";
 
 export async function checkProjectWebhookReminders(): Promise<{
@@ -45,7 +45,12 @@ export async function checkProjectWebhookReminders(): Promise<{
       const leadTimeMinutes = config.dueDateReminderLeadTimeMinutes ?? 1440;
       const reminderType = `generic_webhook:${integration.id}`;
       const tasks = await db
-        .select({ id: taskTable.id, dueDate: taskTable.dueDate })
+        .select({
+          id: taskTable.id,
+          dueDate: taskTable.dueDate,
+          dueDateTimeZone: taskTable.dueDateTimeZone,
+          createdAt: taskTable.createdAt,
+        })
         .from(taskTable)
         .leftJoin(columnTable, eq(taskTable.columnId, columnTable.id))
         .leftJoin(
@@ -59,7 +64,7 @@ export async function checkProjectWebhookReminders(): Promise<{
           and(
             eq(taskTable.projectId, integration.projectId),
             isNotNull(taskTable.dueDate),
-            reminderDueCondition(now, leadTimeMinutes, integration.createdAt),
+            await reminderDueCondition(now, leadTimeMinutes, integration),
             isNull(taskReminderSentTable.id),
             or(isNull(columnTable.isFinal), eq(columnTable.isFinal, false)),
             ne(taskTable.status, "archived"),
@@ -67,16 +72,16 @@ export async function checkProjectWebhookReminders(): Promise<{
         );
 
       for (const task of tasks) {
-        const sentAt = new Date();
-        if (
-          !task.dueDate ||
-          !isReminderDue({
-            dueDate: task.dueDate,
-            leadTimeMinutes,
-            now: sentAt,
-          })
-        )
-          continue;
+        if (!task.dueDate) continue;
+        const remaining = reminderMinutes({
+          dueDate: task.dueDate,
+          dueDateTimeZone: task.dueDateTimeZone,
+          createdAt: task.createdAt,
+          integrationCreatedAt: integration.createdAt,
+          leadTimeMinutes,
+          now: new Date(),
+        });
+        if (remaining === null) continue;
 
         const [sentRecord] = await db
           .insert(taskReminderSentTable)
@@ -94,8 +99,9 @@ export async function checkProjectWebhookReminders(): Promise<{
           config,
           task.id,
           integration.projectId,
-          remainingLeadMinutes(task.dueDate, sentAt),
+          remaining,
           task.dueDate,
+          task.dueDateTimeZone,
         );
 
         if (!delivered) {

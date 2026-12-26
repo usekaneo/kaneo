@@ -4,6 +4,8 @@ import useGetProject from "@/hooks/queries/project/use-get-project";
 import useGetProjects from "@/hooks/queries/project/use-get-projects";
 import useGetTask from "@/hooks/queries/task/use-get-task";
 import { useGetActiveWorkspaceUsers } from "@/hooks/queries/workspace-users/use-get-active-workspace-users";
+import { displayDueDate } from "@/lib/display-due-date";
+import { useLocalDay } from "@/hooks/use-local-day";
 import {
   getDueDateStatus,
   isTaskCompleted,
@@ -23,6 +25,8 @@ export function useTaskProperties(
   const { data: labels = [] } = useGetLabelsByTask(taskId);
   const { data: workspaceProjects = [] } = useGetProjects({ workspaceId });
 
+  const dueDate = displayDueDate(task);
+  const today = useLocalDay(task?.dueDateTimeZone);
   const statusColumn = resolveTaskColumn(
     task?.status ?? "",
     columns,
@@ -41,9 +45,11 @@ export function useTaskProperties(
     assignee: workspaceUsers?.members?.find(
       (member) => member.userId === task?.userId,
     ),
+    dueDate,
     dueStatus: getDueDateStatus(
-      task?.dueDate ?? null,
+      dueDate,
       isTaskCompleted(task?.status ?? "", columns, task?.columnId),
+      today,
     ),
     canMoveTask:
       Boolean(task) &&

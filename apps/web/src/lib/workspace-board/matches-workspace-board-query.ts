@@ -1,8 +1,12 @@
 import type { WorkspaceBoardQuery } from "@/fetchers/task/get-workspace-board";
+import { workspaceDueTime } from "./workspace-due-time";
 import { UNASSIGNED_ASSIGNEE_FILTER } from "@/lib/task-filters/unassigned-assignee-filter";
 import type Task from "@/types/task";
 
-type QueryTask = Pick<Task, "projectId" | "status" | "priority" | "dueDate"> & {
+type QueryTask = Pick<
+  Task,
+  "projectId" | "status" | "priority" | "dueDate" | "dueDateTimeZone"
+> & {
   userId?: string | null;
 };
 
@@ -28,8 +32,8 @@ export function matchesWorkspaceBoardQuery(
     return false;
   }
   if (query.dueAfter || query.dueBefore) {
-    if (!task.dueDate) return false;
-    const due = new Date(task.dueDate).getTime();
+    const due = workspaceDueTime(task, query.dueDateFilterTimeZone);
+    if (due === null) return false;
     if (
       (query.dueAfter && due < new Date(query.dueAfter).getTime()) ||
       (query.dueBefore && due > new Date(query.dueBefore).getTime())

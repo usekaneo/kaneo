@@ -257,6 +257,7 @@ describe("mapIssue", () => {
       description: "Steps:\n\n- open app",
       priority: "high",
       dueDate: "2024-05-01T00:00:00.000Z",
+      dueDateTimeZone: "UTC",
       createdAt: "2024-04-01T08:30:00.000Z",
       assignee: { name: "Ada Lovelace", email: "ada@example.com" },
       labelKeys: ["l-bug"],

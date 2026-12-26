@@ -171,6 +171,26 @@ describe("taskMatchesFilters", () => {
     },
   );
 
+  it("uses the selected Monday in exact and week filters even where the instant is Sunday", () => {
+    const dueTask = task({
+      dueDate: "2026-10-18T10:00:00.000Z",
+      dueDateTimeZone: "Pacific/Kiritimati",
+    });
+    for (const [filter, expected] of [
+      ["exact:2026-10-19", true],
+      ["dueThisWeek", false],
+      ["dueNextWeek", true],
+    ] as const) {
+      expect(
+        taskMatchesFilters(
+          dueTask,
+          { ...noFilters, dueDate: [filter] },
+          context,
+        ),
+      ).toBe(expected);
+    }
+  });
+
   it("requires a value for every filtered custom field", () => {
     expect(
       taskMatchesFilters(

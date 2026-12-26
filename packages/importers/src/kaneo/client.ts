@@ -32,6 +32,7 @@ export type KaneoBoardTask = {
   priority: string | null;
   startDate?: string | null;
   dueDate?: string | null;
+  dueDateTimeZone?: string | null;
   position: number | null;
   createdAt?: string | null;
   userId: string | null;

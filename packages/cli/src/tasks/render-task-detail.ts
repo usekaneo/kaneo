@@ -39,7 +39,7 @@ export function renderTaskDetail(ui: Ui, view: TaskDetailView): string[] {
   const fit = (cell: Cell) =>
     renderCell(fitCell(cell, valueWidth, glyphs.ellipsis), ui);
   const priority = prioritySegments(ui, task.priority);
-  const due = dueSegments(ui, task.dueDate, view.statusFinal, now);
+  const due = dueSegments(ui, task, view.statusFinal, now);
   const labels =
     task.labels === null
       ? unavailable

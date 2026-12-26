@@ -7,6 +7,7 @@ import {
   startOfWeek,
 } from "date-fns";
 import { parseMultiselect } from "@/components/custom-fields/parse-multiselect";
+import { displayDueDate } from "@/lib/display-due-date";
 import type Task from "@/types/task";
 import type { BoardFilters } from "./board-filters";
 import { matchesDateCondition, parseDateCondition } from "./date-condition";
@@ -54,9 +55,10 @@ function matchesDueDate(
   context: TaskFilterContext,
 ) {
   if (dueDateFilter === DUE_DATE_FILTER_VALUES.noDueDate) return !task.dueDate;
-  if (!task.dueDate) return false;
+  const due = displayDueDate(task);
+  if (!due) return false;
   const condition = parseDateCondition(dueDateFilter);
-  if (condition) return matchesDateCondition(task.dueDate, condition);
+  if (condition) return matchesDateCondition(due, condition);
 
   const weeksAhead =
     dueDateFilter === DUE_DATE_FILTER_VALUES.dueThisWeek
@@ -67,7 +69,7 @@ function matchesDueDate(
   if (weeksAhead === null) return false;
 
   const reference = addWeeks(context.today, weeksAhead);
-  return isWithinInterval(parseISO(task.dueDate), {
+  return isWithinInterval(parseISO(due), {
     start: startOfWeek(reference, { weekStartsOn: context.weekStartsOn }),
     end: endOfWeek(reference, { weekStartsOn: context.weekStartsOn }),
   });

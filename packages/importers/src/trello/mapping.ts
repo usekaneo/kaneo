@@ -1,3 +1,4 @@
+import { mapDueDate } from "../map-due-date.js";
 import { checklistSection, joinSections, toIsoDate } from "../markdown.js";
 import type {
   ImportedColumn,
@@ -100,7 +101,6 @@ function mapCard(card: TrelloCard, context: CardContext): ImportedTask {
   const listIsOpen = context.openListIds.has(card.idList);
   const archived = Boolean(card.closed) || !listIsOpen;
   const startDate = toIsoDate(card.start);
-  const dueDate = toIsoDate(card.due);
   const createdAt = cardCreatedAt(card.id);
   const assignee = mapAssignee(card.idMembers ?? [], context);
 
@@ -113,7 +113,7 @@ function mapCard(card: TrelloCard, context: CardContext): ImportedTask {
     description: cardDescription(card, context.checklists.get(card.id) ?? []),
     priority: "no-priority",
     ...(startDate ? { startDate } : {}),
-    ...(dueDate ? { dueDate } : {}),
+    ...mapDueDate(card.due),
     ...(createdAt ? { createdAt } : {}),
     ...(assignee ? { assignee } : {}),
     labelKeys: [...new Set(card.idLabels ?? [])].filter((id) =>

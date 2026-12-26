@@ -98,7 +98,8 @@ const t1 = boardTask("t1", "to-do", {
   userId: "u1",
   assigneeName: "Ada",
   labels: [bug],
-  dueDate: "2026-03-01T00:00:00.000Z",
+  dueDate: "2026-03-08T05:00:00.000Z",
+  dueDateTimeZone: "America/New_York",
 });
 const t2 = boardTask("t2", "to-do", {
   position: 1,
@@ -403,7 +404,8 @@ describe("readProject", () => {
       title: "Task t1",
       description: "Description of t1",
       priority: "medium",
-      dueDate: "2026-03-01T00:00:00.000Z",
+      dueDate: "2026-03-08T05:00:00.000Z",
+      dueDateTimeZone: "America/New_York",
       createdAt: "2026-01-01T00:00:00.000Z",
       assignee: { name: "Ada", email: "ada@example.com" },
       labelKeys: ["Bug", "UI"],

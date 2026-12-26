@@ -3,10 +3,13 @@ import type { ScheduledTask } from "./scheduled-task.js";
 import { parseTaskDate } from "./timeline.js";
 
 function scheduleTask(task: PluginTask): ScheduledTask | null {
-  const parsedStart =
-    parseTaskDate(task.startDate) ?? parseTaskDate(task.dueDate);
-  const parsedEnd =
-    parseTaskDate(task.dueDate) ?? parseTaskDate(task.startDate);
+  const due = parseTaskDate(task.dueDay ?? task.dueDate);
+  const start =
+    task.startDate === task.dueDate
+      ? due
+      : parseTaskDate(task.startDay ?? task.startDate);
+  const parsedStart = start ?? due;
+  const parsedEnd = due ?? start;
 
   if (!parsedStart || !parsedEnd) return null;
 

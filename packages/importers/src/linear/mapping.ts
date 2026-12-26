@@ -1,3 +1,4 @@
+import { mapDueDate } from "../map-due-date.js";
 import { toIsoDate } from "../markdown.js";
 import type {
   ImportedComment,
@@ -51,7 +52,6 @@ export function mapIssue(
   comments: ImportedComment[],
 ): ImportedTask {
   const stateId = issue.state?.id;
-  const dueDate = toIsoDate(issue.dueDate);
   const createdAt = toIsoDate(issue.createdAt);
   const assignee = toPerson(issue.assignee);
   return {
@@ -61,7 +61,7 @@ export function mapIssue(
     title: issue.title,
     description: issue.description ?? "",
     priority: mapPriority(issue.priority),
-    ...(dueDate ? { dueDate } : {}),
+    ...mapDueDate(issue.dueDate),
     ...(createdAt ? { createdAt } : {}),
     ...(assignee ? { assignee } : {}),
     labelKeys: issue.labels.nodes.map((label) => label.id),

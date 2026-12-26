@@ -198,6 +198,7 @@ describe("mapPlaneProject", () => {
       priority: "high",
       startDate: "2026-01-05T00:00:00.000Z",
       dueDate: "2026-01-09T00:00:00.000Z",
+      dueDateTimeZone: "UTC",
       createdAt: "2026-01-01T10:00:00.000Z",
       labelKeys: [],
       comments: [],

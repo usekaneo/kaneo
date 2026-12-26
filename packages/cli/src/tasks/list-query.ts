@@ -1,6 +1,7 @@
 import { Result } from "effect";
 import type { BoardTask } from "../api/schemas.js";
 import { InvalidArgument } from "../errors/errors.js";
+import { displayDueDate } from "./due-date.js";
 import type { BoardColumnSummary, TaskSortField } from "./load-board.js";
 import { parseDateInput } from "./parse-date.js";
 
@@ -146,7 +147,9 @@ function sortKey(
     case "priority":
       return PRIORITY_RANK[task.priority] ?? 0;
     case "dueDate":
-      return task.dueDate ? new Date(task.dueDate).getTime() : null;
+      return task.dueDate
+        ? displayDueDate(task.dueDate, task.dueDateTimeZone).getTime()
+        : null;
     case "createdAt":
       return new Date(task.createdAt).getTime();
     case "title":
@@ -174,12 +177,13 @@ export function sortTasks(
   tasks: ReadonlyArray<BoardTask>,
   sort: TaskSort,
 ): BoardTask[] {
-  return [...tasks].sort(
-    (a, b) =>
-      compareKeys(
-        sortKey(a, sort.sortBy),
-        sortKey(b, sort.sortBy),
-        sort.sortOrder,
-      ) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
-  );
+  // Resolve each task's calendar day once, outside the comparison loop.
+  return tasks
+    .map((task) => ({ task, key: sortKey(task, sort.sortBy) }))
+    .sort(
+      (a, b) =>
+        compareKeys(a.key, b.key, sort.sortOrder) ||
+        (a.task.id < b.task.id ? -1 : a.task.id > b.task.id ? 1 : 0),
+    )
+    .map(({ task }) => task);
 }

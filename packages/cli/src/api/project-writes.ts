@@ -19,6 +19,7 @@ export const ProjectStatistics = Schema.Struct({
   totalTasks: Schema.Number,
   completionPercentage: Schema.Number,
   dueDate: NullableString,
+  dueDateTimeZone: Schema.optionalKey(NullableString),
 });
 export type ProjectStatistics = typeof ProjectStatistics.Type;
 

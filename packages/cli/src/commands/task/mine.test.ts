@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { AssignedTask } from "../../api/schemas.js";
+import { Schema } from "effect";
+import { AssignedTask } from "../../api/schemas.js";
 import { makeUi } from "../../render/ui.js";
 import { stringWidth } from "../../render/width.js";
 import { renderMine, toMineTaskJson } from "./mine.js";
@@ -65,6 +66,34 @@ describe("toMineTaskJson", () => {
 });
 
 describe("renderMine", () => {
+  it("shows a picked calendar day and keeps the original instant and zone in JSON", () => {
+    const dates = {
+      dueDate: "2026-10-07T10:00:00.000Z",
+      dueDateTimeZone: "Pacific/Kiritimati",
+    };
+    const decoded = Schema.decodeUnknownSync(AssignedTask)({
+      ...assigned(1, "Fix login"),
+      ...dates,
+    });
+    const task = toMineTaskJson(decoded, "ws_1", webUrl);
+    const renderAt = (instant: string) =>
+      renderMine(
+        ui(100),
+        [
+          {
+            workspaceId: "ws_1",
+            workspaceName: "Acme",
+            tasks: [task],
+            total: 1,
+          },
+        ],
+        new Date(instant),
+      ).join("\n");
+    expect(renderAt("2026-10-08T09:59:59Z")).toContain("◷ Today");
+    expect(renderAt("2026-10-08T10:00:00Z")).toContain("◷ Yesterday");
+    expect(task).toMatchObject(dates);
+  });
+
   const tasks = [
     toMineTaskJson(
       assigned(1, "Fix login redirect after device sign in"),

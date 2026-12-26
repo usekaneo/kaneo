@@ -178,23 +178,21 @@ export function initializeEventSubscriptions(): void {
     });
   });
 
-  subscribeToEvent<{
-    taskId: string;
-    userId: string | null;
-    oldDueDate: Date | null;
-    newDueDate: Date | null;
-    title: string;
-    projectId: string;
-  }>("task.due_date_changed", async (data) => {
-    await broadcastTaskDueDateChanged({
-      taskId: data.taskId,
-      projectId: data.projectId,
-      userId: data.userId,
-      title: data.title,
-      oldDueDate: data.oldDueDate,
-      newDueDate: data.newDueDate,
-    });
-  });
+  subscribeToEvent<TaskDueDateChangedEvent>(
+    "task.due_date_changed",
+    async (data) => {
+      await broadcastTaskDueDateChanged({
+        taskId: data.taskId,
+        projectId: data.projectId,
+        userId: data.userId,
+        title: data.title,
+        oldDueDate: data.oldDueDate,
+        newDueDate: data.newDueDate,
+        oldDueDateTimeZone: data.oldDueDateTimeZone,
+        newDueDateTimeZone: data.newDueDateTimeZone,
+      });
+    },
+  );
 
   subscribeToEvent<{
     taskId: string;

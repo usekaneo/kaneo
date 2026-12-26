@@ -17,6 +17,20 @@ const calendar = (tasks = [task], timeZone = "UTC") =>
   buildCalendar({ name: "Changes", timeZone, tasks });
 
 describe("iCalendar serialization", () => {
+  it("derives both ends from the selected calendar zone", () => {
+    const result = calendar([
+      {
+        ...task,
+        startDate: new Date("2026-04-08T00:00:00Z"),
+        dueDate: new Date("2026-04-08T01:00:00Z"),
+        dueDateTimeZone: "America/Los_Angeles",
+      },
+    ]);
+    expect(result).toContain(
+      "DTSTART;VALUE=DATE:20260407\r\nDTEND;VALUE=DATE:20260408",
+    );
+  });
+
   it("exports an inclusive all-day range with stable identity and revision timestamps", () => {
     const result = calendar([
       { ...task, startDate: new Date("2026-09-21T00:00:00Z") },

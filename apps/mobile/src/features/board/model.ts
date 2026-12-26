@@ -1,6 +1,7 @@
 import { i18n } from "@/lib/i18n";
 import type { BoardData, BoardTask } from "@/lib/api/types";
-import { isOverdue, ticketId } from "@/lib/format";
+import { displayDueDate } from "@/lib/display-due-date";
+import { isOverdue, ticketId, today } from "@/lib/format";
 import { STATUS_ARCHIVED, STATUS_PLANNED } from "@/lib/style";
 
 export const UNASSIGNED = "__unassigned__";
@@ -60,7 +61,11 @@ export function matches(
     !(task.labels ?? []).some((l) => f.labels.includes(l.name))
   )
     return false;
-  if (f.overdueOnly && (isFinal || !isOverdue(task.dueDate))) return false;
+  if (
+    f.overdueOnly &&
+    (isFinal || !isOverdue(displayDueDate(task), today(task.dueDateTimeZone)))
+  )
+    return false;
   return true;
 }
 

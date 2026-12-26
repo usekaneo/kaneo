@@ -1,33 +1,38 @@
+import { dueDateExpiration } from "../task/due-date-expiration";
+
+export { DAY_MS as DUE_DATE_DURATION_MS } from "@kaneo/calendar";
+
 const MINUTE_MS = 60 * 1000;
-// Stored due dates lack IANA timezone information, so 24 hours approximates a
-// calendar day; DST days can last 23 or 25 hours. Track exact semantics in #1783.
-export const DUE_DATE_DURATION_MS = 24 * 60 * MINUTE_MS;
-
 export const REMINDER_WINDOW_MINUTES = 24 * 60;
+export const MAX_REMINDER_LEAD_MINUTES = 30 * 24 * 60;
 
-export function remainingLeadMinutes(dueDate: Date, now: Date) {
-  return Math.ceil(
-    (dueDate.getTime() + DUE_DATE_DURATION_MS - now.getTime()) / MINUTE_MS,
-  );
-}
-
-export function isReminderDue({
+// Null means no delivery. Zero is the overdue notification.
+export function reminderMinutes({
   dueDate,
+  dueDateTimeZone,
   leadTimeMinutes,
   now,
+  createdAt,
+  integrationCreatedAt,
 }: {
   dueDate: Date;
+  dueDateTimeZone?: string | null;
   leadTimeMinutes: number;
   now: Date;
+  createdAt?: Date;
+  integrationCreatedAt?: Date;
 }) {
-  // Due dates represent a full day; reminders count back from its expiration.
-  const targetTime =
-    dueDate.getTime() + DUE_DATE_DURATION_MS - leadTimeMinutes * MINUTE_MS;
-  const elapsedSinceTarget = now.getTime() - targetTime;
+  const end = dueDateExpiration(dueDate, dueDateTimeZone).getTime();
+  const target = end - leadTimeMinutes * MINUTE_MS;
+  const elapsed = now.getTime() - target;
+  if (
+    elapsed < 0 ||
+    elapsed > REMINDER_WINDOW_MINUTES * MINUTE_MS ||
+    (leadTimeMinutes > 0 && now.getTime() >= end) ||
+    (createdAt && createdAt.getTime() > target) ||
+    (integrationCreatedAt && integrationCreatedAt.getTime() > target)
+  )
+    return null;
 
-  return (
-    (leadTimeMinutes === 0 || remainingLeadMinutes(dueDate, now) > 0) &&
-    elapsedSinceTarget >= 0 &&
-    elapsedSinceTarget <= REMINDER_WINDOW_MINUTES * MINUTE_MS
-  );
+  return Math.max(0, Math.ceil((end - now.getTime()) / MINUTE_MS));
 }

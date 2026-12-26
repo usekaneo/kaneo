@@ -20,9 +20,10 @@ import {
 import type { Ui } from "../../render/ui.js";
 import { resolveWorkspaceId } from "../../services/selection.js";
 import { Session } from "../../services/session.js";
+import { type DueDate, dueDateFields } from "../../tasks/due-date.js";
 import { ApiLayer } from "../api-layer.js";
 
-export type MineTaskJson = {
+export type MineTaskJson = DueDate & {
   readonly id: string;
   readonly ticketId: string | null;
   readonly number: number | null;
@@ -30,7 +31,6 @@ export type MineTaskJson = {
   readonly status: string;
   readonly statusName: string;
   readonly priority: string;
-  readonly dueDate: string | null;
   readonly projectId: string;
   readonly projectName: string;
   readonly projectSlug: string;
@@ -58,7 +58,7 @@ export function toMineTaskJson(
     status: task.status,
     statusName: task.statusName ?? task.status,
     priority: task.priority,
-    dueDate: task.dueDate,
+    ...dueDateFields(task),
     projectId: task.projectId,
     projectName: task.projectName,
     projectSlug: task.projectSlug,
@@ -117,7 +117,7 @@ export function renderMine(
       {
         header: "Due",
         optional: true,
-        cell: (task): Cell => dueSegments(ui, task.dueDate, false, now),
+        cell: (task): Cell => dueSegments(ui, task, false, now),
       },
       {
         header: "Project",

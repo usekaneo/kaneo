@@ -135,6 +135,7 @@ export async function getCalendarFeed(token: string) {
             ),
             startDate: taskTable.startDate,
             dueDate: taskTable.dueDate,
+            dueDateTimeZone: taskTable.dueDateTimeZone,
             createdAt: taskTable.createdAt,
             updatedAt: taskTable.updatedAt,
           })

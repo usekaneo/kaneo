@@ -11,6 +11,7 @@ export function moveWorkspaceTask<T extends ProjectWithTasks>(
   board: T,
   taskId: string,
   columnId: string,
+  viewerZone?: string,
 ): T {
   const target = board.columns.find((column) => column.id === columnId);
   const source = board.columns.find((column) =>
@@ -29,7 +30,10 @@ export function moveWorkspaceTask<T extends ProjectWithTasks>(
           tasks: column.tasks.filter((item) => item.id !== taskId),
         };
       if (column.id === target.id)
-        return { ...column, tasks: insertWorkspaceTask(column.tasks, task) };
+        return {
+          ...column,
+          tasks: insertWorkspaceTask(column.tasks, task, viewerZone),
+        };
       return column;
     }),
   };

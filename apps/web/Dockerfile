@@ -23,6 +23,7 @@ COPY patches ./patches
 COPY apps/web/package.json ./apps/web/
 COPY packages/typescript-config/package.json ./packages/typescript-config/
 COPY packages/libs/package.json ./packages/libs/
+COPY packages/calendar/package.json ./packages/calendar/
 COPY packages/permissions/package.json ./packages/permissions/
 COPY packages/editor/package.json ./packages/editor/
 COPY packages/plugin-sdk/package.json ./packages/plugin-sdk/
@@ -33,6 +34,7 @@ RUN pnpm install --frozen-lockfile
 # Copy only necessary source code
 COPY packages/typescript-config ./packages/typescript-config
 COPY packages/libs ./packages/libs
+COPY packages/calendar ./packages/calendar
 COPY packages/permissions ./packages/permissions
 COPY packages/editor ./packages/editor
 COPY packages/plugin-sdk ./packages/plugin-sdk
@@ -40,6 +42,9 @@ COPY i18n ./i18n
 COPY apps/web ./apps/web
 
 # Build the shared packages first
+WORKDIR /app/packages/calendar
+RUN pnpm run build
+
 WORKDIR /app/packages/permissions
 RUN pnpm run build
 

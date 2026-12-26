@@ -108,6 +108,7 @@ describe("mapIssue", () => {
       description: "Steps",
       priority: "high",
       dueDate: "2024-05-01T00:00:00.000Z",
+      dueDateTimeZone: "UTC",
       createdAt: "2024-04-01T06:30:00.000Z",
       assignee: { name: "Ada Lovelace" },
       labelKeys: ["auth", "ux"],

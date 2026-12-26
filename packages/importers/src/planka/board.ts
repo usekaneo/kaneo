@@ -1,3 +1,4 @@
+import { mapDueDate } from "../map-due-date.js";
 import { toIsoDate } from "../markdown.js";
 import type {
   ImportedColumn,
@@ -21,7 +22,6 @@ import {
   DEFAULT_PRIORITY,
   displayName,
   sortCards,
-  toDueDate,
   UNTITLED_COLUMN,
 } from "./mapping.js";
 
@@ -101,7 +101,6 @@ export function mapBoard(
     ];
     for (const labelId of labelKeys) usedLabelIds.add(labelId);
 
-    const dueDate = toDueDate(card);
     const createdAt = toIsoDate(card.createdAt);
 
     return {
@@ -114,7 +113,7 @@ export function mapBoard(
         checklistItems,
       ),
       priority: DEFAULT_PRIORITY,
-      ...(dueDate ? { dueDate } : {}),
+      ...mapDueDate(card.dueDate),
       ...(createdAt ? { createdAt } : {}),
       ...(assignee ? { assignee } : {}),
       labelKeys,

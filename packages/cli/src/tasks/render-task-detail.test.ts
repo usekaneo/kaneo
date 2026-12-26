@@ -44,6 +44,18 @@ const task: TaskViewJson = {
 };
 
 describe("renderTaskDetail", () => {
+  it.each([
+    ["Asia/Bangkok", "Yesterday"],
+    ["America/Los_Angeles", "Today"],
+  ])("interprets the current day in %s", (dueDateTimeZone, label) => {
+    const lines = renderTaskDetail(ui, {
+      task: { ...task, dueDate: "2026-04-06", dueDateTimeZone },
+      statusFinal: false,
+      now: new Date("2026-04-06T17:00:00Z"),
+    });
+    expect(lines).toContain(`    Due        ◷ ${label}`);
+  });
+
   it("renders the card and the description at 80 columns", () => {
     expect(renderTaskDetail(ui, { task, statusFinal: false, now })).toEqual([
       "",

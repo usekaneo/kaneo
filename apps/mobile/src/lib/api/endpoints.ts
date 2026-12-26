@@ -49,6 +49,15 @@ const del = <T>(
   query?: Record<string, string | undefined>,
 ) => request<T>(path, { method: "DELETE", body, query });
 
+function pickerTimeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    // Older devices can still send the original timestamp.
+    return undefined;
+  }
+}
+
 /** Kaneo REST API. Every route lives under `/api`; Better Auth routes are under `/api/auth`. */
 export const api = {
   // --- User ---
@@ -204,7 +213,12 @@ export const api = {
   descriptionPage: (id: string, offset: number, version?: string) =>
     get<DescriptionPage>(`api/task/${id}/description`, { offset, version }),
   createTask: (projectId: string, body: CreateTaskBody) =>
-    post<Task>(`api/task/${projectId}`, body),
+    post<Task>(`api/task/${projectId}`, {
+      ...body,
+      dueDateTimeZone: body.dueDate
+        ? (body.dueDateTimeZone ?? pickerTimeZone())
+        : undefined,
+    }),
   deleteTask: (id: string) => del<unknown>(`api/task/${id}`),
   updateTitle: (id: string, title: string) =>
     put<Task>(`api/task/title/${id}`, { title }),
@@ -223,9 +237,7 @@ export const api = {
   updateDueDate: (id: string, dueDate: string | null) =>
     put<Task>(`api/task/due-date/${id}`, {
       dueDate,
-      dueDateTimeZone: dueDate
-        ? Intl.DateTimeFormat().resolvedOptions().timeZone
-        : undefined,
+      dueDateTimeZone: dueDate ? pickerTimeZone() : undefined,
     }),
   updateStartDate: (id: string, startDate: string | null) =>
     request<Task>(`api/task/${id}`, {

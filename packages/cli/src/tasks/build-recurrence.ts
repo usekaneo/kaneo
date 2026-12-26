@@ -2,24 +2,12 @@ import { Result } from "effect";
 import type { TaskRecurrence } from "../api/schemas.js";
 import { InvalidArgument } from "../errors/errors.js";
 import { parseWeekdays } from "./parse-weekdays.js";
+import { isTimeZone } from "./time-zone.js";
 
 export const FREQUENCIES = ["daily", "weekly", "monthly", "yearly"] as const;
 export type Frequency = (typeof FREQUENCIES)[number];
 
 const MAX_INTERVAL = 99;
-
-function isTimeZone(value: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: value });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export function localTimeZone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone;
-}
 
 export function buildRecurrence(options: {
   readonly frequency: Frequency;

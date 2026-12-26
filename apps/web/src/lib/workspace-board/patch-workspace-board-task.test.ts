@@ -48,6 +48,29 @@ function board() {
 }
 
 describe("patchWorkspaceBoardTask", () => {
+  it("keeps the filtered server order after a title edit", () => {
+    const current = board();
+    const [clamped, legacy] = current.columns[0].tasks;
+    clamped.dueDate = "2026-10-06T03:00:00Z";
+    clamped.dueDateTimeZone = "America/Los_Angeles";
+    legacy.dueDate = "2026-10-05T13:00:00Z";
+    const edited = patchWorkspaceBoardTask(
+      current,
+      "a",
+      { title: "Edited" },
+      {
+        query: {
+          dueAfter: "2026-10-05T07:00:00Z",
+          dueBefore: "2026-10-12T06:59:59Z",
+          dueDateFilterTimeZone: "America/Los_Angeles",
+        },
+      },
+    );
+    expect(edited?.columns[0].tasks.map((t) => t.id)).toEqual(["a", "b"]);
+    const raw = patchWorkspaceBoardTask(current, "a", { title: "Edited" });
+    expect(raw?.columns[0].tasks.map((t) => t.id)).toEqual(["b", "a"]);
+  });
+
   it("moves the task into the column of its new status and keeps board identity", () => {
     const next = patchWorkspaceBoardTask(board(), "a", {
       status: "doing",

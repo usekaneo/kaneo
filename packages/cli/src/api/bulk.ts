@@ -20,6 +20,7 @@ export const bulkUpdateTasks = Effect.fnUntraced(function* (body: {
   readonly taskIds: ReadonlyArray<string>;
   readonly operation: BulkOperation;
   readonly value?: string | null;
+  readonly dueDateTimeZone?: string;
 }) {
   const api = yield* KaneoApi;
   return yield* api.request("PATCH", "/api/task/bulk", BulkResult, { body });

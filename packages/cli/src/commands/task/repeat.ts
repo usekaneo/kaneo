@@ -11,8 +11,8 @@ import {
   buildRecurrence,
   FREQUENCIES,
   type Frequency,
-  localTimeZone,
 } from "../../tasks/build-recurrence.js";
+import { localTimeZone } from "../../tasks/time-zone.js";
 import { formatRecurrence } from "../../tasks/format-recurrence.js";
 import { keepCurrentRule } from "../../tasks/keep-current-rule.js";
 import { renderTaskChange } from "../../tasks/render-task-change.js";

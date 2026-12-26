@@ -36,8 +36,16 @@ export function PropertiesRail({
   className,
 }: PropertiesRailProps) {
   const { t } = useTranslation();
-  const { task, project, labels, status, assignee, dueStatus, canMoveTask } =
-    useTaskProperties(taskId, projectId, workspaceId);
+  const {
+    task,
+    project,
+    labels,
+    status,
+    assignee,
+    dueDate,
+    dueStatus,
+    canMoveTask,
+  } = useTaskProperties(taskId, projectId, workspaceId);
 
   if (!task) return null;
 
@@ -135,17 +143,15 @@ export function PropertiesRail({
                 data-task-action="dueDate"
                 className={cn("flex-none", dueDateTextClass[dueStatus])}
               >
-                <Calendar
-                  className={cn(!task.dueDate && "text-muted-foreground")}
-                />
+                <Calendar className={cn(!dueDate && "text-muted-foreground")} />
                 <span
                   className={cn(
                     "truncate",
-                    !task.dueDate && "text-muted-foreground",
+                    !dueDate && "text-muted-foreground",
                   )}
                 >
-                  {task.dueDate
-                    ? formatDateShort(task.dueDate)
+                  {dueDate
+                    ? formatDateShort(dueDate)
                     : t("tasks:dueDate.label")}
                 </span>
                 <TaskRecurrenceBadge task={task} asText />

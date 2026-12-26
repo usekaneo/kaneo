@@ -2,17 +2,17 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   nextOccurrenceDate,
   nextOccurrenceDates,
+  type RecurrenceRule,
 } from "./next-occurrence-date";
-import type { TaskRecurrence } from "./schema";
 
 const rule = (
-  frequency: TaskRecurrence["frequency"],
+  frequency: RecurrenceRule["frequency"],
   interval = 1,
   timeZone = "UTC",
   weekdays?: number[],
-): TaskRecurrence => ({ frequency, interval, timeZone, weekdays });
+): RecurrenceRule => ({ frequency, interval, timeZone, weekdays });
 
-const next = (iso: string, recurrence: TaskRecurrence) =>
+const next = (iso: string, recurrence: RecurrenceRule) =>
   nextOccurrenceDate(new Date(iso), recurrence).toISOString();
 
 describe("nextOccurrenceDate", () => {
@@ -97,6 +97,20 @@ describe("nextOccurrenceDate", () => {
 });
 
 describe("nextOccurrenceDates", () => {
+  it("keeps a late task on its next day when that day's final hour is skipped", () => {
+    // Nuuk skips from 22:59:59 on March 28 to midnight on March 29.
+    const dates = nextOccurrenceDates(
+      {
+        startDate: new Date("2026-03-28T01:00:00Z"),
+        dueDate: new Date("2026-03-28T01:30:00Z"),
+      },
+      rule("daily", 1, "America/Nuuk"),
+      new Date("2026-03-28T01:30:00Z"),
+    );
+    const lastInstant = new Date("2026-03-29T00:59:59.999Z");
+    expect(dates).toEqual({ startDate: lastInstant, dueDate: lastInstant });
+  });
+
   it("keeps the gap between the start and due dates", () => {
     const dates = nextOccurrenceDates(
       {
@@ -110,6 +124,20 @@ describe("nextOccurrenceDates", () => {
       startDate: new Date("2026-10-12T00:00:00.000Z"),
       dueDate: new Date("2026-10-16T00:00:00.000Z"),
     });
+  });
+
+  it("keeps the range valid when the next day's start falls in the spring gap", () => {
+    // New York jumps from 01:59 to 03:00. A 02:30 start would land after 03:15.
+    const dates = nextOccurrenceDates(
+      {
+        startDate: new Date("2026-03-07T07:30:00Z"),
+        dueDate: new Date("2026-03-07T08:15:00Z"),
+      },
+      rule("daily", 1, "America/New_York"),
+      new Date("2026-03-07T08:15:00Z"),
+    );
+    const end = new Date("2026-03-08T07:15:00Z");
+    expect(dates).toEqual({ startDate: end, dueDate: end });
   });
 
   it("repeats from the completion time when there is no due date", () => {

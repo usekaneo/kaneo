@@ -4,10 +4,10 @@ import db from "../../database";
 import { columnTable, projectTable, taskTable } from "../../database/schema";
 import createActivities from "../../activity/controllers/create-activities";
 import { publishEvent } from "../../events";
-import {
-  validateAndParseDate,
-  validateDateRange,
-} from "../../utils/validate-dates";
+import { validateAndParseDate } from "../../utils/validate-dates";
+import { parseDueDate } from "../parse-due-date";
+import { isTimeZone } from "../is-time-zone";
+import { dueDateResolver } from "./resolve-due-date";
 import { filterUsersWithProjectAccess } from "../../project-access/filter-users-with-project-access";
 import {
   NO_PROJECT_ACCESS,
@@ -26,6 +26,7 @@ export type ImportTask = {
   priority?: string;
   startDate?: string | null;
   dueDate?: string | null;
+  dueDateTimeZone?: string | null;
   userId?: string | null;
 };
 
@@ -91,15 +92,22 @@ async function importTasks(
     }
 
     let startDate: Date | null;
-    let dueDate: Date | null;
+    let due: ReturnType<typeof parseDueDate>;
     try {
+      if (
+        taskData.dueDateTimeZone != null &&
+        !isTimeZone(taskData.dueDateTimeZone)
+      ) {
+        throw new HTTPException(400, { message: "Unknown dueDateTimeZone" });
+      }
       startDate = taskData.startDate
         ? validateAndParseDate(taskData.startDate, "startDate")
         : null;
-      dueDate = taskData.dueDate
-        ? validateAndParseDate(taskData.dueDate, "dueDate")
-        : null;
-      validateDateRange(startDate, dueDate);
+      due = parseDueDate(taskData.dueDate || null, taskData.dueDateTimeZone);
+      due.dueDate = dueDateResolver(
+        due.dueDate,
+        due.dueDateTimeZone,
+      )(startDate);
     } catch (error) {
       if (!(error instanceof HTTPException) || error.status !== 400)
         throw error;
@@ -159,7 +167,7 @@ async function importTasks(
             status,
             columnId: column?.id ?? null,
             startDate,
-            dueDate,
+            ...due,
             description: taskData.description || "",
             priority,
             number: taskNumber,

@@ -12,6 +12,8 @@ import { PullRequestStatusIcon } from "@/components/task/task-pull-requests/pull
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Dialog, DialogClose, DialogPopup } from "@/components/ui/dialog";
 import { usePublicTaskDescription } from "@/hooks/queries/task/use-public-task-description";
+import { displayDueDate } from "@/lib/display-due-date";
+import { useLocalDay } from "@/hooks/use-local-day";
 import {
   dueDateStatusColors,
   getDueDateStatus,
@@ -55,6 +57,7 @@ export function PublicTaskDetailModal({
 }: PublicTaskDetailModalProps) {
   const { t } = useTranslation();
   const descriptionQuery = usePublicTaskDescription(task, open);
+  const today = useLocalDay(task?.dueDateTimeZone);
   const description = task?.descriptionDeferred
     ? descriptionQuery.isError
       ? undefined
@@ -77,9 +80,11 @@ export function PublicTaskDetailModal({
   const statusLabel = task.status
     ? getStatusDisplayLabel(task.status, column?.name)
     : "";
+  const dueDate = displayDueDate(task);
   const dueStatus = getDueDateStatus(
-    task.dueDate,
+    dueDate,
     column?.isFinal ?? isTaskCompleted(task.status),
+    today,
   );
   const priorityLabel =
     task.priority != null && task.priority !== ""
@@ -127,7 +132,7 @@ export function PublicTaskDetailModal({
                   </div>
                 )}
 
-                {task.dueDate && dueStatus !== "no-due-date" && (
+                {dueDate && dueStatus !== "no-due-date" && (
                   <div
                     className={`flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-md ${dueDateStatusColors[dueStatus]}`}
                   >
@@ -142,7 +147,7 @@ export function PublicTaskDetailModal({
                     )}
                     <span>
                       {t("publicProject:taskDetail.dueWithDate", {
-                        date: formatDateShort(task.dueDate),
+                        date: formatDateShort(dueDate),
                       })}
                     </span>
                   </div>
@@ -301,13 +306,13 @@ export function PublicTaskDetailModal({
                   {formatDateMedium(task.createdAt)}
                 </div>
               </div>
-              {task.dueDate && dueStatus !== "no-due-date" && (
+              {dueDate && dueStatus !== "no-due-date" && (
                 <div>
                   <div className="text-xs text-muted-foreground mb-1">
                     {t("publicProject:taskDetail.dueDateLabel")}
                   </div>
                   <div className="text-sm text-foreground">
-                    {formatDateMedium(task.dueDate)}
+                    {formatDateMedium(dueDate)}
                   </div>
                 </div>
               )}

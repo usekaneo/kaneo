@@ -1,4 +1,6 @@
 import type Task from "@/types/task";
+import { displayDueDate } from "./display-due-date";
+import { parseTaskDate } from "./task-schedule";
 
 export type SortField =
   | "position"
@@ -32,6 +34,15 @@ export function sortTasks(tasks: Task[], config: SortConfig): Task[] {
     return tasks;
   }
 
+  const dueTimes =
+    config.field === "dueDate"
+      ? new Map(
+          tasks.map((task) => [
+            task,
+            parseTaskDate(displayDueDate(task))?.getTime(),
+          ]),
+        )
+      : undefined;
   const sorted = [...tasks].sort((a, b) => {
     let comparison = 0;
 
@@ -42,8 +53,8 @@ export function sortTasks(tasks: Task[], config: SortConfig): Task[] {
         break;
       }
       case "dueDate": {
-        const aDate = a.dueDate ? new Date(a.dueDate).getTime() : 0;
-        const bDate = b.dueDate ? new Date(b.dueDate).getTime() : 0;
+        const aDate = dueTimes?.get(a) ?? 0;
+        const bDate = dueTimes?.get(b) ?? 0;
         if (!a.dueDate && !b.dueDate) comparison = 0;
         else if (!a.dueDate) comparison = 1;
         else if (!b.dueDate) comparison = -1;

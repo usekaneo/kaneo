@@ -9,6 +9,7 @@ import {
   userTable,
 } from "../database/schema";
 import {
+  emailDueDate,
   getInitials,
   resolveColumnIcon,
   resolveDueStatus,
@@ -52,6 +53,7 @@ export async function resolveEmailTask(
       title: taskTable.title,
       priority: taskTable.priority,
       dueDate: taskTable.dueDate,
+      dueDateTimeZone: taskTable.dueDateTimeZone,
       status: taskTable.status,
       columnId: taskTable.columnId,
       projectId: taskTable.projectId,
@@ -102,9 +104,14 @@ export async function resolveEmailTask(
       color: resolveLabelColor(label.color),
     })),
     priority: resolvePriority(task.priority),
-    dueDate: task.dueDate ?? undefined,
+    dueDate: emailDueDate(task.dueDate, task.dueDateTimeZone),
     dueStatus: task.dueDate
-      ? resolveDueStatus(task.dueDate, column?.isFinal ?? false)
+      ? resolveDueStatus(
+          task.dueDate,
+          column?.isFinal ?? false,
+          new Date(),
+          task.dueDateTimeZone,
+        )
       : undefined,
     assigneeInitials: getInitials(task.assigneeName),
     column: column

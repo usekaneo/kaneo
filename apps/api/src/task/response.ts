@@ -3,6 +3,11 @@ import { taskRecurrenceSchema } from "./recurrence/schema";
 
 const priorityDescription = "One of: no-priority, low, medium, high, urgent.";
 
+export const dueDateTimeZoneSchema = z.string().nullable().optional().openapi({
+  description:
+    "Time zone of the selected due day. Read dueDate in this zone to display the calendar date. Null for timestamps with no recorded zone.",
+});
+
 export const taskSchema = z
   .object({
     id: z.string(),
@@ -29,6 +34,7 @@ export const taskSchema = z
     priority: z.string().openapi({ description: priorityDescription }),
     startDate: nullableResponseTimestamp,
     dueDate: nullableResponseTimestamp,
+    dueDateTimeZone: dueDateTimeZoneSchema,
     recurrence: z.union([taskRecurrenceSchema, z.null()]).optional(),
     createdAt: responseTimestamp,
     customFields: z
@@ -121,6 +127,7 @@ export const boardTaskSchema = z
     priority: z.string().openapi({ description: priorityDescription }),
     startDate: nullableResponseTimestamp,
     dueDate: nullableResponseTimestamp,
+    dueDateTimeZone: dueDateTimeZoneSchema,
     recurrence: z.union([taskRecurrenceSchema, z.null()]),
     position: z.number().nullable(),
     createdAt: responseTimestamp,
@@ -254,6 +261,7 @@ export const taskExportSchema = z
           status: z.string(),
           priority: z.string(),
           dueDate: z.string().nullable().openapi({ format: "date-time" }),
+          dueDateTimeZone: dueDateTimeZoneSchema,
           startDate: z.string().nullable().openapi({ format: "date-time" }),
           userId: z.string().nullable(),
           labels: z
@@ -340,6 +348,7 @@ export const assignedTasksSchema = z
           statusIcon: z.string().nullable(),
           priority: z.string().openapi({ description: priorityDescription }),
           dueDate: nullableResponseTimestamp,
+          dueDateTimeZone: dueDateTimeZoneSchema,
           projectName: z.string(),
           projectSlug: z.string(),
           projectIcon: z.string().nullable(),

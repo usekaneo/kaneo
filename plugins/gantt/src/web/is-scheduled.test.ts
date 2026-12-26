@@ -39,6 +39,7 @@ describe("isScheduled", () => {
       task({ id: "none" }),
       task({ id: "start", startDate: "2026-09-01" }),
       task({ id: "due", dueDate: "2026-09-02" }),
+      task({ id: "calendar", dueDay: "2026-09-03" }),
       task({ id: "broken", startDate: "not a date" }),
     ];
     expect(tasks.filter(isScheduled).map((item) => item.id)).toEqual(

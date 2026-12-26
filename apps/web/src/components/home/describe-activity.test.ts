@@ -2,6 +2,7 @@ import english from "@i18n/en-US.json";
 import { createInstance } from "i18next";
 import { describe, expect, it } from "vite-plus/test";
 import type { WorkspaceActivity } from "@/fetchers/activity/get-workspace-activities";
+import { formatDateMedium } from "@/lib/format";
 import { describeActivity } from "./describe-activity";
 
 const t = (key: string, options?: Record<string, unknown>) =>
@@ -144,6 +145,29 @@ describe("describeActivity", () => {
         t,
       ),
     ).toBe("activity:clearedDueDate");
+  });
+
+  it("shows each due day in the zone where it was selected", () => {
+    const instant = "2026-04-05T17:00:00.000Z";
+    expect(
+      describeActivity(
+        activity({
+          type: "due_date_changed",
+          eventData: {
+            oldDueDate: instant,
+            oldDueDateTimeZone: "America/New_York",
+            newDueDate: instant,
+            newDueDateTimeZone: "Asia/Bangkok",
+          },
+        }),
+        t,
+      ),
+    ).toBe(
+      t("activity:changedDueDate", {
+        from: formatDateMedium("2026-04-05"),
+        to: formatDateMedium("2026-04-06"),
+      }),
+    );
   });
 
   it("uses configured status names and falls back for deleted columns", () => {

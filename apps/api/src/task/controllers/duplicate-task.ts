@@ -1,3 +1,4 @@
+import { nextOccurrenceDates } from "@kaneo/calendar";
 import { createId } from "@paralleldrive/cuid2";
 import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
@@ -29,7 +30,7 @@ import {
   filterAssignableUsers,
   NOT_ASSIGNABLE,
 } from "../../utils/assert-assignable-user";
-import { nextOccurrenceDates } from "../recurrence/next-occurrence-date";
+import { canonicalTimeZone } from "../is-time-zone";
 import { OccurrenceProjectChangedError } from "../recurrence/occurrence-project-changed-error";
 import { taskIsCompleted } from "../task-is-completed";
 import {
@@ -346,6 +347,7 @@ async function duplicateTask({
       // creates one next task. Dates come from the same locked row, so an edit
       // to the rule or due date cannot pair one with the other's old value.
       let recurrence: (typeof taskTable.$inferSelect)["recurrence"] = null;
+      let dueDateTimeZone = sourceTask.dueDateTimeZone;
       let dates = {
         startDate: sourceTask.startDate,
         dueDate: sourceTask.dueDate,
@@ -356,6 +358,7 @@ async function duplicateTask({
             projectId: taskTable.projectId,
             startDate: taskTable.startDate,
             dueDate: taskTable.dueDate,
+            dueDateTimeZone: taskTable.dueDateTimeZone,
             recurrence: taskTable.recurrence,
           })
           .from(taskTable)
@@ -375,9 +378,14 @@ async function duplicateTask({
           throw new OccurrenceProjectChangedError();
         }
         recurrence = claimed.recurrence;
+        // Advance the day the user actually selected. Interpreting its midnight
+        // in a rule farther west could repeat the completed day.
+        dueDateTimeZone =
+          (claimed.dueDate && claimed.dueDateTimeZone) ??
+          canonicalTimeZone(recurrence.timeZone);
         dates = nextOccurrenceDates(
           claimed,
-          claimed.recurrence,
+          { ...recurrence, timeZone: dueDateTimeZone ?? recurrence.timeZone },
           occurrence.completedAt,
         );
         await tx
@@ -409,6 +417,7 @@ async function duplicateTask({
             status === "archived" &&
             sourceTask.completedBeforeArchive,
           ...dates,
+          dueDateTimeZone,
           recurrence,
           description,
           priority: sourceTask.priority,

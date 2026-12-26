@@ -25,6 +25,7 @@ export async function writeImportTasks(
         priority: task.priority,
         startDate: task.startDate,
         dueDate: task.dueDate,
+        dueDateTimeZone: task.dueDateTimeZone,
         createdAt: task.createdAt,
         userId: task.userId,
       })),

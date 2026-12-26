@@ -1,3 +1,5 @@
+import { TZDate } from "@date-fns/tz";
+import { differenceInCalendarDays } from "date-fns/differenceInCalendarDays";
 import type {
   BoardColumnIcon,
   TaskCardDueStatus,
@@ -80,14 +82,29 @@ export function resolvePriority(
     : undefined;
 }
 
+// The mail renderer formats date-only strings in UTC. Give it the calendar
+// day selected on the task instead of the UTC day containing that midnight.
+export function emailDueDate(dueDate: Date | null, timeZone?: string | null) {
+  if (!dueDate) return undefined;
+  return timeZone
+    ? new TZDate(dueDate.getTime(), timeZone).toISOString().slice(0, 10)
+    : dueDate;
+}
+
 export function resolveDueStatus(
   dueDate: Date,
   isCompleted: boolean,
   now = new Date(),
+  timeZone?: string | null,
 ): TaskCardDueStatus {
   if (isCompleted) return "far-future";
 
-  const days = Math.ceil((dueDate.getTime() - now.getTime()) / DAY_MS);
+  const days = timeZone
+    ? differenceInCalendarDays(
+        new TZDate(dueDate.getTime(), timeZone),
+        new TZDate(now.getTime(), timeZone),
+      )
+    : Math.ceil((dueDate.getTime() - now.getTime()) / DAY_MS);
   if (days < 0) return "overdue";
   if (days <= 3) return "due-soon";
   return "far-future";

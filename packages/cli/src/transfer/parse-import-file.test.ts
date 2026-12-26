@@ -1,8 +1,57 @@
-import { Result } from "effect";
+import { Result, Schema } from "effect";
 import { describe, expect, it } from "vite-plus/test";
+import { TaskExport } from "../api/export-import.js";
+import { planImport } from "./import-plan.js";
 import { parseImportDocument } from "./parse-import-file.js";
 
 describe("parseImportDocument", () => {
+  it("round-trips an exported calendar selection without rewriting older timestamps", () => {
+    const base = {
+      title: "Test",
+      description: "",
+      status: "planned",
+      priority: "low",
+      dueDate: "2026-10-07T10:00:00.000Z",
+      startDate: null,
+      userId: null,
+    };
+    const tasks = [
+      { ...base, dueDateTimeZone: "Pacific/Kiritimati" },
+      { ...base, dueDateTimeZone: null },
+      base,
+    ];
+    const document = Schema.decodeUnknownSync(TaskExport)({
+      project: {
+        name: "Kaneo",
+        slug: "kan",
+        description: null,
+        exportedAt: base.dueDate,
+      },
+      tasks: tasks.map((task) => ({ ...task, labels: [] })),
+    });
+    const candidates = Result.getOrThrow(
+      parseImportDocument(JSON.stringify(document), "-"),
+    );
+    expect(planImport(candidates, []).tasks).toStrictEqual(tasks);
+  });
+
+  it("allows later starts on the same calendar day in the due zone", () => {
+    const content = JSON.stringify([
+      {
+        title: "UTC",
+        startDate: "2026-10-08T22:00:00Z",
+        dueDate: "2026-10-08",
+      },
+      {
+        title: "Hawaii",
+        startDate: "2026-10-09T08:00:00Z",
+        dueDate: "2026-10-08",
+        dueDateTimeZone: "Pacific/Honolulu",
+      },
+    ]);
+    expect(Result.isSuccess(parseImportDocument(content, "-"))).toBe(true);
+  });
+
   it("accepts a UTF-8 byte order mark and valid leap days", () => {
     const content =
       '\uFEFF[{"title":"Test","dueDate":"2024-02-29T00:30:00+02:00"}]';
@@ -12,6 +61,14 @@ describe("parseImportDocument", () => {
   });
 
   it.each([
+    { dueDateTimeZone: "Europe/Berlin" },
+    { dueDate: "2026-10-08", dueDateTimeZone: "Invalid/Zone" },
+    { startDate: "2026-10-08T12:00:00Z", dueDate: "2026-10-08T10:00:00Z" },
+    {
+      startDate: "2026-10-08T10:00:00Z",
+      dueDate: "2026-10-08",
+      dueDateTimeZone: "Pacific/Kiritimati",
+    },
     { dueDate: "2026-02-29" },
     { startDate: "2024-04-31T00:00:00Z" },
     { startDate: "2026-10-12", dueDate: "2026-10-10" },

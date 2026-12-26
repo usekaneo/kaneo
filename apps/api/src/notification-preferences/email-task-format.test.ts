@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  emailDueDate,
   getInitials,
   resolveColumnIcon,
   resolveDueStatus,
@@ -47,6 +48,30 @@ describe("email task format", () => {
     expect(resolveDueStatus(new Date("2026-10-10T12:00:00Z"), true, now)).toBe(
       "far-future",
     );
+  });
+
+  it("keeps the selected calendar day in email and expires it at the next local midnight", () => {
+    const instant = new Date("2026-04-05T17:00:00Z");
+    expect(emailDueDate(instant, "Asia/Bangkok")).toBe("2026-04-06");
+    expect(emailDueDate(instant, null)).toBe(instant);
+    expect(emailDueDate(null, null)).toBeUndefined();
+    const spring = new Date("2026-03-08T05:00:00Z");
+    expect(
+      resolveDueStatus(
+        spring,
+        false,
+        new Date("2026-03-09T03:59:59Z"),
+        "America/New_York",
+      ),
+    ).toBe("due-soon");
+    expect(
+      resolveDueStatus(
+        spring,
+        false,
+        new Date("2026-03-09T04:00:00Z"),
+        "America/New_York",
+      ),
+    ).toBe("overdue");
   });
 
   it("builds initials like the web app", () => {

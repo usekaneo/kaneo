@@ -165,6 +165,12 @@ describe("formatComment", () => {
 });
 
 describe("toDueDate", () => {
+  it("keeps a bare day distinguishable from a timestamp for the standalone importer", () => {
+    expect(toDueDate(card({ id: "a", dueDate: "2026-03-04" }))).toBe(
+      "2026-03-04",
+    );
+  });
+
   it("normalizes a valid due date", () => {
     expect(
       toDueDate(card({ id: "a", dueDate: "2026-03-04T10:00:00.000Z" })),

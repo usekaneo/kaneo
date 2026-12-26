@@ -148,6 +148,7 @@ export type Project = {
     completionPercentage?: number;
     totalTasks?: number;
     dueDate?: string | null;
+    dueDateTimeZone?: string | null;
   } | null;
 };
 
@@ -162,6 +163,7 @@ export type BoardTask = {
   priority?: string | null;
   startDate?: string | null;
   dueDate?: string | null;
+  dueDateTimeZone?: string | null;
   position?: number | null;
   createdAt?: string | null;
   userId?: string | null;
@@ -219,6 +221,7 @@ export type Task = {
   priority?: string | null;
   startDate?: string | null;
   dueDate?: string | null;
+  dueDateTimeZone?: string | null;
   createdAt?: string | null;
   workspaceId?: string | null;
   columnId?: string | null;
@@ -242,6 +245,7 @@ export type AssignedTask = {
   statusIcon?: string | null;
   priority?: string | null;
   dueDate?: string | null;
+  dueDateTimeZone?: string | null;
   projectName: string;
   projectIcon?: string | null;
   projectSlug: string;
@@ -445,6 +449,7 @@ export type CreateTaskBody = {
   description: string;
   startDate?: string | null;
   dueDate?: string | null;
+  dueDateTimeZone?: string | null;
   priority: string;
   status: string;
   userId?: string | null;

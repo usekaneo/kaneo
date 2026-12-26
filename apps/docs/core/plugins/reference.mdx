@@ -320,7 +320,7 @@ All hooks come from `@kaneo/plugin-sdk/web` and only work inside Kaneo's web app
 | `useTasks(projectId)` | `{ data, isLoading, error }` with the project's tasks |
 | `useProject(projectId)` | `{ data, isLoading, error }` with `{ id, workspaceId, name, slug, columns }`. `columns` lists `{ id, name, slug, isFinal }` in board order. |
 | `useProjectView()` | `{ tasks, allTasks, isLoading, error }` for the open project view, with Kaneo's search and filters applied to `tasks`. Only works inside a project view and its `display` component. |
-| `useUpdateTask()` | `updateTask(taskId, changes)`, which updates a task and keeps Kaneo's views in sync. `changes` can hold `title`, `description`, `status`, `priority`, `assigneeId`, `startDate`, and `dueDate` (ISO strings or `null` for dates). |
+| `useUpdateTask()` | `updateTask(taskId, changes)`, which updates a task and keeps Kaneo's views in sync. `changes` can hold `title`, `description`, `status`, `priority`, `assigneeId`, `startDate`, and `dueDate` (ISO strings or `null` for dates). For a [calendar due date](/core/functional/plan-and-execute-tasks#when-a-task-is-due), send `dueDateTimeZone` with `dueDate`. |
 | `useToast()` | `{ success, error, info }`, each taking a message |
 | `usePreferences()` | `{ weekStartsOn }`, the user's first day of the week (`0` is Sunday) |
 | `useCurrentUser()` | `{ id, name, email, image }`, or `null` |
@@ -337,6 +337,8 @@ The API clients have `get<T>(path)`, `delete<T>(path)`, `post<T>(path, body?)`, 
 | `id`, `projectId`, `title`, `status` | `string` |
 | `number` | `number` or `null` |
 | `description`, `priority`, `assigneeId`, `assigneeName`, `startDate`, `dueDate` | `string` or `null` |
+| `startDay`, `dueDay` | Optional `YYYY-MM-DD` strings for calendar placement. Use both to display a range across time zones. |
+| `dueDateTimeZone` | Optional IANA time zone used for the selected calendar days. The date fields still contain the original timestamps. |
 
 ### Shared modules
 

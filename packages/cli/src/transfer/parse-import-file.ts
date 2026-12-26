@@ -1,5 +1,7 @@
 import { Result } from "effect";
 import { InvalidArgument } from "../errors/errors.js";
+import { checkDateRange } from "../tasks/date-range.js";
+import { isTimeZone } from "../tasks/time-zone.js";
 
 export type ImportCandidate = {
   readonly title: string;
@@ -8,6 +10,7 @@ export type ImportCandidate = {
   readonly priority?: string | undefined;
   readonly startDate?: string | null | undefined;
   readonly dueDate?: string | null | undefined;
+  readonly dueDateTimeZone?: string | null | undefined;
   readonly userId?: string | null | undefined;
   readonly labels: number;
 };
@@ -92,6 +95,7 @@ function parseTask(
     priority: text(item, "priority", named),
     startDate: date(item, "startDate", named),
     dueDate: date(item, "dueDate", named),
+    dueDateTimeZone: nullableText(item, "dueDateTimeZone", named),
     userId: nullableText(item, "userId", named),
   }).pipe(
     Result.map((fields) => ({
@@ -127,13 +131,37 @@ export function parseImportDocument(
   for (const [index, item] of items.entries()) {
     const parsed = parseTask(item, index);
     if (Result.isFailure(parsed)) return Result.fail(parsed.failure);
-    const { startDate, dueDate } = parsed.success;
-    if (startDate && dueDate && Date.parse(startDate) > Date.parse(dueDate)) {
-      return Result.fail(
-        invalid(
-          `Task ${index + 1} (${parsed.success.title}) starts after its due date.`,
-        ),
-      );
+    const { startDate, dueDate, dueDateTimeZone } = parsed.success;
+    const named = `Task ${index + 1} (${parsed.success.title})`;
+    if (dueDateTimeZone != null) {
+      if (!dueDate)
+        return Result.fail(
+          invalid(`${named} has a dueDateTimeZone without a dueDate.`),
+        );
+      if (!isTimeZone(dueDateTimeZone)) {
+        return Result.fail(
+          invalid(
+            `${named} has an invalid dueDateTimeZone "${dueDateTimeZone}".`,
+          ),
+        );
+      }
+    }
+    if (startDate && dueDate) {
+      // Bare due days default to UTC. Legacy timestamps are exact instants.
+      const zone =
+        dueDateTimeZone ??
+        (/^\d{4}-\d{2}-\d{2}$/u.test(dueDate.trim()) ? "UTC" : null);
+      const reversed = zone
+        ? Result.isFailure(
+            checkDateRange(
+              new Date(startDate).toISOString(),
+              dueDate.trim(),
+              zone,
+            ),
+          )
+        : Date.parse(startDate) > Date.parse(dueDate);
+      if (reversed)
+        return Result.fail(invalid(`${named} starts after its due date.`));
     }
     tasks.push(parsed.success);
   }

@@ -3,6 +3,7 @@ import { getBoardPage } from "../api/endpoints.js";
 import type { Query } from "../api/kaneo-api.js";
 import type { BoardLabel, BoardPage, BoardTask } from "../api/schemas.js";
 import { BACKLOG_STATUS, backlogColumn } from "./backlog.js";
+import { localTimeZone } from "./time-zone.js";
 
 export type TaskSortField =
   | "createdAt"
@@ -77,6 +78,10 @@ export const loadBoard = Effect.fn("tasks.loadBoard")(function* (
   const columns = new Map<string, BoardColumnSummary>();
   let hasPlannedTasks = false;
   const tasks: BoardTask[] = [];
+  const dueDateFilterTimeZone =
+    filters.dueBefore || filters.dueAfter || filters.sortBy === "dueDate"
+      ? localTimeZone()
+      : undefined;
   let page = 1;
   let totalPages = 1;
   let total = 0;
@@ -93,6 +98,7 @@ export const loadBoard = Effect.fn("tasks.loadBoard")(function* (
       sortOrder: filters.sortOrder,
       dueBefore: filters.dueBefore,
       dueAfter: filters.dueAfter,
+      dueDateFilterTimeZone,
     };
     const response = yield* getBoardPage(projectId, query);
     meta = {

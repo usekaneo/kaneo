@@ -7,12 +7,17 @@ import { parseTaskDate } from "@/lib/task-schedule";
 
 type DueDateTextProps = {
   dueDate: string | null;
+  dueDateTimeZone?: string | null;
   className?: string;
 };
 
-export function DueDateText({ dueDate, className }: DueDateTextProps) {
+export function DueDateText({
+  dueDate,
+  dueDateTimeZone,
+  className,
+}: DueDateTextProps) {
   const { t } = useTranslation();
-  const day = useLocalDay();
+  const day = useLocalDay(dueDateTimeZone);
 
   const due = parseTaskDate(dueDate);
   if (!due) return null;

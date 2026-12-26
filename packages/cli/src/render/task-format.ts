@@ -1,3 +1,4 @@
+import { type DueDate, displayDueDate } from "../tasks/due-date.js";
 import type { Segment } from "./cell.js";
 import type { Style } from "./theme.js";
 import type { Ui } from "./ui.js";
@@ -84,14 +85,17 @@ export function formatDue(due: Date, now: Date): string {
 
 export function dueSegments(
   ui: Ui,
-  dueDate: string | null,
+  { dueDate, dueDateTimeZone }: DueDate,
   done: boolean,
   now: Date,
 ): Segment[] {
   if (!dueDate) return [];
-  const due = new Date(dueDate);
+  const due = displayDueDate(dueDate, dueDateTimeZone);
   if (Number.isNaN(due.getTime())) return [];
-  const state = dueState(due, now);
+  const reference = dueDateTimeZone
+    ? displayDueDate(now.toISOString(), dueDateTimeZone)
+    : now;
+  const state = dueState(due, reference);
   const style = done
     ? ui.theme.muted
     : state === "overdue"
@@ -100,5 +104,5 @@ export function dueSegments(
         ? ui.theme.warning
         : undefined;
   const prefix = ui.glyphs.due ? `${ui.glyphs.due} ` : "";
-  return [{ text: `${prefix}${formatDue(due, now)}`, style }];
+  return [{ text: `${prefix}${formatDue(due, reference)}`, style }];
 }

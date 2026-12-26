@@ -1,9 +1,7 @@
 import {
   and,
-  gte,
   inArray,
   isNull,
-  lte,
   notInArray,
   or,
   type SQL,
@@ -12,6 +10,7 @@ import {
 import { alias } from "drizzle-orm/pg-core";
 import { labelTable, taskTable } from "../../database/schema";
 import { UNASSIGNED_FILTER } from "../schema";
+import { dueDateConditions } from "../due-date-query";
 import { taskInFinalColumn } from "../task-in-final-column";
 import { VIRTUAL_STATUSES } from "../validate-task-fields";
 
@@ -22,6 +21,7 @@ export type WorkspaceBoardTaskFilters = {
   labelIds?: string[];
   dueBefore?: Date;
   dueAfter?: Date;
+  dueDateFilterTimeZone?: string;
   includeCompleted?: boolean;
 };
 
@@ -74,11 +74,12 @@ export function workspaceBoardTaskConditions(
       )`,
     );
   }
-  if (filters.dueBefore) {
-    conditions.push(lte(taskTable.dueDate, filters.dueBefore));
-  }
-  if (filters.dueAfter) {
-    conditions.push(gte(taskTable.dueDate, filters.dueAfter));
-  }
+  conditions.push(
+    ...dueDateConditions(
+      filters.dueAfter,
+      filters.dueBefore,
+      filters.dueDateFilterTimeZone,
+    ),
+  );
   return and(...conditions);
 }

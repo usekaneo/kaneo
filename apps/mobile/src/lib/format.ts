@@ -1,4 +1,5 @@
 import { currentLocale, i18n } from "@/lib/i18n";
+import { displayDueDate } from "./display-due-date";
 
 /** A calendar day without a time, as year/month(0-based)/day. */
 export type Day = { y: number; m: number; d: number };
@@ -29,8 +30,13 @@ export function parseDay(value?: string | null): Day | null {
   return instant ? toDay(instant) : null;
 }
 
-export function today(): Day {
-  return toDay(new Date());
+export function today(dueDateTimeZone?: string | null): Day {
+  const now = new Date();
+  if (!dueDateTimeZone) return toDay(now);
+  return (
+    parseDay(displayDueDate({ dueDate: now.toISOString(), dueDateTimeZone })) ??
+    toDay(now)
+  );
 }
 
 export function dayToDate(day: Day): Date {
@@ -83,10 +89,13 @@ export function formatDate(value?: string | null): string {
 }
 
 /** "Today", "Tomorrow", "Sun, Oct 4" within a week, otherwise "Oct 14". */
-export function formatDueShort(value?: string | null): string {
+export function formatDueShort(
+  value?: string | null,
+  reference = today(),
+): string {
   const day = parseDay(value);
   if (!day) return "";
-  const diff = Math.round(compareDays(day, today()) / 86_400_000);
+  const diff = Math.round(compareDays(day, reference) / 86_400_000);
   if (diff === 0) return i18n.t("mobile:time.today");
   if (diff === 1) return i18n.t("mobile:time.tomorrow");
   if (diff > 1 && diff < 7)
@@ -121,16 +130,19 @@ export function formatDateTime(value?: string | null): string {
   }).format(date);
 }
 
-export function isOverdue(value?: string | null): boolean {
+export function isOverdue(value?: string | null, reference = today()): boolean {
   const day = parseDay(value);
-  return !!day && compareDays(day, today()) < 0;
+  return !!day && compareDays(day, reference) < 0;
 }
 
 /** Whole days a due date is late by, or 0. */
-export function daysOverdue(value?: string | null): number {
+export function daysOverdue(
+  value?: string | null,
+  reference = today(),
+): number {
   const day = parseDay(value);
   if (!day) return 0;
-  return Math.max(0, Math.round(compareDays(today(), day) / 86_400_000));
+  return Math.max(0, Math.round(compareDays(reference, day) / 86_400_000));
 }
 
 /** Compact relative time: "12m", "3h", "Yesterday", "Tue", "Oct 2". */

@@ -14,6 +14,7 @@ export const CreatedTask = Schema.Struct({
   priority: Schema.String,
   startDate: NullableString,
   dueDate: NullableString,
+  dueDateTimeZone: Schema.optionalKey(NullableString),
   createdAt: Schema.String,
   userId: NullableString,
 });
@@ -30,6 +31,7 @@ const EditableTask = Schema.Struct({
   position: Schema.NullOr(Schema.Number),
   userId: NullableString,
   dueDate: NullableString,
+  dueDateTimeZone: Schema.optionalKey(NullableString),
 });
 
 export type Priority = "no-priority" | "low" | "medium" | "high" | "urgent";
@@ -41,6 +43,7 @@ export type CreateTaskBody = {
   readonly status: string;
   readonly userId?: string;
   readonly dueDate?: string;
+  readonly dueDateTimeZone?: string;
   readonly startDate?: string;
 };
 
@@ -95,11 +98,11 @@ export const updateTaskPriority = Effect.fnUntraced(function* (
 
 export const updateTaskDueDate = Effect.fnUntraced(function* (
   id: string,
-  dueDate: string | null,
+  body: Pick<CreateTaskBody, "dueDate" | "dueDateTimeZone">,
 ) {
   const api = yield* KaneoApi;
   return yield* api.request("PUT", taskPath("due-date", id), UpdatedTask, {
-    body: dueDate === null ? {} : { dueDate },
+    body,
   });
 });
 
@@ -131,6 +134,9 @@ export const updateTaskStartDate = Effect.fnUntraced(function* (
       position: current.position ?? 0,
       ...(current.userId ? { userId: current.userId } : {}),
       ...(current.dueDate ? { dueDate: current.dueDate } : {}),
+      ...(current.dueDateTimeZone && {
+        dueDateTimeZone: current.dueDateTimeZone,
+      }),
       ...(startDate ? { startDate } : {}),
     },
   });

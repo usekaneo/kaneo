@@ -94,7 +94,7 @@ export function renderProjectList(ui: Ui, view: ProjectListView): string[] {
           cell: (project): Cell =>
             dueSegments(
               ui,
-              project.dueDate,
+              project,
               project.archived || project.completion === 100,
               view.now,
             ),

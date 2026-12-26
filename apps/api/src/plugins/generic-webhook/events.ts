@@ -244,6 +244,7 @@ export async function sendDueDateReminder(
   projectId: string,
   leadTimeMinutes: number,
   dueDate: Date,
+  dueDateTimeZone?: string | null,
 ): Promise<boolean> {
   const normalizedConfig = normalizeGenericWebhookConfig(config);
   if (!isEnabled(normalizedConfig, "dueDateReminder")) return false;
@@ -256,6 +257,7 @@ export async function sendDueDateReminder(
     null,
     {
       dueDate: dueDate.toISOString(),
+      ...(dueDateTimeZone && { dueDateTimeZone }),
       leadTimeMinutes,
     },
   );
@@ -499,6 +501,12 @@ export async function handleTaskDueDateChanged(
       title: event.title,
       oldDueDate: event.oldDueDate,
       newDueDate: event.newDueDate,
+      ...(event.oldDueDateTimeZone && {
+        oldDueDateTimeZone: event.oldDueDateTimeZone,
+      }),
+      ...(event.newDueDateTimeZone && {
+        newDueDateTimeZone: event.newDueDateTimeZone,
+      }),
     },
   );
 }

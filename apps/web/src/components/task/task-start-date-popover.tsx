@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/popover";
 import { useUpdateTask } from "@/hooks/mutations/task/use-update-task";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
+import { displayDueDate } from "@/lib/display-due-date";
 import { parseTaskDate } from "@/lib/task-schedule";
 import { toast } from "@/lib/toast";
 import type Task from "@/types/task";
@@ -26,7 +27,7 @@ export default function TaskStartDatePopover({
   const { mutateAsync: updateTask } = useUpdateTask();
   const { canUpdateTasks } = useWorkspacePermission();
   const canEdit = canUpdateTasks();
-  const due = parseTaskDate(task.dueDate);
+  const due = parseTaskDate(displayDueDate(task));
 
   const handleDateChange = async (date: Date | null) => {
     try {

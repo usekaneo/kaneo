@@ -54,6 +54,22 @@ const feedPath = (feed: Feed) =>
 describe("API integration: calendar feeds", () => {
   beforeEach(resetTestDatabase);
 
+  it("keeps a selected due day when the subscription uses a different time zone", async () => {
+    const { project, create, app } = await setup();
+    await db.insert(schema.taskTable).values({
+      projectId: project.id,
+      title: "Due in Vancouver",
+      dueDate: new Date("2026-12-01T07:00:00Z"),
+      dueDateTimeZone: "America/Vancouver",
+    });
+    const feed = (await (
+      await create({ labelIds: [], timeZone: "America/Los_Angeles" })
+    ).json()) as Feed;
+    const text = await (await app.request(feedPath(feed))).text();
+    expect(text).toContain("DTSTART;VALUE=DATE:20261201");
+    expect(text).toContain("DTEND;VALUE=DATE:20261202");
+  });
+
   it("does not share unrelated provider-only tasks that match a catalog name", async () => {
     const { member, project, labels, create, app } = await setup();
     const [task] = await db

@@ -1,3 +1,4 @@
+import { mapDueDate } from "../map-due-date.js";
 import { toIsoDate } from "../markdown.js";
 import type {
   ImportedColumn,
@@ -107,7 +108,7 @@ export function mapTask(
     description: extras.description ?? task.description ?? "",
     priority: mapPriority(task.priority),
     startDate: toIsoDate(task.startDate),
-    dueDate: toIsoDate(task.dueDate),
+    ...mapDueDate(task.dueDate, task.dueDateTimeZone),
     createdAt: toIsoDate(task.createdAt),
     ...(assignee ? { assignee } : {}),
     labelKeys,

@@ -240,6 +240,7 @@ it("continues the series once when the same PATCH changes dates and completes th
     recurrence,
     startDate: new Date("2030-02-08"),
     dueDate: new Date("2030-02-09"),
+    dueDateTimeZone: recurrence.timeZone,
   });
 });
 

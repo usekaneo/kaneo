@@ -31,7 +31,7 @@ export const taskRecurrenceSchema = z
       .refine(isTimeZone, { message: "Unknown time zone" })
       .openapi({
         description:
-          "IANA time zone used to keep the next due date on the same local day and time.",
+          "IANA fallback time zone for tasks without a recorded due day zone. Otherwise the next date follows the selected due date's zone.",
       }),
   })
   .refine((rule) => !rule.weekdays || rule.frequency === "weekly", {

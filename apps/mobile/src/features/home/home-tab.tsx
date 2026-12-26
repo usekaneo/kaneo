@@ -20,19 +20,15 @@ import {
 import { userMessage } from "@/lib/api/client";
 import { api } from "@/lib/api/endpoints";
 import type { Project, Workspace } from "@/lib/api/types";
-import {
-  formatDate,
-  formatLongDate,
-  greeting,
-  parseDay,
-  ticketId,
-} from "@/lib/format";
+import { displayDueDate } from "@/lib/display-due-date";
+import { formatDate, formatLongDate, greeting, ticketId } from "@/lib/format";
 import { useMe } from "@/lib/hooks";
 import { currentLocale } from "@/lib/i18n";
 import { qk } from "@/lib/query";
 import { inset, useColors } from "@/theme";
 
 import { NewProjectSheet } from "./new-project-sheet";
+import { tasksByDueDate } from "./tasks-by-due-date";
 
 export function WorkspaceHeader({
   workspace,
@@ -113,7 +109,7 @@ function ProjectRow({
   const pct = Math.round(project.statistics?.completionPercentage ?? 0);
   const total = Math.round(project.statistics?.totalTasks ?? 0);
   const done = Math.round((pct / 100) * total);
-  const due = project.statistics?.dueDate;
+  const due = displayDueDate(project.statistics);
   const archived = !!project.archivedAt;
   return (
     <Touch
@@ -191,16 +187,7 @@ export function HomeTabView({
     queryFn: () => api.assignedTasks(workspace.id),
   });
 
-  const upNext = [...(assigned.data?.tasks ?? [])]
-    .sort((a, b) => {
-      const da = parseDay(a.dueDate);
-      const db = parseDay(b.dueDate);
-      if (!da && !db) return 0;
-      if (!da) return 1;
-      if (!db) return -1;
-      return a.dueDate!.localeCompare(b.dueDate!);
-    })
-    .slice(0, 3);
+  const upNext = tasksByDueDate(assigned.data?.tasks ?? []).slice(0, 3);
   const sorted = [...(projects.data ?? [])].sort(
     (a, b) => (a.position ?? 0) - (b.position ?? 0),
   );
@@ -250,7 +237,8 @@ export function HomeTabView({
                 title={task.title}
                 ticket={ticketId(task.projectSlug, task.number)}
                 project={task.projectName}
-                dueDate={task.dueDate}
+                dueDate={displayDueDate(task)}
+                dueDateTimeZone={task.dueDateTimeZone}
                 status={task.status}
                 statusIcon={task.statusIcon}
                 priority={task.priority}

@@ -290,6 +290,38 @@ describe("API integration: recurring tasks", () => {
     expect(open[0]?.dueDate).toEqual(new Date("2026-03-24T00:00:00.000Z"));
   });
 
+  it.each([
+    ["UTC", "2026-04-06T00:00:00Z", "2026-04-07T00:00:00Z"],
+    ["America/New_York", "2026-03-08T05:00:00Z", "2026-03-09T04:00:00Z"],
+    ["Asia/Bangkok", "2026-04-05T17:00:00Z", "2026-04-06T17:00:00Z"],
+    ["America/Nuuk", "2026-03-28T01:30:00Z", "2026-03-29T00:59:59.999Z"],
+  ])(
+    "advances the selected day in %s even with a Los Angeles rule",
+    async (dueDateTimeZone, due, next) => {
+      const { project, columns } = await seedProject();
+      const recurrence = {
+        frequency: "daily",
+        interval: 1,
+        timeZone: "America/Los_Angeles",
+      } as const;
+      const task = await seedTask(project.id, columns.done.id, {
+        status: "done",
+        startDate: null,
+        dueDate: new Date(due),
+        dueDateTimeZone,
+        recurrence,
+      });
+      await createNextOccurrence(task.id, null);
+      expect(await otherTasks(project.id, task.id)).toMatchObject([
+        {
+          dueDate: new Date(next),
+          dueDateTimeZone,
+          recurrence,
+        },
+      ]);
+    },
+  );
+
   it("creates one next occurrence per completion", async () => {
     const { project, columns } = await seedProject();
     const task = await seedTask(project.id, columns.done.id, {

@@ -79,6 +79,9 @@ export function toWorkspaceBoardQuery(
     labelIds: joinIds(labelIds),
     dueAfter: range?.from.toISOString(),
     dueBefore: range?.to.toISOString(),
+    dueDateFilterTimeZone: range
+      ? Intl.DateTimeFormat().resolvedOptions().timeZone
+      : undefined,
     includeCompleted: includeCompleted ? "true" : "false",
   };
 }

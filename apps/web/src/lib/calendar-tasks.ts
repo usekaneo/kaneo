@@ -91,6 +91,8 @@ export function toCalendarTasks<T extends SchedulableTask & { id: string }>(
         hasSubtasks,
         startDate: start?.toISOString() ?? null,
         dueDate: end?.toISOString() ?? null,
+        // The group already spans locally displayed days, possibly from several zones.
+        dueDateTimeZone: null,
       };
     });
 

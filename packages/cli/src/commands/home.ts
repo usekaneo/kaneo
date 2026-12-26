@@ -86,7 +86,7 @@ export function renderHome(
             {
               header: "Due",
               optional: true,
-              cell: (task): Cell => dueSegments(ui, task.dueDate, false, now),
+              cell: (task): Cell => dueSegments(ui, task, false, now),
             },
           ],
           { width: ui.caps.columns, indent: 4 },

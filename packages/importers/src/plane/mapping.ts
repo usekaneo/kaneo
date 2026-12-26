@@ -1,3 +1,4 @@
+import { mapDueDate } from "../map-due-date.js";
 import { toIsoDate } from "../markdown.js";
 import type {
   ImportedColumn,
@@ -159,7 +160,6 @@ export function mapPlaneProject(data: PlaneProjectData): ImportedProject {
     for (const id of labelKeys) usedLabelIds.add(id);
 
     const startDate = toIsoDate(item.start_date);
-    const dueDate = toIsoDate(item.target_date);
     const createdAt = toIsoDate(item.created_at);
 
     return {
@@ -173,7 +173,7 @@ export function mapPlaneProject(data: PlaneProjectData): ImportedProject {
       description: toMarkdown(item.description_html),
       priority: mapPriority(item.priority),
       ...(startDate ? { startDate } : {}),
-      ...(dueDate ? { dueDate } : {}),
+      ...mapDueDate(item.target_date),
       ...(createdAt ? { createdAt } : {}),
       ...(assignee ? { assignee } : {}),
       labelKeys,

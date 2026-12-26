@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { AssignedTask } from "@/fetchers/task/get-assigned-tasks";
 import { getColumnIcon } from "@/lib/column";
+import { displayDueDate } from "@/lib/display-due-date";
 import { getStatusDisplayLabel } from "@/lib/i18n/domain";
 import { resolveLabelColor } from "@/lib/label-color";
 import { getPriorityIcon } from "@/lib/priority";
@@ -61,7 +62,8 @@ export function AssignedTaskRow({
         {task.projectName}
       </span>
       <DueDateText
-        dueDate={task.dueDate}
+        dueDate={displayDueDate(task)}
+        dueDateTimeZone={task.dueDateTimeZone}
         className="shrink-0 text-right sm:w-20"
       />
     </Link>
