@@ -2,7 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { errorMessage } from "@kaneo/plugin-loader";
 
-export const NEW_PROJECT_PACKAGE = {
+const NEW_PROJECT_PACKAGE = {
   name: "kaneo-instance",
   private: true,
   type: "module",

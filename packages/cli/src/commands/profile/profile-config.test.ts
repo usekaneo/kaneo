@@ -56,6 +56,10 @@ describe("profile config", () => {
   it("switches only to stored profiles", () => {
     expect(useProfile(config, "home")?.activeProfile).toBe("home");
     expect(useProfile(config, "nope")).toBeUndefined();
+    expect(useProfile(config, "constructor")).toBeUndefined();
+    expect(removeProfile(config, "constructor")).toBeUndefined();
+    expect(renameProfile(config, "constructor", "new").kind).toBe("missing");
+    expect(renameProfile(config, "work", "constructor").kind).toBe("renamed");
   });
 
   it("removes a profile and moves the active one", () => {

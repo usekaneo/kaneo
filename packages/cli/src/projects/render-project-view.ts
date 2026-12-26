@@ -1,6 +1,6 @@
 import { type Cell, renderCell, text } from "../render/cell.js";
 import { type Column, renderTable } from "../render/table.js";
-import { statusDot, statusStyle } from "../render/task-format.js";
+import { statusDot, statusStyle, taskCount } from "../render/task-format.js";
 import type { Ui } from "../render/ui.js";
 import { stringWidth, truncate } from "../render/width.js";
 import { descriptionPreview } from "./description-preview.js";
@@ -12,10 +12,6 @@ export type ProjectViewScreen = ProjectViewJson & {
 };
 
 const MAX_BAR = 20;
-
-function taskCount(count: number): string {
-  return count === 1 ? "1 task" : `${count} tasks`;
-}
 
 function columnLines(
   ui: Ui,

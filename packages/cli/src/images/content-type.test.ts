@@ -16,6 +16,9 @@ describe("contentTypeFor", () => {
     expect(contentTypeFor("logo.svg", text)).toBe("image/svg+xml");
     expect(contentTypeFor("archive.tar.gz", text)).toBe("application/gzip");
     expect(contentTypeFor("README", text)).toBe("application/octet-stream");
+    expect(contentTypeFor("file.constructor", text)).toBe(
+      "application/octet-stream",
+    );
   });
 });
 

@@ -1,7 +1,7 @@
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export function moduleDir(url: string): string | null {
+function moduleDir(url: string): string | null {
   try {
     return dirname(fileURLToPath(url));
   } catch {

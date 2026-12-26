@@ -149,10 +149,3 @@ export function formatJsonValue(value: FieldJsonValue): string | null {
   if (Array.isArray(value)) return value.join(", ");
   return String(value);
 }
-
-export function formatFieldValue(
-  type: string,
-  raw: string | null,
-): string | null {
-  return formatJsonValue(fieldValueJson(type, raw));
-}

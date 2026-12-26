@@ -6,15 +6,15 @@ import { InvalidArgument } from "../../errors/errors.js";
 import { emit } from "../../output/emit.js";
 import { withSpinner } from "../../output/spinner.js";
 import { resolveTask } from "../../tasks/resolve-task.js";
+import { taskLabel, taskRef } from "../../tasks/task-ref.js";
 import { formatDuration, parseDuration } from "../../time/duration.js";
 import { entrySeconds } from "../../time/entry-seconds.js";
-import { taskRef } from "../../time/find-running-timer.js";
 import { renderTimerChange } from "../../time/render-timer-change.js";
 import { toTimeEntryJson } from "../../time/time-entry-json.js";
 import { ApiLayer } from "../api-layer.js";
 import { noteFlag } from "./note-flag.js";
 
-export const runTimeEdit = Effect.fn("command.time.edit")(function* (options: {
+const runTimeEdit = Effect.fn("command.time.edit")(function* (options: {
   readonly entry: string;
   readonly duration: Option.Option<string>;
   readonly note: Option.Option<string>;
@@ -72,7 +72,7 @@ export const runTimeEdit = Effect.fn("command.time.edit")(function* (options: {
   yield* emit({ ...json, taskTitle: task.title, url: task.url }, (ui) =>
     renderTimerChange(ui, {
       verb: "Updated",
-      label: task.ticketId ?? task.id.slice(0, 8),
+      label: taskLabel(task),
       url: task.url,
       details: [
         updated.endTime === null
@@ -99,7 +99,7 @@ export const timeEdit = Command.make(
     ),
     note: noteFlag,
   },
-  (options) => runTimeEdit(options),
+  runTimeEdit,
 ).pipe(
   Command.withDescription("Change the length or note of a time entry"),
   Command.provide(ApiLayer),

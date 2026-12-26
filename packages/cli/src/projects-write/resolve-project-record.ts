@@ -6,9 +6,9 @@ import {
 import { InvalidArgument, ProjectNotFound } from "../errors/errors.js";
 import { Output } from "../output/output.js";
 import { withSpinner } from "../output/spinner.js";
+import { matchProject } from "../projects/match-project.js";
 import { pick } from "../prompts/pick.js";
 import { Session } from "../services/session.js";
-import { matchProjectRecord } from "./match-project.js";
 
 export type ProjectScope = "active" | "archived" | "any";
 
@@ -48,7 +48,7 @@ export const resolveProjectRecord = Effect.fn("projects.resolveRecord")(
           : Option.none(),
     );
     if (Option.isSome(wanted)) {
-      const match = matchProjectRecord(projects, wanted.value.ref);
+      const match = matchProject(projects, wanted.value.ref);
       if (match) return match;
       return yield* new ProjectNotFound({
         query: wanted.value.ref,

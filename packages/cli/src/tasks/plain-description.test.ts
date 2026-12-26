@@ -33,8 +33,15 @@ describe("inlineText", () => {
   });
 
   it("decodes entities", () => {
+    expect(inlineText("Unknown &constructor;")).toBe("Unknown &constructor;");
     expect(inlineText("Option&lt;string&gt; &amp; &#x1F600; &#99999999;")).toBe(
       "Option<string> & \u{1F600} &#99999999;",
+    );
+  });
+
+  it("reads the same quoted attributes as image extraction", () => {
+    expect(inlineText("<img alt='Tom &amp; Jerry' src='/api/asset/1'>")).toBe(
+      "[image: Tom & Jerry]",
     );
   });
 

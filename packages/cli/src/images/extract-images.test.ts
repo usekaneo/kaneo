@@ -24,6 +24,17 @@ describe("extractImages", () => {
     ]);
   });
 
+  it("reads unquoted URLs and ignores attribute names inside quoted text", () => {
+    expect(
+      extractImages(
+        '<img alt="example src=other" src=/api/asset/1> <img src=https://cdn.test/logo.png>',
+      ),
+    ).toEqual([
+      { url: "/api/asset/1", alt: "example src=other" },
+      { url: "https://cdn.test/logo.png", alt: "" },
+    ]);
+  });
+
   it("finds resized images written as img tags", () => {
     expect(
       extractImages(

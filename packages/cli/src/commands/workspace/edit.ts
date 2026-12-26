@@ -18,7 +18,7 @@ import { emit } from "../../output/emit.js";
 import { withSpinner } from "../../output/spinner.js";
 import { ApiLayer } from "../api-layer.js";
 
-export const runWorkspaceEdit = Effect.fn("command.workspace.edit")(
+const runWorkspaceEdit = Effect.fn("command.workspace.edit")(
   function* (options: {
     readonly workspace: Option.Option<string>;
     readonly name: Option.Option<string>;
@@ -149,7 +149,7 @@ export const workspaceEdit = Command.make(
       Flag.optional,
     ),
   },
-  (options) => runWorkspaceEdit(options),
+  runWorkspaceEdit,
 ).pipe(
   Command.withDescription(
     "Rename a workspace or change its slug or description",

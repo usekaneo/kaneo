@@ -167,6 +167,18 @@ describe("sortTasks", () => {
     ).toEqual(["b", "d", "a", "c"]);
   });
 
+  it("sorts unrecognized priority names with unprioritized tasks", () => {
+    const tasks = [
+      task({ id: "b", priority: "high" }),
+      task({ id: "a", priority: "constructor" }),
+    ];
+    expect(
+      sortTasks(tasks, { sortBy: "priority", sortOrder: "desc" }).map(
+        (item) => item.id,
+      ),
+    ).toEqual(["b", "a"]);
+  });
+
   it("orders by priority rank, not by name", () => {
     const tasks = [
       task({ id: "a", priority: "low" }),

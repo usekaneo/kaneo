@@ -25,6 +25,7 @@ import { renderRuleChange } from "../../workflow/render-rules.js";
 import { type RuleJson, toRuleJson } from "../../workflow/rule-json.js";
 import { sortRules } from "../../workflow/sort-rules.js";
 import { ApiLayer } from "../api-layer.js";
+import { projectFlag } from "../project-flag.js";
 
 function ruleName(rule: RuleJson): string {
   return `${integrationLabel(rule.integration)} ${eventLabel(rule.event).toLowerCase()}`;
@@ -79,7 +80,7 @@ const findRule = Effect.fnUntraced(function* (
   });
 });
 
-export const runWorkflowDelete = Effect.fn("command.workflow.delete")(
+const runWorkflowDelete = Effect.fn("command.workflow.delete")(
   function* (options: {
     readonly rule: Option.Option<string>;
     readonly event: Option.Option<string>;
@@ -128,18 +129,14 @@ export const workflowDelete = Command.make(
       ),
       Argument.optional,
     ),
-    project: Flag.String("project").pipe(
-      Flag.withAlias("p"),
-      Flag.withDescription("Project key or id, for example KAN"),
-      Flag.optional,
-    ),
+    project: projectFlag,
     yes: Flag.Boolean("yes").pipe(
       Flag.withAlias("y"),
       Flag.withDescription("Delete without asking for confirmation"),
       Flag.withDefault(false),
     ),
   },
-  (options) => runWorkflowDelete(options),
+  runWorkflowDelete,
 ).pipe(
   Command.withDescription("Delete a workflow rule"),
   Command.provide(ApiLayer),

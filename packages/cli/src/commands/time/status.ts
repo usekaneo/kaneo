@@ -3,13 +3,14 @@ import { Command } from "effect/cli";
 import { getCurrentUser } from "../../api/endpoints.js";
 import { emit } from "../../output/emit.js";
 import { withSpinner } from "../../output/spinner.js";
+import { taskLabel } from "../../tasks/task-ref.js";
 import { entrySeconds } from "../../time/entry-seconds.js";
 import { findRunningTimer } from "../../time/find-running-timer.js";
 import { renderTimerStatus } from "../../time/render-timer-status.js";
 import { toTimeEntryJson } from "../../time/time-entry-json.js";
 import { ApiLayer } from "../api-layer.js";
 
-export const runTimeStatus = Effect.fn("command.time.status")(function* () {
+const runTimeStatus = Effect.fn("command.time.status")(function* () {
   const running = yield* withSpinner("Checking for a running timer")(
     Effect.gen(function* () {
       const user = yield* getCurrentUser();
@@ -34,7 +35,7 @@ export const runTimeStatus = Effect.fn("command.time.status")(function* () {
         Option.match(running, {
           onNone: () => null,
           onSome: ({ entry, task }) => ({
-            label: task.ticketId ?? task.id.slice(0, 8),
+            label: taskLabel(task),
             url: task.url,
             title: task.title,
             startedAt: entry.startTime,
@@ -46,9 +47,7 @@ export const runTimeStatus = Effect.fn("command.time.status")(function* () {
   );
 });
 
-export const timeStatus = Command.make("status", {}, () =>
-  runTimeStatus(),
-).pipe(
+export const timeStatus = Command.make("status", {}, runTimeStatus).pipe(
   Command.withDescription("Show your running timer"),
   Command.provide(ApiLayer),
 );

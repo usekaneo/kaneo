@@ -103,4 +103,12 @@ describe("resolveSession", () => {
     expect(session.apiUrl).toBe(DEFAULT_API_URL);
     expect(Option.isNone(session.credentials)).toBe(true);
   });
+
+  it("ignores a profile name missing from the stored logins", () => {
+    const session = resolveSession(
+      inputs({ env: { KANEO_PROFILE: "constructor" } }),
+    );
+    expect(session.profile).toBeUndefined();
+    expect(Option.isNone(session.credentials)).toBe(true);
+  });
 });

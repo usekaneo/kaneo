@@ -16,7 +16,7 @@ export const TaskActivity = Schema.Struct({
 });
 export type TaskActivity = typeof TaskActivity.Type;
 
-export const TaskActivityList = Schema.Array(TaskActivity);
+const TaskActivityList = Schema.Array(TaskActivity);
 
 export const listTaskActivity = Effect.fnUntraced(function* (
   taskId: string,

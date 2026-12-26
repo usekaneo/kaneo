@@ -1,10 +1,17 @@
-import { Effect, Schema } from "effect";
+import { Effect, Result, Schema } from "effect";
+import {
+  documentedOperations,
+  operationKey,
+} from "../doctor/compare-operations.js";
+import type { ApiFailure } from "../errors/errors.js";
+import { calendarDueDate } from "../tasks/due-date.js";
+import type { Priority } from "../tasks/priority.js";
 import { KaneoApi } from "./kaneo-api.js";
-import type { TaskRecurrence } from "./schemas.js";
+import { TaskDetail, type TaskRecurrence } from "./schemas.js";
 
 const NullableString = Schema.NullOr(Schema.String);
 
-export const CreatedTask = Schema.Struct({
+const CreatedTask = Schema.Struct({
   id: Schema.String,
   projectId: Schema.String,
   number: Schema.NullOr(Schema.Number),
@@ -18,23 +25,8 @@ export const CreatedTask = Schema.Struct({
   createdAt: Schema.String,
   userId: NullableString,
 });
-export type CreatedTask = typeof CreatedTask.Type;
 
 const UpdatedTask = Schema.Struct({ id: Schema.String });
-
-const EditableTask = Schema.Struct({
-  id: Schema.String,
-  projectId: Schema.String,
-  title: Schema.String,
-  status: Schema.String,
-  priority: Schema.String,
-  position: Schema.NullOr(Schema.Number),
-  userId: NullableString,
-  dueDate: NullableString,
-  dueDateTimeZone: Schema.optionalKey(NullableString),
-});
-
-export type Priority = "no-priority" | "low" | "medium" | "high" | "urgent";
 
 export type CreateTaskBody = {
   readonly title: string;
@@ -66,14 +58,161 @@ export const createTask = Effect.fnUntraced(function* (
   );
 });
 
-export const updateTaskTitle = Effect.fnUntraced(function* (
-  id: string,
-  title: string,
+type TaskPatch = {
+  readonly title?: string;
+  readonly description?: string;
+  readonly priority?: Priority;
+  readonly startDate?: string | null;
+  readonly dueDate?: string | null;
+};
+
+// Kaneo 2.53 accepts only startDate in PATCH and rejects any other keys
+// before writing. Never split the request after a different failure.
+function rejectedByStartOnlySchema(
+  error: ApiFailure,
+  changes: TaskPatch,
+): boolean {
+  if (error._tag !== "InvalidRequest" || error.code !== "VALIDATION_ERROR")
+    return false;
+  if (changes.startDate === undefined) {
+    return (
+      error.message ===
+      "startDate: Invalid input: expected string, received undefined"
+    );
+  }
+  const keys = Object.keys(changes).filter((key) => key !== "startDate");
+  if (keys.length === 0) return false;
+  const names = keys.map((key) => `"${key}"`).join(", ");
+  return (
+    error.message ===
+    `request: Unrecognized ${keys.length === 1 ? "key" : "keys"}: ${names}`
+  );
+}
+
+const LegacyTask = Schema.Struct({
+  ...TaskDetail.fields,
+  position: Schema.NullOr(Schema.Number),
+  userId: NullableString,
+});
+
+const lacksTaskPatch = Effect.fnUntraced(function* (error: ApiFailure) {
+  if (
+    error._tag !== "NotFound" ||
+    error.code !== "NOT_FOUND" ||
+    error.message !== "Not found"
+  )
+    return false;
+  const api = yield* KaneoApi;
+  const operations = yield* api
+    .request("GET", "/api/openapi", Schema.Unknown, { raw: true })
+    .pipe(
+      Effect.map(documentedOperations),
+      Effect.orElseSucceed(() => undefined),
+    );
+  if (!operations) return false;
+  const path = "/api/task/{id}";
+  return (
+    operations.has(operationKey("PUT", path)) &&
+    !operations.has(operationKey("PATCH", path))
+  );
+});
+
+// Kaneo 2.52 has no field-specific start date operation. Refresh before PUT
+// and omit the description unless supplied so the server keeps its current text.
+const replaceLegacyTask = Effect.fnUntraced(function* (
+  path: string,
+  changes: TaskPatch,
 ) {
   const api = yield* KaneoApi;
-  return yield* api.request("PUT", taskPath("title", id), UpdatedTask, {
-    body: { title },
+  const current = yield* api.request("GET", path, LegacyTask, {
+    query: { view: "detail" },
+    raw: true,
   });
+  const task = { ...current, ...changes };
+  yield* api.request("PUT", path, UpdatedTask, {
+    body: {
+      title: task.title,
+      description: changes.description,
+      status: task.status,
+      priority: task.priority || "no-priority",
+      projectId: task.projectId,
+      position: task.position ?? 0,
+      userId: task.userId ?? undefined,
+      startDate: task.startDate ?? undefined,
+      dueDate: task.dueDate ?? undefined,
+      dueDateTimeZone:
+        changes.dueDate === undefined
+          ? (current.dueDateTimeZone ?? undefined)
+          : undefined,
+    },
+  });
+});
+
+export const editTask = Effect.fnUntraced(function* (
+  current: TaskDetail,
+  changes: TaskPatch,
+) {
+  const api = yield* KaneoApi;
+  const { id, dueDate: currentDueDate } = current;
+  const { title, description, priority, startDate, dueDate } = changes;
+  const path = `/api/task/${encodeURIComponent(id)}`;
+  let dueBody: Pick<CreateTaskBody, "dueDate" | "dueDateTimeZone"> = dueDate
+    ? calendarDueDate(dueDate)
+    : {};
+  if (startDate !== undefined || Object.keys(changes).length > 1) {
+    const body = { ...changes, ...dueBody };
+    const patch = yield* Effect.result(
+      api.request("PATCH", path, UpdatedTask, { body }),
+    );
+    if (Result.isSuccess(patch)) return;
+    if (yield* lacksTaskPatch(patch.failure)) {
+      if (startDate !== undefined)
+        return yield* replaceLegacyTask(path, changes);
+    } else if (!rejectedByStartOnlySchema(patch.failure, body)) {
+      return yield* patch.failure;
+    }
+    // Older servers store an instant. Keep local noon unless a later start
+    // on the selected day would make the intermediate range invalid.
+    if (dueDate) {
+      const start = startDate === undefined ? current.startDate : startDate;
+      dueBody = {
+        dueDate:
+          start && Date.parse(start) > Date.parse(dueDate) ? start : dueDate,
+      };
+    }
+  }
+  const start =
+    startDate === undefined
+      ? Effect.void
+      : api.request("PATCH", path, UpdatedTask, { body: { startDate } });
+  const due =
+    dueDate === undefined
+      ? Effect.void
+      : api.request("PUT", taskPath("due-date", id), UpdatedTask, {
+          body: dueBody,
+        });
+  if (
+    startDate &&
+    currentDueDate &&
+    Date.parse(startDate) > Date.parse(currentDueDate)
+  ) {
+    yield* due;
+    yield* start;
+  } else {
+    yield* start;
+    yield* due;
+  }
+  if (title !== undefined) {
+    yield* api.request("PUT", taskPath("title", id), UpdatedTask, {
+      body: { title },
+    });
+  }
+  if (description !== undefined) yield* updateTaskDescription(id, description);
+  if (priority !== undefined) {
+    yield* api.request("PUT", taskPath("priority", id), UpdatedTask, {
+      body: { priority },
+    });
+  }
 });
 
 export const updateTaskDescription = Effect.fnUntraced(function* (
@@ -86,26 +225,6 @@ export const updateTaskDescription = Effect.fnUntraced(function* (
   });
 });
 
-export const updateTaskPriority = Effect.fnUntraced(function* (
-  id: string,
-  priority: Priority,
-) {
-  const api = yield* KaneoApi;
-  return yield* api.request("PUT", taskPath("priority", id), UpdatedTask, {
-    body: { priority },
-  });
-});
-
-export const updateTaskDueDate = Effect.fnUntraced(function* (
-  id: string,
-  body: Pick<CreateTaskBody, "dueDate" | "dueDateTimeZone">,
-) {
-  const api = yield* KaneoApi;
-  return yield* api.request("PUT", taskPath("due-date", id), UpdatedTask, {
-    body,
-  });
-});
-
 export const updateTaskRecurrence = Effect.fnUntraced(function* (
   id: string,
   recurrence: TaskRecurrence | null,
@@ -113,32 +232,6 @@ export const updateTaskRecurrence = Effect.fnUntraced(function* (
   const api = yield* KaneoApi;
   return yield* api.request("PUT", taskPath("recurrence", id), UpdatedTask, {
     body: { recurrence },
-  });
-});
-
-export const updateTaskStartDate = Effect.fnUntraced(function* (
-  id: string,
-  startDate: string | null,
-) {
-  const api = yield* KaneoApi;
-  const path = `/api/task/${encodeURIComponent(id)}`;
-  const current = yield* api.request("GET", path, EditableTask, {
-    query: { view: "detail" },
-  });
-  return yield* api.request("PUT", path, UpdatedTask, {
-    body: {
-      title: current.title,
-      status: current.status,
-      priority: current.priority || "no-priority",
-      projectId: current.projectId,
-      position: current.position ?? 0,
-      ...(current.userId ? { userId: current.userId } : {}),
-      ...(current.dueDate ? { dueDate: current.dueDate } : {}),
-      ...(current.dueDateTimeZone && {
-        dueDateTimeZone: current.dueDateTimeZone,
-      }),
-      ...(startDate ? { startDate } : {}),
-    },
   });
 });
 

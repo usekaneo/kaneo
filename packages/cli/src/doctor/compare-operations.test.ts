@@ -58,6 +58,20 @@ describe("missingOperations", () => {
     expect(missingOperations(REQUIRED_OPERATIONS, "<html>")).toBeUndefined();
   });
 
+  it("accepts either task edit route when checking compatibility", () => {
+    const edits = REQUIRED_OPERATIONS.filter(
+      ({ path, method }) => path === "/api/task/{id}" && method === "PATCH",
+    );
+    expect(edits).toHaveLength(1);
+    expect(missingOperations(edits, document)).toEqual([]);
+    expect(
+      missingOperations(edits, { paths: { "/task/{id}": { patch: {} } } }),
+    ).toEqual([]);
+    expect(
+      missingOperations(edits, { paths: { "/task/{id}": { get: {} } } }),
+    ).toEqual(edits);
+  });
+
   it("lists every required operation once", () => {
     const keys = REQUIRED_OPERATIONS.map((operation) =>
       operationKey(operation.method, operation.path),

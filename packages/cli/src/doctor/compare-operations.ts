@@ -44,7 +44,8 @@ export function missingOperations(
   const available = documentedOperations(document);
   if (!available) return undefined;
   return required.filter(
-    (operation) =>
-      !available.has(operationKey(operation.method, operation.path)),
+    ({ method, path, fallback }) =>
+      !available.has(operationKey(method, path)) &&
+      (!fallback || !available.has(operationKey(fallback, path))),
   );
 }

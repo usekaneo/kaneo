@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { ColorLevel } from "./capabilities.js";
-import { labelChip, labelChipSegment, nearest256 } from "./label-chip.js";
+import { labelChip, labelChipSegment } from "./label-chip.js";
 import { makeUi } from "./ui.js";
 
 const ui = (color: ColorLevel, unicode = true) =>
@@ -10,6 +10,12 @@ describe("labelChip", () => {
   it("prints a plain dot without color support", () => {
     expect(labelChip(ui(0), "red")).toBe("●");
     expect(labelChip(ui(1), "#ff6600")).toBe("●");
+  });
+
+  it("maps black, white and red to the terminal palette", () => {
+    expect(labelChip(ui(2), "#000000")).toBe("\u001b[38;5;16m●\u001b[39m");
+    expect(labelChip(ui(2), "#ffffff")).toBe("\u001b[38;5;231m●\u001b[39m");
+    expect(labelChip(ui(2), "#ff0000")).toBe("\u001b[38;5;196m●\u001b[39m");
   });
 
   it("uses the nearest 256 color at level 2", () => {
@@ -35,13 +41,5 @@ describe("labelChip", () => {
     const segment = labelChipSegment(ui(3), "#ff6600");
     expect(segment.text).toBe("●");
     expect(segment.style?.("x")).toBe("\u001b[38;2;255;102;0mx\u001b[39m");
-  });
-});
-
-describe("nearest256", () => {
-  it("maps grays to the gray ramp and colors to the cube", () => {
-    expect(nearest256([0, 0, 0])).toBe(16);
-    expect(nearest256([255, 255, 255])).toBe(231);
-    expect(nearest256([255, 0, 0])).toBe(196);
   });
 });

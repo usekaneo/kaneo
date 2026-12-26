@@ -2,6 +2,7 @@ import type { HttpMethod } from "../api/kaneo-api.js";
 
 export type RequiredOperation = {
   readonly method: HttpMethod;
+  readonly fallback?: HttpMethod;
   readonly path: string;
 };
 
@@ -85,7 +86,7 @@ export const REQUIRED_OPERATIONS: ReadonlyArray<RequiredOperation> = [
   { method: "PUT", path: "/api/task/title/{id}" },
   { method: "DELETE", path: "/api/task/{id}" },
   { method: "GET", path: "/api/task/{id}" },
-  { method: "PUT", path: "/api/task/{id}" },
+  { method: "PATCH", path: "/api/task/{id}", fallback: "PUT" },
   { method: "POST", path: "/api/task/{projectId}" },
   { method: "POST", path: "/api/time-entry" },
   { method: "GET", path: "/api/time-entry/task/{taskId}" },

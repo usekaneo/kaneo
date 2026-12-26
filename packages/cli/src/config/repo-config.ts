@@ -68,7 +68,7 @@ export function findRepoConfig(
   }
 }
 
-export function findRepoRoot(
+function findRepoRoot(
   cwd: string,
   exists: (path: string) => boolean = existsSync,
 ): string | undefined {

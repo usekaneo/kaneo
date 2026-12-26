@@ -1,15 +1,8 @@
 import { type Cell, text } from "../../render/cell.js";
+import { displayHost } from "../../render/links.js";
 import { type Column, renderTable } from "../../render/table.js";
 import type { Ui } from "../../render/ui.js";
 import type { ProfileJson } from "./profile-config.js";
-
-function host(url: string): string {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
-}
 
 export function renderProfileList(
   ui: Ui,
@@ -38,7 +31,7 @@ export function renderProfileList(
     {
       header: "Server",
       optional: true,
-      cell: (profile) => [text(host(profile.apiUrl), theme.muted)],
+      cell: (profile) => [text(displayHost(profile.apiUrl), theme.muted)],
     },
     {
       header: "User",

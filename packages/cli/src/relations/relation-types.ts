@@ -14,12 +14,7 @@ export type RelationType = (typeof RELATION_TYPES)[number];
 export type RelationDirection = "outgoing" | "incoming";
 
 const ALIASES: Readonly<Record<string, RelationType>> = {
-  "subtask-of": "subtask-of",
   "child-of": "subtask-of",
-  "parent-of": "parent-of",
-  blocks: "blocks",
-  "blocked-by": "blocked-by",
-  "relates-to": "relates-to",
   "related-to": "relates-to",
   related: "relates-to",
 };
@@ -28,7 +23,7 @@ const UNSUPPORTED = new Set(["duplicates", "duplicate-of", "duplicated-by"]);
 
 const TYPE_HINT = `Use one of: ${RELATION_TYPES.join(", ")}.`;
 
-export function normalizeRelationWord(input: string): string {
+function normalizeRelationWord(input: string): string {
   return input
     .trim()
     .toLowerCase()
@@ -39,7 +34,8 @@ export function parseRelationType(
   input: string,
 ): Result.Result<RelationType, InvalidArgument> {
   const word = normalizeRelationWord(input);
-  const type = ALIASES[word];
+  if (isRelationType(word)) return Result.succeed(word);
+  const type = Object.hasOwn(ALIASES, word) ? ALIASES[word] : undefined;
   if (type) return Result.succeed(type);
   return Result.fail(
     new InvalidArgument({
@@ -152,7 +148,7 @@ const PHRASES: Readonly<Record<RelationType, Phrases>> = {
   },
 };
 
-export function isRelationType(type: string): type is RelationType {
+function isRelationType(type: string): type is RelationType {
   return (RELATION_TYPES as ReadonlyArray<string>).includes(type);
 }
 
@@ -168,7 +164,7 @@ export function unlinkedPhrase(type: string): string | null {
   return isRelationType(type) ? PHRASES[type].noLonger : null;
 }
 
-const HEADINGS: Readonly<Record<string, string>> = {
+const HEADINGS: Readonly<Record<RelationType, string>> = {
   "subtask-of": "Also a subtask of",
   "parent-of": "Parent of",
   blocks: "Blocks",
@@ -177,8 +173,7 @@ const HEADINGS: Readonly<Record<string, string>> = {
 };
 
 export function relationHeading(type: string): string {
-  const known = HEADINGS[type];
-  if (known) return known;
+  if (isRelationType(type)) return HEADINGS[type];
   const words = type.replace(/[-_]+/gu, " ").trim();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }

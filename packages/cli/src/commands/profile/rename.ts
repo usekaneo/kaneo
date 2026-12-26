@@ -13,17 +13,14 @@ type RenamedProfileResult = {
   readonly active: boolean;
 };
 
-export function renderProfileRenamed(
-  ui: Ui,
-  result: RenamedProfileResult,
-): string[] {
+function renderProfileRenamed(ui: Ui, result: RenamedProfileResult): string[] {
   const { theme, glyphs } = ui;
   return [
     `  ${theme.success(glyphs.tick)} Renamed profile ${result.from} to ${theme.strong(result.to)}`,
   ];
 }
 
-export const runProfileRename = Effect.fn("command.profile.rename")(
+const runProfileRename = Effect.fn("command.profile.rename")(
   function* (options: { readonly from: string; readonly to: string }) {
     const store = yield* ConfigStore;
     const to = options.to.trim();
@@ -69,7 +66,7 @@ export const profileRename = Command.make(
       Argument.withDescription("New profile name"),
     ),
   },
-  (options) => runProfileRename(options),
+  runProfileRename,
 ).pipe(
   Command.withDescription("Rename a stored login"),
   Command.provide(ApiLayer),

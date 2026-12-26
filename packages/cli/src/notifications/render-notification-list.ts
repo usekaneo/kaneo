@@ -5,7 +5,7 @@ import type { Ui } from "../render/ui.js";
 import type { NotificationJson } from "./notification-json.js";
 import { relativeTime } from "./relative-time.js";
 
-export const SHORT_ID_LENGTH = 8;
+const SHORT_ID_LENGTH = 8;
 
 export type NotificationListView = {
   readonly notifications: ReadonlyArray<NotificationJson>;

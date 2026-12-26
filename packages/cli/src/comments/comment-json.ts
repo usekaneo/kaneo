@@ -1,6 +1,6 @@
 import type { TaskComment } from "../api/comments.js";
 
-export type CommentAuthor = { readonly id: string; readonly name: string };
+type CommentAuthor = { readonly id: string; readonly name: string };
 
 export type CommentJson = {
   readonly id: string;

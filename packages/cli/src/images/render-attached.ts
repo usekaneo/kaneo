@@ -8,7 +8,7 @@ export type Attached = {
   readonly target: "description" | "comment";
 };
 
-export function attachedSummary(names: ReadonlyArray<string>): string {
+function attachedSummary(names: ReadonlyArray<string>): string {
   if (names.length === 1) return names[0] ?? "1 file";
   if (names.length === 2) return `${names[0]} and ${names[1]}`;
   return `${names.length} files`;

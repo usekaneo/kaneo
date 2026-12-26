@@ -31,6 +31,7 @@ describe("parseWorkflowEvent", () => {
   });
 
   it("lists the events when nothing matches", () => {
+    expect(Result.isFailure(parseWorkflowEvent("constructor"))).toBe(true);
     const result = parseWorkflowEvent("deploy");
     expect(Result.isFailure(result) && result.failure.hint).toBe(
       "Use one of: branch_push, pr_opened, pr_merged, issue_opened, issue_closed, issue_reopened.",

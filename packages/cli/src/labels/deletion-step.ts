@@ -1,4 +1,4 @@
-export const MAX_BUSY_WAIT_SECONDS = 60;
+const MAX_BUSY_WAIT_SECONDS = 60;
 
 export type DeletionOutcome =
   | { readonly kind: "deleted" }
@@ -14,12 +14,11 @@ export type DeletionStep =
 export function nextDeletionStep(
   outcome: DeletionOutcome,
   waitedSeconds: number,
-  maxWaitSeconds = MAX_BUSY_WAIT_SECONDS,
 ): DeletionStep {
   if (outcome.kind === "deleted") return { kind: "done" };
   if (outcome.kind === "pending") return { kind: "repeat" };
   const seconds = Math.max(1, outcome.retryAfterSeconds ?? 1);
-  const remaining = maxWaitSeconds - waitedSeconds;
+  const remaining = MAX_BUSY_WAIT_SECONDS - waitedSeconds;
   if (remaining <= 0) return { kind: "give-up" };
   return { kind: "wait", seconds: Math.min(seconds, remaining) };
 }

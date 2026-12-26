@@ -1,5 +1,5 @@
 import { shellSafeOr } from "../input/shell-safe.js";
-import type { ResolvedTask } from "../tasks/resolve-task.js";
+import type { ResolvedTask } from "./resolve-task.js";
 
 export type TaskRef = {
   readonly id: string;

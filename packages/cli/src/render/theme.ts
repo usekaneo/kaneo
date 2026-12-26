@@ -4,7 +4,7 @@ export type Style = (text: string) => string;
 
 type Rgb = readonly [number, number, number];
 
-type Swatch = { readonly rgb: Rgb; readonly ansi16: number };
+type Swatch = { readonly rgb: Rgb; readonly ansi16?: number };
 
 const swatches = {
   neutral: { rgb: [115, 115, 115], ansi16: 90 },
@@ -47,12 +47,12 @@ function openCode(swatch: Swatch, level: ColorLevel): string {
   if (level === 0) return "";
   if (level === 3) return `\u001b[38;2;${swatch.rgb.join(";")}m`;
   if (level === 2) return `\u001b[38;5;${rgbTo256(swatch.rgb)}m`;
-  return `\u001b[${swatch.ansi16}m`;
+  return swatch.ansi16 === undefined ? "" : `\u001b[${swatch.ansi16}m`;
 }
 
-function foreground(swatch: Swatch, level: ColorLevel): Style {
-  if (level === 0) return identity;
+export function foreground(swatch: Swatch, level: ColorLevel): Style {
   const open = openCode(swatch, level);
+  if (!open) return identity;
   return (text) => (text ? `${open}${text}\u001b[39m` : text);
 }
 

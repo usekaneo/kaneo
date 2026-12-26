@@ -9,6 +9,7 @@ import { taskUrl } from "../render/links.js";
 import { ticketId } from "../render/task-format.js";
 import { Session } from "../services/session.js";
 import { type ResolvedTask, resolveTask } from "../tasks/resolve-task.js";
+import { taskRef, type TaskRef } from "../tasks/task-ref.js";
 import { runningEntries } from "./running-entries.js";
 import {
   forgetTimer,
@@ -16,28 +17,12 @@ import {
   rememberTimer,
 } from "./timer-pointer-store.js";
 
-export type TaskRef = {
-  readonly id: string;
-  readonly ticketId: string | null;
-  readonly title: string;
-  readonly url: string;
-};
-
 export type RunningTimer = {
   readonly entry: TimeEntry;
   readonly task: TaskRef;
 };
 
 const SCAN_CONCURRENCY = 8;
-
-export function taskRef(resolved: ResolvedTask): TaskRef {
-  return {
-    id: resolved.task.id,
-    ticketId: resolved.ticketId,
-    title: resolved.task.title,
-    url: resolved.url,
-  };
-}
 
 const latest = (timers: ReadonlyArray<RunningTimer>) =>
   Option.fromUndefinedOr(
@@ -62,7 +47,6 @@ const fromPointer = Effect.fnUntraced(function* (userId: string) {
   const pointer = yield* recallTimer;
   if (Option.isNone(pointer)) return Option.none<RunningTimer>();
   const entry = yield* getTimeEntry(pointer.value.entryId).pipe(
-    Effect.map((value): TimeEntry | null => value),
     Effect.catchTags({
       NotFound: () => Effect.succeed(null),
       PermissionDenied: () => Effect.succeed(null),

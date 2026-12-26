@@ -3,7 +3,7 @@ import { InvalidArgument } from "../errors/errors.js";
 
 export const BUILT_IN_ROLES = ["owner", "admin", "member", "viewer"] as const;
 
-export function roleParts(role: string): string[] {
+function roleParts(role: string): string[] {
   return role
     .split(",")
     .map((part) => part.trim())

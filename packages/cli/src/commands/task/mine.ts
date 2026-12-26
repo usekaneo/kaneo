@@ -164,7 +164,7 @@ function toGroup(
   };
 }
 
-export const runTaskMine = Effect.fn("command.task.mine")(function* (options: {
+const runTaskMine = Effect.fn("command.task.mine")(function* (options: {
   readonly allWorkspaces: boolean;
 }) {
   const session = yield* Session;
@@ -219,7 +219,7 @@ export const taskMine = Command.make(
       Flag.withDefault(false),
     ),
   },
-  (options) => runTaskMine(options),
+  runTaskMine,
 ).pipe(
   Command.withDescription(
     "List the open tasks assigned to you, soonest due first",

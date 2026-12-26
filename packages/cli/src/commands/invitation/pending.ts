@@ -7,7 +7,7 @@ import { emit } from "../../output/emit.js";
 import { withSpinner } from "../../output/spinner.js";
 import { ApiLayer } from "../api-layer.js";
 
-export const runInvitationPending = Effect.fn("command.invitation.pending")(
+const runInvitationPending = Effect.fn("command.invitation.pending")(
   function* () {
     const invitations = yield* withSpinner("Loading invitations")(
       listReceivedInvitations(),
@@ -18,8 +18,10 @@ export const runInvitationPending = Effect.fn("command.invitation.pending")(
   },
 );
 
-export const invitationPending = Command.make("pending", {}, () =>
-  runInvitationPending(),
+export const invitationPending = Command.make(
+  "pending",
+  {},
+  runInvitationPending,
 ).pipe(
   Command.withDescription("List invitations to join other workspaces"),
   Command.provide(ApiLayer),

@@ -1,4 +1,5 @@
 import type { TaskActivity } from "../api/activity.js";
+import { calendarDate } from "../render/calendar.js";
 import { PRIORITY_LABELS } from "../render/task-format.js";
 import { statusLabel } from "../search/render-search.js";
 import { plainDescription } from "../tasks/plain-description.js";
@@ -67,16 +68,12 @@ function stringField(
 function formatDay(value: string, now: Date, zone: string | null): string {
   const date = displayDueDate(value, zone);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
-  });
+  return calendarDate(date, now);
 }
 
 function priorityName(value: string | null): string {
   if (!value || value === "no-priority") return "No priority";
-  return PRIORITY_LABELS[value] ?? value;
+  return PRIORITY_LABELS.get(value) ?? value;
 }
 
 function fallback(activity: TaskActivity): Description {

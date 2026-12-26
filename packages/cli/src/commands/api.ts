@@ -55,7 +55,7 @@ const readBody = Effect.fn("api.body")(function* (
   });
 });
 
-export const runApi = Effect.fn("command.api")(function* (options: {
+const runApi = Effect.fn("command.api")(function* (options: {
   readonly method: string;
   readonly path: string;
   readonly fields: ReadonlyArray<string>;
@@ -119,7 +119,7 @@ export const apiCommand = Command.make(
       Flag.atLeast(0),
     ),
   },
-  (options) => runApi(options),
+  runApi,
 ).pipe(
   Command.withDescription("Send an authenticated request to the Kaneo API"),
   Command.provide(ApiLayer),

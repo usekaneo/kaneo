@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   type FieldDefinition,
   fieldValueJson,
-  formatFieldValue,
+  formatJsonValue,
   parseFieldValue,
 } from "./field-value.js";
 
@@ -105,10 +105,10 @@ describe("parseFieldValue", () => {
   });
 });
 
-describe("fieldValueJson and formatFieldValue", () => {
+describe("fieldValueJson and formatJsonValue", () => {
   it("does not erase literal brackets from text or choice values", () => {
     expect(fieldValueJson("text", "[]")).toBe("[]");
-    expect(formatFieldValue("dropdown", "[]")).toBe("[]");
+    expect(formatJsonValue(fieldValueJson("dropdown", "[]"))).toBe("[]");
     expect(fieldValueJson("multiselect", "[ ]")).toBeNull();
     expect(fieldValueJson("multiselect", '["[]"]')).toEqual(["[]"]);
   });
@@ -126,11 +126,11 @@ describe("fieldValueJson and formatFieldValue", () => {
   it("treats empty strings and empty arrays as not set", () => {
     expect(fieldValueJson("text", "")).toBeNull();
     expect(fieldValueJson("multiselect", "[]")).toBeNull();
-    expect(formatFieldValue("text", null)).toBeNull();
+    expect(formatJsonValue(null)).toBeNull();
   });
 
   it("formats values for people", () => {
-    expect(formatFieldValue("boolean", "true")).toBe("Yes");
-    expect(formatFieldValue("multiselect", '["iOS","Web"]')).toBe("iOS, Web");
+    expect(formatJsonValue(fieldValueJson("boolean", "true"))).toBe("Yes");
+    expect(formatJsonValue(["iOS", "Web"])).toBe("iOS, Web");
   });
 });

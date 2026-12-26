@@ -1,13 +1,11 @@
 import { Effect, Option } from "effect";
-import { Argument, Command, Flag, Prompt } from "effect/cli";
+import { Argument, Command, Flag } from "effect/cli";
 import { createProject, updateProject } from "../../api/project-writes.js";
 import { describeError } from "../../errors/describe.js";
-import { Cancelled, InvalidArgument } from "../../errors/errors.js";
+import { InvalidArgument } from "../../errors/errors.js";
 import { readTextInput } from "../../input/read-text-input.js";
 import { emit } from "../../output/emit.js";
-import { Output } from "../../output/output.js";
 import { withSpinner } from "../../output/spinner.js";
-import { promptTheme } from "../../prompts/prompt-theme.js";
 import { explainKeyConflict } from "../../projects-write/key-conflict.js";
 import {
   DEFAULT_PROJECT_ICON,
@@ -22,37 +20,10 @@ import {
   toProjectRecordJson,
 } from "../../projects-write/project-record-json.js";
 import { renderProjectChange } from "../../projects-write/render-project-change.js";
+import { createName } from "../../prompts/create-name.js";
 import { resolveWorkspaceId } from "../../services/selection.js";
 import { Session } from "../../services/session.js";
 import { ApiLayer } from "../api-layer.js";
-
-const promptName = Effect.fnUntraced(function* () {
-  const output = yield* Output;
-  return yield* Prompt.run(
-    Prompt.String({
-      message: "Project name",
-      validate: (value) =>
-        value.trim() === ""
-          ? Effect.fail("Enter a name")
-          : Effect.succeed(value.trim()),
-      theme: promptTheme(output.ui),
-    }),
-  ).pipe(Effect.catchTag("QuitError", () => Effect.fail(new Cancelled())));
-});
-
-const resolveName = Effect.fnUntraced(function* (name: Option.Option<string>) {
-  const output = yield* Output;
-  const given = name.pipe(
-    Option.map((value) => value.trim()),
-    Option.filter((value) => value !== ""),
-  );
-  if (Option.isSome(given)) return given.value;
-  if (output.interactive) return yield* promptName();
-  return yield* new InvalidArgument({
-    message: "A project name is required.",
-    hint: 'Pass it as the first argument, for example kaneo project create "Kaneo Web".',
-  });
-});
 
 const resolveKey = (name: string, key: Option.Option<string>) =>
   Option.match(key, {
@@ -70,7 +41,7 @@ const resolveKey = (name: string, key: Option.Option<string>) =>
     },
   });
 
-export const runProjectCreate = Effect.fn("command.project.create")(
+const runProjectCreate = Effect.fn("command.project.create")(
   function* (options: {
     readonly name: Option.Option<string>;
     readonly key: Option.Option<string>;
@@ -89,7 +60,7 @@ export const runProjectCreate = Effect.fn("command.project.create")(
       flag: "--description",
     });
     const workspaceId = yield* resolveWorkspaceId();
-    const name = yield* resolveName(options.name);
+    const name = yield* createName("project", options.name);
     const key = yield* resolveKey(name, options.key);
 
     const created = yield* withSpinner(`Creating ${name}`)(
@@ -168,7 +139,7 @@ export const projectCreate = Command.make(
       Flag.optional,
     ),
   },
-  (options) => runProjectCreate(options),
+  runProjectCreate,
 ).pipe(
   Command.withDescription("Create a project with the default columns"),
   Command.provide(ApiLayer),

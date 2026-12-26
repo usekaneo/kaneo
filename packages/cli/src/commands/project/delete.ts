@@ -7,13 +7,10 @@ import { confirmByKey } from "../../projects-write/confirm-by-key.js";
 import { toProjectRecordJson } from "../../projects-write/project-record-json.js";
 import { renderProjectChange } from "../../projects-write/render-project-change.js";
 import { resolveProjectRecord } from "../../projects-write/resolve-project-record.js";
+import { taskCount } from "../../render/task-format.js";
 import { resolveWorkspaceId } from "../../services/selection.js";
 import { Session } from "../../services/session.js";
 import { ApiLayer } from "../api-layer.js";
-
-function taskCount(count: number): string {
-  return count === 1 ? "1 task" : `${count} tasks`;
-}
 
 function contents(count: number): string {
   return count === 0
@@ -21,7 +18,7 @@ function contents(count: number): string {
     : `with its ${taskCount(count)}, their comments and time entries, and its columns`;
 }
 
-export const runProjectDelete = Effect.fn("command.project.delete")(
+const runProjectDelete = Effect.fn("command.project.delete")(
   function* (options: {
     readonly project: Option.Option<string>;
     readonly yes: boolean;
@@ -79,7 +76,7 @@ export const projectDelete = Command.make(
       Flag.withDefault(false),
     ),
   },
-  (options) => runProjectDelete(options),
+  runProjectDelete,
 ).pipe(
   Command.withDescription(
     "Permanently delete a project with all its tasks, comments and columns",

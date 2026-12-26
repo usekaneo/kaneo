@@ -1,6 +1,6 @@
 import { type Cell, type Segment, text } from "../render/cell.js";
 import { renderTable } from "../render/table.js";
-import { dueSegments } from "../render/task-format.js";
+import { dueSegments, taskCount } from "../render/task-format.js";
 import type { Ui } from "../render/ui.js";
 import { progressSegments } from "./progress-bar.js";
 import type { ProjectJson } from "./project-json.js";
@@ -10,11 +10,6 @@ export type ProjectListView = {
   readonly includeArchived: boolean;
   readonly now: Date;
 };
-
-function taskCount(count: number): string {
-  if (count === 0) return "no tasks";
-  return count === 1 ? "1 task" : `${count} tasks`;
-}
 
 export function renderProjectList(ui: Ui, view: ProjectListView): string[] {
   const { theme, glyphs } = ui;
@@ -73,7 +68,7 @@ export function renderProjectList(ui: Ui, view: ProjectListView): string[] {
           optional: true,
           cell: (project): Cell => [
             text(
-              taskCount(project.totalTasks),
+              taskCount(project.totalTasks, "no tasks"),
               project.archived || project.totalTasks === 0
                 ? theme.muted
                 : undefined,

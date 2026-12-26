@@ -5,6 +5,7 @@ import { InvalidArgument } from "../../errors/errors.js";
 import { emit } from "../../output/emit.js";
 import { withSpinner } from "../../output/spinner.js";
 import { confirmDestructive } from "../../prompts/confirm-destructive.js";
+import { displayHost } from "../../render/links.js";
 import type { Ui } from "../../render/ui.js";
 import { ApiLayer } from "../api-layer.js";
 import { removeProfile } from "./profile-config.js";
@@ -17,25 +18,17 @@ type RemovedProfile = {
   readonly activeProfile: string;
 };
 
-function host(url: string): string {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
-}
-
-export function renderProfileRemoved(ui: Ui, result: RemovedProfile): string[] {
+function renderProfileRemoved(ui: Ui, result: RemovedProfile): string[] {
   const { theme, glyphs } = ui;
   const detail = result.signedOut
-    ? ` ${theme.muted(`${glyphs.separator} signed out of ${host(result.apiUrl)}`)}`
+    ? ` ${theme.muted(`${glyphs.separator} signed out of ${displayHost(result.apiUrl)}`)}`
     : "";
   return [
     `  ${theme.success(glyphs.tick)} Removed profile ${theme.strong(result.removed)}${detail}`,
   ];
 }
 
-export const runProfileRemove = Effect.fn("command.profile.remove")(
+const runProfileRemove = Effect.fn("command.profile.remove")(
   function* (options: { readonly name: string; readonly yes: boolean }) {
     const store = yield* ConfigStore;
     const config = yield* store.load;
@@ -55,11 +48,11 @@ export const runProfileRemove = Effect.fn("command.profile.remove")(
     yield* confirmDestructive({
       yes: options.yes,
       action: `Removing the profile ${options.name}`,
-      question: `Remove the stored login ${options.name} for ${host(profile.apiUrl)}?`,
+      question: `Remove the stored login ${options.name} for ${displayHost(profile.apiUrl)}?`,
     });
 
     const signedOut = profile.token
-      ? yield* withSpinner(`Signing out of ${host(profile.apiUrl)}`)(
+      ? yield* withSpinner(`Signing out of ${displayHost(profile.apiUrl)}`)(
           signOutProfile(profile.apiUrl, profile.token),
         )
       : false;
@@ -89,7 +82,7 @@ export const profileRemove = Command.make(
       Flag.withDefault(false),
     ),
   },
-  (options) => runProfileRemove(options),
+  runProfileRemove,
 ).pipe(
   Command.withDescription("Sign out of a stored login and forget it"),
   Command.provide(ApiLayer),

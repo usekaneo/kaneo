@@ -62,6 +62,15 @@ describe("describeActivity", () => {
     ).toBe("changed status from In Review to Done");
   });
 
+  it("keeps an unknown priority as plain text", () => {
+    expect(
+      summary({
+        type: "priority_changed",
+        eventData: { oldPriority: "high", newPriority: "constructor" },
+      }),
+    ).toBe("changed priority from High to constructor");
+  });
+
   it("describes priority changes", () => {
     expect(
       summary({
@@ -87,7 +96,9 @@ describe("describeActivity", () => {
     expect(summary({ type: "unassigned" })).toBe("removed the assignee");
   });
 
-  it("describes due date changes", () => {
+  it("uses the chosen zone for calendar days and local time for legacy timestamps", () => {
+    const october12 = new Date(2026, 9, 12, 12).toISOString();
+    const january3 = new Date(2027, 0, 3, 12).toISOString();
     expect(
       summary({
         type: "due_date_changed",
@@ -102,22 +113,22 @@ describe("describeActivity", () => {
     expect(
       summary({
         type: "due_date_changed",
-        eventData: { oldDueDate: null, newDueDate: "2026-10-12T12:00:00.000Z" },
+        eventData: { oldDueDate: null, newDueDate: october12 },
       }),
     ).toBe("set the due date to Oct 12");
     expect(
       summary({
         type: "due_date_changed",
         eventData: {
-          oldDueDate: "2026-10-12T12:00:00.000Z",
-          newDueDate: "2027-01-03T12:00:00.000Z",
+          oldDueDate: october12,
+          newDueDate: january3,
         },
       }),
     ).toBe("changed the due date from Oct 12 to Jan 3, 2027");
     expect(
       summary({
         type: "due_date_changed",
-        eventData: { oldDueDate: "2026-10-12T12:00:00.000Z", newDueDate: null },
+        eventData: { oldDueDate: october12, newDueDate: null },
       }),
     ).toBe("cleared the due date");
   });

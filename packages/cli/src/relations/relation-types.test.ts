@@ -23,6 +23,7 @@ describe("parseRelationType", () => {
   });
 
   it("lists the valid types for an unknown word", () => {
+    expect(Result.isFailure(parseRelationType("constructor"))).toBe(true);
     const result = parseRelationType("follows");
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
@@ -106,6 +107,7 @@ describe("labels", () => {
     expect(relationHeading("blocked-by")).toBe("Blocked by");
     expect(relationHeading("relates-to")).toBe("Related");
     expect(relationHeading("duplicates")).toBe("Duplicates");
+    expect(relationHeading("constructor")).toBe("Constructor");
   });
 
   it("has no unlink phrase for unknown types", () => {

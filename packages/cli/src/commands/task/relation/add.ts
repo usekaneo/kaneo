@@ -11,10 +11,10 @@ import {
 } from "../../../relations/relation-types.js";
 import { renderRelationLinked } from "../../../relations/render-relation-change.js";
 import { resolvePair } from "../../../relations/resolve-pair.js";
-import { taskLabel, taskRef } from "../../../relations/task-ref.js";
+import { taskLabel, taskRef } from "../../../tasks/task-ref.js";
 import { ApiLayer } from "../../api-layer.js";
 
-export const runRelationAdd = Effect.fn("command.task.relation.add")(
+const runRelationAdd = Effect.fn("command.task.relation.add")(
   function* (options: {
     readonly task: string;
     readonly type: string;
@@ -75,7 +75,7 @@ export const relationAdd = Command.make(
       Argument.withDescription("The task to link to"),
     ),
   },
-  (options) => runRelationAdd(options),
+  runRelationAdd,
 ).pipe(
   Command.withDescription(
     "Link two tasks, for example kaneo task relation add KAN-3 blocked-by KAN-4",

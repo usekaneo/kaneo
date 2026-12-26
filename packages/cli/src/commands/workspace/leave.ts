@@ -10,7 +10,7 @@ import { confirmDestructive } from "../../prompts/confirm-destructive.js";
 import { Session } from "../../services/session.js";
 import { ApiLayer } from "../api-layer.js";
 
-export const runWorkspaceLeave = Effect.fn("command.workspace.leave")(
+const runWorkspaceLeave = Effect.fn("command.workspace.leave")(
   function* (options: { readonly workspace: string; readonly yes: boolean }) {
     const session = yield* Session;
     const { workspace } = yield* resolveWorkspace(
@@ -70,7 +70,7 @@ export const workspaceLeave = Command.make(
       Flag.withDefault(false),
     ),
   },
-  (options) => runWorkspaceLeave(options),
+  runWorkspaceLeave,
 ).pipe(
   Command.withDescription("Leave a workspace you are a member of"),
   Command.provide(ApiLayer),

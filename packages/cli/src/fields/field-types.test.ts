@@ -17,6 +17,7 @@ describe("parseFieldType", () => {
   });
 
   it("lists the types when the input is unknown", () => {
+    expect(Result.isFailure(parseFieldType("constructor"))).toBe(true);
     const result = parseFieldType("color");
     expect(Result.isFailure(result) && result.failure.hint).toBe(
       "Use one of: text, number, date, dropdown, multiselect, boolean.",

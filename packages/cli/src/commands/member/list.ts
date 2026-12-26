@@ -8,7 +8,7 @@ import { withSpinner } from "../../output/spinner.js";
 import { resolveWorkspaceId } from "../../services/selection.js";
 import { ApiLayer } from "../api-layer.js";
 
-export const runMemberList = Effect.fn("command.member.list")(function* () {
+const runMemberList = Effect.fn("command.member.list")(function* () {
   const workspaceId = yield* resolveWorkspaceId();
   const members = yield* withSpinner("Loading members")(
     listOrganizationMembers(workspaceId),
@@ -18,7 +18,7 @@ export const runMemberList = Effect.fn("command.member.list")(function* () {
   );
 });
 
-export const memberList = Command.make("list", {}, () => runMemberList()).pipe(
+export const memberList = Command.make("list", {}, runMemberList).pipe(
   Command.withDescription("List the members of a workspace with their roles"),
   Command.provide(ApiLayer),
 );
