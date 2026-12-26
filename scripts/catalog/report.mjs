@@ -28,19 +28,16 @@ export function renderValid(count) {
 }
 
 export function packageResult(entry, view) {
-  if (view.notFound) {
+  if (!view.manifest) {
+    const error = view.notFound
+      ? "not found on npm"
+      : view.error
+        ? `npm view failed: ${view.error}`
+        : "npm view failed";
     return {
       package: entry.package,
       version: null,
-      errors: ["not found on npm"],
-      warnings: [],
-    };
-  }
-  if (view.error) {
-    return {
-      package: entry.package,
-      version: null,
-      errors: [`npm view failed: ${view.error}`],
+      errors: [error],
       warnings: [],
     };
   }
@@ -67,13 +64,11 @@ export function renderPackageResult(result) {
   ];
 }
 
-export function hasFailures(packages) {
-  return packages.some((result) => result.errors.length > 0);
-}
-
 export function checkReport({ plugins, problems, packages }) {
   const report = {
-    ok: problems.length === 0 && !hasFailures(packages ?? []),
+    ok:
+      problems.length === 0 &&
+      (packages ?? []).every((result) => result.errors.length === 0),
     plugins,
     problems,
   };

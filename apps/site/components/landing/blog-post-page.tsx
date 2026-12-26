@@ -1,4 +1,4 @@
-import { formatBlogDate } from "@/lib/blog/format";
+import { formatDate } from "@/lib/format-date";
 import type { BlogPost } from "@/lib/blog/types";
 import { blogCategoryPath, blogPath } from "@/lib/blog/types";
 import { BlogByline } from "./blog-byline";
@@ -112,9 +112,7 @@ export function BlogPostPage({
                     className="h-4 w-px bg-border max-sm:hidden"
                   />
                   <p className="text-foreground/50 text-sm">
-                    <time dateTime={post.date}>
-                      {formatBlogDate(post.date)}
-                    </time>
+                    <time dateTime={post.date}>{formatDate(post.date)}</time>
                     {" · "}
                     {post.readingTimeMinutes} min read
                   </p>
@@ -153,7 +151,7 @@ export function BlogPostPage({
 
                 {post.updatedOn ? (
                   <p className="mt-8 text-foreground/50 text-xs">
-                    Last updated {formatBlogDate(post.updatedOn)}.
+                    Last updated {formatDate(post.updatedOn)}.
                   </p>
                 ) : null}
               </article>

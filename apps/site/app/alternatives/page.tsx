@@ -7,7 +7,7 @@ import { Navbar } from "@/components/landing/navbar";
 import { PageIntro } from "@/components/landing/page-intro";
 import { SectionSeparator } from "@/components/landing/section-separator";
 import { getPosts } from "@/lib/blog";
-import { formatBlogDateShort } from "@/lib/blog/format";
+import { formatDate } from "@/lib/format-date";
 import { alternativePath, comparisonList } from "@/lib/comparisons";
 import { guideList, guidePath } from "@/lib/guides";
 import { withSocialMetadata } from "@/lib/metadata";
@@ -93,7 +93,7 @@ export default function Page() {
                         meta={[
                           group.label,
                           <time dateTime={comparison.verifiedOn} key="checked">
-                            Checked {formatBlogDateShort(comparison.verifiedOn)}
+                            Checked {formatDate(comparison.verifiedOn, "short")}
                           </time>,
                         ]}
                         title={`Kaneo vs ${comparison.competitor}`}
@@ -128,7 +128,7 @@ export default function Page() {
                     meta={[
                       "Guide",
                       <time dateTime={guide.updatedOn} key="updated">
-                        Updated {formatBlogDateShort(guide.updatedOn)}
+                        Updated {formatDate(guide.updatedOn, "short")}
                       </time>,
                     ]}
                     title={guide.question}

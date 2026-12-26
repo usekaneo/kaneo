@@ -1,17 +1,16 @@
 import { format } from "date-fns";
-import {
-  Calendar,
-  CalendarClock,
-  CalendarX,
-  SlidersHorizontal,
-  SquareCheck,
-} from "lucide-react";
+import { SlidersHorizontal, SquareCheck } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { type DueDateStatus, getDueDateStatus } from "@/lib/due-date-status";
+import {
+  dueDateIcons,
+  type DueDateStatus,
+  getDueDateStatus,
+} from "@/lib/due-date-status";
 import { getPriorityIcon } from "@/lib/priority";
 import { cn } from "@/lib/utils";
 import messages from "../../../../../i18n/en-US.json";
-import type { PreviewTaskDetails, TaskWithExtras } from "./mock-data";
+import type Task from "@/types/task";
+import type { PreviewTaskDetails } from "./mock-data";
 import { PreviewTaskLabels } from "./task-labels";
 
 const dueDateTextColors: Record<DueDateStatus, string> = {
@@ -19,13 +18,6 @@ const dueDateTextColors: Record<DueDateStatus, string> = {
   "due-soon": "text-warning-foreground",
   "far-future": "text-muted-foreground",
   "no-due-date": "text-muted-foreground",
-};
-
-const dueDateIcons: Record<DueDateStatus, typeof Calendar> = {
-  overdue: CalendarX,
-  "due-soon": CalendarClock,
-  "far-future": Calendar,
-  "no-due-date": Calendar,
 };
 
 // Same card hierarchy and metadata as apps/web's kanban-board/task-card.
@@ -36,11 +28,11 @@ export function PreviewTaskCard({
   isCompleted,
   onTaskClick,
 }: {
-  task: TaskWithExtras;
+  task: Task;
   details?: PreviewTaskDetails;
   projectSlug: string;
   isCompleted: boolean;
-  onTaskClick: (task: TaskWithExtras) => void;
+  onTaskClick: (task: Task) => void;
 }) {
   const completed =
     details?.checklist.filter((item) => item.completed).length ?? 0;
@@ -98,7 +90,7 @@ export function PreviewTaskCard({
           {task.title}
         </div>
       </div>
-      {!isCompleted && !!task.labels?.length && (
+      {!isCompleted && task.labels.length > 0 && (
         <div className="mb-2.5">
           <PreviewTaskLabels labels={task.labels} />
         </div>

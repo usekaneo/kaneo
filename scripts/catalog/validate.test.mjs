@@ -59,6 +59,25 @@ test("accepts a complete entry with an optional homepage", () => {
   );
 });
 
+test("counts description characters like the catalog schema", () => {
+  const description = "📋".repeat(DESCRIPTION_MAX_LENGTH);
+  assert.deepEqual(validateEntry({ ...entry, description }), []);
+  assert.equal(
+    validateEntry({ ...entry, description: description + "a" }).length,
+    1,
+  );
+});
+
+test("enforces the schema limit even on valid semver ranges", () => {
+  const { maxLength } = readJson("../../catalog/schema.json").$defs.plugin
+    .properties.kaneo;
+  const range = ">=1.0.0".padEnd(maxLength);
+  assert.deepEqual(validateEntry({ ...entry, kaneo: range }), []);
+  assert.deepEqual(validateEntry({ ...entry, kaneo: range + " " }), [
+    `"kaneo" must be at most ${maxLength} characters`,
+  ]);
+});
+
 test("reports missing and unknown fields", () => {
   const { kaneo: _kaneo, ...withoutRange } = entry;
   assert.deepEqual(validateEntry({ ...withoutRange, stars: 10 }), [
@@ -76,12 +95,16 @@ test("rejects malformed field values", () => {
     ["package", "../evil"],
     ["package", `kaneo-${"a".repeat(PACKAGE_NAME_MAX_LENGTH)}`],
     ["repository", "http://github.com/example/plugin"],
+    ["repository", "https:github.com/example/plugin"],
     ["repository", "git@github.com:example/plugin.git"],
     ["repository", "https://user:token@github.com/example/plugin"],
     ["homepage", "javascript:alert(1)"],
+    ["homepage", "https:/example.com"],
     ["description", ""],
     ["description", " Leading space"],
     ["description", "Two\nlines"],
+    ["description", "Two\rlines"],
+    ["description", "Two\u2028lines"],
     ["description", "a".repeat(DESCRIPTION_MAX_LENGTH + 1)],
     ["maintainers", []],
     ["maintainers", ["@octocat"]],
@@ -103,6 +126,9 @@ test("requires an object with a plugins array", () => {
   assert.deepEqual(validateCatalog({ plugins: {}, extra: true }), [
     'Unknown top-level field "extra"',
     '"plugins" must be an array',
+  ]);
+  assert.deepEqual(validateCatalog({ $schema: 1, plugins: [] }), [
+    '"$schema" must be a string',
   ]);
 });
 

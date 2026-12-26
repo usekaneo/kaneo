@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/format-date";
 import { Check, Minus } from "lucide-react";
 import { FadeIn } from "@/components/landing/fade-in";
 import { Footer } from "@/components/landing/footer";
@@ -43,15 +44,6 @@ function CellValue({ value, emphasize }: { value: Cell; emphasize?: boolean }) {
       {value}
     </span>
   );
-}
-
-function formatVerifiedOn(value: string) {
-  return new Date(`${value}T00:00:00Z`).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
 }
 
 export function ComparisonPage({ data }: { data: Comparison }) {
@@ -183,8 +175,8 @@ export function ComparisonPage({ data }: { data: Comparison }) {
             </FadeIn>
 
             <p className="mt-4 text-muted-foreground text-xs">
-              {data.competitor} details checked on{" "}
-              {formatVerifiedOn(data.verifiedOn)}.{" "}
+              {data.competitor} details checked on {formatDate(data.verifiedOn)}
+              .{" "}
               {data.sources.map((source, index) => (
                 <span key={source.href}>
                   {index > 0 ? ", " : ""}

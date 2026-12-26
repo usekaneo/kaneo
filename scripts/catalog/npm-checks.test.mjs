@@ -145,4 +145,7 @@ test("reads npm view output", () => {
   assert.deepEqual(readNpmView("", "npm is not installed"), {
     error: "npm is not installed",
   });
+  assert.deepEqual(readNpmView(JSON.stringify(manifest), "command failed"), {
+    error: "command failed",
+  });
 });

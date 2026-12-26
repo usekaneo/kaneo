@@ -46,6 +46,9 @@ test("turns npm view results into package results", () => {
   assert.deepEqual(packageResult(entry, { error: "ETIMEDOUT" }).errors, [
     "npm view failed: ETIMEDOUT",
   ]);
+  assert.deepEqual(packageResult(entry, { error: "" }).errors, [
+    "npm view failed",
+  ]);
   assert.deepEqual(packageResult(entry, { manifest }), {
     package: "kaneo-plugin-example",
     version: "1.0.0",

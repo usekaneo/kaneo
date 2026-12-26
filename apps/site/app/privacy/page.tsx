@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import { LegalSection } from "@/components/landing/legal-section";
 import { Footer } from "@/components/landing/footer";
 import { Navbar } from "@/components/landing/navbar";
 import { PageIntro } from "@/components/landing/page-intro";
@@ -13,17 +13,6 @@ export const metadata: Metadata = withSocialMetadata({
     canonical: "/privacy",
   },
 });
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="grid gap-3 border-t border-border/50 py-10 md:grid-cols-[260px_1fr] md:gap-10">
-      <h2 className="font-medium text-base">{title}</h2>
-      <div className="space-y-4 text-foreground/85 text-sm leading-relaxed">
-        {children}
-      </div>
-    </section>
-  );
-}
 
 export default function PrivacyPage() {
   return (
@@ -46,7 +35,7 @@ export default function PrivacyPage() {
               </p>
             </PageIntro>
 
-            <Section title="Data we collect">
+            <LegalSection title="Data we collect">
               <p>
                 <strong className="font-medium text-foreground">
                   Account data.
@@ -94,9 +83,9 @@ export default function PrivacyPage() {
                 sites or build a profile of you. No analytics data is shared
                 with third-party advertising companies.
               </p>
-            </Section>
+            </LegalSection>
 
-            <Section title="How we use data">
+            <LegalSection title="How we use data">
               <p>
                 We use your data only to provide and improve the service:
                 operating your account, storing your project content, sending
@@ -104,9 +93,9 @@ export default function PrivacyPage() {
                 billing notices), providing support, and keeping the service
                 secure. We do not sell your data or use it for advertising.
               </p>
-            </Section>
+            </LegalSection>
 
-            <Section title="Where data lives">
+            <LegalSection title="Where data lives">
               <p>
                 Kaneo Cloud runs on servers in the European Union (Hetzner,
                 Germany and Finland). Encrypted backups are stored with
@@ -130,9 +119,9 @@ export default function PrivacyPage() {
                   them
                 </li>
               </ul>
-            </Section>
+            </LegalSection>
 
-            <Section title="Your rights">
+            <LegalSection title="Your rights">
               <p>
                 You can access, correct, export, or delete your data at any
                 time. Most of this is available directly in the app; for
@@ -147,9 +136,9 @@ export default function PrivacyPage() {
                 these rights are guaranteed by the GDPR, and you may also lodge
                 a complaint with your local data protection authority.
               </p>
-            </Section>
+            </LegalSection>
 
-            <Section title="Retention and deletion">
+            <LegalSection title="Retention and deletion">
               <p>
                 We keep your data for as long as your account is active. If you
                 delete your account, or request deletion by email, your data is
@@ -157,17 +146,17 @@ export default function PrivacyPage() {
                 they rotate out (at most 6 months). Billing records are retained
                 as long as legally required.
               </p>
-            </Section>
+            </LegalSection>
 
-            <Section title="Cookies">
+            <LegalSection title="Cookies">
               <p>
                 The marketing website sets no cookies. Kaneo Cloud uses only
                 essential cookies required to keep you signed in. There are no
                 advertising or cross-site tracking cookies.
               </p>
-            </Section>
+            </LegalSection>
 
-            <Section title="Changes and contact">
+            <LegalSection title="Changes and contact">
               <p>
                 If we make material changes to this policy, we will notify
                 registered users by email before they take effect. Questions?
@@ -180,7 +169,7 @@ export default function PrivacyPage() {
                 </a>
                 .
               </p>
-            </Section>
+            </LegalSection>
           </div>
         </section>
       </main>

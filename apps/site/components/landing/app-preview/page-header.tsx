@@ -6,7 +6,7 @@ import {
   BreadcrumbList,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
-import { MOCK_WORKSPACE } from "./mock-data";
+import { WORKSPACE_NAME } from "./mock-data";
 
 // The header of apps/web's workspace-layout: workspace / page, then actions.
 export function PreviewPageHeader({
@@ -27,7 +27,7 @@ export function PreviewPageHeader({
           <BreadcrumbList>
             <BreadcrumbItem>
               <span className="text-xs font-normal text-card-foreground">
-                {MOCK_WORKSPACE.name}
+                {WORKSPACE_NAME}
               </span>
             </BreadcrumbItem>
             <BreadcrumbSeparator />

@@ -6,7 +6,6 @@ import {
   NOTHING_TO_CHECK,
   REMOTE_FAILED,
   checkReport,
-  hasFailures,
   packageResult,
   pluginCount,
   renderPackageResult,
@@ -79,16 +78,14 @@ export function makeCheckCommand({ indexPath, npmView, output }) {
       }
 
       const packages = yield* checkRemote(catalog.plugins);
-      const failed = hasFailures(packages);
+      const report = checkReport({ plugins, problems, packages });
       if (flags.json) {
-        yield* print("out", [
-          JSON.stringify(checkReport({ plugins, problems, packages })),
-        ]);
+        yield* print("out", [JSON.stringify(report)]);
       } else {
         yield* print("out", packages.flatMap(renderPackageResult));
-        if (failed) yield* print("err", ["", REMOTE_FAILED]);
+        if (!report.ok) yield* print("err", ["", REMOTE_FAILED]);
       }
-      if (failed) return yield* Effect.fail(new CheckFailed());
+      if (!report.ok) return yield* Effect.fail(new CheckFailed());
     }),
   ).pipe(
     Command.withDescription(

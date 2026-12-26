@@ -1,12 +1,12 @@
 import { Badge } from "@/components/ui/badge";
-import labelColors from "@/constants/label-colors";
+import type Task from "@/types/task";
 
 type PublicTaskLabelsProps = {
-  labels: Array<{ id: string; name: string; color: string }>;
+  labels: Task["labels"];
 };
 
 export function PublicTaskLabels({ labels }: PublicTaskLabelsProps) {
-  if (!labels || labels.length === 0) return null;
+  if (labels.length === 0) return null;
 
   return (
     <div className="flex flex-wrap gap-1">
@@ -18,12 +18,7 @@ export function PublicTaskLabels({ labels }: PublicTaskLabelsProps) {
         >
           <span
             className="inline-block w-1.5 h-1.5 mr-1 rounded-full"
-            style={{
-              backgroundColor:
-                labelColors.find((c) => c.value === label.color)?.color ||
-                label.color ||
-                "var(--color-neutral-400)",
-            }}
+            style={{ backgroundColor: label.color }}
           />
           <span className="max-w-20 truncate">{label.name}</span>
         </Badge>

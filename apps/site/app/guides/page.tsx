@@ -7,7 +7,7 @@ import { Navbar } from "@/components/landing/navbar";
 import { PageIntro } from "@/components/landing/page-intro";
 import { SectionSeparator } from "@/components/landing/section-separator";
 import { getPosts } from "@/lib/blog";
-import { formatBlogDateShort } from "@/lib/blog/format";
+import { formatDate } from "@/lib/format-date";
 import { guidePath } from "@/lib/guides";
 import { guideGroups } from "@/lib/guides/groups";
 import { withSocialMetadata } from "@/lib/metadata";
@@ -73,7 +73,7 @@ export default function Page() {
                         meta={[
                           "Guide",
                           <time dateTime={guide.updatedOn} key="updated">
-                            Updated {formatBlogDateShort(guide.updatedOn)}
+                            Updated {formatDate(guide.updatedOn, "short")}
                           </time>,
                         ]}
                         title={guide.question}

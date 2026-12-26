@@ -1,11 +1,7 @@
-import { resolveLabelColor } from "./label-color";
+import type Task from "@/types/task";
 
 // Same dot-and-name labels as apps/web's kanban-board/task-labels.
-export function PreviewTaskLabels({
-  labels,
-}: {
-  labels: Array<{ id: string; name: string; color: string }>;
-}) {
+export function PreviewTaskLabels({ labels }: { labels: Task["labels"] }) {
   if (!labels.length) return null;
 
   const sortedLabels = [...labels].sort((a, b) => a.name.localeCompare(b.name));
@@ -20,7 +16,7 @@ export function PreviewTaskLabels({
           <span
             aria-hidden="true"
             className="inline-block size-1.5 shrink-0 rounded-full"
-            style={{ backgroundColor: resolveLabelColor(label.color) }}
+            style={{ backgroundColor: label.color }}
           />
           <span className="min-w-0 truncate" title={label.name}>
             {label.name}

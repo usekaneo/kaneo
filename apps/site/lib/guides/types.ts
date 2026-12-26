@@ -1,4 +1,4 @@
-export type GuideItem = {
+type GuideItem = {
   name: string;
   body: string;
   href?: string;
@@ -10,7 +10,7 @@ export type GuideTable = {
   rows: string[][];
 };
 
-export type GuideSection = {
+type GuideSection = {
   heading: string;
   body?: string[];
   table?: GuideTable;
