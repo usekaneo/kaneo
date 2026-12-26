@@ -53,9 +53,6 @@ vi.mock("@/components/task/extensions/mermaid-block", () => ({
 vi.mock("@/components/task/extensions/embed-block", () => ({
   EmbedBlock: inert("embedBlockStub"),
 }));
-vi.mock("@/components/task/extensions/attachment-card", () => ({
-  AttachmentCard: inert("attachmentCardStub"),
-}));
 vi.mock("@/components/task/extensions/kaneo-issue-link", () => ({
   KaneoIssueLink: inert("kaneoIssueLinkStub"),
 }));
@@ -122,12 +119,10 @@ function pasteFile(editor: Editor) {
 
 function deferredUpload() {
   let resolveUpload!: (value: typeof asset) => void;
-  uploadMock.mockImplementation(
-    () =>
-      new Promise<typeof asset>((resolve) => {
-        resolveUpload = resolve;
-      }),
-  );
+  const pending = new Promise<typeof asset>((resolve) => {
+    resolveUpload = resolve;
+  });
+  uploadMock.mockReturnValue(pending);
   return () => resolveUpload(asset);
 }
 
@@ -153,6 +148,212 @@ beforeEach(() => {
 });
 
 describe("CommentEditor image upload insertion", () => {
+  it("shares the four upload slots and insertion order across rapid selections", async () => {
+    const finish: Array<() => void> = [];
+    uploadMock.mockImplementation(async ({ file }) => {
+      await new Promise<void>((resolve) => finish.push(resolve));
+      return { ...asset, url: `/api/asset/${file.name}`, filename: file.name };
+    });
+    render(<CommentEditor taskId="task-1" onChange={vi.fn()} />);
+    await waitFor(() => expect(latestEditor()).toBeDefined());
+    const editor = latestEditor();
+    for (const names of [
+      ["a", "b", "c"],
+      ["d", "e"],
+    ]) {
+      const files = names.map(
+        (name) => new File(["bytes"], name + ".png", { type: "image/png" }),
+      );
+      fireEvent.paste(editor.view.dom, {
+        clipboardData: { files, getData: () => "" },
+      });
+    }
+    expect(uploadMock).toHaveBeenCalledTimes(4);
+    await act(async () => finish[3]());
+    expect(uploadMock).toHaveBeenCalledTimes(5);
+    await act(async () => finish[4]());
+    expect(editor.getHTML()).not.toContain("d.png");
+    await act(async () => {
+      finish[0]();
+      finish[2]();
+      finish[1]();
+    });
+    expect(editor.getHTML()).toMatch(/a\.png.*b\.png.*c\.png.*d\.png.*e\.png/);
+  });
+
+  it("inserts completed files while a later file is still uploading", async () => {
+    const finish = deferredUpload();
+    uploadMock.mockResolvedValueOnce({ ...asset, url: "/api/asset/first.png" });
+    render(<CommentEditor taskId="task-1" onChange={vi.fn()} />);
+    await waitFor(() => expect(latestEditor()).toBeDefined());
+    const editor = latestEditor();
+    const files = ["first.png", "slow.png"].map(
+      (name) => new File(["bytes"], name, { type: "image/png" }),
+    );
+    fireEvent.paste(editor.view.dom, {
+      clipboardData: { files, getData: () => "" },
+    });
+    await act(async () => {});
+    expect(editor.getHTML()).toContain("/api/asset/first.png");
+    expect(editor.getHTML()).not.toContain(asset.url);
+    await act(async () => finish());
+    expect(editor.getHTML()).toContain(asset.url);
+  });
+
+  it.each(["paste", "picker", "drop"])(
+    "keeps %s order for PDFs and images and names the failed file",
+    async (source) => {
+      let finishFirst!: () => void;
+      const first = new Promise<void>((resolve) => {
+        finishFirst = resolve;
+      });
+      uploadMock.mockImplementation(async ({ file }) => {
+        if (file.name === "first.pdf") await first;
+        if (file.name === "broken.pdf") throw new Error("Rejected");
+        return {
+          ...asset,
+          url: `/api/asset/${file.name}`,
+          filename: file.name,
+          mimeType: file.type,
+          kind: file.type === "image/png" ? "image" : "attachment",
+        };
+      });
+      const files = [
+        "first.pdf",
+        "broken.pdf",
+        "second.png",
+        "third.png",
+        "last.pdf",
+      ].map(
+        (name) =>
+          new File(["bytes"], name, {
+            type: name.endsWith(".png") ? "image/png" : "application/pdf",
+          }),
+      );
+      const onChange = vi.fn();
+      const { container } = render(
+        <CommentEditor onChange={onChange} taskId="task-1" />,
+      );
+      await waitFor(() => expect(latestEditor()).toBeDefined());
+      const editor = latestEditor();
+      if (source === "picker") {
+        fireEvent.click(screen.getByLabelText("activity:comment.attachFile"));
+        const input =
+          container.querySelector<HTMLInputElement>('input[type="file"]')!;
+        expect(input.multiple).toBe(true);
+        fireEvent.change(input, { target: { files } });
+      } else if (source === "drop") {
+        const pos = vi
+          .spyOn(EditorView.prototype, "posAtCoords")
+          .mockReturnValue({ pos: 1, inside: -1 });
+        try {
+          fireEvent.drop(editor.view.dom, {
+            dataTransfer: { files, getData: () => "" },
+          });
+        } finally {
+          pos.mockRestore();
+        }
+      } else {
+        fireEvent.paste(editor.view.dom, {
+          clipboardData: { files, getData: () => "" },
+        });
+      }
+      await act(async () => {});
+      await act(async () => finishFirst());
+
+      expect(
+        uploadMock.mock.calls.map(([request]) => request.file.name),
+      ).toEqual(files.map((file) => file.name));
+      expect(toastError).toHaveBeenCalledWith("Rejected", {
+        description: "broken.pdf",
+      });
+      expect(onChange).toHaveBeenLastCalledWith(
+        expect.stringMatching(
+          /first\.pdf[\s\S]*second\.png[\s\S]*third\.png[\s\S]*last\.pdf/,
+        ),
+      );
+      expect(editor.getMarkdown()).not.toContain("broken.pdf");
+      expect(screen.getByRole("status")).toHaveTextContent(
+        /first\.pdf.*second\.png.*third\.png.*last\.pdf/,
+      );
+    },
+  );
+
+  it("does not add staged files to a replacement project draft", async () => {
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const stage = vi.fn(async () => {
+      await pending;
+      return asset;
+    });
+    const { rerender } = render(
+      <CommentEditor projectId="one" uploadAsset={stage} onChange={vi.fn()} />,
+    );
+    await waitFor(() => expect(latestEditor()).toBeDefined());
+    pasteFile(latestEditor());
+    await waitFor(() => expect(stage).toHaveBeenCalledOnce());
+    const onChange = vi.fn();
+    rerender(
+      <CommentEditor projectId="two" uploadAsset={stage} onChange={onChange} />,
+    );
+    await act(async () => finish());
+    expect(latestEditor().getHTML()).not.toContain(asset.url);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("accepts files after entering edit mode and stops the batch on cancel", async () => {
+    const resolveUpload = deferredUpload();
+    const props = { taskId: "task-1", value: "Original", onChange: vi.fn() };
+    const { rerender } = render(<CommentEditor {...props} readOnly />);
+    await waitFor(() => expect(latestEditor()).toBeDefined());
+    rerender(<CommentEditor {...props} />);
+    const files = Array.from(
+      { length: 10 },
+      (_, i) => new File(["bytes"], `paste-${i}.png`, { type: "image/png" }),
+    );
+    fireEvent.paste(latestEditor().view.dom, {
+      clipboardData: { files, getData: () => "" },
+    });
+    const started = uploadMock.mock.calls.length;
+    expect(started).toBeGreaterThan(0);
+    expect(started).toBeLessThan(files.length);
+    rerender(<CommentEditor {...props} readOnly />);
+    await act(async () => resolveUpload());
+    expect(uploadMock).toHaveBeenCalledTimes(started);
+    expect(toast.dismiss).toHaveBeenCalledTimes(started);
+    expect(latestEditor().getHTML()).not.toContain(asset.url);
+    expect(props.onChange).not.toHaveBeenCalled();
+  });
+
+  it("ignores a file selection from a picker opened on a previous task", async () => {
+    const { container, rerender } = render(
+      <CommentEditor taskId="task-1" onChange={vi.fn()} />,
+    );
+    await waitFor(() => expect(latestEditor()).toBeDefined());
+    fireEvent.click(screen.getByLabelText("activity:comment.attachFile"));
+    rerender(<CommentEditor taskId="task-2" onChange={vi.fn()} />);
+    fireEvent.change(container.querySelector('input[type="file"]')!, {
+      target: { files: [new File(["bytes"], "file.pdf")] },
+    });
+    await act(async () => {});
+    expect(uploadMock).not.toHaveBeenCalled();
+  });
+
+  it("does not add late files to a cleared comment on the same task", async () => {
+    const resolveUpload = deferredUpload();
+    const props = { taskId: "task-1", onChange: vi.fn() };
+    const { rerender } = render(<CommentEditor {...props} value="Sent" />);
+    await waitFor(() => expect(latestEditor()).toBeDefined());
+    pasteFile(latestEditor());
+    await waitFor(() => expect(uploadMock).toHaveBeenCalledOnce());
+    rerender(<CommentEditor {...props} value="" />);
+    await act(async () => resolveUpload());
+    expect(latestEditor().getMarkdown()).toBe("");
+    expect(props.onChange).not.toHaveBeenCalled();
+  });
+
   it("inserts into the current editor when it is recreated mid-upload", async () => {
     const resolveUpload = deferredUpload();
     const onChange = vi.fn();

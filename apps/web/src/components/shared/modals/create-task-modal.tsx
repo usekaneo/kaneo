@@ -468,14 +468,15 @@ function CreateTaskModalContent({
   };
 
   const stageAsset = useCallback(
-    async (file: File) => {
+    async (file: File, signal: AbortSignal) => {
       if (!activeRef.current || submittingRef.current || !resolvedProjectId) {
         throw new Error(t("common:modals.createTask.chooseProjectForImages"));
       }
       pendingUploadsRef.current += 1;
       setIsPreparingDraft(true);
       try {
-        const asset = await uploadDraftAsset(resolvedProjectId, file);
+        const asset = await uploadDraftAsset(resolvedProjectId, file, signal);
+        signal.throwIfAborted();
         if (!activeRef.current)
           throw new Error(t("common:modals.createTask.prepareTaskError"));
         stagedAssetsRef.current.push(asset.id);

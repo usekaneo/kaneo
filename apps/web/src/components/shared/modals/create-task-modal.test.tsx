@@ -118,10 +118,11 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/components/task/task-description-editor", () => ({
   default: (props: {
     taskId?: string;
-    uploadAsset: (file: File) => Promise<unknown>;
+    uploadAsset: (file: File, signal: AbortSignal) => Promise<unknown>;
     onChange: (value: string) => void;
   }) => {
-    uploadAsset = props.uploadAsset;
+    uploadAsset = (file) =>
+      props.uploadAsset(file, new AbortController().signal);
     renderDescription();
     return (
       <textarea

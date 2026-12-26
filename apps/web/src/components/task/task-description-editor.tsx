@@ -11,6 +11,7 @@ type TaskDescriptionEditorProps = {
   ensureTaskId?: () => Promise<string | null>;
   uploadAsset?: (
     file: File,
+    signal: AbortSignal,
   ) => Promise<Awaited<ReturnType<typeof uploadTaskImage>>>;
 };
 

@@ -35,10 +35,12 @@ export async function uploadTaskImage({
   taskId,
   surface,
   file,
+  signal,
 }: {
   taskId: string;
   surface: UploadSurface;
   file: File;
+  signal?: AbortSignal;
 }) {
   if (!isSupportedImageFile(file)) {
     if (!isSupportedTaskAsset(file)) {
@@ -54,6 +56,7 @@ export async function uploadTaskImage({
     contentType,
     size: file.size,
     surface,
+    signal,
   });
 
   const response = await fetch(upload.uploadUrl, {
@@ -61,6 +64,7 @@ export async function uploadTaskImage({
     credentials: "omit",
     headers: upload.headers,
     body: file,
+    signal,
   });
 
   if (!response.ok) {
@@ -74,6 +78,7 @@ export async function uploadTaskImage({
     contentType,
     size: file.size,
     surface,
+    signal,
   });
 
   return {
