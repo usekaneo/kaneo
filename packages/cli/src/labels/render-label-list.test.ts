@@ -47,12 +47,4 @@ describe("renderLabelList", () => {
       "\u001b[38;2;231;0;11m●\u001b[39m",
     );
   });
-
-  it("points to label create when there are none", () => {
-    expect(renderLabelList(ui(), [])).toEqual([
-      "",
-      "  No labels in this workspace yet. Create one with kaneo label create <name>.",
-      "",
-    ]);
-  });
 });

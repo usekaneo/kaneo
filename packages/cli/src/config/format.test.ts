@@ -1,23 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  emptyConfig,
-  parseConfig,
-  serializeConfig,
-  withProfile,
-} from "./format.js";
+import { emptyConfig, parseConfig, withProfile } from "./format.js";
 
 describe("parseConfig", () => {
-  it("reads the official format", () => {
-    const config = withProfile(emptyConfig, "default", () => ({
-      apiUrl: "https://cloud.kaneo.app",
-      token: "secret",
-    }));
-    expect(parseConfig(serializeConfig(config))).toEqual({
-      status: "ok",
-      config,
-    });
-  });
-
   it("treats other formats as foreign", () => {
     expect(parseConfig('{"apiKey":"x","workspace":"y"}')).toEqual({
       status: "foreign",

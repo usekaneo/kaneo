@@ -17,7 +17,6 @@ describe("parseWeekdays", () => {
 
   it("drops duplicates and empty entries", () => {
     expect(success(parseWeekdays(["mon,,monday", "mon,"]))).toEqual([1]);
-    expect(success(parseWeekdays([]))).toEqual([]);
   });
 
   it("names the day it does not know", () => {

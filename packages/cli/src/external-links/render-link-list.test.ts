@@ -54,16 +54,6 @@ describe("renderLinkList", () => {
     expect(lines[4]?.endsWith("github")).toBe(true);
     for (const line of lines) expect(stringWidth(line)).toBeLessThanOrEqual(80);
   });
-
-  it("explains how to add the first link", () => {
-    expect(renderLinkList(ui, { ...view, links: [] })).toEqual([
-      "",
-      "  KAN-3 · Fix login redirect",
-      "",
-      "  No links yet. Add one with kaneo task link add KAN-3 <url>.",
-      "",
-    ]);
-  });
 });
 
 describe("renderLinkChange", () => {

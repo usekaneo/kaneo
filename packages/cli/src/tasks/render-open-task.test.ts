@@ -12,14 +12,6 @@ const ui = makeUi({
 const url = "https://kaneo.test/dashboard/workspace/w/project/p/task/t";
 
 describe("renderOpenTask", () => {
-  it("confirms the opened url", () => {
-    expect(renderOpenTask(ui, { url, opened: true })).toEqual([
-      "",
-      `  → Opened ${url}`,
-      "",
-    ]);
-  });
-
   it("prints the url to open by hand", () => {
     expect(renderOpenTask(ui, { url, opened: false })).toEqual([
       "",

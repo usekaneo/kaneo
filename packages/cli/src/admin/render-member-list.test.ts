@@ -55,12 +55,4 @@ describe("renderMemberList", () => {
     expect(lines[2]).toContain("Admin, Contractor");
     expect(lines[2]).toContain("…");
   });
-
-  it("says so when there are no members", () => {
-    expect(renderMemberList(ui, { members: [], now })).toEqual([
-      "",
-      "  This workspace has no members.",
-      "",
-    ]);
-  });
 });

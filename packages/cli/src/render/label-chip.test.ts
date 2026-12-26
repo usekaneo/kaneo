@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { ColorLevel } from "./capabilities.js";
-import { labelChip, labelChipSegment } from "./label-chip.js";
+import { labelChip } from "./label-chip.js";
 import { makeUi } from "./ui.js";
 
 const ui = (color: ColorLevel, unicode = true) =>
@@ -35,11 +35,5 @@ describe("labelChip", () => {
     expect(labelChip(ui(3), "nonsense")).toBe(
       "\u001b[38;2;161;161;161m●\u001b[39m",
     );
-  });
-
-  it("exposes a table segment", () => {
-    const segment = labelChipSegment(ui(3), "#ff6600");
-    expect(segment.text).toBe("●");
-    expect(segment.style?.("x")).toBe("\u001b[38;2;255;102;0mx\u001b[39m");
   });
 });

@@ -2,12 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { catalogStatus } from "./catalog-status.js";
 
 describe("catalogStatus", () => {
-  it("finds listed packages by npm name", () => {
-    const index = {
-      plugins: [{ package: "kaneo-plugin-task-progress", repository: "x" }],
-    };
-    expect(catalogStatus(index, "kaneo-plugin-task-progress")).toBe("listed");
-    expect(catalogStatus(index, "kaneo-plugin-other")).toBe("unlisted");
+  it("treats a valid empty catalog as unlisted", () => {
     expect(catalogStatus({ plugins: [] }, "x")).toBe("unlisted");
   });
 

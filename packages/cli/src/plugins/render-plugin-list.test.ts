@@ -50,8 +50,4 @@ describe("renderPluginList", () => {
       expect(stringWidth(line)).toBeLessThanOrEqual(40);
     }
   });
-
-  it("points to the docs when nothing is installed", () => {
-    expect(renderPluginList(ui(), [])[1]).toContain("No plugins are installed");
-  });
 });

@@ -6,7 +6,7 @@ export type UploadedFile = {
   readonly kind: "image" | "attachment";
 };
 
-export function altTextFor(filename: string): string {
+function altTextFor(filename: string): string {
   return filename
     .replace(/\.[^/.]+$/u, "")
     .replace(/[-_]+/gu, " ")

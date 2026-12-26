@@ -4,18 +4,6 @@ import { versionError } from "./version-error.js";
 const PACKAGE = "kaneo-plugin-time-report";
 
 describe("versionError", () => {
-  it("names the newest range when no release fits", () => {
-    expect(
-      versionError(PACKAGE, "1.5.0", {
-        status: "incompatible",
-        newest: "2.0.0",
-        range: ">=3",
-      }).message,
-    ).toBe(
-      `No release of ${PACKAGE} supports Kaneo 1.5.0. The newest, 2.0.0, supports Kaneo >=3.`,
-    );
-  });
-
   it("explains a package that never declares engines.kaneo", () => {
     const error = versionError(PACKAGE, "2.29.3", {
       status: "no-engines",

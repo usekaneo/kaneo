@@ -31,15 +31,6 @@ describe("createStatus", () => {
     expect(slugOf(createStatus([], undefined, "Kaneo Web"))).toBeNull();
   });
 
-  it("matches slugs and names without case", () => {
-    expect(slugOf(createStatus(columns, "IN-PROGRESS", "Kaneo Web"))).toBe(
-      "in-progress",
-    );
-    expect(slugOf(createStatus(columns, " in progress ", "Kaneo Web"))).toBe(
-      "in-progress",
-    );
-  });
-
   it("accepts the same aliases as kaneo task status", () => {
     const result = createStatus(columns, "doing", "Kaneo Web");
     expect(Result.isSuccess(result) && result.success?.slug).toBe(

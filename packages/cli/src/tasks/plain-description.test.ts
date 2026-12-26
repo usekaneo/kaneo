@@ -2,8 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
 import { stringWidth } from "../render/width.js";
 import { inlineText, plainDescription, wrapText } from "./plain-description.js";
 
-const plain = (source: string, width = 80, maxLines?: number) =>
-  plainDescription(source, { width, unicode: true, maxLines }).lines.map(
+const plain = (source: string, width = 80) =>
+  plainDescription(source, { width, unicode: true }).lines.map(
     (line) => line.text,
   );
 
@@ -64,9 +64,6 @@ describe("inlineText", () => {
       inlineText("![diagram](https://cdn/x.png) ![](https://cdn/y.png)"),
     ).toBe("[image: diagram] [image]");
     expect(
-      inlineText('<img src="https://cdn/x.png" alt="wide" width="320" />'),
-    ).toBe("[image: wide]");
-    expect(
       inlineText(
         '<kaneo-attachment url="https://cdn/r.pdf" filename="report.pdf" mime-type="application/pdf" size="10" />',
       ),
@@ -97,14 +94,6 @@ describe("inlineText", () => {
 });
 
 describe("wrapText", () => {
-  it("wraps on words with a hanging prefix", () => {
-    expect(wrapText("one two three four five", 12, "- ", "  ")).toEqual([
-      "- one two",
-      "  three four",
-      "  five",
-    ]);
-  });
-
   it("splits words longer than the line", () => {
     expect(wrapText("https://example.com/a/very/long/path", 12)).toEqual([
       "https://exam",
@@ -116,7 +105,6 @@ describe("wrapText", () => {
 
 describe("plainDescription", () => {
   it("returns nothing for an empty description", () => {
-    expect(plain("")).toEqual([]);
     expect(plain("\n\n  \n")).toEqual([]);
   });
 

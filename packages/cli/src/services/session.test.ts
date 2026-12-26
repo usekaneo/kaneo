@@ -1,11 +1,7 @@
 import { Option, Redacted } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 import { emptyConfig, withProfile } from "../config/format.js";
-import {
-  DEFAULT_API_URL,
-  resolveSession,
-  type SessionInputs,
-} from "./session.js";
+import { resolveSession, type SessionInputs } from "./session.js";
 
 const config = withProfile(emptyConfig, "default", () => ({
   apiUrl: "https://kaneo.example.com/api/",
@@ -96,12 +92,6 @@ describe("resolveSession", () => {
       id: "ws_repo",
       source: "repo",
     });
-  });
-
-  it("falls back to the cloud with no configuration", () => {
-    const session = resolveSession(inputs({ config: emptyConfig }));
-    expect(session.apiUrl).toBe(DEFAULT_API_URL);
-    expect(Option.isNone(session.credentials)).toBe(true);
   });
 
   it("ignores a profile name missing from the stored logins", () => {

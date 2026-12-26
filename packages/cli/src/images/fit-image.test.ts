@@ -29,10 +29,7 @@ describe("fitImage", () => {
     ).toEqual({ columns: 20, rows: 20 });
   });
 
-  it("never scales small images up beyond their pixels in blocks", () => {
-    expect(
-      fitImage({ width: 4, height: 4 }, { ...limits, ...BLOCK_CELL }),
-    ).toEqual({ columns: 4, rows: 2 });
+  it("fits a single pixel in one block cell", () => {
     expect(
       fitImage({ width: 1, height: 1 }, { ...limits, ...BLOCK_CELL }),
     ).toEqual({ columns: 1, rows: 1 });

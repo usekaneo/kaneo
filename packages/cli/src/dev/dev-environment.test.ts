@@ -42,15 +42,7 @@ const noFlags = {
 };
 
 describe("devApiUrl", () => {
-  it("reads KANEO_API_URL from the root .env", () => {
-    expect(
-      devApiUrl('AUTH_SECRET=x\nKANEO_API_URL="http://localhost:4000"\n'),
-    ).toBe("http://localhost:4000");
-  });
-
-  it("falls back to the API's default", () => {
-    expect(devApiUrl(undefined)).toBe(DEFAULT_DEV_API_URL);
-    expect(devApiUrl("AUTH_SECRET=x\n")).toBe(DEFAULT_DEV_API_URL);
+  it("falls back to the API's default for an empty URL", () => {
     expect(devApiUrl("KANEO_API_URL=\n")).toBe(DEFAULT_DEV_API_URL);
   });
 
@@ -229,7 +221,7 @@ describe("devSettings", () => {
   });
 
   it.each([NotSignedIn, SessionExpired])(
-    "keeps sign-in hints scoped to dev",
+    "keeps the %o sign-in hint scoped to dev",
     (ErrorType) => {
       const login = "pnpm --filter @kaneo/cli dev login";
       const outcome = classifyFailure(

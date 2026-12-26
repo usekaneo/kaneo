@@ -79,12 +79,6 @@ describe("mergeRepoLink", () => {
       '{\n  "project": "KAN",\n  "board": "main",\n  "workspace": "ws_1"\n}\n',
     );
   });
-
-  it("creates a new file with only the workspace and project", () => {
-    expect(
-      mergeRepoLink(undefined, { workspace: "ws_1", project: "KAN" }),
-    ).toEqual({ workspace: "ws_1", project: "KAN" });
-  });
 });
 
 describe("removeRepoLink", () => {

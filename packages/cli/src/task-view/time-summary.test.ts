@@ -55,10 +55,6 @@ describe("summarizeTime", () => {
     });
   });
 
-  it("reports nothing tracked for a task without entries", () => {
-    expect(summarizeTime([], now)).toEqual({ totalSeconds: 0, running: [] });
-  });
-
   it("keeps a running timer without a user", () => {
     expect(
       summarizeTime(

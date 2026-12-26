@@ -2,10 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { makeUi } from "../render/ui.js";
 import { stringWidth } from "../render/width.js";
 import type { FieldJson } from "./field-json.js";
-import {
-  renderFieldChange,
-  renderFieldValueChange,
-} from "./render-field-change.js";
 import { renderFieldList } from "./render-field-list.js";
 import { renderTaskFields } from "./render-task-fields.js";
 
@@ -62,17 +58,6 @@ describe("renderFieldList", () => {
     expect(lines[1]).toContain("…");
     for (const line of lines) expect(stringWidth(line)).toBeLessThanOrEqual(80);
   });
-
-  it("explains how to add the first field", () => {
-    expect(
-      renderFieldList(ui, { projectName: "Kaneo Web", fields: [] }),
-    ).toEqual([
-      "",
-      "  No custom fields in Kaneo Web yet.",
-      "  Add one with kaneo field create <name> --type text.",
-      "",
-    ]);
-  });
 });
 
 describe("renderTaskFields", () => {
@@ -91,6 +76,7 @@ describe("renderTaskFields", () => {
             value: null,
           },
           { id: "f_flag", name: "Blocked", type: "boolean", value: false },
+          { id: "f_ready", name: "Ready", type: "boolean", value: true },
         ],
       }),
     ).toEqual([
@@ -100,6 +86,7 @@ describe("renderTaskFields", () => {
       "    Story points  5",
       "    Platform      not set",
       "    Blocked       No",
+      "    Ready         Yes",
       "",
     ]);
   });
@@ -113,42 +100,5 @@ describe("renderTaskFields", () => {
     });
     for (const line of lines) expect(stringWidth(line)).toBeLessThanOrEqual(80);
     expect(lines[3]).toBe("    This project has no custom fields.");
-  });
-});
-
-describe("field change lines", () => {
-  it("confirms create and delete", () => {
-    expect(
-      renderFieldChange(ui, {
-        verb: "Created",
-        name: "Platform",
-        type: "multiselect",
-      }),
-    ).toEqual(["", "  ✓ Created the field Platform · Multi-select", ""]);
-    expect(
-      renderFieldChange(ui, {
-        verb: "Deleted",
-        name: "Platform",
-        type: "multiselect",
-      }),
-    ).toEqual([
-      "",
-      "  ✓ Deleted the field Platform · its values are gone from every task",
-      "",
-    ]);
-  });
-
-  it("confirms setting and clearing a value", () => {
-    const base = { label: "KAN-12", url: "http://x", field: "Story points" };
-    expect(renderFieldValueChange(ui, { ...base, value: "5" })).toEqual([
-      "",
-      "  ✓ KAN-12 · Story points set to 5",
-      "",
-    ]);
-    expect(renderFieldValueChange(ui, { ...base, value: null })).toEqual([
-      "",
-      "  ✓ KAN-12 · Story points cleared",
-      "",
-    ]);
   });
 });

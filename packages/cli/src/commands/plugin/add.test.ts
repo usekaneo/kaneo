@@ -92,9 +92,17 @@ describe("kaneo plugin add", () => {
       private: true,
       type: "module",
     });
-    expect(
-      await readFile(join(projectDir, "kaneo.config.mjs"), "utf8"),
-    ).toContain("plugins: [timeReport()],");
+    expect(await readFile(join(projectDir, "kaneo.config.mjs"), "utf8")).toBe(
+      [
+        'import { defineConfig } from "@kaneo/config";',
+        `import timeReport from "${PACKAGE}";`,
+        "",
+        "export default defineConfig({",
+        "  plugins: [timeReport()],",
+        "});",
+        "",
+      ].join("\n"),
+    );
     expect(JSON.parse(output.stdout.join(""))).toEqual({
       packageName: PACKAGE,
       version: "1.1.0",
@@ -214,6 +222,9 @@ describe("kaneo plugin add", () => {
       source,
     );
     expect(output.stdout.join("")).toContain(
+      "Could not update kaneo.config.ts safely: defineConfig() is not called with an object literal.",
+    );
+    expect(output.stdout.join("")).toContain(
       `      import timeReport from "${PACKAGE}";`,
     );
   });
@@ -239,7 +250,7 @@ describe("kaneo plugin add", () => {
     const projectDir = await createTempDir();
     await writeFiles(projectDir, {
       "package.json": JSON.stringify({
-        dependencies: { "@kaneo/config": "2.30.0" },
+        dependencies: { "@kaneo/config": "^2.29.0" },
       }),
       "node_modules/@kaneo/config/package.json": JSON.stringify({
         name: "@kaneo/config",

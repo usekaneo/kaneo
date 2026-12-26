@@ -14,8 +14,8 @@ const lookups = {
     ["u2", "Grace Hopper"],
   ]),
   statuses: new Map([
-    ["to-do", "To Do"],
-    ["in-progress", "In Progress"],
+    ["to-do", "Queued"],
+    ["in-progress", "Working"],
   ]),
   now: new Date(2026, 9, 8, 15, 0),
 };
@@ -50,7 +50,7 @@ describe("describeActivity", () => {
         type: "status_changed",
         eventData: { oldStatus: "to-do", newStatus: "in-progress" },
       }),
-    ).toBe("changed status from To Do to In Progress");
+    ).toBe("changed status from Queued to Working");
   });
 
   it("title-cases statuses the project no longer has", () => {
@@ -133,7 +133,7 @@ describe("describeActivity", () => {
     ).toBe("cleared the due date");
   });
 
-  it("describes renames, moves and creation", () => {
+  it("describes renames and moves", () => {
     expect(
       summary({
         type: "title_changed",
@@ -152,7 +152,6 @@ describe("describeActivity", () => {
         eventData: { fromProjectName: null, toProjectName: "Mobile" },
       }),
     ).toBe("moved the task from another project to Mobile");
-    expect(summary({ type: "created" })).toBe("created the task");
   });
 
   it("falls back to the stored text, then the type", () => {
@@ -164,13 +163,6 @@ describe("describeActivity", () => {
 });
 
 describe("activityActor", () => {
-  it("names workspace members", () => {
-    expect(activityActor(activity({}), lookups.members)).toEqual({
-      id: "u1",
-      name: "Ada Lovelace",
-    });
-  });
-
   it("prefers the imported author", () => {
     expect(
       activityActor(

@@ -61,22 +61,24 @@ it.each(["create", "edit", "bulk"])(
 );
 
 it.each([
-  { command: "edit", body: {} },
+  { command: "edit", method: "PUT", path: "/api/task/due-date/t12", body: {} },
   {
     command: "bulk",
+    method: "PATCH",
+    path: "/api/task/bulk",
     body: { taskIds: ["t12"], operation: "updateDueDate", value: null },
   },
 ])(
   "clears the due date without a stale zone for task $command",
-  async ({ command, body }) => {
+  async ({ command, method, path, body }) => {
     const { result, requests } = await runCommand(
       ["task", command, "t12", "--due", "none"],
       respond,
     );
     expect(result).toMatchObject({ _tag: "Success" });
-    expect(
-      requests.filter(({ method }) => method !== "GET").map(({ body }) => body),
-    ).toEqual([body]);
+    expect(requests.filter((request) => request.method !== "GET")).toEqual([
+      { method, path, body },
+    ]);
   },
 );
 

@@ -71,7 +71,7 @@ it.each([
   { source: "to-do", destination: "c2", old: false },
   { source: "c1", destination: "c4", old: false },
 ])(
-  "refuses ambiguous task moves before writing (%o)",
+  "refuses ambiguous moves from $source to $destination before writing (legacy=$old)",
   async ({ source, destination, old }) => {
     const { result, requests } = await runCommand(
       ["column", "delete", source, "--yes", "--move-tasks-to", destination],

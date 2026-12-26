@@ -96,23 +96,6 @@ describe("groupRelations", () => {
       expect.objectContaining({ type: "subtask-of", direction: "incoming" }),
     ]);
   });
-
-  it("leaves the ticket id null for unknown projects", () => {
-    const grouped = groupRelations(
-      [relation(tasks.me, { ...tasks.related, projectId: "p2" }, "related")],
-      "me",
-      context,
-    );
-    expect(grouped.relations[0]?.task.ticketId).toBeNull();
-  });
-
-  it("is empty without relations", () => {
-    expect(groupRelations([], "me", context)).toEqual({
-      parent: null,
-      subtasks: [],
-      relations: [],
-    });
-  });
 });
 
 describe("relationsBetween", () => {

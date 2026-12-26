@@ -183,17 +183,6 @@ it.each([400, 403, 409, 500])(
   },
 );
 
-it("uses the field route for a single edit and omits the body date when clearing it", async () => {
-  const { result, requests } = await runCommand(
-    ["task", "edit", "t12", "--due", "none"],
-    respond,
-  );
-  expect(result).toMatchObject({ _tag: "Success" });
-  expect(requests.filter(({ method }) => method !== "GET")).toEqual([
-    { method: "PUT", path: "/api/task/due-date/t12", body: {} },
-  ]);
-});
-
 it("does not send an empty task patch for a label-only edit", async () => {
   const label = {
     id: "l1",
@@ -241,9 +230,14 @@ function server253(path: string, _: URLSearchParams, method: string) {
   );
 }
 
-it.each([server252, server253])(
-  "writes a valid same-day deadline before the title on %s",
-  async (server) => {
+const legacyServers = [
+  { version: "2.52", server: server252 },
+  { version: "2.53", server: server253 },
+];
+
+it.each(legacyServers)(
+  "writes a valid same-day deadline before the title on $version",
+  async ({ server }) => {
     const { result, requests } = await runCommand(
       dueAndTitle,
       (path, query, method) =>
@@ -263,9 +257,9 @@ it.each([server252, server253])(
   },
 );
 
-it.each([server252, server253])(
-  "leaves the title alone if the date write fails on %s",
-  async (server) => {
+it.each(legacyServers)(
+  "leaves the title alone if the date write fails on $version",
+  async ({ server }) => {
     const { result, requests } = await runCommand(
       dueAndTitle,
       (path, query, method) => {
@@ -287,9 +281,9 @@ it.each([server252, server253])(
   },
 );
 
-it.each([server252, server253])(
-  "uses individual field endpoints when %s rejects a multi-field patch",
-  async (server) => {
+it.each(legacyServers)(
+  "uses individual field endpoints when $version rejects a multi-field patch",
+  async ({ server }) => {
     const { result, requests } = await runCommand(
       ["task", "edit", "t12", "--title", "New", "--priority", "high"],
       server,

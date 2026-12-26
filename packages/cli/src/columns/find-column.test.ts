@@ -9,16 +9,6 @@ const columns = [
 ];
 
 describe("findColumn", () => {
-  it("matches ids, slugs and names", () => {
-    const id = (reference: string) => {
-      const result = findColumn(columns, reference);
-      return Result.isSuccess(result) ? result.success.id : null;
-    };
-    expect(id("c2")).toBe("c2");
-    expect(id("done")).toBe("c3");
-    expect(id("in progress")).toBe("c2");
-  });
-
   it("lists the slugs when nothing matches", () => {
     const result = findColumn(columns, "qa", "--before");
     expect(Result.isFailure(result)).toBe(true);

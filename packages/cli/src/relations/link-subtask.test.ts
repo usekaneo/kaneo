@@ -45,7 +45,7 @@ const parent: ResolvedTask = {
   url: "https://kaneo.test/task/parent",
 };
 
-function run(respond: Responder) {
+function run(parentTask: ResolvedTask | undefined, respond: Responder) {
   const recorded: RecordedRequest[] = [];
   const api = KaneoApiLayer.pipe(
     Layer.provide(
@@ -56,7 +56,7 @@ function run(respond: Responder) {
       ),
     ),
   );
-  const effect = linkToParent(parent, {
+  const effect = linkToParent(parentTask, {
     id: "child",
     label: "KAN-9",
     argument: "KAN-9",
@@ -66,7 +66,7 @@ function run(respond: Responder) {
 
 describe("linkToParent", () => {
   it("links the new task as a subtask of the parent", async () => {
-    const { recorded, result } = run(() =>
+    const { recorded, result } = run(parent, () =>
       json({
         id: "r1",
         sourceTaskId: "parent",
@@ -94,7 +94,9 @@ describe("linkToParent", () => {
   });
 
   it("says the task was created but not linked when the link fails", async () => {
-    const { result } = run(() => json({ message: "Missing permission" }, 403));
+    const { result } = run(parent, () =>
+      json({ message: "Missing permission" }, 403),
+    );
     const outcome = await result;
     expect(Result.isFailure(outcome)).toBe(true);
     if (Result.isFailure(outcome)) {
@@ -108,31 +110,9 @@ describe("linkToParent", () => {
   });
 
   it("does nothing without a parent", async () => {
-    const effect = linkToParent(undefined, {
-      id: "child",
-      label: "KAN-9",
-      argument: "KAN-9",
-    });
-    expect(
-      await Effect.runPromise(
-        effect.pipe(
-          Effect.provide(
-            Layer.mergeAll(
-              KaneoApiLayer.pipe(
-                Layer.provide(
-                  Layer.mergeAll(
-                    fakeHttpClient(() => json({})),
-                    testSession(),
-                    memoryConfigStore().layer,
-                  ),
-                ),
-              ),
-              captureOutput().layer,
-            ),
-          ),
-        ),
-      ),
-    ).toBeNull();
+    const { recorded, result } = run(undefined, () => json({}));
+    expect(await result).toEqual(Result.succeed(null));
+    expect(recorded).toEqual([]);
   });
 });
 

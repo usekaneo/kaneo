@@ -1,12 +1,6 @@
 import { Result } from "effect";
 import { describe, expect, it } from "vite-plus/test";
-import {
-  checkRole,
-  isDemotion,
-  needsCustomRoles,
-  roleLabel,
-  roleRank,
-} from "./roles.js";
+import { checkRole, isDemotion, needsCustomRoles, roleRank } from "./roles.js";
 
 describe("checkRole", () => {
   it("accepts built-in roles without caring about case", () => {
@@ -67,11 +61,7 @@ describe("isDemotion", () => {
   });
 });
 
-describe("roleLabel and roleRank", () => {
-  it("capitalizes each role in a list", () => {
-    expect(roleLabel("admin,contractor")).toBe("Admin, Contractor");
-  });
-
+describe("roleRank", () => {
   it("orders owners first and viewers last", () => {
     const roles = ["viewer", "contractor", "member", "owner", "admin"];
     expect([...roles].sort((a, b) => roleRank(a) - roleRank(b))).toEqual([

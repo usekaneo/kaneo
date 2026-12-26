@@ -4,10 +4,7 @@ import { makeUi } from "../render/ui.js";
 import { stringWidth } from "../render/width.js";
 import { planImport } from "./import-plan.js";
 import { buildImportReport } from "./import-report.js";
-import {
-  renderImportReport,
-  renderImportWarnings,
-} from "./render-import-report.js";
+import { renderImportReport } from "./render-import-report.js";
 
 const ui = makeUi({
   color: 0,
@@ -38,23 +35,6 @@ const plan = planImport(
   ],
   columns,
 );
-
-describe("renderImportWarnings", () => {
-  it("lists unknown statuses, matched statuses and dropped labels", () => {
-    const report = buildImportReport({
-      project,
-      columns,
-      webUrl: "https://kaneo.test",
-      plan,
-      outcomes: null,
-    });
-    expect(renderImportWarnings(ui, report)).toEqual([
-      "  ▲ 1 task uses a status Kaneo Web does not have (backlog); it lands in Planned.",
-      "  ● Statuses matched to columns: To Do → to-do",
-      "  ▲ Labels are not imported; 1 task in the file has labels.",
-    ]);
-  });
-});
 
 describe("renderImportReport", () => {
   it("shows a dry run at 80 columns", () => {

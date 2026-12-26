@@ -64,15 +64,21 @@ describe("deleteLabelFully", () => {
       { status: 202 },
       { status: 429, retryAfter: 20 },
       { status: 429, retryAfter: null },
+      { status: 429, retryAfter: 0 },
       { status: 200 },
     ]);
     const result = await run(api.layer, "30 seconds");
     expect(Result.isSuccess(result)).toBe(true);
-    expect(api.calls.map((call) => call.at)).toEqual([0, 0, 20_000, 21_000]);
+    expect(api.calls.map((call) => call.at)).toEqual([
+      0, 0, 20_000, 21_000, 22_000,
+    ]);
   });
 
-  it("gives up after about a minute of waiting", async () => {
-    const api = scripted([{ status: 429, retryAfter: 30 }]);
+  it("caps the last delay and gives up after one minute", async () => {
+    const api = scripted([
+      { status: 429, retryAfter: 30 },
+      { status: 429, retryAfter: 120 },
+    ]);
     const result = await run(api.layer, "5 minutes");
     expect(Result.isFailure(result) && result.failure._tag).toBe("RateLimited");
     expect(api.calls.map((call) => call.at)).toEqual([0, 30_000, 60_000]);

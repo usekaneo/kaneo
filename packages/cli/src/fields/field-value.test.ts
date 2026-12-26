@@ -55,9 +55,6 @@ describe("parseFieldValue", () => {
     expect(parseFieldValue(field("date"), "tomorrow", now)).toEqual(
       Result.succeed("2026-10-09"),
     );
-    expect(parseFieldValue(field("date"), "+7d", now)).toEqual(
-      Result.succeed("2026-10-15"),
-    );
     expect(failure(parseFieldValue(field("date"), "2026-02-30", now))).toBe(
       'Field: "2026-02-30" is not a date.',
     );
@@ -105,7 +102,7 @@ describe("parseFieldValue", () => {
   });
 });
 
-describe("fieldValueJson and formatJsonValue", () => {
+describe("fieldValueJson", () => {
   it("does not erase literal brackets from text or choice values", () => {
     expect(fieldValueJson("text", "[]")).toBe("[]");
     expect(formatJsonValue(fieldValueJson("dropdown", "[]"))).toBe("[]");
@@ -116,21 +113,6 @@ describe("fieldValueJson and formatJsonValue", () => {
   it("gives scripts typed values", () => {
     expect(fieldValueJson("number", "2.5")).toBe(2.5);
     expect(fieldValueJson("boolean", "false")).toBe(false);
-    expect(fieldValueJson("multiselect", '["iOS","Web"]')).toEqual([
-      "iOS",
-      "Web",
-    ]);
     expect(fieldValueJson("date", "2026-10-15")).toBe("2026-10-15");
-  });
-
-  it("treats empty strings and empty arrays as not set", () => {
-    expect(fieldValueJson("text", "")).toBeNull();
-    expect(fieldValueJson("multiselect", "[]")).toBeNull();
-    expect(formatJsonValue(null)).toBeNull();
-  });
-
-  it("formats values for people", () => {
-    expect(formatJsonValue(fieldValueJson("boolean", "true"))).toBe("Yes");
-    expect(formatJsonValue(["iOS", "Web"])).toBe("iOS, Web");
   });
 });

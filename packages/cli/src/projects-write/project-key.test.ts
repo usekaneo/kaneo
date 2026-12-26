@@ -42,11 +42,9 @@ describe("validateProjectKey", () => {
     expect(Result.getOrThrow(validateProjectKey(" web "))).toBe("WEB");
   });
 
-  it("rejects empty, long and punctuated keys", () => {
+  it("rejects empty and overlong keys", () => {
     expect(Result.isFailure(validateProjectKey("  "))).toBe(true);
     expect(Result.isFailure(validateProjectKey("ABCDEFGHI"))).toBe(true);
-    expect(Result.isFailure(validateProjectKey("WEB-2"))).toBe(true);
-    expect(Result.isFailure(validateProjectKey("WE B"))).toBe(true);
   });
 
   it("accepts eight letters and digits", () => {

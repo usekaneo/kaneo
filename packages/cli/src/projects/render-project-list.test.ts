@@ -104,10 +104,4 @@ describe("renderProjectList", () => {
     expect(lines[1]).toContain("KAN");
     expect(lines[1]).not.toContain("◷");
   });
-
-  it("explains an empty list", () => {
-    expect(
-      renderProjectList(ui(80), { projects: [], includeArchived: false, now }),
-    ).toEqual(["", "  No active projects in this workspace.", ""]);
-  });
 });

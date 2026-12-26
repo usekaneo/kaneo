@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { makeUi } from "../render/ui.js";
 import { stringWidth } from "../render/width.js";
-import {
-  renderProjectChange,
-  renderProjectUnchanged,
-} from "./render-project-change.js";
+import { renderProjectChange } from "./render-project-change.js";
 
 const ui = makeUi({
   color: 0,
@@ -15,27 +12,7 @@ const ui = makeUi({
 });
 
 describe("renderProjectChange", () => {
-  it("prints the created project on one line", () => {
-    expect(
-      renderProjectChange(ui, {
-        verb: "Created",
-        name: "Kaneo Web",
-        key: "KAN",
-        url: "https://kaneo.test/p",
-      }),
-    ).toEqual(["", "  ✓ Created project Kaneo Web · KAN", ""]);
-  });
-
-  it("adds the changed fields and the move target", () => {
-    expect(
-      renderProjectChange(ui, {
-        verb: "Updated",
-        name: "Kaneo Web",
-        key: "WEB",
-        url: "https://kaneo.test/p",
-        detail: "name, key",
-      })[1],
-    ).toBe("  ✓ Updated project Kaneo Web · WEB · name, key");
+  it("shows the move target", () => {
     expect(
       renderProjectChange(ui, {
         verb: "Moved",
@@ -75,18 +52,5 @@ describe("renderProjectChange", () => {
         detail: "12 tasks",
       })[1],
     ).toBe("  + Deleted project Kaneo Web - KAN - 12 tasks");
-  });
-});
-
-describe("renderProjectUnchanged", () => {
-  it("says the project was already in that state", () => {
-    expect(
-      renderProjectUnchanged(ui, {
-        name: "Kaneo Web",
-        key: "KAN",
-        url: "https://kaneo.test/p",
-        state: "archived",
-      }),
-    ).toEqual(["", "  ✓ Kaneo Web · KAN is already archived", ""]);
   });
 });

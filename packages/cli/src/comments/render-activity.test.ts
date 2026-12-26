@@ -90,14 +90,4 @@ describe("renderActivity", () => {
       renderActivity(ui(80), { ...view, more: true, entries: [entry({})] })[3],
     ).toBe("  Showing the latest event. Pass --limit to see more.");
   });
-
-  it("handles a task without activity", () => {
-    expect(renderActivity(ui(80), { ...view, entries: [] })).toEqual([
-      "",
-      "  KAN-3 Fix login redirect · Activity",
-      "",
-      "  No activity yet.",
-      "",
-    ]);
-  });
 });

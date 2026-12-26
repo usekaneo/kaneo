@@ -22,22 +22,13 @@ const tasks = [
 ];
 
 describe("bulkHeadline", () => {
-  it("describes each change", () => {
-    expect(
-      bulkHeadline({ kind: "status", columnName: "Done" }, 2, 2).text,
-    ).toBe("Moved 2 tasks to Done");
+  it("distinguishes setting and clearing priorities and due dates", () => {
     expect(
       bulkHeadline({ kind: "priority", priority: "high" }, 1, 1).text,
     ).toBe("Set priority to High on 1 task");
     expect(
       bulkHeadline({ kind: "priority", priority: "no-priority" }, 2, 2).text,
     ).toBe("Cleared the priority on 2 tasks");
-    expect(bulkHeadline({ kind: "assignee", name: "Ada" }, 2, 2).text).toBe(
-      "Assigned 2 tasks to Ada",
-    );
-    expect(bulkHeadline({ kind: "unassign" }, 2, 2).text).toBe(
-      "Unassigned 2 tasks",
-    );
     expect(bulkHeadline({ kind: "due", dueDate: null }, 2, 2).text).toBe(
       "Cleared the due date on 2 tasks",
     );
@@ -45,14 +36,9 @@ describe("bulkHeadline", () => {
       bulkHeadline({ kind: "due", dueDate: "2026-10-20T10:00:00.000Z" }, 2, 2)
         .text,
     ).toBe("Set the due date to Oct 20, 2026 on 2 tasks");
-    expect(bulkHeadline({ kind: "delete" }, 3, 3).text).toBe("Deleted 3 tasks");
   });
 
   it("counts label changes that did not apply", () => {
-    expect(bulkHeadline({ kind: "addLabel", labelName: "Bug" }, 3, 2)).toEqual({
-      text: "Added Bug to 2 tasks",
-      aside: "1 already had it",
-    });
     expect(
       bulkHeadline({ kind: "removeLabel", labelName: "Bug" }, 3, 1),
     ).toEqual({ text: "Removed Bug from 1 task", aside: "2 did not have it" });

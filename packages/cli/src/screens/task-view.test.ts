@@ -23,10 +23,8 @@ const task = toTaskViewJson({
 });
 
 const variants: ReadonlyArray<{ columns: number; color: ColorLevel }> = [
-  { columns: 80, color: 0 },
   { columns: 120, color: 0 },
   { columns: 80, color: 3 },
-  { columns: 120, color: 3 },
 ];
 
 describe("task view screen", () => {

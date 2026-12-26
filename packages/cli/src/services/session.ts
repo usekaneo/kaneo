@@ -23,7 +23,7 @@ import { normalizeBaseUrl } from "@kaneo/mcp/normalize-base-url";
 import type { Environment } from "../render/capabilities.js";
 import { CliEnvironment } from "./cli-environment.js";
 
-export const DEFAULT_API_URL = "https://cloud.kaneo.app";
+const DEFAULT_API_URL = "https://cloud.kaneo.app";
 
 export type TokenSource = "flag" | "env" | "profile";
 

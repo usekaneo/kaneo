@@ -21,7 +21,7 @@ function run(
       requested.push(url.toString());
       const body = url.pathname.endsWith("/missing")
         ? new Response("", { status: 404 })
-        : new Response(pngBytes(2, 2, solid(2, 2, [0, 128, 0, 255])), {
+        : new Response(pngBytes(2, 4, solid(2, 4, [0, 128, 0, 255])), {
             headers: { "content-type": "image/png" },
           });
       return Effect.succeed(HttpClientResponse.fromWeb(request, body));
@@ -62,10 +62,12 @@ describe("showImages", () => {
     expect(text).toBe(
       [
         `  ${green}`,
+        `  ${green}`,
         "  Login page",
         "",
         "  [image: Gone] · not found",
         "",
+        `  ${green}`,
         `  ${green}`,
         "  Image",
         "",

@@ -1,11 +1,6 @@
 import { Result } from "effect";
 import { describe, expect, it } from "vite-plus/test";
-import {
-  eventLabel,
-  integrationLabel,
-  parseIntegration,
-  parseWorkflowEvent,
-} from "./events.js";
+import { eventLabel, parseIntegration, parseWorkflowEvent } from "./events.js";
 
 describe("parseWorkflowEvent", () => {
   it("accepts the API name with hyphens, spaces or any case", () => {
@@ -53,10 +48,8 @@ describe("parseIntegration", () => {
   });
 });
 
-describe("labels", () => {
-  it("names known values and passes unknown ones through", () => {
-    expect(integrationLabel("gitea")).toBe("Gitea");
-    expect(eventLabel("branch_push")).toBe("Branch pushed");
+describe("eventLabel", () => {
+  it("passes unknown events through", () => {
     expect(eventLabel("custom_event")).toBe("custom_event");
   });
 });

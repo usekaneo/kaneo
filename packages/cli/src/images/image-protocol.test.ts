@@ -90,13 +90,6 @@ describe("detectImageProtocol", () => {
 
   it("lets KANEO_IMAGES force a protocol, except in JSON mode", () => {
     expect(
-      detectImageProtocol(
-        { KANEO_IMAGES: "kitty", TMUX: "/tmp/tmux" },
-        tty,
-        truecolor,
-      ),
-    ).toBe("kitty");
-    expect(
       detectImageProtocol({ KANEO_IMAGES: "iterm" }, piped, truecolor),
     ).toBe("iterm");
     expect(

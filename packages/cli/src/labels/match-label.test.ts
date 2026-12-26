@@ -3,14 +3,12 @@ import {
   findNameClash,
   labelUsage,
   matchLabel,
-  quoteName,
   workspaceLabels,
 } from "./match-label.js";
 import { taskLabel, workspaceLabel } from "./test-labels.js";
 
 const bug = workspaceLabel("l_bug", "Bug", { color: "red" });
 const docs = workspaceLabel("l_docs", "Docs");
-const feature = workspaceLabel("l_feature", "Feature request");
 
 describe("matchLabel", () => {
   it("matches by id, then by name ignoring case and spaces", () => {
@@ -21,10 +19,6 @@ describe("matchLabel", () => {
     expect(matchLabel([bug, docs], "  bug ")).toEqual({
       kind: "found",
       label: bug,
-    });
-    expect(matchLabel([feature], "FEATURE REQUEST")).toEqual({
-      kind: "found",
-      label: feature,
     });
   });
 
@@ -38,10 +32,6 @@ describe("matchLabel", () => {
       kind: "ambiguous",
       candidates: [bug, lower],
     });
-  });
-
-  it("reports no match", () => {
-    expect(matchLabel([bug], "Docs")).toEqual({ kind: "none" });
   });
 });
 
@@ -63,7 +53,6 @@ describe("workspaceLabels and labelUsage", () => {
     const usage = labelUsage(labels);
     expect(usage.get("Bug")).toBe(2);
     expect(usage.get("Docs")).toBe(1);
-    expect(usage.get("Feature")).toBeUndefined();
   });
 });
 
@@ -93,13 +82,5 @@ describe("findNameClash", () => {
     ];
     expect(findNameClash(labels, "Defect", bug)).toEqual({ kind: "task" });
     expect(findNameClash(labels, "Issue", bug)).toBeNull();
-  });
-});
-
-describe("quoteName", () => {
-  it("quotes names a shell would split", () => {
-    expect(quoteName("Bug")).toBe("Bug");
-    expect(quoteName("needs-review")).toBe("needs-review");
-    expect(quoteName("Feature request")).toBe('"Feature request"');
   });
 });

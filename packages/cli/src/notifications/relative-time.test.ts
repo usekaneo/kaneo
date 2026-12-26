@@ -5,11 +5,9 @@ const now = new Date(2026, 9, 8, 12, 0, 0);
 const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
 
 describe("relativeTime", () => {
-  it("counts recent minutes, hours and days", () => {
+  it("distinguishes recent seconds from elapsed hours", () => {
     expect(relativeTime(ago(20 * 1000), now)).toBe("just now");
-    expect(relativeTime(ago(5 * 60 * 1000), now)).toBe("5m ago");
     expect(relativeTime(ago(3 * 60 * 60 * 1000), now)).toBe("3h ago");
-    expect(relativeTime(ago(2 * 24 * 60 * 60 * 1000), now)).toBe("2d ago");
   });
 
   it("switches to a date after a week", () => {

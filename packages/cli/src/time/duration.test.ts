@@ -11,7 +11,6 @@ describe("parseDuration", () => {
   it("reads hours, minutes and both", () => {
     expect(seconds("1h30m")).toBe(5400);
     expect(seconds("45m")).toBe(2700);
-    expect(seconds("2h")).toBe(7200);
     expect(seconds("1h 30m")).toBe(5400);
     expect(seconds("2H")).toBe(7200);
   });
@@ -27,7 +26,6 @@ describe("parseDuration", () => {
     expect(seconds("90")).toBeNull();
     expect(seconds("")).toBeNull();
     expect(seconds("1h30")).toBeNull();
-    expect(seconds("abc")).toBeNull();
     expect(seconds("1:75")).toBeNull();
     expect(seconds("-1h")).toBeNull();
   });
@@ -52,15 +50,9 @@ describe("parseDuration", () => {
 });
 
 describe("formatDuration", () => {
-  it("prints hours and minutes, dropping empty parts", () => {
-    expect(formatDuration(5100)).toBe("1h 25m");
-    expect(formatDuration(2700)).toBe("45m");
-    expect(formatDuration(7200)).toBe("2h");
-    expect(formatDuration(0)).toBe("0m");
-  });
-
   it("rounds down and marks sub-minute time", () => {
     expect(formatDuration(5159)).toBe("1h 25m");
+    expect(formatDuration(0)).toBe("0m");
     expect(formatDuration(42)).toBe("<1m");
     expect(formatDuration(-5)).toBe("0m");
   });

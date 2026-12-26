@@ -1,6 +1,6 @@
 import type { Ui } from "./ui.js";
 
-export const LOGO_LINES: ReadonlyArray<string> = [
+const LOGO_LINES: ReadonlyArray<string> = [
   "    ▄▄▄ ███      ▐█ ▗▟█▀",
   "███ ███ █▛▘      ▐█▄█▛  ▗▄██▙▟█ ▟█▟██▙  ▄███▄▖ ▄▟██▙▄",
   "███ ███ █▖       ▐█▜█▄  ██   ▜█ ██  ▝█▌▟█▄▄▄██▐█▌  ▝█▌",
@@ -9,9 +9,7 @@ export const LOGO_LINES: ReadonlyArray<string> = [
   "▀▀▀",
 ];
 
-export const LOGO_WIDTH = Math.max(
-  ...LOGO_LINES.map((line) => [...line].length),
-);
+const LOGO_WIDTH = Math.max(...LOGO_LINES.map((line) => [...line].length));
 
 export function logo(ui: Ui): string[] {
   const prefix = "  ";

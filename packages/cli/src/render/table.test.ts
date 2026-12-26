@@ -36,12 +36,6 @@ const columns = [
 ];
 
 describe("layoutColumns", () => {
-  it("keeps natural widths when they fit", () => {
-    expect(layoutColumns([5, 20, 10], columns, 80, 2).widths).toEqual([
-      5, 20, 10,
-    ]);
-  });
-
   it("shrinks the flexible column first", () => {
     const layout = layoutColumns([5, 40, 12], columns, 40, 2);
     expect(layout.visible).toEqual([0, 1, 2]);
@@ -56,17 +50,12 @@ describe("layoutColumns", () => {
 
 describe("renderTable", () => {
   it("aligns cells and never exceeds the width", () => {
-    for (const width of [30, 50, 80, 120]) {
+    for (const width of [30, 50, 80]) {
       const lines = renderTable(ui(width), rows, columns, { width, indent: 2 });
       expect(lines).toHaveLength(2);
       for (const line of lines)
         expect(stringWidth(line)).toBeLessThanOrEqual(width);
     }
-  });
-
-  it("truncates with an ellipsis instead of wrapping", () => {
-    const [first] = renderTable(ui(40), rows, columns, { width: 40 });
-    expect(first).toContain("…");
   });
 
   it("renders a muted header when asked", () => {

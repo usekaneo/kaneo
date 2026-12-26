@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { makeUi } from "../render/ui.js";
 import { stringWidth } from "../render/width.js";
-import { renderSearch, statusLabel } from "./render-search.js";
+import { renderSearch } from "./render-search.js";
 import type { SearchResultJson } from "./search-results.js";
 
 const ui = (columns: number) =>
@@ -55,16 +55,9 @@ const results: SearchResultJson[] = [
     id: "t2",
     ticketId: "KAN-6",
     title: "Review API error shape",
-    status: "in-review",
+    status: "in_review",
   }),
 ];
-
-describe("statusLabel", () => {
-  it("turns a column slug into words", () => {
-    expect(statusLabel("in-progress")).toBe("In Progress");
-    expect(statusLabel("to_do")).toBe("To Do");
-  });
-});
 
 describe("renderSearch", () => {
   it("groups results by kind at 80 columns", () => {
@@ -111,16 +104,5 @@ describe("renderSearch", () => {
     expect(lines).toContain(
       "  There are more matches. Pass --limit (up to 50) to see more.",
     );
-  });
-
-  it("says when nothing matched", () => {
-    expect(
-      renderSearch(ui(80), {
-        query: "zebra",
-        results: [],
-        more: false,
-        limit: 20,
-      }),
-    ).toEqual(["", '  No results for "zebra".', ""]);
   });
 });

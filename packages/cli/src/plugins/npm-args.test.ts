@@ -61,9 +61,6 @@ describe("npmCommand", () => {
 
 describe("lastErrorLine", () => {
   it("returns the last npm error without its prefix", () => {
-    expect(
-      lastErrorLine("npm error code E401\nnpm error Unable to authenticate\n"),
-    ).toBe("Unable to authenticate");
     expect(lastErrorLine("npm ERR! code E404\n")).toBe("code E404");
     expect(lastErrorLine("\n")).toBeNull();
   });

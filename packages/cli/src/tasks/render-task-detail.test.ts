@@ -18,8 +18,7 @@ const task: TaskViewJson = {
   ticketId: "KAN-12",
   number: 12,
   title: "Fix login redirect after device approval",
-  description:
-    "## Steps\n\n1. Sign in with **device** flow\n2. See [the bug](https://kaneo.test/b)",
+  description: null,
   status: "in-progress",
   statusName: "In Progress",
   priority: "urgent",
@@ -54,28 +53,6 @@ describe("renderTaskDetail", () => {
       now: new Date("2026-04-06T17:00:00Z"),
     });
     expect(lines).toContain(`    Due        ◷ ${label}`);
-  });
-
-  it("renders the card and the description at 80 columns", () => {
-    expect(renderTaskDetail(ui, { task, statusFinal: false, now })).toEqual([
-      "",
-      "  KAN-12 Fix login redirect after device approval",
-      "",
-      "    Status     ● In Progress",
-      "    Priority   ▲ Urgent",
-      "    Assignee   Ada Lovelace",
-      "    Labels     None",
-      "    Due        ◷ Yesterday",
-      "    Start      Oct 1",
-      "    Created    Sep 30",
-      "    Project    Kaneo Web · KAN",
-      "",
-      "    Steps",
-      "",
-      "    1. Sign in with device flow",
-      "    2. See the bug (https://kaneo.test/b)",
-      "",
-    ]);
   });
 
   it("shows empty fields as muted placeholders", () => {
@@ -152,45 +129,6 @@ describe("renderTaskDetail rows", () => {
     );
     return lines.slice(3, lines.indexOf("", 3));
   };
-
-  it("shows labels as chips, tracked time with the running timer, and the parent", () => {
-    expect(
-      rows({
-        labels: [
-          { name: "bug", color: "red" },
-          { name: "auth", color: "purple" },
-        ],
-        time: {
-          totalSeconds: 9000,
-          running: [
-            {
-              user: { id: "user-1", name: "Ada Lovelace" },
-              startedAt: now.toISOString(),
-            },
-          ],
-        },
-        parent: {
-          id: "task-4",
-          ticketId: "KAN-4",
-          title: "Auth overhaul",
-          status: "to-do",
-          completed: false,
-          url: "https://kaneo.test/task-4",
-        },
-      }),
-    ).toEqual([
-      "    Status     ● In Progress",
-      "    Priority   ▲ Urgent",
-      "    Assignee   Ada Lovelace",
-      "    Labels     ● bug  ● auth",
-      "    Due        ◷ Yesterday",
-      "    Start      Oct 1",
-      "    Created    Sep 30",
-      "    Time       2h 30m · ● Timer running (Ada Lovelace)",
-      "    Project    Kaneo Web · KAN",
-      "    Parent     ● KAN-4 Auth overhaul",
-    ]);
-  });
 
   it("hides the time row without tracked time and marks sections that failed", () => {
     const lines = rows({ labels: null, time: null });

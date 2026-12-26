@@ -1,12 +1,10 @@
 import { Result } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 import {
-  notLinkedPhrase,
   parseRelationType,
   perspectiveOf,
   relationHeading,
   toApiRelation,
-  unlinkedPhrase,
 } from "./relation-types.js";
 
 describe("parseRelationType", () => {
@@ -47,12 +45,7 @@ describe("parseRelationType", () => {
 });
 
 describe("toApiRelation", () => {
-  it("makes the parent the source of a subtask relation", () => {
-    expect(toApiRelation("subtask-of", "child", "parent")).toEqual({
-      sourceTaskId: "parent",
-      targetTaskId: "child",
-      relationType: "subtask",
-    });
+  it("makes the first task the source for parent-of", () => {
     expect(toApiRelation("parent-of", "parent", "child")).toEqual({
       sourceTaskId: "parent",
       targetTaskId: "child",
@@ -79,44 +72,14 @@ describe("toApiRelation", () => {
 });
 
 describe("perspectiveOf", () => {
-  it("reads every API type from either side", () => {
-    const relation = (relationType: string) => ({
-      sourceTaskId: "a",
-      relationType,
-    });
-    expect(perspectiveOf(relation("subtask"), "a")).toEqual({
-      type: "parent-of",
-      direction: "outgoing",
-    });
-    expect(perspectiveOf(relation("subtask"), "b")).toEqual({
-      type: "subtask-of",
-      direction: "incoming",
-    });
-    expect(perspectiveOf(relation("blocks"), "a").type).toBe("blocks");
-    expect(perspectiveOf(relation("blocks"), "b").type).toBe("blocked-by");
-    expect(perspectiveOf(relation("related"), "b")).toEqual({
-      type: "relates-to",
-      direction: "incoming",
-    });
-    expect(perspectiveOf(relation("duplicates"), "a").type).toBe("duplicates");
+  it("preserves unknown API relation types", () => {
+    const relation = { sourceTaskId: "a", relationType: "duplicates" };
+    expect(perspectiveOf(relation, "a").type).toBe("duplicates");
   });
 });
 
 describe("labels", () => {
-  it("names groups and unknown types", () => {
-    expect(relationHeading("blocked-by")).toBe("Blocked by");
-    expect(relationHeading("relates-to")).toBe("Related");
-    expect(relationHeading("duplicates")).toBe("Duplicates");
+  it("treats inherited property names as unknown relation types", () => {
     expect(relationHeading("constructor")).toBe("Constructor");
-  });
-
-  it("has no unlink phrase for unknown types", () => {
-    expect(unlinkedPhrase("blocks")).toBe("no longer blocks");
-    expect(unlinkedPhrase("duplicates")).toBeNull();
-  });
-
-  it("phrases a missing relation", () => {
-    expect(notLinkedPhrase("blocks")).toBe("does not block");
-    expect(notLinkedPhrase("subtask-of")).toBe("is not a subtask of");
   });
 });

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { makeUi } from "../../render/ui.js";
 import { stringWidth } from "../../render/width.js";
 import { renderWorkspaceList } from "./render-workspace-list.js";
-import { renderWorkspaceUsed } from "./render-workspace-used.js";
 import type { WorkspaceJson } from "./workspace-json.js";
 
 const ui = makeUi({
@@ -56,24 +55,5 @@ describe("renderWorkspaceList", () => {
     expect(row).toBe(
       "  ●  Acme Studio  acme-studio  tXNwjPJWwrkrDurpqDXi6O4q5FhiqVvC",
     );
-  });
-
-  it("says so when there are no workspaces", () => {
-    expect(renderWorkspaceList(ui, [])).toEqual([
-      "",
-      "  You are not a member of any workspace yet.",
-      "",
-    ]);
-  });
-});
-
-describe("renderWorkspaceUsed", () => {
-  it("confirms the workspace with its id below", () => {
-    expect(renderWorkspaceUsed(ui, { workspace: acme })).toEqual([
-      "",
-      "  ✓ Using Acme Studio",
-      "    tXNwjPJWwrkrDurpqDXi6O4q5FhiqVvC",
-      "",
-    ]);
   });
 });

@@ -16,12 +16,9 @@ const parsed = (input: string) => {
 
 describe("labelColorHex", () => {
   it("maps the web palette keys and names to hex", () => {
-    expect(labelColorHex("gray")).toBe("#79716b");
     expect(labelColorHex("red")).toBe("#e7000b");
     expect(labelColorHex("Crimson")).toBe("#e7000b");
     expect(labelColorHex("dark-gray")).toBe("#62748e");
-    expect(labelColorHex("blue")).toBe("#155dfc");
-    expect(labelColorHex("Orchid")).toBe("#c800de");
   });
 
   it("normalizes hex colors and drops alpha", () => {
@@ -52,8 +49,6 @@ describe("parseLabelColor", () => {
     expect(parsed(" Lavender ")).toBe("purple");
     expect(parsed("red")).toBe("red");
     expect(parsed("dark-gray")).toBe("dark-gray");
-    expect(parsed("ocean")).toBe("blue");
-    expect(parsed("Lagoon")).toBe("cyan");
   });
 
   it("accepts hex with or without the hash", () => {

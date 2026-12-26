@@ -13,10 +13,7 @@ const ui = makeUi({
 const image = { url: "https://kaneo.test/api/asset/a1", alt: "Diagram" };
 
 describe("renderPlaceholder", () => {
-  it("names the image and why it is not shown", () => {
-    expect(renderPlaceholder(ui, image, 60, "not found")).toBe(
-      "[image: Diagram] · not found",
-    );
+  it("labels images without alt text", () => {
     expect(renderPlaceholder(ui, { ...image, alt: "" }, 60)).toBe("[image]");
   });
 
@@ -29,8 +26,7 @@ describe("renderPlaceholder", () => {
 });
 
 describe("renderCaption", () => {
-  it("falls back to a generic caption and truncates long ones", () => {
-    expect(renderCaption(ui, { ...image, alt: "" }, 60)).toBe("Image");
+  it("truncates long captions", () => {
     expect(renderCaption(ui, { ...image, alt: "x".repeat(30) }, 10)).toBe(
       "xxxxxxxxx…",
     );

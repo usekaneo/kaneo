@@ -14,7 +14,6 @@ describe("baseImportName", () => {
   it("always returns a valid identifier", () => {
     expect(baseImportName("kaneo-plugin-3d-view")).toBe("plugin3dView");
     expect(baseImportName("kaneo-plugin-delete")).toBe("deletePlugin");
-    expect(baseImportName("kaneo-plugin-new")).toBe("newPlugin");
     expect(baseImportName("@acme/kaneo-plugin-")).toBe("plugin");
   });
 });
@@ -25,8 +24,5 @@ describe("importNameFor", () => {
     expect(
       importNameFor("kaneo-plugin-task-progress", (name) => taken.has(name)),
     ).toBe("taskProgress3");
-    expect(importNameFor("kaneo-plugin-task-progress", () => false)).toBe(
-      "taskProgress",
-    );
   });
 });

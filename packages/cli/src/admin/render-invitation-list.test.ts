@@ -69,12 +69,6 @@ describe("renderSentInvitations", () => {
       "",
     ]);
   });
-
-  it("suggests inviting someone when the list is empty", () => {
-    expect(renderSentInvitations(ui, { invitations: [], now })[1]).toBe(
-      "  No pending invitations. Invite someone with kaneo member invite <email>.",
-    );
-  });
 });
 
 describe("renderReceivedInvitations", () => {

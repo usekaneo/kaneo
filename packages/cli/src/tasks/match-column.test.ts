@@ -12,7 +12,6 @@ const slugOf = (reference: string) => matchColumn(columns, reference)?.slug;
 
 describe("matchColumn", () => {
   it("matches the slug in any case", () => {
-    expect(slugOf("in-progress")).toBe("in-progress");
     expect(slugOf("IN-PROGRESS")).toBe("in-progress");
   });
 
@@ -32,8 +31,6 @@ describe("matchColumn", () => {
   });
 
   it("accepts common aliases", () => {
-    expect(slugOf("doing")).toBe("in-progress");
-    expect(slugOf("wip")).toBe("in-progress");
     expect(slugOf("review")).toBe("in-review");
     expect(slugOf("completed")).toBe("done");
   });

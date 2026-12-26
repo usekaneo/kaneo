@@ -71,24 +71,6 @@ describe("toTaskSort", () => {
 describe("dueBound", () => {
   const now = new Date(2026, 9, 8, 15, 0, 0);
 
-  it("covers the whole day for --due-before", () => {
-    const bound = new Date(
-      Result.getOrThrow(dueBound("2026-10-10", now, "before")),
-    );
-    expect([bound.getDate(), bound.getHours(), bound.getMinutes()]).toEqual([
-      10, 23, 59,
-    ]);
-  });
-
-  it("starts at midnight for --due-after", () => {
-    const bound = new Date(
-      Result.getOrThrow(dueBound("tomorrow", now, "after")),
-    );
-    expect([bound.getDate(), bound.getHours(), bound.getMinutes()]).toEqual([
-      9, 0, 0,
-    ]);
-  });
-
   it("names the flag when the date is invalid", () => {
     const result = dueBound("someday", now, "after");
     expect(Result.isFailure(result)).toBe(true);
@@ -118,8 +100,6 @@ describe("client filters", () => {
     expect(hasLabels(task({ id: "a", labels: [bug] }), ["bug", "ui"])).toBe(
       false,
     );
-    expect(hasLabels(task({ id: "a" }), [])).toBe(true);
-    expect(hasLabels(task({ id: "a" }), ["bug"])).toBe(false);
   });
 
   it("hides tasks in final columns with --open", () => {

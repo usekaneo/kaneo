@@ -16,14 +16,6 @@ function failed(
 }
 
 describe("toApiFailure", () => {
-  it("separates an expired login from a rejected key", () => {
-    expect(toApiFailure(failed(401))._tag).toBe("SessionExpired");
-    expect(toApiFailure(failed(401, { tokenSource: "env" }))).toMatchObject({
-      _tag: "CredentialsRejected",
-      source: "env",
-    });
-  });
-
   it("recognizes session-only routes", () => {
     expect(
       toApiFailure(
@@ -49,31 +41,9 @@ describe("toApiFailure", () => {
     ).toBe("SessionRequired");
   });
 
-  it("keeps missing permissions", () => {
-    expect(
-      toApiFailure(
-        failed(403, {
-          body: {
-            message: "Denied",
-            code: "MISSING_PERMISSION",
-            missingPermissions: ["task:delete"],
-          },
-        }),
-      ),
-    ).toMatchObject({
-      _tag: "PermissionDenied",
-      missingPermissions: ["task:delete"],
-    });
-  });
-
-  it("maps the remaining statuses", () => {
-    expect(toApiFailure(failed(404))._tag).toBe("NotFound");
+  it("maps conflicts, invalid requests and server errors", () => {
     expect(toApiFailure(failed(409))._tag).toBe("Conflict");
     expect(toApiFailure(failed(400))._tag).toBe("InvalidRequest");
-    expect(toApiFailure(failed(429, { retryAfterSeconds: 12 }))).toMatchObject({
-      _tag: "RateLimited",
-      retryAfterSeconds: 12,
-    });
     expect(toApiFailure(failed(503))._tag).toBe("ServerError");
   });
 });

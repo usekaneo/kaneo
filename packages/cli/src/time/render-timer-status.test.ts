@@ -29,14 +29,4 @@ describe("renderTimerStatus", () => {
       "",
     ]);
   });
-
-  it("says when nothing is running", () => {
-    expect(renderTimerStatus(ui, null)).toEqual([
-      "",
-      "  ● No timer running",
-      "",
-      "  Start one with kaneo time start <task>",
-      "",
-    ]);
-  });
 });

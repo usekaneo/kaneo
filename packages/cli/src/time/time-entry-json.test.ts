@@ -4,7 +4,7 @@ import { toTimeEntryJson } from "./time-entry-json.js";
 const now = new Date("2026-10-08T12:00:00.000Z");
 
 describe("toTimeEntryJson", () => {
-  it("shapes a finished entry", () => {
+  it("uses the stored duration for a finished entry", () => {
     expect(
       toTimeEntryJson(
         {
@@ -15,7 +15,7 @@ describe("toTimeEntryJson", () => {
           description: "Pairing",
           startTime: "2026-10-08T09:00:00.000Z",
           endTime: "2026-10-08T10:30:00.000Z",
-          duration: 5400,
+          duration: 4500,
         },
         "KAN-12",
         now,
@@ -27,7 +27,7 @@ describe("toTimeEntryJson", () => {
       user: { id: "u1", name: "Ada Lovelace" },
       startedAt: "2026-10-08T09:00:00.000Z",
       endedAt: "2026-10-08T10:30:00.000Z",
-      durationSeconds: 5400,
+      durationSeconds: 4500,
       note: "Pairing",
       running: false,
     });

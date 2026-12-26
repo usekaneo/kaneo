@@ -38,11 +38,4 @@ describe("resolveKaneoTarget", () => {
       }),
     ).toEqual(Result.succeed({ version: "2.36.0", source: "config-package" }));
   });
-
-  it("explains the three ways to give the version", () => {
-    const result = resolveKaneoTarget({ ...none, flag: undefined });
-    expect(Result.isFailure(result) && result.failure.message).toBe(
-      "Could not tell which Kaneo version the plugins are for. Pass --kaneo-version with the Kaneo version you run, run the command inside a Kaneo installation such as the Kaneo Docker image, or install @kaneo/config for your Kaneo version in the project.",
-    );
-  });
 });

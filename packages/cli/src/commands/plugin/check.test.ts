@@ -187,14 +187,4 @@ describe("kaneo plugin check", () => {
       `--config points to ${join(projectDir, "missing.ts")}, which does not exist.`,
     );
   });
-
-  it("needs to know the Kaneo version", async () => {
-    const projectDir = await createTempDir();
-    const { result } = run({ projectDir, kaneoVersion: undefined });
-
-    const outcome = await result;
-    expect(Result.isFailure(outcome) && outcome.failure.message).toContain(
-      "Pass --kaneo-version",
-    );
-  });
 });

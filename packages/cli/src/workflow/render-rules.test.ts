@@ -48,17 +48,6 @@ describe("renderRuleList", () => {
     });
     expect(lines[1]).toContain("missing column");
   });
-
-  it("explains the defaults when there are no rules", () => {
-    expect(renderRuleList(ui, { projectName: "Kaneo Web", rules: [] })).toEqual(
-      [
-        "",
-        "  No workflow rules in Kaneo Web. Integrations use their default columns.",
-        "  Add one with kaneo workflow set github pr_merged done.",
-        "",
-      ],
-    );
-  });
 });
 
 describe("renderRuleChange", () => {

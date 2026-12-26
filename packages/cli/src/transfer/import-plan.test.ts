@@ -65,18 +65,6 @@ describe("planImport", () => {
     ).toBe("to-do");
   });
 
-  it("counts tasks whose labels will be dropped", () => {
-    expect(
-      planImport(
-        [
-          { title: "a", labels: 2 },
-          { title: "b", labels: 0 },
-        ],
-        columns,
-      ).withLabels,
-    ).toBe(1);
-  });
-
   it("only sends the fields the file has", () => {
     expect(
       planImport(

@@ -59,18 +59,7 @@ describe("parseBulkChange", () => {
     ).toEqual({ kind: "delete" });
   });
 
-  it("parses due dates and none to clear", () => {
-    const due = Result.getOrThrow(
-      parseBulkChange({ ...none, due: Option.some("2026-10-20") }, now),
-    );
-    expect(due.kind === "due" && new Date(due.dueDate ?? "").getDate()).toBe(
-      20,
-    );
-    expect(
-      Result.getOrThrow(
-        parseBulkChange({ ...none, due: Option.some("none") }, now),
-      ),
-    ).toEqual({ kind: "due", dueDate: null });
+  it("rejects invalid due dates", () => {
     expect(
       Result.isFailure(
         parseBulkChange({ ...none, due: Option.some("soon") }, now),

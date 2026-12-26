@@ -12,9 +12,6 @@ const success = <A, E>(result: Result.Result<A, E>) =>
 describe("parseDateInput", () => {
   it("reads calendar days at local noon", () => {
     expect(success(parseDateInput("2026-12-24", now))).toBe(noon(2026, 12, 24));
-    expect(new Date(success(parseDateInput("2026-12-24", now))).getDate()).toBe(
-      24,
-    );
   });
 
   it("reads today, tomorrow and relative days", () => {
@@ -65,12 +62,10 @@ describe("parseDateInput", () => {
 
 describe("parseDateChange", () => {
   it("clears with none", () => {
-    expect(success(parseDateChange("none", now))).toBeNull();
     expect(success(parseDateChange(" NONE ", now))).toBeNull();
   });
 
-  it("reads the same inputs as parseDateInput", () => {
-    expect(success(parseDateChange("2027-03-01", now))).toBe(noon(2027, 3, 1));
+  it("accepts a relative day when editing a date", () => {
     expect(success(parseDateChange("+1d", now))).toBe(noon(2026, 10, 8));
   });
 

@@ -16,8 +16,8 @@ const failure = <A>(
 
 describe("pickLabels", () => {
   it("returns workspace labels in the order asked, without duplicates", () => {
-    expect(pickLabels(labels, ["docs", "BUG", "Docs"])).toEqual(
-      Result.succeed([docs, bug]),
+    expect(pickLabels(labels, ["BUG", "docs", "Bug"])).toEqual(
+      Result.succeed([bug, docs]),
     );
   });
 

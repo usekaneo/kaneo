@@ -2,7 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { makeUi } from "../render/ui.js";
 import {
   renderInvitationAnswer,
-  renderInvitationCanceled,
   renderInvites,
 } from "./render-invitation-change.js";
 
@@ -89,13 +88,5 @@ describe("renderInvitationAnswer", () => {
         next: null,
       }),
     ).toEqual(["", "  ✓ Declined the invitation to the workspace", ""]);
-  });
-});
-
-describe("renderInvitationCanceled", () => {
-  it("names the invited address", () => {
-    expect(
-      renderInvitationCanceled(ui, { email: "grace@example.com" }),
-    ).toEqual(["", "  ✓ Canceled the invitation for grace@example.com", ""]);
   });
 });

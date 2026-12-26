@@ -184,9 +184,10 @@ describe("KaneoApi", () => {
         session: { tokenSource: "env" },
       },
     ).result;
-    expect(Result.isFailure(outcome) && outcome.failure._tag).toBe(
-      "CredentialsRejected",
-    );
+    expect(Result.isFailure(outcome) && outcome.failure).toMatchObject({
+      _tag: "CredentialsRejected",
+      source: "env",
+    });
     expect(store.read().profiles.default?.token).toBe("keep");
   });
 

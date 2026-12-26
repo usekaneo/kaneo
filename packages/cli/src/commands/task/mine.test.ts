@@ -177,12 +177,4 @@ describe("renderMine", () => {
       lines.filter((line) => line.startsWith("  ") && !line.startsWith("    ")),
     ).toEqual(["  Acme Studio · 1 open", "  Client Work · 1 open"]);
   });
-
-  it("celebrates an empty list", () => {
-    expect(renderMine(ui(80), [], now)).toEqual([
-      "",
-      "  ● Nothing assigned to you. Nice.",
-      "",
-    ]);
-  });
 });

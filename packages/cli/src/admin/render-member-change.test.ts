@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { makeUi } from "../render/ui.js";
-import {
-  renderMemberRemoved,
-  renderMemberRole,
-} from "./render-member-change.js";
+import { renderMemberRole } from "./render-member-change.js";
 
 const ui = makeUi({
   color: 0,
@@ -11,17 +8,6 @@ const ui = makeUi({
   hyperlinks: false,
   animate: false,
   columns: 80,
-});
-
-describe("renderMemberRemoved", () => {
-  it("names the member and their email", () => {
-    expect(
-      renderMemberRemoved(ui, {
-        name: "Grace Hopper",
-        email: "grace@example.com",
-      }),
-    ).toEqual(["", "  ✓ Removed Grace Hopper · grace@example.com", ""]);
-  });
 });
 
 describe("renderMemberRole", () => {

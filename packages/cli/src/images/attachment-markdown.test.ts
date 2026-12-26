@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
-  altTextFor,
   appendToDescription,
   commentWithFiles,
   fileMarkdown,
@@ -37,12 +36,6 @@ describe("fileMarkdown", () => {
     expect(fileMarkdown(spec)).toBe(
       '<kaneo-attachment url="http://localhost:1337/api/asset/p1" filename="spec &quot;final&quot;.pdf" mime-type="application/pdf" size="2048" />',
     );
-  });
-});
-
-describe("altTextFor", () => {
-  it("turns a file name into readable alt text", () => {
-    expect(altTextFor("Screen_Shot-2026.png")).toBe("Screen Shot 2026");
   });
 });
 

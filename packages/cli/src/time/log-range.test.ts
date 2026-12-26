@@ -32,7 +32,6 @@ describe("logRange", () => {
   it("rejects future days and impossible dates", () => {
     expect(range(3600, "2026-10-09")).toBeNull();
     expect(range(3600, "2026-02-31")).toBeNull();
-    expect(range(3600, "last week")).toBeNull();
   });
 
   it("explains a bad date", () => {

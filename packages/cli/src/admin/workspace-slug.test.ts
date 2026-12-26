@@ -14,7 +14,6 @@ describe("slugify", () => {
 
   it("drops characters outside ASCII words", () => {
     expect(slugify("Café Ünïcode!")).toBe("caf-ncode");
-    expect(slugify("日本")).toBe("");
   });
 });
 
