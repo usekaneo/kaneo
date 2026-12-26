@@ -71,7 +71,7 @@ accept it. Certificate files stay outside uploaded reports. HTTPS avoids the HTT
 400 WebSocket handshake failures observed with WebKit through the Local tunnel.
 Local Chromium PR runs continue to exercise the plain HTTP deployment.
 
-The realtime test waits for the application's own keepalive before editing, then
+The realtime test waits for the project WebSocket to open before editing, then
 asserts both the incoming task event and the updated board without reloading.
 
 The SDK starts and stops BrowserStack Local to connect remote browsers to the
@@ -79,8 +79,8 @@ disposable instance. `tests/e2e/browserstack.yml` runs Chrome on Windows 11 and 
 WebKit on macOS Sequoia, with one session per platform (two concurrent sessions).
 WebKit is an engine compatibility check; this configuration does not test Safari
 on a real iPhone. Remove a platform if your plan allows only one parallel session.
-Playwright is pinned to 1.62.1, from BrowserStack's supported 1.62 version family;
-check their supported versions before upgrading it.
+This workspace pins Playwright in [package.json](package.json).
+Check BrowserStack's supported versions before upgrading it.
 
 This integration uses Automate only. Test Reporting & Analytics is disabled;
 Percy and other BrowserStack products are not configured. Session results and

@@ -1,5 +1,6 @@
-import { lstat, readFile } from "node:fs/promises";
+import { lstat, readFile, writeFile } from "node:fs/promises";
 import { inflateSync } from "node:zlib";
+import pixelmatch from "pixelmatch";
 import { PNG } from "pngjs";
 
 export const MAX_IMAGE_BYTES = 6_000_000;
@@ -77,4 +78,20 @@ export async function readScreenshot(file, options) {
   if (!stat.isFile() || stat.isSymbolicLink() || stat.size > MAX_IMAGE_BYTES)
     throw new Error("Invalid screenshot file.");
   return decodeScreenshot(await readFile(file), options);
+}
+
+export async function compareScreenshots(a, b, output) {
+  if (a.width !== b.width || a.height !== b.height)
+    throw new Error("Screenshot dimensions do not match.");
+  const diff = new PNG({ width: a.width, height: a.height });
+  const pixels = pixelmatch(a.data, b.data, diff.data, a.width, a.height, {
+    threshold: 0.15,
+    diffColor: [227, 80, 46],
+    alpha: 0.35,
+  });
+  await writeFile(output, PNG.sync.write(diff));
+  return {
+    pixels,
+    percent: +((100 * pixels) / (a.width * a.height)).toFixed(2),
+  };
 }

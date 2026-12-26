@@ -1,6 +1,6 @@
 # CI checks
 
-`ci.yml` runs on PRs and main, supports manual runs, and is reused by Nightly.
+`ci.yml` runs on PRs and pushes to `main` and `maintenance/*`. It also supports manual runs and is reused by Nightly.
 It checks formatting, translations, OpenAPI, types, unit/integration tests, site links, workflow syntax, real S3 uploads, and all three Dockerfiles.
 The bundled image runs against disposable PostgreSQL and MinIO services for browser, realtime, and upgrade tests.
 Runtime failures retain container logs, a browser screenshot, and a Playwright trace for seven days.
@@ -18,15 +18,15 @@ the previous image. It runs the MinIO binary directly with temporary test data.
   tab's realtime cache update, reload persistence and cross-workspace denial.
 - `realtime.mjs`: authenticated clients receive the same mutation with no Redis,
   and when connected to separate API instances sharing Redis.
-- `upgrade.sh` / `upgrade.mjs`: resolve the latest stable GitHub release to an
-  image digest, seed it through public APIs, then replace it with the candidate
-  image on the same database. Verify account credentials, owner membership,
-  project/task fields, comments, private image bytes and subsequent writes.
-- `require-ci.mjs`: release publication requires the latest CI run for the exact
-  main SHA to succeed. It accepts push and manual CI runs, waits up to 30 minutes,
-  and rejects failed, cancelled and skipped runs. If no push run exists (for
-  example a release commit containing `[skip ci]`), dispatch **CI** on main before
-  dispatching **Release**. Dry runs don't wait or publish.
+- `upgrade.sh` and `upgrade.mjs` use the latest stable release for the target
+  branch. They pin its image digest, seed it through public APIs, and start the
+  candidate image on the same database. They verify account credentials, owner
+  membership, project and task fields, comments, private image bytes and writes.
+- `require-ci.mjs` requires the latest push or manual CI run for the exact
+  commit on the release branch to succeed. It waits up to 30 minutes and rejects
+  failed, cancelled and skipped runs. If a release commit containing `[skip ci]`
+  has no push run, dispatch **CI** on the release branch before dispatching
+  **Release**. Dry runs don't wait or publish.
 
 Every job starts immediately and every PR runs all of them. Skipping suites for docs-only PRs
 made each PR wait for a detection job first, and almost no PR qualified.
@@ -41,7 +41,7 @@ checks on `pg_stat_activity` must filter on `current_database()`.
 Web unit tests run in `unit-web`, in four shards. `unit` runs the API, the CLI, and the
 remaining packages separately; a new package joins the `packages` suite by default.
 `typecheck` checks the web app beside all other packages, and `build` builds the site beside them.
-`release-controls` tests the release, security, and CI scripts.
+`release-controls` validates the plugin catalog and tests the repository scripts.
 
 Jobs that need the workspace use `.github/actions/setup-workspace`. It restores
 Node, pnpm, and the pnpm store from one cache. Only `quality` checks the lockfile

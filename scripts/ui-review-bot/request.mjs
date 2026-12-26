@@ -1,16 +1,10 @@
 import { appendFile, readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { command } from "./core.mjs";
-import { authorizeRequest as authorize } from "./request-policy.mjs";
+import { authorizeRequest } from "./request-policy.mjs";
 
 const api = async (endpoint) =>
   JSON.parse(await command("gh", ["api", endpoint]));
-export const authorizeRequest = (
-  name,
-  event,
-  request = api,
-  command = "peekareq",
-) => authorize(name, event, request, command);
 
 if (
   process.argv[1] &&

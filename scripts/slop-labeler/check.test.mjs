@@ -145,6 +145,20 @@ test("paginates both files and comments before publishing", async () => {
   );
 });
 
+test("a full final page of 3,000 changed files is complete", async () => {
+  const files = Array.from({ length: 3000 }, (_, i) => ({
+    filename: `${i}.md`,
+    status: "added",
+    additions: 1,
+  }));
+  const { state, fetcher } = fixture({ files });
+  assert.equal(await checkPullRequest(event, env, fetcher), "clear");
+  assert.equal(
+    state.calls.filter(({ pathname }) => pathname.endsWith("/files")).length,
+    30,
+  );
+});
+
 test("changed heads, changed bases and closed PRs are not mutated", async () => {
   for (const options of [
     { stale: true },

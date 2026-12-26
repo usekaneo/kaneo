@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { authorizeRequest } from "../request.mjs";
+import { authorizeRequest } from "../request-policy.mjs";
 
 const event = {
   repository: { full_name: "usekaneo/kaneo" },

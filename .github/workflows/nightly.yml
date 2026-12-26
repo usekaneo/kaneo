@@ -121,28 +121,14 @@ jobs:
           tar -xzf "$RUNNER_TEMP/zizmor.tar.gz" -C "$RUNNER_TEMP" zizmor
       - name: Audit all workflows
         run: |
-          # Two runs: SARIF for Code Scanning, JSON for the severity-aware
-          # enforcement step below. zizmor exits 0 with findings in SARIF mode,
-          # so the enforce step decides the job outcome.
           "$RUNNER_TEMP/zizmor" --no-online-audits --format sarif .github/workflows/ \
             > zizmor-results.sarif
-          "$RUNNER_TEMP/zizmor" --no-online-audits --format json .github/workflows/ \
-            > zizmor-results.json || true
+          bash scripts/ci/check-workflows.sh
       - name: Upload results to GitHub Code Scanning
         if: always()
         uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: zizmor-results.sarif
-      - name: Enforce high-severity findings
-        run: |
-          total="$(jq 'length' zizmor-results.json)"
-          blocking="$(jq '[.[] | select(.determinations.severity == "High" and .determinations.confidence == "High")] | length' zizmor-results.json)"
-          echo "zizmor findings reported to Code Scanning: $total (blocking: $blocking)"
-          if [ "$blocking" -ne 0 ]; then
-            jq -r '.[] | select(.determinations.severity == "High" and .determinations.confidence == "High") | "\(.ident) — \(.locations[0].symbolic.key.Local.verbatim_path)"' \
-              zizmor-results.json
-            exit 1
-          fi
       - name: Notify Discord on findings
         if: failure()
         env:
@@ -158,16 +144,17 @@ jobs:
             echo "ZIZMOR_WEBHOOK is not configured; skipping notification."
             exit 0
           fi
-          if [ ! -f zizmor-results.json ]; then
+          report="$RUNNER_TEMP/zizmor-blocking.json"
+          if [ ! -s "$report" ]; then
             echo "No zizmor results file; skipping notification."
             exit 0
           fi
-          findings="$(jq '[.[] | select(.determinations.severity == "High" and .determinations.confidence == "High")] | length' zizmor-results.json 2>/dev/null || echo 0)"
+          findings="$(jq 'length' "$report")"
           if [ "$findings" -eq 0 ]; then
             echo "No findings to report."
             exit 0
           fi
-          details="$(jq -r '.[] | select(.determinations.severity == "High" and .determinations.confidence == "High") | "\(.ident) — \(.locations[0].symbolic.key.Local.verbatim_path)"' zizmor-results.json | head -10)"
+          details="$(jq -r '.[:10][] | "\(.ident) — \(.locations[0].symbolic.key.Local.verbatim_path)"' "$report")"
           more=""
           if [ "$findings" -gt 10 ]; then
             more=$'\n'"…and $((findings - 10)) more — see Code Scanning for the full list"

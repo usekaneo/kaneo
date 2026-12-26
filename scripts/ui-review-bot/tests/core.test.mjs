@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cliOptions, readKey } from "../cli.mjs";
+import { cliOptions } from "../cli.mjs";
 import {
   completion,
   localPath,
@@ -9,6 +9,8 @@ import {
   validatePlan,
 } from "../core.mjs";
 import { fixture, installFixtures } from "../fixtures.mjs";
+import { readKey } from "../read-key.mjs";
+import { getModelReasoning } from "../vision-model.mjs";
 
 test("key-file parsing handles quotes and comments without evaluating shell expressions", () => {
   assert.equal(
@@ -20,10 +22,40 @@ test("key-file parsing handles quotes and comments without evaluating shell expr
     "example-token-for-testing",
   );
   assert.throws(() => readKey("API_KEY="));
+  assert.throws(() => readKey("API_KEY=\nANOTHER_OPTION=not-a-key"));
+  assert.throws(() => readKey("OPENROUTER_API_KEY= # deliberately empty"));
   assert.equal(
     readKey("API_KEY='$(do-not-execute-this)'"),
     "$(do-not-execute-this)",
   );
+});
+
+test("vision model selection works without unrelated catalog pricing", async (t) => {
+  const architecture = {
+    input_modalities: ["image"],
+    output_modalities: ["text"],
+  };
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      data: [
+        { id: "other/vision", architecture },
+        { id: "test/vision:batch", architecture },
+        { id: "test/text", architecture: { input_modalities: ["text"] } },
+        {
+          id: "test/vision",
+          architecture,
+          reasoning: { supports_max_tokens: true },
+        },
+      ],
+    }),
+  );
+  assert.deepEqual(await getModelReasoning("test/vision"), {
+    max_tokens: 512,
+    exclude: true,
+  });
+  assert.equal(await getModelReasoning("other/vision"), undefined);
+  for (const id of ["test/vision:batch", "test/text", "test/missing"])
+    await assert.rejects(getModelReasoning(id), /unavailable/);
 });
 
 test("only Kaneo PRs and local application routes are accepted", () => {

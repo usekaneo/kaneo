@@ -195,3 +195,38 @@ test("Blacksmith actions use immutable commits with no scanner exemption", () =>
     /ref-pin/,
   );
 });
+
+test("workflow audits require a complete scan and block only high-confidence high-severity findings", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "kaneo-workflow-audit-"));
+  try {
+    writeFileSync(
+      path.join(dir, "zizmor"),
+      '#!/bin/sh\nprintf "%s" "$REPORT"\nexit "$STATUS"\n',
+      { mode: 0o700 },
+    );
+    const run = (report, status = 0) =>
+      spawnSync("bash", ["scripts/ci/check-workflows.sh"], {
+        cwd: root,
+        env: {
+          PATH: process.env.PATH,
+          RUNNER_TEMP: dir,
+          REPORT: report,
+          STATUS: String(status),
+        },
+        encoding: "utf8",
+      }).status;
+    for (const bad of ["", "invalid", "{}", "[]\n[]"]) {
+      assert.notEqual(run(bad), 0);
+    }
+    assert.notEqual(run("[]", 1), 0);
+    assert.equal(run("[]"), 0);
+    const finding = (severity, confidence) => ({
+      determinations: { severity, confidence },
+    });
+    const allowed = [finding("High", "Low"), finding("Medium", "High")];
+    assert.equal(run(JSON.stringify(allowed)), 0);
+    assert.equal(run(JSON.stringify([...allowed, finding("High", "High")])), 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

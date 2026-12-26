@@ -3,26 +3,26 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { prNumber, REPO } from "./identity.mjs";
+import { DEFAULT_MODEL } from "./vision-model.mjs";
 
 export const ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../..",
 );
 export const DATA = path.join(ROOT, ".cache/ui-review-bot");
-export { prNumber, REPO } from "./identity.mjs";
-
-import { prNumber, REPO } from "./identity.mjs";
+export { prNumber, REPO };
 
 const exec = promisify(execFile);
 
-export async function command(bin, args, options = {}) {
+export async function command(bin, args, { trim = true, ...options } = {}) {
   const result = await exec(bin, args, {
     cwd: ROOT,
     timeout: 120_000,
     maxBuffer: 12 * 1024 * 1024,
     ...options,
   });
-  return result.stdout.trim();
+  return trim ? result.stdout.trim() : result.stdout;
 }
 
 export async function getPR(value) {
@@ -61,7 +61,7 @@ export function parseJSON(content) {
   );
 }
 
-export function validateTarget(target) {
+function validateTarget(target) {
   if (
     !target ||
     !["role", "label", "placeholder", "text"].includes(target.by) ||
@@ -184,30 +184,6 @@ export function samplePlan() {
   });
 }
 
-export async function getModels() {
-  const response = await fetch("https://openrouter.ai/api/v1/models", {
-    signal: AbortSignal.timeout(20_000),
-  });
-  if (!response.ok)
-    throw new Error("Could not load the OpenRouter model catalog.");
-  const { data } = await response.json();
-  return data
-    .filter(
-      (m) =>
-        m.architecture?.input_modalities?.includes("image") &&
-        m.architecture?.output_modalities?.includes("text") &&
-        !m.id.includes(":batch"),
-    )
-    .map((m) => ({
-      id: m.id,
-      name: m.name,
-      input: Number(m.pricing.prompt) * 1e6,
-      output: Number(m.pricing.completion) * 1e6,
-      reasoning: m.reasoning,
-    }))
-    .sort((a, b) => a.input - b.input);
-}
-
 export async function completion({
   token,
   model,
@@ -217,7 +193,7 @@ export async function completion({
   maxTokens = 2500,
 }) {
   const fallback =
-    model === "qwen/qwen3.8-flash" ? "google/gemini-2.5-flash-lite" : null;
+    model === DEFAULT_MODEL ? "google/gemini-2.5-flash-lite" : null;
   let requestModel = fallback && run.providerFallback ? fallback : model;
   let response;
   for (let attempt = 0; attempt < 3; attempt++) {

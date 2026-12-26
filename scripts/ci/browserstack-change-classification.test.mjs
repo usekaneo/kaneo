@@ -141,6 +141,14 @@ test("fresh successful full baseline + complete docs/site/sponsor diff skips", a
   );
 });
 
+test("the current run cannot supply its own baseline as a string ID", async () => {
+  const request = fakeApi({
+    runs: [run({ id: base.runId })],
+    jobsById: new Map([[Number(base.runId), jobs(base.runId)]]),
+  });
+  assert.equal((await classifyBrowserStack({ ...base, request })).skip, false);
+});
+
 test("runtime/config/lock/mixed/hidden changes and unsafe rename run full", async () => {
   for (const filename of [
     "apps/api/main.ts",
@@ -167,7 +175,11 @@ test("runtime/config/lock/mixed/hidden changes and unsafe rename run full", asyn
     );
   }
   for (const file of [
+    "docs/a.md",
+    null,
+    { filename: "docs/a.md" },
     { filename: "docs/a.md", status: "renamed" },
+    { filename: "docs/a.md", status: "renamed", previous_filename: "" },
     {
       filename: "docs/a.md",
       previous_filename: "apps/api/a.md",

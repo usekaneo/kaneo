@@ -268,8 +268,8 @@ The root `package.json` includes scripts to keep locale files in sync:
 | Command | Description |
 | ------- | ----------- |
 | `pnpm i18n:check [locale]` | Compares `en-US.json` with the other locale files and reports missing or extra keys. You can filter by locale, for example `pnpm i18n:check de-DE`. |
-| `pnpm i18n:check:fix [locale]` | Adds missing keys to other locale files using the English source text from `en-US.json`. |
-| `pnpm i18n:report` | Scans `.ts` and `.tsx` files in `apps/web/src` for missing keys, dynamic translation calls, and catalog keys with no detected web reference. It also lists translations that match the English source text. |
+| `pnpm i18n:check:fix [locale]` | Fills missing keys from English and uses the locale's existing plural forms where English has no equivalent. Leaves extra keys intact and exits with status 1 if any remain. |
+| `pnpm i18n:report` | Scans `.ts` and `.tsx` files in `apps/web/src`, excluding tests, for missing keys, dynamic translation calls, and catalog keys with no detected web reference. It also lists translations that match the English source text. |
 | `pnpm i18n:report:fix` | Automatic pruning is disabled. The command prints an error, exits with status 1, and leaves all locale files intact. |
 | `pnpm i18n:schema` | Generates [`i18n/schema.json`](./i18n/schema.json) from `en-US.json` for editor and tooling validation. |
 

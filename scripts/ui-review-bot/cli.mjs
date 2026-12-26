@@ -4,27 +4,11 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { DATA, getModels, prNumber } from "./core.mjs";
+import { DATA, prNumber } from "./core.mjs";
 import { publishReport } from "./publish.mjs";
+import { readKey } from "./read-key.mjs";
 import { executeRun } from "./runner.mjs";
-
-export function readKey(text) {
-  const match = text.match(
-    /^\s*(?:export\s+)?(?:API_KEY|OPENROUTER_API_KEY)\s*=\s*(.*?)\s*$/m,
-  );
-  if (!match)
-    throw new Error(
-      "The env file must contain API_KEY=… or OPENROUTER_API_KEY=….",
-    );
-  let value = match[1].trim();
-  if (value.startsWith('"') || value.startsWith("'")) {
-    const end = value.indexOf(value[0], 1);
-    if (end === -1) throw new Error("The API key has an unclosed quote.");
-    value = value.slice(1, end);
-  } else value = value.replace(/\s+#.*$/, "").trim();
-  if (value.length < 15) throw new Error("The API key is missing or empty.");
-  return value;
-}
+import { DEFAULT_MODEL, getModelReasoning } from "./vision-model.mjs";
 
 export function cliOptions(args) {
   const { values, positionals } = parseArgs({
@@ -32,7 +16,7 @@ export function cliOptions(args) {
     allowPositionals: true,
     options: {
       help: { type: "boolean" },
-      model: { type: "string", default: "qwen/qwen3.8-flash" },
+      model: { type: "string", default: DEFAULT_MODEL },
       "key-file": {
         type: "string",
         default: path.join(homedir(), ".env.openroutercopythis"),
@@ -59,7 +43,7 @@ async function main() {
   const options = cliOptions(process.argv.slice(2));
   if (options.help) {
     console.log(
-      "Usage: npm start -- <PR number or URL> [--model qwen/qwen3.8-flash] [--key-file ~/.env.openroutercopythis] [--capture-only] [--no-post]\nUploads PR screenshots and posts a table automatically. Use --no-post for a local-only run.",
+      `Usage: npm start -- <PR number or URL> [--model ${DEFAULT_MODEL}] [--key-file ~/.env.openroutercopythis] [--capture-only] [--no-post]\nUploads PR screenshots and posts a table automatically. Use --no-post for a local-only run.`,
     );
     return;
   }
@@ -68,16 +52,7 @@ async function main() {
   let reasoning;
   if (mode === "ai") {
     token = readKey(await readFile(keyFile, "utf8"));
-    const models = await getModels();
-    const selected = models.find((m) => m.id === model);
-    if (!selected)
-      throw new Error("Model is unavailable or does not support image input.");
-    if (selected.reasoning?.supports_max_tokens)
-      reasoning = { max_tokens: 512, exclude: true };
-    else if (selected.reasoning?.supported_efforts?.includes("low"))
-      reasoning = { effort: "low", exclude: true };
-    else if (selected.reasoning && !selected.reasoning.mandatory)
-      reasoning = { enabled: false };
+    reasoning = await getModelReasoning(model);
     const check = await fetch("https://openrouter.ai/api/v1/key", {
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(20_000),

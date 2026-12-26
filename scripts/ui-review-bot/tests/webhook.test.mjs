@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import test from "node:test";
-import { authorizeRequest } from "../request.mjs";
+import { authorizeRequest } from "../request-policy.mjs";
 import { handleWebhook } from "../worker/index.mjs";
 
 const secret = "unit-test-webhook-secret";

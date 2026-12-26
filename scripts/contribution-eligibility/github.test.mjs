@@ -59,3 +59,22 @@ test("GraphQL diagnostics remain bounded for oversized errors", async () => {
     return true;
   });
 });
+
+test("pagination rejects a cursor that cycles back to an earlier page", async () => {
+  const cursors = ["a", "b", "a", null];
+  const github = new GitHub(
+    { GITHUB_REPOSITORY: "test/repo", GH_TOKEN: token },
+    async () => {
+      const endCursor = cursors.shift();
+      const timelineItems = {
+        nodes: [],
+        pageInfo: { hasNextPage: Boolean(endCursor), endCursor },
+      };
+      return Response.json({
+        data: { repository: { pullRequest: { timelineItems } } },
+      });
+    },
+  );
+  await assert.rejects(github.readyForReviewActors(1), /pagination cursor/);
+  assert.deepEqual(cursors, [null]);
+});

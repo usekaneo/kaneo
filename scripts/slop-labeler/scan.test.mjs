@@ -2,18 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { scanFiles } from "./scan.mjs";
 import { policy } from "./policy.mjs";
+import { sourceFile as file } from "./test-fixtures.mjs";
 
-function file(source, filename = "source.ts") {
-  const lines = source.split("\n");
-  return {
-    filename,
-    status: "added",
-    additions: lines.length,
-    deletions: 0,
-    patch: `@@ -0,0 +1,${lines.length} @@\n${lines.map((line) => `+${line}`).join("\n")}`,
-    source,
-  };
-}
 const score = (text) => ({ prose: text, words: 30, score: 0.995 });
 const read = async (entry) => entry.source;
 

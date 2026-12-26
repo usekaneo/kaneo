@@ -75,12 +75,8 @@ if (mode === "nightly") {
         `Release branch ${branch.name} advanced since planning; start a new release run`,
       );
     }
-    let exists = false;
-    try {
-      git("rev-parse", "--verify", tag);
-      exists = true;
-    } catch {}
-    if (exists) {
+    // An absent tag gives an empty list. A Git error must abort publication.
+    if (git("tag", "--list", `v${version}`)) {
       if (
         branch.name === "main" &&
         !git("tag", "--merged", source, "--list", `v${version}`)
