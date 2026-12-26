@@ -13,15 +13,12 @@
   "scripts": {
     "build": "vp run compile",
     "dev": "tsc && email dev --port 3002 --dir src/templates",
-    "export": "email export",
     "lint": "vp check .",
     "format": "vp fmt .",
     "test": "vp run test:run",
     "test:watch": "vp test --config vitest.config.ts"
   },
   "dependencies": {
-    "@types/node": "^26.6.5",
-    "@types/nodemailer": "^8.0.2",
     "nodemailer": "^10.2.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -29,6 +26,8 @@
   },
   "devDependencies": {
     "@react-email/ui": "6.11.3",
+    "@types/node": "^26.6.5",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "typescript": "^7.0.2",

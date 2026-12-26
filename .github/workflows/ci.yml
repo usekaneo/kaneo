@@ -189,11 +189,10 @@ jobs:
         run: |
           if [[ "$SCOPE" == web ]]; then
             # The typed client reads API sources, which need their built packages.
-            pnpm exec vp run --fail-if-no-match --filter '@kaneo/api^...' build
-            pnpm exec vp run --fail-if-no-match --filter @kaneo/web typecheck
+            pnpm exec vp run --fail-if-no-match --filter '@kaneo/api^...' compile
+            pnpm exec vp run --fail-if-no-match --filter @kaneo/web check:types
           else
-            # The root package's own script would check every package again.
-            pnpm exec vp run --fail-if-no-match --filter '!@kaneo/web' --filter '!kaneo' typecheck
+            pnpm exec vp run --fail-if-no-match --filter '!@kaneo/web' check:types
           fi
 
   unit:
@@ -219,15 +218,14 @@ jobs:
           case "$SUITE" in
             api-1)
               pnpm --filter @kaneo/api exec vp run test:run --shard=1/2
-              pnpm --filter @kaneo/api exec node --import tsx scripts/mcp-tool-input-bounds.test.ts
+              pnpm --filter @kaneo/api test:mcp
               ;;
             api-2) pnpm --filter @kaneo/api exec vp run test:run --shard=2/2 ;;
             cli) pnpm --filter @kaneo/cli test ;;
             packages)
               # Everything without its own suite, so new packages run by default.
-              # The root package's own test script would run every package again.
               pnpm exec vp run --fail-if-no-match --filter '!@kaneo/api' --filter '!@kaneo/cli' \
-                --filter '!@kaneo/web' --filter '!kaneo' test
+                --filter '!@kaneo/web' test:run
               ;;
             *) echo "Unknown suite: $SUITE" >&2; exit 1 ;;
           esac
@@ -270,8 +268,7 @@ jobs:
 
       - name: Build apps and packages
         if: matrix.scope == 'apps'
-        # The root package's own script would build every package again.
-        run: pnpm exec vp run --fail-if-no-match --filter '!@kaneo/site' --filter '!kaneo' build
+        run: pnpm exec vp run --fail-if-no-match --filter '!@kaneo/site' compile
 
       - name: Build site
         if: matrix.scope == 'site'
@@ -293,10 +290,13 @@ jobs:
       - name: Set up workspace
         uses: ./.github/actions/setup-workspace
 
-      - name: Test release security controls
+      - name: Check the plugin catalog
+        run: pnpm catalog:check
+
+      - name: Test repository scripts
         run: |
           docker pull nginx:1.30.6-alpine
-          node --test scripts/security/*.test.mjs scripts/ci/*.test.mjs scripts/release/*.test.mjs scripts/contribution-eligibility/*.test.mjs
+          node --test scripts/{catalog,ci,contribution-eligibility,i18n,issue-priority,release,security}/*.test.mjs
 
   integration:
     timeout-minutes: 15
@@ -453,19 +453,7 @@ jobs:
           echo "e65324f4430c2717591937edcec90ccbefaf14c174f8ec9415e03ca875b46e1a  $RUNNER_TEMP/zizmor.tar.gz" | sha256sum --check --strict
           tar -xzf "$RUNNER_TEMP/zizmor.tar.gz" -C "$RUNNER_TEMP" zizmor
       - name: Audit workflows with zizmor
-        run: |
-          # High-severity, high-confidence findings block the change; lower
-          # severities surface via the nightly zizmor scan in Code Scanning.
-          # zizmor's exit code does not reflect filtered findings, so count them.
-          "$RUNNER_TEMP/zizmor" --no-online-audits --format json .github/workflows/ \
-            > "$RUNNER_TEMP/zizmor.json" || true
-          count="$(jq '[.[] | select(.determinations.severity == "High" and .determinations.confidence == "High")] | length' "$RUNNER_TEMP/zizmor.json")"
-          echo "High-severity, high-confidence zizmor findings: $count"
-          if [ "$count" -ne 0 ]; then
-            jq -r '.[] | select(.determinations.severity == "High" and .determinations.confidence == "High") | "\(.locations[0].symbolic.key.Local.verbatim_path): \(.ident)"' \
-              "$RUNNER_TEMP/zizmor.json"
-            exit 1
-          fi
+        run: bash scripts/ci/check-workflows.sh
 
   storage:
     runs-on: blacksmith-4vcpu-ubuntu-2404

@@ -20,7 +20,7 @@ export default defineConfig({
       compile: {
         command: "vp pack",
         dependsOn: [
-          { task: "build", from: ["dependencies", "devDependencies"] },
+          { task: "compile", from: ["dependencies", "devDependencies"] },
         ],
         cache: {
           // `auto` can't see what native tools (tsc 7, esbuild) read, so list
@@ -45,14 +45,14 @@ export default defineConfig({
       "check:types": {
         command: "tsc -p tsconfig.json",
         dependsOn: [
-          { task: "build", from: ["dependencies", "devDependencies"] },
+          { task: "compile", from: ["dependencies", "devDependencies"] },
         ],
         cache: false,
       },
       "test:run": {
         command: "vp test run --config vitest.config.ts",
         dependsOn: [
-          { task: "build", from: ["dependencies", "devDependencies"] },
+          { task: "compile", from: ["dependencies", "devDependencies"] },
         ],
         cache: false,
       },
