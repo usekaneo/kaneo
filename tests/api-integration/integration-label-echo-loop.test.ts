@@ -590,9 +590,15 @@ it("github shares one delivery budget across integrations", async () => {
     expect((await f.metadataOf()).syncLabelFieldsDeferred).toEqual(
       expect.any(String),
     );
-  // Let the stalled read finish before the next test resets the database.
+  // The webhook query has no ordering. Either integration can start the
+  // stalled read and the other must wait for replay.
   release();
-  await vi.waitFor(async () => expect(await first.status()).toBe("in-review"));
+  const statuses = () => Promise.all([first.status(), second.status()]);
+  await vi.waitFor(async () => {
+    expect((await statuses()).sort()).toEqual(["in-review", "to-do"]);
+  });
+  await replayDeferredLabelFields();
+  expect(await statuses()).toEqual(["in-review", "in-review"]);
 }, 25_000);
 
 it("github keeps an addition deferred while another read is running", async () => {
