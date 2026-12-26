@@ -55,6 +55,35 @@ it("waits while disabled", async () => {
   expect(getWorkspaceBoard).not.toHaveBeenCalled();
 });
 
+it("discards a field read that started before the workspace board poll", async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  });
+  getWorkspaceBoard.mockResolvedValue({
+    id: "workspace-board:w",
+    projects: [{ id: "p" }],
+    columns: [],
+  });
+  const { result } = renderHook(() => useGetWorkspaceBoard("w", {}), {
+    wrapper: wrapper(client),
+  });
+  await waitFor(() => expect(result.current.data).toBeDefined());
+  const queryKey = ["custom-field-values", "p"];
+  let finishOld!: (value: string[]) => void;
+  const old = new Promise<string[]>((resolve) => {
+    finishOld = resolve;
+  });
+  const read = vi.fn().mockReturnValueOnce(old).mockResolvedValue(["current"]);
+  renderHook(() => useQuery({ queryKey, queryFn: read }), {
+    wrapper: wrapper(client),
+  });
+  expect(read).toHaveBeenCalledOnce();
+  await act(() => result.current.refetch());
+  await act(async () => finishOld(["stale"]));
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(client.getQueryData(queryKey)).toEqual(["current"]);
+});
+
 it("refreshes visible project badges and open task details when the merged board polls", async () => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },

@@ -76,14 +76,10 @@ export function refreshWorkspaceFields(
   projectIds: ReadonlySet<string>,
   staleTime: number,
 ) {
-  // The merged board polls without a project socket. Reuse its cadence
-  // and leave any in-progress card or detail reads alone.
-  void client.invalidateQueries(
-    {
-      predicate: (query) =>
-        matchesFieldView(client, projectIds, query.queryKey) &&
-        query.isStaleByTime(staleTime),
-    },
-    { cancelRefetch: false },
-  );
+  // Reads that predate a poll can still contain the previous values.
+  invalidateChanged(client, {
+    predicate: (query) =>
+      matchesFieldView(client, projectIds, query.queryKey) &&
+      query.isStaleByTime(staleTime),
+  });
 }
