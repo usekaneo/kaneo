@@ -1,4 +1,4 @@
-import { TZDate } from "@date-fns/tz";
+import { wallTime } from "@kaneo/calendar";
 import type Task from "@/types/task";
 
 type DueDate = Pick<Task, "dueDate" | "dueDateTimeZone">;
@@ -10,7 +10,7 @@ export function selectedDueDay({ dueDate, dueDateTimeZone }: DueDate) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return dueDate;
   if (!dueDateTimeZone) return null;
 
-  const zoned = new TZDate(dueDate, dueDateTimeZone);
+  const zoned = wallTime(new Date(dueDate), dueDateTimeZone);
   return Number.isFinite(zoned.getTime())
     ? zoned.toISOString().slice(0, 10)
     : null;

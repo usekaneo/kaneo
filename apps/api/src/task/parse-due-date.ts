@@ -1,8 +1,7 @@
-import { TZDate } from "@date-fns/tz";
+import { fromWallTime, wallTime } from "@kaneo/calendar";
 import { HTTPException } from "hono/http-exception";
 import { validateAndParseDate } from "../utils/validate-dates";
 import { canonicalTimeZone } from "./is-time-zone";
-import { calendarMidnight } from "./due-date-expiration";
 
 export function parseDueDate(
   value: string | null | undefined,
@@ -29,8 +28,8 @@ export function parseDueDate(
   if (!timeZone) return { dueDate: instant, dueDateTimeZone: "UTC" };
 
   // A bare day is local to the picker. Some zones have skipped a whole day.
-  const local = calendarMidnight(instant, timeZone);
-  if (new TZDate(local, timeZone).toISOString().slice(0, 10) !== day) {
+  const local = fromWallTime(instant, timeZone);
+  if (wallTime(local, timeZone).toISOString().slice(0, 10) !== day) {
     throw new HTTPException(400, {
       message: "The dueDate does not exist in this time zone",
     });

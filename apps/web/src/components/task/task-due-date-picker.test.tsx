@@ -69,6 +69,23 @@ describe("TaskDueDatePicker permissions", () => {
     );
   });
 
+  it("can edit a weekly rule even if the browser lacks the selected zone", () => {
+    const onRecurrenceChange = vi.fn();
+    render(
+      <TaskDueDatePicker
+        {...props}
+        canSetRecurrence
+        dueDateTimeZone="Unknown/Zone"
+        recurrence={{ frequency: "weekly", interval: 1, timeZone: "UTC" }}
+        onRecurrenceChange={onRecurrenceChange}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Thursday" }));
+    expect(onRecurrenceChange).toHaveBeenCalledWith(
+      expect.objectContaining({ weekdays: [4] }),
+    );
+  });
+
   it("selects the implicit weekday in the rule's time zone", () => {
     const onRecurrenceChange = vi.fn();
     render(

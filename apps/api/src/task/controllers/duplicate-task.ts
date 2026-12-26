@@ -1,3 +1,4 @@
+import { nextOccurrenceDates } from "@kaneo/calendar";
 import { createId } from "@paralleldrive/cuid2";
 import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
@@ -29,7 +30,6 @@ import {
   filterAssignableUsers,
   NOT_ASSIGNABLE,
 } from "../../utils/assert-assignable-user";
-import { nextOccurrenceDates } from "../recurrence/next-occurrence-date";
 import { canonicalTimeZone } from "../is-time-zone";
 import { OccurrenceProjectChangedError } from "../recurrence/occurrence-project-changed-error";
 import { taskIsCompleted } from "../task-is-completed";

@@ -323,6 +323,9 @@ importers:
       '@hono/zod-openapi':
         specifier: ^1.6.3
         version: 1.6.4(hono@4.13.27)(zod@4.6.7)
+      '@kaneo/calendar':
+        specifier: workspace:*
+        version: link:../../packages/calendar
       '@kaneo/email':
         specifier: workspace:*
         version: link:../../packages/email
@@ -710,6 +713,9 @@ importers:
       '@hookform/resolvers':
         specifier: ^6.0.0
         version: 6.0.2(@sinclair/typebox@0.27.12)(@standard-schema/spec@1.1.0)(ajv@8.20.0)(effect@4.0.7)(react-hook-form@7.91.0(@types/react@19.3.0)(react@19.3.1))(valibot@1.5.0(typescript@7.0.2))(zod@4.6.7)
+      '@kaneo/calendar':
+        specifier: workspace:*
+        version: link:../../packages/calendar
       '@kaneo/plugin-sdk':
         specifier: workspace:*
         version: link:../../packages/plugin-sdk
@@ -1062,6 +1068,25 @@ importers:
       zod:
         specifier: ^4.6.5
         version: 4.6.7
+
+  packages/calendar:
+    dependencies:
+      '@date-fns/tz':
+        specifier: ^1.5.0
+        version: 1.5.0
+    devDependencies:
+      '@kaneo/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@1.6.0(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.0)'
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.6.0(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(esbuild@0.28.2)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@2.2.0))(msw@2.12.10(@types/node@26.6.5)(typescript@7.0.2))(terser@5.51.2)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.0)
 
   packages/cli:
     devDependencies:

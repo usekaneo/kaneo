@@ -1,9 +1,10 @@
 import { dueDateExpiration } from "../task/due-date-expiration";
 
-export { DUE_DATE_DURATION_MS } from "../task/due-date-expiration";
+export { DAY_MS as DUE_DATE_DURATION_MS } from "@kaneo/calendar";
 
 const MINUTE_MS = 60 * 1000;
 export const REMINDER_WINDOW_MINUTES = 24 * 60;
+export const MAX_REMINDER_LEAD_MINUTES = 30 * 24 * 60;
 
 // Null means no delivery. Zero is the overdue notification.
 export function reminderMinutes({

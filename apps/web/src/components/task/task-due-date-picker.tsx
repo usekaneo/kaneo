@@ -1,4 +1,4 @@
-import { TZDate } from "@date-fns/tz";
+import { wallTime } from "@kaneo/calendar";
 import { Repeat } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -38,7 +38,7 @@ export default function TaskDueDatePicker({
 }: TaskDueDatePickerProps) {
   const { t } = useTranslation();
   // Recurrence uses real instants. Only translate days as they enter the picker.
-  const { selected, upcoming } = useMemo(() => {
+  const { selected, upcoming, defaultWeekday } = useMemo(() => {
     const localDay = (date: Date, zone?: string | null) =>
       zone
         ? (parseTaskDate(
@@ -52,7 +52,12 @@ export default function TaskDueDatePicker({
       ...recurrence,
       timeZone: dueDateTimeZone ?? recurrence.timeZone,
     };
+    const weekday =
+      dueDate && rule
+        ? wallTime(dueDate, rule.timeZone).getUTCDay()
+        : undefined;
     return {
+      defaultWeekday: Number.isFinite(weekday) ? weekday : undefined,
       selected: dueDate && localDay(dueDate, dueDateTimeZone),
       upcoming:
         dueDate && rule
@@ -78,14 +83,7 @@ export default function TaskDueDatePicker({
       {recurrence && canSetRecurrence && (
         <TaskRecurrenceSettings
           recurrence={recurrence}
-          defaultWeekday={
-            dueDate
-              ? new TZDate(
-                  dueDate.getTime(),
-                  dueDateTimeZone ?? recurrence.timeZone,
-                ).getDay()
-              : undefined
-          }
+          defaultWeekday={defaultWeekday}
           onChange={onRecurrenceChange}
         />
       )}

@@ -294,6 +294,7 @@ describe("API integration: recurring tasks", () => {
     ["UTC", "2026-04-06T00:00:00Z", "2026-04-07T00:00:00Z"],
     ["America/New_York", "2026-03-08T05:00:00Z", "2026-03-09T04:00:00Z"],
     ["Asia/Bangkok", "2026-04-05T17:00:00Z", "2026-04-06T17:00:00Z"],
+    ["America/Nuuk", "2026-03-28T01:30:00Z", "2026-03-29T00:59:59.999Z"],
   ])(
     "advances the selected day in %s even with a Los Angeles rule",
     async (dueDateTimeZone, due, next) => {

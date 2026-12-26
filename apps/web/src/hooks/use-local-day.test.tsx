@@ -9,6 +9,16 @@ afterEach(() => {
 });
 
 describe("useLocalDay", () => {
+  it("keeps a Greenland midnight independent of a simultaneous change in Berlin", () => {
+    vi.stubEnv("TZ", "Europe/Berlin");
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-03-29T00:59:59Z"));
+    const zones = ["America/Nuuk"];
+    const { result } = renderHook(() => useLatestMidnight(zones));
+    act(() => vi.advanceTimersByTime(1000));
+    expect(result.current).toBe(Date.parse("2026-03-29T01:00:00Z"));
+  });
+
   it.each([
     ["America/Nuuk", "2026-03-28T01:59:59Z", "2026-03-28T02:00:00Z"],
     ["America/Havana", "2026-11-01T03:59:59Z", "2026-11-01T04:00:00Z"],

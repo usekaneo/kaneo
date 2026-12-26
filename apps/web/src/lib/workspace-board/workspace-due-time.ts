@@ -1,5 +1,4 @@
-import { tz } from "@date-fns/tz";
-import { parseISO } from "date-fns/parseISO";
+import { fromWallTime } from "@kaneo/calendar";
 import { selectedDueDay } from "@/lib/display-due-date";
 import type Task from "@/types/task";
 
@@ -10,9 +9,10 @@ export function workspaceDueTime(
 ) {
   if (!task.dueDate) return null;
   const day = viewerZone && selectedDueDay(task);
+  // PostgreSQL uses the later instant when a viewer's midnight repeats.
   const instant =
     day && viewerZone
-      ? parseISO(day, { in: tz(viewerZone) }).getTime()
+      ? fromWallTime(new Date(day), viewerZone, "later").getTime()
       : new Date(task.dueDate).getTime();
   return Number.isNaN(instant) ? null : instant;
 }

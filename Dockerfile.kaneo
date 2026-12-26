@@ -11,6 +11,7 @@ COPY patches ./patches
 COPY packages/typescript-config/package.json ./packages/typescript-config/
 COPY packages/email/package.json ./packages/email/
 COPY packages/libs/package.json ./packages/libs/
+COPY packages/calendar/package.json ./packages/calendar/
 COPY packages/permissions/package.json ./packages/permissions/
 COPY packages/importers/package.json ./packages/importers/
 COPY packages/mcp/package.json ./packages/mcp/
@@ -26,6 +27,7 @@ RUN pnpm install --frozen-lockfile
 COPY packages/typescript-config ./packages/typescript-config
 COPY packages/email ./packages/email
 COPY packages/libs ./packages/libs
+COPY packages/calendar ./packages/calendar
 COPY packages/permissions ./packages/permissions
 COPY packages/importers ./packages/importers
 COPY packages/mcp ./packages/mcp
@@ -37,6 +39,9 @@ COPY i18n ./i18n
 COPY apps/api ./apps/api
 
 WORKDIR /app/packages/email
+RUN pnpm run build
+
+WORKDIR /app/packages/calendar
 RUN pnpm run build
 
 WORKDIR /app/packages/permissions
@@ -70,6 +75,7 @@ COPY --from=api-builder /app/apps/api/package.json ./apps/api/
 COPY --from=api-builder /app/packages/typescript-config/package.json ./packages/typescript-config/
 COPY --from=api-builder /app/packages/libs/package.json ./packages/libs/
 COPY --from=api-builder /app/packages/email/package.json ./packages/email/
+COPY --from=api-builder /app/packages/calendar/package.json ./packages/calendar/
 COPY --from=api-builder /app/packages/permissions/package.json ./packages/permissions/
 COPY --from=api-builder /app/packages/importers/package.json ./packages/importers/
 COPY --from=api-builder /app/packages/mcp/package.json ./packages/mcp/
@@ -85,6 +91,7 @@ RUN sed -i 's/"prepare": "husky"/"prepare": ""/g' package.json && \
 COPY --from=api-builder /app/apps/api/dist ./apps/api/dist
 COPY --from=api-builder /app/apps/api/drizzle ./apps/api/drizzle
 COPY --from=api-builder /app/packages/email ./packages/email
+COPY --from=api-builder /app/packages/calendar/dist ./packages/calendar/dist
 COPY --from=api-builder /app/packages/permissions ./packages/permissions
 COPY --from=api-builder /app/packages/importers/dist ./packages/importers/dist
 COPY --from=api-builder /app/packages/mcp/dist ./packages/mcp/dist
@@ -106,6 +113,7 @@ COPY patches ./patches
 COPY apps/web/package.json ./apps/web/
 COPY packages/typescript-config/package.json ./packages/typescript-config/
 COPY packages/libs/package.json ./packages/libs/
+COPY packages/calendar/package.json ./packages/calendar/
 COPY packages/permissions/package.json ./packages/permissions/
 COPY packages/editor/package.json ./packages/editor/
 COPY packages/plugin-sdk/package.json ./packages/plugin-sdk/
@@ -114,11 +122,15 @@ RUN pnpm install --frozen-lockfile
 
 COPY packages/typescript-config ./packages/typescript-config
 COPY packages/libs ./packages/libs
+COPY packages/calendar ./packages/calendar
 COPY packages/permissions ./packages/permissions
 COPY packages/editor ./packages/editor
 COPY packages/plugin-sdk ./packages/plugin-sdk
 COPY i18n ./i18n
 COPY apps/web ./apps/web
+
+WORKDIR /app/packages/calendar
+RUN pnpm run build
 
 WORKDIR /app/packages/permissions
 RUN pnpm run build
@@ -148,7 +160,7 @@ WORKDIR /app
 COPY --from=api-runtime --chown=appuser:appuser /app /app
 
 # Fail the build early if the runtime dependency layout is broken on the target architecture
-RUN cd /app/apps/api && node -e "const fs=require('fs');for(const m of ['bcryptjs','hono','pg','drizzle-orm','better-auth','ioredis','valibot','octokit','@modelcontextprotocol/sdk']){fs.accessSync('node_modules/'+m+'/package.json')}for(const m of ['email','permissions','importers','plugin-sdk','plugin-loader','gantt']){fs.accessSync('node_modules/@kaneo/'+m+'/dist/index.js')}fs.accessSync('node_modules/@kaneo/gantt/dist/web/index.js');fs.accessSync('/app/packages/cli/dist/kaneo.mjs')" && \
+RUN cd /app/apps/api && node -e "const fs=require('fs');for(const m of ['bcryptjs','hono','pg','drizzle-orm','better-auth','ioredis','valibot','octokit','@modelcontextprotocol/sdk']){fs.accessSync('node_modules/'+m+'/package.json')}for(const m of ['calendar','email','permissions','importers','plugin-sdk','plugin-loader','gantt']){fs.accessSync('node_modules/@kaneo/'+m+'/dist/index.js')}fs.accessSync('node_modules/@kaneo/gantt/dist/web/index.js');fs.accessSync('/app/packages/cli/dist/kaneo.mjs')" && \
   node -e "require.resolve('semver')" && \
   node --input-type=module -e "import { registerTools } from '@kaneo/mcp/tools'; if (typeof registerTools !== 'function') process.exit(1)"
 
