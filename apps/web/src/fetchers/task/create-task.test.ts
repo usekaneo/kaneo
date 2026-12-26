@@ -61,6 +61,28 @@ describe("createTask", () => {
     },
   );
 
+  it("sends the selected day with the picker's time zone", async () => {
+    const due = new Date(2026, 11, 1);
+    await createTask(
+      "Due task",
+      "",
+      "project-1",
+      undefined,
+      "to-do",
+      undefined,
+      due,
+      "low",
+    );
+    expect(mocks.post).toHaveBeenCalledWith(
+      expect.objectContaining({
+        json: expect.objectContaining({
+          dueDate: due.toISOString(),
+          dueDateTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        }),
+      }),
+    );
+  });
+
   it("preserves an assigned userId", async () => {
     await createTask(
       "Assigned task",

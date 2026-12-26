@@ -58,6 +58,7 @@ import useGetProjects from "@/hooks/queries/project/use-get-projects";
 import { useCanImport } from "@/hooks/use-can-import";
 import { useShortcut } from "@/lib/shortcuts/use-shortcut";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
+import { displayDueDate } from "@/lib/display-due-date";
 import { formatDateMedium } from "@/lib/format";
 import { EASE_OUT_CSS } from "@/lib/motion";
 import { toast } from "@/lib/toast";
@@ -400,6 +401,7 @@ function RouteComponent() {
                 {orderedProjects?.map((project) => {
                   if (!project?.id || !project.statistics) return null;
 
+                  const dueDate = displayDueDate(project.statistics);
                   const IconComponent =
                     icons[project.icon as keyof typeof icons] || icons.Layout;
 
@@ -444,8 +446,8 @@ function RouteComponent() {
                       </TableCell>
                       <TableCell className="py-3">
                         <span className="text-sm text-muted-foreground">
-                          {project.statistics.dueDate
-                            ? formatDateMedium(project.statistics.dueDate)
+                          {dueDate
+                            ? formatDateMedium(dueDate)
                             : t("workspace:projects.noDueDate")}
                         </span>
                       </TableCell>

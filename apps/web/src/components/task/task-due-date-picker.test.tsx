@@ -23,6 +23,28 @@ describe("TaskDueDatePicker permissions", () => {
     canSetRecurrence: false,
   };
 
+  it("selects the stored calendar day in the picker after travel", () => {
+    vi.stubEnv("TZ", "America/Los_Angeles");
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 3, 5, 12));
+      render(
+        <TaskDueDatePicker
+          {...props}
+          dueDate={new Date("2026-04-05T17:00:00.000Z")}
+          dueDateTimeZone="Asia/Bangkok"
+          recurrence={null}
+        />,
+      );
+      expect(
+        screen.getByText("tasks:due.tomorrow").closest("[aria-current]"),
+      ).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("selects the implicit weekday in the rule's time zone", () => {
     const onRecurrenceChange = vi.fn();
     render(

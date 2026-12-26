@@ -13,6 +13,7 @@ import { useGetColumns } from "@/hooks/queries/column/use-get-columns";
 import useGetTask from "@/hooks/queries/task/use-get-task";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { getColumnIcon } from "@/lib/column";
+import { displayDueDate } from "@/lib/display-due-date";
 import { getPriorityLabel, getStatusDisplayLabel } from "@/lib/i18n/domain";
 import { getPriorityIcon } from "@/lib/priority";
 import { useShortcut } from "@/lib/shortcuts/use-shortcut";
@@ -156,7 +157,11 @@ export function InboxTask({ taskId, workspaceId }: InboxTaskProps) {
             <div className="flex items-center gap-1.5">
               <dt className="sr-only">{t("tasks:dueDate.label")}</dt>
               <dd>
-                <DueDateText dueDate={task.dueDate} className="text-[13px]" />
+                <DueDateText
+                  dueDate={displayDueDate(task)}
+                  dueDateTimeZone={task.dueDateTimeZone}
+                  className="text-[13px]"
+                />
               </dd>
             </div>
           )}

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import type { BoardData, BoardTask } from "@/lib/api/types";
 import {
   emptyFilters,
@@ -34,6 +34,24 @@ describe("matches", () => {
     expect(matches({ ...emptyFilters, query: "signup" }, task(), "kan")).toBe(
       false,
     );
+  });
+
+  it("keeps a task due today out of the overdue filter after travel", () => {
+    vi.stubEnv("TZ", "America/Los_Angeles");
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-01T09:59:59Z"));
+      const dueDate = "2026-11-30T10:00:00.000Z";
+      const filter = { ...emptyFilters, overdueOnly: true };
+      expect(matches(filter, task({ dueDate }), "kan")).toBe(true);
+      const selected = task({ dueDate, dueDateTimeZone: "Pacific/Kiritimati" });
+      expect(matches(filter, selected, "kan")).toBe(false);
+      vi.setSystemTime(new Date("2026-12-01T10:00:00Z"));
+      expect(matches(filter, selected, "kan")).toBe(true);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+    }
   });
 
   it("treats tasks without an assignee as unassigned", () => {

@@ -1,5 +1,6 @@
 import { addDays, differenceInCalendarDays, startOfDay } from "date-fns";
 import type { AssignedTask } from "@/fetchers/task/get-assigned-tasks";
+import { displayDueDate } from "@/lib/display-due-date";
 import { parseTaskDate } from "@/lib/task-schedule";
 
 export type WeekDay = {
@@ -31,7 +32,7 @@ export function buildWeek(tasks: AssignedTask[], now = new Date()): WeekDay[] {
     },
   );
   for (const task of tasks) {
-    const due = parseTaskDate(task.dueDate);
+    const due = parseTaskDate(displayDueDate(task));
     if (!due) continue;
     const index = DAYS_BEFORE + differenceInCalendarDays(due, today);
     week[index]?.tasks.push(task);

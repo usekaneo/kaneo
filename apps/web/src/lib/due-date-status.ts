@@ -50,13 +50,14 @@ export function isTaskCompleted(
 export function getDueDateStatus(
   dueDate: string | null,
   isCompleted = false,
+  today = Date.now(),
 ): DueDateStatus {
   const due = parseTaskDate(dueDate);
   if (!due) return "no-due-date";
   // A finished task cannot be late, so it keeps the neutral badge.
   if (isCompleted) return "far-future";
 
-  const diffInDays = differenceInCalendarDays(due, new Date());
+  const diffInDays = differenceInCalendarDays(due, today);
 
   if (diffInDays < 0) return "overdue";
   if (diffInDays <= 3) return "due-soon";

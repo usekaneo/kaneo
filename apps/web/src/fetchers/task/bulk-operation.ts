@@ -13,7 +13,7 @@ async function bulkOperation(json: BulkRequest) {
             ...json,
             dueDateTimeZone:
               json.dueDateTimeZone ??
-              Intl.DateTimeFormat().resolvedOptions().timeZone,
+              (Intl.DateTimeFormat().resolvedOptions().timeZone || undefined),
           }
         : json,
   });

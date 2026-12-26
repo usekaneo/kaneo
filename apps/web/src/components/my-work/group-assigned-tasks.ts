@@ -1,4 +1,6 @@
 import type { AssignedTask } from "@/fetchers/task/get-assigned-tasks";
+import { displayDueDate } from "@/lib/display-due-date";
+import { calendarDay } from "@/lib/calendar-day";
 import { DUE_BUCKETS, type DueBucket, getDueBucket } from "./due-bucket";
 
 export type AssignedTaskGroup = {
@@ -16,7 +18,10 @@ export function groupAssignedTasksByDueDate(
   const byBucket = new Map<DueBucket, AssignedTask[]>();
 
   for (const task of tasks) {
-    const bucket = getDueBucket(task.dueDate, now);
+    const bucket = getDueBucket(
+      displayDueDate(task),
+      calendarDay(now, task.dueDateTimeZone),
+    );
     const group = byBucket.get(bucket) ?? [];
     group.push(task);
     byBucket.set(bucket, group);

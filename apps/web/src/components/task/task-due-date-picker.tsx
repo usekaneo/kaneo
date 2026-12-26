@@ -6,7 +6,9 @@ import { DatePickerMenu } from "@/components/common/date-picker/date-picker-menu
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { defaultRecurrence } from "@/lib/default-recurrence";
+import { displayDueDate } from "@/lib/display-due-date";
 import { upcomingOccurrences } from "@/lib/next-occurrence-date";
+import { parseTaskDate } from "@/lib/task-schedule";
 import type { TaskRecurrence } from "@/types/task/recurrence";
 import TaskRecurrenceSettings from "./task-recurrence-settings";
 
@@ -14,6 +16,7 @@ type TaskDueDatePickerProps = {
   label: string;
   clearLabel: string;
   dueDate: Date | null;
+  dueDateTimeZone?: string | null;
   startDate?: Date;
   recurrence: TaskRecurrence | null;
   onDateChange: (date: Date | null) => void;
@@ -26,6 +29,7 @@ export default function TaskDueDatePicker({
   label,
   clearLabel,
   dueDate,
+  dueDateTimeZone,
   startDate,
   recurrence,
   onDateChange,
@@ -33,11 +37,27 @@ export default function TaskDueDatePicker({
   canSetRecurrence = true,
 }: TaskDueDatePickerProps) {
   const { t } = useTranslation();
-  const upcoming = useMemo(
-    () =>
-      dueDate && recurrence ? upcomingOccurrences(dueDate, recurrence, 8) : [],
-    [dueDate, recurrence],
-  );
+  // Recurrence uses real instants. Only translate days as they enter the picker.
+  const { selected, upcoming } = useMemo(() => {
+    const localDay = (date: Date, zone?: string | null) =>
+      zone
+        ? (parseTaskDate(
+            displayDueDate({
+              dueDate: date.toISOString(),
+              dueDateTimeZone: zone,
+            }),
+          ) ?? date)
+        : date;
+    return {
+      selected: dueDate && localDay(dueDate, dueDateTimeZone),
+      upcoming:
+        dueDate && recurrence
+          ? upcomingOccurrences(dueDate, recurrence, 8).map((date) =>
+              localDay(date, recurrence.timeZone),
+            )
+          : [],
+    };
+  }, [dueDate, recurrence, dueDateTimeZone]);
 
   return (
     <>
@@ -45,7 +65,7 @@ export default function TaskDueDatePicker({
         label={label}
         placeholder={t("tasks:datePicker.dueDatePlaceholder")}
         clearLabel={clearLabel}
-        value={dueDate}
+        value={selected}
         onChange={onDateChange}
         bounds={startDate ? { before: startDate } : undefined}
         formatLimit={(date) => t("tasks:datePicker.startsOn", { date })}

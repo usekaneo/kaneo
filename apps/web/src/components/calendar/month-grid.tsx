@@ -44,7 +44,8 @@ export default function MonthGrid({
       (task) =>
         task.id === drag.task.id &&
         task.startDate === drag.task.startDate &&
-        task.dueDate === drag.task.dueDate,
+        task.dueDate === drag.task.dueDate &&
+        task.dueDateTimeZone === drag.task.dueDateTimeZone,
     )
       ? drag
       : null;

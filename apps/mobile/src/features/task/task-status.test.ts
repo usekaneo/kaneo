@@ -28,6 +28,19 @@ describe("taskStatus", () => {
     vi.useRealTimers();
   });
 
+  it("marks the same day overdue at the selected midnight in each zone", () => {
+    vi.setSystemTime(new Date("2026-04-06T17:00:00Z"));
+    const selected = { ...task, columnId: open.id, dueDate: "2026-04-06" };
+    expect(
+      taskStatus({ ...selected, dueDateTimeZone: "Asia/Bangkok" }, [open]).late,
+    ).toBe(1);
+    expect(
+      taskStatus({ ...selected, dueDateTimeZone: "America/Los_Angeles" }, [
+        open,
+      ]).late,
+    ).toBe(0);
+  });
+
   it("clears the overdue badge and late count in a custom final column", () => {
     expect(taskStatus({ ...task, columnId: final.id }, [open, final])).toEqual({
       column: final,
@@ -81,6 +94,24 @@ describe("taskStatus", () => {
       overdue: false,
     });
     expect(taskStatus(archived, [])).toMatchObject({ late: 0, overdue: false });
+  });
+
+  it("changes a selected day from today to overdue at midnight on Kiritimati", () => {
+    const selected = {
+      ...task,
+      dueDate: "2026-03-08T10:00:00.000Z",
+      dueDateTimeZone: "Pacific/Kiritimati",
+    };
+    vi.setSystemTime(new Date("2026-03-09T09:59:59Z"));
+    expect(taskStatus(selected, [open])).toMatchObject({
+      overdue: false,
+      late: 0,
+    });
+    vi.setSystemTime(new Date("2026-03-09T10:00:00Z"));
+    expect(taskStatus(selected, [open])).toMatchObject({
+      overdue: true,
+      late: 1,
+    });
   });
 
   it("keeps an open task due today out of overdue", () => {

@@ -24,6 +24,7 @@ export function TaskRow({
   project,
   labels,
   dueDate,
+  dueDateTimeZone,
   status,
   statusIcon,
   priority,
@@ -36,6 +37,7 @@ export function TaskRow({
   project?: string | null;
   labels?: TaskLabel[];
   dueDate?: string | null;
+  dueDateTimeZone?: string | null;
   /** Column slug; drawn with the column's default Kaneo icon. */
   status?: string;
   /** The column's own icon name, when it has one. */
@@ -47,9 +49,10 @@ export function TaskRow({
   compact?: boolean;
 }) {
   const c = useColors();
-  const overdue = isOverdue(dueDate);
-  const due = formatDueShort(dueDate);
-  const dueToday = sameDay(parseDay(dueDate), today());
+  const reference = today(dueDateTimeZone);
+  const overdue = isOverdue(dueDate, reference);
+  const due = formatDueShort(dueDate, reference);
+  const dueToday = sameDay(parseDay(dueDate), reference);
   return (
     <Touch
       onPress={onPress}

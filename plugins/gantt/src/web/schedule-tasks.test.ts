@@ -40,6 +40,21 @@ describe("scheduleTasks", () => {
     expect(scheduled[1]?.scheduleEnd).toEqual(parseISO("2026-09-04"));
   });
 
+  it.each([null, "2026-04-05T17:00:00.000Z"])(
+    "uses the selected due day with start %s while keeping the original instant",
+    (startDate) => {
+      const dated = task({
+        startDate,
+        dueDate: "2026-04-05T17:00:00.000Z",
+        dueDay: "2026-04-06",
+      });
+      const [scheduled] = scheduleTasks([dated], columns);
+      expect(scheduled?.scheduleStart).toEqual(parseISO("2026-04-06"));
+      expect(scheduled?.scheduleEnd).toEqual(parseISO("2026-04-06"));
+      expect(scheduled?.dueDate).toBe(dated.dueDate);
+    },
+  );
+
   it("swaps reversed dates", () => {
     const [scheduled] = scheduleTasks(
       [task({ startDate: "2026-09-10", dueDate: "2026-09-01" })],

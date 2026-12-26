@@ -11,7 +11,7 @@ export const DUE_BUCKETS = [
 
 export type DueBucket = (typeof DUE_BUCKETS)[number];
 
-// Calendar days in the viewer's timezone, so "today" flips at their midnight.
+// Both arguments represent calendar days in the same time zone.
 export function getDueBucket(
   dueDate: string | null,
   now = new Date(),

@@ -38,6 +38,20 @@ describe("toScheduledTask", () => {
     );
   });
 
+  it.each([null, "2026-04-05T17:00:00.000Z"])(
+    "places the selected day on the calendar without replacing its source timestamp (start %s)",
+    (startDate) => {
+      const dated = {
+        ...task("east", startDate, "2026-04-05T17:00:00.000Z"),
+        dueDateTimeZone: "Asia/Bangkok",
+      };
+      const scheduled = toScheduledTask(dated);
+      expect(scheduled?.scheduleStart).toEqual(new Date(2026, 3, 6));
+      expect(scheduled?.scheduleEnd).toEqual(new Date(2026, 3, 6));
+      expect(scheduled?.dueDate).toBe(dated.dueDate);
+    },
+  );
+
   it("falls back to the start date when only a start date exists", () => {
     const scheduled = toScheduledTask(
       task("a", "2026-08-10T00:00:00.000Z", null),

@@ -354,6 +354,76 @@ test("another workspace member receives task edits in realtime", async ({
   }
 });
 
+test("a calendar due date survives travel, editing and clearing", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const workspaceId = await seedWorkspace(page.request);
+  const { id: projectId } = await post(page.request, "project", {
+    workspaceId,
+    name: "Travel",
+    icon: "Layout",
+    slug: "TRV",
+  });
+  const { id: taskId } = await post(page.request, `task/${projectId}`, {
+    title: "Check itinerary",
+    status: "to-do",
+    priority: "no-priority",
+    description: "",
+    dueDate: "2027-04-06",
+    dueDateTimeZone: "Asia/Bangkok",
+  });
+  const board = `/dashboard/workspace/${workspaceId}/project/${projectId}/board`;
+  const west = await browser.newPage({
+    baseURL,
+    ignoreHTTPSErrors: test.info().project.use.ignoreHTTPSErrors,
+    locale: "en-US",
+    timezoneId: "America/Los_Angeles",
+    storageState: await page.context().storageState(),
+  });
+  try {
+    await west.goto(board);
+    const original = west.getByTitle("Due Apr 6, 2027");
+    await expect(original).toHaveAttribute("aria-haspopup", "dialog");
+    await original.click();
+    const picker = west.getByLabel("Due date", { exact: true });
+    await picker.fill("2027-04-13");
+    const saved = west.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === `/api/task/due-date/${taskId}` &&
+        response.request().method() === "PUT",
+    );
+    await picker.press("Enter");
+    expect(await (await saved).json()).toMatchObject({
+      dueDate: "2027-04-13T07:00:00.000Z",
+      dueDateTimeZone: "America/Los_Angeles",
+    });
+    await expect(west.getByTitle("Due Apr 13, 2027")).toBeVisible();
+    await page.goto(board);
+    const edited = page.getByTitle("Due Apr 13, 2027");
+    await expect(edited).toHaveAttribute("aria-haspopup", "dialog");
+    await edited.click();
+    const cleared = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === `/api/task/due-date/${taskId}` &&
+        response.request().method() === "PUT",
+    );
+    await page.getByText("Clear date", { exact: true }).click();
+    expect(await (await cleared).json()).toMatchObject({
+      dueDate: null,
+      dueDateTimeZone: null,
+    });
+    await west.reload();
+    await expect(
+      west.getByText("Check itinerary", { exact: true }),
+    ).toBeVisible();
+    await expect(west.getByTitle("Due Apr 13, 2027")).toHaveCount(0);
+  } finally {
+    await west.close();
+  }
+});
+
 test("custom field API edits update the open board and task activity", async ({
   page,
 }) => {

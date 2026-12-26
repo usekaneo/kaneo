@@ -31,6 +31,22 @@ function task(
 }
 
 describe("getDueBucket", () => {
+  it("uses each deadline's time zone to distinguish overdue work from today's work", () => {
+    const instant = new Date("2026-04-06T17:00:00Z");
+    const east = {
+      ...task("east", new Date("2026-04-05T17:00:00Z")),
+      dueDateTimeZone: "Asia/Bangkok",
+    };
+    const west = {
+      ...task("west", new Date("2026-04-06T07:00:00Z")),
+      dueDateTimeZone: "America/Los_Angeles",
+    };
+    expect(groupAssignedTasksByDueDate([west, east], instant)).toEqual([
+      { id: "overdue", bucket: "overdue", tasks: [east] },
+      { id: "today", bucket: "today", tasks: [west] },
+    ]);
+  });
+
   it("uses the supplied calendar day and leaves invalid deadlines ungrouped", () => {
     expect(getDueBucket("2026-10-02", now)).toBe("today");
     expect(getDueBucket("2026-02-29", now)).toBe("noDueDate");

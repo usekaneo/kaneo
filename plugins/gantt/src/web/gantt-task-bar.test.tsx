@@ -1,13 +1,15 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { addDays, parseISO } from "date-fns";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { GanttTaskBar } from "./gantt-task-bar.js";
 import type { ScheduledTask } from "./scheduled-task.js";
 
+const updateTask = vi.hoisted(() => vi.fn());
+
 vi.mock("@kaneo/plugin-sdk/web", () => ({
   useT: () => (key: string) => key,
   useToast: () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }),
-  useUpdateTask: () => vi.fn(),
+  useUpdateTask: () => updateTask,
 }));
 
 const rangeStart = parseISO("2026-09-01");
@@ -50,6 +52,31 @@ function renderBar(task: ScheduledTask, isMobile: boolean) {
 afterEach(cleanup);
 
 describe("GanttTaskBar", () => {
+  it("records the picker zone when dragging a task to new dates", () => {
+    renderBar(scheduledTask("2026-09-02", "2026-09-05"), false);
+    fireEvent.pointerDown(
+      screen.getByRole("button", { name: "taskAriaLabel" }),
+      { clientX: 100, button: 0 },
+    );
+    fireEvent.pointerUp(window, { clientX: 144 });
+    expect(updateTask).toHaveBeenLastCalledWith("task-1", {
+      startDate: parseISO("2026-09-03").toISOString(),
+      dueDate: parseISO("2026-09-06").toISOString(),
+      dueDateTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    });
+  });
+
+  it("leaves an existing due date untouched when resizing only the start", () => {
+    renderBar(scheduledTask("2026-09-02", "2026-09-05T13:30:00Z"), false);
+    fireEvent.pointerDown(screen.getByRole("button", { name: "resizeStart" }), {
+      clientX: 100,
+    });
+    fireEvent.pointerUp(window, { clientX: 144 });
+    expect(updateTask).toHaveBeenLastCalledWith("task-1", {
+      startDate: parseISO("2026-09-03").toISOString(),
+    });
+  });
+
   it("draws a short phone bar's title beside it without resize handles", () => {
     const { container } = renderBar(
       scheduledTask("2026-09-02", "2026-09-03"),

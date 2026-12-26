@@ -224,6 +224,7 @@ it("patches only the two shifted dates from the grabbed day", async () => {
       changes: {
         startDate: new Date(2026, 7, 13).toISOString(),
         dueDate: new Date(2026, 7, 15).toISOString(),
+        dueDateTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       },
     }),
   );

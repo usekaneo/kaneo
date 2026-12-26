@@ -8,6 +8,7 @@ export type TaskToImport = {
   priority?: string;
   startDate?: string;
   dueDate?: string;
+  dueDateTimeZone?: string | null;
   userId?: string | null;
 };
 

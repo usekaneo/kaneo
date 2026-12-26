@@ -1,6 +1,6 @@
 import { describeCustomFieldChange } from "@/components/activity/describe-custom-field-change";
+import { formatActivityDateText } from "@/components/activity/format-activity-date-text";
 import type { WorkspaceActivity } from "@/fetchers/activity/get-workspace-activities";
-import { formatDateMedium } from "@/lib/format";
 import { getPriorityLabel, getStatusDisplayLabel } from "@/lib/i18n/domain";
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
@@ -11,11 +11,6 @@ function eventDataOf(activity: WorkspaceActivity) {
     return null;
   }
   return eventData as Record<string, unknown>;
-}
-
-function formatEventDate(value: unknown) {
-  const date = new Date(String(value));
-  return Number.isNaN(date.getTime()) ? String(value) : formatDateMedium(date);
 }
 
 // What the actor did, phrased to follow their name: "Mira <changed status…>".
@@ -73,11 +68,20 @@ export function describeActivity(activity: WorkspaceActivity, t: Translate) {
         if (!eventData.newDueDate) return t("activity:clearedDueDate");
         return eventData.oldDueDate
           ? t("activity:changedDueDate", {
-              from: formatEventDate(eventData.oldDueDate),
-              to: formatEventDate(eventData.newDueDate),
+              from: formatActivityDateText(
+                eventData.oldDueDate,
+                eventData.oldDueDateTimeZone,
+              ),
+              to: formatActivityDateText(
+                eventData.newDueDate,
+                eventData.newDueDateTimeZone,
+              ),
             })
           : t("activity:setDueDate", {
-              date: formatEventDate(eventData.newDueDate),
+              date: formatActivityDateText(
+                eventData.newDueDate,
+                eventData.newDueDateTimeZone,
+              ),
             });
       }
       break;

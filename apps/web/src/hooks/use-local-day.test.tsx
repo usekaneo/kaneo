@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { useLocalDay } from "./use-local-day";
+import { useLocalDay, useLatestMidnight } from "./use-local-day";
 
 afterEach(() => {
   cleanup();
@@ -8,6 +8,23 @@ afterEach(() => {
 });
 
 describe("useLocalDay", () => {
+  it("shares timers across cards and updates groups when any active zone rolls over", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-03-09T03:59:59Z"));
+    const zones = ["America/New_York", "America/Los_Angeles"];
+    const group = renderHook(() => useLatestMidnight(zones));
+    const card = renderHook(() => useLocalDay(zones[0]));
+    expect(vi.getTimerCount()).toBe(2);
+    expect(card.result.current).toBe(new Date(2026, 2, 8).getTime());
+    act(() => vi.advanceTimersByTime(1000));
+    expect(group.result.current).toBe(Date.parse("2026-03-09T04:00:00Z"));
+    expect(card.result.current).toBe(new Date(2026, 2, 9).getTime());
+    group.unmount();
+    expect(vi.getTimerCount()).toBe(1);
+    card.unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("advances at local midnight without task data changing", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2030, 0, 1, 23, 59, 59));

@@ -51,7 +51,8 @@ import { userMessage } from "@/lib/api/client";
 import { loadFullBoard } from "@/lib/api/board";
 import { api } from "@/lib/api/endpoints";
 import type { BoardTask } from "@/lib/api/types";
-import { formatDueShort, isOverdue, ticketId } from "@/lib/format";
+import { displayDueDate } from "@/lib/display-due-date";
+import { formatDueShort, isOverdue, ticketId, today } from "@/lib/format";
 import { useMembers, useWorkspaceLabels, useWorkspaces } from "@/lib/hooks";
 import { qk, useAction } from "@/lib/query";
 import { useRealtime } from "@/lib/realtime";
@@ -470,7 +471,9 @@ export default function BoardScreen() {
                 }
               />
               {lane.tasks.map((t) => {
-                const overdue = !lane.isFinal && isOverdue(t.dueDate);
+                const dueDate = displayDueDate(t);
+                const reference = today(t.dueDateTimeZone);
+                const overdue = !lane.isFinal && isOverdue(dueDate, reference);
                 return (
                   <Touch
                     key={t.id}
@@ -498,7 +501,7 @@ export default function BoardScreen() {
                     </Txt>
                     {overdue ? (
                       <Txt variant="caption" weight="medium" tone="danger">
-                        {formatDueShort(t.dueDate)}
+                        {formatDueShort(dueDate, reference)}
                       </Txt>
                     ) : null}
                     {t.assigneeName ? (

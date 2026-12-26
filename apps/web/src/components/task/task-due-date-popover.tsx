@@ -75,6 +75,7 @@ export default function TaskDueDatePopover({
           label={t("tasks:dueDate.label")}
           clearLabel={t("tasks:popover.dueDate.clear")}
           dueDate={dueDate}
+          dueDateTimeZone={task.dueDateTimeZone}
           startDate={startDate}
           recurrence={recurrence}
           onDateChange={handleDateChange}

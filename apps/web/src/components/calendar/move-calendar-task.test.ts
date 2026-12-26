@@ -11,6 +11,36 @@ describe("moveCalendarTask", () => {
     });
   });
 
+  it("moves an all-day task from the displayed day into the current zone", () => {
+    const task = {
+      startDate: null,
+      dueDate: "2026-04-05T17:00:00.000Z",
+      dueDateTimeZone: "Asia/Bangkok",
+    };
+    expect(
+      moveCalendarTask(task, new Date(2026, 3, 6), new Date(2026, 3, 8)),
+    ).toEqual({
+      dueDate: new Date(2026, 3, 8).toISOString(),
+      dueDateTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    });
+  });
+
+  it("keeps the time of a same-day task clamped to its start", () => {
+    const start = new Date(2026, 3, 6, 13, 30);
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const task = {
+      startDate: start.toISOString(),
+      dueDate: start.toISOString(),
+      dueDateTimeZone: zone,
+    };
+    const moved = new Date(2026, 3, 8, 13, 30).toISOString();
+    expect(moveCalendarTask(task, start, new Date(2026, 3, 8))).toEqual({
+      startDate: moved,
+      dueDate: moved,
+      dueDateTimeZone: zone,
+    });
+  });
+
   it("moves a start-only task without sending a due date", () => {
     expect(
       moveCalendarTask(
@@ -31,6 +61,7 @@ describe("moveCalendarTask", () => {
     ).toEqual({
       startDate: new Date(2026, 11, 3).toISOString(),
       dueDate: new Date(2026, 11, 6).toISOString(),
+      dueDateTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     });
   });
 

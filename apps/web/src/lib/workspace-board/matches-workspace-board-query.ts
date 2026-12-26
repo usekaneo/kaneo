@@ -1,8 +1,14 @@
+import { tz } from "@date-fns/tz";
+import { parseISO } from "date-fns/parseISO";
 import type { WorkspaceBoardQuery } from "@/fetchers/task/get-workspace-board";
+import { selectedDueDay } from "@/lib/display-due-date";
 import { UNASSIGNED_ASSIGNEE_FILTER } from "@/lib/task-filters/unassigned-assignee-filter";
 import type Task from "@/types/task";
 
-type QueryTask = Pick<Task, "projectId" | "status" | "priority" | "dueDate"> & {
+type QueryTask = Pick<
+  Task,
+  "projectId" | "status" | "priority" | "dueDate" | "dueDateTimeZone"
+> & {
   userId?: string | null;
 };
 
@@ -29,7 +35,12 @@ export function matchesWorkspaceBoardQuery(
   }
   if (query.dueAfter || query.dueBefore) {
     if (!task.dueDate) return false;
-    const due = new Date(task.dueDate).getTime();
+    const zone = query.dueDateFilterTimeZone;
+    const day = zone && selectedDueDay(task);
+    const due =
+      day && zone
+        ? parseISO(day, { in: tz(zone) }).getTime()
+        : new Date(task.dueDate).getTime();
     if (
       (query.dueAfter && due < new Date(query.dueAfter).getTime()) ||
       (query.dueBefore && due > new Date(query.dueBefore).getTime())

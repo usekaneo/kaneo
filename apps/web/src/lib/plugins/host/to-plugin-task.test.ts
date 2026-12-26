@@ -46,6 +46,25 @@ describe("toPluginTask", () => {
     });
   });
 
+  it("exposes the selected calendar day without changing the timestamp", () => {
+    const dated = {
+      ...task,
+      dueDate: "2026-04-05T17:00:00.000Z",
+      dueDateTimeZone: "Asia/Bangkok",
+    };
+    expect(toPluginTask(dated)).toMatchObject({
+      dueDate: dated.dueDate,
+      dueDay: "2026-04-06",
+    });
+  });
+
+  it("retains a bare day when normalizing its timestamp for plugins", () => {
+    expect(toPluginTask({ ...task, dueDate: "2026-04-06" })).toMatchObject({
+      dueDate: "2026-04-06T00:00:00.000Z",
+      dueDay: "2026-04-06",
+    });
+  });
+
   it("defaults a missing assignee name to null", () => {
     expect(
       toPluginTask({ ...task, assigneeId: null, assigneeName: null }),

@@ -11,6 +11,7 @@ import { Txt } from "@/components/text";
 import { LabelDot, Touch } from "@/components/ui";
 import { api } from "@/lib/api/endpoints";
 import type { WorkspaceMember } from "@/lib/api/types";
+import { displayDueDate } from "@/lib/display-due-date";
 import { formatDate, toApiDate } from "@/lib/format";
 import { useAction } from "@/lib/query";
 import { useWorkspaceCapabilities } from "@/lib/use-workspace-capabilities";
@@ -96,6 +97,7 @@ export function Properties({
     (m) => m.id === (task.assigneeId ?? task.userId),
   );
   const assigneeName = assignee?.name ?? task.assigneeName;
+  const dueDate = displayDueDate(task);
   const { column, late, overdue } = taskStatus(task, columns);
   const close = () => setPicker(null);
 
@@ -132,25 +134,25 @@ export function Properties({
       <PropChip
         onPress={() => setPicker("due")}
         danger={overdue}
-        dashed={!task.dueDate}
+        dashed={!dueDate}
       >
         <CalendarDays
           size={14}
-          color={overdue ? c.danger : task.dueDate ? c.ink2 : c.muted}
+          color={overdue ? c.danger : dueDate ? c.ink2 : c.muted}
           strokeWidth={2}
         />
         <Txt
           variant="meta"
           weight="medium"
-          color={overdue ? c.danger : task.dueDate ? c.ink : c.muted}
+          color={overdue ? c.danger : dueDate ? c.ink : c.muted}
         >
-          {task.dueDate
+          {dueDate
             ? overdue
               ? t("mobile:taskFields.overdue", {
-                  date: formatDate(task.dueDate),
+                  date: formatDate(dueDate),
                   count: late,
                 })
-              : formatDate(task.dueDate)
+              : formatDate(dueDate)
             : t("mobile:taskFields.dueDate")}
         </Txt>
       </PropChip>
@@ -291,7 +293,7 @@ export function Properties({
         visible={picker === "due"}
         onClose={close}
         title={t("mobile:taskFields.dueDate")}
-        value={task.dueDate}
+        value={dueDate}
         onPick={(day) =>
           run(() => api.updateDueDate(task.id, day ? toApiDate(day) : null))
         }

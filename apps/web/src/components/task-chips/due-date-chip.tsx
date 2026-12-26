@@ -2,6 +2,8 @@ import { Calendar } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import TaskDueDatePopover from "@/components/task/task-due-date-popover";
 import { cn } from "@/lib/cn";
+import { useLocalDay } from "@/hooks/use-local-day";
+import { displayDueDate } from "@/lib/display-due-date";
 import { formatDateMedium } from "@/lib/format";
 import { getRelativeDueDate } from "@/lib/relative-due-date";
 import { parseTaskDate } from "@/lib/task-schedule";
@@ -17,10 +19,11 @@ type DueDateChipProps = {
 
 export function DueDateChip({ task, isCompleted = false }: DueDateChipProps) {
   const { t } = useTranslation();
-  const due = parseTaskDate(task.dueDate);
+  const today = useLocalDay(task.dueDateTimeZone);
+  const due = parseTaskDate(displayDueDate(task));
   if (!due) return null;
 
-  const relative = getRelativeDueDate(due);
+  const relative = getRelativeDueDate(due, new Date(today));
   const fullDate = formatDateMedium(due);
   const overdue = relative.kind === "overdue" && !isCompleted;
 

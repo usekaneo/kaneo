@@ -65,11 +65,18 @@ export function GanttTaskBar({
     trackCount;
 
   const persistDates = useCallback(
-    async (next: DateRange): Promise<boolean> => {
+    async (next: DateRange, kind: DragKind): Promise<boolean> => {
       try {
         await updateTask(task.id, {
-          startDate: startOfDay(next.start).toISOString(),
-          dueDate: startOfDay(next.end).toISOString(),
+          // A resize should leave an existing opposite endpoint untouched.
+          ...((kind !== "end" || !task.startDate) && {
+            startDate: startOfDay(next.start).toISOString(),
+          }),
+          ...((kind !== "start" || !task.dueDate) && {
+            dueDate: startOfDay(next.end).toISOString(),
+            dueDateTimeZone:
+              Intl.DateTimeFormat().resolvedOptions().timeZone || undefined,
+          }),
         });
         return true;
       } catch (error) {
@@ -79,7 +86,7 @@ export function GanttTaskBar({
         return false;
       }
     },
-    [task.id, updateTask, toast, t],
+    [task.id, task.startDate, task.dueDate, updateTask, toast, t],
   );
 
   const pxPerDay = Math.max(pixelsPerDay, 1e-6);
@@ -127,7 +134,7 @@ export function GanttTaskBar({
         setDragDisplay(null);
         return;
       }
-      const ok = await persistDates(next);
+      const ok = await persistDates(next, kind);
       if (!ok) {
         setDragDisplay(null);
       }

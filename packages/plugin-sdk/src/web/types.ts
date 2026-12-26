@@ -93,6 +93,8 @@ export type PluginTask = {
   assigneeName: string | null;
   startDate: string | null;
   dueDate: string | null;
+  /** Calendar day selected in the picker (YYYY-MM-DD), when known. */
+  dueDay?: string;
 };
 
 export type ProjectViewState = {
@@ -125,6 +127,8 @@ export type TaskChanges = Partial<{
   assigneeId: string | null;
   startDate: string | null;
   dueDate: string | null;
+  /** IANA time zone for a due date selected on a calendar. */
+  dueDateTimeZone: string;
 }>;
 
 export type ToastApi = {
