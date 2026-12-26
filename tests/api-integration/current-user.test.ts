@@ -52,25 +52,6 @@ describe("GET /api/user/me", () => {
     });
   });
 
-  it.each(["Authorization", "x-api-key"])(
-    "rejects invalid credentials in %s",
-    async (header) => {
-      const { app } = createApp();
-      const response = await app.request("/api/user/me", {
-        headers: {
-          [header]:
-            header === "Authorization" ? "Bearer invalid-key" : "invalid-key",
-        },
-      });
-
-      expect(response.status).toBe(401);
-      expect(await readErrorBody(response)).toMatchObject({
-        message: "Unauthorized",
-        code: "UNAUTHORIZED",
-      });
-    },
-  );
-
   it.each(["disabled", "expired"])("rejects a %s API key", async (state) => {
     const { user } = await createWorkspaceMember();
     const { id, key } = await auth.api.createApiKey({

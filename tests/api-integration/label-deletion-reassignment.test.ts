@@ -143,7 +143,7 @@ describe("pending label deletion reserves the assignment", () => {
   });
 
   it("rolls back the whole bulk assignment when one task has a pending deletion", async () => {
-    const { tasks, root, copy, request, interrupt } = await fixture([
+    const { tasks, root, copy, other, request, interrupt } = await fixture([
       "bulk-2",
       "bulk-1",
     ]);
@@ -155,14 +155,13 @@ describe("pending label deletion reserves the assignment", () => {
         operation: "addLabel",
         value: root.id,
       });
-    expect((await assign()).status).toBe(409);
+    const rejected = await assign();
+    expect(rejected.status).toBe(409);
+    expect(await rejected.json()).toMatchObject({ code: "CONFLICT" });
     expect(publish).not.toHaveBeenCalled();
-    expect(
-      await db.query.labelTable.findMany({
-        where: (label, { and, isNotNull, eq }) =>
-          and(isNotNull(label.taskId), eq(label.name, "bug")),
-      }),
-    ).toEqual([]);
+    const remaining = await db.query.labelTable.findMany();
+    expect(remaining).toHaveLength(2);
+    expect(remaining).toEqual(expect.arrayContaining([root, other]));
     expect((await request(`/api/label/${copy.id}`, "DELETE")).status).toBe(200);
     publish.mockClear();
     expect((await assign()).status).toBe(200);
@@ -367,10 +366,10 @@ describe("pending label deletion reserves the assignment", () => {
     },
   );
 
-  it.each(["create", "bulk", "rename", "move"] as const)(
+  it.each(["create", "rename", "move"] as const)(
     "blocks %s from recreating a pending assignment",
     async (operation) => {
-      const { member, tasks, root, copy, other, request, interrupt } =
+      const { member, tasks, copy, other, request, interrupt } =
         await fixture();
       await interrupt();
       const [source] = await db
@@ -390,12 +389,6 @@ describe("pending label deletion reserves the assignment", () => {
               taskId: tasks[0].id,
               name: "bug",
               color: "red",
-            });
-          case "bulk":
-            return request("/api/task/bulk", "PATCH", {
-              taskIds: [tasks[0].id],
-              operation: "addLabel",
-              value: root.id,
             });
           case "rename":
             return request(`/api/label/${other.id}`, "PUT", {

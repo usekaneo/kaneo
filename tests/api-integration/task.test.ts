@@ -10,6 +10,7 @@ import {
   createWorkspaceMember,
 } from "./helpers/fixtures";
 import { readErrorBody } from "./helpers/error-body";
+import { createReadSurfaceReader } from "./helpers/read-surface-reader";
 
 describe("API integration: task creation", () => {
   beforeEach(async () => {
@@ -45,7 +46,7 @@ describe("API integration: task creation", () => {
     });
   });
 
-  it("creates a task with the matching column, assignee, and next number", async () => {
+  it("creates a task with the matching column, trimmed assignee ID, and next number", async () => {
     const member = await createWorkspaceMember();
     const { project, columns } = await createProjectFixture({
       workspaceId: member.workspace.id,
@@ -82,7 +83,7 @@ describe("API integration: task creation", () => {
         description: "Cover the first create-task path",
         priority: "high",
         status: "to-do",
-        userId: member.user.id,
+        userId: `  ${member.user.id}  `,
       }),
     });
 
@@ -327,53 +328,6 @@ describe("API integration: task creation", () => {
     expect(persistedTask).toBeUndefined();
   });
 
-  it("creates a task when the assignee userId is surrounded by whitespace", async () => {
-    const member = await createWorkspaceMember();
-    const { project, columns } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-    });
-    const paddedAssigneeId = `  ${member.user.id}  `;
-
-    mockAuthenticatedSession(member.user);
-    const { app } = createApp();
-
-    const response = await app.request(`/api/task/${project.id}`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({
-        title: "Padded assignee task",
-        description: "Whitespace around userId should be trimmed",
-        priority: "medium",
-        status: "to-do",
-        userId: paddedAssigneeId,
-      }),
-    });
-
-    expect(response.status).toBe(200);
-    const payload = (await response.json()) as {
-      id: string;
-      userId: string;
-      assigneeName?: string;
-    };
-
-    expect(payload.userId).toBe(member.user.id);
-    expect(payload.assigneeName).toBe(member.user.name);
-
-    const persistedTask = await db.query.taskTable.findFirst({
-      where: eq(schema.taskTable.id, payload.id),
-    });
-
-    expect(persistedTask).toMatchObject({
-      id: payload.id,
-      projectId: project.id,
-      columnId: columns.todo.id,
-      userId: member.user.id,
-      title: "Padded assignee task",
-    });
-  });
-
   it.each([
     ["empty", ""],
     ["whitespace only", "   "],
@@ -462,15 +416,9 @@ describe("partial task updates", () => {
   });
 
   it("reschedules a task without reverting fields from another edit", async () => {
-    const role = "scheduler";
-    const { user, workspace } = await createWorkspaceMember({ role });
-    await db.insert(schema.workspaceRoleTable).values({
-      workspaceId: workspace.id,
-      role,
-      permission: JSON.stringify({
-        project: ["read"],
-        task: ["read", "update"],
-      }),
+    const { user, workspace } = await createReadSurfaceReader("custom-role", {
+      project: ["read"],
+      task: ["read", "update"],
     });
     const { project, columns } = await createProjectFixture({
       workspaceId: workspace.id,
@@ -491,7 +439,6 @@ describe("partial task updates", () => {
         dueDate: new Date("2030-01-19"),
       })
       .returning();
-    mockAuthenticatedSession(user);
     const { app } = createApp();
     const patch = (body: object) =>
       app.request(`/api/task/${task.id}`, {
@@ -501,24 +448,6 @@ describe("partial task updates", () => {
       });
 
     expect((await patch({ dueDate: "2030-01-10" })).status).toBe(400);
-    const invalidDueDate = "2030-01-10";
-    const dedicatedUpdate = await app.request(`/api/task/due-date/${task.id}`, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ dueDate: invalidDueDate }),
-    });
-    expect(dedicatedUpdate.status).toBe(400);
-
-    const bulkUpdate = await app.request("/api/task/bulk", {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        taskIds: [task.id],
-        operation: "updateDueDate",
-        value: invalidDueDate,
-      }),
-    });
-    expect(bulkUpdate.status).toBe(400);
     const unchanged = await db.query.taskTable.findFirst({
       where: eq(schema.taskTable.id, task.id),
     });

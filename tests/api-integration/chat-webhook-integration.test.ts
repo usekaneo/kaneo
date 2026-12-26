@@ -16,10 +16,12 @@ import {
   createWorkspaceMember,
 } from "./helpers/fixtures";
 
+const slackWebhookUrl =
+  "https://hooks.slack.com/services/TABC/BDEF/1234567890ABC";
 const providers = [
   {
     type: "slack",
-    webhookUrl: "https://hooks.slack.com/services/TABC/BDEF/1234567890ABC",
+    webhookUrl: slackWebhookUrl,
   },
   {
     type: "mattermost",
@@ -32,19 +34,19 @@ const providers = [
   },
 ];
 
-describe.each(providers)(
-  "API integration: $type webhooks",
-  ({ type, webhookUrl }) => {
-    beforeEach(async () => {
-      await resetTestDatabase();
-      vi.stubEnv("KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS", "true");
-    });
+describe("API integration: chat webhooks", () => {
+  beforeEach(async () => {
+    await resetTestDatabase();
+    vi.stubEnv("KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS", "true");
+  });
 
-    afterEach(() => {
-      vi.unstubAllEnvs();
-    });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
 
-    it("preserves webhook validation and settings across the OpenAPI routes", async () => {
+  it.each(providers)(
+    "preserves $type webhook validation and settings across the OpenAPI routes",
+    async ({ type, webhookUrl }) => {
       const owner = await createWorkspaceMember({ role: "owner" });
       const { project } = await createProjectFixture({
         workspaceId: owner.workspace.id,
@@ -121,51 +123,51 @@ describe.each(providers)(
       expect(await (await request("GET")).json()).toBeNull();
       expect((await request("PATCH", { isActive: true })).status).toBe(404);
       expect((await request("DELETE")).status).toBe(404);
-    });
+    },
+  );
 
-    it("returns the same connection for concurrent create or replace requests", async () => {
-      const owner = await createWorkspaceMember({ role: "owner" });
-      const { project } = await createProjectFixture({
-        workspaceId: owner.workspace.id,
-      });
-      mockAuthenticatedSession(owner.user);
-      const { app } = createApp();
-      const responses = await Promise.all(
-        Array.from({ length: 4 }, () =>
-          app.request(`/api/${type}-integration/project/${project.id}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ webhookUrl }),
-          }),
-        ),
-      );
-      expect(responses.map(({ status }) => status)).toEqual([
-        200, 200, 200, 200,
-      ]);
-      const created = await Promise.all(
-        responses.map((response) => response.json()),
-      );
-      expect(new Set(created.map(({ id }) => id)).size).toBe(1);
+  it("returns the same connection for concurrent create or replace requests", async () => {
+    const owner = await createWorkspaceMember({ role: "owner" });
+    const { project } = await createProjectFixture({
+      workspaceId: owner.workspace.id,
     });
-
-    it("retains workspace permission checks for mutations", async () => {
-      const viewer = await createWorkspaceMember({ role: "viewer" });
-      const { project } = await createProjectFixture({
-        workspaceId: viewer.workspace.id,
-      });
-      mockAuthenticatedSession(viewer.user);
-      const { app } = createApp();
-      const path = `/api/${type}-integration/project/${project.id}`;
-      expect((await app.request(path)).status).toBe(200);
-      for (const method of ["POST", "PATCH", "DELETE"]) {
-        const response = await app.request(path, {
-          method,
+    mockAuthenticatedSession(owner.user);
+    const { app } = createApp();
+    const responses = await Promise.all(
+      Array.from({ length: 4 }, () =>
+        app.request(`/api/slack-integration/project/${project.id}`, {
+          method: "POST",
           headers: { "Content-Type": "application/json" },
-          body:
-            method === "DELETE" ? undefined : JSON.stringify({ webhookUrl }),
-        });
-        expect(response.status).toBe(403);
-      }
+          body: JSON.stringify({ webhookUrl: slackWebhookUrl }),
+        }),
+      ),
+    );
+    expect(responses.map(({ status }) => status)).toEqual([200, 200, 200, 200]);
+    const created = await Promise.all(
+      responses.map((response) => response.json()),
+    );
+    expect(new Set(created.map(({ id }) => id)).size).toBe(1);
+  });
+
+  it("retains workspace permission checks for mutations", async () => {
+    const viewer = await createWorkspaceMember({ role: "viewer" });
+    const { project } = await createProjectFixture({
+      workspaceId: viewer.workspace.id,
     });
-  },
-);
+    mockAuthenticatedSession(viewer.user);
+    const { app } = createApp();
+    const path = `/api/slack-integration/project/${project.id}`;
+    expect((await app.request(path)).status).toBe(200);
+    for (const method of ["POST", "PATCH", "DELETE"]) {
+      const response = await app.request(path, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body:
+          method === "DELETE"
+            ? undefined
+            : JSON.stringify({ webhookUrl: slackWebhookUrl }),
+      });
+      expect(response.status).toBe(403);
+    }
+  });
+});

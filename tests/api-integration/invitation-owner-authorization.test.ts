@@ -15,7 +15,6 @@ const ownerRoles = [
   "owner",
   "member,owner",
   "member, owner",
-  "member,  owner",
   "owner ,member",
   "member,\towner\n",
   "member,\u00a0owner\u00a0",
@@ -29,17 +28,16 @@ describe("invitation ownership authorization", () => {
     async (actorRole) => {
       const ctx = await invitationSecurityFixture(actorRole);
       const send = vi.spyOn(email, "sendWorkspaceInvitationEmail");
-      for (const role of ownerRoles) {
-        for (const resend of [false, true]) {
-          const response = await ctx.invite(ctx.actor.cookies, role, {
-            resend,
-          });
-          expect(response.status, JSON.stringify({ role, resend })).toBe(403);
-          expect(await response.json()).toMatchObject({
-            code: "YOU_ARE_NOT_ALLOWED_TO_INVITE_USER_WITH_THIS_ROLE",
-          });
-        }
-      }
+      const expectDenied = async (role: unknown, resend = false) => {
+        const response = await ctx.invite(ctx.actor.cookies, role, { resend });
+        expect(response.status, JSON.stringify({ role, resend })).toBe(403);
+        expect(await response.json()).toMatchObject({
+          code: "YOU_ARE_NOT_ALLOWED_TO_INVITE_USER_WITH_THIS_ROLE",
+        });
+      };
+      for (const role of ownerRoles) await expectDenied(role);
+      // Without a pending invitation, a resend still attempts creation.
+      await expectDenied(["member", " owner"], true);
       expect(await db.select().from(schema.invitationTable)).toEqual([]);
       expect(await db.select().from(schema.workspaceUserTable)).toHaveLength(2);
       expect(send).not.toHaveBeenCalled();
@@ -153,16 +151,14 @@ describe("invitation ownership authorization", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it.each(
-    [null, 3, { role: "owner" }, ["member", 3]].map((role) => ({ role })),
-  )(
-    "retains provider validation for malformed role shapes ($role)",
-    async ({ role }) => {
-      const ctx = await invitationSecurityFixture();
-      const send = vi.spyOn(email, "sendWorkspaceInvitationEmail");
-      expect((await ctx.invite(ctx.actor.cookies, role)).status).toBe(400);
+  it("leaves malformed role shapes to provider validation", async () => {
+    const ctx = await invitationSecurityFixture();
+    const send = vi.spyOn(email, "sendWorkspaceInvitationEmail");
+    for (const role of [null, 3, { role: "owner" }, ["member", 3]]) {
+      const response = await ctx.invite(ctx.actor.cookies, role);
+      expect(response.status, JSON.stringify(role)).toBe(400);
       expect(await db.select().from(schema.invitationTable)).toEqual([]);
       expect(send).not.toHaveBeenCalled();
-    },
-  );
+    }
+  });
 });

@@ -4,7 +4,7 @@ import { createApp } from "../../apps/api/src/index";
 describe("API integration: config", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it.each(["true", "false", undefined])(
+  it.each(["true", "false"])(
     "returns cloud mode for KANEO_CLOUD=%s",
     async (value) => {
       vi.stubEnv("KANEO_CLOUD", value);
@@ -15,6 +15,7 @@ describe("API integration: config", () => {
   );
 
   it("returns the public config shape", async () => {
+    vi.stubEnv("KANEO_CLOUD", undefined);
     const { app } = createApp();
 
     const response = await app.request("/api/config");
@@ -23,12 +24,15 @@ describe("API integration: config", () => {
     const payload = (await response.json()) as Record<string, unknown>;
 
     expect(payload).toMatchObject({
+      isCloud: false,
       disableRegistration: false,
       disablePasswordRegistration: false,
       disableEmailOtpSignIn: false,
       disableLoginForm: false,
       customOAuthName: null,
       customOAuthAutoLogin: false,
+      customOAuthManagedProfileFields: [],
+      customOAuthAccountUrl: null,
       isDemoMode: false,
       hasGuestAccess: true,
     });
@@ -65,14 +69,6 @@ describe("API integration: config", () => {
       "customOAuthName",
       "Authentik",
     );
-  });
-
-  it("reports no managed profile fields and no account page by default", async () => {
-    const response = await createApp().app.request("/api/config");
-    expect(await response.json()).toMatchObject({
-      customOAuthManagedProfileFields: [],
-      customOAuthAccountUrl: null,
-    });
   });
 
   it("reports the managed profile fields and the provider account page", async () => {

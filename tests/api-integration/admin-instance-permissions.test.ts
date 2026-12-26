@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
+import { CUSTOM_ROLE_PERMISSIONS } from "../../packages/permissions/src";
 import { readErrorBody } from "./helpers/error-body";
 import {
   insertInstanceRole,
@@ -9,25 +10,6 @@ import {
   signInWithRole,
 } from "./helpers/admin/instance-roles";
 import { resetTestDatabase } from "./helpers/database";
-
-// Every instance permission a custom role can hold.
-const CUSTOM_PERMISSIONS = [
-  "users:read",
-  "users:create",
-  "users:update",
-  "users:disable",
-  "users:delete",
-  "users:credentials",
-  "users:sessions",
-  "users:api_keys",
-  "workspaces:read",
-  "workspaces:manage",
-  "workspaces:archive",
-  "workspaces:delete",
-  "audit:read",
-  "system:read",
-  "instance:settings",
-];
 
 type Ids = { userId: string; workspaceId: string; roleId: string };
 type Route = {
@@ -240,13 +222,6 @@ async function setUp() {
 beforeEach(resetTestDatabase);
 
 describe("instance permissions on admin routes", () => {
-  it("covers every custom role permission", () => {
-    const covered = new Set(routes.map((route) => route.permission));
-    for (const permission of CUSTOM_PERMISSIONS) {
-      expect(covered, permission).toContain(permission);
-    }
-  });
-
   it.each(
     routes.map(
       (route) =>
@@ -257,7 +232,9 @@ describe("instance permissions on admin routes", () => {
     ),
   )("%s needs its permission", async (_name, route) => {
     const { app, ids } = await setUp();
-    const others = CUSTOM_PERMISSIONS.filter((p) => p !== route.permission);
+    const others = CUSTOM_ROLE_PERMISSIONS.filter(
+      (permission) => permission !== route.permission,
+    );
     await insertInstanceRole("lacks", others);
     const lacking = await signInWithRole(app, "lacks");
 

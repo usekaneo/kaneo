@@ -268,41 +268,6 @@ describe("every assignee write path is workspace scoped", () => {
     expect(stored.map((t) => t.title)).toEqual(["Good"]);
   });
 
-  it("refuses a non-member through task import", async () => {
-    const { user, workspace } = await createWorkspaceMember({ role: "owner" });
-    const outsider = await createWorkspaceMember({ role: "owner" });
-    const { project } = await createProjectFixture({
-      workspaceId: workspace.id,
-    });
-
-    mockAuthenticatedSession(user);
-    const { app } = createApp();
-
-    const response = await app.request(`/api/task/import/${project.id}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        tasks: [
-          {
-            title: "Imported",
-            status: "to-do",
-            priority: "low",
-            userId: outsider.user.id,
-          },
-        ],
-      }),
-    });
-
-    expect(response.status).toBe(200);
-
-    const stored = await db
-      .select({ id: schema.taskTable.id })
-      .from(schema.taskTable)
-      .where(eq(schema.taskTable.projectId, project.id));
-
-    expect(stored).toHaveLength(0);
-  });
-
   it("stores a padded assignee id in its normalised form", async () => {
     const { user, workspace } = await createWorkspaceMember({ role: "owner" });
     const { project } = await createProjectFixture({

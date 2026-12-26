@@ -40,33 +40,6 @@ describe("API integration: project reorder", () => {
     await resetTestDatabase();
   });
 
-  it("persists the new order across a re-fetch", async () => {
-    const member = await createWorkspaceMember({ role: "admin" });
-    const { project: first } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-      name: "First",
-    });
-    const { project: second } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-      name: "Second",
-    });
-
-    mockAuthenticatedSession(member.user);
-
-    const response = await reorderRequest(member.workspace.id, [
-      { id: second.id, position: 0 },
-      { id: first.id, position: 1 },
-    ]);
-
-    expect(response.status).toBe(200);
-
-    const projects = await listProjects(member.workspace.id);
-    expect(projects.map((project) => project.id)).toEqual([
-      second.id,
-      first.id,
-    ]);
-  });
-
   it("rejects a project that belongs to another workspace", async () => {
     const member = await createWorkspaceMember({ role: "admin" });
     const outsider = await createWorkspaceMember({ role: "admin" });

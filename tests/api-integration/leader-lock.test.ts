@@ -25,46 +25,28 @@ beforeAll(async () => {
 });
 
 describe("withJobLease", () => {
-  it("lets a second caller skip while the first still holds the lease", async () => {
+  it("blocks only the held lease name", async () => {
     await clearLease();
+    const competing = vi.fn(async () => "ran");
+    const skip = () => "skipped";
 
-    let firstHasLease = false;
-    let secondRan = false;
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-
-    const first = withJobLease(
+    const first = await withJobLease(
       LEASE,
       async () => {
-        firstHasLease = true;
-        await held;
+        await expect(withJobLease(LEASE, competing, skip)).resolves.toBe(
+          "skipped",
+        );
+        expect(competing).not.toHaveBeenCalled();
+        await expect(
+          withJobLease(`${LEASE}-other`, competing, skip),
+        ).resolves.toBe("ran");
+        expect(competing).toHaveBeenCalledOnce();
         return "ran";
       },
-      () => "skipped",
+      skip,
     );
 
-    try {
-      await vi.waitFor(() => {
-        expect(firstHasLease).toBe(true);
-      });
-
-      const second = await withJobLease(
-        LEASE,
-        async () => {
-          secondRan = true;
-          return "ran";
-        },
-        () => "skipped",
-      );
-
-      expect(second).toBe("skipped");
-      expect(secondRan).toBe(false);
-    } finally {
-      release();
-      await expect(first).resolves.toBe("ran");
-    }
+    expect(first).toBe("ran");
   });
 
   it("releases the lease so a later run can take it", async () => {
@@ -145,43 +127,6 @@ describe("withJobLease", () => {
 
     await clearLease();
   });
-
-  it("does not block a different lease name", async () => {
-    await clearLease();
-
-    let holderHasLease = false;
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-
-    const holder = withJobLease(
-      LEASE,
-      async () => {
-        holderHasLease = true;
-        await held;
-        return "ran";
-      },
-      () => "skipped",
-    );
-
-    try {
-      await vi.waitFor(() => {
-        expect(holderHasLease).toBe(true);
-      });
-
-      const other = await withJobLease(
-        `${LEASE}-other`,
-        async () => "ran",
-        () => "skipped",
-      );
-
-      expect(other).toBe("ran");
-    } finally {
-      release();
-      await holder;
-    }
-  });
 });
 
 describe("scheduled job occurrences", () => {
@@ -210,12 +155,9 @@ describe("scheduled job occurrences", () => {
 
   it("blocks newer occurrences while an earlier occurrence still holds the lease", async () => {
     await clearLease();
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const held = Promise.withResolvers<void>();
     const run = vi.fn(async () => {
-      await held;
+      await held.promise;
       return "ran";
     });
     const skip = () => "skipped";
@@ -227,7 +169,7 @@ describe("scheduled job occurrences", () => {
         withJobLease(LEASE, run, skip, { scheduledAt: nextScheduledAt }),
       ).resolves.toBe("skipped");
     } finally {
-      release();
+      held.resolve();
       await expect(running).resolves.toBe("ran");
     }
   });

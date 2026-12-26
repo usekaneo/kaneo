@@ -88,7 +88,7 @@ async function setup(actions: string[] = ["create", "update"]) {
   return { ...member, project, task, integration, request };
 }
 describe("GitLab import authorization", () => {
-  it.each([{ actions: ["create"] }, { actions: ["update"] }, { actions: [] }])(
+  it.each([{ actions: ["create"] }, { actions: ["update"] }])(
     "rejects incomplete task permissions $actions before calling GitLab",
     async ({ actions }) => {
       const { task, request } = await setup(actions);

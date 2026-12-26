@@ -307,48 +307,11 @@ describe("auth registration and bootstrap boundaries", () => {
     expect(await db.select().from(schema.userTable)).toHaveLength(1);
   });
 
-  it("only emails sign-in OTPs and magic links to existing or invited addresses when registration is disabled", async () => {
-    const member = await createWorkspaceMember();
-    const invite = await invitation("invitee@example.com");
-    vi.stubEnv("DISABLE_REGISTRATION", "true");
-    const sendOtp = vi
-      .spyOn(email, "sendOtpEmail")
-      .mockResolvedValue(undefined);
-    const sendMagicLink = vi
-      .spyOn(email, "sendMagicLinkEmail")
-      .mockResolvedValue(undefined);
-
-    for (const address of [
-      member.user.email,
-      invite.email,
-      "stranger@example.com",
-    ]) {
-      expect(
-        (
-          await post("/email-otp/send-verification-otp", {
-            email: address,
-            type: "sign-in",
-          })
-        ).status,
-      ).toBe(200);
-      expect(
-        (await post("/sign-in/magic-link", { email: address })).status,
-      ).toBe(200);
-    }
-
-    const expectedRecipients = [invite.email, member.user.email].sort();
-    const recipients = (mock: {
-      mock: { calls: [to: string, subject: string, data: unknown][] };
-    }) => mock.mock.calls.map((call) => call[0]).sort();
-    expect(recipients(sendOtp)).toEqual(expectedRecipients);
-    expect(recipients(sendMagicLink)).toEqual(expectedRecipients);
-  });
-
   it.each([
     ["/email-otp/send-verification-otp", "sendOtpEmail"],
     ["/sign-in/magic-link", "sendMagicLinkEmail"],
   ] as const)(
-    "returns from %s without waiting for SMTP",
+    "only emails existing or invited accounts at %s without waiting for SMTP",
     async (path, method) => {
       const member = await createWorkspaceMember();
       const invite = await invitation("timing-invitee@example.com");
@@ -369,7 +332,9 @@ describe("auth registration and bootstrap boundaries", () => {
         ]) {
           const request = post(
             path,
-            { email: address, type: "sign-in" },
+            method === "sendOtpEmail"
+              ? { email: address, type: "sign-in" }
+              : { email: address },
             {},
             false,
           );
@@ -386,14 +351,14 @@ describe("auth registration and bootstrap boundaries", () => {
         expect(responses[0].status).toBe(200);
         expect(responses).toEqual([responses[0], responses[0], responses[0]]);
         await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
-        expect(send.mock.calls.map(([address]) => address).sort()).toEqual(
-          [member.user.email, invite.email].sort(),
-        );
       } finally {
         releaseDelivery();
         await Promise.all(requests);
         await drainSignInEmails();
       }
+      expect(send.mock.calls.map(([address]) => address).sort()).toEqual(
+        [member.user.email, invite.email].sort(),
+      );
     },
   );
 

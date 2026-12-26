@@ -258,17 +258,16 @@ async function fixture(provider: "github" | "gitea" | "gitlab") {
   };
 }
 
-it.each(
-  (["github", "gitea", "gitlab"] as const).flatMap((provider) =>
+// Each add/remove adapter must honor a pause. The rule check happens in
+// dispatchIssueWrite, shared by all six adapters.
+it.each([
+  ...(["github", "gitea", "gitlab"] as const).flatMap((provider) =>
     (["add", "remove"] as const).flatMap((action) =>
-      (["unchanged", "paused", "rule_changed"] as const).map((change) => ({
-        provider,
-        action,
-        change,
-      })),
+      ["unchanged", "paused"].map((change) => ({ provider, action, change })),
     ),
   ),
-)(
+  { provider: "github", action: "add", change: "rule_changed" } as const,
+])(
   "$provider custom-label $action rechecks scope at dispatch ($change)",
   async ({ provider, action, change }) => {
     const { config, integration, task, link } = await fixture(provider);

@@ -24,7 +24,6 @@ import {
 } from "./helpers/fixtures";
 
 const m = vi.hoisted(() => ({
-  publish: vi.fn(async (_type: string, _data: unknown) => undefined),
   listIssues: vi.fn(),
   getIssue: vi.fn(),
   listIssueComments: vi.fn(async () => []),
@@ -52,7 +51,7 @@ vi.mock(
 );
 vi.mock("../../apps/api/src/events", async (original) => ({
   ...(await original<typeof import("../../apps/api/src/events")>()),
-  publishEvent: m.publish,
+  publishEvent: vi.fn(async () => undefined),
 }));
 const remoteIssue = {
   number: 1,
@@ -73,7 +72,6 @@ const repository = {
 beforeEach(async () => {
   await resetTestDatabase();
   vi.clearAllMocks();
-  m.publish.mockReset().mockResolvedValue(undefined);
   m.listIssues.mockResolvedValue([remoteIssue]);
   m.getIssue.mockReset().mockResolvedValue(remoteIssue);
   m.listIssueComments.mockResolvedValue([]);
@@ -167,31 +165,6 @@ async function expectPrivateTask(taskId: string) {
   ).toEqual([]);
 }
 describe("integration task ownership", () => {
-  it.each(["gitea", "gitlab"])(
-    "%s imports new issues from formatted configuration JSON",
-    async (type) => {
-      const f = await setup(type);
-      await db
-        .update(schema.projectTable)
-        .set({ lastTaskNumber: 1 })
-        .where(eq(schema.projectTable.id, f.project.id));
-      await db
-        .delete(schema.externalLinkTable)
-        .where(eq(schema.externalLinkTable.id, f.link.id));
-      await db
-        .update(schema.integrationTable)
-        .set({
-          config: JSON.stringify(JSON.parse(f.integration.config), null, 2),
-        })
-        .where(eq(schema.integrationTable.id, f.integration.id));
-      expect(
-        await (type === "gitea" ? importGiteaIssues : importGitlabIssues)(
-          f.project.id,
-        ),
-      ).toMatchObject({ imported: 1, skipped: 0 });
-    },
-  );
-
   it.each(["gitea", "gitlab"])(
     "%s import cannot modify a moved task through an old link",
     async (type) => {
@@ -625,42 +598,6 @@ it.each(["edit", "labels", "comment"])(
     } finally {
       intercepted.mockRestore();
     }
-  },
-);
-
-it.each(["gitea", "gitlab"])(
-  "announces committed %s reimport updates to task and resource caches",
-  async (provider) => {
-    const fixture = await setup(provider);
-    m.publish.mockImplementation(async (type, data) => {
-      if (
-        !["task.updated", "task.labels_updated", "comment.updated"].includes(
-          type,
-        )
-      )
-        return;
-      expect(data).toEqual({
-        projectId: fixture.project.id,
-        taskId: fixture.task.id,
-      });
-      expect(
-        await db.query.taskTable.findFirst({
-          where: eq(schema.taskTable.id, fixture.task.id),
-        }),
-      ).toMatchObject({
-        title: "Remote title",
-        description: "Remote description",
-      });
-    });
-    const result = await (
-      provider === "gitea" ? importGiteaIssues : importGitlabIssues
-    )(fixture.project.id);
-    expect(result).toMatchObject({ imported: 0, updated: 1 });
-    expect(m.publish.mock.calls.map(([type]) => type)).toEqual([
-      "task.updated",
-      "task.labels_updated",
-      "comment.updated",
-    ]);
   },
 );
 

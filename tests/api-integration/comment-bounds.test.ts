@@ -52,6 +52,10 @@ it.each(["comment", "activity"])(
     expect(await db.query.activityTable.findMany()).toMatchObject([
       { id, content: "x".repeat(10_000) },
     ]);
-    expect((await request("PUT", "edited", id)).status).toBe(200);
+    const edited = "y".repeat(10_000);
+    expect((await request("PUT", edited, id)).status).toBe(200);
+    expect(await db.query.activityTable.findMany()).toMatchObject([
+      { id, content: edited },
+    ]);
   },
 );

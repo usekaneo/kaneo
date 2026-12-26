@@ -469,29 +469,13 @@ describe("Tangled webhook delivery", () => {
     expect(await db.query.externalLinkTable.findMany()).toHaveLength(1);
   });
 
-  it("rolls back the branch link when its durable outcome cannot be committed", async () => {
-    const context = await fixture();
-    vi.spyOn(outcomes, "recordTangledOutcome").mockRejectedValue(
-      new Error("database unavailable"),
-    );
-    const published = vi.spyOn(events, "publishEvent").mockResolvedValue();
-    const { app } = createApp();
-    const response = await deliver(
-      app,
-      context.integration.id,
-      JSON.stringify(payload()),
-    );
-    expect(response.status).toBe(503);
-    expect(await db.query.externalLinkTable.findMany()).toHaveLength(0);
-    expect(published).not.toHaveBeenCalled();
-  });
-
-  it("logs a safe category when webhook persistence fails", async () => {
+  it("rolls back the link and logs a safe category when webhook persistence fails", async () => {
     const context = await fixture();
     const privateError = Object.assign(new Error("private webhook secret"), {
       code: "23505",
     });
     vi.spyOn(outcomes, "recordTangledOutcome").mockRejectedValue(privateError);
+    const published = vi.spyOn(events, "publishEvent").mockResolvedValue();
     const logs = vi.spyOn(console, "error").mockImplementation(() => {});
     const { app } = createApp();
 
@@ -502,6 +486,8 @@ describe("Tangled webhook delivery", () => {
     );
 
     expect(response.status).toBe(503);
+    expect(await db.query.externalLinkTable.findMany()).toHaveLength(0);
+    expect(published).not.toHaveBeenCalled();
     expect(logs).toHaveBeenCalledWith("Tangled processing failed", {
       stage: "webhook",
       category: "database_constraint",

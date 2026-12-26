@@ -130,8 +130,10 @@ describe("API integration: custom OAuth profile refresh", () => {
         "/api/auth/sign-in/social",
       );
 
+      expect(response.status).toBe(302);
       expect(response.headers.get("location")).toBe(CUSTOM_OAUTH_CALLBACK_URL);
       expect(await loadUser("jane@example.com")).toMatchObject({
+        name: "Jane Provider",
         image: PICTURE,
         locale: "de-DE",
       });
@@ -144,18 +146,6 @@ describe("API integration: custom OAuth profile refresh", () => {
         .select({ accountId: schema.accountTable.accountId })
         .from(schema.accountTable);
       expect(accounts).toEqual([{ accountId: "legacy-provider-id" }]);
-    });
-
-    it("stores the managed picture and the supported locale", async () => {
-      vi.stubEnv("CUSTOM_OAUTH_MANAGED_PROFILE_FIELDS", "name,image,locale");
-
-      await signIn({ picture: PICTURE, locale: "de" });
-
-      expect(await loadUser("jane@example.com")).toMatchObject({
-        name: "Jane Provider",
-        image: PICTURE,
-        locale: "de-DE",
-      });
     });
 
     it("stores no picture or locale it cannot use", async () => {
@@ -296,7 +286,7 @@ describe("API integration: custom OAuth profile refresh", () => {
   });
 
   it.each([undefined, "sv"])(
-    "keeps the stored locale when the claim is %p",
+    "keeps the stored locale when the claim is %o",
     async (locale) => {
       vi.stubEnv("CUSTOM_OAUTH_MANAGED_PROFILE_FIELDS", "locale");
       await seedLinkedUser({ locale: "fr-FR" });

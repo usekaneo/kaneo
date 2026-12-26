@@ -72,22 +72,18 @@ describe("server-side auth CAPTCHA enforcement", () => {
     vi.unstubAllGlobals();
   });
 
-  it.each(endpoints)("rejects token-free calls to %s", async (path, body) => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
-    expect((await post(path, body)).status).toBe(403);
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(await db.select().from(schema.userTable)).toHaveLength(1);
-    expect(await db.select().from(schema.verificationTable)).toHaveLength(0);
-  });
-
   it.each(endpoints)(
-    "verifies before any account/mail/provider action at %s",
+    "rejects missing and invalid tokens before any account/mail/provider action at %s",
     async (path, body) => {
       const fetchMock = vi.fn(
         async () => new Response(JSON.stringify({ success: false })),
       );
       vi.stubGlobal("fetch", fetchMock);
+      expect((await post(path, body)).status).toBe(403);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(await db.select().from(schema.userTable)).toHaveLength(1);
+      expect(await db.select().from(schema.verificationTable)).toHaveLength(0);
+
       expect((await post(path, body, "invalid-token")).status).toBe(403);
       expect(fetchMock).toHaveBeenCalledTimes(1);
       expect(fetchMock.mock.calls[0]?.[0]).toBe(

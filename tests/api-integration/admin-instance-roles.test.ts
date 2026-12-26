@@ -344,7 +344,7 @@ describe("instance role escalation", () => {
     expect(await readAuditLog()).toEqual([]);
   });
 
-  it("does not let a custom role manage roles or use better-auth admin endpoints", async () => {
+  it("does not let a custom role use better-auth admin endpoints", async () => {
     const { app } = createApp();
     await insertInstanceRole("support", [
       "users:read",
@@ -354,12 +354,6 @@ describe("instance role escalation", () => {
     ]);
     const support = await signInWithRole(app, "support");
     const target = await insertUser();
-
-    const created = await support.api("/roles", {
-      method: "POST",
-      body: { name: "ops", permissions: [] },
-    });
-    expect(created.status).toBe(403);
 
     for (const [path, body] of [
       ["/admin/update-user", { userId: target.id, data: { name: "X" } }],

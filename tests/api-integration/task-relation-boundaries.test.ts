@@ -134,23 +134,17 @@ describe("task relation tenant boundaries", () => {
     expect(m.publish).not.toHaveBeenCalled();
   });
 
-  it.each([false, true])(
-    "hides legacy cross-workspace relations from reads in either direction (reverse=%s)",
-    async (reverse) => {
-      const own = await context();
-      const foreign = await context();
-      await seedRelation(
-        reverse ? foreign.task.id : own.task.id,
-        reverse ? own.task.id : foreign.task.id,
-      );
-      for (const member of [own, foreign]) {
-        mockAuthenticatedSession(member.user);
-        const response = await request(`/${member.task.id}`, "GET");
-        expect(response.status).toBe(200);
-        expect(await response.json()).toEqual([]);
-      }
-    },
-  );
+  it("hides legacy cross-workspace relations from reads in either direction", async () => {
+    const own = await context();
+    const foreign = await context();
+    await seedRelation(own.task.id, foreign.task.id);
+    for (const member of [own, foreign]) {
+      mockAuthenticatedSession(member.user);
+      const response = await request(`/${member.task.id}`, "GET");
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual([]);
+    }
+  });
 
   it("rejects deletion of a legacy foreign-target row without mutation or event", async () => {
     const own = await context();

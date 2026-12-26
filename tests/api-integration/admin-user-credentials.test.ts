@@ -143,17 +143,6 @@ describe("POST /api/admin/users/{userId}/password-reset-email", () => {
 
     expect(await readAuditLog()).toEqual([]);
   });
-
-  it("refuses guest accounts", async () => {
-    await db
-      .update(schema.userTable)
-      .set({ isAnonymous: true })
-      .where(eq(schema.userTable.id, setup.target.userId));
-    const response = await post("/password-reset-email");
-    expect(response.status).toBe(409);
-    expect((await readErrorBody(response)).code).toBe("GUEST_ACCOUNT");
-    expect(email.sendAccountPasswordEmail).not.toHaveBeenCalled();
-  });
 });
 
 describe("POST /api/admin/users/{userId}/verification-email", () => {

@@ -1,6 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
+import { publishEvent } from "../../apps/api/src/events";
 import { createApp } from "../../apps/api/src/index";
 import createTask from "../../apps/api/src/task/controllers/create-task";
 import moveTask from "../../apps/api/src/task/controllers/move-task";
@@ -18,6 +19,7 @@ vi.mock("../../apps/api/src/events", async (original) => ({
 }));
 beforeEach(async () => {
   await resetTestDatabase();
+  vi.clearAllMocks();
 });
 async function setup() {
   const member = await createWorkspaceMember();
@@ -44,7 +46,7 @@ async function setup() {
 }
 
 describe("task position bounds and legacy recovery", () => {
-  it.each([-1, 0.5, 2_147_483_647, 2_147_483_648, Number.MAX_SAFE_INTEGER])(
+  it.each([-1, 0.5, 2_147_483_647, 2_147_483_648])(
     "rejects unsafe position %s before updating any task field",
     async (position) => {
       const { project, task } = await setup();
@@ -62,6 +64,7 @@ describe("task position bounds and legacy recovery", () => {
         }),
       });
       expect(response.status).toBe(400);
+      expect(publishEvent).not.toHaveBeenCalled();
       expect(
         await db.query.taskTable.findFirst({
           where: eq(schema.taskTable.id, task.id),

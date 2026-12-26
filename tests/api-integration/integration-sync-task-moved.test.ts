@@ -456,11 +456,14 @@ it("holds the issue creation key until transaction commit", async () => {
   expect(started).toBe(true);
 });
 
-it.each(
-  (["github", "gitea", "gitlab"] as const).flatMap((provider) =>
-    [true, false].map((qualifying) => ({ provider, qualifying })),
-  ),
-)(
+// Destination eligibility is checked before invoking the provider plugin.
+it.each([
+  ...["github", "gitea", "gitlab"].map((provider) => ({
+    provider,
+    qualifying: true,
+  })),
+  { provider: "github", qualifying: false },
+])(
   "$provider reconciles moved tasks in the destination project (qualifying=$qualifying)",
   async ({ provider, qualifying }) => {
     const { workspace, user } = await createWorkspaceMember();
@@ -535,12 +538,6 @@ it.each(
       currentUserId: user.id,
     });
     await reconciled;
-    expect(handler).toHaveBeenCalledWith(
-      destination.project.id,
-      task!.id,
-      undefined,
-      { includeLegacyGithub: true },
-    );
     handler.mockRestore();
     expect(mocks.create).toHaveBeenCalledTimes(qualifying ? 1 : 0);
     const links = await db.query.externalLinkTable.findMany();

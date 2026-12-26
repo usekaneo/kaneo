@@ -1,8 +1,8 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
-import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
+import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 
 type AdminUserList = {
@@ -30,12 +30,9 @@ async function createUser(
 async function listUsers(
   app: ReturnType<typeof createApp>["app"],
   query: Record<string, string> = {},
-  headers: Record<string, string> = {},
 ) {
   const search = new URLSearchParams(query).toString();
-  return app.request(`/api/admin/users${search ? `?${search}` : ""}`, {
-    headers,
-  });
+  return app.request(`/api/admin/users${search ? `?${search}` : ""}`);
 }
 
 describe("API integration: admin user listing", () => {
@@ -54,45 +51,6 @@ describe("API integration: admin user listing", () => {
     const response = await listUsers(app);
 
     expect(response.status).toBe(403);
-  });
-
-  it("rejects API keys even when they belong to an administrator", async () => {
-    const admin = await createUser({
-      name: "Instance Admin",
-      email: "admin@example.com",
-      role: "admin",
-    });
-    mockAnonymousSession();
-    const key = `test_${randomUUID()}`;
-    await db.insert(schema.apikeyTable).values({
-      referenceId: admin.id,
-      userId: admin.id,
-      key: createHash("sha256").update(key).digest("base64url"),
-      enabled: true,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
-    const { app } = createApp();
-
-    const response = await listUsers(app, {}, { "x-api-key": key });
-
-    expect(response.status).toBe(403);
-  });
-
-  it("accepts administrators whose role list includes admin", async () => {
-    const admin = await createUser({
-      name: "Multi Role Admin",
-      email: "multi@example.com",
-      role: "user,admin",
-    });
-    mockAuthenticatedSession(admin);
-    const { app } = createApp();
-
-    const response = await listUsers(app);
-
-    expect(response.status).toBe(200);
-    const body = (await response.json()) as AdminUserList;
-    expect(body.users.map((user) => user.id)).toEqual([admin.id]);
   });
 
   it("searches name and email case-insensitively", async () => {

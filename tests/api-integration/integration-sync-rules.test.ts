@@ -275,13 +275,6 @@ describe("integration label policies", () => {
     });
     expect(unrestricted.labels).toEqual([]);
     expect((await f.preview(defaultSyncRules)).labels).toHaveLength(201);
-    await db
-      .update(schema.labelTable)
-      .set({ deletionStartedAt: new Date() })
-      .where(eq(schema.labelTable.id, f.label.id));
-    expect(
-      await taskMatchesRule(f.task.id, f.project.id, f.rules.outgoing),
-    ).toBe(false);
   });
 
   it("rejects changed impact rather than applying a stale preview", async () => {
@@ -298,8 +291,8 @@ describe("integration label policies", () => {
     ).toEqual(defaultSyncRules);
   });
 
-  it.each(["unrelated rename", "unrelated color", "selected color"])(
-    "saves a reviewed label rule after an %s change",
+  it.each(["an unrelated rename", "a selected label color change"])(
+    "saves a reviewed label rule after %s",
     async (change) => {
       const f = await setup();
       await f.assign();
@@ -315,14 +308,14 @@ describe("integration label policies", () => {
       await db
         .update(schema.labelTable)
         .set(
-          change === "unrelated rename"
+          change === "an unrelated rename"
             ? { name: "Renamed" }
             : { color: "#654321" },
         )
         .where(
           eq(
             schema.labelTable.id,
-            change === "selected color" ? f.label.id : other.id,
+            change === "a selected label color change" ? f.label.id : other.id,
           ),
         );
       expect(
@@ -831,6 +824,9 @@ describe("reviewed sync resume", () => {
       });
       expect(resumed.status).toBe(200);
       expect(await resumed.json()).toEqual({ success: true });
+      if (source === "kaneo")
+        expect(provider.write).toHaveBeenCalledWith(review.local);
+      else expect(provider.write).not.toHaveBeenCalled();
       expect(await canSyncTask(f.task.id, f.integration.id)).toBe(true);
       expect(
         await db.query.externalLinkTable.findFirst({
@@ -1228,14 +1224,11 @@ describe("reviewed sync resume", () => {
     expect(followUp.remote.title).toBe("Edited after read");
   });
 
-  it.each(
-    (["title", "description", "state"] as const).flatMap((field) =>
-      (["partial-write", "concurrent-edit"] as const).map((cause) => ({
-        field,
-        cause,
-      })),
-    ),
-  )(
+  it.each([
+    { field: "title", cause: "concurrent-edit" },
+    { field: "description", cause: "partial-write" },
+    { field: "state", cause: "partial-write" },
+  ] as const)(
     "pauses Kaneo resume when $cause leaves $field different from the selected values",
     async ({ field, cause }) => {
       const f = await paused();
@@ -1262,9 +1255,7 @@ describe("reviewed sync resume", () => {
           [field]:
             cause === "partial-write"
               ? remote[field]
-              : field === "state"
-                ? "closed"
-                : "Concurrent repository edit",
+              : "Concurrent repository edit",
           updatedAt: "new-provider-version",
         };
         if (cause === "concurrent-edit")
@@ -1342,17 +1333,17 @@ describe("reviewed sync resume", () => {
     ).toEqual([expect.objectContaining({ name: f.label.name })]);
   });
 
-  it.each(
-    ["kaneo", "provider"].flatMap((source) =>
-      ["priority", "status", "custom"].map((field) => ({ source, field })),
-    ),
-  )(
+  it.each([
+    { source: "kaneo", field: "priority", value: "high" },
+    { source: "provider", field: "status", value: "in-progress" },
+    { source: "provider", field: "custom", value: "new" },
+  ] as const)(
     "pauses $source resume when $field labels change during the handoff",
-    async ({ source, field }) => {
+    async ({ source, field, value }) => {
       const f = await paused();
       const labels = ["priority:low", "status:planned", "custom:old"];
       const changed = labels.map((label) =>
-        label.startsWith(`${field}:`) ? `${field}:new` : label,
+        label.startsWith(`${field}:`) ? `${field}:${value}` : label,
       );
       provider.read.mockResolvedValue({
         title: "Repository title",
@@ -1370,7 +1361,12 @@ describe("reviewed sync resume", () => {
       provider.read.mockResolvedValueOnce(review.snapshot.remoteIssue);
       provider.read.mockImplementationOnce(async () => {
         expect(await canSyncTask(f.task.id, f.integration.id)).toBe(true);
-        return { ...review.snapshot.remoteIssue, labels: changed };
+        // Only labels should differ from the selected version.
+        return {
+          ...review.snapshot.remoteIssue,
+          ...(source === "kaneo" ? review.local : review.remote),
+          labels: changed,
+        };
       });
       await expect(
         resumeSync(
@@ -1378,7 +1374,7 @@ describe("reviewed sync resume", () => {
           "gitea",
           f.link.id,
           review.token,
-          source as "kaneo" | "provider",
+          source,
           f.workspace.id,
         ),
       ).rejects.toMatchObject({ status: 409 });
@@ -1591,36 +1587,6 @@ describe("reviewed sync resume", () => {
       )?.title,
     ).toBe("Repository title");
   });
-  it("keeps Kaneo values only after the repository update succeeds", async () => {
-    const f = await paused();
-    const review = await reviewSyncResume(
-      f.project.id,
-      "gitea",
-      f.link.id,
-      f.workspace.id,
-    );
-    await resumeSync(
-      f.project.id,
-      "gitea",
-      f.link.id,
-      review.token,
-      "kaneo",
-      f.workspace.id,
-    );
-    expect(provider.write).toHaveBeenCalledWith({
-      title: "Kaneo title",
-      description: "Kaneo body",
-      state: "open",
-    });
-    expect(await canSyncTask(f.task.id, f.integration.id)).toBe(true);
-    expect(
-      (
-        await db.query.externalLinkTable.findFirst({
-          where: eq(schema.externalLinkTable.id, f.link.id),
-        })
-      )?.title,
-    ).toBe("Kaneo title");
-  });
   it("preserves a GitLab task's chosen column through its reopen echo", async () => {
     const f = await paused();
     await db
@@ -1804,27 +1770,6 @@ describe("reviewed sync resume", () => {
     });
   });
 
-  it("keeps the link paused when a provider request fails", async () => {
-    const f = await paused();
-    const review = await reviewSyncResume(
-      f.project.id,
-      "gitea",
-      f.link.id,
-      f.workspace.id,
-    );
-    provider.write.mockRejectedValue(new Error("offline"));
-    await expect(
-      resumeSync(
-        f.project.id,
-        "gitea",
-        f.link.id,
-        review.token,
-        "kaneo",
-        f.workspace.id,
-      ),
-    ).rejects.toMatchObject({ status: 502 });
-    expect(await canSyncTask(f.task.id, f.integration.id)).toBe(false);
-  });
   it.each(["read", "write"] as const)(
     "logs the failed resume %s stage without provider secrets",
     async (stage) => {
@@ -1849,6 +1794,7 @@ describe("reviewed sync resume", () => {
             : { source: "kaneo", token: review.token },
         );
         expect(response.status).toBe(502);
+        expect(await canSyncTask(f.task.id, f.integration.id)).toBe(false);
         expect(await response.text()).not.toContain(
           "private-provider-response",
         );

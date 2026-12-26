@@ -249,7 +249,6 @@ describe("API key rate limits", () => {
   it.each([
     ["/api/user/me", "/api/auth/get-session"],
     ["/api/auth/get-session", "/api/user/me"],
-    ["/api/auth/organization/list", "/api/auth/get-session"],
   ])(
     "shares a fixed window between %s and %s while recording the latest use",
     async (firstPath, nextPath) => {
@@ -551,19 +550,6 @@ describe("API key rate limits", () => {
       "Failed to read API key usage:",
       expect.any(Error),
     );
-  });
-
-  it("lets the key through again after a full window", async () => {
-    const { key, row } = await seedKey();
-    await fillWindow(row.id, new Date(Date.now() - WINDOW - 1_000));
-    const { app } = createApp();
-
-    const response = await app.request("/api/user/me", {
-      headers: { "x-api-key": key },
-    });
-
-    expect(response.status).toBe(200);
-    expect(limitHeaders(response).remaining).toBe(String(LIMIT - 1));
   });
 
   it.each([

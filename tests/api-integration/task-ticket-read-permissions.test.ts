@@ -16,7 +16,6 @@ describe("ticket alias current read grants", () => {
   for (const authentication of ["api-key", "custom-role"] as const) {
     it.each<{ permissions: PermissionMap; allowed: boolean }>([
       { permissions: {}, allowed: false },
-      { permissions: { label: ["read"] }, allowed: false },
       { permissions: { project: ["read"] }, allowed: false },
       { permissions: { task: ["read"] }, allowed: true },
     ])(

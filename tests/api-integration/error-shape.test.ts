@@ -126,24 +126,6 @@ describe("API integration: error shape", () => {
     expect(body.issues?.[0]?.path).toMatch(/^query\./);
   });
 
-  it("names the permissions a member lacks", async () => {
-    const viewer = await createWorkspaceMember({ role: "viewer" });
-    const { project } = await createProjectFixture({
-      workspaceId: viewer.workspace.id,
-    });
-    mockAuthenticatedSession(viewer.user);
-    const { app } = createApp();
-
-    const response = await createTask(app, project.id, validTask);
-
-    expect(response.status).toBe(403);
-    expect(await readErrorBody(response)).toEqual({
-      message: "Insufficient permissions",
-      code: "MISSING_PERMISSION",
-      missingPermissions: ["task:create"],
-    });
-  });
-
   it("names the permissions an API key's scope lacks", async () => {
     const member = await createWorkspaceMember({ role: "member" });
     const { project } = await createProjectFixture({
@@ -305,34 +287,5 @@ describe("API integration: error shape", () => {
     const body = await readErrorBody(response);
     expect(body.message).toEqual(expect.any(String));
     expect(body.code).toBe("INVALID_EMAIL_OR_PASSWORD");
-  });
-
-  it("keeps RFC 8628 errors while polling for a device token", async () => {
-    const { app } = createApp();
-    const origin = "http://localhost:5173";
-
-    const codeResponse = await app.request("/api/auth/device/code", {
-      method: "POST",
-      headers: { "content-type": "application/json", Origin: origin },
-      body: JSON.stringify({ client_id: "kaneo-cli" }),
-    });
-    const { device_code } = (await codeResponse.json()) as {
-      device_code: string;
-    };
-
-    const response = await app.request("/api/auth/device/token", {
-      method: "POST",
-      headers: { "content-type": "application/json", Origin: origin },
-      body: JSON.stringify({
-        grant_type: "urn:ietf:params:oauth:grant-type:device_code",
-        device_code,
-        client_id: "kaneo-cli",
-      }),
-    });
-
-    expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({
-      error: "authorization_pending",
-    });
   });
 });

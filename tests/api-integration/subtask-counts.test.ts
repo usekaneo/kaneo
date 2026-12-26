@@ -364,11 +364,6 @@ describe("API integration: subtask counters", () => {
     const { project } = await createProjectFixture({
       workspaceId: member.workspace.id,
     });
-    expect(
-      (await getTasks(project.id)).data.columns.every(
-        (c) => c.tasks.length === 0,
-      ),
-    ).toBe(true);
     const parent = await addTask(project.id);
     const child = await addTask(project.id);
     expect(await countsFor(project.id, parent.id)).toEqual({

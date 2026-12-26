@@ -50,45 +50,46 @@ async function fixture() {
 }
 
 describe("task import column deletion", () => {
-  it.each(["done", "Ready to Start"])(
-    "keeps %s visible in the backlog when its column disappears after the snapshot",
-    async (status) => {
-      const { user, project, columns } = await fixture();
-      await db
-        .update(schema.columnTable)
-        .set({ name: "Ready to Start" })
-        .where(eq(schema.columnTable.id, columns.done.id));
-      hooks.publish.mockImplementationOnce(async () => {
-        await deleteColumn(columns.done.id);
-      });
-      const result = await importTasks(
-        project.id,
-        [
-          { title: "First", status: "to-do" },
-          { title: "Second", status },
-        ],
-        user.id,
-      );
-      expect(result.results.successful).toBe(2);
-      expect(result.results.failed).toBe(0);
-      expect(result.results.tasks[1]).toMatchObject({
+  it("keeps both slug and name imports visible in the backlog when their column disappears", async () => {
+    const { user, project, columns } = await fixture();
+    await db
+      .update(schema.columnTable)
+      .set({ name: "Ready to Start" })
+      .where(eq(schema.columnTable.id, columns.done.id));
+    hooks.publish.mockImplementationOnce(async () => {
+      await deleteColumn(columns.done.id);
+    });
+    const result = await importTasks(
+      project.id,
+      [
+        { title: "First", status: "to-do" },
+        { title: "By slug", status: "done" },
+        { title: "By name", status: "Ready to Start" },
+      ],
+      user.id,
+    );
+    expect(result.results.successful).toBe(3);
+    expect(result.results.failed).toBe(0);
+    for (const index of [1, 2]) {
+      expect(result.results.tasks[index]).toMatchObject({
         task: { status: "planned", columnId: null },
         warnings: [expect.stringContaining('"planned"')],
       });
+    }
 
-      mockAuthenticatedSession(user);
-      const { app } = createApp();
-      const response = await app.request(
-        `/api/task/tasks/${project.id}?status=planned`,
-      );
-      expect(response.status).toBe(200);
-      const backlog = await response.json();
-      expect(backlog.pagination.total).toBe(1);
-      expect(backlog.data.plannedTasks).toMatchObject([
-        { title: "Second", status: "planned" },
-      ]);
-    },
-  );
+    mockAuthenticatedSession(user);
+    const { app } = createApp();
+    const response = await app.request(
+      `/api/task/tasks/${project.id}?status=planned`,
+    );
+    expect(response.status).toBe(200);
+    const backlog = await response.json();
+    expect(backlog.pagination.total).toBe(2);
+    expect(backlog.data.plannedTasks).toMatchObject([
+      { title: "By slug", status: "planned" },
+      { title: "By name", status: "planned" },
+    ]);
+  });
 
   it("rejects deletion of a column that already contains a task", async () => {
     const { user, project, columns } = await fixture();

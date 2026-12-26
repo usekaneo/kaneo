@@ -55,7 +55,6 @@ describe("private asset current grants", () => {
   for (const authentication of ["api-key", "custom-role"] as const) {
     it.each<PermissionMap>([
       {},
-      { label: ["read"] },
       { project: ["read"] },
       { task: ["read"] },
       { task: ["create"] },

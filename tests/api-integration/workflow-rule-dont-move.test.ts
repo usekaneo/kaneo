@@ -529,7 +529,7 @@ describe("workflow rules set to Don't move (no workflow_rule row)", () => {
   );
 
   it("stops moving tasks after a workflow rule is deleted (set to Don't move)", async () => {
-    const { owner, project, columnBySlug, integration, task } =
+    const { owner, project, columnBySlug, task } =
       await createCustomColumnFixture("github", "waiting");
     mockAuthenticatedSession(owner.user);
 
@@ -598,7 +598,6 @@ describe("workflow rules set to Don't move (no workflow_rule row)", () => {
         })
       )?.status,
     ).toBe("review");
-    expect(integration.id).toBeDefined();
   });
 
   it("skips moving the task during observed state adoption when no workflow rule exists", async () => {

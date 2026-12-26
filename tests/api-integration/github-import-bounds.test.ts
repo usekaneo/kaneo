@@ -1065,17 +1065,6 @@ describe("bounded resumable GitHub import", () => {
     expect(await db.query.taskTable.findMany()).toHaveLength(2);
   });
 
-  it("deleting an integration removes its saved progress but preserves imported tasks", async () => {
-    const { project, integration } = await setup();
-    serveIssues(8);
-    await importIssues(project.id);
-    await db
-      .delete(schema.integrationTable)
-      .where(eq(schema.integrationTable.id, integration.id));
-    expect(await saved()).toBeUndefined();
-    expect(await db.query.taskTable.findMany()).toHaveLength(4);
-  });
-
   it("limits simultaneous imports across processes and releases slots after failure", async () => {
     await db.insert(schema.jobLeaseTable).values(
       [0, 1].map((slot) => ({
@@ -1377,11 +1366,10 @@ describe("bounded resumable GitHub import", () => {
   });
 });
 
-it.each(
-  ["labels", "comments"].flatMap((phase) =>
-    [false, true].map((restore) => ({ phase, restore })),
-  ),
-)(
+it.each([
+  { phase: "labels", restore: true },
+  { phase: "comments", restore: false },
+])(
   "skips old GitHub $phase continuation data after a task moves away and back (restore=$restore)",
   async ({ phase, restore }) => {
     const { project, member, integration, config } = await setup();

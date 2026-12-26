@@ -101,10 +101,9 @@ async function fixture(separateAssignee = false) {
 it.each([
   [{ taskTitle: "Launch" }, 119, "Launch is due in 1 hour, 59 minutes"],
   [{}, 119, "A task is due in 1 hour, 59 minutes."],
-  [{ taskTitle: "Launch" }, 0, "Launch is due soon"],
   [{}, 0, "A task is due soon."],
 ] as const)(
-  "keeps exact reminder minutes in the webhook when formatting %j",
+  "delivers reminder %j with %i minutes to email and the webhook",
   async (fields, leadTimeMinutes, message) => {
     const { recipient, task, send } = await fixture();
     const webhookUrl = "https://hooks.example/notification";

@@ -118,7 +118,7 @@ describe("GET /api/workspace", () => {
     ]);
   });
 
-  it("lists a workspace once when the caller has a duplicate membership row", async () => {
+  it("lists a duplicate membership once and returns the earliest role on both routes", async () => {
     const { user, workspace } = await createWorkspaceMember({ role: "owner" });
     await addMembership(
       workspace.id,
@@ -129,22 +129,11 @@ describe("GET /api/workspace", () => {
     mockAuthenticatedSession(user);
     const { app } = createApp();
 
-    const response = await app.request("/api/workspace");
+    const list = await app.request("/api/workspace");
+    const single = await app.request(`/api/workspace/${workspace.id}`);
 
-    expect(await readJson(response)).toEqual([expected(workspace, "owner")]);
-  });
-
-  it("only lists an instance admin's own memberships", async () => {
-    await createWorkspaceMember({ workspaceName: "Someone else's" });
-    const admin = await createInstanceAdmin();
-    const joined = await createWorkspace({ name: "Joined" });
-    await addMembership(joined.id, admin.id, "member");
-    mockAuthenticatedSession(admin);
-    const { app } = createApp();
-
-    const response = await app.request("/api/workspace");
-
-    expect(await readJson(response)).toEqual([expected(joined, "member")]);
+    expect(await readJson(list)).toEqual([expected(workspace, "owner")]);
+    expect(await readJson(single)).toEqual(expected(workspace, "owner"));
   });
 
   it("leaves out workspaces where the caller's role lacks workspace:read", async () => {
@@ -219,8 +208,11 @@ describe("GET /api/workspace", () => {
     expect(await readErrorBody(single)).toEqual(workspaceNotFound);
   });
 
-  it("lists an instance admin's membership even when the role lacks workspace:read", async () => {
+  it("lists only an instance admin's own memberships, even without workspace:read", async () => {
+    await createWorkspaceMember({ workspaceName: "Someone else's" });
     const admin = await createInstanceAdmin();
+    const joined = await createWorkspace({ name: "Joined" });
+    await addMembership(joined.id, admin.id, "member");
     const workspace = await createWorkspace({ name: "Limited" });
     await addMembership(workspace.id, admin.id, "limited");
     await addRole(workspace.id, "limited", { task: ["read"] });
@@ -230,7 +222,10 @@ describe("GET /api/workspace", () => {
     const list = await app.request("/api/workspace");
     const single = await app.request(`/api/workspace/${workspace.id}`);
 
-    expect(await readJson(list)).toEqual([expected(workspace, "limited")]);
+    expect(await readJson(list)).toEqual([
+      expected(joined, "member"),
+      expected(workspace, "limited"),
+    ]);
     expect(await readJson(single)).toEqual(expected(workspace, "limited"));
   });
 
@@ -318,22 +313,6 @@ describe("GET /api/workspace/{workspaceId}", () => {
       ...expected(workspace, "member"),
       description: null,
     });
-  });
-
-  it("returns the earliest membership role when the caller has duplicate rows", async () => {
-    const { user, workspace } = await createWorkspaceMember({ role: "owner" });
-    await addMembership(
-      workspace.id,
-      user.id,
-      "member",
-      new Date(Date.now() + 60_000),
-    );
-    mockAuthenticatedSession(user);
-    const { app } = createApp();
-
-    const response = await app.request(`/api/workspace/${workspace.id}`);
-
-    expect(await readJson(response)).toEqual(expected(workspace, "owner"));
   });
 
   it("returns the same 404 for a non-member and a nonexistent workspace", async () => {

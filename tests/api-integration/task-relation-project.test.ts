@@ -58,8 +58,8 @@ describe("API integration: project task relations", () => {
     taskCounter = 0;
   });
 
-  it("returns the relations joining two tasks in the project", async () => {
-    const member = await createWorkspaceMember({ role: "owner" });
+  it("returns all in-project relation types to a viewer with task:read", async () => {
+    const member = await createWorkspaceMember({ role: "viewer" });
     mockAuthenticatedSession(member.user);
     const { project } = await createProjectFixture({
       workspaceId: member.workspace.id,
@@ -71,15 +71,15 @@ describe("API integration: project task relations", () => {
 
     const subtask = await relate(parent.id, child.id, "subtask");
     const blocks = await relate(blocker.id, parent.id, "blocks");
+    const related = await relate(child.id, blocker.id, "related");
 
     const response = await fetchProjectRelations(project.id);
 
     expect(response.status).toBe(200);
     const payload = (await response.json()) as RelationRow[];
 
-    // Every type is returned; narrowing to subtasks is the caller's business.
     expect(payload.map((relation) => relation.id).sort()).toEqual(
-      [subtask.id, blocks.id].sort(),
+      [subtask.id, blocks.id, related.id].sort(),
     );
     expect(
       payload.find((relation) => relation.id === subtask.id),
@@ -150,23 +150,6 @@ describe("API integration: project task relations", () => {
     const response = await fetchProjectRelations(project.id);
 
     expect(response.status).toBe(403);
-  });
-
-  it("allows a viewer, whose built-in role grants task:read", async () => {
-    const member = await createWorkspaceMember({ role: "viewer" });
-    mockAuthenticatedSession(member.user);
-    const { project } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-    });
-    const parent = await seedTask(member.user.id, project.id, "Parent");
-    const child = await seedTask(member.user.id, project.id, "Child");
-    const relation = await relate(parent.id, child.id);
-
-    const response = await fetchProjectRelations(project.id);
-
-    expect(response.status).toBe(200);
-    const payload = (await response.json()) as RelationRow[];
-    expect(payload.map((row) => row.id)).toEqual([relation.id]);
   });
 
   it.each([false, true])(

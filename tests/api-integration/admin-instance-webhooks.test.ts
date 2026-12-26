@@ -134,6 +134,8 @@ describe("instance webhook administration", () => {
     });
     await insertInstanceRole("settings-manager", ["instance:settings"]);
     const settingsManager = await signInWithRole(app, "settings-manager");
+    await insertInstanceRole("auditor", ["audit:read"]);
+    const auditor = await signInWithRole(app, "auditor");
     const routes = [
       ["GET", "/webhooks"],
       ["POST", "/webhooks"],
@@ -148,6 +150,7 @@ describe("instance webhook administration", () => {
         [adminApi(app, {}), 401],
         [plain.api, 403],
         [settingsManager.api, 403],
+        [auditor.api, 403],
         [adminApi(app, { "x-api-key": key }), 403],
         [adminApi(app, { authorization: `Bearer ${key}` }), 403],
       ] as const) {

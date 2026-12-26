@@ -43,7 +43,7 @@ it.each([
   { provider: "gitea", invalid: { pull_request: {} } },
   { provider: "gitlab", invalid: { confidential: true } },
 ] as const)(
-  "refuses to recover an unsafe $provider issue from a confirmed creation, $invalid",
+  "refuses to recover a confirmed creation with an unsafe issue (%j)",
   async ({ provider, invalid }) => {
     const { workspace, user } = await createWorkspaceMember();
     const { project, columns } = await createProjectFixture({

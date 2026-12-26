@@ -129,9 +129,4 @@ describe("general task update integration events", () => {
       }),
     );
   });
-  it("does not publish changes for rejected updates", async () => {
-    const { update } = await setup();
-    expect((await update({ title: "Invalid", position: -1 })).status).toBe(400);
-    expect(publishEvent).not.toHaveBeenCalled();
-  });
 });

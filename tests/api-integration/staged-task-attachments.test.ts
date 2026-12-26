@@ -21,10 +21,6 @@ vi.mock("../../apps/api/src/storage/s3", () => ({
     uploadUrl: "https://example.test/upload",
     headers: {},
   })),
-  assertTaskImageKeyMatchesContext: vi.fn(
-    (key: string, context: { taskId: string }) =>
-      key.startsWith(`${context.taskId}/`),
-  ),
   verifyTaskAssetUpload: vi.fn(async () => ({
     size: 12,
     contentType: "image/png",
@@ -190,36 +186,7 @@ it("leaves removed draft attachments private and eligible for expiry", async () 
     }),
   ).toMatchObject({ taskId: null, surface: "draft" });
 });
-it("finalizes the issued object after its project moves to another workspace", async () => {
-  const { user, workspace } = await createWorkspaceMember();
-  const { project } = await createProjectFixture({ workspaceId: workspace.id });
-  const destination = await createWorkspaceMember();
-  const input = { filename: "moved.png", contentType: "image/png", size: 12 };
-  const upload = await stageTaskAssetUpload(project.id, user.id, input);
-  await db
-    .update(schema.projectTable)
-    .set({ workspaceId: destination.workspace.id })
-    .where(eq(schema.projectTable.id, project.id));
-  await db
-    .update(schema.assetTable)
-    .set({ workspaceId: destination.workspace.id })
-    .where(eq(schema.assetTable.projectId, project.id));
-  const asset = await finalizeStagedTaskAsset(project.id, user.id, {
-    ...input,
-    key: upload.key,
-  });
-  expect(
-    await db.query.assetTable.findFirst({
-      where: eq(schema.assetTable.id, asset.id),
-    }),
-  ).toMatchObject({
-    workspaceId: destination.workspace.id,
-    surface: "draft",
-    objectKey: upload.key,
-  });
-});
-
-it("records and claims assets in the current workspace after a move during presigning", async () => {
+it("records, finalizes and claims the issued object after a move during presigning", async () => {
   const source = await createWorkspaceMember();
   const destination = await createWorkspaceMember();
   const { project } = await createProjectFixture({
@@ -244,6 +211,12 @@ it("records and claims assets in the current workspace after a move during presi
   const asset = await finalizeStagedTaskAsset(project.id, source.user.id, {
     ...input,
     key: upload.key,
+  });
+  expect(await db.query.assetTable.findFirst()).toMatchObject({
+    id: asset.id,
+    workspaceId: destination.workspace.id,
+    surface: "draft",
+    objectKey: upload.key,
   });
   await db
     .update(schema.assetTable)

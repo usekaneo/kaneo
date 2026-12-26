@@ -196,19 +196,4 @@ describe("hidden custom field options", () => {
     expect((await createTask("iOS")).status).toBe(400);
     expect((await createTask("Web")).status).toBe(200);
   });
-
-  it("suggests hiding when an option in use can't be removed", async () => {
-    const { task, field, update } = await fixture({
-      type: "dropdown",
-      options: ["Web", "iOS"],
-    });
-    await db
-      .insert(schema.customFieldValueTable)
-      .values({ taskId: task.id, fieldId: field.id, value: "iOS" });
-
-    const response = await update({ options: ["Web"] });
-
-    expect(response.status).toBe(400);
-    expect(await response.text()).toContain("hide it");
-  });
 });

@@ -3,7 +3,6 @@ import { eq } from "drizzle-orm";
 import db, { schema } from "../../apps/api/src/database";
 import { handleIssueEdited } from "../../apps/api/src/plugins/github/webhooks/issue-edited";
 import { handleIssueLabeled } from "../../apps/api/src/plugins/github/webhooks/issue-labeled";
-import { handleGiteaIssueEdited } from "../../apps/api/src/plugins/gitea/webhooks/issue-edited";
 import { handleGiteaIssueLabeled } from "../../apps/api/src/plugins/gitea/webhooks/issue-labeled";
 import { handleGitlabIssueUpdated } from "../../apps/api/src/plugins/gitlab/webhooks/issue-updated";
 import { resetTestDatabase } from "./helpers/database";
@@ -59,7 +58,6 @@ beforeEach(async () => {
 });
 it.each([
   ["github", "text"],
-  ["gitea", "text"],
   ["gitlab", "text"],
   ["github", "priority"],
   ["gitea", "priority"],
@@ -156,8 +154,7 @@ it.each([
           repository,
           changes: { title: { from: "Before" }, body: { from: "Before body" } },
         };
-        if (provider === "github") await handleIssueEdited(payload);
-        else await handleGiteaIssueEdited(payload);
+        await handleIssueEdited(payload);
       } else {
         const label = {
           name: kind === "priority" ? "priority:high" : "bug",

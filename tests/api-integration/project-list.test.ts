@@ -45,35 +45,7 @@ describe("API integration: project list payload", () => {
     await resetTestDatabase();
   });
 
-  it("does not embed task rows in the project list response", async () => {
-    const member = await createWorkspaceMember();
-    const { project } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-    });
-
-    await seedTasks(project.id, [
-      { title: "First", status: "to-do", number: 1 },
-      { title: "Second", status: "done", number: 2 },
-      { title: "Third", status: "archived", number: 3 },
-    ]);
-
-    mockAuthenticatedSession(member.user);
-    const { app } = createApp();
-
-    const response = await app.request(
-      `/api/project?workspaceId=${member.workspace.id}`,
-    );
-
-    expect(response.status).toBe(200);
-    const payload = (await response.json()) as ProjectListEntry[];
-    expect(payload).toHaveLength(1);
-
-    // The list endpoint is a summary view. Task rows must not ride along:
-    // the payload grows without bound as a project fills up.
-    expect(payload[0].tasks).toBeUndefined();
-  });
-
-  it("still reports accurate task statistics without embedding tasks", async () => {
+  it("reports accurate task statistics without embedding tasks", async () => {
     const member = await createWorkspaceMember();
     const { project } = await createProjectFixture({
       workspaceId: member.workspace.id,
@@ -107,7 +79,10 @@ describe("API integration: project list payload", () => {
     const response = await app.request(
       `/api/project?workspaceId=${member.workspace.id}`,
     );
+    expect(response.status).toBe(200);
     const payload = (await response.json()) as ProjectListEntry[];
+    expect(payload).toHaveLength(1);
+    expect(payload[0].tasks).toBeUndefined();
 
     // done + archived count as completed: 2 of 4 => 50%
     expect(payload[0].statistics).toMatchObject({

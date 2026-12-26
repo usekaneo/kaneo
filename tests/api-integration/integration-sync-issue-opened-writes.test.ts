@@ -54,19 +54,15 @@ beforeEach(async () => {
   provider.comment.mockReset().mockResolvedValue({ id: 123 });
 });
 
-it.each(
-  (["github", "gitea", "gitlab"] as const).flatMap((type) =>
-    (
-      [
-        "excluded",
-        "eligible",
-        "before-write",
-        "after-label",
-        "failure",
-      ] as const
-    ).map((phase) => ({ type, phase })),
+it.each([
+  ...(["github", "gitea", "gitlab"] as const).flatMap((type) =>
+    ["excluded", "before-write", "after-label", "failure"].map((phase) => ({
+      type,
+      phase,
+    })),
   ),
-)(
+  { type: "gitlab", phase: "eligible" } as const,
+])(
   "guards $type issue-opened writes in the $phase case",
   async ({ type, phase }) => {
     const { workspace } = await createWorkspaceMember();
@@ -221,6 +217,8 @@ it.each(
       ["excluded", "before-write"].includes(phase) ? 0 : 1,
     );
     expect(provider.comment).toHaveBeenCalledTimes(paused ? 0 : 1);
+    if (phase === "eligible")
+      expect(JSON.parse(link!.metadata!).syncedNoteIds).toEqual([123]);
     expect(JSON.stringify(log.mock.calls)).not.toContain(
       "private-provider-write",
     );

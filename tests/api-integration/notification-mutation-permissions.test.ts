@@ -84,73 +84,62 @@ async function fixture(
 
 describe("notification mutation current read grants", () => {
   for (const authentication of ["api-key", "custom-role"] as const) {
-    for (const queryWorkspace of [false, true]) {
-      it.each<PermissionMap>([
-        {},
-        { label: ["read"] },
-        { task: ["read"] },
-        { workspace: ["read"] },
-        { task: ["read"], workspace: ["read"] },
-      ])(
-        `${authentication} filters writes with %j and workspace query ${queryWorkspace}`,
-        async (permissions) => {
-          await verifyMutations(
-            await fixture(authentication, permissions, false),
-            queryWorkspace,
-          );
-        },
-      );
+    it.each<PermissionMap>([
+      {},
+      { label: ["read"] },
+      { task: ["read"] },
+      { workspace: ["read"] },
+      { task: ["read"], workspace: ["read"] },
+    ])(`${authentication} filters writes with %j`, async (permissions) => {
+      await verifyMutations(await fixture(authentication, permissions, false));
+    });
 
-      it(`${authentication} rechecks revoked roles with workspace query ${queryWorkspace}`, async () => {
-        await verifyMutations(
-          await fixture(
-            authentication,
-            { task: ["read"], workspace: ["read"] },
-            true,
-          ),
-          queryWorkspace,
-        );
-      });
-    }
+    it(`${authentication} rechecks revoked roles`, async () => {
+      await verifyMutations(
+        await fixture(
+          authentication,
+          { task: ["read"], workspace: ["read"] },
+          true,
+        ),
+      );
+    });
   }
 });
 
-async function verifyMutations(
-  context: Awaited<ReturnType<typeof fixture>>,
-  queryWorkspace: boolean,
-) {
+async function verifyMutations(context: Awaited<ReturnType<typeof fixture>>) {
   const { app, headers, workspace, notifications, allowed, rows, reset } =
     context;
-  const query = queryWorkspace ? `?workspaceId=${workspace.id}` : "";
-  await reset(false);
-  const readAll = await app.request(`/api/notification/read-all${query}`, {
-    method: "PATCH",
-    headers,
-  });
-  expect(readAll.status).toBe(200);
-  const marked = await rows();
-  for (const [index, notification] of notifications.entries()) {
-    expect(marked.find(({ id }) => id === notification.id)?.isRead).toBe(
-      allowed[index],
-    );
-  }
+  for (const query of ["", `?workspaceId=${workspace.id}`]) {
+    await reset(false);
+    const readAll = await app.request(`/api/notification/read-all${query}`, {
+      method: "PATCH",
+      headers,
+    });
+    expect(readAll.status).toBe(200);
+    const marked = await rows();
+    for (const [index, notification] of notifications.entries()) {
+      expect(marked.find(({ id }) => id === notification.id)?.isRead).toBe(
+        allowed[index],
+      );
+    }
 
-  for (const operation of ["clear-read", "clear-all"]) {
-    await reset(true);
-    const response = await app.request(
-      `/api/notification/${operation}${query}`,
-      { method: "DELETE", headers },
-    );
-    expect(response.status).toBe(200);
-    expect((await rows()).map(({ id }) => id).sort()).toEqual(
-      notifications
-        .filter(
-          (_, index) =>
-            !allowed[index] || (operation === "clear-read" && index === 2),
-        )
-        .map(({ id }) => id)
-        .sort(),
-    );
+    for (const operation of ["clear-read", "clear-all"]) {
+      await reset(true);
+      const response = await app.request(
+        `/api/notification/${operation}${query}`,
+        { method: "DELETE", headers },
+      );
+      expect(response.status).toBe(200);
+      expect((await rows()).map(({ id }) => id).sort()).toEqual(
+        notifications
+          .filter(
+            (_, index) =>
+              !allowed[index] || (operation === "clear-read" && index === 2),
+          )
+          .map(({ id }) => id)
+          .sort(),
+      );
+    }
   }
 
   await reset(false);

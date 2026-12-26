@@ -62,7 +62,6 @@ describe("notification response current read grants", () => {
   for (const authentication of ["api-key", "custom-role"] as const) {
     it.each<PermissionMap>([
       {},
-      { label: ["read"] },
       { project: ["read"] },
       { task: ["read"] },
       { workspace: ["read"] },

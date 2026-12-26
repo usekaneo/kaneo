@@ -322,10 +322,15 @@ describe("API integration: recurring tasks", () => {
     },
   );
 
-  it("creates one next occurrence per completion", async () => {
+  it("creates one next occurrence and refreshes the completed task", async () => {
     const { project, columns } = await seedProject();
     const task = await seedTask(project.id, columns.done.id, {
       status: "done",
+    });
+
+    const updated: string[] = [];
+    await subscribeToEvent<{ taskId: string }>("task.updated", async (data) => {
+      updated.push(data.taskId);
     });
 
     const results = await Promise.all([
@@ -334,6 +339,7 @@ describe("API integration: recurring tasks", () => {
     ]);
 
     expect(results.filter(Boolean)).toHaveLength(1);
+    expect(updated).toContain(task.id);
     expect(await otherTasks(project.id, task.id)).toHaveLength(1);
     // The losing claim rolls back, so it does not use up a task number.
     const [counter] = await db
@@ -524,22 +530,6 @@ describe("API integration: recurring tasks", () => {
     });
   });
 
-  it("tells clients that the completed task no longer repeats", async () => {
-    const { project, columns } = await seedProject();
-    const task = await seedTask(project.id, columns.done.id, {
-      status: "done",
-    });
-    const updated: string[] = [];
-    await subscribeToEvent<{ taskId: string }>("task.updated", async (data) => {
-      updated.push(data.taskId);
-    });
-
-    const next = await createNextOccurrence(task.id, null);
-
-    expect(next).not.toBeNull();
-    expect(updated).toContain(task.id);
-  });
-
   it("leaves the next occurrence unassigned when the assignee has left", async () => {
     const { project, columns } = await seedProject();
     const departed = await createWorkspaceMember();
@@ -553,25 +543,14 @@ describe("API integration: recurring tasks", () => {
     expect(next).toMatchObject({ userId: null, recurrence: weekly });
   });
 
-  it("ignores tasks that are not completed or do not repeat", async () => {
+  it("does not advance an open recurring task", async () => {
     const { project, columns } = await seedProject();
     const open = await seedTask(project.id, columns.inProgress.id, {
       status: "in-progress",
     });
     await expect(createNextOccurrence(open.id, null)).resolves.toBeNull();
 
-    const plain = await seedTask(project.id, columns.done.id, {
-      status: "done",
-      recurrence: null,
-      number: 2,
-    });
-    await expect(createNextOccurrence(plain.id, null)).resolves.toBeNull();
-
-    expect(
-      await db.query.taskTable.findMany({
-        where: eq(schema.taskTable.projectId, project.id),
-      }),
-    ).toHaveLength(2);
+    expect(await db.query.taskTable.findMany()).toEqual([open]);
   });
 
   it("repeats from the completion date when the task has no due date", async () => {

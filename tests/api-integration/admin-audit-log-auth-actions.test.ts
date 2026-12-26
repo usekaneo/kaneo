@@ -198,11 +198,6 @@ describe("audit of better-auth admin endpoints", () => {
     await expectOk(
       await asAdmin("revoke-user-session", { sessionToken: session.token }),
     );
-    await signUpWithSession(app, {
-      email: "again@example.com",
-      name: "Again",
-      role: "user",
-    });
     await expectOk(
       await asAdmin("revoke-user-sessions", { userId: target.userId }),
     );

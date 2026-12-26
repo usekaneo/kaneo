@@ -64,7 +64,7 @@ describe("API integration: back-channel logout after a sign-in", () => {
     vi.unstubAllGlobals();
   });
 
-  it("stores the provider session ID of every sign-in on its session", async () => {
+  it("stores each provider session ID and ends only the matching sign-in", async () => {
     const { app } = createApp();
     await signIn(app, "kc-session-1");
     await signIn(app, "kc-session-2");
@@ -84,6 +84,15 @@ describe("API integration: back-channel logout after a sign-in", () => {
     expect(accounts).toEqual([
       { providerId: "custom", accountId: "kc-user-1" },
     ]);
+
+    const { issuer } = enableBackchannelLogout();
+    const response = await postLogoutToken(
+      app,
+      signLogoutToken(issuer, { sub: "kc-user-1", sid: "kc-session-1" }),
+    );
+
+    expect(response.status).toBe(200);
+    expect((await storedSessionIds()).sort()).toEqual(["kc-session-2", null]);
   });
 
   it("stores the provider session ID when the first sign-in links a local account", async () => {
@@ -137,21 +146,6 @@ describe("API integration: back-channel logout after a sign-in", () => {
     const body = (await session.json()) as { session?: object } | null;
     expect(body?.session).toBeDefined();
     expect(body?.session).not.toHaveProperty("oidcSid");
-  });
-
-  it("ends only the session that started from the logged-out provider session", async () => {
-    const { app } = createApp();
-    await signIn(app, "kc-session-1");
-    await signIn(app, "kc-session-2");
-    const { issuer } = enableBackchannelLogout();
-
-    const response = await postLogoutToken(
-      app,
-      signLogoutToken(issuer, { sub: "kc-user-1", sid: "kc-session-1" }),
-    );
-
-    expect(response.status).toBe(200);
-    expect(await storedSessionIds()).toEqual(["kc-session-2"]);
   });
 
   it("refuses provider sign-ins through the social callback", async () => {

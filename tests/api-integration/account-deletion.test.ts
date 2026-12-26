@@ -47,19 +47,6 @@ describe("API integration: account deletion", () => {
     await resetTestDatabase();
   });
 
-  it("deletes a workspace the account is the only member of", async () => {
-    const owner = await createWorkspaceMember({ role: "owner" });
-
-    await deleteAccountData(owner.user.id);
-
-    const workspaces = await db
-      .select()
-      .from(schema.workspaceTable)
-      .where(eq(schema.workspaceTable.id, owner.workspace.id));
-
-    expect(workspaces).toHaveLength(0);
-  });
-
   it("revokes implicit administrators when deleting a sole-member workspace", async () => {
     const owner = await createWorkspaceMember({ role: "owner" });
     const admin = await createWorkspaceMember();
@@ -149,57 +136,54 @@ describe("API integration: account deletion", () => {
     },
   );
 
-  it.each([false, true])(
-    "revokes project sockets after leaving even if the old post-delete lookup fails (%s)",
-    async (failLookup) => {
-      const owner = await createWorkspaceMember({ role: "owner" });
-      const member = await addMember(owner.workspace.id, "member");
-      const token = `leave-${randomUUID()}`;
-      await db.insert(schema.sessionTable).values({
-        id: randomUUID(),
-        userId: member.id,
-        token,
-        expiresAt: new Date(Date.now() + 60_000),
+  it("revokes project sockets after leaving even if the old post-delete lookup fails", async () => {
+    const owner = await createWorkspaceMember({ role: "owner" });
+    const member = await addMember(owner.workspace.id, "member");
+    const token = `leave-${randomUUID()}`;
+    await db.insert(schema.sessionTable).values({
+      id: randomUUID(),
+      userId: member.id,
+      token,
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    const ws = { send: vi.fn(), close: vi.fn() };
+    const conn = addConnection(
+      "project",
+      ws as unknown as WSContext,
+      member.id,
+      "window",
+      owner.workspace.id,
+    );
+    const select = getDatabase().select.bind(getDatabase());
+    const injected = vi
+      .spyOn(getDatabase(), "select")
+      .mockImplementation((fields) => {
+        if (
+          fields &&
+          Object.keys(fields).length === 1 &&
+          fields.id === schema.workspaceUserTable.id
+        )
+          throw new Error("Post-delete membership lookup unavailable");
+        return select(fields);
       });
-      const ws = { send: vi.fn(), close: vi.fn() };
-      const conn = addConnection(
-        "project",
-        ws as unknown as WSContext,
-        member.id,
-        "window",
-        owner.workspace.id,
+    try {
+      const response = await auth.handler(
+        new Request("http://localhost:1337/api/auth/organization/leave", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ organizationId: owner.workspace.id }),
+        }),
       );
-      const select = getDatabase().select.bind(getDatabase());
-      const injected = failLookup
-        ? vi.spyOn(getDatabase(), "select").mockImplementation((fields) => {
-            if (
-              fields &&
-              Object.keys(fields).length === 1 &&
-              fields.id === schema.workspaceUserTable.id
-            )
-              throw new Error("Post-delete membership lookup unavailable");
-            return select(fields);
-          })
-        : undefined;
-      try {
-        const response = await auth.handler(
-          new Request("http://localhost:1337/api/auth/organization/leave", {
-            method: "POST",
-            headers: {
-              "content-type": "application/json",
-              authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({ organizationId: owner.workspace.id }),
-          }),
-        );
-        expect(response.status).toBe(200);
-        expect(ws.close).toHaveBeenCalledWith(1008, "Workspace access revoked");
-      } finally {
-        injected?.mockRestore();
-        removeConnection("project", conn);
-      }
-    },
-  );
+      expect(response.status).toBe(200);
+      expect(ws.close).toHaveBeenCalledWith(1008, "Workspace access revoked");
+    } finally {
+      injected.mockRestore();
+      removeConnection("project", conn);
+    }
+  });
 
   it("revokes other members after deleting a workspace through Better Auth", async () => {
     const owner = await createWorkspaceMember({ role: "owner" });

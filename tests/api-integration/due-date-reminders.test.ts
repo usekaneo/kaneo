@@ -122,29 +122,6 @@ describe("due date reminders", () => {
     sendDueDateReminder.mockClear();
   });
 
-  it("notifies the assignee about an open task inside the window", async () => {
-    const scene = await seedScene();
-    const task = await seedTask(scene, { status: "to-do" });
-
-    await checkDueDateReminders();
-
-    const notifications = await notificationsFor(task.id);
-    expect(notifications).toHaveLength(1);
-    expect(notifications[0]?.type).toBe("due_date_reminder");
-    expect(notifications[0]?.userId).toBe(scene.user.id);
-    expect(await remindersSentFor(task.id)).toHaveLength(1);
-  });
-
-  it("stays silent about an archived task with the same due date", async () => {
-    const scene = await seedScene();
-    const task = await seedTask(scene, { status: "archived" });
-
-    await checkDueDateReminders();
-
-    expect(await notificationsFor(task.id)).toHaveLength(0);
-    expect(await remindersSentFor(task.id)).toHaveLength(0);
-  });
-
   it("skips only the archived task when both are due", async () => {
     const scene = await seedScene();
     const open = await seedTask(scene, { status: "to-do" });
@@ -154,8 +131,13 @@ describe("due date reminders", () => {
 
     const notifications = await db.select().from(schema.notificationTable);
     expect(notifications).toHaveLength(1);
-    expect(notifications[0]?.resourceId).toBe(open.id);
-    expect(await notificationsFor(archived.id)).toHaveLength(0);
+    expect(notifications[0]).toMatchObject({
+      resourceId: open.id,
+      type: "due_date_reminder",
+      userId: scene.user.id,
+    });
+    expect(await remindersSentFor(open.id)).toHaveLength(1);
+    expect(await remindersSentFor(archived.id)).toHaveLength(0);
   });
 
   it("still notifies about planned tasks, which are not archived", async () => {
@@ -220,16 +202,6 @@ describe("project webhook due date reminders", () => {
   function remindedTaskIds() {
     return sendDueDateReminder.mock.calls.map(([, taskId]) => taskId);
   }
-
-  it("posts a reminder for an open task inside the window", async () => {
-    const scene = await seedScene();
-    await seedWebhookIntegration(scene.project.id);
-    const task = await seedTask(scene, { status: "to-do" });
-
-    await checkProjectWebhookReminders();
-
-    expect(remindedTaskIds()).toEqual([task.id]);
-  });
 
   it("skips only the archived task when both are due", async () => {
     const scene = await seedScene();

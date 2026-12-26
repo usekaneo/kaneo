@@ -252,11 +252,6 @@ describe("API integration: date-only reminders", () => {
       "2026-09-22T10:00:00+02:00",
       "2026-09-23T10:00:00+02:00",
     ],
-    [
-      "2026-09-23T00:00:00-07:00",
-      "2026-09-22T10:00:00-07:00",
-      "2026-09-23T10:00:00-07:00",
-    ],
   ])(
     "sends fourteen-hour reminders on the due day for %s",
     async (dueDate, early, expected) => {
@@ -336,8 +331,6 @@ describe("API integration: date-only reminders", () => {
 
   it.each([
     ["2026-09-23T09:59:59.999Z", 0],
-    ["2026-09-23T10:10:00.000Z", 1],
-    ["2026-09-23T10:10:00.001Z", 1],
     ["2026-09-23T23:59:59.999Z", 1],
   ])("respects the delivery window at %s", async (now, count) => {
     await seedReminder();

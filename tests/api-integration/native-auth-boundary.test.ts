@@ -399,16 +399,17 @@ describe("native organization scope and current workspace grants", () => {
         .update(schema.sessionTable)
         .set({ activeOrganizationId: workspace.id })
         .where(eq(schema.sessionTable.userId, viewer.userId));
-      for (const operation of [
-        "get-full-organization",
-        "list-members",
-        "get-active-member",
-      ]) {
-        for (const query of [
-          "",
-          `?organizationId=${workspace.id}`,
-          `?organizationSlug=${workspace.slug}`,
-        ]) {
+      const queries = [
+        "",
+        `?organizationId=${workspace.id}`,
+        `?organizationSlug=${workspace.slug}`,
+      ];
+      for (const [operation, targets] of [
+        ["get-full-organization", queries],
+        ["list-members", queries],
+        ["get-active-member", [""]],
+      ] as const) {
+        for (const query of targets) {
           const response = await app.request(
             `/api/auth/organization/${operation}${query}`,
             { headers },

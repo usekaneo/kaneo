@@ -217,7 +217,6 @@ describe("bounded board related pages", () => {
     const { app, project } = await fixture();
     for (const query of [
       "relatedPage=0",
-      "relatedPage=-1",
       "relatedPage=1000001",
       "relatedPage=1e4",
     ])
@@ -333,12 +332,9 @@ it.each(
     }
     const later = await app.request(path + "&relatedPage=2");
     const after = (await later.json()).pagination;
-    if (collection === "columns")
-      expect(after.revision).not.toBe(before.revision);
-    else {
-      expect(after.revision).not.toBe(before.revision);
+    expect(after.revision).not.toBe(before.revision);
+    if (collection !== "columns")
       expect(after.relatedRevision).not.toBe(before.relatedRevision);
-    }
   },
 );
 

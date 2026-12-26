@@ -8,7 +8,6 @@ import {
   it,
   vi,
 } from "vite-plus/test";
-import { auth } from "../../apps/api/src/auth";
 import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
 import { buildAvatarUrl } from "../../apps/api/src/user/avatar";
@@ -227,29 +226,6 @@ describe("API integration: profile fields managed by the custom provider", () =>
       });
     });
 
-    it.each(["x-api-key", "Authorization"])(
-      "refuses a managed change sent with an API key in %s",
-      async (header) => {
-        vi.stubEnv("CUSTOM_OAUTH_MANAGED_PROFILE_FIELDS", "name");
-        const { app } = createApp();
-        const { userId } = await signUpProviderUser(app);
-        const { key } = await auth.api.createApiKey({
-          body: { userId, name: "Managed profile test" },
-        });
-
-        const response = await updateUser(
-          app,
-          { [header]: header === "Authorization" ? `Bearer ${key}` : key },
-          { name: "Janet Doe" },
-        );
-        expect(response.status).toBe(403);
-        expect(await readErrorBody(response)).toMatchObject({
-          code: "SESSION_REQUIRED",
-        });
-        expect(await loadProfile(userId)).toMatchObject({ name: "Jane Doe" });
-      },
-    );
-
     it("refuses a managed change sent with a session bearer token", async () => {
       vi.stubEnv("CUSTOM_OAUTH_MANAGED_PROFILE_FIELDS", "name");
       const { app } = createApp();
@@ -415,28 +391,15 @@ describe("API integration: profile fields managed by the custom provider", () =>
       expect(await loadProfile(userId)).toMatchObject({ image: upload });
     });
 
-    it("keeps uploads open for people without a provider account", async () => {
-      vi.stubEnv("CUSTOM_OAUTH_MANAGED_PROFILE_FIELDS", "image");
-      const { app } = createApp();
-      const { cookies } = await signUpWithSession(app, {
-        email: "local@example.com",
-        name: "Local Person",
-      });
-
-      const response = await uploadAvatar(app, cookies);
-
-      expect(response.status).toBe(200);
-      expect(await listAvatars()).toHaveLength(1);
-    });
-
-    it("keeps removal open for people without a provider account", async () => {
+    it("allows upload and removal for people without a provider account", async () => {
       vi.stubEnv("CUSTOM_OAUTH_MANAGED_PROFILE_FIELDS", "image");
       const { app } = createApp();
       const { userId, cookies } = await signUpWithSession(app, {
         email: "local@example.com",
         name: "Local Person",
       });
-      await storeUpload(userId);
+      expect((await uploadAvatar(app, cookies)).status).toBe(200);
+      expect(await listAvatars()).toHaveLength(1);
       await setImage(userId, PICTURE);
 
       expect((await removeAvatar(app, cookies)).status).toBe(200);

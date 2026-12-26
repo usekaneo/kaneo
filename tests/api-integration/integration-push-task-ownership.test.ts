@@ -18,16 +18,20 @@ beforeEach(async () => {
   await resetTestDatabase();
   vi.mocked(publishEvent).mockReset();
 });
-it.each(
-  ["github", "gitea", "gitlab"].flatMap((provider) =>
-    ["new", "existing", "moved", "disconnected", "excluded", "paused"].map(
-      (race) => ({
-        provider,
-        race,
-      }),
-    ),
+// Each provider builds its own branch URL. Existing links and concurrent
+// changes are handled by applyBranchPush after the provider lookup.
+it.each([
+  ...["github", "gitea", "gitlab"].map((provider) => ({
+    provider,
+    race: "new",
+  })),
+  ...["existing", "moved", "disconnected", "excluded", "paused"].map(
+    (race) => ({
+      provider: "github",
+      race,
+    }),
   ),
-)(
+])(
   "$provider branch push preserves ownership and final tasks ($race)",
   async ({ provider, race }) => {
     const { user, workspace } = await createWorkspaceMember();

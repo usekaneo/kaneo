@@ -184,6 +184,24 @@ function json(method: string, body: unknown): RequestInit {
   };
 }
 
+async function publishStatusChange(
+  fixture: Awaited<ReturnType<typeof workspaceWithAdmin>>,
+) {
+  await publishEvent(
+    "task.status_changed",
+    {
+      taskId: fixture.task.id,
+      projectId: fixture.project.id,
+      workspaceId: fixture.workspace.id,
+      userId: fixture.user.id,
+      oldStatus: "to-do",
+      newStatus: "done",
+      title: fixture.task.title,
+    },
+    { waitForHandlers: true },
+  );
+}
+
 describe("plugin host API", () => {
   it("lists installed plugins with web paths and workspace state", async () => {
     const { user, workspace } = await workspaceWithAdmin();
@@ -440,46 +458,7 @@ describe("plugin host API", () => {
     expect(plugins).toEqual([{ workspaceId: second.workspace.id }]);
   });
 
-  it("delivers events only to workspaces that enabled the plugin", async () => {
-    const enabled = await workspaceWithAdmin();
-    const disabled = await workspaceWithAdmin();
-    const { app } = createApp();
-    mockAuthenticatedSession(enabled.user);
-    await app.request(
-      `/api/plugins/${PLUGIN_ID}/workspace/${enabled.workspace.id}`,
-      json("PUT", { enabled: true }),
-    );
-
-    for (const { project, task, user, workspace } of [disabled, enabled]) {
-      await publishEvent(
-        "task.status_changed",
-        {
-          taskId: task.id,
-          projectId: project.id,
-          workspaceId: workspace.id,
-          userId: user.id,
-          oldStatus: "to-do",
-          newStatus: "done",
-          title: task.title,
-        },
-        { waitForHandlers: true },
-      );
-    }
-
-    expect(receivedEvents()).toEqual([
-      {
-        type: "task.status_changed",
-        workspaceId: enabled.workspace.id,
-        projectId: enabled.project.id,
-        taskId: enabled.task.id,
-        actorId: enabled.user.id,
-        from: "to-do",
-        to: "done",
-      },
-    ]);
-  });
-
-  it("bridges a real status change made through the API", async () => {
+  it("bridges status changes only for the workspace that enabled the plugin", async () => {
     const { user, workspace, project, task } = await workspaceWithAdmin();
     mockAuthenticatedSession(user);
     const { app } = createApp();
@@ -488,13 +467,17 @@ describe("plugin host API", () => {
       json("PUT", { enabled: true }),
     );
 
+    const disabled = await workspaceWithAdmin();
+    await publishStatusChange(disabled);
+    expect(receivedEvents()).toEqual([]);
+
     const response = await app.request(
       `/api/task/status/${task.id}`,
       json("PUT", { status: "done" }),
     );
     expect(response.status).toBe(200);
     await vi.waitFor(() => expect(receivedEvents()).toHaveLength(1));
-    expect(receivedEvents()[0]).toMatchObject({
+    expect(receivedEvents()[0]).toEqual({
       type: "task.status_changed",
       workspaceId: workspace.id,
       projectId: project.id,
@@ -539,24 +522,6 @@ describe("plugin host API", () => {
 });
 
 describe("official plugins", () => {
-  async function publishStatusChange(
-    fixture: Awaited<ReturnType<typeof workspaceWithAdmin>>,
-  ) {
-    await publishEvent(
-      "task.status_changed",
-      {
-        taskId: fixture.task.id,
-        projectId: fixture.project.id,
-        workspaceId: fixture.workspace.id,
-        userId: fixture.user.id,
-        oldStatus: "to-do",
-        newStatus: "done",
-        title: fixture.task.title,
-      },
-      { waitForHandlers: true },
-    );
-  }
-
   it("is on in workspaces that never changed it", async () => {
     const first = await workspaceWithAdmin();
     const second = await workspaceWithAdmin();
@@ -663,7 +628,6 @@ describe("project.moved", () => {
   }
 
   it.each([
-    { enabledIn: ["source"], delivered: 1 },
     { enabledIn: ["target"], delivered: 1 },
     { enabledIn: ["source", "target"], delivered: 1 },
     { enabledIn: [], delivered: 0 },
@@ -843,7 +807,7 @@ describe("project.moved", () => {
     expect(receivedEvents()).toEqual([]);
   });
 
-  it("bridges a real project move made through the API", async () => {
+  it("bridges a project move through the API for a plugin enabled only at the source", async () => {
     const { user, workspace, project, target } =
       await projectBetweenWorkspaces();
     mockAuthenticatedSession(user);

@@ -82,27 +82,6 @@ describe("API integration: back-channel logout", () => {
     vi.unstubAllGlobals();
   });
 
-  it("ends only the subject's sessions with the provider session ID", async () => {
-    const user = await seedUser("kc-user-1");
-    const other = await seedUser("kc-user-2");
-    await seedSession(user.id, "kc-session-1");
-    const otherProviderSession = await seedSession(user.id, "kc-session-2");
-    const withoutSid = await seedSession(user.id);
-    const otherUser = await seedSession(other.id, "kc-session-1");
-
-    const response = await postLogoutToken(
-      createApp().app,
-      signLogoutToken(issuer, { sub: "kc-user-1", sid: "kc-session-1" }),
-    );
-
-    expect(response.status).toBe(200);
-    expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(await response.text()).toBe("");
-    expect(await remainingSessionIds()).toEqual(
-      [otherProviderSession, withoutSid, otherUser].sort(),
-    );
-  });
-
   it("ends the sessions with the provider session ID when no subject is sent", async () => {
     const user = await seedUser("kc-user-1");
     const other = await seedUser("kc-user-2");
@@ -188,10 +167,13 @@ describe("API integration: back-channel logout", () => {
     expect(await remainingSessionIds()).toEqual([kept]);
   });
 
-  it("closes only the ended session's realtime connections while the user has another session", async () => {
+  it("ends only sessions and sockets matching both subject and provider session ID", async () => {
     const user = await seedUser("kc-user-1");
+    const other = await seedUser("kc-user-2");
     const ended = await seedSession(user.id, "kc-session-1");
     const kept = await seedSession(user.id, "kc-session-2");
+    const withoutSid = await seedSession(user.id);
+    const otherUser = await seedSession(other.id, "kc-session-1");
     const endedSocket = fakeSocket();
     const keptSocket = fakeSocket();
     const connections = [
@@ -205,7 +187,11 @@ describe("API integration: back-channel logout", () => {
       );
 
       expect(response.status).toBe(200);
-      expect(await remainingSessionIds()).toEqual([kept]);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(await response.text()).toBe("");
+      expect(await remainingSessionIds()).toEqual(
+        [kept, withoutSid, otherUser].sort(),
+      );
       expect(endedSocket.close).toHaveBeenCalledWith(
         SESSION_ENDED_CLOSE_CODE,
         "Session ended",
@@ -302,6 +288,21 @@ describe("API integration: back-channel logout", () => {
 
     expect(response.status).toBe(404);
     expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("keeps the session when the provider does not advertise the token's signing algorithm", async () => {
+    const provider = enableBackchannelLogout(["ES256"]);
+    const user = await seedUser("kc-user-1");
+    const kept = await seedSession(user.id);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const response = await postLogoutToken(
+      createApp().app,
+      signLogoutToken(provider.issuer, { sub: "kc-user-1" }),
+    );
+
+    expect(response.status).toBe(400);
+    expect(await remainingSessionIds()).toEqual([kept]);
   });
 
   it("rejects a token for another client without recording it", async () => {

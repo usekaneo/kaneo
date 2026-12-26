@@ -157,7 +157,9 @@ describe("API integration: calendar feeds", () => {
       .insert(schema.labelTable)
       .values({ ...label, name: "Renamed", taskId: later.id });
     expect(await calendar(legacy)).toContain("SUMMARY:Later provider");
-    expect(await calendar(current)).not.toContain("SUMMARY:Later provider");
+    const currentRenamed = await calendar(current);
+    expect(currentRenamed).toContain("SUMMARY:Assigned");
+    expect(currentRenamed).not.toContain("SUMMARY:Later provider");
     await db
       .update(schema.labelTable)
       .set({ deletionStartedAt: new Date() })
@@ -166,6 +168,9 @@ describe("API integration: calendar feeds", () => {
     await db
       .delete(schema.labelTable)
       .where(eq(schema.labelTable.id, definition.id));
+    const deleted = await calendar(current);
+    expect(deleted).toContain("BEGIN:VCALENDAR");
+    expect(deleted).not.toContain("BEGIN:VEVENT");
     await db.insert(schema.labelTable).values({ ...label, name: "Renamed" });
     expect(await calendar(legacy)).not.toContain("BEGIN:VEVENT");
     expect(await calendar(current)).not.toContain("BEGIN:VEVENT");
@@ -461,38 +466,6 @@ describe("API integration: calendar feeds", () => {
       expect(text.endsWith("END:VCALENDAR\r\n")).toBe(true);
     },
   );
-
-  it("preserves label renames and never broadens the feed when labels are deleted", async () => {
-    const { member, project, labels, app, create } = await setup();
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        title: "Release task",
-        projectId: project.id,
-        dueDate: new Date(),
-      })
-      .returning();
-    await db.insert(schema.labelTable).values({
-      name: labels[0].name,
-      workspaceLabelId: labels[0].id,
-      color: "gray",
-      workspaceId: member.workspace.id,
-      taskId: task.id,
-    });
-    const feed = (await (
-      await create({ labelIds: [labels[0].id] })
-    ).json()) as Feed;
-    await updateLabel(labels[0].id, "Renamed", "gray");
-    expect(await (await app.request(feedPath(feed))).text()).toContain(
-      "SUMMARY:Release task",
-    );
-    await db
-      .delete(schema.labelTable)
-      .where(eq(schema.labelTable.id, labels[0].id));
-    const result = await (await app.request(feedPath(feed))).text();
-    expect(result).toContain("BEGIN:VCALENDAR");
-    expect(result).not.toContain("BEGIN:VEVENT");
-  });
 
   it.each([true, false])(
     "keeps feeds stable after a task label is removed (workspace definition: %s)",

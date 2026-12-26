@@ -106,23 +106,24 @@ beforeEach(async () => {
   mocks.labels = new Set(["status:planned", "priority:low", "keep"]);
 });
 
+// GitHub covers both orders of the shared initialization race. Gitea can
+// fail in separate list and remove requests, and GitLab writes labels as CSV.
 it.each(
   (["github", "gitea", "gitlab"] as const).flatMap((provider) =>
     (["status", "priority"] as const).flatMap((field) =>
-      (field === "priority"
-        ? [
-            false,
-            true,
-            "clear",
-            "read-error",
-            "initialization",
-            "initialization-waits",
-            ...(provider === "gitea"
-              ? ["initialization-list-error", "initialization-remove-error"]
-              : []),
-          ]
-        : [false, true, "initialization", "initialization-waits"]
-      ).map((overlap) => ({ provider, field, overlap })),
+      [
+        false,
+        ...(field === "priority" ? ["clear", "read-error"] : []),
+        ...(provider === "github"
+          ? [true, "initialization", "initialization-waits"]
+          : []),
+        ...(provider === "gitlab" && field === "priority"
+          ? ["initialization"]
+          : []),
+        ...(provider === "gitea" && field === "priority"
+          ? ["initialization-list-error", "initialization-remove-error"]
+          : []),
+      ].map((overlap) => ({ provider, field, overlap })),
     ),
   ),
 )(

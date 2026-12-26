@@ -14,8 +14,18 @@ import { projectAccessApi } from "./helpers/project-access/project-access-api";
 
 beforeEach(resetTestDatabase);
 
-async function snapshot(response: Response) {
-  return { status: response.status, body: await response.text() };
+async function expectSameNotFound(
+  hidden: Response,
+  missing: Response,
+  message: string,
+) {
+  expect(hidden.status).toBe(404);
+  expect(missing.status).toBe(404);
+  expect(await readErrorBody(missing.clone())).toMatchObject({
+    message,
+    code: "NOT_FOUND",
+  });
+  expect(await hidden.text()).toBe(await missing.text());
 }
 
 async function workspaceWithTask(role = "owner") {
@@ -27,20 +37,7 @@ async function workspaceWithTask(role = "owner") {
   return { ...member, project: project.project, task };
 }
 
-describe("missing and deleted resources return 404", () => {
-  it("returns 404 for a project that never existed", async () => {
-    const own = await workspaceWithTask();
-    mockAuthenticatedSession(own.user);
-
-    const response = await projectAccessApi()(`/project/${randomUUID()}`);
-
-    expect(response.status).toBe(404);
-    expect(await readErrorBody(response)).toMatchObject({
-      message: "Project not found",
-      code: "NOT_FOUND",
-    });
-  });
-
+describe("deleted resources and invalid requests", () => {
   it("returns 404 for a deleted project", async () => {
     const own = await workspaceWithTask();
     mockAuthenticatedSession(own.user);
@@ -66,19 +63,6 @@ describe("missing and deleted resources return 404", () => {
     expect(response.status).toBe(404);
     expect(await readErrorBody(response)).toMatchObject({
       message: "Project not found",
-      code: "NOT_FOUND",
-    });
-  });
-
-  it("returns 404 for a task that never existed", async () => {
-    const own = await workspaceWithTask();
-    mockAuthenticatedSession(own.user);
-
-    const response = await projectAccessApi()(`/task/${randomUUID()}`);
-
-    expect(response.status).toBe(404);
-    expect(await readErrorBody(response)).toMatchObject({
-      message: "Task not found",
       code: "NOT_FOUND",
     });
   });
@@ -111,21 +95,6 @@ describe("missing and deleted resources return 404", () => {
     expect(response.status).toBe(404);
     expect(await readErrorBody(response)).toMatchObject({
       message: "Task not found",
-      code: "NOT_FOUND",
-    });
-  });
-
-  it("returns 404 for a workspace that does not exist", async () => {
-    const own = await workspaceWithTask();
-    mockAuthenticatedSession(own.user);
-
-    const response = await projectAccessApi()(
-      `/project?workspaceId=workspace-${randomUUID()}`,
-    );
-
-    expect(response.status).toBe(404);
-    expect(await readErrorBody(response)).toMatchObject({
-      message: "Workspace not found",
       code: "NOT_FOUND",
     });
   });
@@ -171,14 +140,13 @@ describe("resources in another workspace look missing", () => {
     mockAuthenticatedSession(own.user);
     const request = projectAccessApi();
 
-    const hidden = await snapshot(
-      await request(`/project/${foreign.project.id}`),
+    const hidden = await request(`/project/${foreign.project.id}`);
+    expect(await hidden.clone().text()).not.toContain(foreign.project.name);
+    await expectSameNotFound(
+      hidden,
+      await request(`/project/${randomUUID()}`),
+      "Project not found",
     );
-    const missing = await snapshot(await request(`/project/${randomUUID()}`));
-
-    expect(hidden).toEqual(missing);
-    expect(hidden.status).toBe(404);
-    expect(hidden.body).not.toContain(foreign.project.name);
   });
 
   it("answers a foreign task exactly like a missing one", async () => {
@@ -187,11 +155,11 @@ describe("resources in another workspace look missing", () => {
     mockAuthenticatedSession(own.user);
     const request = projectAccessApi();
 
-    const hidden = await snapshot(await request(`/task/${foreign.task.id}`));
-    const missing = await snapshot(await request(`/task/${randomUUID()}`));
-
-    expect(hidden).toEqual(missing);
-    expect(hidden.status).toBe(404);
+    await expectSameNotFound(
+      await request(`/task/${foreign.task.id}`),
+      await request(`/task/${randomUUID()}`),
+      "Task not found",
+    );
   });
 
   it("answers a foreign task mutation exactly like a missing one", async () => {
@@ -201,15 +169,11 @@ describe("resources in another workspace look missing", () => {
     const request = projectAccessApi();
     const body = { title: "Renamed" };
 
-    const hidden = await snapshot(
+    await expectSameNotFound(
       await request(`/task/title/${foreign.task.id}`, { method: "PUT", body }),
-    );
-    const missing = await snapshot(
       await request(`/task/title/${randomUUID()}`, { method: "PUT", body }),
+      "Task not found",
     );
-
-    expect(hidden).toEqual(missing);
-    expect(hidden.status).toBe(404);
   });
 
   it("answers a foreign workspace exactly like a missing one", async () => {
@@ -218,15 +182,11 @@ describe("resources in another workspace look missing", () => {
     mockAuthenticatedSession(own.user);
     const request = projectAccessApi();
 
-    const hidden = await snapshot(
+    await expectSameNotFound(
       await request(`/project?workspaceId=${foreign.workspace.id}`),
-    );
-    const missing = await snapshot(
       await request(`/project?workspaceId=workspace-${randomUUID()}`),
+      "Workspace not found",
     );
-
-    expect(hidden).toEqual(missing);
-    expect(hidden.status).toBe(404);
   });
 });
 

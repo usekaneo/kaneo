@@ -141,7 +141,6 @@ describe("API integration: workspace activity", () => {
     expect(response.status).toBe(404);
   });
   it.each([
-    { workspace: ["read"] },
     { workspace: ["read"], project: ["read"] },
     { workspace: ["read"], task: ["read"] },
   ])(

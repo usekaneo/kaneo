@@ -51,41 +51,6 @@ describe("API integration: label detach/attach", () => {
     initEventSubscribers();
   });
 
-  it("allows a workspace definition and a task assignment with the same name to coexist", async () => {
-    const member = await createWorkspaceMember();
-    const { project } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-    });
-    const [task] = await seedTask(member.user.id, project.id);
-
-    const [workspaceLabel] = await db
-      .insert(schema.labelTable)
-      .values({
-        name: "Bug",
-        color: "#ef4444",
-        workspaceId: member.workspace.id,
-        taskId: null,
-      })
-      .returning();
-
-    const [taskCopy] = await db
-      .insert(schema.labelTable)
-      .values({
-        name: "Bug",
-        color: "#ef4444",
-        workspaceId: member.workspace.id,
-        taskId: task.id,
-      })
-      .returning();
-
-    const allLabels = await db.query.labelTable.findMany({
-      where: eq(schema.labelTable.workspaceId, member.workspace.id),
-    });
-    expect(allLabels).toHaveLength(2);
-    expect(workspaceLabel.taskId).toBeNull();
-    expect(taskCopy.taskId).toBe(task.id);
-  });
-
   it("attaches a label to a task without mutating the workspace definition", async () => {
     const member = await createWorkspaceMember();
     const { project } = await createProjectFixture({
@@ -136,7 +101,7 @@ describe("API integration: label detach/attach", () => {
     expect(taskCopy?.taskId).toBe(task.id);
   });
 
-  it("makes repeated attachment idempotent without creating duplicates", async () => {
+  it("does not duplicate the task copy or its assignment event on reattachment", async () => {
     const member = await createWorkspaceMember();
     const { project } = await createProjectFixture({
       workspaceId: member.workspace.id,
@@ -156,19 +121,18 @@ describe("API integration: label detach/attach", () => {
     mockAuthenticatedSession(member.user);
     const { app } = createApp();
 
-    const first = await app.request(`/api/label/${label.id}/task`, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ taskId: task.id }),
-    });
-    expect(first.status).toBe(200);
-
-    const second = await app.request(`/api/label/${label.id}/task`, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ taskId: task.id }),
-    });
-    expect(second.status).toBe(200);
+    const attach = () =>
+      app.request(`/api/label/${label.id}/task`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ taskId: task.id }),
+      });
+    expect((await attach()).status).toBe(200);
+    recordedEvents.length = 0;
+    expect((await attach()).status).toBe(200);
+    expect(
+      recordedEvents.filter((event) => event.type === "task.label_assigned"),
+    ).toHaveLength(0);
 
     const allLabels = await db.query.labelTable.findMany({
       where: and(
@@ -180,49 +144,7 @@ describe("API integration: label detach/attach", () => {
     expect(allLabels.filter((l) => l.taskId === task.id)).toHaveLength(1);
   });
 
-  it("does not republish task.label_assigned when re-attaching the same workspace label", async () => {
-    const member = await createWorkspaceMember();
-    const { project } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-    });
-    const [task] = await seedTask(member.user.id, project.id);
-
-    const [label] = await db
-      .insert(schema.labelTable)
-      .values({
-        name: "Bug",
-        color: "#ef4444",
-        workspaceId: member.workspace.id,
-        taskId: null,
-      })
-      .returning();
-
-    mockAuthenticatedSession(member.user);
-    const { app } = createApp();
-
-    const first = await app.request(`/api/label/${label.id}/task`, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ taskId: task.id }),
-    });
-    expect(first.status).toBe(200);
-
-    recordedEvents.length = 0;
-
-    const second = await app.request(`/api/label/${label.id}/task`, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ taskId: task.id }),
-    });
-    expect(second.status).toBe(200);
-
-    const assignedEvents = recordedEvents.filter(
-      (e) => e.type === "task.label_assigned",
-    );
-    expect(assignedEvents).toHaveLength(0);
-  });
-
-  it("detaches a label by deleting the task assignment and leaves the workspace definition intact", async () => {
+  it("detaches only the task copy and allows the same label to be reattached", async () => {
     const member = await createWorkspaceMember();
     const { project } = await createProjectFixture({
       workspaceId: member.workspace.id,
@@ -260,55 +182,7 @@ describe("API integration: label detach/attach", () => {
     const remaining = await db.query.labelTable.findMany({
       where: eq(schema.labelTable.workspaceId, member.workspace.id),
     });
-    expect(remaining).toHaveLength(1);
-    expect(remaining[0].id).toBe(workspaceLabel.id);
-    expect(remaining[0].taskId).toBeNull();
-  });
-
-  it("does not violate label_workspace_name_unique after detachment", async () => {
-    const member = await createWorkspaceMember();
-    const { project } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-    });
-    const [task] = await seedTask(member.user.id, project.id);
-
-    const [workspaceLabel] = await db
-      .insert(schema.labelTable)
-      .values({
-        name: "Bug",
-        color: "#ef4444",
-        workspaceId: member.workspace.id,
-        taskId: null,
-      })
-      .returning();
-
-    const [taskCopy] = await db
-      .insert(schema.labelTable)
-      .values({
-        name: "Bug",
-        color: "#ef4444",
-        workspaceId: member.workspace.id,
-        taskId: task.id,
-      })
-      .returning();
-
-    mockAuthenticatedSession(member.user);
-    const { app } = createApp();
-
-    const detachResponse = await app.request(`/api/label/${taskCopy.id}/task`, {
-      method: "DELETE",
-    });
-    expect(detachResponse.status).toBe(200);
-
-    const workspaceRows = await db.query.labelTable.findMany({
-      where: and(
-        eq(schema.labelTable.workspaceId, member.workspace.id),
-        eq(schema.labelTable.name, "Bug"),
-      ),
-    });
-    const workspaceDefinitions = workspaceRows.filter((l) => l.taskId === null);
-    expect(workspaceDefinitions).toHaveLength(1);
-    expect(workspaceDefinitions[0].id).toBe(workspaceLabel.id);
+    expect(remaining).toEqual([workspaceLabel]);
 
     await db.insert(schema.labelTable).values({
       name: "Bug",

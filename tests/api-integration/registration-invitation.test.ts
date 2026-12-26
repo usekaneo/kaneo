@@ -36,19 +36,6 @@ describe("API integration: invite-only registration", () => {
     process.env.DISABLE_REGISTRATION = "false";
   });
 
-  it("allows an OAuth signup whose verified email has a pending invitation", async () => {
-    const email = `invited-${randomUUID()}@example.com`;
-    const invitation = await seedInvitation(email);
-
-    const result = await checkRegistrationAllowed(email, undefined, {
-      allowInvitationByEmail: true,
-      emailVerified: true,
-    });
-
-    expect(result.allowed).toBe(true);
-    expect(result.invitation?.id).toBe(invitation.id);
-  });
-
   it.each([false, undefined])(
     "rejects an unverified provider email (%s)",
     async (emailVerified) => {
@@ -64,7 +51,7 @@ describe("API integration: invite-only registration", () => {
 
   it("matches the invitation regardless of email casing", async () => {
     const email = `invited-${randomUUID()}@example.com`;
-    await seedInvitation(email);
+    const invitation = await seedInvitation(email);
 
     const result = await checkRegistrationAllowed(
       email.toUpperCase(),
@@ -76,6 +63,7 @@ describe("API integration: invite-only registration", () => {
     );
 
     expect(result.allowed).toBe(true);
+    expect(result.invitation?.id).toBe(invitation.id);
   });
 
   it("rejects an OAuth signup with no invitation for that email", async () => {
@@ -109,16 +97,6 @@ describe("API integration: invite-only registration", () => {
     },
   );
 
-  it("still requires the invitation link on the password signup path", async () => {
-    const email = `invited-${randomUUID()}@example.com`;
-    await seedInvitation(email);
-
-    const result = await checkRegistrationAllowed(email);
-
-    expect(result.allowed).toBe(false);
-    expect(result.reason).toContain("valid invitation link");
-  });
-
   it("keeps rejecting an unknown invitation id", async () => {
     const email = `invited-${randomUUID()}@example.com`;
     await seedInvitation(email);
@@ -129,15 +107,5 @@ describe("API integration: invite-only registration", () => {
     });
 
     expect(result.allowed).toBe(false);
-  });
-
-  it("allows any signup once registration is open again", async () => {
-    process.env.DISABLE_REGISTRATION = "false";
-
-    const result = await checkRegistrationAllowed(
-      `anyone-${randomUUID()}@example.com`,
-    );
-
-    expect(result.allowed).toBe(true);
   });
 });

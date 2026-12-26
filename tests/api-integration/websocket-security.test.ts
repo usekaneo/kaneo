@@ -184,25 +184,6 @@ describe.each(["project", "user"])("%s WebSocket", (endpoint) => {
       (await connect(path(), { origin: "http://localhost:5173" })).status,
     ).toBe(401);
   });
-  it.each(["text", "binary", "fragmented"])(
-    "rejects oversized %s messages before application delivery",
-    async (kind) => {
-      const { socket, status } = await connect(path(), {
-        cookie: "test-session=valid",
-        origin: "http://localhost:5173",
-      });
-      expect(status).toBe(101);
-      const closed = once(socket, "close");
-      if (kind === "fragmented") {
-        socket.send("a".repeat(40), { fin: false });
-        socket.send("b".repeat(40), { fin: true });
-      } else {
-        socket.send(kind === "binary" ? Buffer.alloc(65) : "a".repeat(65));
-      }
-      expect((await closed)[0]).toBe(1009);
-      expect(handleWebSocketMessage).not.toHaveBeenCalled();
-    },
-  );
   it.each([
     ["unsupported JSON", '{"type":"other"}', 1008],
     ["malformed JSON", "{", 1008],
@@ -226,6 +207,26 @@ describe.each(["project", "user"])("%s WebSocket", (endpoint) => {
     },
   );
 });
+
+it.each(["text", "binary", "fragmented"])(
+  "rejects oversized %s messages before application delivery",
+  async (kind) => {
+    const { socket, status } = await connect(projectId, {
+      cookie: "test-session=valid",
+      origin: "http://localhost:5173",
+    });
+    expect(status).toBe(101);
+    const closed = once(socket, "close");
+    if (kind === "fragmented") {
+      socket.send("a".repeat(40), { fin: false });
+      socket.send("b".repeat(40), { fin: true });
+    } else {
+      socket.send(kind === "binary" ? Buffer.alloc(65) : "a".repeat(65));
+    }
+    expect((await closed)[0]).toBe(1009);
+    expect(handleWebSocketMessage).not.toHaveBeenCalled();
+  },
+);
 
 it("preserves user event delivery after keepalive", async () => {
   const { socket, status } = await connect("user", {

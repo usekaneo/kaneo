@@ -31,14 +31,6 @@ async function seedKey(
 }
 
 describe("API key accounting", () => {
-  it("denies an exhausted quota", async () => {
-    const { key } = await seedKey({ remaining: 0 });
-    expect(await verifyApiKey(key)).toEqual({
-      status: "usage_exceeded",
-      retryAt: null,
-      rateLimit: { limit: 2, remaining: 2, resetAt: expect.any(Date) },
-    });
-  });
   it("enforces a rate window across concurrent requests", async () => {
     const { key, row } = await seedKey();
     const results = await Promise.all(

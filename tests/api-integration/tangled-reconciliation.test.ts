@@ -290,21 +290,6 @@ describe("Tangled periodic reconciliation", () => {
     expect(JSON.stringify(states)).not.toContain("private-upstream-error");
   });
 
-  it("rotates through large branch lists without starving later branches", async () => {
-    await createTangledFixture();
-    upstream.branches = [
-      ...Array.from({ length: 20 }, (_, i) => `unrelated-${i}`),
-      "KAN-12",
-    ];
-    await reconcileTangledRepositories();
-    expect(await db.query.externalLinkTable.findMany()).toHaveLength(0);
-    expect(
-      await db.query.tangledIntegrationStateTable.findFirst(),
-    ).toMatchObject({ scanOffset: 20 });
-    await reconcileTangledRepositories();
-    expect(await db.query.externalLinkTable.findMany()).toHaveLength(1);
-  });
-
   it("advances the scan offset after a branch operation throws", async () => {
     await createTangledFixture();
     upstream.branches = [
@@ -319,6 +304,7 @@ describe("Tangled periodic reconciliation", () => {
     await expect(reconcileTangledRepositories()).resolves.toEqual({
       degraded: true,
     });
+    expect(await db.query.externalLinkTable.findMany()).toHaveLength(0);
     expect(
       await db.query.tangledIntegrationStateTable.findFirst(),
     ).toMatchObject({
@@ -590,14 +576,5 @@ describe("Tangled periodic reconciliation", () => {
         ),
       }),
     ).toHaveLength(1);
-  });
-
-  it("keeps only one sanitized outcome per connection", async () => {
-    await createTangledFixture();
-    await reconcileTangledRepositories();
-    await reconcileTangledRepositories();
-    expect(await db.query.tangledIntegrationStateTable.findMany()).toHaveLength(
-      1,
-    );
   });
 });

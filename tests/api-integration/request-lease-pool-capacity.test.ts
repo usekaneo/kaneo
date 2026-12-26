@@ -20,13 +20,6 @@ vi.mock("../../apps/api/src/plugins/github/utils/sync-label-to-github", () => ({
 vi.stubEnv("DATABASE_POOL_MAX", "2");
 afterAll(() => vi.unstubAllEnvs());
 
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((r) => {
-    resolve = r;
-  });
-  return { promise, resolve };
-}
 beforeEach(async () => {
   await resetTestDatabase();
   github.mockReset().mockResolvedValue();
@@ -64,7 +57,7 @@ describe("request leases with DATABASE_POOL_MAX=2", () => {
     const remove = (id: string) =>
       app.request(`/api/label/${id}`, { method: "DELETE" });
 
-    const gate = deferred();
+    const gate = Promise.withResolvers<void>();
     github.mockImplementationOnce(() => gate.promise);
     const admitted = remove(first.id);
     try {

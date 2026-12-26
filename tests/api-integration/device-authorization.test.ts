@@ -3,92 +3,44 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
+import { signUpWithSession } from "./helpers/auth-session";
 import { resetTestDatabase } from "./helpers/database";
 import { createWorkspaceMember } from "./helpers/fixtures";
 
 const origin = "http://localhost:5173";
 
-function mergeCookieJar(cookieJar: string, res: Response): string {
-  const incoming = res.headers.getSetCookie?.() ?? [];
-  if (incoming.length === 0) {
-    return cookieJar;
-  }
-  const pairs = incoming.map((c) => c.split(";")[0]).filter(Boolean);
-  const prefix = cookieJar ? `${cookieJar}; ` : "";
-  return `${prefix}${pairs.join("; ")}`;
-}
-
-async function hashApiKeyForTest(key: string): Promise<string> {
-  const hash = createHash("sha256").update(key).digest();
-  return hash
-    .toString("base64")
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=/g, "");
-}
-
-async function signUpAndGetCookie(
+async function createSignedInWorkspace(
   app: ReturnType<typeof createApp>["app"],
-  email: string,
-  password: string,
-): Promise<string> {
-  let jar = "csrf=1";
-  const signUp = await app.request("/api/auth/sign-up/email", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      Origin: origin,
-      Cookie: jar,
-    },
-    body: JSON.stringify({
-      name: "Device flow user",
-      email,
-      password,
-    }),
+) {
+  const { cookies, userId } = await signUpWithSession(app, {
+    email: `device-${randomUUID()}@example.com`,
+    name: "Device flow user",
   });
-
-  expect(signUp.status).toBe(200);
-  jar = mergeCookieJar(jar, signUp);
-
-  const signIn = await app.request("/api/auth/sign-in/email", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      Origin: origin,
-      Cookie: jar,
-    },
-    body: JSON.stringify({ email, password }),
+  const session = await app.request("/api/auth/get-session", {
+    headers: { Cookie: cookies, Origin: origin },
   });
+  expect(session.status).toBe(200);
+  expect(await session.json()).toMatchObject({ user: { id: userId } });
 
-  expect(signIn.status).toBe(200);
-  jar = mergeCookieJar(jar, signIn);
-  return jar;
+  const workspaceId = `ws-${randomUUID()}`;
+  await db.insert(schema.workspaceTable).values({
+    id: workspaceId,
+    name: "Device test workspace",
+    slug: `slug-${randomUUID()}`,
+    createdAt: new Date(),
+  });
+  await db.insert(schema.workspaceUserTable).values({
+    workspaceId,
+    userId,
+    role: "owner",
+    joinedAt: new Date(),
+  });
+  return { cookieJar: cookies, workspaceId };
 }
 
 describe("API integration: device authorization (RFC 8628)", () => {
   beforeEach(async () => {
     await resetTestDatabase();
-  });
-
-  it("returns device and user codes for an allowed client_id", async () => {
-    const { app } = createApp();
-
-    const res = await app.request("/api/auth/device/code", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        Origin: origin,
-      },
-      body: JSON.stringify({ client_id: "kaneo-cli" }),
-    });
-
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as Record<string, unknown>;
-    expect(body.device_code).toEqual(expect.any(String));
-    expect(body.user_code).toEqual(expect.any(String));
-    expect(body.verification_uri).toEqual(expect.any(String));
-    expect(body.interval).toEqual(expect.any(Number));
-    expect(body.expires_in).toEqual(expect.any(Number));
   });
 
   it("rejects disallowed client_id", async () => {
@@ -140,40 +92,8 @@ describe("API integration: device authorization (RFC 8628)", () => {
   });
 
   it("issues an access token after approval and allows API access with Bearer", async () => {
-    const email = `device-${randomUUID()}@example.com`;
-    const password = "device-flow-password-12345";
-
     const { app } = createApp();
-    const cookieJar = await signUpAndGetCookie(app, email, password);
-
-    const sessionRes = await app.request("/api/auth/get-session", {
-      headers: {
-        Cookie: cookieJar,
-        Origin: origin,
-      },
-    });
-    expect(sessionRes.status).toBe(200);
-    const sessionJson = (await sessionRes.json()) as {
-      user?: { id: string };
-    };
-    const userId = sessionJson.user?.id;
-    if (!userId) {
-      throw new Error("expected session user id after sign-in");
-    }
-
-    const workspaceId = `ws-${randomUUID()}`;
-    await db.insert(schema.workspaceTable).values({
-      id: workspaceId,
-      name: "Device test workspace",
-      slug: `slug-${randomUUID()}`,
-      createdAt: new Date(),
-    });
-    await db.insert(schema.workspaceUserTable).values({
-      workspaceId,
-      userId,
-      role: "owner",
-      joinedAt: new Date(),
-    });
+    const { cookieJar, workspaceId } = await createSignedInWorkspace(app);
 
     const codeRes = await app.request("/api/auth/device/code", {
       method: "POST",
@@ -189,6 +109,14 @@ describe("API integration: device authorization (RFC 8628)", () => {
       user_code: string;
       interval: number;
     };
+
+    expect(devicePayload).toMatchObject({
+      device_code: expect.any(String),
+      user_code: expect.any(String),
+      verification_uri: expect.any(String),
+      interval: expect.any(Number),
+      expires_in: expect.any(Number),
+    });
 
     // better-auth >= 1.6.11 requires the authenticated user to first claim the
     // code (GET /device?user_code=...) before it can be approved.
@@ -280,7 +208,7 @@ describe("API integration: device authorization (RFC 8628)", () => {
     const member = await createWorkspaceMember();
 
     const rawKey = `kaneo_test_${randomUUID()}`;
-    const hashed = await hashApiKeyForTest(rawKey);
+    const hashed = createHash("sha256").update(rawKey).digest("base64url");
     const now = new Date();
 
     await db.insert(schema.apikeyTable).values({
@@ -314,69 +242,9 @@ describe("API integration: device authorization (RFC 8628)", () => {
     expect(rows.length).toBe(1);
   });
 
-  it("accepts a created API key Bearer on auth routes", async () => {
-    const member = await createWorkspaceMember();
-    const rawKey =
-      randomUUID().replace(/-/g, "") + randomUUID().replace(/-/g, "");
-    const hashed = await hashApiKeyForTest(rawKey);
-    const now = new Date();
-
-    await db.insert(schema.apikeyTable).values({
-      referenceId: member.user.id,
-      userId: member.user.id,
-      key: hashed,
-      name: "auth route api key",
-      start: rawKey.slice(0, 12),
-      createdAt: now,
-      updatedAt: now,
-    });
-
-    const { app } = createApp();
-
-    const authRouteRes = await app.request("/api/auth/organization/list", {
-      headers: {
-        Authorization: `Bearer ${rawKey}`,
-      },
-    });
-
-    expect(authRouteRes.status).toBe(200);
-  });
-
   it("rejects an invalid Bearer token even when a valid session cookie is present", async () => {
-    const email = `device-bearer-${randomUUID()}@example.com`;
-    const password = "device-flow-password-12345";
-
     const { app } = createApp();
-    const cookieJar = await signUpAndGetCookie(app, email, password);
-
-    const sessionRes = await app.request("/api/auth/get-session", {
-      headers: {
-        Cookie: cookieJar,
-        Origin: origin,
-      },
-    });
-    expect(sessionRes.status).toBe(200);
-    const sessionJson = (await sessionRes.json()) as {
-      user?: { id: string };
-    };
-    const userId = sessionJson.user?.id;
-    if (!userId) {
-      throw new Error("expected session user id after sign-in");
-    }
-
-    const workspaceId = `ws-${randomUUID()}`;
-    await db.insert(schema.workspaceTable).values({
-      id: workspaceId,
-      name: "Bearer fallback workspace",
-      slug: `slug-${randomUUID()}`,
-      createdAt: new Date(),
-    });
-    await db.insert(schema.workspaceUserTable).values({
-      workspaceId,
-      userId,
-      role: "owner",
-      joinedAt: new Date(),
-    });
+    const { cookieJar, workspaceId } = await createSignedInWorkspace(app);
 
     const res = await app.request(
       `/api/project?workspaceId=${encodeURIComponent(workspaceId)}`,

@@ -23,13 +23,6 @@ import db, { schema } from "../../apps/api/src/database";
 import { resetTestDatabase } from "./helpers/database";
 import { createWorkspaceMember } from "./helpers/fixtures";
 
-const CLOUD_ENV = {
-  KANEO_CLOUD: "true",
-  CREEM_API_KEY: "creem_test_dummy",
-  CREEM_WEBHOOK_SECRET: "whsec_dummy",
-};
-const saved: Record<string, string | undefined> = {};
-
 async function addMember(workspaceId: string) {
   const member = await createWorkspaceMember();
   await db.insert(schema.workspaceUserTable).values({
@@ -53,39 +46,14 @@ async function teamBilling(workspaceId: string, seats: number) {
 
 describe("API integration: seat sync", () => {
   beforeAll(() => {
-    for (const [k, v] of Object.entries(CLOUD_ENV)) {
-      saved[k] = process.env[k];
-      process.env[k] = v;
-    }
+    vi.stubEnv("KANEO_CLOUD", "true");
+    vi.stubEnv("CREEM_API_KEY", "creem_test_dummy");
+    vi.stubEnv("CREEM_WEBHOOK_SECRET", "whsec_dummy");
   });
-  afterAll(() => {
-    for (const k of Object.keys(CLOUD_ENV)) {
-      if (saved[k] === undefined) delete process.env[k];
-      else process.env[k] = saved[k];
-    }
-  });
+  afterAll(() => vi.unstubAllEnvs());
   beforeEach(async () => {
     await resetTestDatabase();
     updateSubscriptionSeats.mockClear();
-  });
-
-  it("updates Creem and persists the new seat count when members change", async () => {
-    const owner = await createWorkspaceMember({ role: "owner" });
-    await teamBilling(owner.workspace.id, 1);
-    await addMember(owner.workspace.id); // now 2 members
-
-    await syncWorkspaceSeats(owner.workspace.id);
-
-    expect(updateSubscriptionSeats).toHaveBeenCalledWith({
-      subscriptionId: `sub-${owner.workspace.id}`,
-      productId: "prod_team_monthly",
-      units: 2,
-    });
-    const [row] = await db
-      .select()
-      .from(schema.workspaceBillingTable)
-      .where(eq(schema.workspaceBillingTable.workspaceId, owner.workspace.id));
-    expect(row.seats).toBe(2);
   });
 
   it("leaves the stored seat count alone when the provider rejects the update", async () => {

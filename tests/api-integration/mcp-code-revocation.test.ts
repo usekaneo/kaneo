@@ -19,7 +19,7 @@ const origin = "http://localhost:5173";
 
 beforeEach(resetTestDatabase);
 
-async function approve() {
+async function signedInUser() {
   const { app } = createApp();
   const user = await signUpWithSession(app, {
     email: "mcp-user@example.com",
@@ -28,7 +28,12 @@ async function approve() {
   const session = await auth.api.getSession({
     headers: new Headers({ cookie: user.cookies }),
   });
-  if (!session) throw new Error("Expected the approving session");
+  if (!session) throw new Error("Expected a signed-in session");
+  return { app, user, session: session.session };
+}
+
+async function approve() {
+  const { app, user, session } = await signedInUser();
   const client = await registerClient({ redirectUris: [redirectUri] });
   const requestId = await createAuthorizationRequest({
     clientId: client.clientId,
@@ -60,17 +65,24 @@ async function approve() {
         code_verifier: verifier,
       }),
     });
-  return { app, user, session: session.session, client, redeem };
+  return { app, user, session, client, redeem };
 }
 
 describe("MCP authorization session lifetime", () => {
   it("allows a new authorization after the access token expires without keeping unused registrations", async () => {
-    const { client, redeem } = await approve();
+    const { app, client, redeem } = await approve();
     const unused = await registerClient({ redirectUris: [redirectUri] });
     const response = await redeem();
     expect(response.status).toBe(200);
-    const { expires_in } = (await response.json()) as { expires_in: number };
+    const { access_token, expires_in } = (await response.json()) as {
+      access_token: string;
+      expires_in: number;
+    };
     expect(expires_in).toBe(30 * 24 * 60 * 60);
+    const workspace = await app.request("/api/workspace", {
+      headers: { authorization: `Bearer ${access_token}` },
+    });
+    expect(workspace.status).toBe(200);
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       vi.setSystemTime(Date.now() + (expires_in + 1) * 1000);
@@ -102,20 +114,6 @@ describe("MCP authorization session lifetime", () => {
     expect(await db.select().from(schema.sessionTable)).toHaveLength(
       before.length,
     );
-  });
-
-  it("redeems a code approved by a live session and authenticates its token", async () => {
-    const { app, redeem } = await approve();
-    const response = await redeem();
-    expect(response.status).toBe(200);
-    const token = (await response.json()) as { access_token: string };
-    expect(
-      (
-        await app.request("/api/workspace", {
-          headers: { authorization: `Bearer ${token.access_token}` },
-        })
-      ).status,
-    ).toBe(200);
   });
 
   it.each(["revoked", "expired", "banned"])(
@@ -288,7 +286,7 @@ describe("MCP code redemption and concurrent session revocation", () => {
   it.each(["cookie", "bearer", "server"] as const)(
     "preserves the current session through %s revoke-other calls, including expired others",
     async (transport) => {
-      const { app, user, session } = await approve();
+      const { app, user, session } = await signedInUser();
       const unrelated = await signUpWithSession(app, {
         email: "unrelated@example.com",
         name: "Unrelated User",

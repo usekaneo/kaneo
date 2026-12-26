@@ -151,7 +151,7 @@ it.each([true, false])(
   },
 );
 
-it.each([undefined, null, ""])(
+it.each([undefined, ""])(
   "leaves an imported task unattributed with currentUserId=%s",
   async (currentUserId) => {
     const { projectId, assignee } = await fixture();

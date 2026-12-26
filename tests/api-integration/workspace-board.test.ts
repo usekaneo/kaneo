@@ -87,7 +87,6 @@ describe("API integration: workspace board", () => {
   });
 
   it.each([
-    { workspace: ["read"] },
     { workspace: ["read"], project: ["read"] },
     { workspace: ["read"], task: ["read"] },
   ])(

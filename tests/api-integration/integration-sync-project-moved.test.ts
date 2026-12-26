@@ -19,13 +19,9 @@ beforeEach(async () => {
   await resetTestDatabase();
 });
 
-it.each(
-  (["github", "gitea", "gitlab"] as const).flatMap((provider) =>
-    [true, false].map((restricted) => ({ provider, restricted })),
-  ),
-)(
-  "$provider reconciles a project move (restricted=$restricted)",
-  async ({ provider, restricted }) => {
+it.each([true, false])(
+  "reconciles a project move across workspaces (restricted=%s)",
+  async (restricted) => {
     const source = await createWorkspaceMember();
     const target = await createWorkspaceMember();
     await db.insert(schema.workspaceUserTable).values({
@@ -54,7 +50,7 @@ it.each(
       .insert(schema.integrationTable)
       .values({
         projectId: project.id,
-        type: provider,
+        type: "gitea",
         isActive: true,
         config: JSON.stringify({
           syncRules: {
@@ -98,15 +94,15 @@ it.each(
       complete = resolve;
     });
     const reconcile = reconciliation.reconcileProjectSync;
-    const handler = vi
-      .spyOn(reconciliation, "reconcileProjectSync")
-      .mockImplementationOnce(async (...args) => {
+    vi.spyOn(reconciliation, "reconcileProjectSync").mockImplementationOnce(
+      async (...args) => {
         try {
           await reconcile(...args);
         } finally {
           complete();
         }
-      });
+      },
+    );
     const publish = vi.spyOn(events, "publishEvent");
 
     await moveProject(
@@ -117,7 +113,6 @@ it.each(
     );
     await completed;
 
-    expect(handler).toHaveBeenCalledWith(project.id, undefined);
     expect(publish).toHaveBeenCalledWith("project.updated", {
       projectId: project.id,
     });

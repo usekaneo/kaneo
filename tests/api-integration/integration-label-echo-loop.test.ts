@@ -336,34 +336,6 @@ it.each(["github", "gitea"] as const)(
 );
 
 it.each(["github", "gitea"] as const)(
-  "%s replays a provider change when the label lease stays busy",
-  async (provider) => {
-    const f = await setup(provider);
-    const lease = `sync-field-labels:${f.link.id}`;
-    await db.insert(schema.jobLeaseTable).values({
-      name: lease,
-      owner: "slow-reader",
-      expiresAt: new Date(Date.now() + 60_000),
-    });
-    change("unlabeled", "status:to-do");
-    change("labeled", "status:in-review");
-    await f.receive(mocks.deliveries.pop()!);
-    expect(await f.status()).toBe("to-do");
-    expect((await f.metadataOf()).syncLabelFieldsDeferred).toEqual(
-      expect.any(String),
-    );
-
-    await db
-      .delete(schema.jobLeaseTable)
-      .where(eq(schema.jobLeaseTable.name, lease));
-    await replayDeferredLabelFields();
-    expect(await f.status()).toBe("in-review");
-    expect((await f.metadataOf()).syncLabelFieldsDeferred).toBeNull();
-  },
-  15_000,
-);
-
-it.each(["github", "gitea"] as const)(
   "%s defers a transient read failure to replay",
   async (provider) => {
     const f = await setup(provider);
@@ -380,7 +352,7 @@ it.each(["github", "gitea"] as const)(
 );
 
 it.each(["github", "gitea"] as const)(
-  "%s replays a deferred change on a resumed link",
+  "%s replays a change on a resumed link when the label lease stays busy",
   async (provider) => {
     // Resume records the provider's labels as both baselines.
     const f = await setup(provider, {
@@ -397,6 +369,10 @@ it.each(["github", "gitea"] as const)(
     change("labeled", "status:in-review");
     // The webhook still advances the resume baseline from its snapshot.
     await f.receive(mocks.deliveries.pop()!);
+    expect(await f.status()).toBe("to-do");
+    expect((await f.metadataOf()).syncLabelFieldsDeferred).toEqual(
+      expect.any(String),
+    );
     expect((await f.metadataOf()).syncResumeLabelBaseline).toEqual([
       "status:in-review",
     ]);
@@ -405,30 +381,10 @@ it.each(["github", "gitea"] as const)(
       .where(eq(schema.jobLeaseTable.name, lease));
     await replayDeferredLabelFields();
     expect(await f.status()).toBe("in-review");
+    expect((await f.metadataOf()).syncLabelFieldsDeferred).toBeNull();
   },
   15_000,
 );
-
-it("github defers a provider read that outlives the delivery budget", async () => {
-  const f = await setup("github");
-  let release!: () => void;
-  mocks.readGate = new Promise((resolve) => {
-    release = resolve;
-  });
-  change("labeled", "status:in-review");
-  const started = Date.now();
-  await f.receive(mocks.deliveries.shift()!);
-  expect(Date.now() - started).toBeLessThan(3_500);
-  expect((await f.metadataOf()).syncLabelFieldsDeferred).toEqual(
-    expect.any(String),
-  );
-  // The slow read still finishes; replay then confirms the same labels.
-  release();
-  await vi.waitFor(async () => expect(await f.status()).toBe("in-review"));
-  await replayDeferredLabelFields();
-  expect(await f.status()).toBe("in-review");
-  expect((await f.metadataOf()).syncLabelFieldsDeferred).toBeNull();
-}, 20_000);
 
 it("github applies only the event's label on links without a record", async () => {
   mocks.labels = new Set(["status:to-do", "priority:low"]);
@@ -491,7 +447,7 @@ it("gitea still syncs ordinary labels when the issue cannot be read", async () =
   expect((await f.metadataOf()).syncLabelFieldsDeferred).toBeUndefined();
 });
 
-it("replay moves past a link that keeps failing at its deadline", async () => {
+it("replay moves past a link that failed at the previous deadline", async () => {
   const first = await setup("gitea");
   const second = await setup("gitea");
   const [earlier, later] = [first, second].sort((a, b) =>
@@ -509,10 +465,11 @@ it("replay moves past a link that keeps failing at its deadline", async () => {
       .where(eq(schema.externalLinkTable.id, f.link.id));
   vi.useFakeTimers({ toFake: ["Date"] });
   try {
-    // Every read fails transiently and runs past the run's deadline.
+    // The first read fails transiently and runs past the deadline.
     let attempts = 0;
     mocks.onRead = () => {
       attempts++;
+      if (attempts > 1) return;
       vi.setSystemTime(Date.now() + 46_000);
       throw Object.assign(new Error("unavailable"), { status: 503 });
     };
@@ -521,9 +478,13 @@ it("replay moves past a link that keeps failing at its deadline", async () => {
     expect((await earlier!.metadataOf()).syncLabelFieldsDeferred).toBe(
       "queued",
     );
+    expect((await later!.metadataOf()).syncLabelFieldsDeferred).toBe("queued");
     await replayDeferredLabelFields();
     expect(attempts).toBe(2);
-    expect((await later!.metadataOf()).syncLabelFieldsDeferred).toBe("queued");
+    expect((await earlier!.metadataOf()).syncLabelFieldsDeferred).toBe(
+      "queued",
+    );
+    expect((await later!.metadataOf()).syncLabelFieldsDeferred).toBeNull();
   } finally {
     vi.useRealTimers();
   }
@@ -599,6 +560,8 @@ it("github shares one delivery budget across integrations", async () => {
   });
   await replayDeferredLabelFields();
   expect(await statuses()).toEqual(["in-review", "in-review"]);
+  for (const f of [first, second])
+    expect((await f.metadataOf()).syncLabelFieldsDeferred).toBeNull();
 }, 25_000);
 
 it("github keeps an addition deferred while another read is running", async () => {

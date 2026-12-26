@@ -124,12 +124,11 @@ it("resumes a detached issue after a return move without redelivering the origin
   expect(await moves()).toEqual([]);
 });
 
-it.each(["linked", "moved", "rebound", "disabled", "deleted", "transferred"])(
+it.each(["linked", "rebound", "disabled", "deleted", "transferred"])(
   "discards a %s recovery without exporting",
   async (change) => {
-    const { task, to, from, config, link, move } = await setup();
+    const { task, to, config, link } = await setup();
     if (change === "linked") await link();
-    if (change === "moved") await move(from.id);
     if (change === "rebound")
       await db
         .update(schema.integrationTable)

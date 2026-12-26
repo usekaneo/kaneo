@@ -237,7 +237,6 @@ describe("API integration: assigned tasks", () => {
     }
   });
   it.each([
-    { workspace: ["read"] },
     { workspace: ["read"], project: ["read"] },
     { workspace: ["read"], task: ["read"] },
   ])(

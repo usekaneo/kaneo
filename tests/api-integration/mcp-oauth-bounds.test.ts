@@ -42,16 +42,22 @@ function post(
 
 describe("MCP OAuth HTTP resource bounds", () => {
   it.each([
-    { redirect_uris: Array.from({ length: 11 }, () => redirectUri) },
-    { redirect_uris: [redirectUri], client_name: "x".repeat(101) },
-    { redirect_uris: [`https://example.com/${"x".repeat(2048)}`] },
-  ])(
-    "rejects oversized registration fields before storing them: %j",
-    async (body) => {
-      expect((await post("/mcp/register", body)).status).toBe(400);
-      expect(await total("client")).toBe(0);
-    },
-  );
+    [
+      "too many redirect URIs",
+      { redirect_uris: Array.from({ length: 11 }, () => redirectUri) },
+    ],
+    [
+      "an oversized client name",
+      { redirect_uris: [redirectUri], client_name: "x".repeat(101) },
+    ],
+    [
+      "an oversized redirect URI",
+      { redirect_uris: [`https://example.com/${"x".repeat(2048)}`] },
+    ],
+  ])("rejects %s without storing the client", async (_, body) => {
+    expect((await post("/mcp/register", body)).status).toBe(400);
+    expect(await total("client")).toBe(0);
+  });
 
   it("rejects a large actual body even with a misleading Content-Length", async () => {
     const response = await post(
@@ -83,16 +89,6 @@ describe("MCP OAuth HTTP resource bounds", () => {
       );
     }
     expect(await total("request")).toBe(0);
-    const query = new URLSearchParams({
-      response_type: "code",
-      client_id: client.clientId,
-      redirect_uri: redirectUri,
-      code_challenge: challenge,
-      code_challenge_method: "S256",
-      state: "s".repeat(6000),
-    });
-    expect((await mcp.request(`/mcp/authorize?${query}`)).status).toBe(302);
-    expect(await total("request")).toBe(1);
   });
 
   it.each([true, false])(
@@ -101,7 +97,7 @@ describe("MCP OAuth HTTP resource bounds", () => {
       const { user } = await createWorkspaceMember();
       mockAuthenticatedSession(user);
       const client = await registerClient({ redirectUris: [redirectUri] });
-      const state = `${"s".repeat(2048)}+/%=& ü`;
+      const state = `${"s".repeat(6000)}+/%=& ü`;
       const query = new URLSearchParams({
         response_type: "code",
         client_id: client.clientId,
@@ -112,6 +108,7 @@ describe("MCP OAuth HTTP resource bounds", () => {
       });
       const response = await mcp.request(`/mcp/authorize?${query}`);
       expect(response.status).toBe(302);
+      expect(await total("request")).toBe(1);
       const consentUrl = new URL(response.headers.get("location")!);
       const id = consentUrl.searchParams.get("request_id");
       expect(await getAuthorizationRequest(id!)).toHaveProperty("state", state);
@@ -199,7 +196,7 @@ describe("MCP OAuth HTTP resource bounds", () => {
       code_verifier: "x",
       redirect_uri: redirectUri,
     },
-  ])("returns400 for malformed token inputs: %j", async (input) => {
+  ])("returns 400 for malformed token inputs: %j", async (input) => {
     expect((await post("/mcp/token", input)).status).toBe(400);
   });
 });

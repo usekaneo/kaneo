@@ -8,13 +8,17 @@ import {
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
+import { createReadSurfaceReader } from "./helpers/read-surface-reader";
 
 beforeEach(resetTestDatabase);
 
 it.each(["single", "bulk"])(
-  "checks the locked start date before a %s due-date update",
+  "checks the locked start date on a %s due-date update without assignment permission",
   async (mode) => {
-    const { user, workspace } = await createWorkspaceMember();
+    const { workspace } = await createReadSurfaceReader("custom-role", {
+      project: ["read"],
+      task: ["read", "update"],
+    });
     const { project } = await createProjectFixture({
       workspaceId: workspace.id,
     });
@@ -29,7 +33,6 @@ it.each(["single", "bulk"])(
     await db
       .insert(schema.taskReminderSentTable)
       .values({ taskId: second.id, reminderType: "due_today" });
-    mockAuthenticatedSession(user);
     const { app } = createApp();
 
     // Another edit commits after the initial read, before the write takes its lock.
