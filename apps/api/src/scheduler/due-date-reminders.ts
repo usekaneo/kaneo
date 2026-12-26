@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, ne, or } from "drizzle-orm";
 import db from "../database";
 import {
   columnTable,
@@ -61,11 +61,9 @@ async function getTasksNeedingReminder(now: Date, reminderType: ReminderType) {
       and(
         isNotNull(taskTable.userId),
         isNotNull(taskTable.dueDate),
-        reminderDueCondition(
+        await reminderDueCondition(
           now,
-          reminderType === "configured_before"
-            ? sql`COALESCE(${userNotificationPreferenceTable.dueDateReminderLeadTimeMinutes}, 1440)`
-            : 0,
+          reminderType === "configured_before" ? "personal" : 0,
         ),
         isNull(taskReminderSentTable.id),
         or(

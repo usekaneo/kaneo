@@ -13,6 +13,7 @@ import { sendDueDateReminder } from "../../apps/api/src/plugins/generic-webhook/
 import { checkDueDateReminders } from "../../apps/api/src/scheduler/due-date-reminders";
 import { reminderDueCondition } from "../../apps/api/src/scheduler/reminder-due-condition";
 import { checkProjectWebhookReminders } from "../../apps/api/src/scheduler/project-webhook-reminders";
+import { dueDateExpiration } from "../../apps/api/src/task/due-date-expiration";
 import { resetTestDatabase } from "./helpers/database";
 import {
   createProjectFixture,
@@ -168,6 +169,31 @@ describe("API integration: date-only reminders", () => {
     },
   );
 
+  it.each([
+    ["America/Edmonton", "2026-11-01T20:00:00Z"],
+    ["Africa/Casablanca", "2026-12-31T23:59:59Z"],
+  ])(
+    "uses the API's timezone data for %s when selecting short reminders",
+    async (zone, dueDate) => {
+      // Older and newer timezone releases disagree about these dates.
+      const expires = dueDateExpiration(new Date(dueDate), zone);
+      await seedReminder({
+        dueDate,
+        dueDateTimeZone: zone,
+        createdAt: "2026-01-01T00:00:00Z",
+        integrationCreatedAt: "2026-01-01T00:00:00Z",
+        leadTimeMinutes: 5,
+      });
+      vi.setSystemTime(expires.getTime() - 300_000);
+      await checkAllReminders();
+      expect(createNotification).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ type: "due_date_reminder" }),
+        expect.any(Object),
+      );
+      expect(sendDueDateReminder).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it.each([undefined, "UTC"])(
     "filters out unready, expired and late-created %s rows in SQL",
     async (dueDateTimeZone) => {
@@ -182,11 +208,19 @@ describe("API integration: date-only reminders", () => {
       });
       await seedReminder({ dueDateTimeZone, dueDate: "2026-09-24T00:00:00Z" });
       await seedReminder({ dueDateTimeZone, dueDate: "2026-09-22T00:00:00Z" });
-      const candidates = (created?: Date) =>
+      const candidates = async (created?: Date) =>
         db
           .select({ id: schema.taskTable.id })
           .from(schema.taskTable)
-          .where(reminderDueCondition(now, 60, created));
+          .where(
+            await reminderDueCondition(
+              now,
+              60,
+              created
+                ? { createdAt: created, projectId: ready.projectId }
+                : undefined,
+            ),
+          );
       expect(await candidates()).toEqual([{ id: ready.id }]);
       expect(await candidates(now)).toEqual([{ id: ready.id }]);
       expect(await candidates(new Date(now.getTime() + 1))).toEqual([]);
