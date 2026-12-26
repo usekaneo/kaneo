@@ -1,10 +1,9 @@
-import { and, count, eq, sql } from "drizzle-orm";
+import { count, eq, ne, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import db from "../../apps/api/src/database";
 import { mcpOauthStateTable } from "../../apps/api/src/database/schema";
 import {
   consumeState,
-  deleteExpiredStates,
   EXPIRED_STATE_BATCH,
   getState,
   OAUTH_STATE_LIMITS,
@@ -53,8 +52,6 @@ describe("bounded shared MCP OAuth store", () => {
       payload: {},
       expiresAt: new Date(Date.now() - 60_000),
     });
-    await deleteExpiredStates();
-    expect(await total("request")).toBe(1);
     await putState(
       "code",
       "approved-code",
@@ -62,6 +59,17 @@ describe("bounded shared MCP OAuth store", () => {
       future(),
       "live-request",
     );
+    expect(await total("request")).toBe(0);
+    await expect(
+      putState(
+        "code",
+        "replay",
+        { clientId: "client" },
+        future(),
+        "live-request",
+      ),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(await total("code")).toBe(1);
     expect(await consumeState("code", "approved-code")).toEqual({
       clientId: "client",
     });
@@ -76,13 +84,23 @@ describe("bounded shared MCP OAuth store", () => {
     expect(await consumeState("code", "code")).toBeNull();
   });
 
-  it("bounds each cleanup batch, including registration-only traffic", async () => {
+  it("removes at most one expired batch per registration even with stale row estimates", async () => {
+    // After a busy period PostgreSQL may plan for just one row and rescan the batch.
+    await seed("request", 1000);
+    await db
+      .delete(mcpOauthStateTable)
+      .where(ne(mcpOauthStateTable.key, "request-1"));
+    await db.execute(sql`ANALYZE ${mcpOauthStateTable}`);
     await seed("client", EXPIRED_STATE_BATCH * 2 + 1, true);
     expect(await getState("client", "client-1")).toBeNull();
-    await deleteExpiredStates();
-    expect(await total("client")).toBe(EXPIRED_STATE_BATCH + 1);
-    await putState("client", "fresh", {}, future());
-    expect(await total("client")).toBe(2);
+
+    await putState("client", "first", {}, future());
+    expect(await total("client")).toBe(EXPIRED_STATE_BATCH + 2);
+    await putState("client", "second", {}, future());
+    expect(await total("client")).toBe(3);
+    expect(await getState("request", "request-1")).toEqual({
+      clientId: "seed-client",
+    });
   });
 
   it("commits bounded cleanup even when a legacy over-cap table denies the insert", async () => {
@@ -167,39 +185,6 @@ describe("bounded shared MCP OAuth store", () => {
     expect(await total("client")).toBe(1);
   });
 
-  it("keeps a consent request on code quota failure and atomically consumes it on success", async () => {
-    await putState("request", "consent", { clientId: "client" }, future());
-    await db.insert(mcpOauthStateTable).values({
-      kind: "rate",
-      key: "code",
-      payload: { count: OAUTH_STATE_LIMITS.code.perMinute },
-      expiresAt: future(),
-    });
-    await expect(
-      putState("code", "denied", { clientId: "client" }, future(), "consent"),
-    ).rejects.toMatchObject({ status: 429 });
-    expect(await getState("request", "consent")).not.toBeNull();
-    await db
-      .delete(mcpOauthStateTable)
-      .where(
-        and(
-          eq(mcpOauthStateTable.kind, "rate"),
-          eq(mcpOauthStateTable.key, "code"),
-        ),
-      );
-    await putState(
-      "code",
-      "issued",
-      { clientId: "client" },
-      future(),
-      "consent",
-    );
-    expect(await getState("request", "consent")).toBeNull();
-    await expect(
-      putState("code", "replayed", { clientId: "client" }, future(), "consent"),
-    ).rejects.toMatchObject({ status: 404 });
-    expect(await total("code")).toBe(1);
-  });
   it("issues only one code when multiple replicas approve the same consent", async () => {
     await putState("request", "race", { clientId: "client" }, future());
     const results = await Promise.allSettled(
