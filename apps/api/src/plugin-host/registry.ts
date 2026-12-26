@@ -13,10 +13,6 @@ export function getLoadedPlugin(id: string): LoadedPlugin | undefined {
   return plugins.get(id);
 }
 
-export function hasLoadedPlugin(id: string): boolean {
-  return plugins.has(id);
-}
-
 export function listLoadedPlugins(): LoadedPlugin[] {
   return [...plugins.values()];
 }

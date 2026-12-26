@@ -1,10 +1,10 @@
-/** Webhooks send labels as objects keyed by `title`, unlike the REST API. */
 export type GitlabWebhookProject = {
   name: string;
   web_url: string;
   path_with_namespace: string;
 };
 
+/** Webhooks send labels as objects keyed by `title`, unlike the REST API. */
 export type GitlabWebhookLabel = {
   title?: string;
   color?: string;

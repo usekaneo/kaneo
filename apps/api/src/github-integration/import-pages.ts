@@ -4,9 +4,9 @@ import type { getVerifiedInstallationOctokit } from "../plugins/github/utils/git
 import type { GitHubImportState } from "./import-state";
 
 export const IMPORT_PAGES_PER_REQUEST = 4;
-export const IMPORT_LABELS_PER_PAGE = 25;
-export const IMPORT_COMMENTS_PER_PAGE = 20;
-export const IMPORT_PULLS_PER_PAGE = 10;
+const IMPORT_LABELS_PER_PAGE = 25;
+const IMPORT_COMMENTS_PER_PAGE = 20;
+const IMPORT_PULLS_PER_PAGE = 10;
 const pageInfo = z.object({
   hasNextPage: z.boolean(),
   endCursor: z.string().max(2048).nullable(),
@@ -86,7 +86,7 @@ export type ImportedComment = z.infer<typeof comment>;
 const actorFields = "author { __typename login avatarUrl }";
 const pageFields = "totalCount pageInfo { hasNextPage endCursor }";
 // Explicit first/after connections, never paginate() or an aggregate catalog.
-export const importQueries = {
+const importQueries = {
   issues: `query ImportIssues($owner: String!, $repo: String!, $cursor: String) {
     repository(owner: $owner, name: $repo) { databaseId
       issues(first: 1, after: $cursor, states: OPEN, orderBy: {field: CREATED_AT, direction: ASC}) {

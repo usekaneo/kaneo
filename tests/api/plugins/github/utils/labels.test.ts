@@ -1,10 +1,11 @@
+import { getLabelColor } from "../../../../../apps/api/src/plugins/sync/label-colors";
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
   addLabelsToIssue,
-  ensureLabelsExist,
-  getLabelColor,
   removeLabel,
 } from "../../../../../apps/api/src/plugins/github/utils/labels";
+
+const write = <T>(send: () => Promise<T>) => send();
 
 function createOctokitMock() {
   return {
@@ -24,18 +25,23 @@ describe("github labels helpers", () => {
     expect(getLabelColor("priority:urgent")).toBe("EF4444");
     expect(getLabelColor("status:done")).toBe("10B981");
     expect(getLabelColor("custom:label")).toBe("6B7280");
+    expect(getLabelColor("constructor")).toBe("6B7280");
   });
 
   it("creates missing labels only when needed", async () => {
     const octokit = createOctokitMock();
     octokit.rest.issues.getLabel
       .mockResolvedValueOnce({})
-      .mockRejectedValueOnce(new Error("missing"));
+      .mockRejectedValueOnce({ status: 404 });
 
-    await ensureLabelsExist(octokit as never, "usekaneo", "kaneo", [
-      "status:done",
-      "priority:high",
-    ]);
+    await addLabelsToIssue(
+      octokit as never,
+      "usekaneo",
+      "kaneo",
+      12,
+      ["status:done", "priority:high"],
+      write,
+    );
 
     expect(octokit.rest.issues.getLabel).toHaveBeenCalledTimes(2);
     expect(octokit.rest.issues.createLabel).toHaveBeenCalledTimes(1);
@@ -51,10 +57,14 @@ describe("github labels helpers", () => {
     const octokit = createOctokitMock();
     octokit.rest.issues.getLabel.mockResolvedValue({});
 
-    await addLabelsToIssue(octokit as never, "usekaneo", "kaneo", 12, [
-      "priority:low",
-      "status:done",
-    ]);
+    await addLabelsToIssue(
+      octokit as never,
+      "usekaneo",
+      "kaneo",
+      12,
+      ["priority:low", "status:done"],
+      write,
+    );
 
     expect(octokit.rest.issues.getLabel).toHaveBeenCalledTimes(2);
     expect(octokit.rest.issues.createLabel).not.toHaveBeenCalled();
@@ -71,7 +81,14 @@ describe("github labels helpers", () => {
     octokit.rest.issues.removeLabel.mockRejectedValue({ status: 404 });
 
     await expect(
-      removeLabel(octokit as never, "usekaneo", "kaneo", 21, "status:done"),
+      removeLabel(
+        octokit as never,
+        "usekaneo",
+        "kaneo",
+        21,
+        "status:done",
+        write,
+      ),
     ).resolves.toBeUndefined();
   });
 
@@ -81,7 +98,14 @@ describe("github labels helpers", () => {
     octokit.rest.issues.removeLabel.mockRejectedValue(error);
 
     await expect(
-      removeLabel(octokit as never, "usekaneo", "kaneo", 21, "status:done"),
+      removeLabel(
+        octokit as never,
+        "usekaneo",
+        "kaneo",
+        21,
+        "status:done",
+        write,
+      ),
     ).rejects.toThrow("gone");
   });
 });
@@ -100,7 +124,7 @@ it("does not create or assign labels after a rate-limited lookup", async () => {
       "repo",
       12,
       ["status:done"],
-      true,
+      write,
     ),
   ).rejects.toBe(error);
   expect(octokit.rest.issues.createLabel).not.toHaveBeenCalled();

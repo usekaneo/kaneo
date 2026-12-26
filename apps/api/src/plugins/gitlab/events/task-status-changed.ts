@@ -62,7 +62,7 @@ export async function handleTaskStatusChanged(
       "gitlab",
       "status",
       (changes, write) =>
-        updateIssueLabelsGitlab(config, issueIid, changes, true, write),
+        updateIssueLabelsGitlab(config, issueIid, changes, write),
     );
     if (currentValue === undefined) return;
     const write = createIssueWrite(

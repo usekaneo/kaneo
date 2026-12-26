@@ -11,7 +11,7 @@ import {
 import {
   applyKeyPrefix,
   assertProjectBackgroundKeyMatchesContext,
-  assertStorageConfigured,
+  getStorageConfig,
   assertTaskImageKeyMatchesContext,
   buildObjectKey,
   buildObjectKeyPrefix,
@@ -620,36 +620,32 @@ describe("S3 helpers", () => {
     );
   });
 
-  it("assertStorageConfigured succeeds without static keys (IAM role mode)", () => {
+  it("getStorageConfig succeeds without static keys (IAM role mode)", () => {
     process.env.S3_ENDPOINT = "https://s3.us-east-1.amazonaws.com";
     process.env.S3_BUCKET = "kaneo";
     delete process.env.S3_ACCESS_KEY_ID;
     delete process.env.S3_SECRET_ACCESS_KEY;
 
-    const config = assertStorageConfigured();
+    const config = getStorageConfig();
     expect(config.bucket).toBe("kaneo");
     expect(config.accessKeyId).toBe("");
     expect(config.secretAccessKey).toBe("");
   });
 
-  it("assertStorageConfigured throws when only one credential key is set", () => {
+  it("getStorageConfig throws when only one credential key is set", () => {
     process.env.S3_ENDPOINT = "https://s3.us-east-1.amazonaws.com";
     process.env.S3_BUCKET = "kaneo";
     process.env.S3_ACCESS_KEY_ID = "AKIA";
     delete process.env.S3_SECRET_ACCESS_KEY;
 
-    expect(() => assertStorageConfigured()).toThrow(
-      /Incomplete S3 credentials/,
-    );
+    expect(() => getStorageConfig()).toThrow(/Incomplete S3 credentials/);
   });
 
-  it("assertStorageConfigured throws when endpoint or bucket is missing", () => {
+  it("getStorageConfig throws when endpoint or bucket is missing", () => {
     delete process.env.S3_ENDPOINT;
     delete process.env.S3_BUCKET;
 
-    expect(() => assertStorageConfigured()).toThrow(
-      /S3 uploads are not configured/,
-    );
+    expect(() => getStorageConfig()).toThrow(/S3 uploads are not configured/);
   });
 });
 

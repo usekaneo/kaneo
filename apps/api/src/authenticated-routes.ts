@@ -1,3 +1,8 @@
+import {
+  discordIntegration,
+  mattermostIntegration,
+  slackIntegration,
+} from "./chat-webhook-integration";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { ApiEnvironment } from "./api-environment";
 import { dispatchPluginRoute, pluginRoutes } from "./plugin-host";
@@ -10,7 +15,6 @@ import calendarFeed from "./calendar-feed";
 import column from "./column";
 import comment from "./comment";
 import customField from "./custom-field";
-import discordIntegration from "./discord-integration";
 import externalLink from "./external-link";
 import genericWebhookIntegration from "./generic-webhook-integration";
 import giteaIntegration from "./gitea-integration";
@@ -19,13 +23,11 @@ import gitlabIntegration from "./gitlab-integration";
 import importRoutes from "./import";
 import invitation from "./invitation";
 import label from "./label";
-import mattermostIntegration from "./mattermost-integration";
 import notification from "./notification";
 import notificationPreferences from "./notification-preferences";
 import oauth from "./oauth";
 import project from "./project";
 import search from "./search";
-import slackIntegration from "./slack-integration";
 import task from "./task";
 import taskRelation from "./task-relation";
 import tangledIntegration from "./tangled-integration";

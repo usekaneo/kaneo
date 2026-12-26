@@ -323,11 +323,11 @@ describe("an archived workspace's integrations", () => {
       }),
     });
     const lookup = () =>
-      findAllIntegrationsByGiteaRepo(
-        "https://gitea.example.com",
-        "acme",
-        "app",
-      );
+      findAllIntegrationsByGiteaRepo({
+        html_url: "https://gitea.example.com/acme/app",
+        owner: { login: "acme" },
+        name: "app",
+      });
 
     expect(await lookup()).toHaveLength(1);
     const syncedBefore = await getSyncIntegrations(project.id);

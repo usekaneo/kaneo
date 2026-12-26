@@ -157,7 +157,7 @@ function storageSecret(name: string) {
   }
 }
 
-function getStorageConfig(): StorageConfig {
+export function getStorageConfig(): StorageConfig {
   const endpoint = env("S3_ENDPOINT");
   const bucket = env("S3_BUCKET");
   if (!endpoint || !bucket) {
@@ -494,10 +494,6 @@ export async function verifyTaskAssetUpload(
     );
   }
   return { size, contentType: object.ContentType };
-}
-
-export function assertStorageConfigured() {
-  return getStorageConfig();
 }
 
 export function isStorageConfigured() {

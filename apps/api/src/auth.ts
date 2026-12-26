@@ -162,23 +162,12 @@ const isEmailOtpSignInDisabled =
 const apiUrl = process.env.KANEO_API_URL || "http://localhost:1337";
 const clientUrl = process.env.KANEO_CLIENT_URL || "http://localhost:5173";
 
-const trustedOrigins = [clientUrl];
-try {
-  const apiOrigin = new URL(apiUrl);
-  const apiOriginString = `${apiOrigin.protocol}//${apiOrigin.host}`;
-  if (!trustedOrigins.includes(apiOriginString)) {
-    trustedOrigins.push(apiOriginString);
-  }
-} catch {}
-
-const baseURLWithoutPath = (() => {
-  try {
-    const url = new URL(apiUrl);
-    return `${url.protocol}//${url.host}`;
-  } catch {
-    return apiUrl.split("/").slice(0, 3).join("/"); // Get protocol://host
-  }
-})();
+const parsedApiUrl = URL.parse(apiUrl);
+const apiOrigin =
+  parsedApiUrl && `${parsedApiUrl.protocol}//${parsedApiUrl.host}`;
+const baseURLWithoutPath = apiOrigin ?? apiUrl.split("/").slice(0, 3).join("/");
+const trustedOrigins =
+  apiOrigin && apiOrigin !== clientUrl ? [clientUrl, apiOrigin] : [clientUrl];
 
 const authSecret = (() => {
   try {

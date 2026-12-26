@@ -20,10 +20,12 @@ beforeEach(async () => {
 });
 it.each(
   ["github", "gitea", "gitlab"].flatMap((provider) =>
-    ["new", "existing", "moved", "excluded", "paused"].map((race) => ({
-      provider,
-      race,
-    })),
+    ["new", "existing", "moved", "disconnected", "excluded", "paused"].map(
+      (race) => ({
+        provider,
+        race,
+      }),
+    ),
   ),
 )(
   "$provider branch push preserves ownership and final tasks ($race)",
@@ -102,20 +104,27 @@ it.each(
       });
     const transaction = getDatabase().transaction.bind(getDatabase());
     const intercepted =
-      race === "moved"
+      race === "moved" || race === "disconnected"
         ? vi
             .spyOn(getDatabase(), "transaction")
             .mockImplementationOnce(async (apply, config) => {
-              await moveTask({
-                taskId: task.id,
-                destinationProjectId: destination.id,
-                currentUserId: user.id,
-              });
+              if (race === "disconnected") {
+                await db
+                  .update(schema.integrationTable)
+                  .set({ isActive: false })
+                  .where(eq(schema.integrationTable.id, integration.id));
+              } else {
+                await moveTask({
+                  taskId: task.id,
+                  destinationProjectId: destination.id,
+                  currentUserId: user.id,
+                });
+              }
               return transaction(apply, config);
             })
         : undefined;
     const request = {
-      ref: "refs/heads/KAN-1",
+      ref: race === "new" ? "refs/heads/KAN-1-fix/#42" : "refs/heads/KAN-1",
       after: "abc",
       installation: { id: 10 },
       repository: {
@@ -167,12 +176,17 @@ it.each(
           eq(schema.externalLinkTable.resourceType, "branch"),
         ),
       });
-      expect(links).toHaveLength(race === "moved" ? 0 : 1);
+      const skipped = race === "moved" || race === "disconnected";
+      expect(links).toHaveLength(skipped ? 0 : 1);
+      if (race === "new") {
+        expect(links[0]?.externalId).toBe("KAN-1-fix/#42");
+        expect(links[0]?.url).toMatch(/KAN-1-fix\/%2342$/);
+      }
       expect(
         vi
           .mocked(publishEvent)
           .mock.calls.filter(([type]) => type === "task.updated"),
-      ).toHaveLength(race === "moved" ? 0 : 1);
+      ).toHaveLength(skipped ? 0 : 1);
     } finally {
       intercepted?.mockRestore();
     }

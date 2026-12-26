@@ -15,7 +15,7 @@ import {
   updateExternalLink,
   findExternalLinkByTaskAndType,
 } from "../../github/services/link-manager";
-import { formatIssueBody, formatIssueTitle } from "../../github/utils/format";
+import { formatIssueBody } from "../../github/utils/format";
 import type { PluginContext, TaskCreatedEvent } from "../../types";
 import type { GitlabConfig } from "../config";
 import { createGitlabClient } from "../utils/gitlab-api";
@@ -61,7 +61,7 @@ async function createTaskIssue(
         event,
         () =>
           client.createIssue(config.projectPath, {
-            title: formatIssueTitle(event.title),
+            title: event.title,
             description: formatIssueBody(event.description, event.taskId),
           }),
         (issue) => issue.iid,
@@ -117,7 +117,7 @@ async function createTaskIssue(
             config.projectPath,
             issueNumber,
             field === "title"
-              ? { title: formatIssueTitle(value) }
+              ? { title: value }
               : { description: formatIssueBody(value, event.taskId) },
           )
         )?.updated_at,
@@ -135,7 +135,7 @@ async function createTaskIssue(
           "gitlab",
           "initialization",
           (changes, write) =>
-            updateIssueLabelsGitlab(config, issueNumber, changes, true, write),
+            updateIssueLabelsGitlab(config, issueNumber, changes, write),
         ),
     });
   } catch (error) {

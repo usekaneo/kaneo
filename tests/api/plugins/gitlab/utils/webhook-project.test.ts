@@ -32,6 +32,12 @@ describe("baseUrlFromProjectWebUrl", () => {
     ).toBe("");
   });
 
+  it("matches the project at a path boundary", () => {
+    expect(
+      baseUrlFromProjectWebUrl("https://gitlab.com/not-acme/web", "acme/web"),
+    ).toBe("");
+  });
+
   it("returns empty for a URL it cannot parse", () => {
     expect(baseUrlFromProjectWebUrl("not a url", "acme/web")).toBe("");
   });

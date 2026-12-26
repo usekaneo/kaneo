@@ -1,3 +1,4 @@
+import { isOwnerRole } from "../../project-access/is-owner-role";
 import { APIError } from "better-auth/api";
 import { and, eq, inArray } from "drizzle-orm";
 import {
@@ -16,7 +17,6 @@ import type { DbOrTx } from "../../project-access/db-or-tx";
 import { instanceAdminRoleSql } from "../../utils/instance-admin-role";
 import {
   formatBlockedWorkspacesMessage,
-  hasOwnerRole,
   planAccountDeletion,
   type WorkspaceMembershipSummary,
 } from "../account-deletion";
@@ -60,15 +60,18 @@ async function collectMemberships(
     return {
       workspaceId: membership.workspaceId,
       workspaceName: workspaceMembers[0]?.workspaceName ?? "workspace",
-      isOwner: hasOwnerRole(membership.role),
+      isOwner: isOwnerRole(membership.role),
       memberCount: workspaceMembers.length,
-      ownerCount: workspaceMembers.filter((member) => hasOwnerRole(member.role))
+      ownerCount: workspaceMembers.filter((member) => isOwnerRole(member.role))
         .length,
     };
   });
 }
 
-export async function deleteAccountData(userId: string, database: DbOrTx = db) {
+export default async function deleteAccountData(
+  userId: string,
+  database: DbOrTx = db,
+) {
   const plan = planAccountDeletion(await collectMemberships(userId, database));
 
   if (plan.blockedWorkspaceNames.length > 0) {
@@ -139,5 +142,3 @@ export async function deleteAccountData(userId: string, database: DbOrTx = db) {
 
   return plan;
 }
-
-export default deleteAccountData;

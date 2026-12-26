@@ -1,7 +1,7 @@
+import { isOwnerRole } from "../../../apps/api/src/project-access/is-owner-role";
 import { describe, expect, it } from "vite-plus/test";
 import {
   formatBlockedWorkspacesMessage,
-  hasOwnerRole,
   planAccountDeletion,
   type WorkspaceMembershipSummary,
 } from "../../../apps/api/src/user/account-deletion";
@@ -19,14 +19,14 @@ function membership(
   };
 }
 
-describe("hasOwnerRole", () => {
+describe("isOwnerRole", () => {
   it("matches a plain owner role", () => {
-    expect(hasOwnerRole("owner")).toBe(true);
+    expect(isOwnerRole("owner")).toBe(true);
   });
 
   it("matches owner inside a comma separated role list", () => {
-    expect(hasOwnerRole("admin,owner")).toBe(true);
-    expect(hasOwnerRole("member,owner")).toBe(true);
+    expect(isOwnerRole("admin,owner")).toBe(true);
+    expect(isOwnerRole("member,owner")).toBe(true);
   });
 
   it("does not count ambiguous or differently cased grants as replacement owners", () => {
@@ -36,13 +36,13 @@ describe("hasOwnerRole", () => {
       "OWNER",
       "member,\u00a0owner",
     ]) {
-      expect(hasOwnerRole(role)).toBe(false);
+      expect(isOwnerRole(role)).toBe(false);
     }
   });
 
   it("does not match other roles", () => {
-    expect(hasOwnerRole("admin")).toBe(false);
-    expect(hasOwnerRole("ownership")).toBe(false);
+    expect(isOwnerRole("admin")).toBe(false);
+    expect(isOwnerRole("ownership")).toBe(false);
   });
 });
 

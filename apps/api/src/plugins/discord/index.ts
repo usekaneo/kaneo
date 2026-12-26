@@ -1,22 +1,12 @@
 import type { IntegrationPlugin } from "../types";
+import { notificationHandlers } from "../notifications/handlers";
+import { normalizeChatWebhook } from "../notifications/chat-webhook";
 import { validateDiscordConfig } from "./config";
-import {
-  handleTaskCommentCreated,
-  handleTaskCreated,
-  handleTaskDescriptionChanged,
-  handleTaskPriorityChanged,
-  handleTaskStatusChanged,
-  handleTaskTitleChanged,
-} from "./events";
+import { sendDiscordMessage } from "./message";
 
-export const discordPlugin: IntegrationPlugin = {
+export const discordPlugin = {
   type: "discord",
   name: "Discord",
-  onTaskCreated: handleTaskCreated,
-  onTaskStatusChanged: handleTaskStatusChanged,
-  onTaskPriorityChanged: handleTaskPriorityChanged,
-  onTaskTitleChanged: handleTaskTitleChanged,
-  onTaskDescriptionChanged: handleTaskDescriptionChanged,
-  onTaskCommentCreated: handleTaskCommentCreated,
+  ...notificationHandlers(normalizeChatWebhook, sendDiscordMessage, "**"),
   validateConfig: validateDiscordConfig,
-};
+} satisfies IntegrationPlugin;

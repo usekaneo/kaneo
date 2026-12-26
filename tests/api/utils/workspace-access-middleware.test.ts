@@ -76,7 +76,7 @@ function buildApp() {
       c.set("userId", "user-1");
       return next();
     })
-    .post("/comment", workspaceAccess.fromTaskId(), async (c) => {
+    .post("/comment", workspaceAccess.fromTask("taskId"), async (c) => {
       const body = (await c.req.json()) as { taskId: string };
       return c.json({ actedOn: body.taskId });
     })

@@ -1,3 +1,4 @@
+import { inspect } from "node:util";
 import {
   afterEach,
   beforeEach,
@@ -168,6 +169,26 @@ describe("unassignLabelFromTask", () => {
       userId: "user-1",
       type: "label_unassigned",
     });
+  });
+
+  it("continues after a provider failure without logging private error details", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockFindFirst.mockResolvedValue(TASK_LABEL);
+    mockSelect.mockReturnValue(makeSelectMock([TASK]));
+    mockDelete.mockReturnValue(makeDeleteMock(TASK_LABEL));
+    mockRemoveLabelFromGitHub.mockRejectedValue(
+      new Error("private provider response"),
+    );
+    mockRemoveLabelFromGitea.mockResolvedValue(undefined);
+
+    await unassignLabelFromTask("label-task-1", "user-1");
+
+    expect(mockRemoveLabelFromGitea).toHaveBeenCalledWith("task-1", "bug");
+    expect(mockPublishEvent).toHaveBeenCalledOnce();
+    expect(log).toHaveBeenCalledOnce();
+    expect(inspect(log.mock.calls, { depth: null })).not.toContain(
+      "private provider response",
+    );
   });
 
   it("calls removeLabelFromGitHub with the deleted task's id and name", async () => {

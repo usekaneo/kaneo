@@ -10,13 +10,13 @@ const mocks = vi.hoisted(() => {
     findExternalLink: vi.fn(),
     createExternalLink: vi.fn(),
     claimTaskNumber: vi.fn(),
-    resolveTargetStatus: vi.fn(),
+    resolveWorkflowColumnSlug: vi.fn(),
     publishEvent: vi.fn(),
     lockedIntegration: vi.fn(),
     columnFindFirst: vi.fn(),
     projectFindFirst: vi.fn(),
     createGitlabClient: vi.fn(),
-    addLabelsToIssueGitlab: vi.fn(),
+    updateIssueLabelsGitlab: vi.fn(),
     db: {
       execute: async () => ({ rowCount: 0 }),
       transaction: async (run: (tx: unknown) => Promise<unknown>) =>
@@ -77,10 +77,10 @@ vi.mock(
 );
 
 vi.mock(
-  "../../../../../apps/api/src/plugins/gitlab/utils/resolve-column",
+  "../../../../../apps/api/src/plugins/sync/resolve-workflow-column",
   () => ({
-    resolveTargetStatus: (...args: unknown[]) =>
-      mocks.resolveTargetStatus(...args),
+    resolveWorkflowColumnSlug: (...args: unknown[]) =>
+      mocks.resolveWorkflowColumnSlug(...args),
   }),
 );
 
@@ -89,8 +89,8 @@ vi.mock("../../../../../apps/api/src/plugins/gitlab/utils/gitlab-api", () => ({
 }));
 
 vi.mock("../../../../../apps/api/src/plugins/gitlab/utils/labels", () => ({
-  addLabelsToIssueGitlab: (...args: unknown[]) =>
-    mocks.addLabelsToIssueGitlab(...args),
+  updateIssueLabelsGitlab: (...args: unknown[]) =>
+    mocks.updateIssueLabelsGitlab(...args),
 }));
 
 const integration = {
@@ -132,7 +132,7 @@ beforeEach(() => {
   mocks.findAllIntegrationsByGitlabProject.mockResolvedValue([integration]);
   mocks.findExternalLink.mockResolvedValue(null);
   mocks.claimTaskNumber.mockResolvedValue(7);
-  mocks.resolveTargetStatus.mockResolvedValue("to-do");
+  mocks.resolveWorkflowColumnSlug.mockResolvedValue("to-do");
   mocks.columnFindFirst.mockResolvedValue(null);
   mocks.projectFindFirst.mockResolvedValue(null);
   mocks.createExternalLink.mockResolvedValue({ id: "link-1" });

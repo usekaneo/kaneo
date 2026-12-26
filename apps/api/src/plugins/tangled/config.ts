@@ -1,3 +1,4 @@
+import { configValidator } from "../config-validator";
 import * as v from "valibot";
 import { branchPatterns } from "../github/config";
 import { tangledRepositoryDidSchema } from "./api-contract";
@@ -72,13 +73,4 @@ export const tangledConfigSchema = v.object({
 
 export type TangledConfig = v.InferOutput<typeof tangledConfigSchema>;
 
-export async function validateTangledConfig(
-  config: unknown,
-): Promise<{ valid: boolean; errors?: string[] }> {
-  const result = v.safeParse(tangledConfigSchema, config);
-  if (result.success) {
-    return { valid: true };
-  }
-
-  return { valid: false, errors: result.issues.map((issue) => issue.message) };
-}
+export const validateTangledConfig = configValidator(tangledConfigSchema);

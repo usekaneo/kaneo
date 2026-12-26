@@ -40,3 +40,8 @@ export const upsertWorkspaceRuleBody = z.object({
     description: "Required in practice when projectMode is `selected`.",
   }),
 });
+
+export type UpdateNotificationPreferenceInput = z.infer<
+  typeof updatePreferencesBody
+>;
+export type UpsertWorkspaceRuleInput = z.infer<typeof upsertWorkspaceRuleBody>;

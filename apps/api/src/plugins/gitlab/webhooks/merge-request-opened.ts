@@ -1,3 +1,4 @@
+import { queueStatusChange } from "../../sync/status-change";
 import { withIntegrationLink } from "../../github/services/with-integration-link";
 import {
   withIntegrationTask,
@@ -19,9 +20,8 @@ import type { GitlabConfig } from "../config";
 import { findAllIntegrationsByGitlabProject } from "../services/integration-lookup";
 import { resolveMergeRequestTask } from "../services/resolve-merge-request-task";
 import type { GitlabWebhookProject, GitlabWebhookUser } from "../utils/payload";
-import { resolveTargetStatus } from "../utils/resolve-column";
+import { resolveWorkflowColumnSlug } from "../../sync/resolve-workflow-column";
 import { gitlabActor } from "../utils/webhook-actor";
-import { baseUrlFromProjectWebUrl } from "../utils/webhook-project";
 
 type MergeRequestOpenedPayload = {
   user?: GitlabWebhookUser | null;
@@ -51,15 +51,8 @@ export async function handleGitlabMergeRequestOpened(
     return;
   }
 
-  const baseUrl = baseUrlFromProjectWebUrl(
-    project.web_url,
-    project.path_with_namespace,
-  );
-  if (!baseUrl) return;
-
   const integrations = await findAllIntegrationsByGitlabProject(
-    baseUrl,
-    project.path_with_namespace,
+    project,
     integrationId,
   );
 
@@ -68,16 +61,7 @@ export async function handleGitlabMergeRequestOpened(
       continue;
     }
 
-    let config: GitlabConfig;
-    try {
-      config = JSON.parse(integration.config) as GitlabConfig;
-    } catch (error) {
-      console.error("Invalid GitLab config for integration", {
-        integrationId: integration.id,
-        error,
-      });
-      continue;
-    }
+    const config = JSON.parse(integration.config) as GitlabConfig;
 
     const existingLink = await findExternalLink(
       integration.id,
@@ -175,8 +159,9 @@ export async function handleGitlabMergeRequestOpened(
       }
 
       // On reopen the link already exists, but the task still has to move.
-      const targetStatus = await resolveTargetStatus(
+      const targetStatus = await resolveWorkflowColumnSlug(
         integration.projectId,
+        "gitlab",
         "pr_opened",
         null,
         database,
@@ -199,29 +184,16 @@ export async function handleGitlabMergeRequestOpened(
           database,
           gitlabActor(payload.user),
         );
-        if (
-          statusResult.applied &&
-          statusResult.before.status !== statusResult.after.status
-        ) {
-          afterCommit(() =>
-            publishEvent("task.status_changed", {
-              workspaceId: integration.project?.workspaceId,
-              taskId: statusResult.after.id,
-              projectId: statusResult.after.projectId,
-              userId: null,
-              oldStatus: statusResult.before.status,
-              newStatus: statusResult.after.status,
-              title: statusResult.after.title,
-              assigneeId: statusResult.after.userId,
-              type: "status_changed",
-            }),
-          );
-        }
+        queueStatusChange(
+          afterCommit,
+          statusResult,
+          integration.project?.workspaceId,
+        );
       }
     };
     if (existingLink)
-      await withIntegrationLink(existingLink, integration, apply);
-    else await withIntegrationTask(task.id, integration, apply);
+      await withIntegrationLink(existingLink, integration, apply, integration);
+    else await withIntegrationTask(task.id, integration, apply, integration);
 
     return;
   }

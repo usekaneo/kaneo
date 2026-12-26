@@ -1,7 +1,4 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { resolveTargetStatus as resolveGiteaTargetStatus } from "../../../../apps/api/src/plugins/gitea/utils/resolve-column";
-import { resolveTargetStatus as resolveGithubTargetStatus } from "../../../../apps/api/src/plugins/github/utils/resolve-column";
-import { resolveTargetStatus as resolveGitlabTargetStatus } from "../../../../apps/api/src/plugins/gitlab/utils/resolve-column";
 import {
   resolveWorkflowColumnSlug,
   type WorkflowResolutionDb,
@@ -100,27 +97,13 @@ describe("resolveWorkflowColumnSlug", () => {
     ).resolves.toBe("waiting");
   });
 
-  it("preserves provider wrappers for github, gitlab, and gitea", async () => {
-    const unmappedDb = createMockDb(customColumns);
-    await expect(
-      resolveGithubTargetStatus("proj-1", "branch_push", null, unmappedDb),
-    ).resolves.toBeNull();
-    await expect(
-      resolveGitlabTargetStatus("proj-1", "pr_opened", null, unmappedDb),
-    ).resolves.toBeNull();
-    await expect(
-      resolveGiteaTargetStatus("proj-1", "issue_reopened", null, unmappedDb),
-    ).resolves.toBeNull();
-
-    const mappedDb = createMockDb(customColumns, { columnId: "col-review" });
-    await expect(
-      resolveGithubTargetStatus("proj-1", "pr_opened", null, mappedDb),
-    ).resolves.toBe("review");
-    await expect(
-      resolveGitlabTargetStatus("proj-1", "pr_opened", null, mappedDb),
-    ).resolves.toBe("review");
-    await expect(
-      resolveGiteaTargetStatus("proj-1", "pr_opened", null, mappedDb),
-    ).resolves.toBe("review");
-  });
+  it.each(["github", "gitlab", "gitea"] as const)(
+    "applies a mapped %s rule when there is no fallback",
+    async (provider) => {
+      const db = createMockDb(customColumns, { columnId: "col-review" });
+      await expect(
+        resolveWorkflowColumnSlug("proj-1", provider, "pr_opened", null, db),
+      ).resolves.toBe("review");
+    },
+  );
 });

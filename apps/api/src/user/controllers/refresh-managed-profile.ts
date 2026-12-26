@@ -5,7 +5,7 @@ import { parseManagedProfileFields } from "../../utils/custom-oauth-env";
 import { planManagedProfileRefresh } from "../managed-profile";
 import deleteAvatar from "./delete-avatar";
 
-export async function refreshManagedProfile(
+export default async function refreshManagedProfile(
   userId: string,
   profile: Record<string, unknown>,
 ) {
@@ -33,5 +33,3 @@ export async function refreshManagedProfile(
   }
   if (removeUploadedAvatar) await deleteAvatar(userId);
 }
-
-export default refreshManagedProfile;

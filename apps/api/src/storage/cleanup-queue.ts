@@ -129,7 +129,7 @@ export async function retryStorageCleanup(): Promise<{ degraded: boolean }> {
 }
 
 // Serialize reference changes, verification leases and deletion for this object only.
-export async function withStorageObject<T>(
+async function withStorageObject<T>(
   objectKey: string,
   apply: (tx: Transaction) => Promise<T>,
 ): Promise<T> {

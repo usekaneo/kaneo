@@ -3,12 +3,11 @@ import db from "../../database";
 import { integrationTable } from "../../database/schema";
 import type { GiteaConfig } from "./config";
 import { verifyGiteaSignature } from "./utils/verify-signature";
-import { handleGiteaIssueClosed } from "./webhooks/issue-closed";
+import { handleGiteaIssueStateChanged } from "./webhooks/issue-state-changed";
 import { handleGiteaIssueCommentCreated } from "./webhooks/issue-comment-created";
 import { handleGiteaIssueEdited } from "./webhooks/issue-edited";
 import { handleGiteaIssueLabeled } from "./webhooks/issue-labeled";
 import { handleGiteaIssueOpened } from "./webhooks/issue-opened";
-import { handleGiteaIssueReopened } from "./webhooks/issue-reopened";
 import { handleGiteaLabelCreated } from "./webhooks/label-created";
 import { handleGiteaPullRequestClosed } from "./webhooks/pull-request-closed";
 import { handleGiteaPullRequestOpened } from "./webhooks/pull-request-opened";
@@ -22,8 +21,6 @@ type GiteaPullRequestClosedPayload = Parameters<
   typeof handleGiteaPullRequestClosed
 >[0];
 type GiteaIssuePayload = Parameters<typeof handleGiteaIssueOpened>[0];
-type GiteaIssueClosedPayload = Parameters<typeof handleGiteaIssueClosed>[0];
-type GiteaIssueReopenedPayload = Parameters<typeof handleGiteaIssueReopened>[0];
 type GiteaIssueCommentPayload = Parameters<
   typeof handleGiteaIssueCommentCreated
 >[0];
@@ -76,7 +73,7 @@ export async function handleGiteaWebhookRequest(
   rawBody: string,
   signatureHeader: string | undefined,
   eventHeader: string | undefined,
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{ success: boolean; error?: string; status?: 400 | 500 }> {
   const integration = await db.query.integrationTable.findFirst({
     where: eq(integrationTable.id, integrationId),
   });
@@ -117,12 +114,9 @@ export async function handleGiteaWebhookRequest(
   try {
     await dispatchGiteaEvent(event, payload, integration.id);
     return { success: true };
-  } catch (error) {
-    console.error("[Gitea Webhook] Handler error:", error);
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "Webhook handler failed",
-    };
+  } catch {
+    console.error("[Gitea Webhook] Handler failed", { integrationId });
+    return { success: false, error: "Webhook handler failed", status: 500 };
   }
 }
 
@@ -131,8 +125,6 @@ async function dispatchGiteaEvent(
   payload: Record<string, unknown>,
   integrationId: string,
 ) {
-  console.log(`[Gitea Webhook] Event: ${event}`);
-
   switch (event) {
     case "push":
       if (isPushPayload(payload)) {
@@ -158,40 +150,27 @@ async function dispatchGiteaEvent(
       return;
     }
     case "issues": {
-      const action = payload.action as string | undefined;
-      // Gitea uses "created" for new issues; GitHub-style is "opened"
-      if (
-        (action === "opened" || action === "created") &&
-        isIssuePayload(payload)
-      ) {
-        await handleGiteaIssueOpened(payload, integrationId);
-      } else if (action === "reopened" && isIssuePayload(payload)) {
-        await handleGiteaIssueReopened(
-          payload as unknown as GiteaIssueReopenedPayload,
-          integrationId,
-        );
-      } else if (action === "closed" && isIssuePayload(payload)) {
-        await handleGiteaIssueClosed(
-          payload as unknown as GiteaIssueClosedPayload,
-          integrationId,
-        );
-      } else if (action === "edited" && isIssuePayload(payload)) {
-        await handleGiteaIssueEdited(payload, integrationId);
-      } else if (
-        isIssuePayload(payload) &&
-        (action === "labeled" ||
-          action === "unlabeled" ||
-          action === "label_updated")
-      ) {
-        await handleGiteaIssueLabeled(
-          {
-            ...payload,
-            action: action ?? "",
-          },
-          integrationId,
-        );
+      if (!isIssuePayload(payload)) return;
+      switch (payload.action) {
+        case "opened":
+        case "created":
+          await handleGiteaIssueOpened(payload, integrationId);
+          return;
+        case "closed":
+        case "reopened":
+          await handleGiteaIssueStateChanged(payload, integrationId);
+          return;
+        case "edited":
+          await handleGiteaIssueEdited(payload, integrationId);
+          return;
+        case "labeled":
+        case "unlabeled":
+        case "label_updated":
+          await handleGiteaIssueLabeled(payload, integrationId);
+          return;
+        default:
+          return;
       }
-      return;
     }
     case "issue_comment": {
       const action = payload.action as string | undefined;
@@ -206,7 +185,5 @@ async function dispatchGiteaEvent(
       }
       return;
     }
-    default:
-      console.log(`[Gitea Webhook] Ignored event: ${event}`);
   }
 }

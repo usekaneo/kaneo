@@ -117,7 +117,14 @@ describe("Tangled webhook delivery", () => {
       }),
     ).toMatchObject({ status: "in-progress", columnId: target!.id });
     expect(statuses).toMatchObject([
-      { taskId: context.task.id, oldStatus: "done", newStatus: "in-progress" },
+      {
+        workspaceId: context.workspace.id,
+        projectId: context.project.id,
+        taskId: context.task.id,
+        sourceIntegrationId: context.integration.id,
+        oldStatus: "done",
+        newStatus: "in-progress",
+      },
     ]);
     expect(
       await db.query.activityTable.findMany({

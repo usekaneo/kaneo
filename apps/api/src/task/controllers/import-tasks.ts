@@ -19,7 +19,7 @@ import { claimTaskNumber } from "./claim-task-numbers";
 import { nextTaskPosition } from "./next-task-position";
 import { resolveImportAssignees } from "../resolve-import-assignees";
 
-export type ImportTask = {
+type ImportTask = {
   title: string;
   description?: string;
   status: string;

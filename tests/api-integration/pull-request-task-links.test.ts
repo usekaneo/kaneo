@@ -284,9 +284,7 @@ describe.each(["github", "gitea"] as const)(
       expect((await task(fixture.unrelated.id))?.status).toBe("to-do");
     });
 
-    it("merges the mapped task without completing the same-numbered local task", async () => {
-      await linkIssue(fixture.intended.id);
-      await open();
+    const close = async (merged: boolean) => {
       const event = payload();
       const closed = {
         ...event,
@@ -294,12 +292,65 @@ describe.each(["github", "gitea"] as const)(
         pull_request: {
           ...event.pull_request,
           state: "closed",
-          merged: true,
-          merged_at: "2026-01-01T00:00:00Z",
+          merged,
+          merged_at: merged ? "2026-01-01T00:00:00Z" : null,
         },
       };
       if (provider === "github") await handlePullRequestClosed(closed);
       else await handleGiteaPullRequestClosed(closed);
+    };
+
+    it("keeps a task in review while a linked GitLab merge request is open", async () => {
+      await linkIssue(fixture.intended.id);
+      await open();
+      const [gitlab] = await db
+        .insert(schema.integrationTable)
+        .values({
+          projectId: fixture.project.id,
+          type: "gitlab",
+          isActive: true,
+          config: JSON.stringify({
+            baseUrl: "https://gitlab.example",
+            projectPath: "acme/repo",
+          }),
+        })
+        .returning();
+      await db.insert(schema.externalLinkTable).values({
+        taskId: fixture.intended.id,
+        integrationId: gitlab.id,
+        resourceType: "pull_request",
+        externalId: "7",
+        url: "https://gitlab.example/acme/repo/-/merge_requests/7",
+        metadata: JSON.stringify({ state: "opened" }),
+      });
+      await close(true);
+      expect((await task(fixture.intended.id))?.status).toBe("in-review");
+      expect(JSON.parse((await links())[0].metadata!)).toMatchObject({
+        merged: true,
+      });
+    });
+
+    it("marks a reopened pull request open again on its original task", async () => {
+      await linkIssue(fixture.intended.id);
+      await open();
+      await close(false);
+      expect(JSON.parse((await links())[0].metadata!)).toMatchObject({
+        state: "closed",
+      });
+      await open({ ...payload("KAN-61: unrelated title"), action: "reopened" });
+      const [link] = await links();
+      expect(link.taskId).toBe(fixture.intended.id);
+      expect(JSON.parse(link.metadata!)).toMatchObject({
+        state: "open",
+        merged: false,
+      });
+      expect((await task(fixture.unrelated.id))?.status).toBe("to-do");
+    });
+
+    it("merges the mapped task without completing the same-numbered local task", async () => {
+      await linkIssue(fixture.intended.id);
+      await open();
+      await close(true);
       expect((await task(fixture.intended.id))?.status).toBe("done");
       expect((await task(fixture.unrelated.id))?.status).toBe("to-do");
     });

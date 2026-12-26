@@ -1,7 +1,8 @@
 import { discordPlugin } from "./discord";
 import { genericWebhookPlugin } from "./generic-webhook";
 import { giteaPlugin } from "./gitea";
-import { githubPlugin, initializeGitHubPlugin } from "./github";
+import { githubPlugin } from "./github";
+import { setupWebhookHandlers } from "./github/webhook-handler";
 import { gitlabPlugin } from "./gitlab";
 import { mattermostPlugin } from "./mattermost";
 import { initializeEventSubscriptions, registerPlugin } from "./registry";
@@ -22,16 +23,9 @@ export const integrationPlugins = [
 ];
 
 export function initializePlugins() {
-  console.log("Initializing plugins...");
-
   for (const plugin of integrationPlugins) {
     registerPlugin(plugin);
   }
-  initializeGitHubPlugin();
+  setupWebhookHandlers();
   initializeEventSubscriptions();
-
-  console.log("✅ Plugins initialized");
 }
-
-export * from "./registry";
-export * from "./types";

@@ -24,9 +24,9 @@ it.each([
     "https://hooks.example.com/hooks/••••",
   ],
   [
-    "preserves the display format for a single path segment",
+    "masks a single path segment without inserting another slash",
     "https://hooks.example.com/abcdefgh1234",
-    "https://hooks.example.com//abcd…1234",
+    "https://hooks.example.com/abcd…1234",
   ],
   ["uses the fallback for malformed input", "not a URL", "Configured"],
   ["uses the fallback for an empty string", "", "Configured"],

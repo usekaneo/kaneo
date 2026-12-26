@@ -53,7 +53,7 @@ vi.mock("../../apps/api/src/plugins/gitea/utils/labels", () => ({
   addLabelsToIssueGitea: mocks.labels,
 }));
 vi.mock("../../apps/api/src/plugins/gitlab/utils/labels", () => ({
-  addLabelsToIssueGitlab: mocks.labels,
+  updateIssueLabelsGitlab: mocks.labels,
 }));
 
 beforeAll(() => {

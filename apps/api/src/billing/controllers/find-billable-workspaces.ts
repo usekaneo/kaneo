@@ -41,5 +41,3 @@ export function formatBillableWorkspacesMessage(names: string[]) {
 
   return `${list} still ${names.length === 1 ? "has" : "have"} an active subscription. Cancel it in billing settings before deleting.`;
 }
-
-export default findBillableWorkspaces;

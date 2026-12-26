@@ -16,7 +16,7 @@ import {
   getGithubApp,
   resolveGithubPrivateKey,
 } from "../../apps/api/src/plugins/github/utils/github-app";
-import { assertStorageConfigured } from "../../apps/api/src/storage/s3";
+import { getStorageConfig } from "../../apps/api/src/storage/s3";
 import getSettings from "../../apps/api/src/utils/get-settings";
 import { getGithubSsoOAuthCredentials } from "../../apps/api/src/utils/github-sso-env";
 import { verifyTurnstile } from "../../apps/api/src/utils/verify-turnstile";
@@ -141,7 +141,7 @@ describe("secrets read from _FILE variables", () => {
     process.env.S3_BUCKET = "kaneo";
     secretFile("S3_ACCESS_KEY_ID", "access-key");
     secretFile("S3_SECRET_ACCESS_KEY", "secret-key");
-    const config = assertStorageConfigured();
+    const config = getStorageConfig();
     expect(config.accessKeyId).toBe("access-key");
     expect(config.secretAccessKey).toBe("secret-key");
   });
@@ -198,7 +198,7 @@ describe("secrets read from _FILE variables", () => {
     const file = missingSecretFile("S3_ACCESS_KEY_ID");
     let message = "";
     try {
-      assertStorageConfigured();
+      getStorageConfig();
     } catch (error) {
       message = (error as Error).message;
     }

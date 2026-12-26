@@ -411,23 +411,6 @@ export function createGiteaClient(
       }
     },
 
-    async replaceIssueLabels(
-      repositoryOwner: string,
-      repositoryName: string,
-      index: number,
-      labelIds: number[],
-    ) {
-      await giteaFetch<unknown>(
-        baseUrl,
-        accessToken,
-        `${owner(repositoryOwner, repositoryName)}/issues/${index}/labels`,
-        {
-          method: "PUT",
-          body: JSON.stringify({ labels: labelIds }),
-        },
-      );
-    },
-
     async removeLabelFromIssue(
       repositoryOwner: string,
       repositoryName: string,

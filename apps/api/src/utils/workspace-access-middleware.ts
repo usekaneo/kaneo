@@ -429,6 +429,16 @@ async function lookupScope(
   }
 }
 
+function withWorkspaceFallback(resource: LookupResource) {
+  return (idKey = "id") =>
+    workspaceAccessMiddleware({
+      sources: [
+        { type: "lookup", resource, idKey },
+        { type: "query", key: "workspaceId" },
+      ],
+    });
+}
+
 export const workspaceAccess = {
   fromQuery: (key = "workspaceId") =>
     workspaceAccessMiddleware({ sources: [{ type: "query", key }] }),
@@ -444,34 +454,14 @@ export const workspaceAccess = {
       sources: [{ type: "lookup", resource: "project", idKey }],
     }),
 
-  fromTask: (idKey = "id") =>
-    workspaceAccessMiddleware({
-      sources: [
-        { type: "lookup", resource: "task", idKey },
-        { type: "query", key: "workspaceId" },
-      ],
-    }),
-
-  fromTaskId: (idKey = "taskId") =>
-    workspaceAccessMiddleware({
-      sources: [
-        { type: "lookup", resource: "task", idKey },
-        { type: "query", key: "workspaceId" },
-      ],
-    }),
+  fromTask: withWorkspaceFallback("task"),
 
   fromTasks: (idKey = "taskIds") =>
     workspaceAccessMiddleware({
       sources: [{ type: "lookupMany", resource: "task", idKey }],
     }),
 
-  fromLabel: (idKey = "id") =>
-    workspaceAccessMiddleware({
-      sources: [
-        { type: "lookup", resource: "label", idKey },
-        { type: "query", key: "workspaceId" },
-      ],
-    }),
+  fromLabel: withWorkspaceFallback("label"),
 
   fromLabelDeletion: (idKey = "id") =>
     workspaceAccessMiddleware({
@@ -485,56 +475,14 @@ export const workspaceAccess = {
       requireFullProjectAccessForWorkspaceLabel: true,
     }),
 
-  fromTimeEntry: (idKey = "id") =>
-    workspaceAccessMiddleware({
-      sources: [
-        { type: "lookup", resource: "timeEntry", idKey },
-        { type: "query", key: "workspaceId" },
-      ],
-    }),
-
-  fromActivity: (idKey = "id") =>
-    workspaceAccessMiddleware({
-      sources: [
-        { type: "lookup", resource: "activity", idKey },
-        { type: "query", key: "workspaceId" },
-      ],
-    }),
-
-  fromComment: (idKey = "id") =>
-    workspaceAccessMiddleware({
-      sources: [
-        { type: "lookup", resource: "comment", idKey },
-        { type: "query", key: "workspaceId" },
-      ],
-    }),
-
-  fromColumn: (idKey = "id") =>
-    workspaceAccessMiddleware({
-      sources: [
-        { type: "lookup", resource: "column", idKey },
-        { type: "query", key: "workspaceId" },
-      ],
-    }),
-
-  fromWorkflowRule: (idKey = "id") =>
-    workspaceAccessMiddleware({
-      sources: [
-        { type: "lookup", resource: "workflowRule", idKey },
-        { type: "query", key: "workspaceId" },
-      ],
-    }),
+  fromTimeEntry: withWorkspaceFallback("timeEntry"),
+  fromActivity: withWorkspaceFallback("activity"),
+  fromComment: withWorkspaceFallback("comment"),
+  fromColumn: withWorkspaceFallback("column"),
+  fromWorkflowRule: withWorkspaceFallback("workflowRule"),
 
   fromCustomField: (idKey = "id") =>
     workspaceAccessMiddleware({
       sources: [{ type: "lookup", resource: "customField", idKey }],
-    }),
-
-  fromProjectId: (idKey = "projectId") =>
-    workspaceAccessMiddleware({
-      sources: [
-        { type: "lookup", resource: "project", idKey },
-        { type: "query", key: "workspaceId" },
-      ],
     }),
 };

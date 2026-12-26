@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import * as events from "../../apps/api/src/events";
-import { handleGitlabIssueReopened } from "../../apps/api/src/plugins/gitlab/webhooks/issue-reopened";
+import { handleGitlabIssueStateChanged } from "../../apps/api/src/plugins/gitlab/webhooks/issue-state-changed";
 import db, { getDatabase, schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
 import { getSyncIntegration } from "../../apps/api/src/integration-sync/controllers/get-integration";
@@ -1660,7 +1660,7 @@ describe("reviewed sync resume", () => {
       where: eq(schema.externalLinkTable.id, f.link.id),
     });
     expect(JSON.parse(link!.metadata!)).toMatchObject({ state: "opened" });
-    await handleGitlabIssueReopened(
+    await handleGitlabIssueStateChanged(
       {
         object_attributes: {
           iid: 9,

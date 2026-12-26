@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   handleGitlabMergeRequestOpened: vi.fn(),
   handleGitlabMergeRequestClosed: vi.fn(),
   handleGitlabIssueUpdated: vi.fn(),
-  handleGitlabIssueClosed: vi.fn(),
+  handleGitlabIssueStateChanged: vi.fn(),
 }));
 
 vi.mock(
@@ -18,10 +18,10 @@ vi.mock(
 );
 
 vi.mock(
-  "../../../../apps/api/src/plugins/gitlab/webhooks/issue-closed",
+  "../../../../apps/api/src/plugins/gitlab/webhooks/issue-state-changed",
   () => ({
-    handleGitlabIssueClosed: (...args: unknown[]) =>
-      mocks.handleGitlabIssueClosed(...args),
+    handleGitlabIssueStateChanged: (...args: unknown[]) =>
+      mocks.handleGitlabIssueStateChanged(...args),
   }),
 );
 
@@ -218,7 +218,7 @@ describe("handleGitlabWebhookRequest merge request updates", () => {
 
 describe("handleGitlabWebhookRequest handler failures", () => {
   it("reports a failing handler as a server error without its details", async () => {
-    mocks.handleGitlabIssueClosed.mockRejectedValueOnce(
+    mocks.handleGitlabIssueStateChanged.mockRejectedValueOnce(
       new Error('duplicate key value violates unique constraint "task_pkey"'),
     );
     vi.spyOn(console, "error").mockImplementationOnce(() => undefined);
@@ -270,6 +270,6 @@ describe("handleGitlabWebhookRequest confidential issues", () => {
       secret,
     );
 
-    expect(mocks.handleGitlabIssueClosed).not.toHaveBeenCalled();
+    expect(mocks.handleGitlabIssueStateChanged).not.toHaveBeenCalled();
   });
 });

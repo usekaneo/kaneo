@@ -1,12 +1,10 @@
+import { deferIssueEdit } from "../../apps/api/src/plugins/github/services/defer-issue-edit";
 import { beforeAll, beforeEach, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { resumeSync } from "../../apps/api/src/integration-sync/controllers/resume-sync";
 import { reviewSyncResume } from "../../apps/api/src/integration-sync/controllers/review-resume";
 import { githubPlugin } from "../../apps/api/src/plugins/github";
-import {
-  deferIssueEdit,
-  replayDeferredIssueEdits,
-} from "../../apps/api/src/plugins/github/services/deferred-issue-edits";
+import { replayDeferredIssueEdits } from "../../apps/api/src/plugins/github/services/deferred-issue-edits";
 import { formatIssueBody } from "../../apps/api/src/plugins/github/utils/format";
 import {
   broadcastTaskTitleChanged,

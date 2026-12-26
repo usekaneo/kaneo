@@ -5,7 +5,7 @@ import type { createApp } from "../../../apps/api/src/index";
 
 type App = ReturnType<typeof createApp>["app"];
 
-export const LOGOUT_CLIENT_ID = "kaneo-test";
+const LOGOUT_CLIENT_ID = "kaneo-test";
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", {
   modulusLength: 2048,

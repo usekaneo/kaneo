@@ -2,20 +2,18 @@ import { and, eq, sql } from "drizzle-orm";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { publishEvent } from "../../apps/api/src/events";
+import { replayDeferredIssueEdits } from "../../apps/api/src/plugins/github/services/deferred-issue-edits";
 import {
   deferIssueEdit,
-  replayDeferredIssueEdits,
-} from "../../apps/api/src/plugins/github/services/deferred-issue-edits";
-import { deferTaskSync } from "../../apps/api/src/plugins/github/services/defer-issue-edit";
+  deferTaskSync,
+} from "../../apps/api/src/plugins/github/services/defer-issue-edit";
 import * as eligibility from "../../apps/api/src/plugins/sync/eligibility";
 import { syncLatestTaskValue } from "../../apps/api/src/plugins/github/services/sync-latest-task-value";
 import { updateExternalLink } from "../../apps/api/src/plugins/github/services/link-manager";
 import { handleGiteaIssueEdited } from "../../apps/api/src/plugins/gitea/webhooks/issue-edited";
 import { handleIssueEdited } from "../../apps/api/src/plugins/github/webhooks/issue-edited";
-import { handleIssueClosed } from "../../apps/api/src/plugins/github/webhooks/issue-closed";
-import { handleIssueReopened } from "../../apps/api/src/plugins/github/webhooks/issue-reopened";
-import { handleGiteaIssueClosed } from "../../apps/api/src/plugins/gitea/webhooks/issue-closed";
-import { handleGiteaIssueReopened } from "../../apps/api/src/plugins/gitea/webhooks/issue-reopened";
+import { handleIssueStateChanged } from "../../apps/api/src/plugins/github/webhooks/issue-state-changed";
+import { handleGiteaIssueStateChanged } from "../../apps/api/src/plugins/gitea/webhooks/issue-state-changed";
 import {
   inboundStamp,
   outboundStamp,
@@ -676,13 +674,9 @@ async function deliverField(
     if (provider === "github") await handleIssueEdited(payload);
     else await handleGiteaIssueEdited(payload, integrationId);
   } else if (provider === "github") {
-    await (value === "closed" ? handleIssueClosed : handleIssueReopened)(
-      payload,
-    );
+    await handleIssueStateChanged(payload);
   } else {
-    await (
-      value === "closed" ? handleGiteaIssueClosed : handleGiteaIssueReopened
-    )(payload, integrationId);
+    await handleGiteaIssueStateChanged(payload, integrationId);
   }
 }
 const providerFields = ["github", "gitea"].flatMap((provider) =>

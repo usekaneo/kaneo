@@ -12,9 +12,9 @@ import {
   handleTaskUnassigned,
 } from "../../../../apps/api/src/plugins/generic-webhook/events";
 
-const { selectMock, findFirstMock } = vi.hoisted(() => ({
+const { selectMock, updateMock } = vi.hoisted(() => ({
   selectMock: vi.fn(),
-  findFirstMock: vi.fn(),
+  updateMock: vi.fn(),
 }));
 
 vi.mock("../../../../apps/api/src/plugins/generic-webhook/client", () => ({
@@ -24,11 +24,7 @@ vi.mock("../../../../apps/api/src/plugins/generic-webhook/client", () => ({
 vi.mock("../../../../apps/api/src/database", () => ({
   default: {
     select: selectMock,
-    query: {
-      integrationTable: {
-        findFirst: findFirstMock,
-      },
-    },
+    update: () => ({ set: () => ({ where: updateMock }) }),
   },
 }));
 
@@ -70,8 +66,7 @@ describe("generic webhook event handlers", () => {
   beforeEach(() => {
     vi.mocked(postToGenericWebhook).mockClear();
     selectMock.mockReset();
-    findFirstMock.mockReset();
-    findFirstMock.mockResolvedValue(undefined);
+    updateMock.mockReset();
   });
 
   it("does not post task.unassigned when taskUnassigned is disabled", async () => {

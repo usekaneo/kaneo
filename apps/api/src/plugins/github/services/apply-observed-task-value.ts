@@ -1,11 +1,11 @@
+import { queueStatusChange } from "../../sync/status-change";
 import { scheduleOrphanedAssetCleanup } from "../../../storage/cleanup-assets";
 import type { IntegrationTransaction } from "./integration-task-scope";
 import type { IssueField } from "../utils/deferred-issue-edit";
 import { getProjectWorkspaceId } from "../../../utils/assert-assignable-user";
 import { publishEvent } from "../../../events";
 import { taskTable } from "../../../database/schema";
-import { resolveTargetStatus as resolveGiteaStatus } from "../../gitea/utils/resolve-column";
-import { resolveTargetStatus as resolveGithubStatus } from "../utils/resolve-column";
+import { resolveWorkflowColumnSlug } from "../../sync/resolve-workflow-column";
 import {
   hasNewerObservedEdit,
   inboundStamp,
@@ -115,10 +115,9 @@ export async function writeInboundTaskField(
       columns: { status: true },
     });
     if (!task || isStateSyncPaused(task.status)) return;
-    const resolveStatus =
-      integration.type === "gitea" ? resolveGiteaStatus : resolveGithubStatus;
-    const status = await resolveStatus(
+    const status = await resolveWorkflowColumnSlug(
       integration.projectId,
+      integration.type === "gitea" ? "gitea" : "github",
       value === "closed" ? "issue_closed" : "issue_reopened",
       null,
       tx,
@@ -126,20 +125,7 @@ export async function writeInboundTaskField(
     if (!status) return;
     const workspaceId = await getProjectWorkspaceId(integration.projectId, tx);
     const result = await updateTaskStatus(link.taskId, status, tx);
-    if (result.applied && result.before.status !== result.after.status)
-      afterCommit(() =>
-        publishEvent("task.status_changed", {
-          workspaceId,
-          taskId: result.after.id,
-          projectId: result.after.projectId,
-          userId: null,
-          oldStatus: result.before.status,
-          newStatus: result.after.status,
-          title: result.after.title,
-          assigneeId: result.after.userId,
-          type: "status_changed",
-        }),
-      );
+    queueStatusChange(afterCommit, result, workspaceId);
   } else {
     if (field === "description") {
       const task = await tx.query.taskTable.findFirst({

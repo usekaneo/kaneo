@@ -40,7 +40,7 @@ vi.mock("../../apps/api/src/plugins/gitea/utils/labels", () => ({
   },
 }));
 vi.mock("../../apps/api/src/plugins/gitlab/utils/labels", () => ({
-  addLabelsToIssueGitlab: async (...args: unknown[]) => {
+  updateIssueLabelsGitlab: async (...args: unknown[]) => {
     const write = args.at(-1);
     const send = () => provider.labels();
     return typeof write === "function" ? write(send) : send();

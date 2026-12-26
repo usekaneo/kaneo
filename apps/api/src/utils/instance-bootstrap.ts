@@ -2,7 +2,7 @@ import { and, asc, count, eq, sql } from "drizzle-orm";
 import db, { schema } from "../database";
 import { instanceAdminRoleSql } from "./instance-admin-role";
 
-export const nonAnonymousUser = sql`${schema.userTable.isAnonymous} IS NOT TRUE`;
+const nonAnonymousUser = sql`${schema.userTable.isAnonymous} IS NOT TRUE`;
 
 export async function hasRegisteredUsers(): Promise<boolean> {
   const [row] = await db

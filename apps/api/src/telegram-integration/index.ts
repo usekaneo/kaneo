@@ -12,7 +12,6 @@ import {
   jsonResponse,
 } from "../openapi";
 import {
-  defaultTelegramEvents,
   normalizeTelegramConfig,
   validateTelegramConfig,
 } from "../plugins/telegram/config";
@@ -169,7 +168,7 @@ const telegramIntegration = apiRouter<BaseVariables & { workspaceId: string }>()
       chatId: body.chatId,
       threadId: body.threadId,
       chatLabel: body.chatLabel,
-      events: { ...defaultTelegramEvents, ...body.events },
+      events: body.events,
     });
 
     const validation = validateTelegramConfig(config);

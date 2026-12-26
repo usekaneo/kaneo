@@ -55,7 +55,6 @@ vi.mock(
   "../../../../apps/api/src/plugins/gitea/services/integration-lookup",
   () => ({
     findAllIntegrationsByGiteaRepo: async () => [{ id: "integration-1" }],
-    repoOwnerLogin: () => "owner",
   }),
 );
 vi.mock("../../../../apps/api/src/plugins/gitea/utils/gitea-api", () => ({

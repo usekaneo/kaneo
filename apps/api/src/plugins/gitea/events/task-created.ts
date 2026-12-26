@@ -15,7 +15,7 @@ import {
   updateExternalLink,
   findExternalLinkByTaskAndType,
 } from "../../github/services/link-manager";
-import { formatIssueBody, formatIssueTitle } from "../../github/utils/format";
+import { formatIssueBody } from "../../github/utils/format";
 import type { PluginContext, TaskCreatedEvent } from "../../types";
 import type { GiteaConfig } from "../config";
 import { createGiteaClient } from "../utils/gitea-api";
@@ -63,7 +63,7 @@ async function createTaskIssue(
         event,
         () =>
           client.createIssue(repositoryOwner, repositoryName, {
-            title: formatIssueTitle(event.title),
+            title: event.title,
             body: formatIssueBody(event.description, event.taskId),
           }),
         (issue) => issue.number,
@@ -124,7 +124,7 @@ async function createTaskIssue(
             repositoryName,
             issueNumber,
             field === "title"
-              ? { title: formatIssueTitle(value) }
+              ? { title: value }
               : { body: formatIssueBody(value, event.taskId) },
           )
         )?.updated_at,
@@ -148,8 +148,8 @@ async function createTaskIssue(
           "initialization",
           async ({ add, remove }, write) => {
             for (const name of remove)
-              await removeLabelGitea(config, issueNumber, name, write, true);
-            await addLabelsToIssueGitea(config, issueNumber, add, true, write);
+              await removeLabelGitea(config, issueNumber, name, write);
+            await addLabelsToIssueGitea(config, issueNumber, add, write);
           },
         ),
     });

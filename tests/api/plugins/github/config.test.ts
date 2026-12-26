@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   branchPatterns,
-  getDefaultConfig,
+  defaultGitHubConfig,
   validateGitHubConfig,
 } from "../../../../apps/api/src/plugins/github/config";
 
@@ -12,10 +12,7 @@ describe("github config", () => {
   });
 
   it("builds default config values", () => {
-    expect(getDefaultConfig("usekaneo", "kaneo", 42)).toEqual({
-      repositoryOwner: "usekaneo",
-      repositoryName: "kaneo",
-      installationId: 42,
+    expect(defaultGitHubConfig).toEqual({
       branchPattern: "{slug}-{number}",
       commentTaskLinkOnGitHubIssue: true,
       statusTransitions: {

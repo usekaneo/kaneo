@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => {
   const mockFindExternalLink = vi.fn();
   const mockCreateExternalLink = vi.fn();
   const mockClaimTaskNumber = vi.fn();
-  const mockResolveTargetStatus = vi.fn();
+  const mockResolveWorkflowColumnSlug = vi.fn();
   const mockAddLabelsToIssue = vi.fn();
   const mockCreateComment = vi.fn();
   const mockGetInstallationOctokit = vi.fn();
@@ -55,7 +55,7 @@ const mocks = vi.hoisted(() => {
     mockFindExternalLink,
     mockCreateExternalLink,
     mockClaimTaskNumber,
-    mockResolveTargetStatus,
+    mockResolveWorkflowColumnSlug,
     mockAddLabelsToIssue,
     mockCreateComment,
     mockGetInstallationOctokit,
@@ -114,10 +114,10 @@ vi.mock(
 );
 
 vi.mock(
-  "../../../../../apps/api/src/plugins/github/utils/resolve-column",
+  "../../../../../apps/api/src/plugins/sync/resolve-workflow-column",
   () => ({
-    resolveTargetStatus: (...args: unknown[]) =>
-      mocks.mockResolveTargetStatus(...args),
+    resolveWorkflowColumnSlug: (...args: unknown[]) =>
+      mocks.mockResolveWorkflowColumnSlug(...args),
   }),
 );
 
@@ -173,7 +173,7 @@ beforeEach(() => {
   mocks.mockFindExternalLink.mockResolvedValue(null);
   mocks.mockLockedIntegration.mockResolvedValue([integration]);
   mocks.mockClaimTaskNumber.mockResolvedValue(7);
-  mocks.mockResolveTargetStatus.mockResolvedValue("to-do");
+  mocks.mockResolveWorkflowColumnSlug.mockResolvedValue("to-do");
   mocks.mockColumnFindFirst.mockResolvedValue(null);
   mocks.mockProjectFindFirst.mockResolvedValue({
     id: "project-1",

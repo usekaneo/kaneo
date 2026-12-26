@@ -1,4 +1,4 @@
-export type GitHubImportNotification =
+type GitHubImportNotification =
   | {
       type: "task.updated" | "task.labels_updated" | "comment.updated";
       taskId: string;

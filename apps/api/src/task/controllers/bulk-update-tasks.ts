@@ -1,3 +1,4 @@
+import { syncRemovedTaskLabel } from "../../label/sync-removed-task-label";
 import { resolveTaskStatusColumn } from "./resolve-task-status-column";
 import { queueStorageCleanup } from "../../storage/cleanup-queue";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
@@ -21,9 +22,6 @@ import {
 import { dueDateResolver } from "./resolve-due-date";
 import { publishEvent } from "../../events";
 import { bulkTaskLabels } from "../../label/controllers/bulk-task-labels";
-import { removeLabelFromGitea } from "../../plugins/gitea/utils/sync-label-to-gitea";
-import { removeLabelFromGitHub } from "../../plugins/github/utils/sync-label-to-github";
-import { removeLabelFromGitlab } from "../../plugins/gitlab/utils/sync-label-to-gitlab";
 import { assertAssignableUser } from "../../utils/assert-assignable-user";
 import { hasInstanceAdminRole } from "../../utils/instance-admin-role";
 import { publishTaskMutation } from "./task-mutation-effects";
@@ -535,21 +533,7 @@ async function bulkUpdateTasks({
           continue;
         }
 
-        removeLabelFromGitHub(assignment.taskId, assignment.name).catch(
-          (error) => {
-            console.error("Failed to remove label from GitHub:", error);
-          },
-        );
-        removeLabelFromGitea(assignment.taskId, assignment.name).catch(
-          (error) => {
-            console.error("Failed to remove label from Gitea:", error);
-          },
-        );
-        removeLabelFromGitlab(assignment.taskId, assignment.name).catch(
-          (error) => {
-            console.error("Failed to remove label from GitLab:", error);
-          },
-        );
+        syncRemovedTaskLabel(assignment.taskId, assignment.name);
 
         await publishEvent("task.label_unassigned", {
           label: assignment,

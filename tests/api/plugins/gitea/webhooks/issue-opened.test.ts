@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => {
     findExternalLink: vi.fn(),
     createExternalLink: vi.fn(),
     claimTaskNumber: vi.fn(),
-    resolveTargetStatus: vi.fn(),
+    resolveWorkflowColumnSlug: vi.fn(),
     publishEvent: vi.fn(),
     lockedIntegration: vi.fn(),
     columnFindFirst: vi.fn(),
@@ -81,16 +81,14 @@ vi.mock(
   () => ({
     findAllIntegrationsByGiteaRepo: (...args: unknown[]) =>
       mocks.findAllIntegrationsByGiteaRepo(...args),
-    repoOwnerLogin: (repository: { owner: { login?: string } }) =>
-      repository.owner.login ?? "",
   }),
 );
 
 vi.mock(
-  "../../../../../apps/api/src/plugins/gitea/utils/resolve-column",
+  "../../../../../apps/api/src/plugins/sync/resolve-workflow-column",
   () => ({
-    resolveTargetStatus: (...args: unknown[]) =>
-      mocks.resolveTargetStatus(...args),
+    resolveWorkflowColumnSlug: (...args: unknown[]) =>
+      mocks.resolveWorkflowColumnSlug(...args),
   }),
 );
 
@@ -143,7 +141,7 @@ beforeEach(() => {
   mocks.findAllIntegrationsByGiteaRepo.mockResolvedValue([integration]);
   mocks.findExternalLink.mockResolvedValue(null);
   mocks.claimTaskNumber.mockResolvedValue(7);
-  mocks.resolveTargetStatus.mockResolvedValue("to-do");
+  mocks.resolveWorkflowColumnSlug.mockResolvedValue("to-do");
   mocks.columnFindFirst.mockResolvedValue(null);
   mocks.projectFindFirst.mockResolvedValue(null);
   mocks.createExternalLink.mockResolvedValue({ id: "link-1" });

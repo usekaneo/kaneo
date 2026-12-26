@@ -42,7 +42,7 @@ const adminWorkspaceOwnerSchema = z.object({
   email: z.string(),
 });
 
-export const adminWorkspaceSchema = z
+const adminWorkspaceSchema = z
   .object({
     id: z.string(),
     name: z.string(),
@@ -87,7 +87,7 @@ export const adminWorkspaceListSchema = z
   })
   .openapi("AdminWorkspaceList");
 
-export const adminWorkspaceMemberSchema = z
+const adminWorkspaceMemberSchema = z
   .object({
     userId: z.string(),
     name: z.string(),

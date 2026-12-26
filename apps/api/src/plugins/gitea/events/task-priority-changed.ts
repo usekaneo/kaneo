@@ -45,9 +45,9 @@ export async function handleTaskPriorityChanged(
       "priority",
       async ({ add, remove }, write) => {
         for (const name of remove)
-          await removeLabelGitea(config, issueNumber, name, write, true);
+          await removeLabelGitea(config, issueNumber, name, write);
         if (add.length)
-          await addLabelsToIssueGitea(config, issueNumber, add, true, write);
+          await addLabelsToIssueGitea(config, issueNumber, add, write);
       },
     );
   } catch (error) {

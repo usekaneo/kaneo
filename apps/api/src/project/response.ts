@@ -35,7 +35,7 @@ export const projectSchema = z
   })
   .openapi("Project");
 
-export const projectStatisticsSchema = z
+const projectStatisticsSchema = z
   .object({
     completionPercentage: z.number(),
     totalTasks: z.number(),
@@ -46,7 +46,7 @@ export const projectStatisticsSchema = z
   })
   .openapi("ProjectStatistics");
 
-export const projectListItemSchema = projectSchema
+const projectListItemSchema = projectSchema
   .extend({
     statistics: projectStatisticsSchema,
     // Legacy, always empty. Fetch the board via GET /task/tasks/{id}.

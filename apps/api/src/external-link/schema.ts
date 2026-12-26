@@ -2,7 +2,7 @@ import { z } from "../openapi";
 
 export const taskIdParam = z.object({ taskId: z.string() });
 
-export const pullRequestMetadata = z
+const pullRequestMetadata = z
   .object({
     state: z.enum(["open", "closed"]),
     merged: z.boolean().default(false),

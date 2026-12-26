@@ -22,7 +22,7 @@ function actionFilter(action: string) {
       );
 }
 
-export async function listAuditLog(input: ListAuditLogInput) {
+export default async function listAuditLog(input: ListAuditLogInput) {
   const filters: (SQL | undefined)[] = [
     input.action ? actionFilter(input.action) : undefined,
     input.actorId ? eq(log.actorUserId, input.actorId) : undefined,
@@ -62,5 +62,3 @@ export async function listAuditLog(input: ListAuditLogInput) {
     total: totalRow?.value ?? 0,
   };
 }
-
-export default listAuditLog;

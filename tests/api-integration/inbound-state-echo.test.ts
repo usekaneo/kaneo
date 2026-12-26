@@ -1,10 +1,8 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
-import { handleIssueClosed } from "../../apps/api/src/plugins/github/webhooks/issue-closed";
-import { handleIssueReopened } from "../../apps/api/src/plugins/github/webhooks/issue-reopened";
-import { handleGiteaIssueClosed } from "../../apps/api/src/plugins/gitea/webhooks/issue-closed";
-import { handleGiteaIssueReopened } from "../../apps/api/src/plugins/gitea/webhooks/issue-reopened";
+import { handleIssueStateChanged } from "../../apps/api/src/plugins/github/webhooks/issue-state-changed";
+import { handleGiteaIssueStateChanged } from "../../apps/api/src/plugins/gitea/webhooks/issue-state-changed";
 import { outboundStamp } from "../../apps/api/src/plugins/github/utils/sync-echo";
 import { resetTestDatabase } from "./helpers/database";
 import {
@@ -118,16 +116,8 @@ it.each(
       },
     };
     const apply = async () => {
-      if (provider === "github")
-        await (delayed === "closed" ? handleIssueClosed : handleIssueReopened)(
-          payload,
-        );
-      else
-        await (
-          delayed === "closed"
-            ? handleGiteaIssueClosed
-            : handleGiteaIssueReopened
-        )(payload, integration.id);
+      if (provider === "github") await handleIssueStateChanged(payload);
+      else await handleGiteaIssueStateChanged(payload, integration.id);
     };
     await apply();
     expect(

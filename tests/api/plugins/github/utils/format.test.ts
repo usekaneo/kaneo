@@ -1,17 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   formatIssueBody,
-  formatIssueTitle,
-  formatSyncComment,
   formatTaskDescriptionFromIssue,
   getLabelsForIssue,
 } from "../../../../../apps/api/src/plugins/github/utils/format";
 
 describe("github format helpers", () => {
-  it("returns the title unchanged", () => {
-    expect(formatIssueTitle("Ship notifications")).toBe("Ship notifications");
-  });
-
   it("formats issue bodies with and without a description", () => {
     expect(formatIssueBody(null, "task_123")).toBe("<sub>Task: task_123</sub>");
     expect(formatIssueBody("Body text", "task_123")).toBe(`Body text
@@ -20,8 +14,7 @@ describe("github format helpers", () => {
 <sub>Task: task_123</sub>`);
   });
 
-  it("formats sync comments and task descriptions", () => {
-    expect(formatSyncComment("task_123")).toBe("Task: task_123");
+  it("keeps issue descriptions without a task footer", () => {
     expect(formatTaskDescriptionFromIssue("Issue body")).toBe("Issue body");
     expect(formatTaskDescriptionFromIssue(null)).toBe("");
   });

@@ -1,6 +1,6 @@
 import { responseTimestamp, z } from "../openapi";
 
-export const pendingInvitationSchema = z
+const pendingInvitationSchema = z
   .object({
     id: z.string(),
     email: z.string(),

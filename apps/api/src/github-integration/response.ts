@@ -49,7 +49,7 @@ export const githubAppInfoSchema = z
   })
   .openapi("GitHubAppInfo");
 
-export const githubRepositorySchema = z
+const githubRepositorySchema = z
   .object({
     id: z.number(),
     name: z.string(),
@@ -79,7 +79,7 @@ export const githubRepositorySchema = z
   })
   .openapi("GitHubRepository");
 
-export const githubInstallationSchema = z
+const githubInstallationSchema = z
   .object({
     id: z.number(),
     account: z

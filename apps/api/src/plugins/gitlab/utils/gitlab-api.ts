@@ -17,7 +17,7 @@ export type GitlabLabel = {
   color?: string;
 };
 
-export type GitlabUser = {
+type GitlabUser = {
   id: number;
   username?: string;
   name?: string;

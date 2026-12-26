@@ -5,41 +5,23 @@ import {
   taskTable,
   workflowRuleTable,
 } from "../../database/schema";
-import { recordTaskMutation } from "../../task/controllers/task-mutation-effects";
+import { integrationStatusChange } from "../sync/status-change";
+import {
+  type TaskBefore,
+  recordTaskMutation,
+} from "../../task/controllers/task-mutation-effects";
 import type { TangledTransaction, TangledConnection } from "./connection";
-
-type StatusChange = {
-  taskId: string;
-  projectId: string;
-  sourceIntegrationId: string;
-  userId: null;
-  oldStatus: string;
-  newStatus: string;
-  title: string;
-  assigneeId: string | null;
-  type: "status_changed";
-};
 
 // The caller holds the task row lock until the transaction commits.
 export async function applyTangledWorkflow(
   tx: TangledTransaction,
   connection: TangledConnection,
-  taskId: string,
+  task: TaskBefore & { statusRevision: number },
+  workspaceId: string,
 ): Promise<{
-  statusChange: StatusChange | null;
+  statusChange: ReturnType<typeof integrationStatusChange> | null;
   columnChanged: boolean;
 } | null> {
-  const [task] = await tx
-    .select()
-    .from(taskTable)
-    .where(
-      and(
-        eq(taskTable.id, taskId),
-        eq(taskTable.projectId, connection.projectId),
-      ),
-    )
-    .for("no key update");
-  if (!task) return null;
   const [rule] = await tx
     .select({ id: columnTable.id, slug: columnTable.slug })
     .from(workflowRuleTable)
@@ -99,16 +81,11 @@ export async function applyTangledWorkflow(
   await recordTaskMutation(tx, task, { status: updated.status });
   return {
     columnChanged,
-    statusChange: {
-      taskId: task.id,
-      projectId: task.projectId,
-      sourceIntegrationId: connection.id,
-      userId: null,
-      oldStatus: task.status,
-      newStatus: updated.status,
-      title: updated.title,
-      assigneeId: updated.userId,
-      type: "status_changed",
-    },
+    statusChange: integrationStatusChange(
+      task,
+      updated,
+      workspaceId,
+      connection.id,
+    ),
   };
 }

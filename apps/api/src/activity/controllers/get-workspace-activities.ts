@@ -13,7 +13,7 @@ import { commentExcerpt } from "../comment-excerpt";
 import { customFieldActivityVisible } from "../custom-field-activity-visible";
 import { externalActivityName } from "../external-actor";
 
-export const WORKSPACE_ACTIVITY_LIMIT = 20;
+const WORKSPACE_ACTIVITY_LIMIT = 20;
 
 // The feed is "what happened lately". The window also keeps the scan bounded
 // in workspaces with years of history.

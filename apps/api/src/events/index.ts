@@ -6,7 +6,7 @@ const EVENTS = new EventEmitter();
 EVENTS.setMaxListeners(100);
 export const eventContext = new AsyncLocalStorage<{ initiatorId: string }>();
 
-export type EventPayload<T = unknown> = {
+type EventPayload<T = unknown> = {
   type: string;
   data: T;
   timestamp: string;

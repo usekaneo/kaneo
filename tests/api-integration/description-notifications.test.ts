@@ -68,7 +68,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
 });
 
-const webhookUrl = "https://example.com/hooks/kaneo";
+const webhookUrl = "https://outgoing.example.test/hooks/kaneo";
 const events = { taskDescriptionChanged: true, taskTitleChanged: true };
 
 async function fixture(types = ["generic-webhook"]) {
@@ -301,7 +301,7 @@ it.each([
     "reconnected",
     {
       config: JSON.stringify({
-        webhookUrl: "https://example.com/other",
+        webhookUrl: "https://outgoing.example.test/other",
         events,
       }),
     },

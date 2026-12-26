@@ -2,7 +2,7 @@ import { initializeTaskIssue } from "../../apps/api/src/plugins/sync/initialize-
 import { syncTaskFieldLabels } from "../../apps/api/src/plugins/sync/sync-task-field-labels";
 import { addLabelsToIssue } from "../../apps/api/src/plugins/github/utils/labels";
 import { addLabelsToIssueGitea } from "../../apps/api/src/plugins/gitea/utils/labels";
-import { addLabelsToIssueGitlab } from "../../apps/api/src/plugins/gitlab/utils/labels";
+import { updateIssueLabelsGitlab } from "../../apps/api/src/plugins/gitlab/utils/labels";
 import { getVerifiedInstallationOctokit } from "../../apps/api/src/plugins/github/utils/github-app";
 import type { GiteaConfig } from "../../apps/api/src/plugins/gitea/config";
 import type { GitlabConfig } from "../../apps/api/src/plugins/gitlab/config";
@@ -43,7 +43,9 @@ vi.mock("../../apps/api/src/plugins/github/utils/github-app", () => ({
         get: async () => ({ data: { labels: [] } }),
         getLabel: async () => {
           await mocks.lookup();
-          throw new Error("Label does not exist");
+          throw Object.assign(new Error("Label does not exist"), {
+            status: 404,
+          });
         },
         createLabel: mocks.createLabel,
         addLabels: mocks.addLabel,
@@ -157,7 +159,6 @@ it.each(["github", "gitea", "gitlab"] as const)(
                   "repo",
                   12,
                   names,
-                  true,
                   write,
                 );
               if (provider === "gitea")
@@ -165,14 +166,12 @@ it.each(["github", "gitea", "gitlab"] as const)(
                   f.config as GiteaConfig,
                   12,
                   names,
-                  true,
                   write,
                 );
-              return addLabelsToIssueGitlab(
+              return updateIssueLabelsGitlab(
                 f.config as GitlabConfig,
                 12,
-                names,
-                true,
+                { add: names },
                 write,
               );
             },

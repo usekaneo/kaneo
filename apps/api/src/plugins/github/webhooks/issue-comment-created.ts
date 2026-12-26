@@ -1,3 +1,4 @@
+import type { GitHubWebhookSender } from "../utils/webhook-actor";
 import {
   assertAssetsAvailable,
   extractAssetIds,
@@ -16,10 +17,7 @@ type IssueCommentCreatedPayload = {
     id: number;
     body: string;
     html_url: string;
-    user: {
-      login: string;
-      avatar_url: string;
-    } | null;
+    user: GitHubWebhookSender;
     created_at: string;
   };
   installation?: { id: number };

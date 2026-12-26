@@ -3,20 +3,17 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import getActivities from "../../apps/api/src/activity/controllers/get-activities";
 import getWorkspaceActivities from "../../apps/api/src/activity/controllers/get-workspace-activities";
 import db, { schema } from "../../apps/api/src/database";
-import { handleGiteaIssueClosed } from "../../apps/api/src/plugins/gitea/webhooks/issue-closed";
-import { handleGiteaIssueReopened } from "../../apps/api/src/plugins/gitea/webhooks/issue-reopened";
+import { handleGiteaIssueStateChanged } from "../../apps/api/src/plugins/gitea/webhooks/issue-state-changed";
 import { handleGiteaPullRequestClosed } from "../../apps/api/src/plugins/gitea/webhooks/pull-request-closed";
 import { handleGiteaPullRequestOpened } from "../../apps/api/src/plugins/gitea/webhooks/pull-request-opened";
 import { handleGiteaPush } from "../../apps/api/src/plugins/gitea/webhooks/push";
 import { updateTaskStatus } from "../../apps/api/src/plugins/github/services/task-service";
 import { githubActor } from "../../apps/api/src/plugins/github/utils/webhook-actor";
-import { handleIssueClosed } from "../../apps/api/src/plugins/github/webhooks/issue-closed";
-import { handleIssueReopened } from "../../apps/api/src/plugins/github/webhooks/issue-reopened";
+import { handleIssueStateChanged } from "../../apps/api/src/plugins/github/webhooks/issue-state-changed";
 import { handlePullRequestClosed } from "../../apps/api/src/plugins/github/webhooks/pull-request-closed";
 import { handlePullRequestOpened } from "../../apps/api/src/plugins/github/webhooks/pull-request-opened";
 import { handlePush } from "../../apps/api/src/plugins/github/webhooks/push";
-import { handleGitlabIssueClosed } from "../../apps/api/src/plugins/gitlab/webhooks/issue-closed";
-import { handleGitlabIssueReopened } from "../../apps/api/src/plugins/gitlab/webhooks/issue-reopened";
+import { handleGitlabIssueStateChanged } from "../../apps/api/src/plugins/gitlab/webhooks/issue-state-changed";
 import { handleGitlabIssueUpdated } from "../../apps/api/src/plugins/gitlab/webhooks/issue-updated";
 import { handleGitlabMergeRequestClosed } from "../../apps/api/src/plugins/gitlab/webhooks/merge-request-closed";
 import { handleGitlabMergeRequestOpened } from "../../apps/api/src/plugins/gitlab/webhooks/merge-request-opened";
@@ -233,7 +230,7 @@ async function runWebhooks(provider: Provider, integrationId: string) {
       sender: githubSender("merger"),
     });
     remote.issueState = "open";
-    await handleIssueReopened({
+    await handleIssueStateChanged({
       action: "reopened",
       installation: { id: 10 },
       repository: githubRepository,
@@ -241,7 +238,7 @@ async function runWebhooks(provider: Provider, integrationId: string) {
       sender: githubSender("reopener"),
     });
     remote.issueState = "closed";
-    await handleIssueClosed({
+    await handleIssueStateChanged({
       action: "closed",
       installation: { id: 10 },
       repository: githubRepository,
@@ -290,7 +287,7 @@ async function runWebhooks(provider: Provider, integrationId: string) {
       integrationId,
     );
     remote.issueState = "open";
-    await handleGiteaIssueReopened(
+    await handleGiteaIssueStateChanged(
       {
         action: "reopened",
         repository: giteaRepository,
@@ -300,7 +297,7 @@ async function runWebhooks(provider: Provider, integrationId: string) {
       integrationId,
     );
     remote.issueState = "closed";
-    await handleGiteaIssueClosed(
+    await handleGiteaIssueStateChanged(
       {
         action: "closed",
         repository: giteaRepository,
@@ -344,7 +341,7 @@ async function runWebhooks(provider: Provider, integrationId: string) {
     },
     integrationId,
   );
-  await handleGitlabIssueReopened(
+  await handleGitlabIssueStateChanged(
     {
       object_attributes: { ...gitlabIssue, state: "opened", action: "reopen" },
       project: gitlabProject,
@@ -352,7 +349,7 @@ async function runWebhooks(provider: Provider, integrationId: string) {
     },
     integrationId,
   );
-  await handleGitlabIssueClosed(
+  await handleGitlabIssueStateChanged(
     {
       object_attributes: { ...gitlabIssue, state: "closed", action: "close" },
       project: gitlabProject,

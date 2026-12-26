@@ -19,12 +19,6 @@ export function isBillingEnabled() {
   return Boolean(isCloud() && creemApiKey() && creemWebhookSecret());
 }
 
-export function creemApiBaseUrl() {
-  return process.env.CREEM_TEST_MODE === "true"
-    ? "https://test-api.creem.io"
-    : "https://api.creem.io";
-}
-
 export function creemApiKey() {
   return resolveFileSecret("CREEM_API_KEY") ?? "";
 }

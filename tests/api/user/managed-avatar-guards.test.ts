@@ -7,7 +7,6 @@ const { getManagedProfile } = vi.hoisted(() => ({
 
 vi.mock("../../../apps/api/src/user/controllers/get-managed-profile", () => ({
   default: getManagedProfile,
-  getManagedProfile,
 }));
 
 const { requireRemovableAvatar, requireUnmanagedAvatar } =

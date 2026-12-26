@@ -1,11 +1,8 @@
 import { sql } from "drizzle-orm";
 import db from "../../../database";
 import { labelTable } from "../../../database/schema";
-import {
-  findAllIntegrationsByGiteaRepo,
-  repoOwnerLogin,
-} from "../services/integration-lookup";
-import { baseUrlFromRepositoryHtmlUrl } from "../utils/webhook-repo";
+import { findAllIntegrationsByGiteaRepo } from "../services/integration-lookup";
+import type { GiteaWebhookRepository } from "../utils/webhook-repo";
 
 /** Gitea label events include the created label; older payloads may also set ref_type */
 type LabelCreatePayload = {
@@ -16,11 +13,7 @@ type LabelCreatePayload = {
     color: string;
     description?: string | null;
   };
-  repository: {
-    owner: { login?: string; username?: string };
-    name: string;
-    html_url: string;
-  };
+  repository: GiteaWebhookRepository;
 };
 
 export async function handleGiteaLabelCreated(
@@ -33,14 +26,8 @@ export async function handleGiteaLabelCreated(
 
   const { repository, label } = payload;
 
-  const baseUrl = baseUrlFromRepositoryHtmlUrl(repository.html_url);
-  if (!baseUrl) return;
-
-  const owner = repoOwnerLogin(repository);
   const integrations = await findAllIntegrationsByGiteaRepo(
-    baseUrl,
-    owner,
-    repository.name,
+    repository,
     integrationId,
   );
 

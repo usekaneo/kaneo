@@ -3,19 +3,16 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { publishEvent } from "../../apps/api/src/events";
 import { writeInboundTaskField } from "../../apps/api/src/plugins/github/services/apply-observed-task-value";
-import { handleGiteaIssueClosed } from "../../apps/api/src/plugins/gitea/webhooks/issue-closed";
-import { handleGiteaIssueReopened } from "../../apps/api/src/plugins/gitea/webhooks/issue-reopened";
+import { handleGiteaIssueStateChanged } from "../../apps/api/src/plugins/gitea/webhooks/issue-state-changed";
 import { handleGiteaPullRequestClosed } from "../../apps/api/src/plugins/gitea/webhooks/pull-request-closed";
 import { handleGiteaPullRequestOpened } from "../../apps/api/src/plugins/gitea/webhooks/pull-request-opened";
 import { handleGiteaPush } from "../../apps/api/src/plugins/gitea/webhooks/push";
-import { handleIssueClosed } from "../../apps/api/src/plugins/github/webhooks/issue-closed";
+import { handleIssueStateChanged } from "../../apps/api/src/plugins/github/webhooks/issue-state-changed";
 import { handleIssueOpened } from "../../apps/api/src/plugins/github/webhooks/issue-opened";
-import { handleIssueReopened } from "../../apps/api/src/plugins/github/webhooks/issue-reopened";
 import { handlePullRequestClosed } from "../../apps/api/src/plugins/github/webhooks/pull-request-closed";
 import { handlePullRequestOpened } from "../../apps/api/src/plugins/github/webhooks/pull-request-opened";
 import { handlePush } from "../../apps/api/src/plugins/github/webhooks/push";
-import { handleGitlabIssueClosed } from "../../apps/api/src/plugins/gitlab/webhooks/issue-closed";
-import { handleGitlabIssueReopened } from "../../apps/api/src/plugins/gitlab/webhooks/issue-reopened";
+import { handleGitlabIssueStateChanged } from "../../apps/api/src/plugins/gitlab/webhooks/issue-state-changed";
 import { handleGitlabMergeRequestClosed } from "../../apps/api/src/plugins/gitlab/webhooks/merge-request-closed";
 import { handleGitlabMergeRequestOpened } from "../../apps/api/src/plugins/gitlab/webhooks/merge-request-opened";
 import { handleGitlabPush } from "../../apps/api/src/plugins/gitlab/webhooks/push";
@@ -378,7 +375,7 @@ describe("workflow rules set to Don't move (no workflow_rule row)", () => {
         .returning();
 
       if (provider === "github") {
-        await handleIssueClosed({
+        await handleIssueStateChanged({
           action: "closed",
           installation: { id: 10 },
           issue: {
@@ -395,7 +392,7 @@ describe("workflow rules set to Don't move (no workflow_rule row)", () => {
           },
         });
       } else if (provider === "gitlab") {
-        await handleGitlabIssueClosed(
+        await handleGitlabIssueStateChanged(
           {
             object_attributes: {
               iid: 1,
@@ -414,7 +411,7 @@ describe("workflow rules set to Don't move (no workflow_rule row)", () => {
           integration.id,
         );
       } else {
-        await handleGiteaIssueClosed(
+        await handleGiteaIssueStateChanged(
           {
             action: "closed",
             issue: {
@@ -451,7 +448,7 @@ describe("workflow rules set to Don't move (no workflow_rule row)", () => {
       ).toBe("closed");
 
       if (provider === "github") {
-        await handleIssueReopened({
+        await handleIssueStateChanged({
           action: "reopened",
           installation: { id: 10 },
           issue: {
@@ -468,7 +465,7 @@ describe("workflow rules set to Don't move (no workflow_rule row)", () => {
           },
         });
       } else if (provider === "gitlab") {
-        await handleGitlabIssueReopened(
+        await handleGitlabIssueStateChanged(
           {
             object_attributes: {
               iid: 1,
@@ -487,7 +484,7 @@ describe("workflow rules set to Don't move (no workflow_rule row)", () => {
           integration.id,
         );
       } else {
-        await handleGiteaIssueReopened(
+        await handleGiteaIssueStateChanged(
           {
             action: "reopened",
             issue: {
@@ -687,7 +684,7 @@ describe("workflow rules set to Don't move (no workflow_rule row)", () => {
     expect(putResponse.status).toBe(200);
     const createdRule = (await putResponse.json()) as { id: string };
 
-    await handleIssueReopened({
+    await handleIssueStateChanged({
       action: "reopened",
       installation: { id: 10 },
       issue: {
@@ -725,7 +722,7 @@ describe("workflow rules set to Don't move (no workflow_rule row)", () => {
       })
       .where(eq(schema.taskTable.id, task.id));
 
-    await handleIssueReopened({
+    await handleIssueStateChanged({
       action: "reopened",
       installation: { id: 10 },
       issue: {

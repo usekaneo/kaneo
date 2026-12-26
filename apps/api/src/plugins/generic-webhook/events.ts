@@ -1,16 +1,11 @@
-import { and, eq } from "drizzle-orm";
+import { getNotificationTask } from "../notifications/task";
+import { eq } from "drizzle-orm";
 import db from "../../database";
-import {
-  columnTable,
-  integrationTable,
-  projectTable,
-  taskTable,
-  userTable,
-  workspaceTable,
-} from "../../database/schema";
-import { safeOutboundError } from "../../utils/outbound-request";
+import { projectTable, userTable } from "../../database/schema";
 import type {
   PluginContext,
+  TaskEvent,
+  TaskEventHandler,
   TaskAssigneeChangedEvent,
   TaskCommentCreatedEvent,
   TaskCreatedEvent,
@@ -23,71 +18,22 @@ import type {
   TaskTitleChangedEvent,
   TaskUnassignedEvent,
 } from "../types";
-import { postToGenericWebhook } from "./client";
+import { deliverWebhookEvent, type WebhookTarget } from "./delivery";
 import type { GenericWebhookConfig, GenericWebhookEventKey } from "./config";
 import { normalizeGenericWebhookConfig } from "./config";
 
-type GenericWebhookTaskData = {
-  id: string;
-  title: string;
-  number: number | null;
-  status: string | null;
-  statusName: string | null;
-  priority: string | null;
-  projectId: string;
-  projectName: string;
-  workspaceId: string;
-  taskUrl: string;
-};
-
-function isEnabled(
-  config: GenericWebhookConfig,
-  key: GenericWebhookEventKey,
-): boolean {
-  return config.events?.[key] ?? false;
-}
-
-async function getTaskData(
-  taskId: string,
+function enabledTarget(
+  context: PluginContext,
   projectId: string,
-): Promise<GenericWebhookTaskData | null> {
-  const [taskRow] = await db
-    .select({
-      id: taskTable.id,
-      title: taskTable.title,
-      number: taskTable.number,
-      status: taskTable.status,
-      priority: taskTable.priority,
-      columnName: columnTable.name,
-      projectId: projectTable.id,
-      projectName: projectTable.name,
-      workspaceId: workspaceTable.id,
-    })
-    .from(taskTable)
-    .innerJoin(projectTable, eq(taskTable.projectId, projectTable.id))
-    .innerJoin(workspaceTable, eq(projectTable.workspaceId, workspaceTable.id))
-    .leftJoin(
-      columnTable,
-      and(
-        eq(taskTable.columnId, columnTable.id),
-        eq(columnTable.projectId, projectTable.id),
-      ),
-    )
-    .where(and(eq(taskTable.id, taskId), eq(projectTable.id, projectId)))
-    .limit(1);
-
-  if (!taskRow) {
-    return null;
-  }
-
-  const clientUrl = process.env.KANEO_CLIENT_URL || "http://localhost:5173";
-
-  return {
-    ...taskRow,
-    status: taskRow.status,
-    statusName: taskRow.columnName ?? taskRow.status,
-    taskUrl: `${clientUrl}/dashboard/workspace/${taskRow.workspaceId}/project/${taskRow.projectId}/task/${taskId}`,
-  };
+  key: GenericWebhookEventKey,
+): WebhookTarget | null {
+  if (context.projectId !== projectId) return null;
+  const config = normalizeGenericWebhookConfig(
+    context.config as GenericWebhookConfig,
+  );
+  return config.events?.[key]
+    ? { integrationId: context.integrationId, config }
+    : null;
 }
 
 async function getActor(userId: string | null): Promise<{
@@ -113,107 +59,18 @@ async function getActor(userId: string | null): Promise<{
   };
 }
 
-async function persistWebhookHealth(
-  projectId: string,
-  update: (config: GenericWebhookConfig) => GenericWebhookConfig,
-): Promise<void> {
-  try {
-    const integration = await db.query.integrationTable.findFirst({
-      where: and(
-        eq(integrationTable.projectId, projectId),
-        eq(integrationTable.type, "generic-webhook"),
-      ),
-    });
-
-    if (!integration) {
-      return;
-    }
-
-    const currentConfig = normalizeGenericWebhookConfig(
-      JSON.parse(integration.config) as GenericWebhookConfig,
-    );
-
-    await db
-      .update(integrationTable)
-      .set({
-        config: JSON.stringify(update(currentConfig)),
-        updatedAt: new Date(),
-      })
-      .where(eq(integrationTable.id, integration.id));
-  } catch {
-    console.error("persistWebhookHealth failed", {
-      error: "Webhook health update failed",
-      projectId,
-    });
-  }
-}
-
-async function deliverWebhookEvent(
-  config: GenericWebhookConfig,
-  eventName: string,
-  taskId: string,
-  projectId: string,
-  payload: Record<string, unknown>,
-): Promise<boolean> {
-  const attempt = {
-    eventName,
-    taskId,
-    projectId,
-    webhookUrl: "configured destination",
-  };
-
-  try {
-    await postToGenericWebhook(config.webhookUrl, payload, config.secret);
-
-    void persistWebhookHealth(projectId, (currentConfig) => ({
-      ...currentConfig,
-      health: {
-        ...currentConfig.health,
-        lastSuccessAt: new Date().toISOString(),
-        lastFailureMessage: undefined,
-        lastAttempt: attempt,
-      },
-    }));
-    return true;
-  } catch (error) {
-    const message = safeOutboundError(error);
-
-    void persistWebhookHealth(projectId, (currentConfig) => ({
-      ...currentConfig,
-      health: {
-        ...currentConfig.health,
-        lastFailureAt: new Date().toISOString(),
-        lastFailureMessage: message,
-        failureCount: (currentConfig.health?.failureCount ?? 0) + 1,
-        lastAttempt: attempt,
-      },
-    }));
-
-    console.error("postToGenericWebhook failed", {
-      error: message,
-      eventName,
-      taskId,
-      projectId,
-      webhookUrl: "configured destination",
-    });
-    return false;
-  }
-}
-
 async function sendEvent(
-  config: GenericWebhookConfig,
+  target: WebhookTarget,
   eventName: string,
   taskId: string,
   projectId: string,
   userId: string | null,
   data: Record<string, unknown>,
 ): Promise<boolean> {
-  const task = await getTaskData(taskId, projectId);
+  const task = await getNotificationTask(taskId, projectId, userId);
   if (!task) return false;
 
-  const actor = await getActor(userId);
-
-  return deliverWebhookEvent(config, eventName, taskId, projectId, {
+  return deliverWebhookEvent(target, eventName, taskId, projectId, {
     event: eventName,
     timestamp: new Date().toISOString(),
     integration: {
@@ -229,181 +86,169 @@ async function sendEvent(
       number: task.number,
       title: task.title,
       status: task.status,
-      statusName: task.statusName,
+      statusName: task.columnName ?? task.status,
       priority: task.priority,
       url: task.taskUrl,
     },
-    actor,
+    actor: { id: userId || null, name: task.actorName },
     data,
   });
 }
 
 export async function sendDueDateReminder(
-  config: GenericWebhookConfig,
+  target: WebhookTarget,
   taskId: string,
   projectId: string,
   leadTimeMinutes: number,
   dueDate: Date,
   dueDateTimeZone?: string | null,
 ): Promise<boolean> {
-  const normalizedConfig = normalizeGenericWebhookConfig(config);
-  if (!isEnabled(normalizedConfig, "dueDateReminder")) return false;
+  if (!target.config.events?.dueDateReminder) return false;
 
-  return sendEvent(
-    normalizedConfig,
-    "task.due_date_reminder",
-    taskId,
-    projectId,
-    null,
-    {
-      dueDate: dueDate.toISOString(),
-      ...(dueDateTimeZone && { dueDateTimeZone }),
-      leadTimeMinutes,
-    },
-  );
+  return sendEvent(target, "task.due_date_reminder", taskId, projectId, null, {
+    dueDate: dueDate.toISOString(),
+    ...(dueDateTimeZone && { dueDateTimeZone }),
+    leadTimeMinutes,
+  });
 }
 
-export async function handleTaskCreated(
-  event: TaskCreatedEvent,
-  context: PluginContext,
-): Promise<void> {
-  const config = normalizeGenericWebhookConfig(
-    context.config as GenericWebhookConfig,
-  );
-  if (!isEnabled(config, "taskCreated")) return;
-
-  await sendEvent(
-    config,
-    "task.created",
-    event.taskId,
-    event.projectId,
-    event.currentUserId ?? null,
-    {
-      title: event.title,
-      description: event.description,
-      priority: event.priority,
-      status: event.status,
-      number: event.number,
-    },
-  );
+function taskWebhook<Event extends TaskEvent>(
+  key: GenericWebhookEventKey,
+  name: string,
+  data: (event: Event) => Record<string, unknown>,
+  actor: (event: Event) => string | null = (event) => event.userId,
+): TaskEventHandler<Event> {
+  return async (event, context) => {
+    const target = enabledTarget(context, event.projectId, key);
+    if (!target) return;
+    const sent = await sendEvent(
+      target,
+      name,
+      event.taskId,
+      event.projectId,
+      actor(event),
+      data(event),
+    );
+    // The description queue retries failed deliveries.
+    if (!sent && key === "taskDescriptionChanged")
+      throw new Error("Webhook description notification failed");
+  };
 }
 
-export async function handleTaskStatusChanged(
-  event: TaskStatusChangedEvent,
-  context: PluginContext,
-): Promise<void> {
-  const config = normalizeGenericWebhookConfig(
-    context.config as GenericWebhookConfig,
-  );
-  if (!isEnabled(config, "taskStatusChanged")) return;
+export const handleTaskCreated = taskWebhook<TaskCreatedEvent>(
+  "taskCreated",
+  "task.created",
+  (event) => ({
+    title: event.title,
+    description: event.description,
+    priority: event.priority,
+    status: event.status,
+    number: event.number,
+  }),
+  (event) => event.currentUserId ?? null,
+);
 
-  await sendEvent(
-    config,
-    "task.status_changed",
-    event.taskId,
-    event.projectId,
-    event.userId,
-    {
-      title: event.title,
-      oldStatus: event.oldStatus,
-      newStatus: event.newStatus,
-    },
-  );
-}
+export const handleTaskStatusChanged = taskWebhook<TaskStatusChangedEvent>(
+  "taskStatusChanged",
+  "task.status_changed",
+  (event) => ({
+    title: event.title,
+    oldStatus: event.oldStatus,
+    newStatus: event.newStatus,
+  }),
+);
 
-export async function handleTaskPriorityChanged(
-  event: TaskPriorityChangedEvent,
-  context: PluginContext,
-): Promise<void> {
-  const config = normalizeGenericWebhookConfig(
-    context.config as GenericWebhookConfig,
-  );
-  if (!isEnabled(config, "taskPriorityChanged")) return;
+export const handleTaskPriorityChanged = taskWebhook<TaskPriorityChangedEvent>(
+  "taskPriorityChanged",
+  "task.priority_changed",
+  (event) => ({
+    title: event.title,
+    oldPriority: event.oldPriority,
+    newPriority: event.newPriority,
+  }),
+);
 
-  await sendEvent(
-    config,
-    "task.priority_changed",
-    event.taskId,
-    event.projectId,
-    event.userId,
-    {
-      title: event.title,
-      oldPriority: event.oldPriority,
-      newPriority: event.newPriority,
-    },
-  );
-}
+export const handleTaskTitleChanged = taskWebhook<TaskTitleChangedEvent>(
+  "taskTitleChanged",
+  "task.title_changed",
+  (event) => ({
+    oldTitle: event.oldTitle,
+    newTitle: event.newTitle,
+  }),
+);
 
-export async function handleTaskTitleChanged(
-  event: TaskTitleChangedEvent,
-  context: PluginContext,
-): Promise<void> {
-  const config = normalizeGenericWebhookConfig(
-    context.config as GenericWebhookConfig,
-  );
-  if (!isEnabled(config, "taskTitleChanged")) return;
-
-  await sendEvent(
-    config,
-    "task.title_changed",
-    event.taskId,
-    event.projectId,
-    event.userId,
-    {
-      oldTitle: event.oldTitle,
-      newTitle: event.newTitle,
-    },
-  );
-}
-
-export async function handleTaskDescriptionChanged(
-  event: TaskDescriptionChangedEvent,
-  context: PluginContext,
-): Promise<void> {
-  const config = normalizeGenericWebhookConfig(
-    context.config as GenericWebhookConfig,
-  );
-  if (!isEnabled(config, "taskDescriptionChanged")) return;
-
-  const sent = await sendEvent(
-    config,
+export const handleTaskDescriptionChanged =
+  taskWebhook<TaskDescriptionChangedEvent>(
+    "taskDescriptionChanged",
     "task.description_changed",
-    event.taskId,
-    event.projectId,
-    event.userId,
-    {
+    (event) => ({
       oldDescription: event.oldDescription,
       newDescription: event.newDescription,
-    },
+    }),
   );
-  if (!sent) throw new Error("Webhook description notification failed");
-}
 
-export async function handleTaskCommentCreated(
-  event: TaskCommentCreatedEvent,
+export const handleTaskCommentCreated = taskWebhook<TaskCommentCreatedEvent>(
+  "taskCommentCreated",
+  "task.comment_created",
+  (event) => ({
+    comment: event.comment,
+  }),
+);
+
+export const handleTaskMoved = taskWebhook<TaskMovedEvent>(
+  "taskMoved",
+  "task.moved",
+  (event) => ({
+    fromProjectId: event.fromProjectId,
+    fromProjectName: event.fromProjectName,
+    toProjectId: event.toProjectId,
+    toProjectName: event.toProjectName,
+    oldStatus: event.oldStatus,
+    newStatus: event.newStatus,
+  }),
+);
+
+export const handleTaskDueDateChanged = taskWebhook<TaskDueDateChangedEvent>(
+  "taskDueDateChanged",
+  "task.due_date_changed",
+  (event) => ({
+    title: event.title,
+    oldDueDate: event.oldDueDate,
+    newDueDate: event.newDueDate,
+    ...(event.oldDueDateTimeZone && {
+      oldDueDateTimeZone: event.oldDueDateTimeZone,
+    }),
+    ...(event.newDueDateTimeZone && {
+      newDueDateTimeZone: event.newDueDateTimeZone,
+    }),
+  }),
+);
+
+export const handleTaskAssigneeChanged = taskWebhook<TaskAssigneeChangedEvent>(
+  "taskAssigneeChanged",
+  "task.assignee_changed",
+  (event) => ({
+    title: event.title,
+    oldAssigneeId: event.oldAssignee ?? null,
+    newAssigneeId: event.newAssigneeId,
+    newAssignee: event.newAssignee ?? null,
+  }),
+);
+
+export const handleTaskUnassigned = taskWebhook<TaskUnassignedEvent>(
+  "taskUnassigned",
+  "task.unassigned",
+  (event) => ({
+    title: event.title,
+  }),
+);
+
+export async function handleTaskDeleted(
+  event: TaskDeletedEvent,
   context: PluginContext,
 ): Promise<void> {
-  const config = normalizeGenericWebhookConfig(
-    context.config as GenericWebhookConfig,
-  );
-  if (!isEnabled(config, "taskCommentCreated")) return;
-
-  await sendEvent(
-    config,
-    "task.comment_created",
-    event.taskId,
-    event.projectId,
-    event.userId,
-    {
-      comment: event.comment,
-    },
-  );
-}
-
-async function sendTaskDeletedEvent(
-  config: GenericWebhookConfig,
-  event: TaskDeletedEvent,
-): Promise<boolean> {
+  const target = enabledTarget(context, event.projectId, "taskDeleted");
+  if (!target) return;
   const [project] = await db
     .select({
       id: projectTable.id,
@@ -414,12 +259,12 @@ async function sendTaskDeletedEvent(
     .where(eq(projectTable.id, event.projectId))
     .limit(1);
 
-  if (!project) return false;
+  if (!project) return;
 
   const actor = await getActor(event.userId);
 
-  return deliverWebhookEvent(
-    config,
+  await deliverWebhookEvent(
+    target,
     "task.deleted",
     event.taskId,
     event.projectId,
@@ -440,118 +285,6 @@ async function sendTaskDeletedEvent(
       },
       actor,
       data: {},
-    },
-  );
-}
-
-export async function handleTaskDeleted(
-  event: TaskDeletedEvent,
-  context: PluginContext,
-): Promise<void> {
-  const config = normalizeGenericWebhookConfig(
-    context.config as GenericWebhookConfig,
-  );
-  if (!isEnabled(config, "taskDeleted")) return;
-
-  await sendTaskDeletedEvent(config, event);
-}
-
-export async function handleTaskMoved(
-  event: TaskMovedEvent,
-  context: PluginContext,
-): Promise<void> {
-  const config = normalizeGenericWebhookConfig(
-    context.config as GenericWebhookConfig,
-  );
-  if (!isEnabled(config, "taskMoved")) return;
-
-  await sendEvent(
-    config,
-    "task.moved",
-    event.taskId,
-    event.projectId,
-    event.userId,
-    {
-      fromProjectId: event.fromProjectId,
-      fromProjectName: event.fromProjectName,
-      toProjectId: event.toProjectId,
-      toProjectName: event.toProjectName,
-      oldStatus: event.oldStatus,
-      newStatus: event.newStatus,
-    },
-  );
-}
-
-export async function handleTaskDueDateChanged(
-  event: TaskDueDateChangedEvent,
-  context: PluginContext,
-): Promise<void> {
-  const config = normalizeGenericWebhookConfig(
-    context.config as GenericWebhookConfig,
-  );
-  if (!isEnabled(config, "taskDueDateChanged")) return;
-
-  await sendEvent(
-    config,
-    "task.due_date_changed",
-    event.taskId,
-    event.projectId,
-    event.userId,
-    {
-      title: event.title,
-      oldDueDate: event.oldDueDate,
-      newDueDate: event.newDueDate,
-      ...(event.oldDueDateTimeZone && {
-        oldDueDateTimeZone: event.oldDueDateTimeZone,
-      }),
-      ...(event.newDueDateTimeZone && {
-        newDueDateTimeZone: event.newDueDateTimeZone,
-      }),
-    },
-  );
-}
-
-export async function handleTaskAssigneeChanged(
-  event: TaskAssigneeChangedEvent,
-  context: PluginContext,
-): Promise<void> {
-  const config = normalizeGenericWebhookConfig(
-    context.config as GenericWebhookConfig,
-  );
-  if (!isEnabled(config, "taskAssigneeChanged")) return;
-
-  await sendEvent(
-    config,
-    "task.assignee_changed",
-    event.taskId,
-    event.projectId,
-    event.userId,
-    {
-      title: event.title,
-      oldAssigneeId: event.oldAssignee ?? null,
-      newAssigneeId: event.newAssigneeId,
-      newAssignee: event.newAssignee ?? null,
-    },
-  );
-}
-
-export async function handleTaskUnassigned(
-  event: TaskUnassignedEvent,
-  context: PluginContext,
-): Promise<void> {
-  const config = normalizeGenericWebhookConfig(
-    context.config as GenericWebhookConfig,
-  );
-  if (!isEnabled(config, "taskUnassigned")) return;
-
-  await sendEvent(
-    config,
-    "task.unassigned",
-    event.taskId,
-    event.projectId,
-    event.userId,
-    {
-      title: event.title,
     },
   );
 }

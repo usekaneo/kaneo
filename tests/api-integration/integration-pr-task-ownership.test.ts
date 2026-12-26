@@ -24,13 +24,15 @@ beforeEach(async () => {
 });
 const cases = ["github", "gitea", "gitlab"].flatMap((provider) =>
   ["opened", "merged"].flatMap((action) =>
-    ["ordinary", "moved", "returned"].map((race) => ({
-      provider,
-      action,
-      race,
-      sameStatus: false,
-      syncScope: "all",
-    })),
+    ["ordinary", "moved", "returned", "disabled", "reconfigured"].map(
+      (race) => ({
+        provider,
+        action,
+        race,
+        sameStatus: false,
+        syncScope: "all",
+      }),
+    ),
   ),
 );
 cases.push(
@@ -228,6 +230,17 @@ it.each(cases)(
         : vi
             .spyOn(getDatabase(), "transaction")
             .mockImplementationOnce(async (apply, config) => {
+              if (race === "disabled" || race === "reconfigured") {
+                await db
+                  .update(schema.integrationTable)
+                  .set(
+                    race === "disabled"
+                      ? { isActive: false }
+                      : { config: "{}" },
+                  )
+                  .where(eq(schema.integrationTable.id, integration.id));
+                return transaction(apply, config);
+              }
               await moveTask({
                 taskId: task.id,
                 destinationProjectId: destination.id,
@@ -281,7 +294,17 @@ it.each(cases)(
           eq(schema.externalLinkTable.resourceType, "pull_request"),
         ),
       });
-      expect(links).toHaveLength(race === "ordinary" ? 1 : 0);
+      if (
+        (race === "disabled" || race === "reconfigured") &&
+        action === "merged"
+      ) {
+        expect(links).toHaveLength(1);
+        expect(JSON.parse(links[0].metadata!).state).toBe(
+          provider === "gitlab" ? "opened" : "open",
+        );
+      } else {
+        expect(links).toHaveLength(race === "ordinary" ? 1 : 0);
+      }
       expect(
         vi
           .mocked(publishEvent)

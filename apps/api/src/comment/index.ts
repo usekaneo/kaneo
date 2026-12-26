@@ -33,7 +33,7 @@ const getTaskCommentsRoute = createRoute({
   description:
     "Get every comment on a task, oldest first, each with its author's name and avatar.",
   middleware: [
-    workspaceAccess.fromTaskId(),
+    workspaceAccess.fromTask("taskId"),
     requireWorkspacePermission({ task: ["read"] }),
   ] as const,
   request: { params: taskIdParam },
@@ -53,7 +53,7 @@ const createTaskCommentRoute = createRoute({
   description:
     "Add a comment to a task. Mentions in the content notify the mentioned users, and the assignee is notified too. Returns the stored activity row, which carries no author object -- read the list route for that.",
   middleware: [
-    workspaceAccess.fromTaskId(),
+    workspaceAccess.fromTask("taskId"),
     requireWorkspacePermission({ task: ["update"] }),
   ] as const,
   request: {

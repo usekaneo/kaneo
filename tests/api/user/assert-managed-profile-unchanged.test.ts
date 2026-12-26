@@ -13,10 +13,9 @@ const { getManagedProfile } = vi.hoisted(() => ({
 
 vi.mock("../../../apps/api/src/user/controllers/get-managed-profile", () => ({
   default: getManagedProfile,
-  getManagedProfile,
 }));
 
-const { assertManagedProfileUnchanged } =
+const { default: assertManagedProfileUnchanged } =
   await import("../../../apps/api/src/user/controllers/assert-managed-profile-unchanged");
 
 const refusal = {

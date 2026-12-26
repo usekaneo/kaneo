@@ -33,8 +33,7 @@ import { githubPlugin } from "../../apps/api/src/plugins/github";
 import { handleIssueOpened } from "../../apps/api/src/plugins/github/webhooks/issue-opened";
 import { gitlabPlugin } from "../../apps/api/src/plugins/gitlab";
 import { handleGitlabIssueOpened } from "../../apps/api/src/plugins/gitlab/webhooks/issue-opened";
-import { handleGitlabIssueClosed } from "../../apps/api/src/plugins/gitlab/webhooks/issue-closed";
-import { handleGitlabIssueReopened } from "../../apps/api/src/plugins/gitlab/webhooks/issue-reopened";
+import { handleGitlabIssueStateChanged } from "../../apps/api/src/plugins/gitlab/webhooks/issue-state-changed";
 import { registerPlugin } from "../../apps/api/src/plugins/registry";
 import {
   reconcileProjectSync,
@@ -123,7 +122,6 @@ vi.mock("../../apps/api/src/plugins/gitea/utils/labels", () => ({
   removeLabelGitea: async () => {},
 }));
 vi.mock("../../apps/api/src/plugins/gitlab/utils/labels", () => ({
-  addLabelsToIssueGitlab: mocks.labels,
   updateIssueLabelsGitlab: (
     config: unknown,
     number: number,
@@ -799,11 +797,11 @@ describe.each(["github", "gitea", "gitlab"] as const)(
         async () => {
           const f = await exported();
           await f.changeStatus(f.columns.todo.slug, "archived", null);
-          for (const [handle, state, action] of [
-            [handleGitlabIssueClosed, "closed", "close"],
-            [handleGitlabIssueReopened, "opened", "reopen"],
+          for (const [state, action] of [
+            ["closed", "close"],
+            ["opened", "reopen"],
           ] as const)
-            await handle(
+            await handleGitlabIssueStateChanged(
               {
                 object_attributes: {
                   iid: 12,

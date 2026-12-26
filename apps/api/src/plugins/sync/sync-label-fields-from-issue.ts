@@ -1,3 +1,4 @@
+import { queueStatusChange } from "./status-change";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import db from "../../database";
@@ -106,20 +107,7 @@ async function applyLabelFields(
           tx,
         );
         const result = await updateTaskStatus(link.taskId, status, tx);
-        if (result.applied && result.before.status !== result.after.status)
-          afterCommit(() =>
-            publishEvent("task.status_changed", {
-              workspaceId,
-              taskId: result.after.id,
-              projectId: result.after.projectId,
-              userId: null,
-              oldStatus: result.before.status,
-              newStatus: result.after.status,
-              title: result.after.title,
-              assigneeId: result.after.userId,
-              type: "status_changed",
-            }),
-          );
+        queueStatusChange(afterCommit, result, workspaceId);
       }
     },
   );
