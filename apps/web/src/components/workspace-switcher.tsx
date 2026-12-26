@@ -27,15 +27,23 @@ import { Kbd } from "@/components/ui/kbd";
 import { getModifierKeyText } from "@/lib/shortcuts/platform";
 import { useShortcut } from "@/lib/shortcuts/use-shortcut";
 import { authClient } from "@/lib/auth-client";
+import { localeCompareSort } from "@/lib/format";
 import { hasInstanceAdminRole } from "@/lib/instance-admin";
 import type { Workspace } from "@/types/workspace";
 import CreateWorkspaceModal from "./shared/modals/create-workspace-modal";
 
 export function WorkspaceSwitcher() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { data: workspace } = useActiveWorkspace();
-
-  const { data: workspaces } = useGetWorkspaces();
+  const { data: memberships } = useGetWorkspaces();
+  const locale = i18n.resolvedLanguage || i18n.language;
+  const workspaces = React.useMemo(
+    () =>
+      [...(memberships ?? [])].sort((a, b) =>
+        localeCompareSort(a.name, b.name, locale),
+      ),
+    [memberships, locale],
+  );
   const { data: session } = authClient.useSession();
   const { data: config } = useGetConfig();
   const isAdmin = hasInstanceAdminRole(session?.user?.role);
@@ -76,16 +84,14 @@ export function WorkspaceSwitcher() {
     if (!isOpen) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (!workspaces || workspaces.length === 0) return;
-
       if (
         (event.metaKey || event.ctrlKey) &&
         event.key >= "1" &&
         event.key <= "9"
       ) {
-        event.preventDefault();
         const index = Number.parseInt(event.key, 10) - 1;
         if (index < workspaces.length) {
+          event.preventDefault();
           handleWorkspaceChange(workspaces[index]);
           setIsOpen(false);
         }
@@ -145,7 +151,7 @@ export function WorkspaceSwitcher() {
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
 
-                {workspaces?.map((ws: Workspace, index: number) => (
+                {workspaces.map((ws, index) => (
                   <DropdownMenuItem
                     key={ws.id}
                     onClick={() => {
@@ -162,10 +168,12 @@ export function WorkspaceSwitcher() {
                         ? t("navigation:workspaceSwitcher.switching")
                         : ws.name}
                     </span>
-                    <DropdownMenuShortcut className="gap-0.5">
-                      <Kbd tone="muted">{getModifierKeyText()}</Kbd>
-                      <Kbd tone="muted">{index > 8 ? "0" : index + 1}</Kbd>
-                    </DropdownMenuShortcut>
+                    {index < 9 && (
+                      <DropdownMenuShortcut className="gap-0.5">
+                        <Kbd tone="muted">{getModifierKeyText()}</Kbd>
+                        <Kbd tone="muted">{index + 1}</Kbd>
+                      </DropdownMenuShortcut>
+                    )}
                   </DropdownMenuItem>
                 ))}
 

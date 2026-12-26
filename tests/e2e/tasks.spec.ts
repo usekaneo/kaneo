@@ -404,3 +404,35 @@ test("task timer persists across reloads and stops from task details", async ({
   });
   await page.screenshot({ path: test.info().outputPath("timer-stopped.png") });
 });
+
+test("workspace shortcuts follow the alphabetical switcher order", async ({
+  page,
+}) => {
+  await signUp(page.request);
+  const create = (name: string) =>
+    post(page.request, "auth/organization/create", {
+      name,
+      slug: `switch-${randomUUID()}`,
+    });
+  const zeta = await create("Zeta");
+  const alpha = await create("alpha");
+  const beta = await create("Beta");
+  await post(page.request, "auth/organization/set-active", {
+    organizationId: zeta.id,
+  });
+  await page.goto(`/dashboard/workspace/${zeta.id}`);
+  await page.getByRole("button", { name: "Zeta", exact: true }).click();
+
+  const items = page.getByRole("menuitem");
+  await expect(items.nth(0)).toHaveText(/^alpha.*1$/);
+  await expect(items.nth(1)).toHaveText(/^Beta.*2$/);
+  await expect(items.nth(2)).toHaveText(/^Zeta.*3$/);
+
+  await page.keyboard.press("Control+1");
+  await expect(page).toHaveURL(new RegExp(`/workspace/${alpha.id}(/|$)`));
+  await expect(page.getByRole("menu", { includeHidden: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "alpha", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: /^Beta/ })).toBeEnabled();
+  await page.keyboard.press("Meta+2");
+  await expect(page).toHaveURL(new RegExp(`/workspace/${beta.id}(/|$)`));
+});
