@@ -8,6 +8,7 @@ import { boardTaskSchema } from "../../apps/api/src/task/response";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -26,10 +27,11 @@ async function context(role = "member") {
   const { project } = await createProjectFixture({
     workspaceId: member.workspace.id,
   });
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({ projectId: project.id, title: "Task", number: 1 })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "Task",
+    number: 1,
+  });
   return { ...member, project, task };
 }
 function request(path: string, method: string, body?: unknown) {
@@ -48,26 +50,23 @@ async function link(
   integrationId: string | null = null,
   resourceType = "url",
 ) {
-  const [entry] = await db
-    .insert(schema.externalLinkTable)
-    .values({
-      taskId,
-      integrationId,
-      resourceType,
-      externalId: "resource",
-      url: "https://example.com/resource",
-    })
-    .returning();
-  return entry;
+  return insertFixture(schema.externalLinkTable, {
+    taskId,
+    integrationId,
+    resourceType,
+    externalId: "resource",
+    url: "https://example.com/resource",
+  });
 }
 
 describe("manual external resource links", () => {
   it("upgrades an existing integration link without changing it", async () => {
     const own = await context();
-    const [integration] = await db
-      .insert(schema.integrationTable)
-      .values({ projectId: own.project.id, type: "github", config: "{}" })
-      .returning();
+    const integration = await insertFixture(schema.integrationTable, {
+      projectId: own.project.id,
+      type: "github",
+      config: "{}",
+    });
     const existing = await link(own.task.id, integration.id, "issue");
     const migration = readFileSync(
       new URL(
@@ -92,7 +91,7 @@ describe("manual external resource links", () => {
           url: "https://example.com/manual",
         })
         .returning();
-      expect(manual.integrationId).toBeNull();
+      expect(manual?.integrationId).toBeNull();
     });
   });
 
@@ -200,10 +199,11 @@ describe("manual external resource links", () => {
 
   it("does not remove another task's link in the same workspace", async () => {
     const own = await context();
-    const [other] = await db
-      .insert(schema.taskTable)
-      .values({ projectId: own.project.id, title: "Other", number: 2 })
-      .returning();
+    const other = await insertFixture(schema.taskTable, {
+      projectId: own.project.id,
+      title: "Other",
+      number: 2,
+    });
     const entry = await link(other.id);
     mockAuthenticatedSession(own.user);
     expect(
@@ -214,10 +214,11 @@ describe("manual external resource links", () => {
 
   it("preserves provider-managed and non-URL links", async () => {
     const own = await context();
-    const [integration] = await db
-      .insert(schema.integrationTable)
-      .values({ projectId: own.project.id, type: "github", config: "{}" })
-      .returning();
+    const integration = await insertFixture(schema.integrationTable, {
+      projectId: own.project.id,
+      type: "github",
+      config: "{}",
+    });
     const entries = [
       await link(own.task.id, integration.id),
       await link(own.task.id, null, "issue"),
@@ -311,10 +312,11 @@ describe("manual external resource links", () => {
 
   it("does not let the API change integration-managed pull requests", async () => {
     const own = await context();
-    const [integration] = await db
-      .insert(schema.integrationTable)
-      .values({ projectId: own.project.id, type: "github", config: "{}" })
-      .returning();
+    const integration = await insertFixture(schema.integrationTable, {
+      projectId: own.project.id,
+      type: "github",
+      config: "{}",
+    });
     const entry = await link(own.task.id, integration.id, "pull_request");
     mockAuthenticatedSession(own.user);
     expect(

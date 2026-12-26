@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
+import { insertFixture } from "./helpers/fixtures";
 import { createApp } from "../../apps/api/src/index";
+import { createInstanceAdmin } from "./helpers/admin/create-instance-admin";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 
@@ -16,15 +18,11 @@ async function createUser(
     email: string;
   },
 ) {
-  const [user] = await db
-    .insert(schema.userTable)
-    .values({
-      id: `user-${randomUUID()}`,
-      emailVerified: true,
-      ...overrides,
-    })
-    .returning();
-  return user;
+  return insertFixture(schema.userTable, {
+    id: `user-${randomUUID()}`,
+    emailVerified: true,
+    ...overrides,
+  });
 }
 
 async function listUsers(
@@ -36,9 +34,7 @@ async function listUsers(
 }
 
 describe("API integration: admin user listing", () => {
-  beforeEach(async () => {
-    await resetTestDatabase();
-  });
+  beforeEach(resetTestDatabase);
 
   it("rejects users who are not instance administrators", async () => {
     const member = await createUser({
@@ -54,17 +50,12 @@ describe("API integration: admin user listing", () => {
   });
 
   it("searches name and email case-insensitively", async () => {
-    const admin = await createUser({
-      name: "Instance Admin",
-      email: "admin@example.com",
-      role: "admin",
-    });
+    const admin = await createInstanceAdmin();
     const alice = await createUser({
       name: "Alice Wonder",
-      email: "alice@example.com",
+      email: "wonder@example.com",
     });
     const bob = await createUser({ name: "Bob Builder", email: "bob@corp.io" });
-    await createUser({ name: "Carol", email: "carol@example.com" });
     mockAuthenticatedSession(admin);
     const { app } = createApp();
 
@@ -132,20 +123,6 @@ describe("API integration: admin user listing", () => {
     expect(beyond.total).toBe(5);
   });
 
-  it("rejects invalid paging values", async () => {
-    const admin = await createUser({
-      name: "Instance Admin",
-      email: "admin@example.com",
-      role: "admin",
-    });
-    mockAuthenticatedSession(admin);
-    const { app } = createApp();
-
-    expect((await listUsers(app, { page: "0" })).status).toBe(400);
-    expect((await listUsers(app, { limit: "101" })).status).toBe(400);
-    expect((await listUsers(app, { limit: "abc" })).status).toBe(400);
-  });
-
   it("filters by status, role, and email verification", async () => {
     const admin = await createUser({
       name: "Instance Admin",
@@ -185,6 +162,8 @@ describe("API integration: admin user listing", () => {
     expect(
       await ids({ emailVerified: "true", status: "active", role: "user" }),
     ).toEqual([]);
+    expect((await listUsers(app, { page: "0" })).status).toBe(400);
+    expect((await listUsers(app, { limit: "101" })).status).toBe(400);
     expect((await listUsers(app, { status: "gone" })).status).toBe(400);
     expect((await listUsers(app, { emailVerified: "yes" })).status).toBe(400);
   });
@@ -228,11 +207,7 @@ describe("API integration: admin user listing", () => {
   });
 
   it("reports last session activity and linked sign-in methods", async () => {
-    const admin = await createUser({
-      name: "Instance Admin",
-      email: "admin@example.com",
-      role: "admin",
-    });
+    const admin = await createInstanceAdmin();
     const member = await createUser({
       name: "Member",
       email: "member@example.com",

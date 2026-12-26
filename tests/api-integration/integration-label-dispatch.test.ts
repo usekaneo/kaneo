@@ -26,6 +26,7 @@ import {
 } from "../../apps/api/src/plugins/gitlab/utils/sync-label-to-gitlab";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -221,34 +222,25 @@ async function fixture(provider: "github" | "gitea" | "gitlab") {
     projectPath: "team/repo",
     accessToken: "fake-test-token",
   };
-  const [integration] = await db
-    .insert(schema.integrationTable)
-    .values({
-      projectId: project.id,
-      type: provider,
-      isActive: true,
-      config: JSON.stringify(config),
-    })
-    .returning();
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      title: "Label race",
-      number: 1,
-      status: "to-do",
-    })
-    .returning();
-  const [link] = await db
-    .insert(schema.externalLinkTable)
-    .values({
-      taskId: task!.id,
-      integrationId: integration!.id,
-      resourceType: "issue",
-      externalId: "12",
-      url: "https://git.example/team/repo/issues/12",
-    })
-    .returning();
+  const integration = await insertFixture(schema.integrationTable, {
+    projectId: project.id,
+    type: provider,
+    isActive: true,
+    config: JSON.stringify(config),
+  });
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "Label race",
+    number: 1,
+    status: "to-do",
+  });
+  const link = await insertFixture(schema.externalLinkTable, {
+    taskId: task!.id,
+    integrationId: integration!.id,
+    resourceType: "issue",
+    externalId: "12",
+    url: "https://git.example/team/repo/issues/12",
+  });
   return {
     project,
     config,

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, count, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import db from "../../apps/api/src/database";
 import { mcpOauthStateTable } from "../../apps/api/src/database/schema";
@@ -18,15 +18,9 @@ const redirectUri = "https://client.example/callback";
 const challenge = createHash("sha256")
   .update("test-verifier")
   .digest("base64url");
-beforeEach(async () => {
-  await resetTestDatabase();
-});
-async function total(kind: string) {
-  const [row] = await db
-    .select({ total: count() })
-    .from(mcpOauthStateTable)
-    .where(eq(mcpOauthStateTable.kind, kind));
-  return row.total;
+beforeEach(resetTestDatabase);
+function total(kind: string) {
+  return db.$count(mcpOauthStateTable, eq(mcpOauthStateTable.kind, kind));
 }
 function post(
   path: string,
@@ -130,16 +124,16 @@ describe("MCP OAuth HTTP resource bounds", () => {
     },
   );
 
-  it("returns a retryable JSON error at the durable registration limit", async () => {
+  it("returns a retryable error and reuses the expired registration counter", async () => {
     await db.insert(mcpOauthStateTable).values({
       kind: "rate",
       key: "client",
       payload: { count: OAUTH_STATE_LIMITS.client.perMinute },
       expiresAt: new Date(Date.now() + 60_000),
     });
-    const response = await post("/mcp/register", {
-      redirect_uris: [redirectUri],
-    });
+    const register = () =>
+      post("/mcp/register", { redirect_uris: [redirectUri] });
+    const response = await register();
     expect(response.status).toBe(429);
     expect(response.headers.get("retry-after")).toBe("60");
     expect(await response.json()).toHaveProperty(
@@ -147,6 +141,13 @@ describe("MCP OAuth HTTP resource bounds", () => {
       "temporarily_unavailable",
     );
     expect(await total("client")).toBe(0);
+    await db
+      .update(mcpOauthStateTable)
+      .set({ expiresAt: new Date(0) })
+      .where(eq(mcpOauthStateTable.kind, "rate"));
+    expect((await register()).status).toBe(200);
+    expect(await total("rate")).toBe(1);
+    expect(await total("client")).toBe(1);
   });
 
   it("allows retrying consent after capacity recovers without issuing multiple codes", async () => {

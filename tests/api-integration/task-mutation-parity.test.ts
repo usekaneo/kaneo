@@ -8,10 +8,15 @@ import updateTask from "../../apps/api/src/task/controllers/update-task";
 import bulkUpdateTasks from "../../apps/api/src/task/controllers/bulk-update-tasks";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
-const publish = vi.hoisted(() => vi.fn(async () => undefined));
+const publish = vi.hoisted(() =>
+  vi.fn<typeof import("../../apps/api/src/events").publishEvent>(
+    async () => undefined,
+  ),
+);
 vi.mock("../../apps/api/src/events", () => ({ publishEvent: publish }));
 beforeEach(async () => {
   await resetTestDatabase();
@@ -22,17 +27,14 @@ it("full updates store title history, assignment events and reset reminders toge
   const { user, workspace } = await createWorkspaceMember();
   const { project } = await createProjectFixture({ workspaceId: workspace.id });
   const due = new Date("2030-01-01");
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      title: "old",
-      status: "to-do",
-      priority: "low",
-      dueDate: due,
-      position: 0,
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "old",
+    status: "to-do",
+    priority: "low",
+    dueDate: due,
+    position: 0,
+  });
   await db
     .insert(schema.taskReminderSentTable)
     .values({ taskId: task.id, reminderType: "due_today" });
@@ -83,15 +85,12 @@ it("full updates store title history, assignment events and reset reminders toge
 it("bulk due date updates clear claims and preserve claims for unchanged dates", async () => {
   const { user, workspace } = await createWorkspaceMember();
   const { project } = await createProjectFixture({ workspaceId: workspace.id });
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      title: "task",
-      status: "to-do",
-      dueDate: new Date("2030-01-01"),
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "task",
+    status: "to-do",
+    dueDate: new Date("2030-01-01"),
+  });
   await db
     .insert(schema.taskReminderSentTable)
     .values({ taskId: task.id, reminderType: "due_today" });
@@ -121,10 +120,11 @@ it("bulk due date updates clear claims and preserve claims for unchanged dates",
 it("a single-field write does not attribute another concurrent field change to its actor", async () => {
   const { user, workspace } = await createWorkspaceMember();
   const { project } = await createProjectFixture({ workspaceId: workspace.id });
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({ projectId: project.id, title: "old", priority: "low" })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "old",
+    priority: "low",
+  });
   const transaction = db.transaction.bind(db);
   vi.spyOn(getDatabase(), "transaction").mockImplementationOnce(
     async (apply, config) => {
@@ -147,14 +147,11 @@ it("a single-field write does not attribute another concurrent field change to i
 it("bulk due dates use locked current dates before clearing reminder claims", async () => {
   const { user, workspace } = await createWorkspaceMember();
   const { project } = await createProjectFixture({ workspaceId: workspace.id });
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      title: "date race",
-      dueDate: new Date("2030-01-01"),
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "date race",
+    dueDate: new Date("2030-01-01"),
+  });
   const transaction = db.transaction.bind(db);
   vi.spyOn(getDatabase(), "transaction").mockImplementationOnce(
     async (apply, config) => {
@@ -224,14 +221,11 @@ it.each(["single", "bulk"])(
     const { project } = await createProjectFixture({
       workspaceId: workspace.id,
     });
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        title: "priority race",
-        priority: "low",
-      })
-      .returning();
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "priority race",
+      priority: "low",
+    });
     const transaction = db.transaction.bind(db);
     vi.spyOn(getDatabase(), "transaction").mockImplementationOnce(
       async (apply, config) => {
@@ -265,10 +259,10 @@ it.each(["single", "bulk"])(
 it("validates status and assignment without a second pool client inside the mutation transaction", async () => {
   const { user, workspace } = await createWorkspaceMember();
   const { project } = await createProjectFixture({ workspaceId: workspace.id });
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({ projectId: project.id, title: "pool safety" })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "pool safety",
+  });
   let locked = false;
   const select = getDatabase().select.bind(getDatabase());
   vi.spyOn(getDatabase(), "select").mockImplementation((...args) => {
@@ -308,21 +302,17 @@ it.each(["single", "full"])(
   "%s status repairs notify clients without recording a status transition",
   async (mode) => {
     const { user, workspace } = await createWorkspaceMember();
-    const { project } = await createProjectFixture({
+    const { project, columns } = await createProjectFixture({
       workspaceId: workspace.id,
     });
-    const column = await db.query.columnTable.findFirst({
-      where: eq(schema.columnTable.slug, "to-do"),
+    const position = 0;
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "Legacy task",
+      position,
+      status: "to-do",
+      columnId: null,
     });
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        title: "Legacy task",
-        status: "to-do",
-        columnId: null,
-      })
-      .returning();
     if (mode === "single")
       await updateTaskStatus({
         id: task.id,
@@ -336,7 +326,7 @@ it.each(["single", "full"])(
         status: task.status,
         projectId: project.id,
         priority: task.priority,
-        position: task.position,
+        position,
         currentUserId: user.id,
       });
     expect(
@@ -345,7 +335,7 @@ it.each(["single", "full"])(
           where: eq(schema.taskTable.id, task.id),
         })
       )?.columnId,
-    ).toBe(column?.id);
+    ).toBe(columns.todo.id);
     expect(publish).toHaveBeenCalledWith(
       "task.updated",
       expect.objectContaining({ taskId: task.id, projectId: project.id }),
@@ -368,10 +358,11 @@ it("rejects a bulk due-date update after a task moves out of the authorized proj
     workspaceId: other.workspace.id,
   });
   const dueDate = new Date("2030-01-01");
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({ projectId: project.id, title: "Moved task", dueDate })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "Moved task",
+    dueDate,
+  });
   await db
     .insert(schema.taskReminderSentTable)
     .values({ taskId: task.id, reminderType: "due_today" });

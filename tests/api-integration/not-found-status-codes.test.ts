@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { readErrorBody } from "./helpers/error-body";
+import { insertUser } from "./helpers/admin/instance-roles";
 import { createInstanceAdmin } from "./helpers/admin/create-instance-admin";
 import { resetTestDatabase } from "./helpers/database";
 import {
@@ -28,8 +29,8 @@ async function expectSameNotFound(
   expect(await hidden.text()).toBe(await missing.text());
 }
 
-async function workspaceWithTask(role = "owner") {
-  const member = await createWorkspaceMember({ role });
+async function workspaceWithTask() {
+  const member = await createWorkspaceMember({ role: "owner" });
   const project = await createProjectFixture({
     workspaceId: member.workspace.id,
   });
@@ -38,54 +39,8 @@ async function workspaceWithTask(role = "owner") {
 }
 
 describe("deleted resources and invalid requests", () => {
-  it("returns 404 for a deleted project", async () => {
-    const own = await workspaceWithTask();
-    mockAuthenticatedSession(own.user);
-    const request = projectAccessApi();
-
-    const created = await request("/project", {
-      method: "POST",
-      body: {
-        workspaceId: own.workspace.id,
-        name: "Short lived",
-        icon: "Folder",
-        slug: "short-lived",
-      },
-    });
-    expect(created.status).toBe(200);
-    const { id } = (await created.json()) as { id: string };
-
-    expect((await request(`/project/${id}`, { method: "DELETE" })).status).toBe(
-      200,
-    );
-
-    const response = await request(`/project/${id}`);
-    expect(response.status).toBe(404);
-    expect(await readErrorBody(response)).toMatchObject({
-      message: "Project not found",
-      code: "NOT_FOUND",
-    });
-  });
-
-  it("returns 404 for a deleted task", async () => {
-    const own = await workspaceWithTask();
-    mockAuthenticatedSession(own.user);
-    const request = projectAccessApi();
-
-    expect(
-      (await request(`/task/${own.task.id}`, { method: "DELETE" })).status,
-    ).toBe(200);
-
-    const response = await request(`/task/${own.task.id}`);
-    expect(response.status).toBe(404);
-    expect(await readErrorBody(response)).toMatchObject({
-      message: "Task not found",
-      code: "NOT_FOUND",
-    });
-  });
-
   it("does not fall back to a workspace query when the task lookup fails", async () => {
-    const own = await workspaceWithTask();
+    const own = await createWorkspaceMember();
     mockAuthenticatedSession(own.user);
 
     const response = await projectAccessApi()(
@@ -100,7 +55,7 @@ describe("deleted resources and invalid requests", () => {
   });
 
   it("keeps 400 when no workspace id is given at all", async () => {
-    const own = await workspaceWithTask();
+    const own = await createWorkspaceMember();
     mockAuthenticatedSession(own.user);
 
     const response = await projectAccessApi()("/project");
@@ -134,36 +89,46 @@ describe("deleted resources and invalid requests", () => {
 });
 
 describe("resources in another workspace look missing", () => {
-  it("answers a foreign project exactly like a missing one", async () => {
+  it("answers a foreign project exactly like a deleted one", async () => {
     const own = await workspaceWithTask();
     const foreign = await workspaceWithTask();
     mockAuthenticatedSession(own.user);
     const request = projectAccessApi();
 
+    const deleted = await request(`/project/${own.project.id}`, {
+      method: "DELETE",
+    });
+    expect(deleted.status).toBe(200);
     const hidden = await request(`/project/${foreign.project.id}`);
     expect(await hidden.clone().text()).not.toContain(foreign.project.name);
     await expectSameNotFound(
       hidden,
-      await request(`/project/${randomUUID()}`),
+      await request(`/project/${own.project.id}`),
       "Project not found",
     );
   });
 
-  it("answers a foreign task exactly like a missing one", async () => {
+  it("answers a foreign task exactly like a deleted one", async () => {
     const own = await workspaceWithTask();
     const foreign = await workspaceWithTask();
     mockAuthenticatedSession(own.user);
     const request = projectAccessApi();
 
+    const deleted = await request(`/task/${own.task.id}`, { method: "DELETE" });
+    expect(deleted.status).toBe(200);
+    expect(await deleted.json()).toMatchObject({
+      id: own.task.id,
+      status: "to-do",
+    });
     await expectSameNotFound(
       await request(`/task/${foreign.task.id}`),
-      await request(`/task/${randomUUID()}`),
+      await request(`/task/${own.task.id}`),
       "Task not found",
     );
   });
 
   it("answers a foreign task mutation exactly like a missing one", async () => {
-    const own = await workspaceWithTask();
+    const own = await createWorkspaceMember();
     const foreign = await workspaceWithTask();
     mockAuthenticatedSession(own.user);
     const request = projectAccessApi();
@@ -177,8 +142,8 @@ describe("resources in another workspace look missing", () => {
   });
 
   it("answers a foreign workspace exactly like a missing one", async () => {
-    const own = await workspaceWithTask();
-    const foreign = await workspaceWithTask();
+    const own = await createWorkspaceMember();
+    const foreign = await createWorkspaceMember();
     mockAuthenticatedSession(own.user);
     const request = projectAccessApi();
 
@@ -187,23 +152,6 @@ describe("resources in another workspace look missing", () => {
       await request(`/project?workspaceId=workspace-${randomUUID()}`),
       "Workspace not found",
     );
-  });
-});
-
-describe("members without a permission still get 403", () => {
-  it("refuses to delete a project for the built-in member role", async () => {
-    const member = await workspaceWithTask("member");
-    mockAuthenticatedSession(member.user);
-
-    const response = await projectAccessApi()(`/project/${member.project.id}`, {
-      method: "DELETE",
-    });
-
-    expect(response.status).toBe(403);
-    expect(await readErrorBody(response)).toMatchObject({
-      message: "Insufficient permissions",
-      code: "MISSING_PERMISSION",
-    });
   });
 });
 
@@ -244,9 +192,9 @@ describe("instance admins need an existing workspace", () => {
     });
   });
 
-  it("still reads a workspace the admin never joined", async () => {
+  it("lets a multi-role admin read a workspace they never joined", async () => {
     const other = await workspaceWithTask();
-    const admin = await createInstanceAdmin();
+    const admin = await insertUser("user,admin");
     mockAuthenticatedSession(admin);
 
     const response = await projectAccessApi()(

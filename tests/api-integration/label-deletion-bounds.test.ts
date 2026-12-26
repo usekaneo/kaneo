@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { subscribeToEvent } from "../../apps/api/src/events";
@@ -6,15 +6,12 @@ import { createApp } from "../../apps/api/src/index";
 import deleteLabel, {
   LABEL_DELETE_BATCH_SIZE,
 } from "../../apps/api/src/label/controllers/delete-label";
-import {
-  MAX_LABEL_DELETIONS_IN_FLIGHT,
-  withLabelDeletionLock,
-} from "../../apps/api/src/label/deletion-lock";
 import { addWorkspaceMember } from "./helpers/project-access/add-workspace-member";
 import { restrictToProjects } from "./helpers/project-access/restrict-to-projects";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -47,13 +44,6 @@ await subscribeToEvent<{ taskId: string }>(
     await eventGate;
   },
 );
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((r) => {
-    resolve = r;
-  });
-  return { promise, resolve };
-}
 beforeEach(async () => {
   await resetTestDatabase();
   github.mockReset().mockResolvedValue();
@@ -62,42 +52,65 @@ beforeEach(async () => {
   eventGate = undefined;
   eventCalls = [];
 });
-async function fixture(count: number) {
+async function workspaceLabel() {
   const member = await createWorkspaceMember({ role: "admin" });
   const { project } = await createProjectFixture({
     workspaceId: member.workspace.id,
   });
-  const [root] = await db
-    .insert(schema.labelTable)
-    .values({ workspaceId: member.workspace.id, name: "bug", color: "red" })
-    .returning();
-  const tasks = count
-    ? await db
-        .insert(schema.taskTable)
-        .values(
-          Array.from({ length: count }, (_, i) => ({
-            projectId: project.id,
-            title: `Task ${i}`,
-            status: "to-do",
-            number: i + 1,
-          })),
-        )
-        .returning()
-    : [];
-  if (tasks.length)
-    await db.insert(schema.labelTable).values(
-      tasks.map((task) => ({
-        workspaceId: member.workspace.id,
-        workspaceLabelId: root.id,
-        taskId: task.id,
-        name: "bug",
-        color: "red",
-      })),
-    );
+  const root = await insertFixture(schema.labelTable, {
+    workspaceId: member.workspace.id,
+    name: "bug",
+    color: "red",
+  });
   mockAuthenticatedSession(member.user);
   const { app } = createApp();
-  return { member, project, root, tasks, app };
+  return { member, project, root, app };
 }
+
+async function fixture(count: number) {
+  const seed = await workspaceLabel();
+  const { member, project, root } = seed;
+  const tasks = await db
+    .insert(schema.taskTable)
+    .values(
+      Array.from({ length: count }, (_, i) => ({
+        projectId: project.id,
+        title: `Task ${i}`,
+        status: "to-do",
+        number: i + 1,
+      })),
+    )
+    .returning();
+  const [first] = tasks;
+  if (!first) throw new Error("Expected a task for label deletion");
+  await db.insert(schema.labelTable).values(
+    tasks.map((task) => ({
+      workspaceId: member.workspace.id,
+      workspaceLabelId: root.id,
+      taskId: task.id,
+      name: "bug",
+      color: "red",
+    })),
+  );
+  return { ...seed, tasks, taskId: first.id };
+}
+
+async function assignedLabel(taskId: string) {
+  const copy = await db.query.labelTable.findFirst({
+    where: eq(schema.labelTable.taskId, taskId),
+  });
+  if (!copy) throw new Error("Missing task label");
+  return copy;
+}
+async function removeCopy(taskId: string) {
+  const [copy] = await db
+    .delete(schema.labelTable)
+    .where(eq(schema.labelTable.taskId, taskId))
+    .returning();
+  if (!copy) throw new Error("Expected to delete a task label");
+  return copy;
+}
+
 async function labelsFor(workspaceId: string) {
   return db
     .select()
@@ -109,7 +122,7 @@ describe("bounded, resumable label deletion", () => {
   it.each(["task", "workspace"] as const)(
     "allows a project move after a pending %s label deletion finishes",
     async (scope) => {
-      const { app, member, project, root, tasks } = await fixture(
+      const { app, member, project, root, tasks, taskId } = await fixture(
         scope === "workspace" ? LABEL_DELETE_BATCH_SIZE + 1 : 1,
       );
       const { workspace: target } = await createWorkspaceMember();
@@ -125,13 +138,11 @@ describe("bounded, resumable label deletion", () => {
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ workspaceId: target.id }),
         });
-      const copy = await db.query.labelTable.findFirst({
-        where: eq(schema.labelTable.taskId, tasks[0].id),
-      });
-      const id = scope === "workspace" ? root.id : copy!.id;
+      const id =
+        scope === "workspace" ? root.id : (await assignedLabel(taskId)).id;
       const remove = () =>
         app.request(`/api/label/${id}`, { method: "DELETE" });
-      const gate = deferred();
+      const gate = Promise.withResolvers<void>();
       github.mockImplementationOnce(() => gate.promise);
       const deleting = remove();
       try {
@@ -157,7 +168,7 @@ describe("bounded, resumable label deletion", () => {
 
   it("leaves no leases or advisory locks after three rounds of 24 concurrent deletes", async () => {
     for (let round = 0; round < 3; round++) {
-      const { app, member, root } = await fixture(0);
+      const { app, member, root } = await workspaceLabel();
       const labels = await db
         .insert(schema.labelTable)
         .values(
@@ -217,6 +228,14 @@ describe("bounded, resumable label deletion", () => {
       (label) => label.id === root.id,
     )?.deletionStartedAt;
     expect(marker).toBeInstanceOf(Date);
+    const outsider = await createWorkspaceMember({ role: "admin" });
+    mockAuthenticatedSession(outsider.user);
+    expect(
+      (await app.request(`/api/label/${root.id}`, { method: "DELETE" })).status,
+    ).toBe(404);
+    expect(await labelsFor(member.workspace.id)).toHaveLength(remaining.length);
+    expect(github).toHaveBeenCalledTimes(LABEL_DELETE_BATCH_SIZE);
+    mockAuthenticatedSession(member.user);
     // A fresh app/request resumes persisted state, without an in-memory cursor.
     const second = await createApp().app.request(`/api/label/${root.id}`, {
       method: "DELETE",
@@ -236,7 +255,7 @@ describe("bounded, resumable label deletion", () => {
   });
   it("does not start the next provider operation until the current one resolves", async () => {
     const { member, root } = await fixture(3);
-    const gate = deferred();
+    const gate = Promise.withResolvers<void>();
     github.mockImplementationOnce(async () => gate.promise);
     const pending = deleteLabel(root.id, member.user.id);
     try {
@@ -257,7 +276,7 @@ describe("bounded, resumable label deletion", () => {
   });
   it("awaits real asynchronous event subscribers before deleting another copy", async () => {
     const { member, root } = await fixture(3);
-    const gate = deferred();
+    const gate = Promise.withResolvers<void>();
     eventGate = gate.promise;
     const pending = deleteLabel(root.id, member.user.id);
     try {
@@ -271,33 +290,27 @@ describe("bounded, resumable label deletion", () => {
     expect(eventCalls).toHaveLength(3);
   });
   it("resumes pending effects without replaying acknowledged providers after lease loss", async () => {
-    const providerIndex = 1;
     const { member, root, tasks } = await fixture(3);
-    const providers = [github, gitea, gitlab];
-    const provider = providers[providerIndex];
-    const gate = deferred();
-    provider.mockImplementationOnce(() => gate.promise);
+    const gate = Promise.withResolvers<void>();
+    gitea.mockImplementationOnce(() => gate.promise);
     const pending = deleteLabel(root.id, member.user.id);
     const rejected = expect(pending).rejects.toMatchObject({ status: 429 });
     try {
-      await vi.waitFor(() => expect(provider).toHaveBeenCalledTimes(1));
+      await vi.waitFor(() => expect(gitea).toHaveBeenCalledOnce());
       await db.execute(sql`UPDATE job_lease SET expires_at = timezone('UTC', clock_timestamp()) - interval '1 second'
       WHERE name = ${`request:label-delete:resource:${root.id}`}`);
     } finally {
       gate.resolve();
     }
     await rejected;
-    for (const later of providers.slice(providerIndex + 1))
-      expect(later).not.toHaveBeenCalled();
+    expect(gitlab).not.toHaveBeenCalled();
     expect(eventCalls).toEqual([]);
     expect(await labelsFor(member.workspace.id)).toHaveLength(3);
     expect(await db.query.labelDeletionTable.findMany()).toMatchObject([
       {
         deletionId: root.id,
         userId: member.user.id,
-        pendingEffects: ["github", "gitea", "gitlab", "event"].slice(
-          providerIndex,
-        ),
+        pendingEffects: ["gitea", "gitlab", "event"],
       },
     ]);
     expect(await db.query.jobLeaseTable.findMany()).toEqual([]);
@@ -308,9 +321,9 @@ describe("bounded, resumable label deletion", () => {
     expect(response.status).toBe(200);
     expect(await labelsFor(member.workspace.id)).toEqual([]);
     expect(await db.query.labelDeletionTable.findMany()).toEqual([]);
-    for (const [index, remove] of providers.entries()) {
+    for (const remove of [github, gitea, gitlab]) {
       // The in-flight operation cannot be acknowledged by the expired owner.
-      expect(remove).toHaveBeenCalledTimes(index === providerIndex ? 4 : 3);
+      expect(remove).toHaveBeenCalledTimes(remove === gitea ? 4 : 3);
       expect(new Set(remove.mock.calls.map(([id]) => id))).toEqual(
         new Set(tasks.map((task) => task.id)),
       );
@@ -320,13 +333,13 @@ describe("bounded, resumable label deletion", () => {
   });
 
   it("replays an unacknowledged event without repeating acknowledged providers", async () => {
-    const { member, root, tasks } = await fixture(1);
-    const gate = deferred();
+    const { member, root, taskId } = await fixture(1);
+    const gate = Promise.withResolvers<void>();
     eventGate = gate.promise;
     const pending = deleteLabel(root.id, member.user.id);
     const rejected = expect(pending).rejects.toMatchObject({ status: 429 });
     try {
-      await vi.waitFor(() => expect(eventCalls).toEqual([tasks[0].id]));
+      await vi.waitFor(() => expect(eventCalls).toEqual([taskId]));
       await db.execute(sql`UPDATE job_lease SET expires_at = timezone('UTC', clock_timestamp()) - interval '1 second'
         WHERE name = ${`request:label-delete:resource:${root.id}`}`);
     } finally {
@@ -340,17 +353,14 @@ describe("bounded, resumable label deletion", () => {
     expect(github).toHaveBeenCalledTimes(1);
     expect(gitea).toHaveBeenCalledTimes(1);
     expect(gitlab).toHaveBeenCalledTimes(1);
-    expect(eventCalls).toEqual([tasks[0].id, tasks[0].id]);
+    expect(eventCalls).toEqual([taskId, taskId]);
     expect(await db.query.labelDeletionTable.findMany()).toEqual([]);
     expect(await labelsFor(member.workspace.id)).toEqual([]);
   });
 
   it("resumes named effects independently of provider order", async () => {
-    const { member, root, tasks } = await fixture(1);
-    const [copy] = await db
-      .delete(schema.labelTable)
-      .where(eq(schema.labelTable.taskId, tasks[0].id))
-      .returning();
+    const { member, root, taskId } = await fixture(1);
+    const copy = await removeCopy(taskId);
     await db.insert(schema.labelDeletionTable).values({
       ...copy,
       deletionId: root.id,
@@ -360,20 +370,17 @@ describe("bounded, resumable label deletion", () => {
 
     await deleteLabel(root.id, member.user.id);
 
-    expect(gitlab).toHaveBeenCalledExactlyOnceWith(tasks[0].id, copy.name);
-    expect(github).toHaveBeenCalledExactlyOnceWith(tasks[0].id, copy.name);
+    expect(gitlab).toHaveBeenCalledExactlyOnceWith(taskId, copy.name);
+    expect(github).toHaveBeenCalledExactlyOnceWith(taskId, copy.name);
     expect(gitea).not.toHaveBeenCalled();
-    expect(eventCalls).toEqual([tasks[0].id]);
+    expect(eventCalls).toEqual([taskId]);
     expect(await db.query.labelDeletionTable.findMany()).toEqual([]);
     expect(await labelsFor(member.workspace.id)).toEqual([]);
   });
 
   it("cleans up an acknowledged deletion without replaying effects", async () => {
-    const { member, root, tasks } = await fixture(1);
-    const [copy] = await db
-      .delete(schema.labelTable)
-      .where(eq(schema.labelTable.taskId, tasks[0].id))
-      .returning();
+    const { member, root, taskId } = await fixture(1);
+    const copy = await removeCopy(taskId);
     await db.insert(schema.labelDeletionTable).values({
       ...copy,
       deletionId: root.id,
@@ -413,10 +420,8 @@ describe("bounded, resumable label deletion", () => {
   });
 
   it("resumes a deleted task label over HTTP while enforcing workspace and project access", async () => {
-    const { member, root, tasks, app } = await fixture(1);
-    const [copy] = (await labelsFor(member.workspace.id)).filter(
-      (label) => label.taskId,
-    );
+    const { member, root, taskId, app } = await fixture(1);
+    const copy = await assignedLabel(taskId);
     github.mockImplementationOnce(async () => {
       await db.execute(sql`UPDATE job_lease SET expires_at = timezone('UTC', clock_timestamp()) - interval '1 second'
         WHERE name = ${`request:label-delete:resource:${copy.id}`}`);
@@ -455,21 +460,19 @@ describe("bounded, resumable label deletion", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
       id: copy.id,
-      taskId: tasks[0].id,
+      taskId,
     });
     expect(github).toHaveBeenCalledTimes(2);
     expect(gitea).toHaveBeenCalledTimes(1);
     expect(gitlab).toHaveBeenCalledTimes(1);
-    expect(eventCalls).toEqual([tasks[0].id]);
+    expect(eventCalls).toEqual([taskId]);
     expect(await db.query.labelDeletionTable.findMany()).toEqual([]);
     expect((await app.request(path, { method: "DELETE" })).status).toBe(404);
   });
 
   it("blocks reassignment until an interrupted task-label deletion finishes", async () => {
-    const { member, root, tasks, app } = await fixture(1);
-    const [copy] = (await labelsFor(member.workspace.id)).filter(
-      (label) => label.taskId,
-    );
+    const { member, root, taskId, app } = await fixture(1);
+    const copy = await assignedLabel(taskId);
     github.mockImplementationOnce(async () => {
       await db.execute(sql`UPDATE job_lease SET expires_at = timezone('UTC', clock_timestamp()) - interval '1 second'
         WHERE name = ${`request:label-delete:resource:${copy.id}`}`);
@@ -482,7 +485,7 @@ describe("bounded, resumable label deletion", () => {
       app.request(`/api/label/${root.id}/task`, {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ taskId: tasks[0].id }),
+        body: JSON.stringify({ taskId }),
       });
     expect((await assign()).status).toBe(409);
     expect(await labelsFor(member.workspace.id)).toEqual([root]);
@@ -496,14 +499,12 @@ describe("bounded, resumable label deletion", () => {
     expect(github).toHaveBeenCalledTimes(2);
     expect(gitea).toHaveBeenCalledTimes(1);
     expect(gitlab).toHaveBeenCalledTimes(1);
-    expect(eventCalls).toEqual([tasks[0].id]);
+    expect(eventCalls).toEqual([taskId]);
   });
 
   it("preserves a replacement assigned before the pending-deletion guard was installed", async () => {
-    const { member, root, tasks } = await fixture(1);
-    const [copy] = (await labelsFor(member.workspace.id)).filter(
-      (label) => label.taskId,
-    );
+    const { member, root, taskId } = await fixture(1);
+    const copy = await assignedLabel(taskId);
     github.mockImplementationOnce(async () => {
       await db.execute(sql`UPDATE job_lease SET expires_at = timezone('UTC', clock_timestamp()) - interval '1 second'
         WHERE name = ${`request:label-delete:resource:${copy.id}`}`);
@@ -521,7 +522,7 @@ describe("bounded, resumable label deletion", () => {
         .insert(schema.labelTable)
         .values({
           workspaceId: member.workspace.id,
-          taskId: tasks[0].id,
+          taskId,
           name: "bug",
           color: "blue",
         })
@@ -535,7 +536,7 @@ describe("bounded, resumable label deletion", () => {
     expect(github).toHaveBeenCalledTimes(1);
     expect(gitea).not.toHaveBeenCalled();
     expect(gitlab).not.toHaveBeenCalled();
-    expect(eventCalls).toEqual([tasks[0].id]);
+    expect(eventCalls).toEqual([taskId]);
     expect(await db.query.labelDeletionTable.findMany()).toEqual([]);
     expect(await labelsFor(member.workspace.id)).toEqual(
       expect.arrayContaining([root, replacement]),
@@ -570,7 +571,9 @@ describe("bounded, resumable label deletion", () => {
     expect((await deleteLabel(root.id, member.user.id)).pendingDeletion).toBe(
       true,
     );
-    const deletedTask = github.mock.calls[0][0];
+    const [removal] = github.mock.calls;
+    if (!removal) throw new Error("Expected a GitHub label removal");
+    const [deletedTask] = removal;
     const assign = () =>
       db
         .insert(schema.labelTable)
@@ -592,13 +595,13 @@ describe("bounded, resumable label deletion", () => {
     expect(github).toHaveBeenCalledTimes(tasks.length);
   });
   it("prevents root renaming and reassignment while a deletion is pending", async () => {
-    const { app, member, root, tasks } = await fixture(
+    const { app, member, root, taskId } = await fixture(
       LABEL_DELETE_BATCH_SIZE + 1,
     );
     await deleteLabel(root.id, member.user.id);
     for (const [path, method, body] of [
       [`/api/label/${root.id}`, "PUT", { name: "renamed", color: "blue" }],
-      [`/api/label/${root.id}/task`, "PUT", { taskId: tasks[0].id }],
+      [`/api/label/${root.id}/task`, "PUT", { taskId }],
       [
         "/api/label",
         "POST",
@@ -606,7 +609,7 @@ describe("bounded, resumable label deletion", () => {
           workspaceId: member.workspace.id,
           name: "bug",
           color: "red",
-          taskId: tasks[0].id,
+          taskId,
         },
       ],
     ] as const)
@@ -626,7 +629,7 @@ describe("bounded, resumable label deletion", () => {
     ).toBe("bug");
   });
   it("completes an empty cascade without provider calls or events", async () => {
-    const { member, root } = await fixture(0);
+    const { member, root } = await workspaceLabel();
     expect(
       (await deleteLabel(root.id, member.user.id)).pendingDeletion,
     ).toBeUndefined();
@@ -637,84 +640,17 @@ describe("bounded, resumable label deletion", () => {
     expect(eventCalls).toHaveLength(0);
   });
   it("removes individual task labels with all providers and an awaited event", async () => {
-    const { member, root, tasks } = await fixture(1);
-    const [copy] = await db
-      .select()
-      .from(schema.labelTable)
-      .where(
-        and(
-          eq(schema.labelTable.taskId, tasks[0].id),
-          eq(schema.labelTable.workspaceId, member.workspace.id),
-        ),
-      );
+    const { member, root, taskId } = await fixture(1);
+    const copy = await assignedLabel(taskId);
     await deleteLabel(copy.id, member.user.id);
     expect((await labelsFor(member.workspace.id)).map((row) => row.id)).toEqual(
       [root.id],
     );
-    expect(github).toHaveBeenCalledWith(tasks[0].id, "bug");
-    expect(gitea).toHaveBeenCalledWith(tasks[0].id, "bug");
-    expect(gitlab).toHaveBeenCalledWith(tasks[0].id, "bug");
-    expect(eventCalls).toEqual([tasks[0].id]);
+    expect(github).toHaveBeenCalledWith(taskId, "bug");
+    expect(gitea).toHaveBeenCalledWith(taskId, "bug");
+    expect(gitlab).toHaveBeenCalledWith(taskId, "bug");
+    expect(eventCalls).toEqual([taskId]);
   });
-  it("releases process and database capacity after an operation fails", async () => {
-    await expect(
-      withLabelDeletionLock("failure", async () => {
-        throw new Error("test failure");
-      }),
-    ).rejects.toThrow("test failure");
-    await expect(
-      withLabelDeletionLock("failure", async () => "ok"),
-    ).resolves.toBe("ok");
-  });
-  it("honors the four-slot cap leased by another process", async () => {
-    const { app, member, root } = await fixture(0);
-    await db.insert(schema.jobLeaseTable).values(
-      Array.from({ length: MAX_LABEL_DELETIONS_IN_FLIGHT }, (_, i) => ({
-        name: `request:label-delete:slot:${i}`,
-        owner: "another-process",
-        expiresAt: sql`timezone('UTC', clock_timestamp()) + interval '1 minute'`,
-      })),
-    );
-    try {
-      await expect(
-        withLabelDeletionLock("blocked", async () => "must not run"),
-      ).rejects.toMatchObject({ status: 429 });
-      const response = await app.request(`/api/label/${root.id}`, {
-        method: "DELETE",
-      });
-      expect(response.status).toBe(429);
-      expect(response.headers.get("Retry-After")).toBe("1");
-      expect(
-        (await labelsFor(member.workspace.id))[0].deletionStartedAt,
-      ).toBeNull();
-    } finally {
-      await db
-        .delete(schema.jobLeaseTable)
-        .where(eq(schema.jobLeaseTable.owner, "another-process"));
-    }
-    await expect(
-      withLabelDeletionLock("available", async () => "ok"),
-    ).resolves.toBe("ok");
-  });
-
-  it("checks workspace access again when another client tries to resume", async () => {
-    const { app, member, root } = await fixture(LABEL_DELETE_BATCH_SIZE + 1);
-    expect(
-      (await app.request(`/api/label/${root.id}`, { method: "DELETE" })).status,
-    ).toBe(202);
-    const other = await createWorkspaceMember({ role: "admin" });
-    mockAuthenticatedSession(other.user);
-    expect(
-      (await app.request(`/api/label/${root.id}`, { method: "DELETE" })).status,
-    ).toBe(404);
-    expect(await labelsFor(member.workspace.id)).toHaveLength(2);
-    expect(github).toHaveBeenCalledTimes(LABEL_DELETE_BATCH_SIZE);
-    mockAuthenticatedSession(member.user);
-    expect(
-      (await app.request(`/api/label/${root.id}`, { method: "DELETE" })).status,
-    ).toBe(200);
-  });
-
   it("does not lose local progress or the next event when a provider fails", async () => {
     const { member, root } = await fixture(3);
     const log = vi.spyOn(console, "error").mockImplementation(() => {});

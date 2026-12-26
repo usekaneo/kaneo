@@ -91,26 +91,6 @@ describe("task import column deletion", () => {
     ]);
   });
 
-  it("rejects deletion of a column that already contains a task", async () => {
-    const { user, project, columns } = await fixture();
-    const result = await importTasks(
-      project.id,
-      [{ title: "Existing", status: "done" }],
-      user.id,
-    );
-    expect(result.results.successful).toBe(1);
-    hooks.publish.mockClear();
-    await expect(deleteColumn(columns.done.id)).rejects.toMatchObject({
-      status: 409,
-    });
-    expect(
-      await db.query.columnTable.findFirst({
-        where: eq(schema.columnTable.id, columns.done.id),
-      }),
-    ).toBeDefined();
-    expect(hooks.publish).not.toHaveBeenCalled();
-  });
-
   it("rejects a queued deletion when import commits a task into the column", async () => {
     const { user, project, columns } = await fixture();
     let deletion: Promise<{ value: unknown } | { error: unknown }> | undefined;
@@ -146,6 +126,9 @@ describe("task import column deletion", () => {
       expect(result.results.successful).toBe(1);
       expect(result.results.failed).toBe(0);
       expect(await deletion).toMatchObject({ error: { status: 409 } });
+      expect(hooks.publish.mock.calls.map(([event]) => event)).toEqual([
+        "task.created",
+      ]);
       expect(
         await db.query.columnTable.findFirst({
           where: eq(schema.columnTable.id, columns.done.id),

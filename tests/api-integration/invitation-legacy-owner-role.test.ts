@@ -40,20 +40,6 @@ describe("legacy invitation ownership", () => {
     },
   );
 
-  it.each(["owner", "member,owner"])(
-    "still accepts a previously authorized canonical %s invitation",
-    async (role) => {
-      const ctx = await invitationSecurityFixture();
-      const invitation = await ctx.pending(role);
-      const { response, invitee } = await ctx.accept(invitation.id);
-      expect(response.status).toBe(200);
-      expect(await response.json()).toMatchObject({ member: { role } });
-      expect(
-        await readMemberAccessRows(ctx.workspace.id, invitee.userId),
-      ).toEqual({ rules: [], grants: [] });
-    },
-  );
-
   it("denies legacy owner resends before expiry changes or email, including for owners", async () => {
     const ctx = await invitationSecurityFixture();
     const invitation = await ctx.pending("member, owner");
@@ -132,6 +118,19 @@ describe("legacy invitation ownership", () => {
   });
 });
 
+async function acceptSecondOwner(
+  ctx: Awaited<ReturnType<typeof invitationSecurityFixture>>,
+  role: "owner" | "member,owner",
+) {
+  const { response, invitee } = await ctx.accept((await ctx.pending(role)).id);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ member: { role } });
+  expect(await readMemberAccessRows(ctx.workspace.id, invitee.userId)).toEqual({
+    rules: [],
+    grants: [],
+  });
+}
+
 describe("previously accepted ambiguous ownership", () => {
   it.each(["member, owner", "recruiter, owner", "admin, owner"])(
     "removes only the accidental ownership of %j without rewriting membership",
@@ -179,8 +178,7 @@ describe("previously accepted ambiguous ownership", () => {
       expect(promoted.status).toBe(403);
       // A second canonical owner makes the provider's last-owner check pass;
       // the malformed actor must still never acquire the right to remove one.
-      const secondOwner = await ctx.accept((await ctx.pending("owner")).id);
-      expect(secondOwner.response.status).toBe(200);
+      await acceptSecondOwner(ctx, "owner");
       const removed = await organizationRequest(
         ctx.app,
         { cookie: ctx.actor.cookies },
@@ -265,10 +263,7 @@ describe("previously accepted ambiguous ownership", () => {
       }),
     ).toEqual(owner);
 
-    const secondOwner = await ctx.accept(
-      (await ctx.pending("member,owner")).id,
-    );
-    expect(secondOwner.response.status).toBe(200);
+    await acceptSecondOwner(ctx, "member,owner");
     expect((await request("leave")).status).toBe(200);
   });
 });

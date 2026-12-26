@@ -8,6 +8,7 @@ import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import { readErrorBody } from "./helpers/error-body";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -207,10 +208,11 @@ describe("API integration: error shape", () => {
 
   it("keeps Retry-After on a busy lock while converting its body", async () => {
     const member = await createWorkspaceMember({ role: "admin" });
-    const [label] = await db
-      .insert(schema.labelTable)
-      .values({ workspaceId: member.workspace.id, name: "bug", color: "red" })
-      .returning();
+    const label = await insertFixture(schema.labelTable, {
+      workspaceId: member.workspace.id,
+      name: "bug",
+      color: "red",
+    });
     mockAuthenticatedSession(member.user);
     const { app } = createApp();
     await db.insert(schema.jobLeaseTable).values(
@@ -231,6 +233,7 @@ describe("API integration: error shape", () => {
         message: "Label deletion is busy; retry this request",
         code: "RATE_LIMITED",
       });
+      expect(await db.query.labelTable.findMany()).toEqual([label]);
     } finally {
       await db
         .delete(schema.jobLeaseTable)

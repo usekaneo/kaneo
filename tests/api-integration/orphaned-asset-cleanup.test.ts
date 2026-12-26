@@ -13,6 +13,7 @@ import updateTask from "../../apps/api/src/task/controllers/update-task";
 import updateTaskDescription from "../../apps/api/src/task/controllers/update-task-description";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -30,50 +31,41 @@ async function fixture() {
   const { workspace, user } = await createWorkspaceMember();
   const { project } = await createProjectFixture({ workspaceId: workspace.id });
   const url = "/api/asset/diagram1";
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      title: "Diagram",
-      description: `![diagram](${url})`,
-      status: "to-do",
-      position: 0,
-    })
-    .returning();
-  const [asset] = await db
-    .insert(schema.assetTable)
-    .values({
-      id: "diagram1",
-      taskId: task.id,
-      projectId: project.id,
-      workspaceId: workspace.id,
-      objectKey: "diagram.png",
-      filename: "diagram.png",
-      mimeType: "image/png",
-      size: 1,
-      createdBy: user.id,
-    })
-    .returning();
-  const [comment] = await db
-    .insert(schema.activityTable)
-    .values({
-      taskId: task.id,
-      userId: user.id,
-      type: "comment",
-      content: "ok",
-    })
-    .returning();
+  const taskInput = {
+    projectId: project.id,
+    title: "Diagram",
+    status: "to-do",
+    position: 0,
+  };
+  const task = await insertFixture(schema.taskTable, {
+    ...taskInput,
+    description: `![diagram](${url})`,
+  });
+  const asset = await insertFixture(schema.assetTable, {
+    id: "diagram1",
+    taskId: task.id,
+    projectId: project.id,
+    workspaceId: workspace.id,
+    objectKey: "diagram.png",
+    filename: "diagram.png",
+    mimeType: "image/png",
+    size: 1,
+    createdBy: user.id,
+  });
+  const comment = await insertFixture(schema.activityTable, {
+    taskId: task.id,
+    userId: user.id,
+    type: "comment",
+    content: "ok",
+  });
   const describeTask = (description: string) =>
     updateTaskDescription({ id: task.id, currentUserId: user.id, description });
   const fullEdit = (description: string) =>
     updateTask({
       id: task.id,
-      title: task.title,
-      status: task.status,
-      projectId: task.projectId,
+      ...taskInput,
       description,
       priority: task.priority,
-      position: task.position,
       currentUserId: user.id,
     });
   const patch = (description: string | null) =>
@@ -97,7 +89,7 @@ async function waitForLockWaiters(count: number) {
         SELECT count(*)::int AS waiting FROM pg_stat_activity
         WHERE datname = current_database() AND wait_event_type = 'Lock'
       `);
-      expect(result.rows[0].waiting).toBe(count);
+      expect(result.rows).toEqual([{ waiting: count }]);
     },
     { timeout: 5000, interval: 20 },
   );
@@ -270,10 +262,11 @@ it("keeps a legacy comment reference and ignores a different task's asset", asyn
     userId: user.id,
     content: `<img src="${url}">`,
   });
-  const [other] = await db
-    .insert(schema.taskTable)
-    .values({ projectId: task.projectId, title: "Other", number: 2 })
-    .returning();
+  const other = await insertFixture(schema.taskTable, {
+    projectId: task.projectId,
+    title: "Other",
+    number: 2,
+  });
   await db.insert(schema.assetTable).values({
     ...asset,
     id: "other1",

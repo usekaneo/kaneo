@@ -1,6 +1,7 @@
 import { asc, eq, sql } from "drizzle-orm";
 import {
   afterEach,
+  assert,
   beforeEach,
   describe,
   expect,
@@ -8,6 +9,7 @@ import {
   vi,
 } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
+import { insertFixture } from "./helpers/fixtures";
 import * as events from "../../apps/api/src/events";
 import {
   initializeWebSocketAdapter,
@@ -31,16 +33,13 @@ async function fixture(
   > = {},
 ) {
   const context = await createRestrictedWorkspace();
-  const [field] = await db
-    .insert(schema.customFieldDefinitionTable)
-    .values({
-      projectId: context.alpha.id,
-      name: "Platform",
-      type: "text",
-      position: 0,
-      ...definition,
-    })
-    .returning();
+  const field = await insertFixture(schema.customFieldDefinitionTable, {
+    projectId: context.alpha.id,
+    name: "Platform",
+    type: "text",
+    position: 0,
+    ...definition,
+  });
   mockAuthenticatedSession(context.restricted);
   const request = projectAccessApi();
   const publish = vi.spyOn(events, "publishEvent");
@@ -209,7 +208,7 @@ describe("custom field activity", () => {
                 SELECT count(*)::int AS waiting FROM pg_stat_activity
                 WHERE datname = current_database() AND wait_event_type = 'Lock'
               `);
-              expect(result.rows[0].waiting).toBe(pending.length);
+              expect(result.rows).toEqual([{ waiting: pending.length }]);
             },
             { timeout: 5000, interval: 20 },
           );
@@ -251,8 +250,10 @@ describe("custom field activity", () => {
     expect(same.map((res) => res.status)).toEqual([200, 200]);
     const different = await Promise.all([save("A"), save("B")]);
     expect(different.map((res) => res.status)).toEqual([200, 200]);
-    const [saved] = await db.select().from(schema.customFieldValueTable);
-    const other = saved.value === "B" ? "A" : "B";
+    const saved = await db.select().from(schema.customFieldValueTable);
+    const last = saved[0]?.value;
+    assert(saved.length === 1 && (last === "A" || last === "B"));
+    const other = last === "B" ? "A" : "B";
     expect(
       await db
         .select()
@@ -261,7 +262,7 @@ describe("custom field activity", () => {
     ).toMatchObject([
       { eventData: { oldValue: null, newValue: "first" } },
       { eventData: { oldValue: "first", newValue: other } },
-      { eventData: { oldValue: other, newValue: saved.value } },
+      { eventData: { oldValue: other, newValue: last } },
     ]);
     expect(publish).toHaveBeenCalledTimes(3);
   });

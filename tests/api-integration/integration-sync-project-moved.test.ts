@@ -8,6 +8,7 @@ import { canSyncTask } from "../../apps/api/src/plugins/sync/eligibility";
 import moveProject from "../../apps/api/src/project/controllers/move-project";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -33,62 +34,50 @@ it.each([true, false])(
     const { project, columns } = await createProjectFixture({
       workspaceId: source.workspace.id,
     });
-    const [label] = await db
-      .insert(schema.labelTable)
-      .values({
-        workspaceId: source.workspace.id,
-        name: "export",
-        color: "red",
-      })
-      .returning();
+    const label = await insertFixture(schema.labelTable, {
+      workspaceId: source.workspace.id,
+      name: "export",
+      color: "red",
+    });
     await db.insert(schema.labelTable).values({
       workspaceId: target.workspace.id,
       name: "export",
       color: "red",
     });
-    const [integration] = await db
-      .insert(schema.integrationTable)
-      .values({
-        projectId: project.id,
-        type: "gitea",
-        isActive: true,
-        config: JSON.stringify({
-          syncRules: {
-            outgoing: restricted
-              ? { mode: "labels", match: "any", labels: [label.id] }
-              : { mode: "all" },
-            incoming: { mode: "all" },
-          },
-        }),
-      })
-      .returning();
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        title: "Moved task",
-        number: 1,
-        status: "to-do",
-        columnId: columns.todo.id,
-      })
-      .returning();
+    const integration = await insertFixture(schema.integrationTable, {
+      projectId: project.id,
+      type: "gitea",
+      isActive: true,
+      config: JSON.stringify({
+        syncRules: {
+          outgoing: restricted
+            ? { mode: "labels", match: "any", labels: [label.id] }
+            : { mode: "all" },
+          incoming: { mode: "all" },
+        },
+      }),
+    });
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "Moved task",
+      number: 1,
+      status: "to-do",
+      columnId: columns.todo.id,
+    });
     await db.insert(schema.labelTable).values({
       taskId: task.id,
       workspaceId: source.workspace.id,
       name: "export",
       color: "red",
     });
-    const [link] = await db
-      .insert(schema.externalLinkTable)
-      .values({
-        taskId: task.id,
-        integrationId: integration.id,
-        resourceType: "issue",
-        externalId: "9",
-        url: "https://git.example/team/repo/issues/9",
-        metadata: JSON.stringify({ retained: "keep" }),
-      })
-      .returning();
+    const link = await insertFixture(schema.externalLinkTable, {
+      taskId: task.id,
+      integrationId: integration.id,
+      resourceType: "issue",
+      externalId: "9",
+      url: "https://git.example/team/repo/issues/9",
+      metadata: JSON.stringify({ retained: "keep" }),
+    });
     let complete!: () => void;
     const completed = new Promise<void>((resolve) => {
       complete = resolve;

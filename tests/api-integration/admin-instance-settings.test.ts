@@ -21,7 +21,7 @@ import {
 import { signInWithCustomOAuth } from "./helpers/custom-oauth";
 import { resetTestDatabase } from "./helpers/database";
 import { readErrorBody } from "./helpers/error-body";
-import { createProjectFixture } from "./helpers/fixtures";
+import { insertFixture, createProjectFixture } from "./helpers/fixtures";
 
 vi.hoisted(() => {
   process.env.CUSTOM_OAUTH_CLIENT_ID = "kaneo-test";
@@ -115,10 +115,11 @@ describe("instance settings API", () => {
     const { key } = await auth.api.createApiKey({
       body: { userId: admin.userId, name: "Settings test" },
     });
-    for (const headers of [
+    const credentials: Record<string, string>[] = [
       { "x-api-key": key },
       { authorization: `Bearer ${key}` },
-    ]) {
+    ];
+    for (const headers of credentials) {
       const response = await app.request("/api/admin/settings", {
         method: "PATCH",
         headers: { ...json, ...headers },
@@ -531,15 +532,12 @@ describe("workspace creation", () => {
 describe("integration providers", () => {
   it("stop acting and can't be connected while turned off", async () => {
     const { app, admin } = await setUp();
-    const [workspace] = await db
-      .insert(schema.workspaceTable)
-      .values({
-        id: "ws-int",
-        name: "Int",
-        slug: "ws-int",
-        createdAt: new Date(),
-      })
-      .returning();
+    const workspace = await insertFixture(schema.workspaceTable, {
+      id: "ws-int",
+      name: "Int",
+      slug: "ws-int",
+      createdAt: new Date(),
+    });
     await db.insert(schema.workspaceUserTable).values({
       workspaceId: workspace?.id ?? "",
       userId: admin.userId,

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { assert, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type {
   ImportedProject,
   ImportSource,
@@ -15,6 +15,7 @@ import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import { readErrorBody } from "./helpers/error-body";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -191,10 +192,12 @@ async function createAdmin() {
 
 async function addMember(workspaceId: string, name: string, role = "member") {
   const id = `user-${randomUUID()}`;
-  const [user] = await db
-    .insert(schema.userTable)
-    .values({ id, email: `${id}@example.com`, emailVerified: true, name })
-    .returning();
+  const user = await insertFixture(schema.userTable, {
+    id,
+    email: `${id}@example.com`,
+    emailVerified: true,
+    name,
+  });
   await db.insert(schema.workspaceUserTable).values({
     workspaceId,
     userId: id,
@@ -506,10 +509,11 @@ describe("API integration: import from other tools", () => {
       },
     ]);
     const [first, , someday, , shipIt] = tasks;
-    expect(first?.description).toBe("Draft **all** pages");
-    expect(first?.createdAt.toISOString()).toBe("2023-05-06T07:08:09.000Z");
-    expect(first?.dueDate?.toISOString()).toBe("2024-02-01T00:00:00.000Z");
-    expect(first?.dueDateTimeZone).toBeNull();
+    assert(first && someday && shipIt);
+    expect(first.description).toBe("Draft **all** pages");
+    expect(first.createdAt.toISOString()).toBe("2023-05-06T07:08:09.000Z");
+    expect(first.dueDate?.toISOString()).toBe("2024-02-01T00:00:00.000Z");
+    expect(first.dueDateTimeZone).toBeNull();
     expect(someday).toMatchObject({
       dueDate: new Date("2026-03-08T05:00:00.000Z"),
       dueDateTimeZone: "America/New_York",
@@ -529,10 +533,12 @@ describe("API integration: import from other tools", () => {
         ),
       )
       .orderBy(asc(schema.labelTable.name));
-    expect(definitions.map(({ name, color }) => ({ name, color }))).toEqual([
+    expect(definitions).toMatchObject([
       { name: "Bug", color: "#123456" },
       { name: "Design", color: "purple" },
     ]);
+    const [bug, design] = definitions;
+    assert(bug && design);
     const taskLabels = await db
       .select({
         taskId: schema.labelTable.taskId,
@@ -551,20 +557,20 @@ describe("API integration: import from other tools", () => {
     expect(taskLabels).toEqual(
       expect.arrayContaining([
         {
-          taskId: first?.id,
-          workspaceLabelId: definitions[0].id,
+          taskId: first.id,
+          workspaceLabelId: bug.id,
           name: "Bug",
           color: "#123456",
         },
         {
-          taskId: first?.id,
-          workspaceLabelId: definitions[1].id,
+          taskId: first.id,
+          workspaceLabelId: design.id,
           name: "Design",
           color: "purple",
         },
         {
-          taskId: shipIt?.id,
-          workspaceLabelId: definitions[0].id,
+          taskId: shipIt.id,
+          workspaceLabelId: bug.id,
           name: "Bug",
           color: "#123456",
         },
@@ -589,8 +595,8 @@ describe("API integration: import from other tools", () => {
       true,
     );
     expect(
-      created.find((activity) => activity.taskId === first?.id)?.createdAt,
-    ).toEqual(first?.createdAt);
+      created.find((activity) => activity.taskId === first.id)?.createdAt,
+    ).toEqual(first.createdAt);
     const comments = activities
       .filter((activity) => activity.type === "comment")
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
@@ -604,14 +610,14 @@ describe("API integration: import from other tools", () => {
       })),
     ).toEqual([
       {
-        taskId: first?.id,
+        taskId: first.id,
         userId: admin.user.id,
         content: "Looks good",
         externalUserName: "Ana",
         externalSource: "planka",
       },
       {
-        taskId: first?.id,
+        taskId: first.id,
         userId: admin.user.id,
         content: "No author",
         externalUserName: "Unknown user",
@@ -638,13 +644,13 @@ describe("API integration: import from other tools", () => {
     expect(relations).toEqual(
       expect.arrayContaining([
         {
-          sourceTaskId: first?.id,
-          targetTaskId: shipIt?.id,
+          sourceTaskId: first.id,
+          targetTaskId: shipIt.id,
           relationType: "subtask",
         },
         {
-          sourceTaskId: first?.id,
-          targetTaskId: someday?.id,
+          sourceTaskId: first.id,
+          targetTaskId: someday.id,
           relationType: "blocks",
         },
       ]),
@@ -671,15 +677,12 @@ describe("API integration: import from other tools", () => {
   it("imports a project without assigning or counting a label pending deletion", async () => {
     const admin = await createAdmin();
     const workspaceId = admin.workspace.id;
-    const [pending] = await db
-      .insert(schema.labelTable)
-      .values({
-        workspaceId,
-        name: "Bug",
-        color: "red",
-        deletionStartedAt: new Date(),
-      })
-      .returning();
+    const pending = await insertFixture(schema.labelTable, {
+      workspaceId,
+      name: "Bug",
+      color: "red",
+      deletionStartedAt: new Date(),
+    });
     importers.connectSource.mockResolvedValue(
       fakeSource(async () => plankaProject(admin.user.email)),
     );
@@ -694,9 +697,9 @@ describe("API integration: import from other tools", () => {
     const design = labels.find(
       (label) => label.name === "Design" && !label.taskId,
     );
-    expect(design).toBeDefined();
+    assert(design);
     expect(labels.filter((label) => label.taskId)).toMatchObject([
-      { name: "Design", workspaceLabelId: design!.id },
+      { name: "Design", workspaceLabelId: design.id },
     ]);
   });
 
@@ -705,28 +708,26 @@ describe("API integration: import from other tools", () => {
     const { project } = await createProjectFixture({
       workspaceId: workspace.id,
     });
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({ projectId: project.id, title: "Imported", status: "to-do" })
-      .returning();
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "Imported",
+      status: "to-do",
+    });
     return {
       workspaceId: workspace.id,
       labels: [{ key: "l1", name: "Bug", color: "red" }],
-      tasks: [{ id: task.id, labelKeys: ["l1"] }],
+      task: { id: task.id, labelKeys: ["l1"] },
     };
   }
 
   it("does not wait for a final deletion and then recreate the label", async () => {
-    const { workspaceId, labels, tasks } = await labelFixture();
-    const [pending] = await db
-      .insert(schema.labelTable)
-      .values({
-        workspaceId,
-        name: "Bug",
-        color: "red",
-        deletionStartedAt: new Date(),
-      })
-      .returning();
+    const { workspaceId, labels, task } = await labelFixture();
+    const pending = await insertFixture(schema.labelTable, {
+      workspaceId,
+      name: "Bug",
+      color: "red",
+      deletionStartedAt: new Date(),
+    });
 
     await db.transaction(async (deleting) => {
       await deleting
@@ -734,7 +735,7 @@ describe("API integration: import from other tools", () => {
         .where(eq(schema.labelTable.id, pending.id));
       const count = await db.transaction(async (writer) => {
         await writer.execute(sql`set local lock_timeout = '1s'`);
-        return writeImportLabels(writer, workspaceId, labels, tasks);
+        return writeImportLabels(writer, workspaceId, labels, [task]);
       });
       expect(count).toBe(0);
     });
@@ -742,13 +743,17 @@ describe("API integration: import from other tools", () => {
   });
 
   it("reports genuine assignment conflicts without adopting task-only labels", async () => {
-    const { workspaceId, labels, tasks } = await labelFixture();
-    const [independent] = await db
-      .insert(schema.labelTable)
-      .values({ workspaceId, taskId: tasks[0].id, name: "Bug", color: "blue" })
-      .returning();
+    const { workspaceId, labels, task } = await labelFixture();
+    const independent = await insertFixture(schema.labelTable, {
+      workspaceId,
+      taskId: task.id,
+      name: "Bug",
+      color: "blue",
+    });
     await expect(
-      db.transaction((tx) => writeImportLabels(tx, workspaceId, labels, tasks)),
+      db.transaction((tx) =>
+        writeImportLabels(tx, workspaceId, labels, [task]),
+      ),
     ).rejects.toMatchObject({ status: 409 });
     expect(await db.query.labelTable.findMany()).toEqual([independent]);
   });
@@ -987,34 +992,31 @@ describe("API integration: import from other tools", () => {
   it("reports and settles a run whose server stopped answering", async () => {
     const admin = await createAdmin();
     const workspaceId = admin.workspace.id;
-    const [stale] = await db
-      .insert(schema.importRunTable)
-      .values({
-        workspaceId,
-        userId: admin.user.id,
-        source: "trello",
-        projects: [
-          {
-            sourceId: "b1",
-            name: "Board",
-            status: "running",
-            projectId: null,
-            projectSlug: null,
-            counts: {
-              columns: 0,
-              tasks: 0,
-              labels: 0,
-              comments: 0,
-              assignees: 0,
-              relations: 0,
-            },
-            warnings: [],
-            error: null,
+    const stale = await insertFixture(schema.importRunTable, {
+      workspaceId,
+      userId: admin.user.id,
+      source: "trello",
+      projects: [
+        {
+          sourceId: "b1",
+          name: "Board",
+          status: "running",
+          projectId: null,
+          projectSlug: null,
+          counts: {
+            columns: 0,
+            tasks: 0,
+            labels: 0,
+            comments: 0,
+            assignees: 0,
+            relations: 0,
           },
-        ],
-        heartbeatAt: new Date(Date.now() - 5 * 60_000),
-      })
-      .returning();
+          warnings: [],
+          error: null,
+        },
+      ],
+      heartbeatAt: new Date(Date.now() - 5 * 60_000),
+    });
     mockAuthenticatedSession(admin.user);
 
     const response = await get(`/runs/${workspaceId}`);
@@ -1078,15 +1080,12 @@ describe("API integration: import from other tools", () => {
   it("rejects projects the source does not list and runs from other workspaces", async () => {
     const admin = await createAdmin();
     const other = await createAdmin();
-    const [foreign] = await db
-      .insert(schema.importRunTable)
-      .values({
-        workspaceId: other.workspace.id,
-        source: "planka",
-        projects: [],
-        status: "completed",
-      })
-      .returning();
+    const foreign = await insertFixture(schema.importRunTable, {
+      workspaceId: other.workspace.id,
+      source: "planka",
+      projects: [],
+      status: "completed",
+    });
     importers.connectSource.mockResolvedValue(
       fakeSource(async () => plankaProject("")),
     );

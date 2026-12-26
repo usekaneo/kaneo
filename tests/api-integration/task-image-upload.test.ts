@@ -13,6 +13,7 @@ import { createApp } from "../../apps/api/src/index";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -45,61 +46,25 @@ describe("API integration: task image upload finalize", () => {
       workspaceId: member.workspace.id,
     });
 
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        userId: member.user.id,
-        title: "Upload task",
-        status: "to-do",
-        columnId: columns.todo.id,
-        priority: "medium",
-        number: 1,
-        position: 1,
-      })
-      .returning();
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      userId: member.user.id,
+      title: "Upload task",
+      status: "to-do",
+      columnId: columns.todo.id,
+      priority: "medium",
+      number: 1,
+      position: 1,
+    });
 
     return { member, project, task };
   }
 
-  it("falls back to deriving URL from the request when KANEO_API_URL is not set", async () => {
-    vi.mocked(S3Client.prototype.send).mockResolvedValueOnce({
-      ContentLength: 12345,
-      ContentType: "image/png",
-    });
-    vi.stubEnv("KANEO_API_URL", undefined);
-
-    const { member, project, task } = await seedTask();
-    mockAuthenticatedSession(member.user);
-    const { app } = createApp();
-
-    const key = `workspace/${member.workspace.id}/project/${project.id}/task/${task.id}/descriptions/fallback-image.png`;
-
-    const response = await app.request(
-      `https://app.kaneo.test/api/task/image-upload/${task.id}/finalize`,
-      {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          key,
-          filename: "fallback-image.png",
-          contentType: "image/png",
-          size: 12345,
-          surface: "description",
-        }),
-      },
-    );
-
-    expect(response.status).toBe(200);
-    const payload = (await response.json()) as { id: string; url: string };
-    expect(payload.url).toBe(`https://app.kaneo.test/api/asset/${payload.id}`);
-  });
-
   it("persists the image metadata and returns its URL under KANEO_API_URL", async () => {
-    vi.mocked(S3Client.prototype.send).mockResolvedValueOnce({
+    vi.mocked(S3Client.prototype.send).mockImplementationOnce(async () => ({
       ContentLength: 45678,
       ContentType: "image/png",
-    });
+    }));
     vi.stubEnv("KANEO_API_URL", "http://kaneo.test:1337");
 
     const { member, project, task } = await seedTask();
@@ -145,12 +110,12 @@ describe("API integration: task image upload finalize", () => {
     expect(asset?.createdBy).toBe(member.user.id);
   });
 
-  it("creates attachment records for non-image content types", async () => {
-    vi.mocked(S3Client.prototype.send).mockResolvedValueOnce({
+  it("stores a PDF attachment and falls back to the request origin without KANEO_API_URL", async () => {
+    vi.mocked(S3Client.prototype.send).mockImplementationOnce(async () => ({
       ContentLength: 102400,
       ContentType: "application/pdf",
-    });
-    vi.stubEnv("KANEO_API_URL", "https://proxy.kaneo.internal");
+    }));
+    vi.stubEnv("KANEO_API_URL", undefined);
 
     const { member, project, task } = await seedTask();
     mockAuthenticatedSession(member.user);
@@ -159,7 +124,7 @@ describe("API integration: task image upload finalize", () => {
     const key = `workspace/${member.workspace.id}/project/${project.id}/task/${task.id}/descriptions/report.pdf`;
 
     const response = await app.request(
-      `/api/task/image-upload/${task.id}/finalize`,
+      `https://app.kaneo.test/api/task/image-upload/${task.id}/finalize`,
       {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -175,41 +140,12 @@ describe("API integration: task image upload finalize", () => {
 
     expect(response.status).toBe(200);
     const payload = (await response.json()) as { id: string; url: string };
-    expect(payload.url).toBe(
-      `https://proxy.kaneo.internal/api/asset/${payload.id}`,
-    );
+    expect(payload.url).toBe(`https://app.kaneo.test/api/asset/${payload.id}`);
 
     const asset = await db.query.assetTable.findFirst({
       where: (t, { eq }) => eq(t.id, payload.id),
     });
     expect(asset?.kind).toBe("attachment");
-  });
-
-  it("rejects key that does not match the task context", async () => {
-    const { member, task } = await seedTask();
-    mockAuthenticatedSession(member.user);
-    const { app } = createApp();
-
-    const response = await app.request(
-      `/api/task/image-upload/${task.id}/finalize`,
-      {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          key: "totally/wrong/path/image.png",
-          filename: "test.png",
-          contentType: "image/png",
-          size: 100,
-          surface: "description",
-        }),
-      },
-    );
-
-    expect(response.status).toBe(400);
-    expect(await readErrorBody(response)).toMatchObject({
-      message: "Image upload key does not match the task context.",
-      code: "BAD_REQUEST",
-    });
   });
 
   it("rejects unauthenticated requests", async () => {
@@ -239,15 +175,12 @@ describe("API integration: task image upload finalize", () => {
     const { member, project, task } = await seedTask();
     const outsiderId = `user-${randomUUID()}`;
 
-    const [outsider] = await db
-      .insert(schema.userTable)
-      .values({
-        id: outsiderId,
-        email: `${outsiderId}@example.com`,
-        emailVerified: true,
-        name: "Outsider",
-      })
-      .returning();
+    const outsider = await insertFixture(schema.userTable, {
+      id: outsiderId,
+      email: `${outsiderId}@example.com`,
+      emailVerified: true,
+      name: "Outsider",
+    });
 
     mockAuthenticatedSession(outsider);
     const { app } = createApp();

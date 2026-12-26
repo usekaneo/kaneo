@@ -1,6 +1,6 @@
 import { createTaskImageUploadUrl } from "../../apps/api/src/storage/s3";
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { assert, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import createTask from "../../apps/api/src/task/controllers/create-task";
 import {
@@ -9,6 +9,7 @@ import {
 } from "../../apps/api/src/task/controllers/stage-task-asset";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -78,19 +79,16 @@ describe("staged task attachments", () => {
       workspaceId: workspace.id,
     });
     const outsider = await createWorkspaceMember();
-    const [asset] = await db
-      .insert(schema.assetTable)
-      .values({
-        workspaceId: workspace.id,
-        projectId: project.id,
-        objectKey: "other-owner",
-        filename: "x",
-        mimeType: "image/png",
-        size: 12,
-        surface: "draft",
-        createdBy: outsider.user.id,
-      })
-      .returning();
+    const asset = await insertFixture(schema.assetTable, {
+      workspaceId: workspace.id,
+      projectId: project.id,
+      objectKey: "other-owner",
+      filename: "x",
+      mimeType: "image/png",
+      size: 12,
+      surface: "draft",
+      createdBy: outsider.user.id,
+    });
     await expect(
       createTask({
         projectId: project.id,
@@ -109,12 +107,15 @@ describe("staged task attachments", () => {
     const { project } = await createProjectFixture({
       workspaceId: workspace.id,
     });
-    await stageTaskAssetUpload(project.id, user.id, {
+    const upload = await stageTaskAssetUpload(project.id, user.id, {
       filename: "image.png",
       contentType: "image/png",
       size: 12,
     });
-    const [asset] = await db.query.assetTable.findMany();
+    const asset = await db.query.assetTable.findFirst({
+      where: eq(schema.assetTable.objectKey, upload.key),
+    });
+    assert(asset);
     await expect(
       createTask({
         projectId: project.id,

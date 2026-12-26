@@ -1,10 +1,21 @@
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { sql } from "drizzle-orm";
+import type { PgRelationalQuery } from "drizzle-orm/pg-core/query-builders/query";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Client } from "pg";
 import db from "../../../apps/api/src/database";
 import { drainEventWork } from "../../../apps/api/src/events/pending";
+
+// Keep the read lazy so concurrent writes run exactly when the caller executes it.
+export function interceptQuery<T>(
+  query: PgRelationalQuery<T>,
+  run: (execute: () => Promise<T>) => Promise<T>,
+) {
+  const execute = query.execute.bind(query);
+  query.execute = () => run(execute);
+  return query;
+}
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 const migrationsFolder = resolve(currentDir, "../../../apps/api/drizzle");

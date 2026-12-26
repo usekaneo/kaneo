@@ -38,29 +38,22 @@ afterAll(() => vi.unstubAllEnvs());
 
 async function addWorkspaceOwnedBy(userId: string, trialEndsAt: Date | null) {
   const workspaceId = `workspace-${randomUUID()}`;
-  const [workspace] = await db
-    .insert(schema.workspaceTable)
-    .values({
-      id: workspaceId,
-      createdAt: new Date(),
-      name: `Extra-${randomUUID().slice(0, 6)}`,
-      slug: `workspace-${randomUUID()}`,
-    })
-    .returning();
+  await db.insert(schema.workspaceTable).values({
+    id: workspaceId,
+    createdAt: new Date(),
+    name: "Extra",
+    slug: workspaceId,
+  });
 
   await db.insert(schema.workspaceUserTable).values({
-    workspaceId: workspace.id,
+    workspaceId,
     userId,
     role: "owner",
     joinedAt: new Date(),
   });
-
-  await db.insert(schema.workspaceBillingTable).values({
-    workspaceId: workspace.id,
-    trialEndsAt,
-  });
-
-  return workspace;
+  await db
+    .insert(schema.workspaceBillingTable)
+    .values({ workspaceId, trialEndsAt });
 }
 
 async function seedTrial(
@@ -132,16 +125,9 @@ describe("trial reminder emails", () => {
     expect(sendTrialReminderEmail).toHaveBeenCalledTimes(1);
   });
 
-  it("ignores trials that are neither ending soon nor lapsed", async () => {
+  it("skips undated, distant, founding-free and paid workspaces", async () => {
     await seedTrial(null);
     await seedTrial(new Date(Date.now() + 9 * DAY));
-
-    await checkTrialReminders();
-
-    expect(sendTrialReminderEmail).not.toHaveBeenCalled();
-  });
-
-  it("skips founding-free workspaces and paying subscribers", async () => {
     await seedTrial(new Date(Date.now() - DAY), { foundingFree: true });
     await seedTrial(new Date(Date.now() - DAY), {
       creemSubscriptionId: `sub_${randomUUID()}`,

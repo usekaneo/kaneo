@@ -6,6 +6,7 @@ import deleteLabel from "../../apps/api/src/label/controllers/delete-label";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -37,14 +38,11 @@ async function context() {
   const { project } = await createProjectFixture({
     workspaceId: member.workspace.id,
   });
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      title: "Private task",
-      projectId: project.id,
-      number: 1,
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    title: "Private task",
+    projectId: project.id,
+    number: 1,
+  });
   return { ...member, project, task };
 }
 function request(path: string, method: string, body?: unknown) {
@@ -63,17 +61,13 @@ async function label(
   taskId: string | null,
   workspaceLabelId?: string,
 ) {
-  const [row] = await db
-    .insert(schema.labelTable)
-    .values({
-      workspaceId,
-      workspaceLabelId,
-      taskId,
-      name: "bug",
-      color: "#ff0000",
-    })
-    .returning();
-  return row;
+  return insertFixture(schema.labelTable, {
+    workspaceId,
+    workspaceLabelId,
+    taskId,
+    name: "bug",
+    color: "#ff0000",
+  });
 }
 
 describe("tenant resource boundaries", () => {

@@ -22,16 +22,7 @@ import { syncWorkspaceSeats } from "../../apps/api/src/billing/controllers/sync-
 import db, { schema } from "../../apps/api/src/database";
 import { resetTestDatabase } from "./helpers/database";
 import { createWorkspaceMember } from "./helpers/fixtures";
-
-async function addMember(workspaceId: string) {
-  const member = await createWorkspaceMember();
-  await db.insert(schema.workspaceUserTable).values({
-    workspaceId,
-    userId: member.user.id,
-    role: "member",
-    joinedAt: new Date(),
-  });
-}
+import { addWorkspaceMember } from "./helpers/project-access/add-workspace-member";
 
 async function teamBilling(workspaceId: string, seats: number) {
   await db.insert(schema.workspaceBillingTable).values({
@@ -59,7 +50,7 @@ describe("API integration: seat sync", () => {
   it("leaves the stored seat count alone when the provider rejects the update", async () => {
     const owner = await createWorkspaceMember({ role: "owner" });
     await teamBilling(owner.workspace.id, 1);
-    await addMember(owner.workspace.id);
+    await addWorkspaceMember(owner.workspace.id);
     updateSubscriptionSeats.mockRejectedValueOnce(new Error("Status 403"));
 
     await expect(syncWorkspaceSeats(owner.workspace.id)).rejects.toThrow(
@@ -70,7 +61,7 @@ describe("API integration: seat sync", () => {
       .select()
       .from(schema.workspaceBillingTable)
       .where(eq(schema.workspaceBillingTable.workspaceId, owner.workspace.id));
-    expect(row.seats).toBe(1);
+    expect(row).toMatchObject({ seats: 1 });
   });
 
   it("does nothing when the seat count already matches", async () => {
@@ -91,7 +82,7 @@ describe("API integration: seat sync", () => {
       creemSubscriptionId: `sub-${owner.workspace.id}`,
       creemProductId: "prod_personal_monthly",
     });
-    await addMember(owner.workspace.id);
+    await addWorkspaceMember(owner.workspace.id);
 
     await syncWorkspaceSeats(owner.workspace.id);
     expect(updateSubscriptionSeats).not.toHaveBeenCalled();
@@ -107,7 +98,7 @@ describe("API integration: seat sync", () => {
       creemSubscriptionId: `sub-${owner.workspace.id}`,
       creemProductId: "prod_team_monthly",
     });
-    await addMember(owner.workspace.id);
+    await addWorkspaceMember(owner.workspace.id);
 
     await syncWorkspaceSeats(owner.workspace.id);
     expect(updateSubscriptionSeats).not.toHaveBeenCalled();

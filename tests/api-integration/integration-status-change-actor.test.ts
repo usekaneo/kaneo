@@ -21,6 +21,7 @@ import { handleGitlabPush } from "../../apps/api/src/plugins/gitlab/webhooks/pus
 import { recordTaskMutation } from "../../apps/api/src/task/controllers/task-mutation-effects";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -78,37 +79,31 @@ async function createLinkedTask(provider: Provider) {
       columnId: column.id,
     })),
   );
-  const [integration] = await db
-    .insert(schema.integrationTable)
-    .values({
-      projectId: project.id,
-      type: provider,
-      isActive: true,
-      config: JSON.stringify({
-        baseUrl: "https://git.example",
-        accessToken: "test-only",
-        repositoryOwner: "owner",
-        repositoryName: "repo",
-        projectPath: "owner/repo",
-        installationId: 10,
-        repositoryId: 20,
-        verifiedGithubAccountId: "123",
-        verifiedByUserId: user.id,
-        branchPattern: "{slug}-{number}",
-      }),
-    })
-    .returning();
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      number: 1,
-      title: "Tracked task",
-      status: "to-do",
-      columnId: columns.todo.id,
-      position: 0,
-    })
-    .returning();
+  const integration = await insertFixture(schema.integrationTable, {
+    projectId: project.id,
+    type: provider,
+    isActive: true,
+    config: JSON.stringify({
+      baseUrl: "https://git.example",
+      accessToken: "test-only",
+      repositoryOwner: "owner",
+      repositoryName: "repo",
+      projectPath: "owner/repo",
+      installationId: 10,
+      repositoryId: 20,
+      verifiedGithubAccountId: "123",
+      verifiedByUserId: user.id,
+      branchPattern: "{slug}-{number}",
+    }),
+  });
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    number: 1,
+    title: "Tracked task",
+    status: "to-do",
+    columnId: columns.todo.id,
+    position: 0,
+  });
   await db.insert(schema.externalLinkTable).values({
     taskId: task.id,
     integrationId: integration.id,
@@ -427,13 +422,15 @@ describe("status changes from forge webhooks", () => {
         );
       }
       expect(describeChanges(rows)).toEqual(
-        [
-          ["to-do", "in-progress", "pusher"],
-          ["in-progress", "in-review", "opener"],
-          ["in-review", "done", "merger"],
-          ["done", "in-progress", "reopener"],
-          ["in-progress", "done", "closer"],
-        ]
+        (
+          [
+            ["to-do", "in-progress", "pusher"],
+            ["in-progress", "in-review", "opener"],
+            ["in-review", "done", "merger"],
+            ["done", "in-progress", "reopener"],
+            ["in-progress", "done", "closer"],
+          ] as const
+        )
           .map(
             ([from, to, name]) =>
               `${from} -> ${to} by ${name} (${provider}, ${avatar(name)}, user null)`,

@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import db from "../../apps/api/src/database";
+import db, { getDatabasePool } from "../../apps/api/src/database";
 import {
   loadTangledConnection,
   withTangledConnection,
@@ -19,45 +19,33 @@ afterAll(() => {
   else process.env.DATABASE_POOL_MAX = originalPoolMax;
 });
 
-beforeEach(async () => {
-  await resetTestDatabase();
-});
+beforeEach(resetTestDatabase);
 
 describe("Tangled admission with a two-connection pool", () => {
   it("keeps one connection available during concurrent slow operations", async () => {
     const context = await createTangledFixture();
     const connection = await loadTangledConnection(context.integration.id);
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let started!: () => void;
-    const firstStarted = new Promise<void>((resolve) => {
-      started = resolve;
-    });
+    const held = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
     const requests = Array.from({ length: 3 }, (_, index) =>
       withTangledConnection(
         connection,
         `refs/heads/test-${index}`,
         async () => {
-          started();
-          await held;
+          started.resolve();
+          await held.promise;
         },
       ),
     );
     try {
-      await firstStarted;
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      const available = await Promise.race([
-        db.execute(sql`select 1`).then(() => true),
-        new Promise<boolean>((resolve) =>
-          setTimeout(() => resolve(false), 500),
-        ),
-      ]);
-      expect(available).toBe(true);
+      await started.promise;
+      const pool = getDatabasePool();
+      expect(pool.options.max).toBe(2);
+      expect(pool.totalCount - pool.idleCount).toBe(1);
+      await db.execute(sql`select 1`);
     } finally {
-      release();
-      await Promise.allSettled(requests);
+      held.resolve();
+      await Promise.all(requests);
     }
   });
 });

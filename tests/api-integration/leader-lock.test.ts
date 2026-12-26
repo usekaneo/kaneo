@@ -47,25 +47,8 @@ describe("withJobLease", () => {
     );
 
     expect(first).toBe("ran");
-  });
-
-  it("releases the lease so a later run can take it", async () => {
-    await clearLease();
-
-    const first = await withJobLease(
-      LEASE,
-      async () => "ran",
-      () => "skipped",
-    );
-    const second = await withJobLease(
-      LEASE,
-      async () => "ran",
-      () => "skipped",
-    );
-
-    expect(first).toBe("ran");
-    expect(second).toBe("ran");
     expect(await readLease()).toBeUndefined();
+    await expect(withJobLease(LEASE, competing, skip)).resolves.toBe("ran");
   });
 
   it("releases the lease when the job throws", async () => {
@@ -210,63 +193,38 @@ describe("scheduled job occurrences", () => {
   });
 });
 
-describe.each(["America/New_York", "Asia/Tokyo"])(
-  "withJobLease when the process runs in %s",
-  (timeZone) => {
-    const originalTimeZone = process.env.TZ;
+describe("job lease timestamps outside UTC", () => {
+  afterAll(() => vi.unstubAllEnvs());
 
-    beforeAll(() => {
-      // Node applies TZ changes to Date immediately, so this stands in for a
-      // server whose local time is not UTC.
-      process.env.TZ = timeZone;
-    });
+  it("stores and renews expiry using the database clock", async () => {
+    vi.stubEnv("TZ", "America/New_York");
+    await clearLease();
+    const scheduledAt = new Date("2026-01-02T00:00:00Z");
+    const secondsLeft = async () => {
+      const rows = await db.execute(sql`
+        SELECT extract(epoch FROM "expires_at" - timezone('UTC', now())) AS "seconds"
+        FROM job_lease WHERE "name" = ${LEASE};
+      `);
+      return Number(rows.rows[0]?.seconds);
+    };
 
-    afterAll(() => {
-      if (originalTimeZone === undefined) delete process.env.TZ;
-      else process.env.TZ = originalTimeZone;
-    });
-
-    it("stores the expiry one lease window from now in UTC", async () => {
-      await clearLease();
-
-      const remaining = await withJobLease(
-        LEASE,
-        async () => {
-          const rows = await db.execute(sql`
-            SELECT extract(epoch FROM "expires_at" - timezone('UTC', now())) AS "seconds"
-            FROM job_lease WHERE "name" = ${LEASE};
-          `);
-          return Number(rows.rows[0]?.seconds);
-        },
-        () => Number.NaN,
-        { leaseMs: 60_000 },
-      );
-
-      expect(remaining).toBeGreaterThan(50);
-      expect(remaining).toBeLessThanOrEqual(60);
-    });
-
-    it("renews the expiry in UTC using the database clock", async () => {
-      await clearLease();
-      const scheduledAt = new Date("2026-01-02T00:00:00Z");
-      const remaining = await withJobLease(
-        LEASE,
-        async () => {
-          await expect(renewJobLease(LEASE, scheduledAt, 60_000)).resolves.toBe(
-            true,
-          );
-          const rows = await db.execute(sql`
-            SELECT extract(epoch FROM "expires_at" - timezone('UTC', now())) AS "seconds"
-            FROM job_lease WHERE "name" = ${LEASE};
-          `);
-          return Number(rows.rows[0]?.seconds);
-        },
-        () => Number.NaN,
-        { scheduledAt },
-      );
-
-      expect(remaining).toBeGreaterThan(50);
-      expect(remaining).toBeLessThanOrEqual(60);
-    });
-  },
-);
+    await withJobLease(
+      LEASE,
+      async () => {
+        const initial = await secondsLeft();
+        expect(initial).toBeGreaterThan(50);
+        expect(initial).toBeLessThanOrEqual(60);
+        await expect(renewJobLease(LEASE, scheduledAt, 120_000)).resolves.toBe(
+          true,
+        );
+        const renewed = await secondsLeft();
+        expect(renewed).toBeGreaterThan(110);
+        expect(renewed).toBeLessThanOrEqual(120);
+      },
+      () => {
+        throw new Error("could not claim lease");
+      },
+      { scheduledAt, leaseMs: 60_000 },
+    );
+  });
+});

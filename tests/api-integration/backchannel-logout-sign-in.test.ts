@@ -55,9 +55,7 @@ async function storedSessionIds() {
 }
 
 describe("API integration: back-channel logout after a sign-in", () => {
-  beforeEach(async () => {
-    await resetTestDatabase();
-  });
+  beforeEach(resetTestDatabase);
 
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -95,7 +93,7 @@ describe("API integration: back-channel logout after a sign-in", () => {
     expect((await storedSessionIds()).sort()).toEqual(["kc-session-2", null]);
   });
 
-  it("stores the provider session ID when the first sign-in links a local account", async () => {
+  it("stores the provider session ID privately when linking a local account", async () => {
     const [user] = await db
       .insert(schema.userTable)
       .values({
@@ -128,11 +126,7 @@ describe("API integration: back-channel logout after a sign-in", () => {
     expect(accounts).toEqual([
       { providerId: "custom", accountId: "kc-user-1", userId: user.id },
     ]);
-  });
 
-  it("keeps the provider session ID out of session responses", async () => {
-    const { app } = createApp();
-    const response = await signIn(app, "kc-session-1");
     const cookie = response.headers
       .getSetCookie()
       .map((value) => value.split(";")[0])

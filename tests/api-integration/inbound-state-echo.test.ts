@@ -6,6 +6,7 @@ import { handleGiteaIssueStateChanged } from "../../apps/api/src/plugins/gitea/w
 import { outboundStamp } from "../../apps/api/src/plugins/github/utils/sync-echo";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createWorkspaceMember,
   createProjectFixture,
 } from "./helpers/fixtures";
@@ -57,28 +58,22 @@ it.each(
         columnId: columns.todo.id,
       },
     ]);
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        number: 1,
-        title: "card",
-        status: current === "closed" ? "done" : "to-do",
-      })
-      .returning();
-    const [integration] = await db
-      .insert(schema.integrationTable)
-      .values({
-        projectId: project.id,
-        type: provider,
-        config: JSON.stringify({
-          baseUrl: "https://git.example",
-          repositoryOwner: "owner",
-          repositoryName: "repo",
-          accessToken: "test-only",
-        }),
-      })
-      .returning();
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      number: 1,
+      title: "card",
+      status: current === "closed" ? "done" : "to-do",
+    });
+    const integration = await insertFixture(schema.integrationTable, {
+      projectId: project.id,
+      type: provider,
+      config: JSON.stringify({
+        baseUrl: "https://git.example",
+        repositoryOwner: "owner",
+        repositoryName: "repo",
+        accessToken: "test-only",
+      }),
+    });
     m.integrations = [integration];
     m.state = current;
     const stamp = outboundStamp(

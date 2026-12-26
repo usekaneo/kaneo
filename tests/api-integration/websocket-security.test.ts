@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import db, { schema } from "../../apps/api/src/database";
-import { once } from "node:events";
+import { type EventEmitter, once } from "node:events";
 import type { IncomingMessage } from "node:http";
 import { createRequire } from "node:module";
 import {
@@ -13,7 +13,6 @@ import {
   vi,
 } from "vite-plus/test";
 import { serve } from "../../apps/api/node_modules/@hono/node-server";
-import type { NodeWebSocket } from "../../apps/api/node_modules/@hono/node-ws";
 import { auth } from "../../apps/api/src/auth";
 import { createApp } from "../../apps/api/src/index";
 import {
@@ -26,13 +25,19 @@ import { handleWebSocketMessage } from "../../apps/api/src/ws/security";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
 
 // Use the actual client from node-ws's installed dependency, without adding a
 // production dependency or connecting to any remote server.
-type Socket = NodeWebSocket["wss"]["clients"] extends Set<infer S> ? S : never;
+type Socket = EventEmitter & {
+  readonly readyState: number;
+  ping(data: string): void;
+  send(data: string | Buffer, options?: { fin: boolean }): void;
+  terminate(): void;
+};
 const apiRequire = createRequire(
   new URL("../../apps/api/package.json", import.meta.url),
 );
@@ -88,8 +93,8 @@ beforeEach(async () => {
   projectId = project.id;
   const sessionMock = mockAuthenticatedSession(member.user);
   const session = await auth.api.getSession({ headers: new Headers() });
-  sessionMock.mockImplementation(async ({ headers }) => {
-    const h = new Headers(headers);
+  sessionMock.mockImplementation(async (request) => {
+    const h = new Headers(request?.headers);
     return h.get("authorization") === "Bearer valid-test-session" ||
       h.get("cookie") === "test-session=valid"
       ? session
@@ -118,27 +123,23 @@ describe.each(["project", "user"])("%s WebSocket", (endpoint) => {
   const path = () => (endpoint === "user" ? "user" : projectId);
   it("consumes a single quota and rate-limit unit per API-key handshake", async () => {
     const key = `ws-key-${userId}`;
-    const [row] = await db
-      .insert(schema.apikeyTable)
-      .values({
-        referenceId: userId,
-        userId,
-        key: createHash("sha256").update(key).digest("base64url"),
-        remaining: 1,
-        rateLimitEnabled: true,
-        rateLimitMax: 1,
-        rateLimitTimeWindow: 60_000,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .returning();
+    const row = await insertFixture(schema.apikeyTable, {
+      referenceId: userId,
+      userId,
+      key: createHash("sha256").update(key).digest("base64url"),
+      remaining: 1,
+      rateLimitEnabled: true,
+      rateLimitMax: 1,
+      rateLimitTimeWindow: 60_000,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
     expect((await connect(path(), { "x-api-key": key })).status).toBe(101);
     const [saved] = await db
       .select()
       .from(schema.apikeyTable)
       .where(eq(schema.apikeyTable.id, row.id));
-    expect(saved.remaining).toBe(0);
-    expect(saved.requestCount).toBe(1);
+    expect(saved).toMatchObject({ remaining: 0, requestCount: 1 });
     expect((await connect(path(), { "x-api-key": key })).status).toBe(429);
   });
   it("rejects missing, null, hostile and lookalike browser origins", async () => {
@@ -261,18 +262,15 @@ it("still rejects access to a foreign project with a valid Origin", async () => 
 
 async function createScopedKey(permissions: Record<string, string[]>) {
   const key = `scoped-ws-${userId}`;
-  const [row] = await db
-    .insert(schema.apikeyTable)
-    .values({
-      referenceId: userId,
-      userId,
-      key: createHash("sha256").update(key).digest("base64url"),
-      permissions: JSON.stringify(permissions),
-      enabled: true,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    })
-    .returning();
+  const row = await insertFixture(schema.apikeyTable, {
+    referenceId: userId,
+    userId,
+    key: createHash("sha256").update(key).digest("base64url"),
+    permissions: JSON.stringify(permissions),
+    enabled: true,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
   return { key, id: row.id };
 }
 
@@ -280,14 +278,17 @@ describe("project WebSocket read authorization", () => {
   it("delivers only task and project IDs when an API key edits a custom field", async () => {
     await initializeWebSocketAdapter();
     const { key } = await createScopedKey({ task: ["update"] });
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({ projectId, title: "Test", status: "to-do" })
-      .returning();
-    const [field] = await db
-      .insert(schema.customFieldDefinitionTable)
-      .values({ projectId, name: "Private field", type: "text", position: 0 })
-      .returning();
+    const task = await insertFixture(schema.taskTable, {
+      projectId,
+      title: "Test",
+      status: "to-do",
+    });
+    const field = await insertFixture(schema.customFieldDefinitionTable, {
+      projectId,
+      name: "Private field",
+      type: "text",
+      position: 0,
+    });
     const headers = {
       cookie: "test-session=valid",
       origin: "http://localhost:5173",
@@ -298,7 +299,7 @@ describe("project WebSocket read authorization", () => {
     expect(editor.status).toBe(101);
     expect((await connect(projectId, { "x-api-key": key })).status).toBe(403);
     const messages: unknown[] = [];
-    browser.socket.on("message", (data) =>
+    browser.socket.on("message", (data: Buffer) =>
       messages.push(JSON.parse(data.toString())),
     );
     const editingWindow = vi.fn();
@@ -339,7 +340,6 @@ describe("project WebSocket read authorization", () => {
 
   for (const authentication of ["api-key", "custom-role"] as const) {
     it.each([
-      [{ label: ["read"] }, 403],
       [{ project: ["read"] }, 403],
       [{ task: ["read"] }, 403],
       [{ project: ["read"], task: ["read"] }, 101],

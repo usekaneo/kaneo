@@ -5,6 +5,7 @@ import { createApp } from "../../apps/api/src/index";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -28,25 +29,19 @@ async function setup() {
   });
   mockAuthenticatedSession(user);
   const { app } = createApp();
-  const [legacy] = await db
-    .insert(schema.columnTable)
-    .values({
-      projectId: project.id,
-      slug: columns.todo.slug,
-      name: "Legacy",
-      position: 99,
-    })
-    .returning();
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      title: "Keep my column",
-      status: legacy.slug,
-      columnId: legacy.id,
-      position: 1,
-    })
-    .returning();
+  const legacy = await insertFixture(schema.columnTable, {
+    projectId: project.id,
+    slug: columns.todo.slug,
+    name: "Legacy",
+    position: 99,
+  });
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "Keep my column",
+    status: legacy.slug,
+    columnId: legacy.id,
+    position: 1,
+  });
 
   const edit = (route: string, status = task.status) => {
     const body =

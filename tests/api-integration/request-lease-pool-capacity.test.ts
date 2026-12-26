@@ -5,6 +5,7 @@ import { createApp } from "../../apps/api/src/index";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -32,26 +33,25 @@ describe("request leases with DATABASE_POOL_MAX=2", () => {
     const { project } = await createProjectFixture({
       workspaceId: member.workspace.id,
     });
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        title: "Task",
-        status: "to-do",
-        number: 1,
-      })
-      .returning();
-    const [first, second] = await db
-      .insert(schema.labelTable)
-      .values(
-        ["bug", "docs"].map((name) => ({
-          workspaceId: member.workspace.id,
-          taskId: task.id,
-          name,
-          color: "red",
-        })),
-      )
-      .returning();
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "Task",
+      status: "to-do",
+      number: 1,
+    });
+    const copy = {
+      workspaceId: member.workspace.id,
+      taskId: task.id,
+      color: "red",
+    };
+    const first = await insertFixture(schema.labelTable, {
+      ...copy,
+      name: "bug",
+    });
+    const second = await insertFixture(schema.labelTable, {
+      ...copy,
+      name: "docs",
+    });
     mockAuthenticatedSession(member.user);
     const { app } = createApp();
     const remove = (id: string) =>

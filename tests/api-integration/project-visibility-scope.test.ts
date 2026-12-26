@@ -47,17 +47,11 @@ async function fixture(permissions: Record<string, string[]>) {
 }
 
 describe("project visibility authorization", () => {
-  it("refuses to publish a private project without project:share", async () => {
+  it("allows edits but blocks publishing without project:share", async () => {
     const { put, stored } = await fixture({ project: ["read", "update"] });
-    const response = await put({ isPublic: true });
-    expect(response.status).toBe(403);
+    expect((await put({ isPublic: true })).status).toBe(403);
     expect(await stored()).toBe(false);
-  });
-
-  it("allows an unrelated edit without project:share", async () => {
-    const { put, stored } = await fixture({ project: ["read", "update"] });
-    const response = await put({ name: "Renamed", isPublic: false });
-    expect(response.status).toBe(200);
+    expect((await put({ name: "Renamed", isPublic: false })).status).toBe(200);
     expect(await stored()).toBe(false);
   });
 

@@ -9,6 +9,7 @@ import { importGitlabIssues } from "../../apps/api/src/gitlab-integration/contro
 import { canSyncTask } from "../../apps/api/src/plugins/sync/eligibility";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -49,58 +50,46 @@ it.each(["gitea", "gitlab"] as const)(
     const { project } = await createProjectFixture({
       workspaceId: workspace.id,
     });
-    const [root] = await db
-      .insert(schema.labelTable)
-      .values({
-        workspaceId: workspace.id,
-        name: "export",
-        color: "#123456",
-      })
-      .returning();
-    const [integration] = await db
-      .insert(schema.integrationTable)
-      .values({
-        projectId: project.id,
-        type: provider,
-        isActive: true,
-        config: JSON.stringify({
-          repositoryOwner: "team",
-          repositoryName: "repo",
-          baseUrl: "https://git.example",
-          projectPath: "team/repo",
-          accessToken: "fake-test-token",
-          syncRules: {
-            outgoing: { mode: "labels", match: "any", labels: [root.id] },
-            incoming: { mode: "all" },
-          },
-        }),
-      })
-      .returning();
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        title: "Existing task",
-        number: 1,
-      })
-      .returning();
+    const root = await insertFixture(schema.labelTable, {
+      workspaceId: workspace.id,
+      name: "export",
+      color: "#123456",
+    });
+    const integration = await insertFixture(schema.integrationTable, {
+      projectId: project.id,
+      type: provider,
+      isActive: true,
+      config: JSON.stringify({
+        repositoryOwner: "team",
+        repositoryName: "repo",
+        baseUrl: "https://git.example",
+        projectPath: "team/repo",
+        accessToken: "fake-test-token",
+        syncRules: {
+          outgoing: { mode: "labels", match: "any", labels: [root.id] },
+          incoming: { mode: "all" },
+        },
+      }),
+    });
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "Existing task",
+      number: 1,
+    });
     await db.insert(schema.labelTable).values({
       workspaceId: workspace.id,
       taskId: task.id,
       name: root.name,
       color: root.color,
     });
-    const [link] = await db
-      .insert(schema.externalLinkTable)
-      .values({
-        taskId: task.id,
-        integrationId: integration.id,
-        resourceType: "issue",
-        externalId: "9",
-        metadata: "{}",
-        url: "https://git.example/team/repo/issues/9",
-      })
-      .returning();
+    const link = await insertFixture(schema.externalLinkTable, {
+      taskId: task.id,
+      integrationId: integration.id,
+      resourceType: "issue",
+      externalId: "9",
+      metadata: "{}",
+      url: "https://git.example/team/repo/issues/9",
+    });
     mocks.issues.mockResolvedValue([
       provider === "gitea"
         ? {
@@ -175,42 +164,40 @@ it.each(
     const { project } = await createProjectFixture({
       workspaceId: workspace.id,
     });
-    const [label] = await db
-      .insert(schema.labelTable)
-      .values({ workspaceId: workspace.id, name: "export", color: "red" })
-      .returning();
+    const label = await insertFixture(schema.labelTable, {
+      workspaceId: workspace.id,
+      name: "export",
+      color: "red",
+    });
     // Import rechecks the saved config after fetching. Pretty-printed JSON
     // and its parsed equivalent must still identify the same binding.
-    const [integration] = await db
-      .insert(schema.integrationTable)
-      .values({
-        projectId: project.id,
-        type: provider,
-        isActive: true,
-        config: JSON.stringify(
-          {
-            repositoryOwner: "team",
-            repositoryName: "repo",
-            repositoryId: 1,
-            installationId: 2,
-            verifiedGithubAccountId: "3",
-            verifiedByUserId: user.id,
-            baseUrl: "https://git.example",
-            projectPath: "team/repo",
-            accessToken: "fake-test-token",
-            commentTaskLinkOnGitHubIssue: false,
-            commentTaskLinkOnGiteaIssue: false,
-            commentTaskLinkOnGitlabIssue: false,
-            syncRules: {
-              outgoing: { mode: "labels", match: "any", labels: [label.id] },
-              incoming: { mode: "all" },
-            },
+    const integration = await insertFixture(schema.integrationTable, {
+      projectId: project.id,
+      type: provider,
+      isActive: true,
+      config: JSON.stringify(
+        {
+          repositoryOwner: "team",
+          repositoryName: "repo",
+          repositoryId: 1,
+          installationId: 2,
+          verifiedGithubAccountId: "3",
+          verifiedByUserId: user.id,
+          baseUrl: "https://git.example",
+          projectPath: "team/repo",
+          accessToken: "fake-test-token",
+          commentTaskLinkOnGitHubIssue: false,
+          commentTaskLinkOnGiteaIssue: false,
+          commentTaskLinkOnGitlabIssue: false,
+          syncRules: {
+            outgoing: { mode: "labels", match: "any", labels: [label.id] },
+            incoming: { mode: "all" },
           },
-          null,
-          2,
-        ),
-      })
-      .returning();
+        },
+        null,
+        2,
+      ),
+    });
     const labels = qualifying ? ["export"] : ["other"];
     const issue = {
       number: 9,

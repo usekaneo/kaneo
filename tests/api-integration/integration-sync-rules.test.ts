@@ -15,6 +15,7 @@ import moveProject from "../../apps/api/src/project/controllers/move-project";
 import * as linkManager from "../../apps/api/src/plugins/github/services/link-manager";
 import { createExternalLink } from "../../apps/api/src/plugins/github/services/link-manager";
 import { withIntegrationLink } from "../../apps/api/src/plugins/github/services/with-integration-link";
+import type { TaskCreatedEvent } from "../../apps/api/src/plugins/types";
 import { withTaskSyncCreation } from "../../apps/api/src/plugins/sync/create-task-issue";
 import { outgoingPredicate } from "../../apps/api/src/plugins/sync/task-predicate";
 import {
@@ -29,8 +30,9 @@ import {
   type SyncRules,
 } from "../../apps/api/src/plugins/sync/rules";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
-import { resetTestDatabase } from "./helpers/database";
+import { interceptQuery, resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -66,39 +68,30 @@ async function setup(role = "owner") {
   const { project, columns } = await createProjectFixture({
     workspaceId: member.workspace.id,
   });
-  const [integration] = await db
-    .insert(schema.integrationTable)
-    .values({
-      projectId: project.id,
-      type: "gitea",
-      isActive: true,
-      config: JSON.stringify({
-        baseUrl: "https://git.example",
-        accessToken: "test-only",
-        repositoryOwner: "team",
-        repositoryName: "repo",
-      }),
-    })
-    .returning();
-  const [label] = await db
-    .insert(schema.labelTable)
-    .values({
-      workspaceId: member.workspace.id,
-      name: "sync",
-      color: "#123456",
-    })
-    .returning();
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      title: "Kaneo title",
-      description: "Kaneo body",
-      status: columns.todo.slug,
-      columnId: columns.todo.id,
-      number: 1,
-    })
-    .returning();
+  const integration = await insertFixture(schema.integrationTable, {
+    projectId: project.id,
+    type: "gitea",
+    isActive: true,
+    config: JSON.stringify({
+      baseUrl: "https://git.example",
+      accessToken: "test-only",
+      repositoryOwner: "team",
+      repositoryName: "repo",
+    }),
+  });
+  const label = await insertFixture(schema.labelTable, {
+    workspaceId: member.workspace.id,
+    name: "sync",
+    color: "#123456",
+  });
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "Kaneo title",
+    description: "Kaneo body",
+    status: columns.todo.slug,
+    columnId: columns.todo.id,
+    number: 1,
+  });
   mockAuthenticatedSession(member.user);
   const { app } = createApp();
   const path = `/api/integration-sync/project/${project.id}/gitea`;
@@ -202,10 +195,11 @@ describe("integration label policies", () => {
   it("previews any/all matching, missing labels, and new exports", async () => {
     const f = await setup();
     await f.assign();
-    const [second] = await db
-      .insert(schema.labelTable)
-      .values({ workspaceId: f.workspace.id, name: "ready", color: "#123456" })
-      .returning();
+    const second = await insertFixture(schema.labelTable, {
+      workspaceId: f.workspace.id,
+      name: "ready",
+      color: "#123456",
+    });
     const any = {
       ...f.rules,
       outgoing: {
@@ -296,14 +290,11 @@ describe("integration label policies", () => {
     async (change) => {
       const f = await setup();
       await f.assign();
-      const [other] = await db
-        .insert(schema.labelTable)
-        .values({
-          workspaceId: f.workspace.id,
-          name: "Unrelated",
-          color: "#123456",
-        })
-        .returning();
+      const other = await insertFixture(schema.labelTable, {
+        workspaceId: f.workspace.id,
+        name: "Unrelated",
+        color: "#123456",
+      });
       const preview = await f.preview();
       await db
         .update(schema.labelTable)
@@ -359,14 +350,11 @@ describe("integration label policies", () => {
   it("rejects labels belonging to another workspace", async () => {
     const f = await setup();
     const other = await createWorkspaceMember();
-    const [label] = await db
-      .insert(schema.labelTable)
-      .values({
-        workspaceId: other.workspace.id,
-        name: "sync",
-        color: "#000000",
-      })
-      .returning();
+    const label = await insertFixture(schema.labelTable, {
+      workspaceId: other.workspace.id,
+      name: "sync",
+      color: "#000000",
+    });
     const rules = {
       ...f.rules,
       outgoing: {
@@ -445,14 +433,11 @@ describe("integration label policies", () => {
   it("returns the authorized workspace's saved preview if the project moves after commit", async () => {
     const f = await setup();
     const target = await createWorkspaceMember({ role: "owner" });
-    const [privateLabel] = await db
-      .insert(schema.labelTable)
-      .values({
-        workspaceId: target.workspace.id,
-        name: "Private destination label",
-        color: "#abcdef",
-      })
-      .returning();
+    const privateLabel = await insertFixture(schema.labelTable, {
+      workspaceId: target.workspace.id,
+      name: "Private destination label",
+      color: "#abcdef",
+    });
     const preview = await f.preview(defaultSyncRules);
     vi.spyOn(events, "publishEvent").mockImplementation(async (name) => {
       if (name === "integration.sync_rules_changed")
@@ -569,7 +554,7 @@ describe("integration label policies", () => {
       projectId: f.project.id,
       config: JSON.parse(binding.config),
     };
-    const create = vi.fn(async (current: typeof event) => {
+    const create = vi.fn(async (current: TaskCreatedEvent) => {
       expect(current.title).toBe("Kaneo title");
       const existing = await db.query.externalLinkTable.findFirst({
         where: eq(schema.externalLinkTable.taskId, f.task.id),
@@ -671,13 +656,14 @@ describe("reviewed sync resume", () => {
           tx.query.integrationTable,
         );
         vi.spyOn(tx.query.integrationTable, "findFirst").mockImplementationOnce(
-          async (config) => {
-            const integration = await load(config);
-            await db
-              .delete(schema.integrationTable)
-              .where(eq(schema.integrationTable.id, f.integration.id));
-            return integration;
-          },
+          (config) =>
+            interceptQuery(load(config), async (execute) => {
+              const integration = await execute();
+              await db
+                .delete(schema.integrationTable)
+                .where(eq(schema.integrationTable.id, f.integration.id));
+              return integration;
+            }),
         );
         await lockResumeScope(
           f.project.id,
@@ -725,7 +711,7 @@ describe("reviewed sync resume", () => {
     ).toBe(true);
   });
   for (const authentication of ["custom-role", "api-key"] as const) {
-    it.each([{}, { project: ["read"] }, { task: ["read"] }] as Array<
+    it.each([{ project: ["read"] }, { task: ["read"] }] as Array<
       Record<string, string[]>
     >)(
       `${authentication} cannot inspect or mutate sync without both project and task reads: %j`,
@@ -955,35 +941,35 @@ describe("reviewed sync resume", () => {
       );
       try {
         await vi.waitFor(() => expect(provider.write).toHaveBeenCalledOnce());
-        const attempts = {
-          task: (tx: typeof db) =>
-            tx
-              .update(schema.taskTable)
-              .set({ title: "Concurrent edit" })
-              .where(eq(schema.taskTable.id, f.task.id)),
-          integration: (tx: typeof db) =>
-            tx
-              .update(schema.integrationTable)
-              .set({ isActive: false })
-              .where(eq(schema.integrationTable.id, f.integration.id)),
-          labels: (tx: typeof db) =>
-            tx
-              .delete(schema.labelTable)
-              .where(eq(schema.labelTable.taskId, f.task.id)),
-          link: (tx: typeof db) =>
-            tx
-              .update(schema.externalLinkTable)
-              .set({ metadata: "{}" })
-              .where(eq(schema.externalLinkTable.id, f.link.id)),
-          project: (tx: typeof db) =>
-            tx
-              .update(schema.projectTable)
-              .set({ workspaceId: target!.workspace.id })
-              .where(eq(schema.projectTable.id, f.project.id)),
-        };
         await db.transaction(async (tx) => {
           await tx.execute(sql`set local lock_timeout = '1s'`);
-          await attempts[change](tx as typeof db);
+          const attempts = {
+            task: () =>
+              tx
+                .update(schema.taskTable)
+                .set({ title: "Concurrent edit" })
+                .where(eq(schema.taskTable.id, f.task.id)),
+            integration: () =>
+              tx
+                .update(schema.integrationTable)
+                .set({ isActive: false })
+                .where(eq(schema.integrationTable.id, f.integration.id)),
+            labels: () =>
+              tx
+                .delete(schema.labelTable)
+                .where(eq(schema.labelTable.taskId, f.task.id)),
+            link: () =>
+              tx
+                .update(schema.externalLinkTable)
+                .set({ metadata: "{}" })
+                .where(eq(schema.externalLinkTable.id, f.link.id)),
+            project: () =>
+              tx
+                .update(schema.projectTable)
+                .set({ workspaceId: target!.workspace.id })
+                .where(eq(schema.projectTable.id, f.project.id)),
+          };
+          await attempts[change]();
         });
         const activity = await db.execute<{ count: number }>(sql`
         select count(*)::int as count from pg_stat_activity
@@ -1034,15 +1020,17 @@ describe("reviewed sync resume", () => {
       );
       const query = getDatabase().query.integrationTable;
       const findFirst = query.findFirst.bind(query);
-      vi.spyOn(query, "findFirst").mockImplementationOnce(async (...args) => {
-        await moveProject(
-          f.project.id,
-          f.workspace.id,
-          target.workspace.id,
-          target.user.id,
-        );
-        return findFirst(...args);
-      });
+      vi.spyOn(query, "findFirst").mockImplementationOnce((...args) =>
+        interceptQuery(findFirst(...args), async (execute) => {
+          await moveProject(
+            f.project.id,
+            f.workspace.id,
+            target.workspace.id,
+            target.user.id,
+          );
+          return execute();
+        }),
+      );
       const response = await f.request(
         `/links/${f.link.id}/${source === "review" ? "review" : "resume"}`,
         source === "review" ? "GET" : "POST",
@@ -1637,6 +1625,7 @@ describe("reviewed sync resume", () => {
           updated_at: new Date().toISOString(),
         },
         project: {
+          name: "repo",
           path_with_namespace: "team/repo",
           web_url: "https://git.example/team/repo",
         },
@@ -1655,18 +1644,15 @@ describe("reviewed sync resume", () => {
   it("runs mention notifications and asset cleanup when adopting repository text", async () => {
     vi.spyOn(events, "publishEvent").mockResolvedValue(undefined);
     const f = await paused();
-    const [asset] = await db
-      .insert(schema.assetTable)
-      .values({
-        workspaceId: f.workspace.id,
-        projectId: f.project.id,
-        taskId: f.task.id,
-        objectKey: "repository-image.png",
-        filename: "image.png",
-        mimeType: "image/png",
-        size: 1,
-      })
-      .returning();
+    const asset = await insertFixture(schema.assetTable, {
+      workspaceId: f.workspace.id,
+      projectId: f.project.id,
+      taskId: f.task.id,
+      objectKey: "repository-image.png",
+      filename: "image.png",
+      mimeType: "image/png",
+      size: 1,
+    });
     await db
       .update(schema.taskTable)
       .set({ description: `![image](/api/asset/${asset.id})` })

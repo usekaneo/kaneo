@@ -19,6 +19,7 @@ import { readAuditLog } from "./helpers/admin/read-audit-log";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -87,11 +88,12 @@ describe("admin workspace lifecycle authorization", () => {
     });
     const { app } = createApp();
 
+    const credentials: Record<string, string>[] = [
+      { "x-api-key": key },
+      { authorization: `Bearer ${key}` },
+    ];
     for (const route of routes(workspace.id)) {
-      for (const headers of [
-        { "x-api-key": key },
-        { authorization: `Bearer ${key}` },
-      ]) {
+      for (const headers of credentials) {
         const response = await app.request(`/api${route.path}`, {
           method: route.method,
           headers,
@@ -183,33 +185,18 @@ describe("archiving and restoring a workspace", () => {
       targetLabel: "Lifecycle workspace",
       metadata: { slug: workspace.slug },
     });
-  });
 
-  it("lists the archive state and who archived it", async () => {
-    const { workspace } = await workspaceFixture();
-    const admin = await createInstanceAdmin();
-    mockAuthenticatedSession(admin);
-    const request = projectAccessApi();
-
-    await request(`/admin/workspaces/${workspace.id}/archive`, {
-      method: "POST",
-    });
-    const list = await request("/admin/workspaces");
+    const list = await projectAccessApi()("/admin/workspaces");
     expect(list.status).toBe(200);
-    const { workspaces } = (await list.json()) as {
-      workspaces: {
-        id: string;
-        archivedAt: string | null;
-        archivedBy: { id: string; name: string; email: string } | null;
-      }[];
-    };
-    expect(workspaces).toEqual([
-      expect.objectContaining({
-        id: workspace.id,
-        archivedAt: expect.any(String),
-        archivedBy: { id: admin.id, name: admin.name, email: admin.email },
-      }),
-    ]);
+    expect(await list.json()).toMatchObject({
+      workspaces: [
+        {
+          id: workspace.id,
+          archivedAt: stored?.archivedAt?.toISOString(),
+          archivedBy: { id: admin.id, name: admin.name, email: admin.email },
+        },
+      ],
+    });
   });
 
   it("restores access, tells open clients, and records one audit entry", async () => {
@@ -342,15 +329,12 @@ describe("deleting a workspace", () => {
   it("removes the workspace and its data, queues its files, and records one audit entry", async () => {
     const { owner, workspace, project } = await workspaceFixture();
     const other = await workspaceFixture();
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        title: "Doomed task",
-        number: 1,
-        status: "to-do",
-      })
-      .returning();
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "Doomed task",
+      number: 1,
+      status: "to-do",
+    });
     const objectKey = `uploads/${randomUUID()}`;
     await db.insert(schema.assetTable).values({
       workspaceId: workspace.id,
@@ -481,7 +465,7 @@ describe("deleting a workspace", () => {
       .select()
       .from(schema.apikeyTable)
       .where(eq(schema.apikeyTable.id, id));
-    expect(stored.requestCount).toBe(1);
+    expect(stored).toMatchObject({ requestCount: 1 });
   });
 
   it("retains native deletion permissions and the subscription guard", async () => {

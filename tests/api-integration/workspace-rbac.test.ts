@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { assert, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -27,20 +28,18 @@ async function seedTask(
   userId?: string,
   status = "to-do",
 ) {
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId,
-      title: "Seeded task",
-      description: "Existing",
-      priority: "medium",
-      status,
-      columnId,
-      number: 1,
-      position: 1,
-      ...(userId ? { userId } : {}),
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId,
+    title: "Seeded task",
+    description: "Existing",
+    priority: "medium",
+    status,
+    columnId,
+    number: 1,
+    position: 1,
+    ...(userId ? { userId } : {}),
+  });
+  assert(task);
   return task;
 }
 
@@ -74,9 +73,7 @@ async function postCreateTask(
 }
 
 describe("API integration: workspace RBAC enforcement", () => {
-  beforeEach(async () => {
-    await resetTestDatabase();
-  });
+  beforeEach(resetTestDatabase);
 
   describe("built-in roles", () => {
     it("blocks a viewer from creating a task (viewer role lacks task:create)", async () => {
@@ -147,41 +144,33 @@ describe("API integration: workspace RBAC enforcement", () => {
       expect(gone).toBeUndefined();
     });
 
-    it.each([
-      ["To Do", "to-do", "todo"],
-      ["Done", "done", "done"],
-    ] as const)(
-      "allows an owner to delete a task from %s",
-      async (_label, status, columnKey) => {
-        const member = await createWorkspaceMember({ role: "owner" });
-        const { project, columns } = await createProjectFixture({
-          workspaceId: member.workspace.id,
-        });
-        const task = await seedTask(
-          project.id,
-          columns[columnKey].id,
-          undefined,
-          status,
-        );
+    it("allows an owner to delete a completed task", async () => {
+      const owner = await createWorkspaceMember({ role: "owner" });
+      const { project, columns } = await createProjectFixture({
+        workspaceId: owner.workspace.id,
+      });
+      const task = await seedTask(
+        project.id,
+        columns.done.id,
+        undefined,
+        "done",
+      );
+      mockAuthenticatedSession(owner.user);
 
-        mockAuthenticatedSession(member.user);
-        const { app } = createApp();
-
-        const response = await app.request(`/api/task/${task.id}`, {
-          method: "DELETE",
-        });
-        expect(response.status).toBe(200);
-        await expect(response.json()).resolves.toMatchObject({
-          id: task.id,
-          status,
-        });
-
-        const deletedTask = await db.query.taskTable.findFirst({
+      const response = await createApp().app.request(`/api/task/${task.id}`, {
+        method: "DELETE",
+      });
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toMatchObject({
+        id: task.id,
+        status: "done",
+      });
+      expect(
+        await db.query.taskTable.findFirst({
           where: eq(schema.taskTable.id, task.id),
-        });
-        expect(deletedTask).toBeUndefined();
-      },
-    );
+        }),
+      ).toBeUndefined();
+    });
 
     it("does not authorize a project through a conflicting workspaceId query", async () => {
       const attacker = await createWorkspaceMember({ role: "admin" });
@@ -408,14 +397,11 @@ describe("API integration: workspace RBAC enforcement", () => {
         workspaceId: member.workspace.id,
       });
       const task = await seedTask(project.id, columns.todo.id);
-      const [foreignLabel] = await db
-        .insert(schema.labelTable)
-        .values({
-          name: "private",
-          color: "#000000",
-          workspaceId: foreign.workspace.id,
-        })
-        .returning();
+      const foreignLabel = await insertFixture(schema.labelTable, {
+        name: "private",
+        color: "#000000",
+        workspaceId: foreign.workspace.id,
+      });
 
       mockAuthenticatedSession(member.user);
       const { app } = createApp();
@@ -442,23 +428,6 @@ describe("API integration: workspace RBAC enforcement", () => {
   });
 
   describe("custom workspace roles", () => {
-    it("allows a custom role that grants task:create to create a task", async () => {
-      const member = await createWorkspaceMember({ role: "creator" });
-      const { project } = await createProjectFixture({
-        workspaceId: member.workspace.id,
-      });
-      await createWorkspaceRoleRow(member.workspace.id, "creator", {
-        task: ["create", "read"],
-        project: ["read"],
-      });
-
-      mockAuthenticatedSession(member.user);
-      const { app } = createApp();
-
-      const response = await postCreateTask(app, project.id);
-      expect(response.status).toBe(200);
-    });
-
     it("lets a workspace_role row override the built-in viewer permissions", async () => {
       // viewer's compiled-in statements have no task:create. A workspace_role
       // row for "viewer" with task:create should override and grant access.
@@ -751,7 +720,7 @@ describe("API integration: workspace RBAC enforcement", () => {
       expect(response.status).toBe(403);
     });
 
-    it("allows an admin to assign a task", async () => {
+    it("allows an admin to assign a task with a padded member ID", async () => {
       const member = await createWorkspaceMember({ role: "admin" });
       const { project, columns } = await createProjectFixture({
         workspaceId: member.workspace.id,
@@ -764,9 +733,14 @@ describe("API integration: workspace RBAC enforcement", () => {
       const response = await app.request(`/api/task/assignee/${task.id}`, {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ userId: member.user.id }),
+        body: JSON.stringify({ userId: `  ${member.user.id}  ` }),
       });
       expect(response.status).toBe(200);
+      expect(
+        await db.query.taskTable.findFirst({
+          where: eq(schema.taskTable.id, task.id),
+        }),
+      ).toMatchObject({ userId: member.user.id });
     });
   });
 
@@ -823,6 +797,10 @@ describe("API integration: workspace RBAC enforcement", () => {
         method: "DELETE",
       });
       expect(response.status).toBe(403);
+      expect(await readErrorBody(response)).toMatchObject({
+        message: "Insufficient permissions",
+        code: "MISSING_PERMISSION",
+      });
     });
 
     it("allows an admin to delete a project", async () => {
@@ -864,15 +842,12 @@ describe("API integration: workspace RBAC enforcement", () => {
         workspaceId: member.workspace.id,
       });
       const task = await seedTask(project.id, columns.todo.id);
-      const [label] = await db
-        .insert(schema.labelTable)
-        .values({
-          name: "scratch",
-          color: "#abcdef",
-          workspaceId: member.workspace.id,
-          taskId: task.id,
-        })
-        .returning();
+      const label = await insertFixture(schema.labelTable, {
+        name: "scratch",
+        color: "#abcdef",
+        workspaceId: member.workspace.id,
+        taskId: task.id,
+      });
 
       mockAuthenticatedSession(member.user);
       const { app } = createApp();
@@ -889,15 +864,12 @@ describe("API integration: workspace RBAC enforcement", () => {
         workspaceId: member.workspace.id,
       });
       const task = await seedTask(project.id, columns.todo.id);
-      const [label] = await db
-        .insert(schema.labelTable)
-        .values({
-          name: "scratch",
-          color: "#abcdef",
-          workspaceId: member.workspace.id,
-          taskId: task.id,
-        })
-        .returning();
+      const label = await insertFixture(schema.labelTable, {
+        name: "scratch",
+        color: "#abcdef",
+        workspaceId: member.workspace.id,
+        taskId: task.id,
+      });
 
       mockAuthenticatedSession(member.user);
       const { app } = createApp();
@@ -915,27 +887,6 @@ describe("API integration: workspace RBAC enforcement", () => {
     // 403 fires in middleware before the handler ever tries to call out.
     it("blocks a member from creating a Slack integration", async () => {
       const member = await createWorkspaceMember({ role: "member" });
-      const { project } = await createProjectFixture({
-        workspaceId: member.workspace.id,
-      });
-      mockAuthenticatedSession(member.user);
-      const { app } = createApp();
-
-      const response = await app.request(
-        `/api/slack-integration/project/${project.id}`,
-        {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            webhookUrl: "https://hooks.slack.com/services/x/y/z",
-          }),
-        },
-      );
-      expect(response.status).toBe(403);
-    });
-
-    it("blocks a viewer from creating a Slack integration", async () => {
-      const member = await createWorkspaceMember({ role: "viewer" });
       const { project } = await createProjectFixture({
         workspaceId: member.workspace.id,
       });

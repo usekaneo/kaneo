@@ -18,7 +18,7 @@ import { handleGitlabMergeRequestOpened } from "../../apps/api/src/plugins/gitla
 import { handleGitlabPush } from "../../apps/api/src/plugins/gitlab/webhooks/push";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
-import { createWorkspaceMember } from "./helpers/fixtures";
+import { insertFixture, createWorkspaceMember } from "./helpers/fixtures";
 import { projectAccessApi } from "./helpers/project-access/project-access-api";
 
 vi.mock("../../apps/api/src/events", async (importOriginal) => {
@@ -62,16 +62,13 @@ async function createCustomColumnFixture(
   initialStatus = "review",
 ) {
   const owner = await createWorkspaceMember({ role: "owner" });
-  const [project] = await db
-    .insert(schema.projectTable)
-    .values({
-      workspaceId: owner.workspace.id,
-      name: "Custom Board Project",
-      icon: "Folder",
-      slug: "KAN",
-      lastTaskNumber: 1,
-    })
-    .returning();
+  const project = await insertFixture(schema.projectTable, {
+    workspaceId: owner.workspace.id,
+    name: "Custom Board Project",
+    icon: "Folder",
+    slug: "KAN",
+    lastTaskNumber: 1,
+  });
 
   const columns = await db
     .insert(schema.columnTable)
@@ -111,46 +108,53 @@ async function createCustomColumnFixture(
   const startColumn = columnBySlug.get(initialStatus);
   if (!startColumn) throw new Error(`Missing column ${initialStatus}`);
 
-  const [integration] = await db
-    .insert(schema.integrationTable)
-    .values({
-      projectId: project.id,
-      type: provider,
-      isActive: true,
-      config: JSON.stringify({
-        baseUrl: "https://git.example",
-        accessToken: "test-only",
-        repositoryOwner: "owner",
-        repositoryName: "repo",
-        projectPath: "owner/repo",
-        installationId: 10,
-        repositoryId: 20,
-        verifiedGithubAccountId: "123",
-        verifiedByUserId: owner.user.id,
-        branchPattern: "{slug}-{number}",
-        statusTransitions: {
-          onBranchPush: "in-progress",
-          onPROpen: "in-review",
-          onPRMerge: "done",
-        },
-      }),
-    })
-    .returning();
+  const integration = await insertFixture(schema.integrationTable, {
+    projectId: project.id,
+    type: provider,
+    isActive: true,
+    config: JSON.stringify({
+      baseUrl: "https://git.example",
+      accessToken: "test-only",
+      repositoryOwner: "owner",
+      repositoryName: "repo",
+      projectPath: "owner/repo",
+      installationId: 10,
+      repositoryId: 20,
+      verifiedGithubAccountId: "123",
+      verifiedByUserId: owner.user.id,
+      branchPattern: "{slug}-{number}",
+      statusTransitions: {
+        onBranchPush: "in-progress",
+        onPROpen: "in-review",
+        onPRMerge: "done",
+      },
+    }),
+  });
 
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      number: 1,
-      title: "Tracked task",
-      status: startColumn.slug,
-      columnId: startColumn.id,
-      position: 0,
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    number: 1,
+    title: "Tracked task",
+    status: startColumn.slug,
+    columnId: startColumn.id,
+    position: 0,
+  });
 
   return { owner, project, columnBySlug, integration, task };
 }
+
+const githubRepository = {
+  id: 20,
+  name: "repo",
+  owner: { login: "owner" },
+  full_name: "owner/repo",
+  html_url: "https://git.example/owner/repo",
+};
+const gitlabProject = {
+  name: "repo",
+  path_with_namespace: "owner/repo",
+  web_url: "https://git.example/owner/repo",
+};
 
 beforeEach(async () => {
   await resetTestDatabase();
@@ -170,28 +174,18 @@ describe("workflow rules set to Don't move (no workflow_rule row)", () => {
         await handlePush({
           ref: "refs/heads/KAN-1-fix",
           installation: { id: 10 },
-          repository: {
-            id: 20,
-            owner: { login: "owner" },
-            name: "repo",
-            html_url: "https://git.example/owner/repo",
-          },
-          commits: [],
+          repository: githubRepository,
         });
         await handlePullRequestOpened({
           action: "opened",
           installation: { id: 10 },
-          repository: {
-            id: 20,
-            owner: { login: "owner" },
-            name: "repo",
-            html_url: "https://git.example/owner/repo",
-          },
+          repository: githubRepository,
           pull_request: {
             number: 7,
             title: "PR",
             html_url: "https://git.example/owner/repo/pull/7",
             state: "open",
+            body: null,
             head: { ref: "KAN-1-fix" },
             user: { login: "author" },
           },
@@ -199,12 +193,7 @@ describe("workflow rules set to Don't move (no workflow_rule row)", () => {
         await handlePullRequestClosed({
           action: "closed",
           installation: { id: 10 },
-          repository: {
-            id: 20,
-            owner: { login: "owner" },
-            name: "repo",
-            html_url: "https://git.example/owner/repo",
-          },
+          repository: githubRepository,
           pull_request: {
             number: 7,
             title: "PR",
@@ -220,12 +209,7 @@ describe("workflow rules set to Don't move (no workflow_rule row)", () => {
           {
             ref: "refs/heads/KAN-1-fix",
             after: "abc",
-            project: {
-              id: 20,
-              name: "repo",
-              path_with_namespace: "owner/repo",
-              web_url: "https://git.example/owner/repo",
-            },
+            project: gitlabProject,
           },
           integration.id,
         );
@@ -240,12 +224,7 @@ describe("workflow rules set to Don't move (no workflow_rule row)", () => {
               draft: false,
               source_branch: "KAN-1-fix",
             },
-            project: {
-              id: 20,
-              name: "repo",
-              path_with_namespace: "owner/repo",
-              web_url: "https://git.example/owner/repo",
-            },
+            project: gitlabProject,
           },
           integration.id,
         );
@@ -259,12 +238,7 @@ describe("workflow rules set to Don't move (no workflow_rule row)", () => {
               action: "merge",
               source_branch: "KAN-1-fix",
             },
-            project: {
-              id: 20,
-              name: "repo",
-              path_with_namespace: "owner/repo",
-              web_url: "https://git.example/owner/repo",
-            },
+            project: gitlabProject,
           },
           integration.id,
         );
@@ -294,6 +268,8 @@ describe("workflow rules set to Don't move (no workflow_rule row)", () => {
               title: "PR",
               html_url: "https://git.example/owner/repo/pulls/7",
               state: "open",
+              body: null,
+              user: null,
               head: { ref: "KAN-1-fix" },
             },
           },
@@ -362,17 +338,14 @@ describe("workflow rules set to Don't move (no workflow_rule row)", () => {
         "review",
       );
 
-      const [issueLink] = await db
-        .insert(schema.externalLinkTable)
-        .values({
-          taskId: task.id,
-          integrationId: integration.id,
-          resourceType: "issue",
-          externalId: "1",
-          url: "https://git.example/owner/repo/issues/1",
-          metadata: JSON.stringify({ state: "open" }),
-        })
-        .returning();
+      const issueLink = await insertFixture(schema.externalLinkTable, {
+        taskId: task.id,
+        integrationId: integration.id,
+        resourceType: "issue",
+        externalId: "1",
+        url: "https://git.example/owner/repo/issues/1",
+        metadata: JSON.stringify({ state: "open" }),
+      });
 
       if (provider === "github") {
         await handleIssueStateChanged({
@@ -384,12 +357,7 @@ describe("workflow rules set to Don't move (no workflow_rule row)", () => {
             html_url: "https://git.example/owner/repo/issues/1",
             state: "closed",
           },
-          repository: {
-            id: 20,
-            owner: { login: "owner" },
-            name: "repo",
-            full_name: "owner/repo",
-          },
+          repository: githubRepository,
         });
       } else if (provider === "gitlab") {
         await handleGitlabIssueStateChanged(
@@ -401,12 +369,7 @@ describe("workflow rules set to Don't move (no workflow_rule row)", () => {
               state: "closed",
               action: "close",
             },
-            project: {
-              id: 20,
-              name: "repo",
-              path_with_namespace: "owner/repo",
-              web_url: "https://git.example/owner/repo",
-            },
+            project: gitlabProject,
           },
           integration.id,
         );
@@ -457,12 +420,7 @@ describe("workflow rules set to Don't move (no workflow_rule row)", () => {
             html_url: "https://git.example/owner/repo/issues/1",
             state: "open",
           },
-          repository: {
-            id: 20,
-            owner: { login: "owner" },
-            name: "repo",
-            full_name: "owner/repo",
-          },
+          repository: githubRepository,
         });
       } else if (provider === "gitlab") {
         await handleGitlabIssueStateChanged(
@@ -474,12 +432,7 @@ describe("workflow rules set to Don't move (no workflow_rule row)", () => {
               state: "opened",
               action: "reopen",
             },
-            project: {
-              id: 20,
-              name: "repo",
-              path_with_namespace: "owner/repo",
-              web_url: "https://git.example/owner/repo",
-            },
+            project: gitlabProject,
           },
           integration.id,
         );
@@ -550,13 +503,7 @@ describe("workflow rules set to Don't move (no workflow_rule row)", () => {
     await handlePush({
       ref: "refs/heads/KAN-1-step-1",
       installation: { id: 10 },
-      repository: {
-        id: 20,
-        owner: { login: "owner" },
-        name: "repo",
-        html_url: "https://git.example/owner/repo",
-      },
-      commits: [],
+      repository: githubRepository,
     });
     expect(
       (
@@ -583,13 +530,7 @@ describe("workflow rules set to Don't move (no workflow_rule row)", () => {
     await handlePush({
       ref: "refs/heads/KAN-1-step-2",
       installation: { id: 10 },
-      repository: {
-        id: 20,
-        owner: { login: "owner" },
-        name: "repo",
-        html_url: "https://git.example/owner/repo",
-      },
-      commits: [],
+      repository: githubRepository,
     });
     expect(
       (
@@ -607,15 +548,17 @@ describe("workflow rules set to Don't move (no workflow_rule row)", () => {
     );
     const afterCommitEffects: Array<() => Promise<void>> = [];
 
-    await writeInboundTaskField(
-      db,
-      (effect) => {
-        afterCommitEffects.push(effect);
-      },
-      { taskId: task.id },
-      integration,
-      "state",
-      "closed",
+    await db.transaction((tx) =>
+      writeInboundTaskField(
+        tx,
+        (effect) => {
+          afterCommitEffects.push(effect);
+        },
+        { taskId: task.id },
+        integration,
+        "state",
+        "closed",
+      ),
     );
 
     const saved = await db.query.taskTable.findFirst({
@@ -638,12 +581,7 @@ describe("workflow rules set to Don't move (no workflow_rule row)", () => {
         html_url: "https://git.example/owner/repo/issues/99",
         user: { login: "octocat" },
       },
-      repository: {
-        id: 20,
-        owner: { login: "owner" },
-        name: "repo",
-        full_name: "owner/repo",
-      },
+      repository: githubRepository,
     });
 
     const created = await db.query.taskTable.findFirst({
@@ -692,12 +630,7 @@ describe("workflow rules set to Don't move (no workflow_rule row)", () => {
         html_url: "https://git.example/owner/repo/issues/1",
         state: "open",
       },
-      repository: {
-        id: 20,
-        owner: { login: "owner" },
-        name: "repo",
-        full_name: "owner/repo",
-      },
+      repository: githubRepository,
     });
     expect(
       (
@@ -730,12 +663,7 @@ describe("workflow rules set to Don't move (no workflow_rule row)", () => {
         html_url: "https://git.example/owner/repo/issues/1",
         state: "open",
       },
-      repository: {
-        id: 20,
-        owner: { login: "owner" },
-        name: "repo",
-        full_name: "owner/repo",
-      },
+      repository: githubRepository,
     });
     expect(
       (

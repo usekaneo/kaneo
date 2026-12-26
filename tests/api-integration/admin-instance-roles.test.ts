@@ -215,7 +215,10 @@ describe("custom instance roles", () => {
 
   it("grant only their permissions through the access endpoint", async () => {
     const { app } = createApp();
-    await insertInstanceRole("auditor", ["audit:read", "system:read"]);
+    const role = await insertInstanceRole("auditor", [
+      "audit:read",
+      "system:read",
+    ]);
     const auditor = await signInWithRole(app, "auditor");
     const plain = await signInWithRole(app, "user");
     const admin = await signInWithRole(app, "admin");
@@ -230,11 +233,19 @@ describe("custom instance roles", () => {
     expect(await permissionsOf(plain.api)).toEqual([]);
     expect(await permissionsOf(admin.api)).toContain("roles:manage");
 
-    // Changes apply to the next request.
-    await db
-      .update(schema.instanceRoleTable)
-      .set({ permissions: [] })
-      .where(eq(schema.instanceRoleTable.name, "auditor"));
+    const updated = await admin.api(`/roles/${role.id}`, {
+      method: "PUT",
+      body: { name: role.name, permissions: ["system:read"] },
+    });
+    expect(updated.status).toBe(200);
+    expect(await permissionsOf(auditor.api)).toEqual(["system:read"]);
+    expect(await readAuditLog()).toContainEqual(
+      expect.objectContaining({
+        action: "role.updated",
+        targetId: role.id,
+        metadata: { added: [], removed: ["audit:read"] },
+      }),
+    );
     expect((await auditor.api("/audit-log")).status).toBe(403);
   });
 
@@ -259,10 +270,11 @@ describe("custom instance roles", () => {
       { path: `/users/${target.id}/deactivate`, method: "POST" },
       { path: `/users/${target.id}`, method: "DELETE" },
     ];
-    for (const headers of [
+    const credentials: Record<string, string>[] = [
       { "x-api-key": key },
       { authorization: `Bearer ${key}` },
-    ]) {
+    ];
+    for (const headers of credentials) {
       const api = adminApi(app, headers);
       for (const request of requests) {
         const response = await api(request.path, request);

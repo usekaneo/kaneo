@@ -4,6 +4,7 @@ import { createApp } from "../../apps/api/src/index";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -22,34 +23,28 @@ describe("API integration: external link integration secrets", () => {
       workspaceId: viewer.workspace.id,
     });
 
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        title: "Task with a linked Gitea issue",
-        status: "to-do",
-        columnId: columns.todo.id,
-        priority: "medium",
-        number: 1,
-        position: 1,
-      })
-      .returning();
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "Task with a linked Gitea issue",
+      status: "to-do",
+      columnId: columns.todo.id,
+      priority: "medium",
+      number: 1,
+      position: 1,
+    });
 
-    const [integration] = await db
-      .insert(schema.integrationTable)
-      .values({
-        projectId: project.id,
-        type: "gitea",
-        config: JSON.stringify({
-          baseUrl: "https://gitea.example",
-          accessToken: GITEA_TOKEN,
-          repositoryOwner: "owner",
-          repositoryName: "repo",
-          webhookSecret: WEBHOOK_SECRET,
-        }),
-        isActive: true,
-      })
-      .returning();
+    const integration = await insertFixture(schema.integrationTable, {
+      projectId: project.id,
+      type: "gitea",
+      config: JSON.stringify({
+        baseUrl: "https://gitea.example",
+        accessToken: GITEA_TOKEN,
+        repositoryOwner: "owner",
+        repositoryName: "repo",
+        webhookSecret: WEBHOOK_SECRET,
+      }),
+      isActive: true,
+    });
 
     await db.insert(schema.externalLinkTable).values({
       taskId: task.id,

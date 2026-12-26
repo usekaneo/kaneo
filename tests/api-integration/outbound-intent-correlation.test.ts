@@ -12,8 +12,9 @@ import {
   inboundStamp,
   type SyncStamp,
 } from "../../apps/api/src/plugins/github/utils/sync-echo";
-import { resetTestDatabase } from "./helpers/database";
+import { interceptQuery, resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createWorkspaceMember,
   createProjectFixture,
 } from "./helpers/fixtures";
@@ -33,28 +34,24 @@ it.each([
     const { project } = await createProjectFixture({
       workspaceId: workspace.id,
     });
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({ projectId: project.id, number: 1, title: "B" })
-      .returning();
-    const [integration] = await db
-      .insert(schema.integrationTable)
-      .values({ projectId: project.id, type: "github", config: "{}" })
-      .returning();
-    const [link] = await db
-      .insert(schema.externalLinkTable)
-      .values({
-        taskId: task.id,
-        integrationId: integration.id,
-        resourceType: "issue",
-        externalId: "1",
-        url: "https://provider.example/1",
-      })
-      .returning();
-    let release!: () => void;
-    const response = new Promise<void>((resolve) => {
-      release = resolve;
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      number: 1,
+      title: "B",
     });
+    const integration = await insertFixture(schema.integrationTable, {
+      projectId: project.id,
+      type: "github",
+      config: "{}",
+    });
+    const link = await insertFixture(schema.externalLinkTable, {
+      taskId: task.id,
+      integrationId: integration.id,
+      resourceType: "issue",
+      externalId: "1",
+      url: "https://provider.example/1",
+    });
+    const response = Promise.withResolvers<void>();
     const dispatched = Promise.withResolvers<void>();
     let remote = "A";
     const outbound = syncLatestTaskValue(
@@ -66,26 +63,18 @@ it.each([
       async (value) => {
         remote = value;
         dispatched.resolve();
-        await response;
+        await response.promise;
         return "2026-09-30T00:00:01Z";
       },
       async () => remote,
     );
     // A pending intent is persisted before the provider write begins.
     await dispatched.promise;
-    await vi.waitFor(async () => {
-      const current = await db.query.externalLinkTable.findFirst({
-        where: eq(schema.externalLinkTable.id, link.id),
-      });
-      expect(
-        JSON.parse(current?.metadata ?? "{}").lastSync?.title?.outbound?.[0]
-          .pending,
-      ).toBe(true);
-    });
     const pendingLink = await db.query.externalLinkTable.findFirst({
       where: eq(schema.externalLinkTable.id, link.id),
     });
     const pending = JSON.parse(pendingLink?.metadata ?? "{}");
+    expect(pending.lastSync.title.outbound[0].pending).toBe(true);
     await updateExternalLink(link.id, {
       metadata: {
         lastSync: {
@@ -132,9 +121,23 @@ it.each([
           .observedUpdatedAt,
       ).toBe(observedVersion);
     });
-    if (timeout) expect(await inboundResult).toBeInstanceOf(Error);
-    release();
-    await Promise.all([outbound, inboundResult]);
+    if (timeout) {
+      vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 5_001 });
+      try {
+        expect(await inboundResult).toMatchObject({
+          message: expect.stringContaining(
+            "Outbound response is still pending",
+          ),
+        });
+      } finally {
+        vi.useRealTimers();
+        response.resolve();
+      }
+    } else {
+      response.resolve();
+      expect(await inboundResult).toBeNull();
+    }
+    await outbound;
     expect(
       (
         await db.query.taskTable.findFirst({
@@ -150,35 +153,36 @@ it.each([
 it("stops correction when a disconnect races the post-response task read", async () => {
   const { workspace } = await createWorkspaceMember();
   const { project } = await createProjectFixture({ workspaceId: workspace.id });
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({ projectId: project.id, number: 1, title: "B" })
-    .returning();
-  const [integration] = await db
-    .insert(schema.integrationTable)
-    .values({ projectId: project.id, type: "github", config: "{}" })
-    .returning();
-  const [link] = await db
-    .insert(schema.externalLinkTable)
-    .values({
-      taskId: task.id,
-      integrationId: integration.id,
-      resourceType: "issue",
-      externalId: "1",
-      url: "https://provider.example/1",
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    number: 1,
+    title: "B",
+  });
+  const integration = await insertFixture(schema.integrationTable, {
+    projectId: project.id,
+    type: "github",
+    config: "{}",
+  });
+  const link = await insertFixture(schema.externalLinkTable, {
+    taskId: task.id,
+    integrationId: integration.id,
+    resourceType: "issue",
+    externalId: "1",
+    url: "https://provider.example/1",
+  });
   let responseReceived = false;
   const findTask = db.query.taskTable.findFirst.bind(db.query.taskTable);
   const read = vi
     .spyOn(db.query.taskTable, "findFirst")
-    .mockImplementation(async (options) => {
-      if (responseReceived)
-        await db
-          .delete(schema.externalLinkTable)
-          .where(eq(schema.externalLinkTable.id, link.id));
-      return findTask(options);
-    });
+    .mockImplementation((options) =>
+      interceptQuery(findTask(options), async (execute) => {
+        if (responseReceived)
+          await db
+            .delete(schema.externalLinkTable)
+            .where(eq(schema.externalLinkTable.id, link.id));
+        return execute();
+      }),
+    );
   const write = vi.fn(async () => {
     responseReceived = true;
     return "2026-09-30T00:00:01Z";
@@ -205,30 +209,25 @@ it.each([
     const { project } = await createProjectFixture({
       workspaceId: workspace.id,
     });
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        number: 1,
-        title: "B",
-        description: "B",
-        status: "to-do",
-      })
-      .returning();
-    const [integration] = await db
-      .insert(schema.integrationTable)
-      .values({ projectId: project.id, type: "github", config: "{}" })
-      .returning();
-    const [link] = await db
-      .insert(schema.externalLinkTable)
-      .values({
-        taskId: task.id,
-        integrationId: integration.id,
-        resourceType: "issue",
-        externalId: "1",
-        url: "https://provider.example/1",
-      })
-      .returning();
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      number: 1,
+      title: "B",
+      description: "B",
+      status: "to-do",
+    });
+    const integration = await insertFixture(schema.integrationTable, {
+      projectId: project.id,
+      type: "github",
+      config: "{}",
+    });
+    const link = await insertFixture(schema.externalLinkTable, {
+      taskId: task.id,
+      integrationId: integration.id,
+      resourceType: "issue",
+      externalId: "1",
+      url: "https://provider.example/1",
+    });
     const older = field === "state" ? "closed" : "A";
     const prior = field === "state" ? "open" : "B";
     let first = true;
@@ -322,34 +321,25 @@ it.each([
     const { project } = await createProjectFixture({
       workspaceId: workspace.id,
     });
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        number: 1,
-        title: "B",
-        description: "B",
-        status: "to-do",
-      })
-      .returning();
-    const [integration] = await db
-      .insert(schema.integrationTable)
-      .values({
-        projectId: project.id,
-        type: provider,
-        config: JSON.stringify({ repositoryName: "old", accessToken: "fake" }),
-      })
-      .returning();
-    const [link] = await db
-      .insert(schema.externalLinkTable)
-      .values({
-        taskId: task.id,
-        integrationId: integration.id,
-        resourceType: "issue",
-        externalId: "1",
-        url: "https://provider.example/1",
-      })
-      .returning();
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      number: 1,
+      title: "B",
+      description: "B",
+      status: "to-do",
+    });
+    const integration = await insertFixture(schema.integrationTable, {
+      projectId: project.id,
+      type: provider,
+      config: JSON.stringify({ repositoryName: "old", accessToken: "fake" }),
+    });
+    const link = await insertFixture(schema.externalLinkTable, {
+      taskId: task.id,
+      integrationId: integration.id,
+      resourceType: "issue",
+      externalId: "1",
+      url: "https://provider.example/1",
+    });
     const older = field === "state" ? "closed" : "A";
     const reconfigure = async () => {
       await db
@@ -420,28 +410,23 @@ it("rejects a stale provider context before the initial write", async () => {
   const { project } = await createProjectFixture({
     workspaceId: workspace.id,
   });
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({ projectId: project.id, number: 1, title: "A" })
-    .returning();
-  const [integration] = await db
-    .insert(schema.integrationTable)
-    .values({
-      projectId: project.id,
-      type: "github",
-      config: JSON.stringify({ repositoryName: "new" }),
-    })
-    .returning();
-  const [link] = await db
-    .insert(schema.externalLinkTable)
-    .values({
-      taskId: task.id,
-      integrationId: integration.id,
-      resourceType: "issue",
-      externalId: "1",
-      url: "https://provider.example/1",
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    number: 1,
+    title: "A",
+  });
+  const integration = await insertFixture(schema.integrationTable, {
+    projectId: project.id,
+    type: "github",
+    config: JSON.stringify({ repositoryName: "new" }),
+  });
+  const link = await insertFixture(schema.externalLinkTable, {
+    taskId: task.id,
+    integrationId: integration.id,
+    resourceType: "issue",
+    externalId: "1",
+    url: "https://provider.example/1",
+  });
   const write = vi.fn(async () => "2026-09-30T00:00:01Z");
   await syncLatestTaskValue(
     task.id,

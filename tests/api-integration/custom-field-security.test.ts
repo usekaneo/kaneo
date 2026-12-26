@@ -5,6 +5,7 @@ import { createApp } from "../../apps/api/src/index";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -16,27 +17,21 @@ async function fixture(role = "admin") {
   const { project, columns } = await createProjectFixture({
     workspaceId: member.workspace.id,
   });
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      title: "Private task",
-      number: 1,
-      status: "to-do",
-      columnId: columns.todo.id,
-    })
-    .returning();
-  const [field] = await db
-    .insert(schema.customFieldDefinitionTable)
-    .values({
-      projectId: project.id,
-      name: "Private field",
-      type: "text",
-      required: false,
-      defaultValue: "private-default",
-      position: 0,
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "Private task",
+    number: 1,
+    status: "to-do",
+    columnId: columns.todo.id,
+  });
+  const field = await insertFixture(schema.customFieldDefinitionTable, {
+    projectId: project.id,
+    name: "Private field",
+    type: "text",
+    required: false,
+    defaultValue: "private-default",
+    position: 0,
+  });
   await db
     .insert(schema.customFieldValueTable)
     .values({ taskId: task.id, fieldId: field.id, value: "private-value" });

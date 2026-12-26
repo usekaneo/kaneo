@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
@@ -13,7 +13,7 @@ import {
 beforeEach(resetTestDatabase);
 
 describe("JSON imports after column renames", () => {
-  it("accepts the renamed name and its slug while retaining stored status identities", async () => {
+  it("appends renamed and normalized statuses in file order to the original column", async () => {
     const { user, workspace } = await createWorkspaceMember({ role: "owner" });
     const { project, columns } = await createProjectFixture({
       workspaceId: workspace.id,
@@ -21,32 +21,38 @@ describe("JSON imports after column renames", () => {
     await updateColumn(columns.todo.id, { name: "Ready to Start" });
     mockAuthenticatedSession(user);
     const { app } = createApp();
-    const response = await app.request(`/api/task/import/${project.id}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        tasks: [
-          "Ready to Start",
-          "ready-to-start",
-          "to-do",
-          "planned",
-          "unknown",
-        ].map((status) => ({ title: status, status })),
-      }),
-    });
-    expect(response.status).toBe(200);
-    const body = await response.json();
-    expect(body.results.successful).toBe(5);
+    const importRows = async (statuses: string[]) => {
+      const response = await app.request(`/api/task/import/${project.id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tasks: statuses.map((status) => ({ title: status, status })),
+        }),
+      });
+      expect(response.status).toBe(200);
+      const { results } = await response.json();
+      expect(results.successful).toBe(statuses.length);
+      return results;
+    };
+    await importRows(["to-do"]);
+    const results = await importRows([
+      "ready-to-start",
+      "Ready to Start",
+      "planned",
+      "unknown",
+    ]);
     const imported = await db
       .select()
       .from(schema.taskTable)
-      .where(eq(schema.taskTable.projectId, project.id));
-    for (const title of ["Ready to Start", "ready-to-start", "to-do"]) {
-      expect(imported.find((task) => task.title === title)).toMatchObject({
-        status: "to-do",
-        columnId: columns.todo.id,
-      });
-    }
+      .where(eq(schema.taskTable.projectId, project.id))
+      .orderBy(asc(schema.taskTable.position));
+    const todo = imported.filter((task) => task.columnId === columns.todo.id);
+    expect(todo).toMatchObject([
+      { title: "to-do", status: "to-do" },
+      { title: "ready-to-start", status: "to-do" },
+      { title: "Ready to Start", status: "to-do" },
+    ]);
+    expect(new Set(todo.map((task) => task.position)).size).toBe(todo.length);
     for (const title of ["planned", "unknown"]) {
       expect(imported.find((task) => task.title === title)).toMatchObject({
         status: "planned",
@@ -54,7 +60,7 @@ describe("JSON imports after column renames", () => {
       });
     }
     expect(
-      body.results.tasks.find(
+      results.tasks.find(
         (entry: { task: { title: string } }) => entry.task.title === "unknown",
       ).warnings,
     ).toEqual(['Unknown status "unknown" mapped to "planned"']);

@@ -2,23 +2,21 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
-import { signUpWithSession } from "./helpers/auth-session";
+import { signInWithRole } from "./helpers/admin/instance-roles";
 import { resetTestDatabase } from "./helpers/database";
 import { createWorkspaceMember } from "./helpers/fixtures";
 
-type App = ReturnType<typeof createApp>["app"];
-
-async function updateUser(
-  app: App,
-  cookies: string,
-  userId: string,
-  data: Record<string, unknown>,
-) {
-  return app.request("/api/auth/admin/update-user", {
-    method: "POST",
-    headers: { "content-type": "application/json", cookie: cookies },
-    body: JSON.stringify({ userId, data }),
-  });
+async function fixture() {
+  const { app } = createApp();
+  const admin = await signInWithRole(app, "admin");
+  const { user } = await createWorkspaceMember();
+  const update = (data: Record<string, unknown>) =>
+    app.request("/api/auth/admin/update-user", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: admin.cookies },
+      body: JSON.stringify({ userId: user.id, data }),
+    });
+  return { user, update };
 }
 
 async function loadUser(userId: string) {
@@ -34,68 +32,48 @@ async function loadUser(userId: string) {
 }
 
 describe("API integration: admin email change", () => {
-  beforeEach(async () => {
-    await resetTestDatabase();
-  });
+  beforeEach(resetTestDatabase);
 
   it("clears emailVerified when an administrator changes a user's email", async () => {
-    const { app } = createApp();
-    const admin = await signUpWithSession(app, {
-      email: "admin@example.com",
-      name: "Instance Admin",
-      role: "admin",
-    });
-    const target = await createWorkspaceMember({ role: "member" });
-    expect((await loadUser(target.user.id))?.emailVerified).toBe(true);
+    const { user, update } = await fixture();
+    expect((await loadUser(user.id))?.emailVerified).toBe(true);
 
-    const response = await updateUser(app, admin.cookies, target.user.id, {
+    const response = await update({
       email: "renamed@example.com",
     });
 
     expect(response.status).toBe(200);
-    expect(await loadUser(target.user.id)).toMatchObject({
+    expect(await loadUser(user.id)).toMatchObject({
       email: "renamed@example.com",
       emailVerified: false,
     });
   });
 
-  it("keeps emailVerified when the submitted email only differs in case or whitespace", async () => {
-    const { app } = createApp();
-    const admin = await signUpWithSession(app, {
-      email: "admin@example.com",
-      name: "Instance Admin",
-      role: "admin",
-    });
-    const target = await createWorkspaceMember({ role: "member" });
+  it("keeps emailVerified when the submitted email only differs in case", async () => {
+    const { user, update } = await fixture();
 
-    const response = await updateUser(app, admin.cookies, target.user.id, {
-      email: target.user.email.toUpperCase(),
+    const response = await update({
+      email: user.email.toUpperCase(),
       name: "Renamed Member",
     });
 
     expect(response.status).toBe(200);
-    expect(await loadUser(target.user.id)).toMatchObject({
-      email: target.user.email,
+    expect(await loadUser(user.id)).toMatchObject({
+      email: user.email,
       emailVerified: true,
       name: "Renamed Member",
     });
   });
 
   it("keeps emailVerified when the update does not touch the email", async () => {
-    const { app } = createApp();
-    const admin = await signUpWithSession(app, {
-      email: "admin@example.com",
-      name: "Instance Admin",
-      role: "admin",
-    });
-    const target = await createWorkspaceMember({ role: "member" });
+    const { user, update } = await fixture();
 
-    const response = await updateUser(app, admin.cookies, target.user.id, {
+    const response = await update({
       name: "Renamed Member",
     });
 
     expect(response.status).toBe(200);
-    expect(await loadUser(target.user.id)).toMatchObject({
+    expect(await loadUser(user.id)).toMatchObject({
       emailVerified: true,
       name: "Renamed Member",
     });

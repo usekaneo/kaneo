@@ -10,6 +10,7 @@ import taskProgress from "../../examples/plugins/task-progress/src/server";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -42,15 +43,12 @@ it("only reads and stores task progress under the task's own project", async () 
   const { project: otherProject } = await createProjectFixture({
     workspaceId: workspace.id,
   });
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      columnId: columns.todo.id,
-      title: "Progress test task",
-      status: columns.todo.slug,
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    columnId: columns.todo.id,
+    title: "Progress test task",
+    status: columns.todo.slug,
+  });
   await db.insert(schema.workspacePluginTable).values({
     pluginId: id,
     workspaceId: workspace.id,

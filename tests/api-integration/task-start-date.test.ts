@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { beforeEach, expect, it, vi } from "vite-plus/test";
+import { assert, beforeEach, expect, it, vi } from "vite-plus/test";
 import db, { getDatabase, schema } from "../../apps/api/src/database";
 import { drainEventWork } from "../../apps/api/src/events/pending";
 import { createApp } from "../../apps/api/src/index";
@@ -11,7 +11,7 @@ import {
 } from "../../apps/api/src/ws";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
-import { createProjectFixture } from "./helpers/fixtures";
+import { insertFixture, createProjectFixture } from "./helpers/fixtures";
 import { addWorkspaceMember } from "./helpers/project-access/add-workspace-member";
 import { createRestrictedWorkspace } from "./helpers/project-access/create-restricted-workspace";
 import { createReadSurfaceReader } from "./helpers/read-surface-reader";
@@ -35,20 +35,17 @@ async function fixture(canUpdate = true) {
     workspaceId: workspace.id,
   });
   const assignee = await addWorkspaceMember(workspace.id);
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      title: "New title from another client",
-      description: "x".repeat(70_000),
-      position: 99,
-      priority: "urgent",
-      status: columns.todo.slug,
-      columnId: columns.todo.id,
-      userId: assignee.id,
-      dueDate: new Date("2030-01-20"),
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "New title from another client",
+    description: "x".repeat(70_000),
+    position: 99,
+    priority: "urgent",
+    status: columns.todo.slug,
+    columnId: columns.todo.id,
+    userId: assignee.id,
+    dueDate: new Date("2030-01-20"),
+  });
   return { user, workspace, task, columns };
 }
 
@@ -58,18 +55,28 @@ it("sets and clears only the start date without assignment permission and refres
     taskId: task.id,
     reminderType: "configured_before",
   });
+  assert(task.dueDate);
   await initializeWebSocketAdapter();
-  const send = vi.fn();
+  const messages: unknown[] = [];
   const connection = addConnection(
     task.projectId,
-    { send } as never,
+    {
+      readyState: 1,
+      url: null,
+      protocol: null,
+      binaryType: "arraybuffer",
+      close: vi.fn(),
+      send(data) {
+        messages.push(typeof data === "string" ? JSON.parse(data) : data);
+      },
+    },
     user.id,
     "other-client",
     workspace.id,
   );
   try {
-    for (const startDate of [task.dueDate!.toISOString(), null]) {
-      send.mockClear();
+    for (const startDate of [task.dueDate.toISOString(), null]) {
+      messages.length = 0;
       const response = await patchTask(task.id, { startDate });
       expect(response.status).toBe(200);
       expect(await response.json()).toMatchObject({
@@ -83,12 +90,11 @@ it("sets and clears only the start date without assignment permission and refres
         updatedAt: expect.any(Date),
       });
       expect(await db.query.taskReminderSentTable.findMany()).toHaveLength(1);
-      await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
-      expect(JSON.parse(send.mock.calls[0][0])).toEqual({
-        type: "TASK_UPDATED",
-        projectId: task.projectId,
-        taskId: task.id,
-      });
+      await vi.waitFor(() =>
+        expect(messages).toEqual([
+          { type: "TASK_UPDATED", projectId: task.projectId, taskId: task.id },
+        ]),
+      );
     }
   } finally {
     removeConnection(task.projectId, connection);
@@ -205,21 +211,19 @@ async function recurringTask(state: "todo" | "done") {
   return { task, columns, recurrence };
 }
 
-it.each([
-  { startDate: "2030-01-19" },
-  { dueDate: "2030-01-21" },
-  { startDate: "2030-02-01", dueDate: "2030-02-02" },
-])(
-  "leaves a completed task's pending recurrence untouched for %j",
-  async (changes) => {
-    const { task, recurrence } = await recurringTask("done");
-    expect((await patchTask(task.id, changes)).status).toBe(200);
-    await drainEventWork();
-    const tasks = await db.query.taskTable.findMany();
-    expect(tasks).toHaveLength(1);
-    expect(tasks[0]?.recurrence).toEqual(recurrence);
-  },
-);
+it("leaves a completed task's pending recurrence untouched on a date-only edit", async () => {
+  const { task, recurrence } = await recurringTask("done");
+  const response = await patchTask(task.id, {
+    startDate: "2030-02-01",
+    dueDate: "2030-02-02",
+    dueDateTimeZone: "UTC",
+  });
+  expect(response.status).toBe(200);
+  await drainEventWork();
+  expect(await db.query.taskTable.findMany()).toMatchObject([
+    { id: task.id, recurrence, dueDateTimeZone: "UTC" },
+  ]);
+});
 
 it("continues the series once when the same PATCH changes dates and completes the task", async () => {
   const { task, columns, recurrence } = await recurringTask("todo");

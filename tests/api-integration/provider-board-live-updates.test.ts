@@ -7,6 +7,7 @@ import { handleGiteaIssueLabeled } from "../../apps/api/src/plugins/gitea/webhoo
 import { handleGitlabIssueUpdated } from "../../apps/api/src/plugins/gitlab/webhooks/issue-updated";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createWorkspaceMember,
   createProjectFixture,
 } from "./helpers/fixtures";
@@ -75,30 +76,24 @@ it.each([
     const { project } = await createProjectFixture({
       workspaceId: workspace.id,
     });
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        number: 1,
-        title: "Before",
-        description: "Before body",
-        priority: "low",
-      })
-      .returning();
-    const [integration] = await db
-      .insert(schema.integrationTable)
-      .values({
-        projectId: project.id,
-        type: provider,
-        config: JSON.stringify({
-          baseUrl: "https://gitea.example",
-          repositoryOwner: "owner",
-          repositoryName: "repo",
-          accessToken: "fake-test-token",
-        }),
-        isActive: true,
-      })
-      .returning();
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      number: 1,
+      title: "Before",
+      description: "Before body",
+      priority: "low",
+    });
+    const integration = await insertFixture(schema.integrationTable, {
+      projectId: project.id,
+      type: provider,
+      config: JSON.stringify({
+        baseUrl: "https://gitea.example",
+        repositoryOwner: "owner",
+        repositoryName: "repo",
+        accessToken: "fake-test-token",
+      }),
+      isActive: true,
+    });
     m.integrations = [integration];
     await db.insert(schema.externalLinkTable).values({
       taskId: task.id,

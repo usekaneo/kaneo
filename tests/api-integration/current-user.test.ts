@@ -9,37 +9,36 @@ import { createWorkspaceMember } from "./helpers/fixtures";
 import { readErrorBody } from "./helpers/error-body";
 
 describe("GET /api/user/me", () => {
-  beforeEach(async () => {
-    await resetTestDatabase();
+  beforeEach(resetTestDatabase);
+
+  it("returns only the key owner for header and bearer credentials", async () => {
+    await createWorkspaceMember({ userName: "Other user" });
+    const { user } = await createWorkspaceMember({ userName: "Key owner" });
+    const { key } = await auth.api.createApiKey({
+      body: { userId: user.id, name: "Current user test" },
+    });
+    const { app } = createApp();
+
+    const response = await app.request("/api/user/me", {
+      headers: { "x-api-key": key },
+    });
+    expect(response.status).toBe(200);
+    const owner = await response.json();
+    expect(owner).toEqual({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      image: user.image,
+      role: user.role,
+      managedProfileFields: [],
+    });
+
+    const bearer = await app.request("/api/user/me", {
+      headers: { authorization: `Bearer ${key}` },
+    });
+    expect(bearer.status).toBe(200);
+    expect(await bearer.json()).toEqual(owner);
   });
-
-  it.each(["Authorization", "x-api-key"])(
-    "returns the API-key owner using %s without a session",
-    async (header) => {
-      await createWorkspaceMember({ userName: "Other user" });
-      const { user } = await createWorkspaceMember({ userName: "Key owner" });
-      const { key } = await auth.api.createApiKey({
-        body: { userId: user.id, name: "Current user test" },
-      });
-      const { app } = createApp();
-
-      const response = await app.request("/api/user/me", {
-        headers: {
-          [header]: header === "Authorization" ? `Bearer ${key}` : key,
-        },
-      });
-
-      expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        image: user.image,
-        role: user.role,
-        managedProfileFields: [],
-      });
-    },
-  );
 
   it("rejects missing credentials", async () => {
     const { app } = createApp();

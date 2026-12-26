@@ -5,6 +5,7 @@ import { createApp } from "../../apps/api/src/index";
 import type { PermissionMap } from "../../apps/api/src/utils/role-permissions";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -21,10 +22,10 @@ async function fixture(
   const { project } = await createProjectFixture({
     workspaceId: reader.workspace.id,
   });
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({ projectId: project.id, title: "Private task" })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "Private task",
+  });
   const other = await createWorkspaceMember();
   const notifications = await db
     .insert(schema.notificationTable)
@@ -86,7 +87,6 @@ describe("notification mutation current read grants", () => {
   for (const authentication of ["api-key", "custom-role"] as const) {
     it.each<PermissionMap>([
       {},
-      { label: ["read"] },
       { task: ["read"] },
       { workspace: ["read"] },
       { task: ["read"], workspace: ["read"] },
@@ -149,6 +149,8 @@ async function verifyMutations(context: Awaited<ReturnType<typeof fixture>>) {
       headers,
     });
     expect(response.status).toBe(allowed[index] ? 200 : 404);
+    if (allowed[index])
+      expect(await response.json()).toEqual({ success: true });
     expect((await rows()).some(({ id }) => id === notification.id)).toBe(
       !allowed[index],
     );

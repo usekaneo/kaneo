@@ -7,6 +7,7 @@ import { handleGiteaIssueOpened } from "../../apps/api/src/plugins/gitea/webhook
 import { handleGitlabIssueOpened } from "../../apps/api/src/plugins/gitlab/webhooks/issue-opened";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -69,39 +70,33 @@ it.each([
     const { project } = await createProjectFixture({
       workspaceId: workspace.id,
     });
-    const [label] = await db
-      .insert(schema.labelTable)
-      .values({
-        workspaceId: workspace.id,
-        name: "export",
-        color: "#123456",
-      })
-      .returning();
+    const label = await insertFixture(schema.labelTable, {
+      workspaceId: workspace.id,
+      name: "export",
+      color: "#123456",
+    });
     const baseUrl =
       type === "github" ? "https://github.com" : `https://${type}.example`;
-    const [integration] = await db
-      .insert(schema.integrationTable)
-      .values({
-        projectId: project.id,
-        type,
-        isActive: true,
-        config: JSON.stringify({
-          baseUrl,
-          repositoryOwner: "team",
-          repositoryName: "repo",
-          repositoryId: 1,
-          installationId: 2,
-          verifiedGithubAccountId: "3",
-          verifiedByUserId: "test-user",
-          accessToken: "test-only",
-          projectPath: "team/repo",
-          syncRules: {
-            outgoing: { mode: "labels", match: "any", labels: [label!.id] },
-            incoming: { mode: "all" },
-          },
-        }),
-      })
-      .returning();
+    const integration = await insertFixture(schema.integrationTable, {
+      projectId: project.id,
+      type,
+      isActive: true,
+      config: JSON.stringify({
+        baseUrl,
+        repositoryOwner: "team",
+        repositoryName: "repo",
+        repositoryId: 1,
+        installationId: 2,
+        verifiedGithubAccountId: "3",
+        verifiedByUserId: "test-user",
+        accessToken: "test-only",
+        projectPath: "team/repo",
+        syncRules: {
+          outgoing: { mode: "labels", match: "any", labels: [label!.id] },
+          incoming: { mode: "all" },
+        },
+      }),
+    });
     const removeQualifyingLabel = async () => {
       const task = await db.query.taskTable.findFirst({
         where: eq(schema.taskTable.projectId, project.id),

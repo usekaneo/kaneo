@@ -4,6 +4,7 @@ import db, { schema } from "../../apps/api/src/database";
 import { handleGitlabMergeRequestOpened } from "../../apps/api/src/plugins/gitlab/webhooks/merge-request-opened";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -20,32 +21,26 @@ async function createFixture() {
     eventType: "pr_opened",
     columnId: columns.inReview.id,
   });
-  const [integration] = await db
-    .insert(schema.integrationTable)
-    .values({
-      projectId: project.id,
-      type: "gitlab",
-      isActive: true,
-      config: JSON.stringify({
-        baseUrl: "https://gitlab.example",
-        projectPath: "group/project",
-        accessToken: "fake-test-token",
-        branchPattern: "{slug}-{number}",
-      }),
-    })
-    .returning();
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      number: 42,
-      title: "Task 42",
-      status: "done",
-      columnId: columns.done.id,
-      priority: "medium",
-      position: 0,
-    })
-    .returning();
+  const integration = await insertFixture(schema.integrationTable, {
+    projectId: project.id,
+    type: "gitlab",
+    isActive: true,
+    config: JSON.stringify({
+      baseUrl: "https://gitlab.example",
+      projectPath: "group/project",
+      accessToken: "fake-test-token",
+      branchPattern: "{slug}-{number}",
+    }),
+  });
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    number: 42,
+    title: "Task 42",
+    status: "done",
+    columnId: columns.done.id,
+    priority: "medium",
+    position: 0,
+  });
   return { project, columns, integration, task };
 }
 
@@ -87,7 +82,7 @@ describe("GitLab merge requests on a completed task", () => {
     fixture = await createFixture();
   });
 
-  it("moves the task to review when a draft becomes ready", async () => {
+  it("moves a completed task to review only on the first ready delivery", async () => {
     await handleGitlabMergeRequestOpened(
       mergeRequest({ draft: true }),
       fixture.integration.id,
@@ -100,13 +95,6 @@ describe("GitLab merge requests on a completed task", () => {
       fixture.integration.id,
     );
     expect(await status()).toBe("in-review");
-  });
-
-  it("keeps the task done for a repeated ready delivery", async () => {
-    await handleGitlabMergeRequestOpened(
-      mergeRequest(),
-      fixture.integration.id,
-    );
     await complete();
     await handleGitlabMergeRequestOpened(
       mergeRequest(),

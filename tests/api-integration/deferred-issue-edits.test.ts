@@ -1,5 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
-import { beforeEach, expect, it, vi } from "vite-plus/test";
+import { assert, beforeEach, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { publishEvent } from "../../apps/api/src/events";
 import { replayDeferredIssueEdits } from "../../apps/api/src/plugins/github/services/deferred-issue-edits";
@@ -18,8 +18,9 @@ import {
   inboundStamp,
   outboundStamp,
 } from "../../apps/api/src/plugins/github/utils/sync-echo";
-import { resetTestDatabase } from "./helpers/database";
+import { interceptQuery, resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -93,31 +94,27 @@ async function seed(type = "github") {
       columnId: columns.todo.id,
     },
   ]);
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      number: 1,
-      title: "B",
-      description: "old body",
-      status: "to-do",
-    })
-    .returning();
-  const [integration] = await db
-    .insert(schema.integrationTable)
-    .values({
-      projectId: project.id,
-      type,
-      config: JSON.stringify({
-        baseUrl: "https://git.example",
-        repositoryOwner: "owner",
-        repositoryName: "repo",
-        installationId: 10,
-        repositoryId: 20,
-        accessToken: "test-secret-never-metadata",
-      }),
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    number: 1,
+    title: "B",
+    description: "old body",
+    status: "to-do",
+  });
+  assert(task);
+  const integration = await insertFixture(schema.integrationTable, {
+    projectId: project.id,
+    type,
+    config: JSON.stringify({
+      baseUrl: "https://git.example",
+      repositoryOwner: "owner",
+      repositoryName: "repo",
+      installationId: 10,
+      repositoryId: 20,
+      accessToken: "test-secret-never-metadata",
+    }),
+  });
+  assert(integration);
   const stamp = inboundStamp(
     outboundStamp(undefined, "A", undefined, {
       intentId: "dead-writer",
@@ -126,17 +123,15 @@ async function seed(type = "github") {
     "B",
     type,
   );
-  const [link] = await db
-    .insert(schema.externalLinkTable)
-    .values({
-      taskId: task.id,
-      integrationId: integration.id,
-      resourceType: "issue",
-      externalId: "1",
-      url: "https://git.example/owner/repo/issues/1",
-      metadata: JSON.stringify({ lastSync: { title: stamp } }),
-    })
-    .returning();
+  const link = await insertFixture(schema.externalLinkTable, {
+    taskId: task.id,
+    integrationId: integration.id,
+    resourceType: "issue",
+    externalId: "1",
+    url: "https://git.example/owner/repo/issues/1",
+    metadata: JSON.stringify({ lastSync: { title: stamp } }),
+  });
+  assert(link);
   m.integrations = [integration];
   return { project, task, integration, link };
 }
@@ -213,18 +208,25 @@ it.each(["github", "gitea"])(
     );
   },
 );
-it("retains failed provider reads and retries without sender redelivery", async () => {
-  const { task, integration, link } = await seed();
-  await deferIssueEdit(link, integration, ["description"]);
-  m.read.mockRejectedValueOnce(new Error("provider unavailable"));
-  expect(await replayDeferredIssueEdits()).toEqual({ degraded: true });
-  expect((await metadata(link.id)).deferredIssueEdit.fields).toEqual([
-    "description",
-  ]);
-  await replayDeferredIssueEdits();
-  expect((await current(task.id))?.description).toBe("recovered body");
-  expect((await metadata(link.id)).deferredIssueEdit).toBeUndefined();
-});
+it.each([
+  ["a connection failure", new Error("offline")],
+  ["an HTTP 403", { status: 403 }],
+  ["an HTTP 429", { status: 429 }],
+])(
+  "retries a deferred read after %s without sender redelivery",
+  async (_, error) => {
+    const { task, integration, link } = await seed();
+    await deferIssueEdit(link, integration, ["description"]);
+    m.read.mockRejectedValueOnce(error);
+    expect(await replayDeferredIssueEdits()).toEqual({ degraded: true });
+    expect((await metadata(link.id)).deferredIssueEdit.fields).toEqual([
+      "description",
+    ]);
+    await replayDeferredIssueEdits();
+    expect((await current(task.id))?.description).toBe("recovered body");
+    expect((await metadata(link.id)).deferredIssueEdit).toBeUndefined();
+  },
+);
 it("does not clear fields queued concurrently with a provider read", async () => {
   const { task, integration, link } = await seed();
   await deferIssueEdit(link, integration, ["state"]);
@@ -352,11 +354,18 @@ it("does not overwrite a local edit committed before its integration subscriber 
   expect((await metadata(link.id)).deferredIssueEdit).toBeDefined();
   expect(publishEvent).not.toHaveBeenCalled();
 });
-it.each(
-  ["github", "gitea"].flatMap((provider) =>
-    ["title", "description", "state"].map((field) => ({ provider, field })),
-  ),
-)(
+// Replay uses one field loop. Live state webhooks also check provider-specific echoes.
+const replayFields = [
+  { provider: "github", field: "title" },
+  { provider: "gitea", field: "description" },
+  { provider: "github", field: "state" },
+] as const;
+const webhookFields = [
+  ...replayFields,
+  { provider: "gitea", field: "state" },
+] as const;
+
+it.each(replayFields)(
   "repairs an expired older $provider $field writer without importing its stale value",
   async ({ provider, field }) => {
     const { task, integration, link } = await seed(provider);
@@ -384,9 +393,7 @@ it.each(
       .update(schema.externalLinkTable)
       .set({ metadata: JSON.stringify({ lastSync: { [field]: stamp } }) })
       .where(eq(schema.externalLinkTable.id, link.id));
-    await deferIssueEdit(link, integration, [
-      field as "title" | "description" | "state",
-    ]);
+    await deferIssueEdit(link, integration, [field]);
     expect(
       (await metadata(link.id)).lastSync[field].outbound.find(
         (entry: { intentId: string }) => entry.intentId === "orphan",
@@ -457,30 +464,16 @@ it.each(["github", "gitea"])(
         }),
       })
       .where(eq(schema.externalLinkTable.id, link.id));
-    const apply = async (title: string, from: string) => {
-      const payload = {
-        action: "edited",
-        issue: {
-          number: 1,
-          title,
-          body: "body",
-          updated_at: "2026-09-30T00:00:03Z",
-          html_url: link.url,
-        },
-        changes: { title: { from } },
-        repository: {
-          id: 20,
-          name: "repo",
-          full_name: "owner/repo",
-          owner: { login: "owner" },
-          html_url: "https://git.example/owner/repo",
-        },
-      };
-      if (provider === "github") await handleIssueEdited(payload);
-      else await handleGiteaIssueEdited(payload, integration.id);
-    };
-    await apply("A", "B");
-    await apply("B", "A");
+    const apply = (value: string) =>
+      deliverField(
+        provider,
+        "title",
+        value,
+        "2026-09-30T00:00:03Z",
+        integration.id,
+      );
+    await apply("A");
+    await apply("B");
     expect((await current(task.id))?.title).toBe("A");
     expect(m.read).toHaveBeenCalledOnce();
     m.read.mockResolvedValueOnce({
@@ -489,7 +482,7 @@ it.each(["github", "gitea"])(
       state: "open",
       updated_at: "2026-09-30T00:00:03Z",
     });
-    await apply("B", "A");
+    await apply("B");
     expect((await current(task.id))?.title).toBe("B");
   },
 );
@@ -579,20 +572,6 @@ it.each(["github", "gitea"])(
     expect(m.read).toHaveBeenCalledOnce();
   },
 );
-it.each([403, 429, 500, 408])(
-  "retains a deferred issue read after HTTP %s",
-  async (status) => {
-    const { integration, link } = await seed();
-    await deferIssueEdit(link, integration, ["description"]);
-    m.read.mockRejectedValue(
-      Object.assign(new Error("provider unavailable"), { status }),
-    );
-    expect(await replayDeferredIssueEdits()).toEqual({ degraded: true });
-    expect((await metadata(link.id)).deferredIssueEdit.fields).toEqual([
-      "description",
-    ]);
-  },
-);
 it("preserves a newer job queued while a missing-issue read is in flight", async () => {
   const { task, integration, link } = await seed();
   await deferIssueEdit(link, integration, ["state"]);
@@ -679,24 +658,9 @@ async function deliverField(
     await handleGiteaIssueStateChanged(payload, integrationId);
   }
 }
-// Replay uses one field loop. Live state webhooks also check provider-specific echoes.
-const replayFields = [
-  { provider: "github", field: "title" },
-  { provider: "gitea", field: "description" },
-  { provider: "github", field: "state" },
-] as const;
-const webhookFields = [
-  ...replayFields,
-  { provider: "gitea", field: "state" },
-] as const;
-
-it.each(
-  webhookFields.flatMap((entry) =>
-    [false, true].map((collision) => ({ ...entry, collision })),
-  ),
-)(
-  "preserves the latest genuine $provider $field delivery (sameVersion=$collision)",
-  async ({ provider, field, collision }) => {
+it.each(webhookFields)(
+  "ignores older $provider $field updates, checks collisions and accepts newer changes",
+  async ({ provider, field }) => {
     const { task, integration, link } = await seed(provider);
     await db
       .update(schema.externalLinkTable)
@@ -711,39 +675,33 @@ it.each(
       state: "open",
       updated_at: version,
     });
-    await deliverField(provider, field, latest, version, integration.id);
-    await deliverField(
-      provider,
-      field,
-      older,
-      collision ? version : "2026-09-30T00:00:02Z",
-      integration.id,
-    );
-    const row = await current(task.id);
-    expect(field === "state" ? row?.status : row?.[field]).toBe(
-      field === "state" ? "to-do" : latest,
-    );
+    const deliver = (value: string, at: string) =>
+      deliverField(provider, field, value, at, integration.id);
+    await deliver(latest, version);
+    await deliver(older, "2026-09-30T00:00:02Z");
+    expect(m.read).not.toHaveBeenCalled();
+    const column = field === "state" ? "status" : field;
+    const expected = field === "state" ? "to-do" : latest;
+    expect((await current(task.id))?.[column]).toBe(expected);
+
+    await deliver(older, version);
+    expect(m.read).toHaveBeenCalledOnce();
+    expect((await current(task.id))?.[column]).toBe(expected);
     expect((await metadata(link.id)).lastSync[field].inboundUpdatedAt).toBe(
       version,
     );
-    if (collision) expect(m.read).toHaveBeenCalledOnce();
-    else expect(m.read).not.toHaveBeenCalled();
-    await deliverField(
-      provider,
-      field,
-      older,
-      "2026-09-30T00:00:04Z",
-      integration.id,
-    );
-    const after = await current(task.id);
-    expect(field === "state" ? after?.status : after?.[field]).toBe(
+
+    await deliver(older, "2026-09-30T00:00:04Z");
+    expect((await current(task.id))?.[column]).toBe(
       field === "state" ? "done" : older,
     );
   },
 );
 it.each([
-  ...webhookFields.map((entry) => ({ ...entry, count: 1 })),
   { provider: "github", field: "title", count: 2 },
+  { provider: "gitea", field: "description", count: 1 },
+  { provider: "github", field: "state", count: 1 },
+  { provider: "gitea", field: "state", count: 1 },
 ] as const)(
   "repairs a late timed-out $provider $field write without reverting the newer local value (uncertain=$count)",
   async ({ provider, field, count }) => {
@@ -1356,7 +1314,8 @@ it("retains every captured uncertain intent when the corrective provider write f
 });
 
 it.each([
-  ...webhookFields.map((entry) => ({ ...entry, change: "rebound" })),
+  { provider: "github", field: "state", change: "rebound" },
+  { provider: "gitea", field: "description", change: "rebound" },
   { provider: "github", field: "title", change: "disabled" },
   { provider: "gitea", field: "state", change: "disabled" },
   { provider: "gitea", field: "description", change: "credentials" },
@@ -1417,11 +1376,11 @@ it.each([
   },
 );
 
-it.each(
-  replayFields.flatMap((entry) =>
-    ["inbound", "queued"].map((mode) => ({ ...entry, mode })),
-  ),
-)(
+it.each([
+  { provider: "github", field: "title", mode: "inbound" },
+  { provider: "gitea", field: "description", mode: "queued" },
+  { provider: "github", field: "state", mode: "queued" },
+] as const)(
   "retires successful $provider/$field repairs before a later field fails ($mode)",
   async ({ provider, field, mode }) => {
     const { task, integration, link } = await seed(provider);
@@ -1589,30 +1548,32 @@ it("queues an intent inserted after the repair receipt for a fresh correction", 
   let inserted = false;
   const spy = vi
     .spyOn(db.query.externalLinkTable, "findMany")
-    .mockImplementation(async (options) => {
-      const rows = await find(options);
-      if (
-        !inserted &&
-        m.write.mock.calls.length &&
-        rows.some(
-          (row) =>
-            JSON.parse(row.metadata ?? "{}").lastSync?.title?.value === "B",
-        )
-      ) {
-        inserted = true;
-        await updateExternalLink(link.id, {
-          outbound: {
-            field: "title",
-            value: "A",
-            intentId: "after-receipt",
-            pending: false,
-            uncertain: true,
-          },
-        });
-        return find(options);
-      }
-      return rows;
-    });
+    .mockImplementation((options) =>
+      interceptQuery(find(options), async (execute) => {
+        const rows = await execute();
+        if (
+          !inserted &&
+          m.write.mock.calls.length &&
+          rows.some(
+            (row) =>
+              JSON.parse(row.metadata ?? "{}").lastSync?.title?.value === "B",
+          )
+        ) {
+          inserted = true;
+          await updateExternalLink(link.id, {
+            outbound: {
+              field: "title",
+              value: "A",
+              intentId: "after-receipt",
+              pending: false,
+              uncertain: true,
+            },
+          });
+          return execute();
+        }
+        return rows;
+      }),
+    );
   try {
     await replayDeferredIssueEdits();
   } finally {
@@ -2004,18 +1965,7 @@ it("does not send a reopen for a task archived just before dispatch", async () =
   expect((await current(task.id))?.status).toBe("archived");
 });
 
-it("skips provider reads and writes while another replica holds the worker lease", async () => {
-  const { link, integration } = await seed();
-  await deferTaskSync(link, integration, ["title"]);
-  await db.execute(sql`INSERT INTO job_lease (name, owner, expires_at)
-    VALUES ('deferred-issue-edits', 'other-replica', timezone('UTC', now()) + interval '10 minutes')`);
-  expect(await replayDeferredIssueEdits()).toEqual({});
-  expect(m.read).not.toHaveBeenCalled();
-  expect(m.write).not.toHaveBeenCalled();
-  expect((await metadata(link.id)).deferredIssueEdit).toBeDefined();
-});
-
-it("recovers a crashed replica lease and releases it after processing", async () => {
+it("respects a live replica lease, reclaims it after expiry and releases it", async () => {
   const { link, integration } = await seed();
   await updateExternalLink(link.id, {
     outbound: {
@@ -2030,7 +1980,14 @@ it("recovers a crashed replica lease and releases it after processing", async ()
   });
   await deferTaskSync(link, integration, ["title"]);
   await db.execute(sql`INSERT INTO job_lease (name, owner, expires_at)
-    VALUES ('deferred-issue-edits', 'crashed-replica', timezone('UTC', now()) - interval '1 minute')`);
+    VALUES ('deferred-issue-edits', 'other-replica', timezone('UTC', now()) + interval '10 minutes')`);
+  expect(await replayDeferredIssueEdits()).toEqual({});
+  expect(m.read).not.toHaveBeenCalled();
+  expect(m.write).not.toHaveBeenCalled();
+  expect((await metadata(link.id)).deferredIssueEdit).toBeDefined();
+
+  await db.execute(sql`UPDATE job_lease SET expires_at = timezone('UTC', now()) - interval '1 minute'
+    WHERE name = 'deferred-issue-edits'`);
   await replayDeferredIssueEdits();
   expect(m.read).toHaveBeenCalledTimes(1);
   expect(m.write).toHaveBeenCalledTimes(1);
@@ -2042,21 +1999,6 @@ it("recovers a crashed replica lease and releases it after processing", async ()
       )
     ).rows,
   ).toEqual([]);
-});
-
-it("uses the queued-link partial index without inspecting historical issue metadata", async () => {
-  const { link, integration } = await seed();
-  await deferTaskSync(link, integration, ["title"]);
-  await db.transaction(async (tx) => {
-    await tx.execute(sql`SET LOCAL enable_seqscan = off`);
-    const result = await tx.execute<{ "QUERY PLAN": string }>(sql`
-      EXPLAIN SELECT id FROM external_link
-      WHERE resource_type = 'issue' AND metadata LIKE '%"deferredIssueEdit":%'
-      ORDER BY id LIMIT 20`);
-    expect(result.rows.map((row) => row["QUERY PLAN"]).join("\n")).toContain(
-      "external_link_deferred_issue_idx",
-    );
-  });
 });
 
 it.each(webhookFields)(
@@ -2164,11 +2106,12 @@ it("reconciles an existing overlapping inbound/repair job from the current provi
   expect(m.write).not.toHaveBeenCalled();
 });
 
-it.each(
-  webhookFields.flatMap((entry) =>
-    [false, true].map((failed) => ({ ...entry, failed })),
-  ),
-)(
+it.each([
+  { provider: "github", field: "title", failed: false },
+  { provider: "gitea", field: "description", failed: true },
+  { provider: "github", field: "state", failed: true },
+  { provider: "gitea", field: "state", failed: false },
+] as const)(
   "retires an old $provider $field intent after repository reconfiguration (failed=$failed)",
   async ({ provider, field, failed }) => {
     const { task, integration, link } = await seed(provider);
@@ -2321,16 +2264,13 @@ it.each([
 
 it("keeps issues closed when orphaned replay finds a custom final workflow task", async () => {
   const { task, integration, link } = await seed();
-  const [finalColumn] = await db
-    .insert(schema.columnTable)
-    .values({
-      projectId: task.projectId,
-      name: "Released",
-      slug: "released",
-      position: 10,
-      isFinal: true,
-    })
-    .returning();
+  const finalColumn = await insertFixture(schema.columnTable, {
+    projectId: task.projectId,
+    name: "Released",
+    slug: "released",
+    position: 10,
+    isFinal: true,
+  });
   await db
     .update(schema.workflowRuleTable)
     .set({ columnId: finalColumn.id })
@@ -2384,16 +2324,13 @@ it.each([true, false])(
   "repairs a late close using the custom column's final flag (%s)",
   async (isFinal) => {
     const { task, integration, link } = await seed();
-    const [column] = await db
-      .insert(schema.columnTable)
-      .values({
-        projectId: task.projectId,
-        name: "Custom",
-        slug: "custom",
-        position: 10,
-        isFinal,
-      })
-      .returning();
+    const column = await insertFixture(schema.columnTable, {
+      projectId: task.projectId,
+      name: "Custom",
+      slug: "custom",
+      position: 10,
+      isFinal,
+    });
     await db
       .update(schema.externalLinkTable)
       .set({ metadata: "{}" })

@@ -1,24 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import db, { schema } from "../../apps/api/src/database";
+import { schema } from "../../apps/api/src/database";
 import getInstanceStatus from "../../apps/api/src/instance/controllers/get-instance-status";
 import { filterAssignableUsers } from "../../apps/api/src/utils/assert-assignable-user";
 import { resetTestDatabase } from "./helpers/database";
-import { createWorkspaceMember } from "./helpers/fixtures";
+import { insertFixture, createWorkspaceMember } from "./helpers/fixtures";
 
 async function createUser(role: string | null) {
   const id = `user-${randomUUID()}`;
-  const [user] = await db
-    .insert(schema.userTable)
-    .values({
-      id,
-      email: `${id}@example.com`,
-      emailVerified: true,
-      name: "Role holder",
-      role,
-    })
-    .returning();
-  return user;
+  return insertFixture(schema.userTable, {
+    id,
+    email: `${id}@example.com`,
+    emailVerified: true,
+    name: "Role holder",
+    role,
+  });
 }
 
 describe("API integration: instance admin role in SQL", () => {

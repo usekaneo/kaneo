@@ -19,6 +19,7 @@ import moveTask from "../../apps/api/src/task/controllers/move-task";
 import moveProject from "../../apps/api/src/project/controllers/move-project";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -86,39 +87,30 @@ async function setup(type = "gitea") {
   const { project: destination } = await createProjectFixture({
     workspaceId: source.workspace.id,
   });
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      title: "Private title",
-      description: "Private description",
-      number: 1,
-    })
-    .returning();
-  const [integration] = await db
-    .insert(schema.integrationTable)
-    .values({
-      projectId: project.id,
-      type,
-      config: JSON.stringify({
-        baseUrl: `https://${type}.example`,
-        accessToken: "fake-test-token",
-        repositoryOwner: "owner",
-        repositoryName: "repo",
-        projectPath: "group/repo",
-      }),
-    })
-    .returning();
-  const [link] = await db
-    .insert(schema.externalLinkTable)
-    .values({
-      taskId: task.id,
-      integrationId: integration.id,
-      resourceType: "issue",
-      externalId: "1",
-      url: remoteIssue.html_url,
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "Private title",
+    description: "Private description",
+    number: 1,
+  });
+  const integration = await insertFixture(schema.integrationTable, {
+    projectId: project.id,
+    type,
+    config: JSON.stringify({
+      baseUrl: `https://${type}.example`,
+      accessToken: "fake-test-token",
+      repositoryOwner: "owner",
+      repositoryName: "repo",
+      projectPath: "group/repo",
+    }),
+  });
+  const link = await insertFixture(schema.externalLinkTable, {
+    taskId: task.id,
+    integrationId: integration.id,
+    resourceType: "issue",
+    externalId: "1",
+    url: remoteIssue.html_url,
+  });
   return {
     source,
     privateWorkspace,
@@ -284,16 +276,13 @@ describe("integration task ownership", () => {
   });
   it("moving a task removes links to its previous project's integration atomically", async () => {
     const f = await setup();
-    const [manual] = await db
-      .insert(schema.externalLinkTable)
-      .values({
-        taskId: f.task.id,
-        resourceType: "url",
-        integrationId: null,
-        url: "https://example.test/manual",
-        externalId: "manual",
-      })
-      .returning();
+    const manual = await insertFixture(schema.externalLinkTable, {
+      taskId: f.task.id,
+      resourceType: "url",
+      integrationId: null,
+      url: "https://example.test/manual",
+      externalId: "manual",
+    });
     await moveTask({
       taskId: f.task.id,
       destinationProjectId: f.destination.id,
@@ -402,20 +391,18 @@ it("reports a concurrent move as a conflict without deleting links", async () =>
 
 it("preserves legacy links belonging to the destination integration when moving back", async () => {
   const f = await setup();
-  const [destinationIntegration] = await db
-    .insert(schema.integrationTable)
-    .values({ projectId: f.destination.id, type: "gitea", config: "{}" })
-    .returning();
-  const [compatible] = await db
-    .insert(schema.externalLinkTable)
-    .values({
-      taskId: f.task.id,
-      integrationId: destinationIntegration.id,
-      resourceType: "issue",
-      externalId: "legacy",
-      url: "https://gitea.example/legacy",
-    })
-    .returning();
+  const destinationIntegration = await insertFixture(schema.integrationTable, {
+    projectId: f.destination.id,
+    type: "gitea",
+    config: "{}",
+  });
+  const compatible = await insertFixture(schema.externalLinkTable, {
+    taskId: f.task.id,
+    integrationId: destinationIntegration.id,
+    resourceType: "issue",
+    externalId: "legacy",
+    url: "https://gitea.example/legacy",
+  });
   await moveTask({
     taskId: f.task.id,
     destinationProjectId: f.destination.id,

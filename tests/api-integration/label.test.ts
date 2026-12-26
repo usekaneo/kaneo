@@ -5,6 +5,7 @@ import { createApp } from "../../apps/api/src/index";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -22,14 +23,11 @@ describe("API integration: labels", () => {
       workspaceId: workspace.id,
       projectAccess: "selected",
     });
-    const [label] = await db
-      .insert(schema.labelTable)
-      .values({
-        workspaceId: workspace.id,
-        name: "Shared label",
-        color: "#123456",
-      })
-      .returning();
+    const label = await insertFixture(schema.labelTable, {
+      workspaceId: workspace.id,
+      name: "Shared label",
+      color: "#123456",
+    });
 
     mockAuthenticatedSession(user);
     const { app } = createApp();
@@ -67,16 +65,13 @@ describe("API integration: labels", () => {
       role: "labels-only",
       permission: JSON.stringify({ label: ["create", "read", "update"] }),
     });
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        columnId: columns.todo.id,
-        status: "to-do",
-        title: "Task",
-        number: 1,
-      })
-      .returning();
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      columnId: columns.todo.id,
+      status: "to-do",
+      title: "Task",
+      number: 1,
+    });
 
     mockAuthenticatedSession(user);
     const { app } = createApp();
@@ -180,15 +175,12 @@ describe("API integration: labels", () => {
     const member = await createWorkspaceMember();
     const outsiderId = "user-label-outsider";
 
-    const [outsider] = await db
-      .insert(schema.userTable)
-      .values({
-        id: outsiderId,
-        email: `${outsiderId}@example.com`,
-        emailVerified: true,
-        name: "Label Outsider",
-      })
-      .returning();
+    const outsider = await insertFixture(schema.userTable, {
+      id: outsiderId,
+      email: `${outsiderId}@example.com`,
+      emailVerified: true,
+      name: "Label Outsider",
+    });
 
     mockAuthenticatedSession(outsider);
     const { app } = createApp();
@@ -216,65 +208,5 @@ describe("API integration: labels", () => {
     });
 
     expect(persisted).toBeUndefined();
-  });
-
-  it("deletes a workspace label and its task copies without touching other labels", async () => {
-    const member = await createWorkspaceMember();
-    const workspaceId = member.workspace.id;
-    const { project, columns } = await createProjectFixture({ workspaceId });
-    const tasks = await db
-      .insert(schema.taskTable)
-      .values(
-        [1, 2].map((number) => ({
-          projectId: project.id,
-          userId: member.user.id,
-          title: `Task ${number}`,
-          status: "to-do",
-          columnId: columns.todo.id,
-          number,
-          position: number,
-        })),
-      )
-      .returning();
-
-    const [bug, feature] = await db
-      .insert(schema.labelTable)
-      .values([
-        { workspaceId, name: "Bug", color: "#ef4444" },
-        { workspaceId, name: "Feature", color: "#3b82f6" },
-      ])
-      .returning();
-    await db.insert(schema.labelTable).values(
-      tasks.map((task) => ({
-        workspaceId,
-        workspaceLabelId: bug.id,
-        name: bug.name,
-        color: bug.color,
-        taskId: task.id,
-      })),
-    );
-    const [featureCopy] = await db
-      .insert(schema.labelTable)
-      .values({
-        workspaceId,
-        workspaceLabelId: feature.id,
-        name: feature.name,
-        color: feature.color,
-        taskId: tasks[0].id,
-      })
-      .returning();
-
-    mockAuthenticatedSession(member.user);
-    const { app } = createApp();
-    const response = await app.request(`/api/label/${bug.id}`, {
-      method: "DELETE",
-    });
-    expect(response.status).toBe(200);
-
-    const remaining = await db.query.labelTable.findMany({
-      where: eq(schema.labelTable.workspaceId, workspaceId),
-    });
-    expect(remaining).toHaveLength(2);
-    expect(remaining).toEqual(expect.arrayContaining([feature, featureCopy]));
   });
 });

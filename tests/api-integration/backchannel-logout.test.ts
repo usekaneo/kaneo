@@ -11,6 +11,7 @@ import {
 } from "vite-plus/test";
 import { auth } from "../../apps/api/src/auth";
 import db, { schema } from "../../apps/api/src/database";
+import { insertFixture } from "./helpers/fixtures";
 import { createApp } from "../../apps/api/src/index";
 import {
   addUserConnection,
@@ -26,16 +27,12 @@ import {
 } from "./helpers/logout-token";
 
 async function seedUser(accountId?: string, providerId = "custom") {
-  const [user] = await db
-    .insert(schema.userTable)
-    .values({
-      id: `user-${randomUUID()}`,
-      email: `${randomUUID()}@example.com`,
-      emailVerified: true,
-      name: "Provider User",
-    })
-    .returning();
-  if (!user) throw new Error("Failed to seed user");
+  const user = await insertFixture(schema.userTable, {
+    id: `user-${randomUUID()}`,
+    email: `${randomUUID()}@example.com`,
+    emailVerified: true,
+    name: "Provider User",
+  });
   if (accountId) {
     await db.insert(schema.accountTable).values({
       accountId,
@@ -101,6 +98,8 @@ describe("API integration: back-channel logout", () => {
   it("ends every session of the subject, closes its realtime connections and keeps its API keys", async () => {
     const user = await seedUser("kc-user-1");
     const other = await seedUser("kc-user-2");
+    const github = await seedUser("kc-user-1", "github");
+    const githubSession = await seedSession(github.id);
     const providerSession = await seedSession(user.id, "kc-session-1");
     const appSession = await seedSession(user.id);
     const kept = await seedSession(other.id, "kc-session-3");
@@ -133,7 +132,7 @@ describe("API integration: back-channel logout", () => {
       );
 
       expect(response.status).toBe(200);
-      expect(await remainingSessionIds()).toEqual([kept]);
+      expect(await remainingSessionIds()).toEqual([kept, githubSession].sort());
       for (const socket of [providerSocket, appSocket])
         expect(socket.close).toHaveBeenCalledWith(
           SESSION_ENDED_CLOSE_CODE,
@@ -150,21 +149,6 @@ describe("API integration: back-channel logout", () => {
         removeUserConnection(user.id, connection);
       removeUserConnection(other.id, otherConnection);
     }
-  });
-
-  it("leaves users of other providers with the same account ID signed in", async () => {
-    const user = await seedUser("12345");
-    const githubUser = await seedUser("12345", "github");
-    await seedSession(user.id);
-    const kept = await seedSession(githubUser.id);
-
-    const response = await postLogoutToken(
-      createApp().app,
-      signLogoutToken(issuer, { sub: "12345" }),
-    );
-
-    expect(response.status).toBe(200);
-    expect(await remainingSessionIds()).toEqual([kept]);
   });
 
   it("ends only sessions and sockets matching both subject and provider session ID", async () => {

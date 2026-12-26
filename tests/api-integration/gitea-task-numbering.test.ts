@@ -56,23 +56,6 @@ async function setup() {
 }
 
 describe("Gitea import task numbers", () => {
-  it("advances the shared counter before a normal task is created", async () => {
-    const { user, project } = await setup();
-    expect(await importGiteaIssues(project.id)).toMatchObject({ imported: 1 });
-    const task = await createTask({
-      projectId: project.id,
-      currentUserId: user.id,
-      title: "Next",
-      status: "to-do",
-    });
-    expect(task.number).toBe(2);
-    expect(
-      await db.query.projectTable.findFirst({
-        where: eq(schema.projectTable.id, project.id),
-      }),
-    ).toHaveProperty("lastTaskNumber", 2);
-  });
-
   it("serializes import and concurrent ordinary creation through one counter", async () => {
     const { user, project } = await setup();
     const [imported] = await Promise.all([
@@ -110,8 +93,8 @@ describe("Gitea import task numbers", () => {
     expect(tasks.map((row) => row.number).sort()).toEqual([41, 42, 43]);
   });
 
-  it("never lowers a high-water counter when the highest task was deleted", async () => {
-    const { project } = await setup();
+  it("imports and creates tasks above the high-water mark after a deletion", async () => {
+    const { user, project } = await setup();
     await db
       .update(schema.projectTable)
       .set({ lastTaskNumber: 100 })
@@ -126,5 +109,12 @@ describe("Gitea import task numbers", () => {
         where: eq(schema.projectTable.id, project.id),
       }),
     ).toHaveProperty("lastTaskNumber", 101);
+    const task = await createTask({
+      projectId: project.id,
+      currentUserId: user.id,
+      title: "Next",
+      status: "to-do",
+    });
+    expect(task.number).toBe(102);
   });
 });

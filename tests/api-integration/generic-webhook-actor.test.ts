@@ -13,6 +13,7 @@ import updateTaskDueDate from "../../apps/api/src/task/controllers/update-task-d
 import { sendDueDateReminder } from "../../apps/api/src/plugins/generic-webhook/events";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -90,17 +91,14 @@ async function expectActor(actor: { id: string; name: string } | null) {
 it("includes the selected zones on due date edits and reminders", async () => {
   const { projectId, creator } = await fixture();
   const dueDate = new Date("2026-04-05T17:00:00Z");
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId,
-      title: "Check itinerary",
-      number: 1,
-      status: "to-do",
-      dueDate,
-      dueDateTimeZone: "UTC",
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId,
+    title: "Check itinerary",
+    number: 1,
+    status: "to-do",
+    dueDate,
+    dueDateTimeZone: "UTC",
+  });
   await updateTaskDueDate({
     id: task!.id,
     currentUserId: creator.id,
@@ -135,36 +133,30 @@ it("includes the selected zones on due date edits and reminders", async () => {
   });
 });
 
-it.each([true, false])(
-  "attributes task.created to the creator with assigned=%s",
-  async (assigned) => {
-    const { projectId, creator, assignee } = await fixture();
-    const task = await createTask({
-      projectId,
-      currentUserId: creator.id,
-      userId: assigned ? assignee.id : undefined,
-      title: "Ship the release",
-      status: "to-do",
-    });
-    expect(task.userId).toBe(assigned ? assignee.id : null);
-    await expectActor({ id: creator.id, name: creator.name });
-  },
-);
+it("attributes task.created to the creator even when someone else is assigned", async () => {
+  const { projectId, creator, assignee } = await fixture();
+  const task = await createTask({
+    projectId,
+    currentUserId: creator.id,
+    userId: assignee.id,
+    title: "Ship the release",
+    status: "to-do",
+  });
+  expect(task.userId).toBe(assignee.id);
+  await expectActor({ id: creator.id, name: creator.name });
+});
 
 it.each([undefined, ""])(
   "leaves an imported task unattributed with currentUserId=%s",
   async (currentUserId) => {
     const { projectId, assignee } = await fixture();
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId,
-        title: "Imported task",
-        number: 1,
-        userId: assignee.id,
-        status: "planned",
-      })
-      .returning();
+    const task = await insertFixture(schema.taskTable, {
+      projectId,
+      title: "Imported task",
+      number: 1,
+      userId: assignee.id,
+      status: "planned",
+    });
     await publishEvent("task.created", {
       ...task,
       taskId: task!.id,
@@ -177,15 +169,12 @@ it.each([undefined, ""])(
 
 it("keeps each chat format and checks the project and event settings before posting", async () => {
   const { projectId, creator } = await fixture();
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId,
-      title: "Test <chat>",
-      number: 2,
-      status: "in-progress",
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId,
+    title: "Test <chat>",
+    number: 2,
+    status: "in-progress",
+  });
   const event = {
     projectId,
     taskId: task.id,

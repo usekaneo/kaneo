@@ -5,6 +5,7 @@ import { formatIssueBody } from "../../apps/api/src/plugins/github/utils/format"
 import { handleIssueEdited } from "../../apps/api/src/plugins/github/webhooks/issue-edited";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -26,30 +27,24 @@ beforeEach(async () => {
 async function setup() {
   const { workspace } = await createWorkspaceMember();
   const { project } = await createProjectFixture({ workspaceId: workspace.id });
-  const [integration] = await db
-    .insert(schema.integrationTable)
-    .values({
-      projectId: project.id,
-      type: "github",
-      config: JSON.stringify({
-        repositoryOwner: "example",
-        repositoryName: "repo",
-        installationId: 10,
-        repositoryId: 20,
-        verifiedGithubAccountId: "123",
-        verifiedByUserId: "user",
-      }),
-    })
-    .returning();
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      title: "Linked",
-      description: "Original description",
-      number: 1,
-    })
-    .returning();
+  const integration = await insertFixture(schema.integrationTable, {
+    projectId: project.id,
+    type: "github",
+    config: JSON.stringify({
+      repositoryOwner: "example",
+      repositoryName: "repo",
+      installationId: 10,
+      repositoryId: 20,
+      verifiedGithubAccountId: "123",
+      verifiedByUserId: "user",
+    }),
+  });
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "Linked",
+    description: "Original description",
+    number: 1,
+  });
   const link = {
     id: "link",
     integrationId: integration.id,

@@ -1,23 +1,7 @@
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { createApp } from "../../apps/api/src/index";
 
-const originalNodeEnv = process.env.NODE_ENV;
-const originalClientUrl = process.env.KANEO_CLIENT_URL;
-const originalCorsOrigins = process.env.CORS_ORIGINS;
-
-function restore(key: string, value: string | undefined) {
-  if (value === undefined) {
-    delete process.env[key];
-  } else {
-    process.env[key] = value;
-  }
-}
-
-afterEach(() => {
-  restore("NODE_ENV", originalNodeEnv);
-  restore("KANEO_CLIENT_URL", originalClientUrl);
-  restore("CORS_ORIGINS", originalCorsOrigins);
-});
+afterEach(() => vi.unstubAllEnvs());
 
 async function originHeaderFor(requestOrigin: string) {
   const { app } = createApp();
@@ -29,43 +13,40 @@ async function originHeaderFor(requestOrigin: string) {
 
 describe("API integration: CORS origin policy", () => {
   it("refuses unconfigured cross-origin requests in production", async () => {
-    process.env.NODE_ENV = "production";
-    delete process.env.KANEO_CLIENT_URL;
-    delete process.env.CORS_ORIGINS;
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("KANEO_CLIENT_URL", undefined);
+    vi.stubEnv("CORS_ORIGINS", undefined);
 
     expect(await originHeaderFor("https://attacker.example")).toBeNull();
   });
 
   it("still reflects the origin in development", async () => {
-    process.env.NODE_ENV = "development";
-    delete process.env.KANEO_CLIENT_URL;
-    delete process.env.CORS_ORIGINS;
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("KANEO_CLIENT_URL", undefined);
+    vi.stubEnv("CORS_ORIGINS", undefined);
 
     expect(await originHeaderFor("http://localhost:5173")).toBe(
       "http://localhost:5173",
     );
   });
 
-  it("allows the configured client URL and refuses everything else", async () => {
-    process.env.NODE_ENV = "production";
-    process.env.KANEO_CLIENT_URL = "https://kaneo.example";
-    delete process.env.CORS_ORIGINS;
+  it("exposes health and rate limit headers only to the configured browser origin", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("KANEO_CLIENT_URL", "https://kaneo.example");
+    vi.stubEnv("CORS_ORIGINS", undefined);
 
-    expect(await originHeaderFor("https://kaneo.example")).toBe(
-      "https://kaneo.example",
-    );
-    expect(await originHeaderFor("https://attacker.example")).toBeNull();
-  });
-
-  it("lets browser clients read the rate limit headers", async () => {
-    process.env.NODE_ENV = "production";
-    process.env.KANEO_CLIENT_URL = "https://kaneo.example";
-    delete process.env.CORS_ORIGINS;
     const { app } = createApp();
 
     const response = await app.request("/api/health", {
       headers: { origin: "https://kaneo.example" },
     });
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ status: "ok" });
+    expect(response.headers.get("access-control-allow-origin")).toBe(
+      "https://kaneo.example",
+    );
+    expect(await originHeaderFor("https://attacker.example")).toBeNull();
 
     const exposed = response.headers
       .get("access-control-expose-headers")
@@ -82,9 +63,9 @@ describe("API integration: CORS origin policy", () => {
   });
 
   it("honours a comma-separated CORS_ORIGINS allowlist", async () => {
-    process.env.NODE_ENV = "production";
-    delete process.env.KANEO_CLIENT_URL;
-    process.env.CORS_ORIGINS = "https://a.example, https://b.example";
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("KANEO_CLIENT_URL", undefined);
+    vi.stubEnv("CORS_ORIGINS", "https://a.example, https://b.example");
 
     expect(await originHeaderFor("https://b.example")).toBe(
       "https://b.example",

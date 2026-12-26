@@ -6,6 +6,7 @@ import { createApp } from "../../apps/api/src/index";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -64,15 +65,12 @@ it("checks a compact 10,001-row precondition in the requested project without ra
   ).toBe(400);
   // A concurrent insert, status change, or position edit elsewhere in the
   // affected groups must invalidate the entire move.
-  const [inserted] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      number: 10002,
-      title: "New",
-      status: "archived",
-    })
-    .returning();
+  const inserted = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    number: 10002,
+    title: "New",
+    status: "archived",
+  });
   expect((await submit()).status).toBe(409);
   await db.delete(schema.taskTable).where(eq(schema.taskTable.id, inserted.id));
   const remote = eq(schema.taskTable.id, "large-10001");

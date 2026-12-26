@@ -8,6 +8,7 @@ import { handleGitlabPush } from "../../apps/api/src/plugins/gitlab/webhooks/pus
 import moveTask from "../../apps/api/src/task/controllers/move-task";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -48,47 +49,41 @@ it.each([
     const { project: destination } = await createProjectFixture({
       workspaceId: workspace.id,
     });
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        number: 1,
-        title: "card",
-        status: "done",
-      })
-      .returning();
-    const [integration] = await db
-      .insert(schema.integrationTable)
-      .values({
-        projectId: project.id,
-        type: provider,
-        config: JSON.stringify({
-          baseUrl: "https://git.example",
-          accessToken: "test-only",
-          repositoryOwner: "owner",
-          repositoryName: "repo",
-          projectPath: "owner/repo",
-          installationId: 10,
-          repositoryId: 20,
-          verifiedGithubAccountId: "123",
-          verifiedByUserId: user.id,
-          branchPattern: "{slug}-{number}",
-          ...(race === "excluded"
-            ? {
-                syncRules: {
-                  outgoing: {
-                    mode: "labels",
-                    match: "any",
-                    labels: ["missing"],
-                  },
-                  incoming: { mode: "all" },
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      number: 1,
+      title: "card",
+      status: "done",
+    });
+    const integration = await insertFixture(schema.integrationTable, {
+      projectId: project.id,
+      type: provider,
+      config: JSON.stringify({
+        baseUrl: "https://git.example",
+        accessToken: "test-only",
+        repositoryOwner: "owner",
+        repositoryName: "repo",
+        projectPath: "owner/repo",
+        installationId: 10,
+        repositoryId: 20,
+        verifiedGithubAccountId: "123",
+        verifiedByUserId: user.id,
+        branchPattern: "{slug}-{number}",
+        ...(race === "excluded"
+          ? {
+              syncRules: {
+                outgoing: {
+                  mode: "labels",
+                  match: "any",
+                  labels: ["missing"],
                 },
-              }
-            : {}),
-          statusTransitions: { onBranchPush: "in-progress" },
-        }),
-      })
-      .returning();
+                incoming: { mode: "all" },
+              },
+            }
+          : {}),
+        statusTransitions: { onBranchPush: "in-progress" },
+      }),
+    });
     if (race === "paused")
       await db.insert(schema.externalLinkTable).values({
         taskId: task.id,
@@ -158,7 +153,7 @@ it.each([
             ref: request.ref,
             after: "abc",
             project: {
-              id: 20,
+              name: "repo",
               path_with_namespace: "owner/repo",
               web_url: "https://git.example/owner/repo",
             },

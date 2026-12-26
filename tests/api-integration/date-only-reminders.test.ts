@@ -16,6 +16,7 @@ import { checkProjectWebhookReminders } from "../../apps/api/src/scheduler/proje
 import { dueDateExpiration } from "../../apps/api/src/task/due-date-expiration";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -55,20 +56,17 @@ async function seedReminder({
     workspaceId: workspace.id,
   });
   const column = completed ? columns.done : columns.todo;
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      title: "Due all day",
-      projectId: project.id,
-      userId: user.id,
-      columnId: column.id,
-      status: column.slug,
-      number: 1,
-      dueDate: new Date(dueDate),
-      dueDateTimeZone,
-      createdAt: new Date(createdAt),
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    title: "Due all day",
+    projectId: project.id,
+    userId: user.id,
+    columnId: column.id,
+    status: column.slug,
+    number: 1,
+    dueDate: new Date(dueDate),
+    dueDateTimeZone,
+    createdAt: new Date(createdAt),
+  });
 
   if (leadTimeMinutes !== null) {
     await db.insert(schema.userNotificationPreferenceTable).values({

@@ -247,23 +247,6 @@ describe("Tangled periodic reconciliation", () => {
     );
   });
 
-  it("logs a safe category when a scheduled scan fails", async () => {
-    await createTangledFixture();
-    upstream.failedHost = "api.tangled.example";
-    const logs = vi.spyOn(console, "error").mockImplementation(() => {});
-
-    await expect(reconcileTangledRepositories()).resolves.toEqual({
-      degraded: true,
-    });
-    expect(logs).toHaveBeenCalledWith("Tangled processing failed", {
-      stage: "reconciliation",
-      category: "unexpected",
-    });
-    expect(JSON.stringify(logs.mock.calls)).not.toContain(
-      "private-upstream-error",
-    );
-  });
-
   it("does not let one failed integration prevent another from recovering", async () => {
     const failed = await createTangledFixture();
     const healthy = await createTangledFixture();
@@ -277,9 +260,18 @@ describe("Tangled periodic reconciliation", () => {
       })
       .where(eq(schema.integrationTable.id, failed.integration.id));
     upstream.failedHost = "failed.tangled.example";
+    const logs = vi.spyOn(console, "error").mockImplementation(() => {});
+
     await expect(reconcileTangledRepositories()).resolves.toEqual({
       degraded: true,
     });
+    expect(logs).toHaveBeenCalledWith("Tangled processing failed", {
+      stage: "reconciliation",
+      category: "unexpected",
+    });
+    expect(JSON.stringify(logs.mock.calls)).not.toContain(
+      "private-upstream-error",
+    );
     expect(await db.query.externalLinkTable.findMany()).toMatchObject([
       { integrationId: healthy.integration.id },
     ]);

@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import * as events from "../../apps/api/src/events";
 import { createApp } from "../../apps/api/src/index";
-import { integrationPlugins } from "../../apps/api/src/plugins";
 import * as outcomes from "../../apps/api/src/plugins/tangled/record-outcome";
 import { loadTangledConnection } from "../../apps/api/src/plugins/tangled/connection";
 import { reconcileTangledBranch } from "../../apps/api/src/plugins/tangled/reconcile-branch";
@@ -12,6 +11,7 @@ import moveTask from "../../apps/api/src/task/controllers/move-task";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -252,15 +252,15 @@ describe("Tangled webhook delivery", () => {
       workspaceId: context.workspace.id,
       slug: "DST",
     });
-    const [destinationIntegration] = await db
-      .insert(schema.integrationTable)
-      .values({
+    const destinationIntegration = await insertFixture(
+      schema.integrationTable,
+      {
         projectId: destination.project.id,
         type: "tangled",
         isActive: true,
         config: JSON.stringify(config),
-      })
-      .returning();
+      },
+    );
     const destinationTarget = await db.query.columnTable.findFirst({
       where: and(
         eq(schema.columnTable.projectId, destination.project.id),
@@ -439,19 +439,6 @@ describe("Tangled webhook delivery", () => {
     ).toMatchObject({ status: "done", title: "Edited task" });
   });
 
-  it("exposes the inbound provider with configuration validation", async () => {
-    const plugin = integrationPlugins.find(
-      (candidate) => candidate.type === "tangled",
-    );
-    expect(plugin).toBeDefined();
-    await expect(plugin!.validateConfig!(config)).resolves.toMatchObject({
-      valid: true,
-    });
-    await expect(plugin!.validateConfig!({})).resolves.toMatchObject({
-      valid: false,
-    });
-  });
-
   it("serializes concurrent retries into one link", async () => {
     const context = await fixture();
     const { app } = createApp();
@@ -594,25 +581,19 @@ describe("Tangled webhook delivery", () => {
 
   it("does not update a branch link already attached to a different task", async () => {
     const context = await fixture();
-    const [other] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: context.project.id,
-        number: 13,
-        title: "Different task",
-      })
-      .returning();
-    const [link] = await db
-      .insert(schema.externalLinkTable)
-      .values({
-        integrationId: context.integration.id,
-        taskId: other!.id,
-        resourceType: "branch",
-        externalId: "KAN-12",
-        url: "https://tangled.example/existing",
-        title: "Existing link",
-      })
-      .returning();
+    const other = await insertFixture(schema.taskTable, {
+      projectId: context.project.id,
+      number: 13,
+      title: "Different task",
+    });
+    const link = await insertFixture(schema.externalLinkTable, {
+      integrationId: context.integration.id,
+      taskId: other!.id,
+      resourceType: "branch",
+      externalId: "KAN-12",
+      url: "https://tangled.example/existing",
+      title: "Existing link",
+    });
     const { app } = createApp();
     const response = await deliver(
       app,

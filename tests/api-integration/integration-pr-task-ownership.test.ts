@@ -11,6 +11,7 @@ import { handleGitlabMergeRequestClosed } from "../../apps/api/src/plugins/gitla
 import moveTask from "../../apps/api/src/task/controllers/move-task";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -81,53 +82,47 @@ it.each(cases)(
       .update(schema.projectTable)
       .set({ lastTaskNumber: 1 })
       .where(eq(schema.projectTable.id, project.id));
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        number: 1,
-        title: "card",
-        status:
-          scenario === "same status"
-            ? action === "opened"
-              ? "in-progress"
-              : "done"
-            : "to-do",
-        position: 0,
-      })
-      .returning();
-    const [integration] = await db
-      .insert(schema.integrationTable)
-      .values({
-        projectId: project.id,
-        type: provider,
-        config: JSON.stringify({
-          baseUrl: "https://git.example",
-          accessToken: "test-only",
-          repositoryOwner: "owner",
-          repositoryName: "repo",
-          projectPath: "owner/repo",
-          installationId: 10,
-          repositoryId: 20,
-          verifiedGithubAccountId: "123",
-          verifiedByUserId: user.id,
-          branchPattern: "{slug}-{number}",
-          ...(scenario === "excluded"
-            ? {
-                syncRules: {
-                  outgoing: {
-                    mode: "labels",
-                    match: "any",
-                    labels: ["missing"],
-                  },
-                  incoming: { mode: "all" },
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      number: 1,
+      title: "card",
+      status:
+        scenario === "same status"
+          ? action === "opened"
+            ? "in-progress"
+            : "done"
+          : "to-do",
+      position: 0,
+    });
+    const integration = await insertFixture(schema.integrationTable, {
+      projectId: project.id,
+      type: provider,
+      config: JSON.stringify({
+        baseUrl: "https://git.example",
+        accessToken: "test-only",
+        repositoryOwner: "owner",
+        repositoryName: "repo",
+        projectPath: "owner/repo",
+        installationId: 10,
+        repositoryId: 20,
+        verifiedGithubAccountId: "123",
+        verifiedByUserId: user.id,
+        branchPattern: "{slug}-{number}",
+        ...(scenario === "excluded"
+          ? {
+              syncRules: {
+                outgoing: {
+                  mode: "labels",
+                  match: "any",
+                  labels: ["missing"],
                 },
-              }
-            : {}),
-          statusTransitions: { onPROpen: "in-progress", onPRMerge: "done" },
-        }),
-      })
-      .returning();
+                incoming: { mode: "all" },
+              },
+            }
+          : {}),
+        statusTransitions: { onPROpen: "in-progress", onPRMerge: "done" },
+      }),
+    });
     if (scenario === "paused")
       await db.insert(schema.externalLinkTable).values({
         taskId: task.id,
@@ -292,7 +287,10 @@ it.each(cases)(
         action === "merged"
       ) {
         expect(links).toHaveLength(1);
-        expect(JSON.parse(links[0].metadata!).state).toBe(
+        const metadata = links[0]?.metadata;
+        if (!metadata)
+          throw new Error("Expected the existing pull request state");
+        expect(JSON.parse(metadata).state).toBe(
           provider === "gitlab" ? "opened" : "open",
         );
       } else {

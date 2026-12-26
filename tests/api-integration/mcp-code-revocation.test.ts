@@ -52,14 +52,14 @@ async function approve() {
   expect(decision.status).toBe(200);
   const { redirect } = (await decision.json()) as { redirect: string };
   const code = new URL(redirect).searchParams.get("code");
-  expect(code).toBeTruthy();
+  if (!code) throw new Error("Missing authorization code");
   const redeem = () =>
     mcp.request("/mcp/token", {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         grant_type: "authorization_code",
-        code: code!,
+        code,
         client_id: client.clientId,
         redirect_uri: redirectUri,
         code_verifier: verifier,
@@ -157,7 +157,7 @@ async function waitForBlockedUserLocks(total: number) {
           AND wait_event_type = 'Lock'
           AND query LIKE '%"user"%'
       `);
-      expect(result.rows[0].total).toBe(total);
+      expect(result.rows).toEqual([{ total }]);
     },
     { timeout: 5_000, interval: 25 },
   );
@@ -221,21 +221,25 @@ describe("MCP code redemption and concurrent session revocation", () => {
             ),
           });
         const blocker = await getDatabasePool().connect();
-        const pending: Promise<Response>[] = [];
+        let redemptionRequest: ReturnType<typeof redeem> | undefined;
+        let revocationRequest: ReturnType<typeof revoke> | undefined;
         try {
           await blocker.query("BEGIN");
           await blocker.query(
             'SELECT id FROM "user" WHERE id = $1 FOR UPDATE',
             [user.userId],
           );
-          pending.push(first === "redemption" ? redeem() : revoke());
+          if (first === "redemption") redemptionRequest = redeem();
+          else revocationRequest = revoke();
           await waitForBlockedUserLocks(1);
-          pending.push(first === "redemption" ? revoke() : redeem());
+          redemptionRequest ??= redeem();
+          revocationRequest ??= revoke();
           await waitForBlockedUserLocks(2);
           await blocker.query("COMMIT");
-          const responses = await Promise.all(pending);
-          const redemption = responses[first === "redemption" ? 0 : 1];
-          const revocation = responses[first === "redemption" ? 1 : 0];
+          const [redemption, revocation] = await Promise.all([
+            redemptionRequest,
+            revocationRequest,
+          ]);
           expect(revocation.status).toBe(200);
           expect(redemption.status).toBe(first === "redemption" ? 200 : 400);
           const sessions = await db
@@ -243,14 +247,14 @@ describe("MCP code redemption and concurrent session revocation", () => {
             .from(schema.sessionTable)
             .where(eq(schema.sessionTable.userId, user.userId));
           expect(sessions.some((row) => row.id === session.id)).toBe(false);
-          if (operation === "revoke-other") {
+          if (current) {
             expect(sessions).toEqual([
-              expect.objectContaining({ token: current!.token }),
+              expect.objectContaining({ token: current.token }),
             ]);
             expect(
               (
                 await app.request("/api/workspace", {
-                  headers: { authorization: `Bearer ${current!.token}` },
+                  headers: { authorization: `Bearer ${current.token}` },
                 })
               ).status,
             ).toBe(200);
@@ -277,7 +281,7 @@ describe("MCP code redemption and concurrent session revocation", () => {
         } finally {
           await blocker.query("ROLLBACK");
           blocker.release();
-          await Promise.allSettled(pending);
+          await Promise.allSettled([redemptionRequest, revocationRequest]);
         }
       },
     );
@@ -295,13 +299,8 @@ describe("MCP code redemption and concurrent session revocation", () => {
         .select()
         .from(schema.sessionTable)
         .where(eq(schema.sessionTable.userId, unrelated.userId));
-      const second = await auth.api.signInEmail({
-        body: {
-          email: "mcp-user@example.com",
-          password: "correct horse battery staple",
-        },
-      });
-      await db
+      // signUpWithSession creates the signup session and then signs in again.
+      const expired = await db
         .update(schema.sessionTable)
         .set({ expiresAt: new Date(Date.now() - 60_000) })
         .where(
@@ -309,8 +308,9 @@ describe("MCP code redemption and concurrent session revocation", () => {
             eq(schema.sessionTable.userId, user.userId),
             ne(schema.sessionTable.token, session.token),
           ),
-        );
-      expect(second.token).not.toBe(session.token);
+        )
+        .returning({ id: schema.sessionTable.id });
+      expect(expired.length).toBeGreaterThan(0);
       const headers = new Headers(
         transport === "bearer"
           ? { authorization: `Bearer ${session.token}` }

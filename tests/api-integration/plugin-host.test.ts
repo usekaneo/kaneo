@@ -20,6 +20,7 @@ import { clearLoadedPlugins } from "../../apps/api/src/plugin-host/registry";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -152,16 +153,13 @@ async function workspaceWithAdmin() {
   const { project, columns } = await createProjectFixture({
     workspaceId: owner.workspace.id,
   });
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      columnId: columns.todo.id,
-      title: "Plugin task",
-      status: "to-do",
-      number: 1,
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    columnId: columns.todo.id,
+    title: "Plugin task",
+    status: "to-do",
+    number: 1,
+  });
   return { ...owner, project, task: task! };
 }
 
@@ -522,7 +520,7 @@ describe("plugin host API", () => {
 });
 
 describe("official plugins", () => {
-  it("is on in workspaces that never changed it", async () => {
+  it("defaults to on and stays enabled after a settings-only change", async () => {
     const first = await workspaceWithAdmin();
     const second = await workspaceWithAdmin();
     mockAuthenticatedSession(first.user);
@@ -545,15 +543,9 @@ describe("official plugins", () => {
     expect(officialEvents()).toEqual([first.workspace.id]);
     expect(receivedEvents()).toEqual([]);
     expect(await db.select().from(schema.workspacePluginTable)).toEqual([]);
-  });
-
-  it("keeps an official plugin on when only its settings change", async () => {
-    const { user, workspace } = await workspaceWithAdmin();
-    mockAuthenticatedSession(user);
-    const { app } = createApp();
 
     const saved = await app.request(
-      `/api/plugins/${OFFICIAL_ID}/workspace/${workspace.id}`,
+      `/api/plugins/${OFFICIAL_ID}/workspace/${first.workspace.id}`,
       json("PUT", { settings: { label: "Roadmap" } }),
     );
     expect(await saved.json()).toEqual({
