@@ -6,6 +6,7 @@ import { createApp } from "../../apps/api/src/index";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -24,19 +25,16 @@ async function setup() {
     workspaceId: member.workspace.id,
   });
   mockAuthenticatedSession(member.user);
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      columnId: columns.todo.id,
-      title: "Original",
-      description: "Old body",
-      priority: "medium",
-      status: "to-do",
-      number: 1,
-      position: 1,
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    columnId: columns.todo.id,
+    title: "Original",
+    description: "Old body",
+    priority: "medium",
+    status: "to-do",
+    number: 1,
+    position: 1,
+  });
   const { app } = createApp();
   const update = (values: Record<string, unknown>) =>
     app.request(`/api/task/${task.id}`, {
@@ -128,10 +126,5 @@ describe("general task update integration events", () => {
         newDescription: "",
       }),
     );
-  });
-  it("does not publish changes for rejected updates", async () => {
-    const { update } = await setup();
-    expect((await update({ title: "Invalid", position: -1 })).status).toBe(400);
-    expect(publishEvent).not.toHaveBeenCalled();
   });
 });

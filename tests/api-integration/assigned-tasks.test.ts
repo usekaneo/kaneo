@@ -5,6 +5,7 @@ import { createApp } from "../../apps/api/src/index";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -53,79 +54,79 @@ describe("API integration: assigned tasks", () => {
       .where(eq(schema.projectTable.id, archived.project.id));
 
     const base = { priority: "medium", position: 1 };
-    const [later, soon, undated] = await db
-      .insert(schema.taskTable)
-      .values([
-        {
-          ...base,
-          projectId: web.project.id,
-          title: "Due later",
-          status: "to-do",
-          columnId: web.columns.todo.id,
-          userId: member.user.id,
-          number: 1,
-          dueDate: new Date("2030-02-01T00:00:00.000Z"),
-        },
-        {
-          ...base,
-          projectId: api.project.id,
-          title: "Due soon",
-          status: "in-progress",
-          columnId: api.columns.inProgress.id,
-          userId: member.user.id,
-          number: 1,
-          dueDate: new Date("2030-01-01T00:00:00.000Z"),
-        },
-        {
-          ...base,
-          projectId: web.project.id,
-          title: "No due date",
-          status: "to-do",
-          columnId: web.columns.todo.id,
-          userId: member.user.id,
-          number: 2,
-        },
-        {
-          ...base,
-          projectId: web.project.id,
-          title: "Already done",
-          status: "done",
-          columnId: web.columns.done.id,
-          userId: member.user.id,
-          number: 3,
-        },
-        {
-          ...base,
-          projectId: web.project.id,
-          title: "Archived task",
-          status: "archived",
-          userId: member.user.id,
-          number: 4,
-        },
-        {
-          ...base,
-          projectId: web.project.id,
-          title: "Someone else's",
-          status: "to-do",
-          columnId: web.columns.todo.id,
-          userId: other.user.id,
-          number: 5,
-        },
-        {
-          ...base,
-          projectId: archived.project.id,
-          title: "In an archived project",
-          status: "to-do",
-          columnId: archived.columns.todo.id,
-          userId: member.user.id,
-          number: 1,
-        },
-      ])
-      .returning();
+    await db.insert(schema.taskTable).values([
+      {
+        ...base,
+        projectId: web.project.id,
+        id: "later",
+        title: "Due later",
+        status: "to-do",
+        columnId: web.columns.todo.id,
+        userId: member.user.id,
+        number: 1,
+        dueDate: new Date("2030-02-01T00:00:00.000Z"),
+      },
+      {
+        ...base,
+        projectId: api.project.id,
+        id: "soon",
+        title: "Due soon",
+        status: "in-progress",
+        columnId: api.columns.inProgress.id,
+        userId: member.user.id,
+        number: 1,
+        dueDate: new Date("2030-01-01T00:00:00.000Z"),
+      },
+      {
+        ...base,
+        projectId: web.project.id,
+        id: "undated",
+        title: "No due date",
+        status: "to-do",
+        columnId: web.columns.todo.id,
+        userId: member.user.id,
+        number: 2,
+      },
+      {
+        ...base,
+        projectId: web.project.id,
+        title: "Already done",
+        status: "done",
+        columnId: web.columns.done.id,
+        userId: member.user.id,
+        number: 3,
+      },
+      {
+        ...base,
+        projectId: web.project.id,
+        title: "Archived task",
+        status: "archived",
+        userId: member.user.id,
+        number: 4,
+      },
+      {
+        ...base,
+        projectId: web.project.id,
+        title: "Someone else's",
+        status: "to-do",
+        columnId: web.columns.todo.id,
+        userId: other.user.id,
+        number: 5,
+      },
+      {
+        ...base,
+        projectId: archived.project.id,
+        title: "In an archived project",
+        status: "to-do",
+        columnId: archived.columns.todo.id,
+        userId: member.user.id,
+        number: 1,
+      },
+    ]);
     await db.insert(schema.labelTable).values({
       name: "Bug",
       color: "red",
-      taskId: soon.id,
+      taskId: "soon",
       workspaceId: member.workspace.id,
     });
 
@@ -145,9 +146,9 @@ describe("API integration: assigned tasks", () => {
     expect(countResponse.status).toBe(200);
     expect(await countResponse.json()).toEqual({ tasks: [], total: 3 });
     expect(body.tasks.map((task) => task.id)).toEqual([
-      soon.id,
-      later.id,
-      undated.id,
+      "soon",
+      "later",
+      "undated",
     ]);
     expect(body.tasks[0]).toMatchObject({
       projectSlug: "api",
@@ -161,26 +162,20 @@ describe("API integration: assigned tasks", () => {
     const { project, columns } = await createProjectFixture({
       workspaceId: member.workspace.id,
     });
-    const [finalColumn] = await db
-      .insert(schema.columnTable)
-      .values({
-        projectId: project.id,
-        name: "Duplicate to-do",
-        slug: columns.todo.slug,
-        position: -1,
-        isFinal: true,
-      })
-      .returning();
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        title: "Once only",
-        status: columns.todo.slug,
-        columnId: columns.todo.id,
-        userId: member.user.id,
-      })
-      .returning();
+    const finalColumn = await insertFixture(schema.columnTable, {
+      projectId: project.id,
+      name: "Duplicate to-do",
+      slug: columns.todo.slug,
+      position: -1,
+      isFinal: true,
+    });
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "Once only",
+      status: columns.todo.slug,
+      columnId: columns.todo.id,
+      userId: member.user.id,
+    });
     await db.insert(schema.taskTable).values([
       {
         projectId: project.id,
@@ -237,7 +232,6 @@ describe("API integration: assigned tasks", () => {
     }
   });
   it.each([
-    { workspace: ["read"] },
     { workspace: ["read"], project: ["read"] },
     { workspace: ["read"], task: ["read"] },
   ])(

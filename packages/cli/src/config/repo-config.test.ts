@@ -6,7 +6,6 @@ import {
   mergeRepoLink,
   parseRepoConfigObject,
   removeRepoLink,
-  serializeRepoConfig,
 } from "./repo-config.js";
 
 describe("findRepoConfig", () => {
@@ -57,41 +56,26 @@ describe("linkFilePath", () => {
 });
 
 describe("parseRepoConfigObject", () => {
-  it("distinguishes missing, valid and invalid files", () => {
-    expect(parseRepoConfigObject(undefined)).toEqual({ kind: "missing" });
+  it("allows blank files but rejects broken JSON and arrays", () => {
     expect(parseRepoConfigObject("")).toEqual({ kind: "ok", value: {} });
-    expect(parseRepoConfigObject('{"a":1}')).toEqual({
-      kind: "ok",
-      value: { a: 1 },
-    });
     expect(parseRepoConfigObject("[1]")).toEqual({ kind: "invalid" });
     expect(parseRepoConfigObject("{nope")).toEqual({ kind: "invalid" });
   });
 });
 
-describe("mergeRepoLink", () => {
-  it("keeps keys written by other tools and their order", () => {
+describe("repository links", () => {
+  it("keeps keys written by other tools through linking and unlinking", () => {
     const merged = mergeRepoLink(
       { project: "OLD", board: "main", workspace: "ws_old" },
       { workspace: "ws_1", project: "KAN" },
     );
-    expect(serializeRepoConfig(merged)).toBe(
-      '{\n  "project": "KAN",\n  "board": "main",\n  "workspace": "ws_1"\n}\n',
-    );
-  });
-
-  it("creates a new file with only the workspace and project", () => {
-    expect(
-      mergeRepoLink(undefined, { workspace: "ws_1", project: "KAN" }),
-    ).toEqual({ workspace: "ws_1", project: "KAN" });
-  });
-});
-
-describe("removeRepoLink", () => {
-  it("removes only the link keys", () => {
-    const value = { workspace: "ws_1", project: "KAN", board: "main" };
-    expect(hasRepoLink(value)).toBe(true);
-    expect(removeRepoLink(value)).toEqual({ board: "main" });
+    expect(merged).toEqual({
+      project: "KAN",
+      board: "main",
+      workspace: "ws_1",
+    });
+    expect(hasRepoLink(merged)).toBe(true);
+    expect(removeRepoLink(merged)).toEqual({ board: "main" });
   });
 
   it("returns nothing when no other keys remain", () => {

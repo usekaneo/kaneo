@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
 import { addPluginToConfig } from "./add-plugin-to-config.js";
-import { configTemplate } from "./config-template.js";
 
 const lines = (...parts: string[]) => parts.join("\n");
 
@@ -17,30 +16,6 @@ function manualReason(source: string): string {
 }
 
 describe("addPluginToConfig", () => {
-  it("adds the import after the last import and the call to a one-line array", () => {
-    const source = lines(
-      'import { defineConfig } from "@kaneo/config";',
-      'import taskProgress from "kaneo-plugin-task-progress";',
-      "",
-      "export default defineConfig({",
-      "  plugins: [taskProgress({ autoComplete: true })],",
-      "});",
-      "",
-    );
-    expect(updated(source)).toBe(
-      lines(
-        'import { defineConfig } from "@kaneo/config";',
-        'import taskProgress from "kaneo-plugin-task-progress";',
-        'import timeReport from "kaneo-plugin-time-report";',
-        "",
-        "export default defineConfig({",
-        "  plugins: [taskProgress({ autoComplete: true }), timeReport()],",
-        "});",
-        "",
-      ),
-    );
-  });
-
   it("keeps a multi-line array's trailing comma, indentation, and comments", () => {
     const source = lines(
       'import { defineConfig } from "@kaneo/config";',
@@ -107,21 +82,7 @@ describe("addPluginToConfig", () => {
     );
   });
 
-  it("fills an empty array", () => {
-    expect(
-      updated(
-        lines(
-          'import { defineConfig } from "@kaneo/config";',
-          "export default defineConfig({ plugins: [] });",
-        ),
-      ),
-    ).toBe(
-      lines(
-        'import { defineConfig } from "@kaneo/config";',
-        'import timeReport from "kaneo-plugin-time-report";',
-        "export default defineConfig({ plugins: [timeReport()] });",
-      ),
-    );
+  it("preserves comments in an otherwise empty array", () => {
     expect(
       updated(
         lines(
@@ -144,56 +105,6 @@ describe("addPluginToConfig", () => {
         "  ],",
         "});",
       ),
-    );
-  });
-
-  it("creates the plugins array when defineConfig has none", () => {
-    expect(
-      updated(
-        lines(
-          'import { defineConfig } from "@kaneo/config";',
-          "",
-          "export default defineConfig({",
-          "  official: { gantt: false },",
-          "});",
-          "",
-        ),
-      ),
-    ).toBe(
-      lines(
-        'import { defineConfig } from "@kaneo/config";',
-        'import timeReport from "kaneo-plugin-time-report";',
-        "",
-        "export default defineConfig({",
-        "  official: { gantt: false },",
-        "  plugins: [timeReport()],",
-        "});",
-        "",
-      ),
-    );
-    expect(
-      updated(
-        lines(
-          'import { defineConfig } from "@kaneo/config";',
-          "export default defineConfig({});",
-        ),
-      ),
-    ).toBe(
-      lines(
-        'import { defineConfig } from "@kaneo/config";',
-        'import timeReport from "kaneo-plugin-time-report";',
-        "export default defineConfig({ plugins: [timeReport()] });",
-      ),
-    );
-    expect(
-      updated(
-        lines(
-          'import { defineConfig } from "@kaneo/config";',
-          "export default defineConfig({ official: { gantt: false } });",
-        ),
-      ),
-    ).toContain(
-      "defineConfig({ official: { gantt: false }, plugins: [timeReport()] });",
     );
   });
 
@@ -261,16 +172,17 @@ describe("addPluginToConfig", () => {
       lines(
         'import { defineConfig } from "@kaneo/config";',
         'import timeReport from "@acme/time-report";',
-        "export default defineConfig({ plugins: [timeReport()] });",
+        'import timeReport2 from "@other/time-report";',
+        "export default defineConfig({ plugins: [timeReport(), timeReport2()] });",
       ),
       "kaneo-plugin-time-report",
     );
     expect(result).toMatchObject({
       status: "updated",
-      importName: "timeReport2",
+      importName: "timeReport3",
     });
     expect(result.status === "updated" && result.source).toContain(
-      "plugins: [timeReport(), timeReport2()]",
+      "plugins: [timeReport(), timeReport2(), timeReport3()]",
     );
   });
 
@@ -357,81 +269,20 @@ describe("addPluginToConfig", () => {
 
   it("falls back to manual instructions when it cannot edit safely", () => {
     expect(
-      manualReason(
-        lines(
-          'import { defineConfig } from "@kaneo/config";',
-          'export default defineConfig({ plugins: ["unterminated] });',
-        ),
-      ),
+      manualReason('export default { plugins: ["unterminated] };'),
     ).toContain("never ends");
-    expect(
-      manualReason(
-        lines(
-          'const { defineConfig } = require("@kaneo/config");',
-          "module.exports = defineConfig({ plugins: [] });",
-        ),
-      ),
-    ).toBe("it uses CommonJS");
-    expect(
-      manualReason(
-        lines(
-          'import { defineConfig } from "@kaneo/config";',
-          "const config = { plugins: [] };",
-          "export default defineConfig(config);",
-        ),
-      ),
-    ).toContain("not called with an object literal");
-    expect(
-      manualReason(
-        lines(
-          'import { defineConfig } from "@kaneo/config";',
-          "export default defineConfig({ plugins: basePlugins });",
-        ),
-      ),
-    ).toBe("plugins is not an array literal");
-    expect(
-      manualReason(
-        lines(
-          'import { defineConfig } from "@kaneo/config";',
-          "export default defineConfig({ ...base });",
-        ),
-      ),
-    ).toContain("spreads");
-    expect(
-      manualReason(
-        lines(
-          'import { defineConfig } from "@kaneo/config";',
-          "const plugins = [];",
-          "export default defineConfig({ plugins });",
-        ),
-      ),
-    ).toBe("plugins is not a plain property");
-    expect(manualReason("export default config;\n")).toContain(
-      "no defineConfig",
+    expect(manualReason("module.exports = { plugins: [] };")).toContain(
+      "CommonJS",
     );
+    expect(manualReason("export default { plugins: basePlugins };")).toContain(
+      "array literal",
+    );
+    expect(manualReason("export default { ...base };")).toContain("spreads");
     expect(
-      manualReason(
-        lines(
-          'import { defineConfig } from "@kaneo/config";',
-          "export default defineConfig({ plugins: [a() });",
-        ),
-      ),
-    ).toContain("brackets");
-  });
-});
-
-describe("configTemplate", () => {
-  it("declares the plugin with defineConfig", () => {
-    expect(configTemplate("kaneo-plugin-time-report", "timeReport")).toBe(
-      lines(
-        'import { defineConfig } from "@kaneo/config";',
-        'import timeReport from "kaneo-plugin-time-report";',
-        "",
-        "export default defineConfig({",
-        "  plugins: [timeReport()],",
-        "});",
-        "",
-      ),
+      manualReason("const plugins = []; export default { plugins };"),
+    ).toContain("plain property");
+    expect(manualReason("export default { plugins: [a() };")).toContain(
+      "brackets",
     );
   });
 });

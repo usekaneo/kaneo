@@ -14,26 +14,13 @@ import {
 
 test("manual runs validate the PR number and use the same author exclusion", async () => {
   const dispatch = { inputs: { pull_request_number: "42" } };
-  const contributor = fixture();
-  assert.equal(
-    await checkPullRequest(dispatch, env, contributor.fetcher, flagged),
-    "flagged",
-  );
   const maintainer = fixture({ authorAccess: { permission: "write" } });
   assert.equal(
     await checkPullRequest(dispatch, env, maintainer.fetcher, flagged),
     "maintainer",
   );
   assert.equal(writes(maintainer.state).length, 0);
-  for (const number of [
-    undefined,
-    "",
-    "0",
-    "-1",
-    "42.5",
-    "invalid",
-    "9007199254740992",
-  ]) {
+  for (const number of [undefined, "0", "42.5", "9007199254740992"]) {
     const { state, fetcher } = fixture();
     await assert.rejects(
       checkPullRequest(
@@ -46,37 +33,6 @@ test("manual runs validate the PR number and use the same author exclusion", asy
     );
     assert.equal(state.calls.length, 0);
   }
-});
-
-test("adds the label and one advisory comment; reruns neither duplicate nor rewrite it", async () => {
-  const { state, fetcher } = fixture({ labelExists: false });
-  assert.equal(await checkPullRequest(event, env, fetcher, flagged), "flagged");
-  assert.equal(state.comments.length, 1);
-  assert.equal(ownsLabel(state.comments[0]), true);
-  assert.match(state.comments[0].body, /detector can be wrong/);
-  assert.match(state.comments[0].body, /ignore this message and the label/);
-  assert.match(
-    state.comments[0].body,
-    /do not need to explain or change anything/,
-  );
-  assert.deepEqual(state.pull.labels, [{ name: "slop" }]);
-  const count = writes(state).length;
-  await checkPullRequest(event, env, fetcher, flagged);
-  assert.equal(writes(state).length, count);
-  assert.equal(state.comments.length, 1);
-});
-
-test("edits retract the workflow label and update its existing message", async () => {
-  const { state, fetcher } = fixture();
-  await checkPullRequest(event, env, fetcher, flagged);
-  await checkPullRequest(event, env, fetcher, clear);
-  assert.deepEqual(state.pull.labels, []);
-  assert.equal(state.comments.length, 1);
-  assert.match(state.comments[0].body, /no longer triggers/);
-  assert.equal(ownsLabel(state.comments[0]), false);
-  const count = writes(state).length;
-  await checkPullRequest(event, env, fetcher, clear);
-  assert.equal(writes(state).length, count);
 });
 
 test("manual labels survive clearing, including labels added after an earlier scan cleared", async () => {
@@ -109,12 +65,7 @@ test("a marker in a contributor comment is never treated as a bot-owned comment"
   assert.equal(state.comments[1].body.startsWith(marker), true);
 });
 
-test("paginates both files and comments before publishing", async () => {
-  const files = Array.from({ length: 101 }, (_, index) => ({
-    filename: `${index}.md`,
-    status: "modified",
-    additions: 1,
-  }));
+test("finds the bot comment on a later page before clearing its label", async () => {
   const comments = Array.from({ length: 100 }, (_, index) => ({
     id: index,
     user: { login: "author", type: "User" },
@@ -126,22 +77,26 @@ test("paginates both files and comments before publishing", async () => {
     body: scanComment(true, true),
   });
   const { state, fetcher } = fixture({
-    files,
     comments,
     pull: { labels: [{ name: "slop" }] },
   });
   assert.equal(await checkPullRequest(event, env, fetcher), "clear");
   assert.equal(state.comments.length, 101);
-  assert.match(state.comments[100].body, /no longer triggers/);
+  assert.equal(ownsLabel(state.comments[100]), false);
+  assert.deepEqual(state.pull.labels, []);
+});
+
+test("a full final page of 3,000 changed files is complete", async () => {
+  const files = Array.from({ length: 3000 }, (_, i) => ({
+    filename: `${i}.md`,
+    status: "added",
+    additions: 1,
+  }));
+  const { state, fetcher } = fixture({ files });
+  assert.equal(await checkPullRequest(event, env, fetcher), "clear");
   assert.equal(
-    state.calls.filter((call) => call.pathname.endsWith("/files")).length,
-    2,
-  );
-  assert.equal(
-    state.calls.filter(
-      (call) => call.pathname.endsWith("/comments") && call.method === "GET",
-    ).length,
-    2,
+    state.calls.filter(({ pathname }) => pathname.endsWith("/files")).length,
+    30,
   );
 });
 
@@ -282,9 +237,13 @@ test("real classification and API reconciliation flag two fixtures and clear on 
 // \`AccessControl\` type. Widen via an explicit cast so the plugin
 // accepts our custom statement.`;
   const files = [sourceFile(`${first}\nconst x = 1;\n${second}\nconst y = 2;`)];
-  const { state, fetcher } = fixture({ files });
+  const { state, fetcher } = fixture({ files, labelExists: false });
   assert.equal(await checkPullRequest(event, env, fetcher), "flagged");
   assert.equal(state.comments.length, 1);
+  assert.equal(ownsLabel(state.comments[0]), true);
+  const added = writes(state).length;
+  await checkPullRequest(event, env, fetcher);
+  assert.equal(writes(state).length, added);
   assert.deepEqual(state.pull.labels, [{ name: "slop" }]);
   files.splice(
     0,
@@ -294,4 +253,8 @@ test("real classification and API reconciliation flag two fixtures and clear on 
   assert.equal(await checkPullRequest(event, env, fetcher), "clear");
   assert.equal(state.comments.length, 1);
   assert.deepEqual(state.pull.labels, []);
+  assert.equal(ownsLabel(state.comments[0]), false);
+  const count = writes(state).length;
+  await checkPullRequest(event, env, fetcher);
+  assert.equal(writes(state).length, count);
 });

@@ -366,17 +366,7 @@ export async function createOrUpdateExternalLink(
   return { id: link.id, created: true };
 }
 
-export async function deleteExternalLink(id: string) {
-  await db.delete(externalLinkTable).where(eq(externalLinkTable.id, id));
-}
-
-export async function getExternalLinksByIntegration(integrationId: string) {
-  return db.query.externalLinkTable.findMany({
-    where: eq(externalLinkTable.integrationId, integrationId),
-  });
-}
-
-export async function lockExternalLink(id: string, database: DbOrTx) {
+async function lockExternalLink(id: string, database: DbOrTx) {
   const [link] = await database
     .select({ id: externalLinkTable.id, metadata: externalLinkTable.metadata })
     .from(externalLinkTable)

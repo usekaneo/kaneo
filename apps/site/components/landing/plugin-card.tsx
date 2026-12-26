@@ -1,7 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 import { Fragment } from "react";
 import { InstallCommand } from "@/components/landing/install-command";
-import { formatBlogDateShort } from "@/lib/blog/format";
+import { formatDate } from "@/lib/format-date";
 import type { CatalogPlugin } from "@/lib/plugins";
 
 const linkClass =
@@ -14,7 +14,7 @@ export function PluginCard({ plugin }: { plugin: CatalogPlugin }) {
         <span>Kaneo {plugin.kaneo}</span>
         <span aria-hidden="true">·</span>
         <time dateTime={plugin.addedAt}>
-          Listed {formatBlogDateShort(plugin.addedAt)}
+          Listed {formatDate(plugin.addedAt, "short")}
         </time>
       </div>
 

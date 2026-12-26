@@ -22,7 +22,6 @@ class ConfirmationRequired extends Error {
   }
 }
 class RepairRequired extends Error {}
-export class PendingResponseTimeout extends Error {}
 export class PendingEcho extends Error {
   recorded = false;
   constructor(
@@ -129,6 +128,7 @@ export function inboundEcho(
     return true;
   return confirmedValue() !== value;
 }
+
 // Every retry releases the transaction first. Persist observed provider versions
 // so an outbound completion cannot repair over a newer edit waiting for it.
 export async function withEchoConfirmation<Provider, Result>(
@@ -144,6 +144,14 @@ export async function withEchoConfirmation<Provider, Result>(
   let current: Provider | undefined;
   let delay = 50;
   const deadline = Date.now() + 5000;
+  async function waitToRetry() {
+    const remaining = Math.max(0, deadline - Date.now());
+    await new Promise((resolve) =>
+      setTimeout(resolve, Math.min(delay, remaining)),
+    );
+    delay = Math.min(delay * 2, 1000);
+  }
+
   for (;;) {
     try {
       const result = await apply(current, confirmation);
@@ -151,20 +159,10 @@ export async function withEchoConfirmation<Provider, Result>(
       return result;
     } catch (error) {
       if (error instanceof RepairRequired) {
-        if (!defer)
-          throw new PendingResponseTimeout(
-            "Uncertain outbound write needs durable repair",
-          );
-        try {
-          await defer();
-          return;
-        } catch (cause) {
-          throw new PendingResponseTimeout(
-            "Could not persist deferred webhook delivery",
-            { cause },
-          );
-        }
-      } else if (error instanceof PendingEcho) {
+        if (defer) break;
+        throw new Error("Uncertain outbound write needs durable repair");
+      }
+      if (error instanceof PendingEcho) {
         const { context, intentId, updatedAt } = error;
         const key = `${intentId}:${updatedAt}`;
         if (
@@ -180,70 +178,38 @@ export async function withEchoConfirmation<Provider, Result>(
           recorded.add(key);
         }
         if (Date.now() >= deadline) {
-          if (defer) {
-            try {
-              await defer();
-              return;
-            } catch (cause) {
-              throw new PendingResponseTimeout(
-                "Could not persist deferred webhook delivery",
-                { cause },
-              );
-            }
-          }
-          throw new PendingResponseTimeout(
+          if (defer) break;
+          throw new Error(
             "Outbound response is still pending; retry this webhook delivery",
           );
         }
-        await new Promise((resolve) =>
-          setTimeout(resolve, Math.min(delay, deadline - Date.now())),
-        );
-        delay = Math.min(delay * 2, 1000);
+        await waitToRetry();
         current = undefined;
-      } else if (error instanceof ConfirmationRequired) {
-        if (current !== undefined) {
-          await new Promise((resolve) =>
-            setTimeout(
-              resolve,
-              Math.min(delay, Math.max(0, deadline - Date.now())),
-            ),
-          );
-          delay = Math.min(delay * 2, 1000);
-        }
-        if (Date.now() >= deadline) {
-          if (!defer)
-            throw new PendingResponseTimeout(
-              "Provider confirmation changed; retry this webhook delivery",
-            );
-          try {
-            await defer();
-            return;
-          } catch (cause) {
-            throw new PendingResponseTimeout(
-              "Could not persist deferred webhook delivery",
-              { cause },
-            );
-          }
-        }
-        if (error.key && error.snapshot)
-          confirmation.set(error.key, error.snapshot);
-        try {
-          current = await read();
-        } catch (error) {
-          if (!defer) throw error;
-          try {
-            await defer();
-            return;
-          } catch (cause) {
-            throw new PendingResponseTimeout(
-              "Could not persist deferred webhook delivery",
-              { cause },
-            );
-          }
-        }
-      } else {
-        throw error;
+        continue;
+      }
+
+      if (!(error instanceof ConfirmationRequired)) throw error;
+      if (current !== undefined) await waitToRetry();
+      if (Date.now() >= deadline) {
+        if (defer) break;
+        throw new Error(
+          "Provider confirmation changed; retry this webhook delivery",
+        );
+      }
+      if (error.key && error.snapshot)
+        confirmation.set(error.key, error.snapshot);
+      try {
+        current = await read();
+      } catch (readError) {
+        if (!defer) throw readError;
+        break;
       }
     }
+  }
+
+  try {
+    await defer();
+  } catch (cause) {
+    throw new Error("Could not persist deferred webhook delivery", { cause });
   }
 }

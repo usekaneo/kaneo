@@ -1201,7 +1201,9 @@
 			"configure": "設定",
 			"done": "完成",
 			"turnedOffByAdmin": "Turned off by an administrator",
-			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status."
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status.",
+			"loadError": "無法載入此整合。",
+			"retry": "重試"
 		},
 		"projectVisibility": {
 			"pageTitle": "專案可見度",
@@ -2448,7 +2450,6 @@
 			},
 			"optional": "選填",
 			"postWhen": "發佈時機",
-			"retry": "重試",
 			"saveChanges": "儲存變更",
 			"savedUrlPlaceholder": "已儲存。貼上新的 URL 即可取代。",
 			"webhookUrlLabel": "Webhook URL"
@@ -2476,14 +2477,12 @@
 			"importTitle": "匯入未關閉的 Issue",
 			"issuesSection": "Issue",
 			"lastImport": "上次匯入：建立 {{imported}} 個、更新 {{updated}} 個、略過 {{skipped}} 個。",
-			"loadError": "無法載入此整合。",
 			"pausedHint": "同步已暫停。重新連線即可繼續。",
 			"projectSection": "專案",
 			"reconnect": "重新連線",
 			"repositoryPathInvalid": "請以 owner/name 格式輸入 Repo。",
 			"repositoryPathLabel": "Repo",
 			"repositorySection": "Repo",
-			"retry": "重試",
 			"saveToken": "儲存 Token",
 			"showSecret": "顯示密鑰",
 			"signInDescription": "請使用可讀取該專案及其 Issue 的 Token。",
@@ -3939,6 +3938,8 @@
 		},
 		"pageTitle": "邀請",
 		"pendingInvitations": "待處理的邀請",
+		"accept": "接受",
+		"decline": "拒絕",
 		"acceptSubtitle": "接受邀請以加入工作區",
 		"noPendingTitle": "沒有待處理的邀請",
 		"noPendingDescription": "你目前沒有待處理的工作區邀請。",

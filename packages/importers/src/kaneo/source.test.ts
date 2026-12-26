@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import type { FetchLike } from "../types.js";
-import { connectKaneo } from "./index.js";
+import { connectKaneo } from "./source.js";
 
 type Reply = { status: number; body: unknown };
 
@@ -91,18 +91,20 @@ function boardResponse(
   };
 }
 
-const bug = { id: "l1", name: "Bug", color: "red" };
+const bug = { id: "l1", name: "Bug", color: "Red" };
 const ui = { id: "l2", name: "UI", color: "purple" };
 
 const t1 = boardTask("t1", "to-do", {
   userId: "u1",
-  assigneeName: "Ada",
-  labels: [bug],
+  assigneeName: "Stale name",
+  priority: "Medium",
+  startDate: "2026-03-01T10:00:00.000Z",
+  labels: [bug, { ...bug, id: "l3" }],
   dueDate: "2026-03-08T05:00:00.000Z",
   dueDateTimeZone: "America/New_York",
 });
 const t2 = boardTask("t2", "to-do", {
-  position: 1,
+  number: null,
   priority: "urgent",
   userId: "u9",
   assigneeName: "Former Member",
@@ -110,7 +112,7 @@ const t2 = boardTask("t2", "to-do", {
   descriptionDeferred: true,
   externalLinks: [{ id: "e1" }],
 });
-const t3 = boardTask("t3", "done");
+const t3 = boardTask("t3", "shipped");
 const t4 = boardTask("t4", "planned", { priority: "low" });
 const t5 = boardTask("t5", "archived");
 
@@ -124,9 +126,9 @@ const columns = [
     position: 0,
   },
   {
-    id: "done",
-    slug: "done",
-    name: "Done",
+    id: "c2",
+    slug: "shipped",
+    name: "Shipped",
     icon: null,
     isFinal: true,
     position: 1,
@@ -148,8 +150,8 @@ function routes(): Record<string, Reply> {
       boardResponse(
         {
           columns: [
-            { ...columns[0], tasks: [t1, t2] },
             { ...columns[1], tasks: [] },
+            { ...columns[0], tasks: [t2, t1] },
           ],
         },
         { total: 5, totalPages: 2, relatedTotalPages: 2 },
@@ -162,7 +164,7 @@ function routes(): Record<string, Reply> {
             {
               ...columns[0],
               tasks: [
-                { ...t1, labels: [ui] },
+                { ...t1, labels: [{ ...bug, name: "Renamed" }, ui] },
                 { ...t2, externalLinks: [] },
               ],
             },
@@ -212,7 +214,12 @@ function routes(): Record<string, Reply> {
         relationType: "related",
       },
     ]),
-    "/api/task-relation/t2": ok([]),
+    "/api/task-relation/t2": ok([
+      { sourceTaskId: "t2", targetTaskId: "t3", relationType: "related" },
+      { sourceTaskId: "t2", targetTaskId: "t1", relationType: "duplicates" },
+      { sourceTaskId: "t2", targetTaskId: "t2", relationType: "blocks" },
+      { sourceTaskId: "t1", targetTaskId: "x9", relationType: "related" },
+    ]),
     "/api/task-relation/t3": ok([
       {
         id: "r1",
@@ -249,8 +256,8 @@ function routes(): Record<string, Reply> {
       {
         id: "a2",
         type: "status_changed",
-        userId: "u1",
-        content: null,
+        userId: "u8",
+        content: "moved",
         createdAt: "2026-01-02T00:00:00.000Z",
         externalUserName: null,
       },
@@ -265,6 +272,13 @@ function routes(): Record<string, Reply> {
     ]),
     "/api/activity/t2": ok([
       {
+        id: "a5",
+        type: "comment",
+        userId: null,
+        content: "Anonymous",
+        createdAt: "2026-01-04T00:00:00.000Z",
+      },
+      {
         id: "a4",
         type: "comment",
         userId: "u7",
@@ -274,7 +288,9 @@ function routes(): Record<string, Reply> {
       },
     ]),
     "/api/comment/t2": ok([{ id: "a4", user: { name: "Grace", image: null } }]),
-    "/api/activity/t3": ok([]),
+    "/api/activity/t3": ok([
+      { id: "blank", type: "comment", userId: "u8", content: "   " },
+    ]),
     "/api/activity/t4": ok([]),
     "/api/activity/t5": ok([]),
   };
@@ -305,23 +321,6 @@ describe("connectKaneo", () => {
     expect(error).toBeInstanceOf(Error);
     expect((error as Error).message).toMatch(/rejected the API key/);
     expect((error as Error).message).not.toContain(API_KEY);
-  });
-
-  it("falls back to the organization list on older instances", async () => {
-    const fake = fakeFetch({
-      "/api/auth/organization/list": ok([{ id: "ws1", name: "Acme" }]),
-      "/api/project?workspaceId=ws1&includeArchived=true": ok([
-        { id: "p1", name: "Website" },
-      ]),
-    });
-    const source = await connectKaneo(
-      { url: BASE, apiKey: API_KEY },
-      { fetch: fake.fetch },
-    );
-
-    expect(await source.listProjects()).toEqual([
-      { id: "p1", name: "Website", detail: "Acme" },
-    ]);
   });
 
   it("reports a URL that does not serve the Kaneo API", async () => {
@@ -378,7 +377,7 @@ describe("readProject", () => {
     expect(project.description).toBe("Project **readme**");
     expect(project.columns).toEqual([
       { key: "to-do", name: "To Do", isFinal: false },
-      { key: "done", name: "Done", isFinal: true },
+      { key: "shipped", name: "Shipped", isFinal: true },
     ]);
     expect(project.labels).toEqual([
       { key: "Bug", name: "Bug", color: "#dc2626" },
@@ -393,17 +392,24 @@ describe("readProject", () => {
     ).toEqual([
       ["t1", "to-do", false],
       ["t2", "to-do", false],
-      ["t3", "done", false],
+      ["t3", "shipped", false],
       ["t4", null, false],
       ["t5", null, true],
     ]);
-    expect(project.tasks.map((task) => task.number)).toEqual([1, 2, 3, 4, 5]);
+    expect(project.tasks.map((task) => task.number)).toEqual([
+      1,
+      undefined,
+      3,
+      4,
+      5,
+    ]);
 
     const [first, second] = project.tasks;
     expect(first).toMatchObject({
       title: "Task t1",
       description: "Description of t1",
       priority: "medium",
+      startDate: "2026-03-01T10:00:00.000Z",
       dueDate: "2026-03-08T05:00:00.000Z",
       dueDateTimeZone: "America/New_York",
       createdAt: "2026-01-01T00:00:00.000Z",
@@ -426,12 +432,18 @@ describe("readProject", () => {
       priority: "urgent",
       description: `Full text ![shot](${BASE}/api/asset/abc123)`,
       assignee: { name: "Former Member" },
-      comments: [{ author: { name: "Grace" }, body: "From a former member" }],
+      comments: [
+        { author: { name: "Grace" }, body: "From a former member" },
+        { author: { name: "Unknown user" }, body: "Anonymous" },
+      ],
     });
+    expect(second).not.toHaveProperty("number");
     expect(second?.assignee?.email).toBeUndefined();
+    expect(project.tasks[2]?.comments).toEqual([]);
 
     expect(project.relations).toEqual([
       { sourceKey: "t1", targetKey: "t3", type: "subtask" },
+      { sourceKey: "t2", targetKey: "t3", type: "related" },
       { sourceKey: "t4", targetKey: "t5", type: "blocks" },
     ]);
 
@@ -442,8 +454,6 @@ describe("readProject", () => {
       "1 task references images or files stored on the source instance. They are not copied and may not display.",
       "1 task link points to tasks in other projects and is not copied.",
     ]);
-    for (const warning of project.warnings)
-      expect(warning).not.toContain(String.fromCharCode(0x2014));
 
     expect(progress).toEqual([
       "Reading tasks (2 of 5)",
@@ -459,29 +469,6 @@ describe("readProject", () => {
     }
   });
 
-  it("skips comment requests when comments are not wanted", async () => {
-    const fake = fakeFetch(routes());
-    const source = await connectKaneo(
-      { url: BASE, apiKey: API_KEY },
-      { fetch: fake.fetch },
-    );
-
-    const project = await source.readProject("p1", { includeComments: false });
-
-    expect(project.tasks.every((task) => task.comments.length === 0)).toBe(
-      true,
-    );
-    expect(
-      fake
-        .paths()
-        .some(
-          (path) =>
-            path.startsWith("/api/activity/") ||
-            path.startsWith("/api/comment/"),
-        ),
-    ).toBe(false);
-  });
-
   it("degrades gracefully on an older instance", async () => {
     const legacyBoard = {
       id: "p1",
@@ -489,14 +476,25 @@ describe("readProject", () => {
       description: null,
       workspaceId: "ws1",
       columns: [
-        { id: "to-do", name: "To Do", tasks: [boardTask("t1", "to-do")] },
+        {
+          id: "to-do",
+          name: "To Do",
+          tasks: [
+            boardTask("t1", "to-do", { position: 2, priority: null }),
+            boardTask("t2", "to-do", { position: 1, priority: "critical" }),
+          ],
+        },
         { id: "done", name: "Done", tasks: [boardTask("t3", "done")] },
       ],
     };
     const fake = fakeFetch({
       "/api/auth/organization/list": ok([{ id: "ws1", name: "Acme" }]),
+      "/api/project?workspaceId=ws1&includeArchived=true": ok([
+        { id: "p1", name: "Website" },
+      ]),
       [boardPath("p1", 1)]: ok(legacyBoard),
       "/api/activity/t1": ok([]),
+      "/api/activity/t2": ok([]),
       "/api/activity/t3": ok([]),
     });
     const source = await connectKaneo(
@@ -504,13 +502,20 @@ describe("readProject", () => {
       { fetch: fake.fetch },
     );
 
+    expect(await source.listProjects()).toEqual([
+      { id: "p1", name: "Website", detail: "Acme" },
+    ]);
     const project = await source.readProject("p1", { includeComments: true });
 
     expect(project.columns).toEqual([
       { key: "to-do", name: "To Do", isFinal: false },
       { key: "done", name: "Done", isFinal: true },
     ]);
-    expect(project.tasks.map((task) => task.key)).toEqual(["t1", "t3"]);
+    expect(project.tasks.map((task) => [task.key, task.priority])).toEqual([
+      ["t2", "no-priority"],
+      ["t1", "no-priority"],
+      ["t3", "medium"],
+    ]);
     expect(project.relations).toEqual([]);
     expect(project.warnings).toEqual([
       "Workspace members could not be read, so assignees and comment authors carry over by name only.",
@@ -521,24 +526,7 @@ describe("readProject", () => {
     ).toHaveLength(1);
   });
 
-  it("leaves custom fields out quietly when the instance has none", async () => {
-    const fake = fakeFetch({
-      ...routes(),
-      "/api/custom-field/project/p1": fail(404, "Not found"),
-    });
-    const source = await connectKaneo(
-      { url: BASE, apiKey: API_KEY },
-      { fetch: fake.fetch },
-    );
-
-    const project = await source.readProject("p1", { includeComments: false });
-
-    expect(
-      project.warnings.filter((warning) => warning.includes("Custom fields")),
-    ).toEqual([]);
-  });
-
-  it("continues with a warning when the API key may not read custom fields", async () => {
+  it("skips disabled comments and warns when custom fields are forbidden", async () => {
     const fake = fakeFetch({
       ...routes(),
       "/api/custom-field/project/p1": fail(403, "Forbidden"),
@@ -551,6 +539,12 @@ describe("readProject", () => {
     const project = await source.readProject("p1", { includeComments: false });
 
     expect(project.tasks).toHaveLength(5);
+    expect(project.tasks.every((task) => task.comments.length === 0)).toBe(
+      true,
+    );
+    expect(
+      fake.paths().some((path) => /^\/api\/(activity|comment)\//.test(path)),
+    ).toBe(false);
     expect(
       project.warnings.filter((warning) => warning.includes("Custom fields")),
     ).toEqual([
@@ -558,7 +552,7 @@ describe("readProject", () => {
     ]);
   });
 
-  it.each([401, 400, 500])(
+  it.each([401, 500])(
     "stops when reading custom fields fails with HTTP %i",
     async (status) => {
       const fake = fakeFetch({

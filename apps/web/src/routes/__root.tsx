@@ -21,5 +21,3 @@ function RootComponent() {
     </ToastProvider>
   );
 }
-
-export default RootComponent;

@@ -11,7 +11,7 @@ import { useTranslation } from "react-i18next";
 import CommentEditor from "@/components/activity/comment-editor";
 import { GithubIcon } from "@/components/icons/github-icon";
 import { GitlabIcon } from "@/components/icons/gitlab-icon";
-import { useAuth } from "@/components/providers/auth-provider/hooks/use-auth";
+import useAuth from "@/components/providers/auth-provider/hooks/use-auth";
 import { ConfirmDialog } from "@/components/settings/confirm-dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";

@@ -1,7 +1,7 @@
 import { logImportError } from "../log-import-error";
 import { type RunChanges, updateRunningRun } from "./update-running-run";
 
-export const FINAL_WRITE_DELAYS_MS = [0, 500, 2_000] as const;
+const FINAL_WRITE_DELAYS_MS = [0, 500, 2_000] as const;
 
 export type ImportRunStore = {
   save(changes: RunChanges): Promise<void>;

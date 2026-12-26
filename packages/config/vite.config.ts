@@ -6,7 +6,7 @@ export default defineConfig({
       compile: {
         command: "tsc -p tsconfig.json",
         dependsOn: [
-          { task: "build", from: ["dependencies", "devDependencies"] },
+          { task: "compile", from: ["dependencies", "devDependencies"] },
         ],
         cache: {
           input: ["src/**", "tsconfig.json", "package.json"],

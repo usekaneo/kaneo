@@ -127,13 +127,13 @@ export async function handleWebhook(request, env, dependencies = {}) {
   } catch {
     return response(400, "invalid_json");
   }
+  const command = commandName(event?.comment?.body);
   if (
     event?.repository?.full_name !== REPO ||
     event.action !== "created" ||
     !event.issue?.pull_request ||
     event.comment?.user?.type !== "User" ||
-    typeof event.comment?.body !== "string" ||
-    !commandName(event.comment.body)
+    !command
   )
     return response(200, "ignored");
   if (String(event.installation?.id) !== env.INSTALLATION_ID)
@@ -161,12 +161,7 @@ export async function handleWebhook(request, env, dependencies = {}) {
       dependencies.api ||
       ((endpoint, body) => github(endpoint, token, signal, body));
     stage = "authorize";
-    const decision = await authorizeRequest(
-      eventName,
-      event,
-      api,
-      commandName(event.comment.body),
-    );
+    const decision = await authorizeRequest(eventName, event, api, command);
     if (!decision.allowed) return response(200, "ignored");
     stage = "claim";
     const claim = await env.DB.prepare(

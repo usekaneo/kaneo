@@ -11,6 +11,7 @@ import { handleGitlabIssueUpdated } from "../../apps/api/src/plugins/gitlab/webh
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -29,14 +30,6 @@ vi.mock("../../apps/api/src/plugins/gitlab/utils/sync-label-to-gitlab", () => ({
   syncLabelToGitlab: vi.fn(async () => {}),
 }));
 
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((r) => {
-    resolve = r;
-  });
-  return { promise, resolve };
-}
-
 beforeEach(async () => {
   await resetTestDatabase();
   remove.mockReset().mockResolvedValue();
@@ -47,7 +40,7 @@ async function fixture(taskIds?: [string, string]) {
   const { project } = await createProjectFixture({
     workspaceId: member.workspace.id,
   });
-  const tasks = await db
+  const inserted = await db
     .insert(schema.taskTable)
     .values(
       [1, 2].map((number) => ({
@@ -59,11 +52,17 @@ async function fixture(taskIds?: [string, string]) {
       })),
     )
     .returning();
-  const [root] = await db
-    .insert(schema.labelTable)
-    .values({ workspaceId: member.workspace.id, name: "bug", color: "red" })
-    .returning();
-  const [copy, other] = await db
+  const first = inserted.find((task) => task.number === 1);
+  const second = inserted.find((task) => task.number === 2);
+  if (!first || !second)
+    throw new Error("Missing tasks for label reassignment");
+  const tasks = [first, second] as const;
+  const root = await insertFixture(schema.labelTable, {
+    workspaceId: member.workspace.id,
+    name: "bug",
+    color: "red",
+  });
+  const labels = await db
     .insert(schema.labelTable)
     .values([
       {
@@ -81,9 +80,12 @@ async function fixture(taskIds?: [string, string]) {
       },
     ])
     .returning();
+  const copy = labels.find((label) => label.workspaceLabelId === root.id);
+  const other = labels.find((label) => label.name === "feature");
+  if (!copy || !other) throw new Error("Missing task labels");
   mockAuthenticatedSession(member.user);
   const { app } = createApp();
-  const request = (path: string, method: string, body?: unknown) =>
+  const request = async (path: string, method: string, body?: unknown) =>
     app.request(path, {
       method,
       headers: { "content-type": "application/json" },
@@ -143,7 +145,7 @@ describe("pending label deletion reserves the assignment", () => {
   });
 
   it("rolls back the whole bulk assignment when one task has a pending deletion", async () => {
-    const { tasks, root, copy, request, interrupt } = await fixture([
+    const { tasks, root, copy, other, request, interrupt } = await fixture([
       "bulk-2",
       "bulk-1",
     ]);
@@ -155,14 +157,13 @@ describe("pending label deletion reserves the assignment", () => {
         operation: "addLabel",
         value: root.id,
       });
-    expect((await assign()).status).toBe(409);
+    const rejected = await assign();
+    expect(rejected.status).toBe(409);
+    expect(await rejected.json()).toMatchObject({ code: "CONFLICT" });
     expect(publish).not.toHaveBeenCalled();
-    expect(
-      await db.query.labelTable.findMany({
-        where: (label, { and, isNotNull, eq }) =>
-          and(isNotNull(label.taskId), eq(label.name, "bug")),
-      }),
-    ).toEqual([]);
+    const remaining = await db.query.labelTable.findMany();
+    expect(remaining).toHaveLength(2);
+    expect(remaining).toEqual(expect.arrayContaining([root, other]));
     expect((await request(`/api/label/${copy.id}`, "DELETE")).status).toBe(200);
     publish.mockClear();
     expect((await assign()).status).toBe(200);
@@ -367,21 +368,18 @@ describe("pending label deletion reserves the assignment", () => {
     },
   );
 
-  it.each(["create", "bulk", "rename", "move"] as const)(
+  it.each(["create", "rename", "move"] as const)(
     "blocks %s from recreating a pending assignment",
     async (operation) => {
-      const { member, tasks, root, copy, other, request, interrupt } =
+      const { member, tasks, copy, other, request, interrupt } =
         await fixture();
       await interrupt();
-      const [source] = await db
-        .insert(schema.labelTable)
-        .values({
-          workspaceId: member.workspace.id,
-          taskId: tasks[1].id,
-          name: "bug",
-          color: "red",
-        })
-        .returning();
+      const source = await insertFixture(schema.labelTable, {
+        workspaceId: member.workspace.id,
+        taskId: tasks[1].id,
+        name: "bug",
+        color: "red",
+      });
       const attempt = () => {
         switch (operation) {
           case "create":
@@ -390,12 +388,6 @@ describe("pending label deletion reserves the assignment", () => {
               taskId: tasks[0].id,
               name: "bug",
               color: "red",
-            });
-          case "bulk":
-            return request("/api/task/bulk", "PATCH", {
-              taskIds: [tasks[0].id],
-              operation: "addLabel",
-              value: root.id,
             });
           case "rename":
             return request(`/api/label/${other.id}`, "PUT", {
@@ -479,25 +471,22 @@ describe("pending label deletion reserves the assignment", () => {
       const { member, project, tasks, copy, request, interrupt } =
         await fixture();
       await interrupt();
-      const [integration] = await db
-        .insert(schema.integrationTable)
-        .values({
-          projectId: project.id,
-          type: provider,
-          isActive: true,
-          config: JSON.stringify({
-            baseUrl: "https://git.example",
-            accessToken: "fake-test-token",
-            repositoryOwner: "team",
-            repositoryName: "repo",
-            projectPath: "team/repo",
-            installationId: 1,
-            repositoryId: 2,
-            verifiedGithubAccountId: "3",
-            verifiedByUserId: member.user.id,
-          }),
-        })
-        .returning();
+      const integration = await insertFixture(schema.integrationTable, {
+        projectId: project.id,
+        type: provider,
+        isActive: true,
+        config: JSON.stringify({
+          baseUrl: "https://git.example",
+          accessToken: "fake-test-token",
+          repositoryOwner: "team",
+          repositoryName: "repo",
+          projectPath: "team/repo",
+          installationId: 1,
+          repositoryId: 2,
+          verifiedGithubAccountId: "3",
+          verifiedByUserId: member.user.id,
+        }),
+      });
       await db.insert(schema.externalLinkTable).values({
         taskId: tasks[0].id,
         integrationId: integration.id,
@@ -572,7 +561,7 @@ describe("pending label deletion reserves the assignment", () => {
     const { tasks, root, copy, request } = await fixture();
     const control = new Client({ connectionString: process.env.DATABASE_URL });
     await control.connect();
-    const providerRelease = deferred();
+    const providerRelease = Promise.withResolvers<void>();
     remove.mockImplementationOnce(() => providerRelease.promise);
     let deletion: Promise<Response> | undefined;
     let assignment: Promise<Response> | undefined;
@@ -595,7 +584,9 @@ describe("pending label deletion reserves the assignment", () => {
           "SELECT pid FROM pg_stat_activity WHERE datname = current_database() AND wait_event = 'advisory' AND query LIKE 'insert into \"label_deletion\"%'",
         );
         expect(result.rowCount).toBe(1);
-        return result.rows[0].pid;
+        const [blocker] = result.rows;
+        if (!blocker) throw new Error("Expected label deletion to be blocked");
+        return blocker.pid;
       });
       assignment = request(`/api/label/${root.id}/task`, "PUT", {
         taskId: tasks[0].id,

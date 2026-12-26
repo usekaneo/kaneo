@@ -1,8 +1,8 @@
 import { Effect, Schema } from "effect";
 import { KaneoApi } from "./kaneo-api.js";
 
-export const API_RELATION_TYPES = ["subtask", "blocks", "related"] as const;
-export type ApiRelationType = (typeof API_RELATION_TYPES)[number];
+const API_RELATION_TYPES = ["subtask", "blocks", "related"] as const;
+type ApiRelationType = (typeof API_RELATION_TYPES)[number];
 
 export const RelatedTask = Schema.Struct({
   id: Schema.String,
@@ -14,13 +14,12 @@ export const RelatedTask = Schema.Struct({
 });
 export type RelatedTask = typeof RelatedTask.Type;
 
-export const TaskRelation = Schema.Struct({
+const TaskRelation = Schema.Struct({
   id: Schema.String,
   sourceTaskId: Schema.String,
   targetTaskId: Schema.String,
   relationType: Schema.String,
 });
-export type TaskRelation = typeof TaskRelation.Type;
 
 export const TaskRelationWithTasks = Schema.Struct({
   id: Schema.String,
@@ -32,7 +31,7 @@ export const TaskRelationWithTasks = Schema.Struct({
 });
 export type TaskRelationWithTasks = typeof TaskRelationWithTasks.Type;
 
-export const TaskRelationList = Schema.Array(TaskRelationWithTasks);
+const TaskRelationList = Schema.Array(TaskRelationWithTasks);
 
 export type NewTaskRelation = {
   readonly sourceTaskId: string;

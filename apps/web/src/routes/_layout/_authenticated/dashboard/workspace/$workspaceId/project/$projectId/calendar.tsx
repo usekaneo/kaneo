@@ -21,7 +21,7 @@ import TaskDetailsSheet from "@/components/task/task-details-sheet";
 import { useUpdateTask } from "@/hooks/mutations/task/use-update-task";
 import useGetProjectTaskRelations from "@/hooks/queries/task-relation/use-get-project-task-relations";
 import { useGetTasks } from "@/hooks/queries/task/use-get-tasks";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { toCalendarTasks } from "@/lib/calendar-tasks";
 import { toast } from "@/lib/toast";
@@ -71,7 +71,7 @@ function RouteComponent() {
   const showAllTasks = useUserPreferencesStore(
     (state) => state.calendarShowAllTasks,
   );
-  const isMobile = useIsMobile();
+  const isMobile = useMediaQuery(MOBILE_QUERY);
   const { mutateAsync: updateTask, isPending } = useUpdateTask();
   const { canUpdateTasks, workspace } = useWorkspacePermission();
   const canMoveTask =

@@ -1,198 +1,130 @@
-import * as NodeServices from "@effect/platform-node/NodeServices";
-import { Effect, Layer, Option } from "effect";
 import { expect, it } from "vite-plus/test";
-import { KaneoApiLayer } from "../../api/kaneo-api.js";
 import { resolvedTask } from "../../task-view/test-task-view.js";
-import {
-  captureOutput,
-  fakeHttpClient,
-  json,
-  memoryConfigStore,
-  type RecordedRequest,
-  testSession,
-} from "../../testing/test-layers.js";
-import { runTaskBulk } from "./bulk.js";
-import { runTaskCreate } from "./create.js";
-import { runTaskEdit } from "./edit.js";
-import { runTaskList } from "./list.js";
+import { runCommand } from "../../testing/run-command.js";
+import { json } from "../../testing/test-layers.js";
 
 const existing = {
   dueDate: "2026-10-07T10:00:00.000Z",
   dueDateTimeZone: "Pacific/Kiritimati",
 };
+const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const midnight = new Date(2026, 9, 8).toISOString();
 
-function setup() {
-  const requests: RecordedRequest[] = [];
-  const output = captureOutput();
+function respond(path: string) {
   const task = { ...resolvedTask.task, ...existing, userId: null, position: 0 };
-  const http = fakeHttpClient(({ url }) => {
-    switch (new URL(url).pathname) {
-      case "/api/project":
-        return json([resolvedTask.project]);
-      case "/api/project/p1":
-        return json(resolvedTask.project);
-      case "/api/column/p1":
-        return json(resolvedTask.columns);
-      case "/api/label/task/t12":
-        return json([]);
-      case "/api/task/p1":
-      case "/api/task/t12":
-      case "/api/task/due-date/t12":
-        return json(task);
-      case "/api/task/bulk":
-        return json({ success: true, updatedCount: 1 });
-      case "/api/task/tasks/p1":
-        return json({
-          data: {
-            ...resolvedTask.project,
-            columns: [{ ...resolvedTask.columns[0], tasks: [task] }],
-          },
-          pagination: { total: 1, page: 1, totalPages: 1 },
-        });
-      default:
-        return json({}, 404);
-    }
-  }, requests);
-  const layer = KaneoApiLayer.pipe(
-    Layer.provideMerge(
-      Layer.mergeAll(
-        http,
-        testSession(),
-        memoryConfigStore().layer,
-        output.layer,
-        NodeServices.layer,
-      ),
-    ),
-  );
-  return { requests, output, layer };
+  switch (path) {
+    case "/api/project":
+      return json([resolvedTask.project]);
+    case "/api/project/p1":
+      return json(resolvedTask.project);
+    case "/api/column/p1":
+      return json(resolvedTask.columns);
+    case "/api/label/task/t12":
+      return json([]);
+    case "/api/task/p1":
+    case "/api/task/t12":
+    case "/api/task/due-date/t12":
+      return json(task);
+    case "/api/task/bulk":
+      return json({ success: true, updatedCount: 1 });
+    case "/api/task/tasks/p1":
+      return json({
+        data: {
+          ...resolvedTask.project,
+          columns: [{ ...resolvedTask.columns[0], tasks: [task] }],
+        },
+        pagination: { total: 1, page: 1, totalPages: 1 },
+      });
+    default:
+      return json({}, 404);
+  }
 }
 
-const none = Option.none<never>();
-const edit = {
-  task: "t12",
-  title: none,
-  description: none,
-  priority: none,
-  addLabel: [],
-  removeLabel: [],
-  start: none,
-  due: none,
-};
-const bulk = {
-  tasks: ["t12"],
-  status: none,
-  priority: none,
-  assignee: none,
-  unassign: false,
-  addLabel: none,
-  removeLabel: none,
-  delete: false,
-  yes: false,
-};
+it.each(["create", "edit", "bulk"])(
+  "sends a calendar day with the local zone for task %s",
+  async (command) => {
+    const target = command === "create" ? "Test" : "t12";
+    const { result, requests, stdout } = await runCommand(
+      ["task", command, target, "--due", "2026-10-08"],
+      respond,
+    );
+    expect(result).toMatchObject({ _tag: "Success" });
+    const change =
+      command === "bulk"
+        ? { operation: "updateDueDate", value: midnight }
+        : { dueDate: midnight };
+    expect(requests.filter(({ method }) => method !== "GET")).toMatchObject([
+      { body: { ...change, dueDateTimeZone: zone } },
+    ]);
+    if (command !== "bulk") expect(JSON.parse(stdout)).toMatchObject(existing);
+  },
+);
 
-it("sends a calendar day with the local zone when creating, editing or bulk editing", async () => {
-  const { requests, output, layer } = setup();
-  const due = Option.some("2026-10-08");
-  await Effect.runPromise(
-    Effect.gen(function* () {
-      yield* runTaskCreate({
-        title: Option.some("Test"),
-        project: none,
-        description: none,
-        priority: "low",
-        status: none,
-        assignee: none,
-        due,
-        start: none,
-        label: [],
-        parent: none,
-      });
-      yield* runTaskEdit({ ...edit, due });
-      yield* runTaskBulk({ ...bulk, due });
-    }).pipe(Effect.provide(layer)),
+it.each([
+  { command: "edit", method: "PUT", path: "/api/task/due-date/t12", body: {} },
+  {
+    command: "bulk",
+    method: "PATCH",
+    path: "/api/task/bulk",
+    body: { taskIds: ["t12"], operation: "updateDueDate", value: null },
+  },
+])(
+  "clears the due date without a stale zone for task $command",
+  async ({ command, method, path, body }) => {
+    const { result, requests } = await runCommand(
+      ["task", command, "t12", "--due", "none"],
+      respond,
+    );
+    expect(result).toMatchObject({ _tag: "Success" });
+    expect(requests.filter((request) => request.method !== "GET")).toEqual([
+      { method, path, body },
+    ]);
+  },
+);
+
+it("leaves the stored calendar selection untouched when editing only the start date", async () => {
+  const { result, requests, stdout } = await runCommand(
+    ["task", "edit", "t12", "--start", "2026-10-02"],
+    respond,
   );
-  const dueDate = new Date(2026, 9, 8).toISOString();
-  const dueDateTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  expect(
-    requests.filter(({ method }) => method !== "GET").map(({ body }) => body),
-  ).toMatchObject([
-    { dueDate, dueDateTimeZone },
-    { dueDate, dueDateTimeZone },
-    { operation: "updateDueDate", value: dueDate, dueDateTimeZone },
+  expect(result).toMatchObject({ _tag: "Success" });
+  expect(requests.filter(({ method }) => method !== "GET")).toEqual([
+    {
+      method: "PATCH",
+      path: "/api/task/t12",
+      body: { startDate: new Date(2026, 9, 2, 12).toISOString() },
+    },
   ]);
-  expect(JSON.parse(output.stdout[0]!)).toMatchObject(existing);
-  expect(JSON.parse(output.stdout[1]!)).toMatchObject(existing);
+  expect(JSON.parse(stdout)).toMatchObject(existing);
 });
 
-it("clears the due date without sending a stale time zone", async () => {
-  const { requests, layer } = setup();
-  const due = Option.some("none");
-  await Effect.runPromise(
-    Effect.gen(function* () {
-      yield* runTaskEdit({ ...edit, due });
-      yield* runTaskBulk({ ...bulk, due });
-    }).pipe(Effect.provide(layer)),
-  );
-  expect(
-    requests.filter(({ method }) => method !== "GET").map(({ body }) => body),
-  ).toEqual([
-    {},
-    { taskIds: ["t12"], operation: "updateDueDate", value: null },
-  ]);
-});
-
-it("preserves the stored due date and zone when editing only the start date", async () => {
-  const { requests, layer } = setup();
-  await Effect.runPromise(
-    runTaskEdit({ ...edit, start: Option.some("2026-10-02") }).pipe(
-      Effect.provide(layer),
-    ),
-  );
-  expect(requests.find(({ method }) => method === "PUT")?.body).toMatchObject(
-    existing,
-  );
-});
-
-it("adds the viewer's time zone only to due filters and due sorting, preserving ISO bounds", async () => {
-  const { requests, output, layer } = setup();
-  const list = {
-    project: none,
-    status: none,
-    priority: none,
-    assignee: none,
-    mine: false,
-    label: [],
-    open: false,
-    sort: none,
-    order: none,
-    dueBefore: none,
-    dueAfter: none,
-    all: false,
-    limit: 50,
-  };
-  const day = Option.some("2026-10-08");
-  await Effect.runPromise(
-    Effect.gen(function* () {
-      yield* runTaskList(list);
-      yield* runTaskList({ ...list, dueAfter: day });
-      yield* runTaskList({ ...list, dueBefore: day });
-      yield* runTaskList({ ...list, sort: Option.some("due" as const) });
-    }).pipe(Effect.provide(layer)),
-  );
-  const queries = requests
-    .map(({ url }) => new URL(url))
-    .filter(({ pathname }) => pathname === "/api/task/tasks/p1")
-    .map(({ searchParams }) => Object.fromEntries(searchParams));
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  expect(queries.map((query) => query.dueDateFilterTimeZone)).toEqual([
-    undefined,
-    zone,
-    zone,
-    zone,
-  ]);
-  expect(queries[1]?.dueAfter).toBe(new Date(2026, 9, 8).toISOString());
-  expect(queries[2]?.dueBefore).toBe(
-    new Date(2026, 9, 8, 23, 59, 59, 999).toISOString(),
-  );
-  expect(JSON.parse(output.stdout[0]!)).toMatchObject([existing]);
-});
+it.each([
+  { args: [], expected: {} },
+  { args: ["--due-after", "2026-10-08"], expected: { dueAfter: midnight } },
+  {
+    args: ["--due-before", "2026-10-08"],
+    expected: {
+      dueBefore: new Date(2026, 9, 8, 23, 59, 59, 999).toISOString(),
+    },
+  },
+  { args: ["--sort", "due"], expected: { sortBy: "dueDate" } },
+])(
+  "adds the viewer's time zone only for due filters and sorting ($args)",
+  async ({ args, expected }) => {
+    const queries: Record<string, string>[] = [];
+    const { result, stdout } = await runCommand(
+      ["task", "list", ...args],
+      (path, query) => {
+        if (path === "/api/task/tasks/p1")
+          queries.push(Object.fromEntries(query));
+        return respond(path);
+      },
+    );
+    expect(result).toMatchObject({ _tag: "Success" });
+    expect(queries).toMatchObject([expected]);
+    expect(queries[0]?.dueDateFilterTimeZone).toBe(
+      args.length ? zone : undefined,
+    );
+    expect(JSON.parse(stdout)).toMatchObject([existing]);
+  },
+);

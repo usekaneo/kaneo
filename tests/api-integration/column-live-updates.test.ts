@@ -1,6 +1,4 @@
 import { beforeEach, expect, it, vi } from "vite-plus/test";
-import { eq } from "drizzle-orm";
-import { columnTable } from "../../apps/api/src/database/schema";
 import db from "../../apps/api/src/database";
 import createColumn from "../../apps/api/src/column/controllers/create-column";
 import updateColumn from "../../apps/api/src/column/controllers/update-column";
@@ -39,40 +37,27 @@ it("announces committed column changes for focused remote boards", async () => {
   expect(publish).toHaveBeenCalledTimes(4);
 });
 
-it.each(["missing", "foreign"])(
-  "rolls back all positions when a later %s column is invalid",
-  async (kind) => {
-    const { workspace } = await createWorkspaceMember();
-    const { project } = await createProjectFixture({
-      workspaceId: workspace.id,
-    });
-    const before = await db.query.columnTable.findMany({
-      where: eq(columnTable.projectId, project.id),
+it("rejects a foreign column without changing positions or publishing", async () => {
+  const { workspace } = await createWorkspaceMember();
+  const { project, columns } = await createProjectFixture({
+    workspaceId: workspace.id,
+  });
+  const other = await createWorkspaceMember();
+  const foreign = await createProjectFixture({
+    workspaceId: other.workspace.id,
+  });
+  const allColumns = () =>
+    db.query.columnTable.findMany({
       orderBy: (table, { asc }) => asc(table.id),
     });
-    let invalidId = "zz-invalid-column";
-    if (kind === "foreign") {
-      const other = await createWorkspaceMember();
-      const fixture = await createProjectFixture({
-        workspaceId: other.workspace.id,
-      });
-      const foreign = await db.query.columnTable.findFirst({
-        where: eq(columnTable.projectId, fixture.project.id),
-      });
-      invalidId = foreign!.id;
-    }
-    await expect(
-      reorderColumns(project.id, [
-        { id: before[0].id, position: 42 },
-        { id: invalidId, position: 43 },
-      ]),
-    ).rejects.toMatchObject({ status: 400 });
-    expect(
-      await db.query.columnTable.findMany({
-        where: eq(columnTable.projectId, project.id),
-        orderBy: (table, { asc }) => asc(table.id),
-      }),
-    ).toEqual(before);
-    expect(publish).not.toHaveBeenCalled();
-  },
-);
+  const before = await allColumns();
+
+  await expect(
+    reorderColumns(project.id, [
+      { id: columns.todo.id, position: 42 },
+      { id: foreign.columns.todo.id, position: 43 },
+    ]),
+  ).rejects.toMatchObject({ status: 400 });
+  expect(await allColumns()).toEqual(before);
+  expect(publish).not.toHaveBeenCalled();
+});

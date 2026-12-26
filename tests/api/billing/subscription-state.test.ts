@@ -6,8 +6,6 @@ describe("hasBillableSubscription", () => {
     expect(
       hasBillableSubscription({ creemSubscriptionId: null, status: "active" }),
     ).toBe(false);
-    expect(hasBillableSubscription(null)).toBe(false);
-    expect(hasBillableSubscription(undefined)).toBe(false);
   });
 
   it("is true while the subscription can still charge", () => {

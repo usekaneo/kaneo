@@ -61,14 +61,10 @@ export function changedComments(source, file, lines) {
   }
 
   return groups.filter((group) => {
-    if (/__GDPR__|__GDPR__FRAGMENT__/.test(group.text)) return false;
-    let changed = false;
+    if (group.text.includes("__GDPR__")) return false;
     for (let line = group.line; line <= group.endLine; line++) {
-      if (lines.has(line)) {
-        changed = true;
-        break;
-      }
+      if (lines.has(line)) return !codeOnly(group.text, file);
     }
-    return changed && !codeOnly(group.text, file);
+    return false;
   });
 }

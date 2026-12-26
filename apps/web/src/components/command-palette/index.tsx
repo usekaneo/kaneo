@@ -53,7 +53,7 @@ type PaletteGroup = {
 
 function CommandPalette() {
   const { t } = useTranslation();
-  const { setTheme } = useUserPreferencesStore();
+  const setTheme = useUserPreferencesStore((state) => state.setTheme);
   const navigate = useNavigate();
   const location = useLocation();
   const { data: workspace } = useActiveWorkspace();

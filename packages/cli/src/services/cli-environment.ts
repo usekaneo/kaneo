@@ -1,5 +1,5 @@
 import { homedir } from "node:os";
-import { Context, Layer } from "effect";
+import { Context } from "effect";
 import type { Environment, StreamInfo } from "../render/capabilities.js";
 
 export type CliEnvironmentShape = {
@@ -36,8 +36,3 @@ export function processEnvironment(): CliEnvironmentShape {
     },
   };
 }
-
-export const CliEnvironmentLive = Layer.sync(
-  CliEnvironment,
-  processEnvironment,
-);

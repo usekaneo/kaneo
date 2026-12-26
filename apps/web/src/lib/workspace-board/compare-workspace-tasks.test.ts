@@ -17,15 +17,6 @@ function task(overrides: Partial<Task>): Task {
 }
 
 describe("compareWorkspaceTasks", () => {
-  it("orders by due date with undated tasks last", () => {
-    const sorted = [
-      task({ id: "undated" }),
-      task({ id: "later", dueDate: "2026-10-20" }),
-      task({ id: "soon", dueDate: "2026-10-16" }),
-    ].sort(compareWorkspaceTasks);
-    expect(sorted.map((item) => item.id)).toEqual(["soon", "later", "undated"]);
-  });
-
   it("ranks priority, position, creation time and id after the due date", () => {
     const sorted = [
       task({ id: "b", priority: "low", position: 1 }),
@@ -37,7 +28,7 @@ describe("compareWorkspaceTasks", () => {
     expect(sorted.map((item) => item.id)).toEqual(["c", "d", "e", "a", "b"]);
   });
 
-  it("inserts at the server position", () => {
+  it("inserts a later deadline before undated tasks without moving the original list", () => {
     const tasks = [
       task({ id: "a", dueDate: "2026-10-10" }),
       task({ id: "c", dueDate: "2026-10-30" }),
@@ -45,9 +36,9 @@ describe("compareWorkspaceTasks", () => {
     ];
     const next = insertWorkspaceTask(
       tasks,
-      task({ id: "b", dueDate: "2026-10-20" }),
+      task({ id: "z", dueDate: "2026-10-31" }),
     );
-    expect(next.map((item) => item.id)).toEqual(["a", "b", "c", "d"]);
+    expect(next.map((item) => item.id)).toEqual(["a", "c", "z", "d"]);
     expect(tasks).toHaveLength(3);
   });
 });

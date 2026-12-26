@@ -131,7 +131,6 @@ async function main(): Promise<number> {
     targets,
     dryRun: true,
     skipComments: args.skipComments,
-    onProgress: () => {},
   });
 
   printPlan(preview);

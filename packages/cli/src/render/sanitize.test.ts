@@ -8,17 +8,13 @@ describe("sanitizeText", () => {
     expect(sanitizeText(`Fix ${ESC}[2J${ESC}]0;pwned\u0007login`)).toBe(
       "Fix [2J]0;pwnedlogin",
     );
-    expect(sanitizeText("a\u009bb\u007fc")).toBe("abc");
+    expect(sanitizeText("Café\u009b日本\u007f🚀")).toBe("Café日本🚀");
   });
 
   it("keeps tabs and line breaks, normalizing carriage returns", () => {
     expect(sanitizeText("one\ttwo\r\nthree\rfour")).toBe(
       "one\ttwo\nthree\nfour",
     );
-  });
-
-  it("keeps ordinary Unicode", () => {
-    expect(sanitizeText("Café 日本 🚀")).toBe("Café 日本 🚀");
   });
 });
 

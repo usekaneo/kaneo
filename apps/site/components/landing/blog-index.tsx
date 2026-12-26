@@ -5,7 +5,7 @@ import { BlogPostCard } from "./blog-post-card";
 import { FadeIn } from "./fade-in";
 import { PageIntro } from "./page-intro";
 
-export function BlogCategoryFilter({
+function BlogCategoryFilter({
   categories,
   activeSlug,
 }: {

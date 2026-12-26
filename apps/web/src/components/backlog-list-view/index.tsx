@@ -21,9 +21,9 @@ import { useListTaskMove } from "@/hooks/mutations/task/use-list-task-move";
 import { useTaskViewShortcuts } from "@/components/project/task-view-keys/use-task-view-shortcuts";
 import { useCollapsedSections } from "@/hooks/use-collapsed-sections";
 import { cn } from "@/lib/cn";
-import useBacklogBulkSelectionStore from "@/store/backlog-bulk-selection";
+import { useBacklogBulkSelectionStore } from "@/store/bulk-selection";
 import type { ProjectWithTasks } from "@/types/project";
-import BacklogBulkToolbar from "../bulk-selection/backlog-bulk-toolbar";
+import BulkToolbar from "../bulk-selection/bulk-toolbar";
 import CreateTaskModal from "../shared/modals/create-task-modal";
 import BacklogSection from "./backlog-section";
 import { moveBacklogTask } from "./move-backlog-task";
@@ -250,7 +250,7 @@ function BacklogListView({
         status={activeColumn ?? "planned"}
       />
 
-      <BacklogBulkToolbar />
+      <BulkToolbar variant="backlog" />
     </DndContext>
   );
 }

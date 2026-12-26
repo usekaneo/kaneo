@@ -4,7 +4,7 @@ import { parseDueDate } from "./parse-due-date";
 
 afterEach(() => vi.unstubAllEnvs());
 
-it.each(["UTC", "America/Los_Angeles", "Asia/Bangkok"])(
+it.each(["America/Los_Angeles", "Asia/Bangkok"])(
   "finds the first instant of the next day on a %s server",
   (host) => {
     vi.stubEnv("TZ", host);

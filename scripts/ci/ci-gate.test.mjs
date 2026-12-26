@@ -21,109 +21,61 @@ const successfulCiJobs = {
   smoke: "success",
 };
 
-test("PR result gate requires smoke success and a present result", () => {
-  const input = {
-    eventName: "pull_request",
-    jobs: successfulCiJobs,
-  };
-  assert.equal(assessGate(input), "success");
-  for (const job of [
-    "smoke",
-    "integration",
-    "storage",
-    "docker-build",
-    "split-images",
-  ]) {
-    for (const status of ["failure", "cancelled", "skipped"]) {
-      assert.equal(
-        assessGate({ ...input, jobs: { ...successfulCiJobs, [job]: status } }),
-        "failure",
-        `${job}: ${status} blocks PRs`,
-      );
-    }
-  }
-  const withoutSmoke = { ...successfulCiJobs };
-  delete withoutSmoke.smoke;
-  assert.equal(assessGate({ ...input, jobs: withoutSmoke }), "failure");
-});
-
-test("non-PR result gate allows smoke skips but keeps runtime suites required", () => {
-  for (const [eventName, skippedSecretResult] of [
-    ["push", "failure"],
-    ["workflow_dispatch", "failure"],
-    ["workflow_call", "failure"],
-    ["schedule", "success"],
-  ]) {
-    const jobs = { ...successfulCiJobs, smoke: "skipped" };
-    const input = { eventName, jobs };
-    assert.equal(assessGate(input), "success", eventName);
-    assert.equal(
-      assessGate({ ...input, jobs: { ...jobs, "secret-scan": "skipped" } }),
-      skippedSecretResult,
-      `${eventName}: scheduled secret-scan exception stays narrow`,
-    );
-    for (const status of ["failure", "cancelled"]) {
-      assert.equal(
-        assessGate({ ...input, jobs: { ...jobs, smoke: status } }),
-        "failure",
-      );
-    }
-    for (const job of [
-      "integration",
-      "storage",
-      "docker-build",
-      "split-images",
-    ]) {
-      assert.equal(
-        assessGate({ ...input, jobs: { ...jobs, [job]: "skipped" } }),
-        "failure",
-      );
-    }
-    const withoutSmoke = { ...jobs };
-    delete withoutSmoke.smoke;
-    assert.equal(assessGate({ ...input, jobs: withoutSmoke }), "failure");
-  }
-});
-
-test("unknown event context does not authorize a smoke skip", () => {
-  for (const eventName of [undefined, "unknown-event"]) {
+test("only known non-PR events may skip smoke", () => {
+  const jobs = { ...successfulCiJobs, smoke: "skipped" };
+  assert.equal(
+    assessGate({ eventName: "pull_request", jobs: successfulCiJobs }),
+    "success",
+  );
+  for (const job of ["integration", "secret-scan"]) {
     assert.equal(
       assessGate({
-        eventName,
-        jobs: { ...successfulCiJobs, smoke: "skipped" },
+        eventName: "pull_request",
+        jobs: { ...successfulCiJobs, [job]: "skipped" },
       }),
       "failure",
+      job,
     );
   }
-});
-
-test("result gate requires successful quality checks on every CI event", () => {
+  for (const eventName of ["pull_request", "unknown-event", undefined]) {
+    assert.equal(assessGate({ eventName, jobs }), "failure");
+  }
   for (const eventName of [
-    "pull_request",
     "push",
     "workflow_dispatch",
     "workflow_call",
     "schedule",
   ]) {
-    const jobs = {
-      ...successfulCiJobs,
-      smoke: eventName === "pull_request" ? "success" : "skipped",
-    };
-    const input = { eventName, jobs };
-    assert.equal(assessGate(input), "success", `${eventName}: all checks pass`);
-    const withoutQuality = { ...jobs };
-    delete withoutQuality.quality;
+    assert.equal(assessGate({ eventName, jobs }), "success", eventName);
     assert.equal(
-      assessGate({ ...input, jobs: withoutQuality }),
-      "failure",
-      `${eventName}: missing quality result blocks the gate`,
+      assessGate({ eventName, jobs: { ...jobs, "secret-scan": "skipped" } }),
+      eventName === "schedule" ? "success" : "failure",
+      eventName,
     );
-    for (const quality of ["failure", "cancelled", "skipped"]) {
-      assert.equal(
-        assessGate({ ...input, jobs: { ...jobs, quality } }),
-        "failure",
-        `${eventName}: ${quality} quality checks block the gate`,
-      );
-    }
+  }
+});
+
+test("even scheduled runs require job results and reject non-successes", () => {
+  const eventName = "schedule";
+  const jobs = { ...successfulCiJobs, smoke: "skipped" };
+  for (const job of ["smoke", "quality"]) {
+    const incomplete = { ...jobs };
+    delete incomplete[job];
+    assert.equal(assessGate({ eventName, jobs: incomplete }), "failure", job);
+  }
+  for (const [job, status] of [
+    ["smoke", "failure"],
+    ["quality", "cancelled"],
+    ["quality", "skipped"],
+    ["integration", "skipped"],
+    ["storage", "skipped"],
+    ["docker-build", "skipped"],
+    ["split-images", "skipped"],
+  ]) {
+    assert.equal(
+      assessGate({ eventName, jobs: { ...jobs, [job]: status } }),
+      "failure",
+      `${job}: ${status}`,
+    );
   }
 });

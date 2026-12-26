@@ -1,3 +1,4 @@
+import type { WSContext } from "hono/ws";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import updateColumn from "../../apps/api/src/column/controllers/update-column";
@@ -25,21 +26,43 @@ import {
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
 
-async function addTask(projectId: string, status = "to-do") {
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
+function boardSocket() {
+  const messages: unknown[] = [];
+  const socket: WSContext = {
+    readyState: 1,
+    url: null,
+    protocol: null,
+    binaryType: "arraybuffer",
+    close: vi.fn(),
+    send(data) {
+      messages.push(typeof data === "string" ? JSON.parse(data) : data);
+    },
+  };
+  return { socket, messages };
+}
+
+function expectParentRefresh(messages: unknown[], projectId: string) {
+  return vi.waitFor(() =>
+    expect(messages[0]).toEqual({
+      type: "TASK_RELATION_UPDATED",
       projectId,
-      title: "Task",
-      status,
-      number: null,
-    })
-    .returning();
-  return task;
+      taskId: "",
+    }),
+  );
+}
+
+async function addTask(projectId: string, status = "to-do") {
+  return insertFixture(schema.taskTable, {
+    projectId,
+    title: "Task",
+    status,
+    number: null,
+  });
 }
 
 async function relate(
@@ -47,15 +70,11 @@ async function relate(
   targetTaskId: string,
   relationType = "subtask",
 ) {
-  const [relation] = await db
-    .insert(schema.taskRelationTable)
-    .values({
-      sourceTaskId,
-      targetTaskId,
-      relationType,
-    })
-    .returning();
-  return relation;
+  return insertFixture(schema.taskRelationTable, {
+    sourceTaskId,
+    targetTaskId,
+    relationType,
+  });
 }
 
 async function countsFor(projectId: string, taskId: string) {
@@ -160,15 +179,12 @@ describe("API integration: subtask counters", () => {
       workspaceId: workspace.id,
     });
     const other = await createProjectFixture({ workspaceId: workspace.id });
-    const [shipped] = await db
-      .insert(schema.columnTable)
-      .values({
-        projectId: other.project.id,
-        slug: "shipped",
-        name: "Shipped",
-        isFinal: true,
-      })
-      .returning();
+    const shipped = await insertFixture(schema.columnTable, {
+      projectId: other.project.id,
+      slug: "shipped",
+      name: "Shipped",
+      isFinal: true,
+    });
     const parent = await addTask(project.id);
     const done = await addTask(other.project.id, "shipped");
     const open = await addTask(other.project.id);
@@ -272,15 +288,12 @@ describe("API integration: subtask counters", () => {
     const { project, columns } = await createProjectFixture({
       workspaceId: workspace.id,
     });
-    const [open] = await db
-      .insert(schema.columnTable)
-      .values({
-        projectId: project.id,
-        slug: columns.done.slug,
-        name: "Open duplicate",
-        isFinal: false,
-      })
-      .returning();
+    const open = await insertFixture(schema.columnTable, {
+      projectId: project.id,
+      slug: columns.done.slug,
+      name: "Open duplicate",
+      isFinal: false,
+    });
     const parent = await addTask(project.id);
     const children = await db
       .insert(schema.taskTable)
@@ -364,11 +377,6 @@ describe("API integration: subtask counters", () => {
     const { project } = await createProjectFixture({
       workspaceId: member.workspace.id,
     });
-    expect(
-      (await getTasks(project.id)).data.columns.every(
-        (c) => c.tasks.length === 0,
-      ),
-    ).toBe(true);
     const parent = await addTask(project.id);
     const child = await addTask(project.id);
     expect(await countsFor(project.id, parent.id)).toEqual({
@@ -460,10 +468,10 @@ describe("API integration: subtask counters", () => {
     const child = await addTask(childProject.project.id);
     await relate(parent.id, child.id);
     await initializeWebSocketAdapter();
-    const send = vi.fn();
+    const { socket, messages } = boardSocket();
     const connection = addConnection(
       parentProject.project.id,
-      { send } as never,
+      socket,
       member.user.id,
       "other-window",
       member.workspace.id,
@@ -476,22 +484,12 @@ describe("API integration: subtask counters", () => {
           currentUserId: member.user.id,
         }),
       );
-      await vi.waitFor(() => expect(send).toHaveBeenCalled());
-      expect(JSON.parse(send.mock.calls[0][0])).toEqual({
-        type: "TASK_RELATION_UPDATED",
-        projectId: parentProject.project.id,
-        taskId: "",
-      });
-      send.mockClear();
+      await expectParentRefresh(messages, parentProject.project.id);
+      messages.length = 0;
       await eventContext.run({ initiatorId: "other-window" }, () =>
         deleteTask(child.id, member.user.id),
       );
-      await vi.waitFor(() => expect(send).toHaveBeenCalled());
-      expect(JSON.parse(send.mock.calls[0][0])).toEqual({
-        type: "TASK_RELATION_UPDATED",
-        projectId: parentProject.project.id,
-        taskId: "",
-      });
+      await expectParentRefresh(messages, parentProject.project.id);
     } finally {
       removeConnection(parentProject.project.id, connection);
       await shutdownWebSocketAdapter();
@@ -509,26 +507,21 @@ describe("API integration: subtask counters", () => {
     const child = await addTask(childProject.project.id, "done");
     await relate(parent.id, child.id);
     await initializeWebSocketAdapter();
-    const send = vi.fn();
+    const { socket, messages } = boardSocket();
     const connection = addConnection(
       parentProject.project.id,
-      { send } as never,
+      socket,
       member.user.id,
       "same-window",
       member.workspace.id,
     );
     try {
       for (const isFinal of [false, true]) {
-        send.mockClear();
+        messages.length = 0;
         await eventContext.run({ initiatorId: "same-window" }, () =>
           updateColumn(childProject.columns.done.id, { isFinal }),
         );
-        await vi.waitFor(() => expect(send).toHaveBeenCalled());
-        expect(JSON.parse(send.mock.calls[0][0])).toEqual({
-          type: "TASK_RELATION_UPDATED",
-          projectId: parentProject.project.id,
-          taskId: "",
-        });
+        await expectParentRefresh(messages, parentProject.project.id);
         expect(await countsFor(parentProject.project.id, parent.id)).toEqual({
           completed: isFinal ? 1 : 0,
           total: 1,
@@ -556,10 +549,10 @@ describe("API integration: subtask counters", () => {
       await relate(parent.id, child.id);
       await relate(parent.id, secondChild.id);
       await initializeWebSocketAdapter();
-      const send = vi.fn();
+      const { socket, messages } = boardSocket();
       const connection = addConnection(
         parentProject.project.id,
-        { send } as never,
+        socket,
         member.user.id,
         "other-window",
         member.workspace.id,
@@ -578,20 +571,14 @@ describe("API integration: subtask counters", () => {
           }),
         });
         expect(response.status).toBe(200);
-        await vi.waitFor(() => expect(send).toHaveBeenCalled());
-        expect(JSON.parse(send.mock.calls[0][0])).toEqual({
-          type: "TASK_RELATION_UPDATED",
-          projectId: parentProject.project.id,
-          taskId: "",
-        });
+        await expectParentRefresh(messages, parentProject.project.id);
         expect(await countsFor(parentProject.project.id, parent.id)).toEqual({
           completed: operation === "updateStatus" ? 2 : 0,
           total: operation === "updateStatus" ? 2 : 0,
         });
-        expect(parentLookup).toHaveBeenCalledTimes(1);
-        expect(parentLookup.mock.calls[0][0].toSorted()).toEqual(
+        expect(parentLookup.mock.calls.map(([ids]) => ids.toSorted())).toEqual([
           [child.id, secondChild.id].toSorted(),
-        );
+        ]);
       } finally {
         parentLookup.mockRestore();
         removeConnection(parentProject.project.id, connection);
@@ -615,10 +602,10 @@ describe("API integration: subtask counters", () => {
       total: 1,
     });
     await initializeWebSocketAdapter();
-    const send = vi.fn();
+    const { socket, messages } = boardSocket();
     const connection = addConnection(
       parentProject.project.id,
-      { send } as never,
+      socket,
       member.user.id,
       "same-window",
       member.workspace.id,
@@ -627,12 +614,7 @@ describe("API integration: subtask counters", () => {
       await eventContext.run({ initiatorId: "same-window" }, () =>
         deleteProject(childProject.project.id, member.workspace.id),
       );
-      await vi.waitFor(() => expect(send).toHaveBeenCalled());
-      expect(JSON.parse(send.mock.calls[0][0])).toEqual({
-        type: "TASK_RELATION_UPDATED",
-        projectId: parentProject.project.id,
-        taskId: "",
-      });
+      await expectParentRefresh(messages, parentProject.project.id);
       expect(await countsFor(parentProject.project.id, parent.id)).toEqual({
         completed: 0,
         total: 0,
@@ -673,10 +655,10 @@ describe("subtask counter mutation paths", () => {
         total: 1,
       });
       await initializeWebSocketAdapter();
-      const send = vi.fn();
+      const { socket, messages } = boardSocket();
       const connection = addConnection(
         parentProject.project.id,
-        { send } as never,
+        socket,
         member.user.id,
         "same-window",
         member.workspace.id,
@@ -689,12 +671,7 @@ describe("subtask counter mutation paths", () => {
             currentUserId: member.user.id,
           }),
         );
-        await vi.waitFor(() => expect(send).toHaveBeenCalled());
-        expect(JSON.parse(send.mock.calls[0][0])).toEqual({
-          type: "TASK_RELATION_UPDATED",
-          projectId: parentProject.project.id,
-          taskId: "",
-        });
+        await expectParentRefresh(messages, parentProject.project.id);
         expect(await countsFor(parentProject.project.id, parent.id)).toEqual({
           completed: 0,
           total: 1,
@@ -714,10 +691,10 @@ describe("subtask counter mutation paths", () => {
     const child = await addTask(project.id, "done");
     await relate(parent.id, child.id);
     await initializeWebSocketAdapter();
-    const send = vi.fn();
+    const { socket, messages } = boardSocket();
     const connection = addConnection(
       project.id,
-      { send } as never,
+      socket,
       member.user.id,
       "viewer",
       member.workspace.id,
@@ -726,7 +703,7 @@ describe("subtask counter mutation paths", () => {
       await eventContext.run({ initiatorId: "editor" }, () =>
         deleteTask(child.id, member.user.id),
       );
-      await vi.waitFor(() => expect(send).toHaveBeenCalled());
+      await vi.waitFor(() => expect(messages.length).toBeGreaterThan(0));
       expect(await countsFor(project.id, parent.id)).toEqual({
         completed: 0,
         total: 0,
@@ -818,10 +795,10 @@ it("sends a targeted child update when a parent title changes", async () => {
   const child = await addTask(childProject.project.id);
   await relate(parent.id, child.id);
   await initializeWebSocketAdapter();
-  const send = vi.fn();
+  const { socket, messages } = boardSocket();
   const connection = addConnection(
     childProject.project.id,
-    { send } as never,
+    socket,
     member.user.id,
     "viewer",
     member.workspace.id,
@@ -836,13 +813,14 @@ it("sends a targeted child update when a parent title changes", async () => {
       },
       { waitForHandlers: true },
     );
-    await vi.waitFor(() => expect(send).toHaveBeenCalled());
-    expect(JSON.parse(send.mock.calls[0][0])).toEqual({
-      type: "TASK_UPDATED",
-      projectId: childProject.project.id,
-      taskId: child.id,
-      parentIndicatorOnly: true,
-    });
+    await vi.waitFor(() =>
+      expect(messages[0]).toEqual({
+        type: "TASK_UPDATED",
+        projectId: childProject.project.id,
+        taskId: child.id,
+        parentIndicatorOnly: true,
+      }),
+    );
   } finally {
     removeConnection(childProject.project.id, connection);
     await shutdownWebSocketAdapter();
@@ -863,10 +841,10 @@ it("refreshes surviving children when parents are deleted in bulk", async () => 
   const child = await addTask(childProject.project.id);
   await relate(parent.id, child.id);
   await initializeWebSocketAdapter();
-  const send = vi.fn();
+  const { socket, messages } = boardSocket();
   const connection = addConnection(
     childProject.project.id,
-    { send } as never,
+    socket,
     member.user.id,
     "viewer",
     member.workspace.id,
@@ -879,16 +857,18 @@ it("refreshes surviving children when parents are deleted in bulk", async () => 
       body: JSON.stringify({ taskIds: [parent.id], operation: "delete" }),
     });
     expect(response.status).toBe(200);
-    await vi.waitFor(() => expect(send).toHaveBeenCalled());
-    expect(JSON.parse(send.mock.calls[0][0])).toEqual({
-      type: "TASK_UPDATED",
-      projectId: childProject.project.id,
-      taskId: child.id,
-      parentIndicatorOnly: true,
-    });
-    expect(
-      (await getTask(child.id, true, member.user.id)).subtaskParents,
-    ).toEqual([]);
+    await vi.waitFor(() =>
+      expect(messages[0]).toEqual({
+        type: "TASK_UPDATED",
+        projectId: childProject.project.id,
+        taskId: child.id,
+        parentIndicatorOnly: true,
+      }),
+    );
+    expect(await getTask(child.id, true, member.user.id)).toHaveProperty(
+      "subtaskParents",
+      [],
+    );
   } finally {
     removeConnection(childProject.project.id, connection);
     await shutdownWebSocketAdapter();
@@ -903,10 +883,10 @@ it("keeps a child update and its parent indicator refresh in the same broadcast 
   });
   const child = await addTask(project.id);
   await initializeWebSocketAdapter();
-  const send = vi.fn();
+  const { socket, messages } = boardSocket();
   const connection = addConnection(
     project.id,
-    { send } as never,
+    socket,
     member.user.id,
     "viewer",
     member.workspace.id,
@@ -923,8 +903,7 @@ it("keeps a child update and its parent indicator refresh in the same broadcast 
       taskId: child.id,
       parentIndicatorOnly: true,
     });
-    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
-    const messages = send.mock.calls.map(([message]) => JSON.parse(message));
+    await vi.waitFor(() => expect(messages).toHaveLength(2));
     expect(messages).toEqual(
       expect.arrayContaining([
         { type: "TASK_UPDATED", projectId: project.id, taskId: child.id },

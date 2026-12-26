@@ -50,21 +50,6 @@ afterEach(() => {
 });
 
 describe("useTaskCustomFields", () => {
-  it("accepts a newer remote value even when the local save was never read back", async () => {
-    mutateAsync.mockResolvedValue({});
-    const { result, rerender } = renderHook(() =>
-      useTaskCustomFields("task-1", "project-1"),
-    );
-    await act(async () => {
-      await result.current.save(field, "Local");
-    });
-    expect(result.current.values.customer).toBe("Local");
-    valuesQuery.data = [{ fieldId: "customer", value: "Other tab" }];
-    valuesQuery.fetchStatus = "idle";
-    rerender();
-    expect(result.current.values.customer).toBe("Other tab");
-  });
-
   it("keeps the newer edit when a previous save fails", async () => {
     let reject!: (error: Error) => void;
     mutateAsync
@@ -89,17 +74,7 @@ describe("useTaskCustomFields", () => {
     expect(result.current.values.customer).toBe("Latest");
   });
 
-  it("matches the trimmed value persisted by the API", async () => {
-    const { result } = renderHook(() =>
-      useTaskCustomFields("task-1", "project-1"),
-    );
-    await act(async () => {
-      await result.current.save(field, "  Updated  ");
-    });
-    expect(result.current.values.customer).toBe("Updated");
-  });
-
-  it("keeps an unsaved draft visible through an unrelated refresh", async () => {
+  it("protects a pending draft but accepts remote changes after save", async () => {
     let finish: () => void = () => {};
     mutateAsync.mockReturnValue(
       new Promise<void>((resolve) => {
@@ -110,7 +85,7 @@ describe("useTaskCustomFields", () => {
       useTaskCustomFields("task-1", "project-1"),
     );
     act(() => {
-      void result.current.save(result.current.fields[0], "Globex");
+      void result.current.save(result.current.fields[0], "  Globex  ");
     });
     expect(result.current.values.customer).toBe("Globex");
     expect(mutateAsync).toHaveBeenCalledWith({
@@ -121,7 +96,14 @@ describe("useTaskCustomFields", () => {
     valuesQuery.fetchStatus = "idle";
     rerender();
     expect(result.current.values.customer).toBe("Globex");
+
+    valuesQuery.fetchStatus = "fetching";
     await act(async () => finish());
+    expect(result.current.values.customer).toBe("Globex");
+    valuesQuery.data = [{ fieldId: "customer", value: "Later edit" }];
+    valuesQuery.fetchStatus = "idle";
+    rerender();
+    expect(result.current.values.customer).toBe("Later edit");
   });
 
   it("rolls back and reports when the save fails", async () => {

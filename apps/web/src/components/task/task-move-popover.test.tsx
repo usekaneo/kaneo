@@ -27,6 +27,7 @@ vi.mock("@/hooks/queries/project/use-get-projects", () => ({
     data: [
       { id: "project-1", name: "Website", icon: null },
       { id: "project-2", name: "Mobile app", icon: null },
+      { id: "project-3", name: "Design", icon: null },
     ],
   }),
 }));
@@ -61,6 +62,16 @@ const task = {
   projectId: "project-1",
 } as Task;
 
+function delayColumnLookup() {
+  let finish!: () => void;
+  mocks.fetchQuery.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = () => resolve([{ slug: task.status }]);
+    }),
+  );
+  return finish;
+}
+
 async function pickMobileApp() {
   render(
     <TaskMovePopover task={task} workspaceId="workspace-1">
@@ -74,19 +85,32 @@ async function pickMobileApp() {
 }
 
 describe("TaskMovePopover", () => {
-  it("moves right away when the destination has the same status", async () => {
-    mocks.fetchQuery.mockResolvedValue([
-      { slug: "in-review", name: "In Review", isFinal: false },
-    ]);
-    mocks.moveTask.mockResolvedValue({ task: { projectId: "project-2" } });
+  it("only moves to the last destination when column requests finish out of order", async () => {
+    const mobileLoaded = delayColumnLookup();
+    mocks.fetchQuery.mockResolvedValueOnce([{ slug: task.status }]);
+    mocks.moveTask.mockResolvedValue({ task: { projectId: "project-3" } });
 
     await pickMobileApp();
-
+    await act(async () => {
+      fireEvent.click(screen.getByRole("option", { name: /Design/ }));
+    });
     expect(mocks.moveTask).toHaveBeenCalledWith({
       taskId: "task-1",
-      destinationProjectId: "project-2",
+      destinationProjectId: "project-3",
       destinationStatus: "in-review",
     });
+
+    await act(async () => mobileLoaded());
+    expect(mocks.moveTask).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not move the task after the picker is dismissed", async () => {
+    const loaded = delayColumnLookup();
+    mocks.moveTask.mockResolvedValue({ task: { projectId: "project-2" } });
+    await pickMobileApp();
+    fireEvent.click(screen.getByRole("button", { name: "Move" }));
+    await act(async () => loaded());
+    expect(mocks.moveTask).not.toHaveBeenCalled();
   });
 
   it("asks for a status when the destination workflow lacks it", async () => {

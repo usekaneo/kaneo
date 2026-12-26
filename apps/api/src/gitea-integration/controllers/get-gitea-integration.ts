@@ -1,3 +1,4 @@
+import { maskAccessToken } from "../../integrations/mask-access-token";
 import { and, eq } from "drizzle-orm";
 import db from "../../database";
 import { integrationTable } from "../../database/schema";
@@ -6,13 +7,6 @@ import {
   type GiteaConfig,
 } from "../../plugins/gitea/config";
 import { normalizeApiServerUrl } from "../../utils/openapi-spec";
-
-function maskToken(token: string): string {
-  if (token.length <= 8) {
-    return "••••••••";
-  }
-  return `${token.slice(0, 4)}••••••${token.slice(-4)}`;
-}
 
 async function getGiteaIntegration(
   projectId: string,
@@ -41,7 +35,7 @@ async function getGiteaIntegration(
     baseUrl: config.baseUrl,
     repositoryOwner: config.repositoryOwner,
     repositoryName: config.repositoryName,
-    maskedAccessToken: maskToken(config.accessToken),
+    maskedAccessToken: maskAccessToken(config.accessToken),
     webhookUrl: `${apiBase.replace(/\/$/, "")}/gitea-integration/webhook/${integration.id}`,
     webhookSecret: includeWebhookSecret ? (config.webhookSecret ?? "") : "",
     branchPattern: config.branchPattern || defaultGiteaConfig.branchPattern,

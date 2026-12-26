@@ -9,7 +9,7 @@ import { getGithubSsoOAuthCredentials } from "../../utils/github-sso-env";
 import { credentialSetStatus } from "./credential-set-status";
 import type { ServiceStatus } from "./service-status";
 
-export type AuthProvider = {
+type AuthProvider = {
   id: "github" | "google" | "discord" | "custom";
   name: string;
   status: ServiceStatus;

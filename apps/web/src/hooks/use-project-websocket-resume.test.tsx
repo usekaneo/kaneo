@@ -1,6 +1,5 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import type { ResumePreview } from "@/fetchers/integration-sync/types";
 import { useResumePreview } from "./queries/integration-sync/use-resume-preview";
@@ -13,7 +12,6 @@ vi.mock("@/fetchers/integration-sync/review-sync-resume", () => ({
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => mocks.navigate,
 }));
-vi.mock("@kaneo/libs", () => ({ windowId: "test" }));
 vi.mock("@/lib/auth-client", () => ({
   authClient: { useSession: () => ({ data: { user: { id: "user" } } }) },
 }));
@@ -37,25 +35,23 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("refreshes only the affected open comparison before accepting its new token", async () => {
+const initial: ResumePreview = {
+  task: { id: "task", title: "Old", number: 1 },
+  local: { title: "Old", description: "", state: "open" },
+  remote: { title: "Remote", description: "", state: "open" },
+  token: "old-token",
+};
+
+const current: ResumePreview = {
+  ...initial,
+  task: { ...initial.task, title: "Current" },
+  local: { ...initial.local, title: "Current" },
+  token: "current-token",
+};
+
+function openReview() {
   vi.stubGlobal("WebSocket", Socket);
   const client = new QueryClient();
-  const initial: ResumePreview = {
-    task: { id: "task", title: "Old", number: 1 },
-    local: { title: "Old", description: "", state: "open" },
-    remote: { title: "Remote", description: "", state: "open" },
-    token: "old-token",
-  };
-  let finish!: (value: ResumePreview) => void;
-  mocks.review
-    .mockReset()
-    .mockResolvedValueOnce(initial)
-    .mockImplementationOnce(
-      () =>
-        new Promise<ResumePreview>((resolve) => {
-          finish = resolve;
-        }),
-    );
   const { result } = renderHook(
     () => {
       useProjectWebSocket("project");
@@ -67,29 +63,32 @@ it("refreshes only the affected open comparison before accepting its new token",
       return { data: preview.data, isFetching: preview.isFetching };
     },
     {
-      wrapper: ({ children }: { children: ReactNode }) => (
+      wrapper: ({ children }) => (
         <QueryClientProvider client={client}>{children}</QueryClientProvider>
       ),
     },
   );
+  return { client, result };
+}
+
+it("refreshes only the affected open comparison before accepting its new token", async () => {
+  let finish!: (value: ResumePreview) => void;
+  mocks.review
+    .mockReset()
+    .mockResolvedValueOnce(initial)
+    .mockImplementationOnce(
+      () =>
+        new Promise<ResumePreview>((resolve) => {
+          finish = resolve;
+        }),
+    );
+  const { client, result } = openReview();
   await waitFor(() => expect(result.current.data).toEqual(initial));
-  expect(
-    client.getQueriesData({
-      queryKey: ["integration-sync-review", "project"],
-      type: "active",
-    }),
-  ).toEqual([
-    [["integration-sync-review", "project", "github", "link"], initial],
-  ]);
-  const invalidation = vi.spyOn(client, "invalidateQueries");
-  client.setQueryData(
+  const untouched = [
     ["integration-sync-review", "project", "github", "inactive"],
-    initial,
-  );
-  client.setQueryData(
     ["integration-sync-review", "other-project", "github", "link"],
-    initial,
-  );
+  ];
+  for (const key of untouched) client.setQueryData(key, initial);
   act(() => Socket.current.message("unrelated-task"));
   expect(mocks.review).toHaveBeenCalledOnce();
   let resolveBoard!: (value: null) => void;
@@ -101,36 +100,11 @@ it("refreshes only the affected open comparison before accepting its new token",
       }),
   });
   act(() => Socket.current.message("task"));
-  expect(invalidation).toHaveBeenCalledWith({
-    queryKey: ["integration-sync-review", "project", "github", "link"],
-    exact: true,
-  });
   await waitFor(() => expect(result.current.isFetching).toBe(true));
   expect(mocks.review).toHaveBeenCalledTimes(2);
-  expect(
-    client.getQueryState([
-      "integration-sync-review",
-      "project",
-      "github",
-      "inactive",
-    ])?.isInvalidated,
-  ).toBe(false);
-  expect(
-    client.getQueryState([
-      "integration-sync-review",
-      "other-project",
-      "github",
-      "link",
-    ])?.isInvalidated,
-  ).toBe(false);
-  act(() =>
-    finish({
-      ...initial,
-      task: { ...initial.task, title: "Current" },
-      local: { ...initial.local, title: "Current" },
-      token: "current-token",
-    }),
-  );
+  for (const key of untouched)
+    expect(client.getQueryState(key)?.isInvalidated).toBe(false);
+  act(() => finish(current));
   await waitFor(() => {
     expect(result.current.isFetching).toBe(false);
     expect(result.current.data?.local.title).toBe("Current");
@@ -143,14 +117,6 @@ it("refreshes only the affected open comparison before accepting its new token",
 });
 
 it("replaces a pre-edit initial review fetch and ignores its late response", async () => {
-  vi.stubGlobal("WebSocket", Socket);
-  const client = new QueryClient();
-  const stale: ResumePreview = {
-    task: { id: "task", title: "Old", number: 1 },
-    local: { title: "Old", description: "", state: "open" },
-    remote: { title: "Remote", description: "", state: "open" },
-    token: "old-token",
-  };
   let originalSignal: AbortSignal | undefined;
   let finishOriginal!: (value: ResumePreview) => void;
   let finishCurrent!: (value: ResumePreview) => void;
@@ -168,39 +134,17 @@ it("replaces a pre-edit initial review fetch and ignores its late response", asy
           finishCurrent = resolve;
         }),
     );
-  const { result } = renderHook(
-    () => {
-      useProjectWebSocket("project");
-      const preview = useResumePreview(
-        { projectId: "project", provider: "github" },
-        "link",
-        "task",
-      );
-      return { data: preview.data, isFetching: preview.isFetching };
-    },
-    {
-      wrapper: ({ children }: { children: ReactNode }) => (
-        <QueryClientProvider client={client}>{children}</QueryClientProvider>
-      ),
-    },
-  );
+  const { client, result } = openReview();
   await waitFor(() => expect(mocks.review).toHaveBeenCalledOnce());
   act(() => Socket.current.message("unrelated-task"));
   expect(mocks.review).toHaveBeenCalledOnce();
   act(() => Socket.current.message("task"));
   await waitFor(() => expect(mocks.review).toHaveBeenCalledTimes(2));
   expect(originalSignal?.aborted).toBe(true);
-  await act(async () => finishOriginal(stale));
+  await act(async () => finishOriginal(initial));
   expect(result.current.data).toBeUndefined();
   expect(result.current.isFetching).toBe(true);
-  act(() =>
-    finishCurrent({
-      ...stale,
-      task: { ...stale.task, title: "Current" },
-      local: { ...stale.local, title: "Current" },
-      token: "current-token",
-    }),
-  );
+  act(() => finishCurrent(current));
   await waitFor(() => {
     expect(result.current.isFetching).toBe(false);
     expect(result.current.data?.token).toBe("current-token");

@@ -964,7 +964,9 @@
 			"configure": "Конфигурирај",
 			"done": "Готово",
 			"turnedOffByAdmin": "Turned off by an administrator",
-			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status."
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status.",
+			"loadError": "Не може да се вчита оваа интеграција.",
+			"retry": "Обиди се повторно"
 		},
 		"projectVisibility": {
 			"pageTitle": "Видливост на проект",
@@ -2490,7 +2492,6 @@
 			},
 			"optional": "Опционално",
 			"postWhen": "Објави кога",
-			"retry": "Обиди се повторно",
 			"saveChanges": "Зачувај ги промените",
 			"savedUrlPlaceholder": "Зачувано. Залепи нова URL за да ја замениш.",
 			"webhookUrlLabel": "Webhook URL"
@@ -2518,14 +2519,12 @@
 			"importTitle": "Увези отворени issues",
 			"issuesSection": "Issues",
 			"lastImport": "Последен увоз: {{imported}} креирани, {{updated}} ажурирани, {{skipped}} прескокнати.",
-			"loadError": "Не може да се вчита оваа интеграција.",
 			"pausedHint": "Синхронизацијата е паузирана. Поврзи повторно за да продолжи.",
 			"projectSection": "Проект",
 			"reconnect": "Поврзи повторно",
 			"repositoryPathInvalid": "Внеси го репозиториумот како owner/name.",
 			"repositoryPathLabel": "Репозиториум",
 			"repositorySection": "Репозиториум",
-			"retry": "Обиди се повторно",
 			"saveToken": "Зачувај токен",
 			"showSecret": "Прикажи тајна",
 			"signInDescription": "Користи токен што може да ги чита проектот и неговите issues.",
@@ -4012,6 +4011,8 @@
 		},
 		"pageTitle": "Покани",
 		"pendingInvitations": "Покани на чекање",
+		"accept": "Прифати",
+		"decline": "Одбиј",
 		"acceptSubtitle": "Прифати покани за приклучување кон работни простори",
 		"noPendingTitle": "Нема покани на чекање",
 		"noPendingDescription": "Моментално немаш покани за работни простори на чекање.",

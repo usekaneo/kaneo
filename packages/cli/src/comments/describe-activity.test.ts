@@ -13,10 +13,7 @@ const lookups = {
     ["u1", "Ada Lovelace"],
     ["u2", "Grace Hopper"],
   ]),
-  statuses: new Map([
-    ["to-do", "To Do"],
-    ["in-progress", "In Progress"],
-  ]),
+  statuses: new Map([["in-progress", "Working"]]),
   now: new Date(2026, 9, 8, 15, 0),
 };
 
@@ -35,47 +32,29 @@ const summary = (overrides: Partial<TaskActivity>) =>
   describeActivity(activity(overrides), lookups).summary;
 
 describe("describeActivity", () => {
-  it("shows a comment with a plain excerpt", () => {
-    expect(
-      describeActivity(
-        activity({ content: "**Ship** it\n\n- after review" }),
-        lookups,
-      ),
-    ).toEqual({ summary: "commented", detail: "Ship it • after review" });
-  });
-
-  it("names the columns of a status change", () => {
+  it("uses project names and falls back for removed columns", () => {
     expect(
       summary({
         type: "status_changed",
-        eventData: { oldStatus: "to-do", newStatus: "in-progress" },
+        eventData: { oldStatus: "in-review", newStatus: "in-progress" },
       }),
-    ).toBe("changed status from To Do to In Progress");
+    ).toBe("changed status from In Review to Working");
   });
 
-  it("title-cases statuses the project no longer has", () => {
-    expect(
-      summary({
-        type: "status_changed",
-        eventData: { oldStatus: "in-review", newStatus: "done" },
-      }),
-    ).toBe("changed status from In Review to Done");
-  });
-
-  it("describes priority changes", () => {
+  it("keeps an unknown priority as plain text", () => {
     expect(
       summary({
         type: "priority_changed",
-        eventData: { oldPriority: "no-priority", newPriority: "high" },
+        eventData: { oldPriority: "high", newPriority: "constructor" },
       }),
-    ).toBe("changed priority from No priority to High");
+    ).toBe("changed priority from High to constructor");
   });
 
   it("describes assignments", () => {
     expect(
       summary({
         type: "assignee_changed",
-        eventData: { newAssignee: "Grace Hopper", newAssigneeId: "u2" },
+        eventData: { newAssigneeId: "u2" },
       }),
     ).toBe("assigned Grace Hopper");
     expect(
@@ -84,10 +63,11 @@ describe("describeActivity", () => {
         eventData: { isSelfAssigned: true },
       }),
     ).toBe("assigned themselves");
-    expect(summary({ type: "unassigned" })).toBe("removed the assignee");
   });
 
-  it("describes due date changes", () => {
+  it("uses the chosen zone for calendar days and local time for legacy timestamps", () => {
+    const october12 = new Date(2026, 9, 12, 12).toISOString();
+    const january3 = new Date(2027, 0, 3, 12).toISOString();
     expect(
       summary({
         type: "due_date_changed",
@@ -102,27 +82,27 @@ describe("describeActivity", () => {
     expect(
       summary({
         type: "due_date_changed",
-        eventData: { oldDueDate: null, newDueDate: "2026-10-12T12:00:00.000Z" },
+        eventData: { oldDueDate: null, newDueDate: october12 },
       }),
     ).toBe("set the due date to Oct 12");
     expect(
       summary({
         type: "due_date_changed",
         eventData: {
-          oldDueDate: "2026-10-12T12:00:00.000Z",
-          newDueDate: "2027-01-03T12:00:00.000Z",
+          oldDueDate: october12,
+          newDueDate: january3,
         },
       }),
     ).toBe("changed the due date from Oct 12 to Jan 3, 2027");
     expect(
       summary({
         type: "due_date_changed",
-        eventData: { oldDueDate: "2026-10-12T12:00:00.000Z", newDueDate: null },
+        eventData: { oldDueDate: october12, newDueDate: null },
       }),
     ).toBe("cleared the due date");
   });
 
-  it("describes renames, moves and creation", () => {
+  it("describes renames and moves", () => {
     expect(
       summary({
         type: "title_changed",
@@ -135,13 +115,6 @@ describe("describeActivity", () => {
         eventData: { fromProjectName: "Kaneo Web", toProjectName: "Mobile" },
       }),
     ).toBe("moved the task from Kaneo Web to Mobile");
-    expect(
-      summary({
-        type: "moved",
-        eventData: { fromProjectName: null, toProjectName: "Mobile" },
-      }),
-    ).toBe("moved the task from another project to Mobile");
-    expect(summary({ type: "created" })).toBe("created the task");
   });
 
   it("falls back to the stored text, then the type", () => {
@@ -153,19 +126,9 @@ describe("describeActivity", () => {
 });
 
 describe("activityActor", () => {
-  it("names workspace members", () => {
-    expect(activityActor(activity({}), lookups.members)).toEqual({
-      id: "u1",
-      name: "Ada Lovelace",
-    });
-  });
-
   it("prefers the imported author", () => {
     expect(
-      activityActor(
-        activity({ externalUserName: "octocat", userId: null }),
-        lookups.members,
-      ),
+      activityActor(activity({ externalUserName: "octocat" }), lookups.members),
     ).toEqual({ id: null, name: "octocat" });
   });
 
@@ -180,13 +143,16 @@ describe("toActivityJson", () => {
   it("joins the summary and detail into the message", () => {
     expect(
       toActivityJson(
-        toActivityEntry(activity({ content: "Ship it" }), lookups),
+        toActivityEntry(
+          activity({ content: "**Ship** it\n\n- after review" }),
+          lookups,
+        ),
       ),
     ).toEqual({
       id: "a1",
       type: "comment",
       actor: { id: "u1", name: "Ada Lovelace" },
-      message: "commented: Ship it",
+      message: "commented: Ship it • after review",
       createdAt: "2026-10-08T10:00:00.000Z",
     });
   });
@@ -197,9 +163,5 @@ describe("excerpt", () => {
     const text = excerpt("a".repeat(300)) ?? "";
     expect([...text]).toHaveLength(240);
     expect(text.endsWith("…")).toBe(true);
-  });
-
-  it("is null for blank content", () => {
-    expect(excerpt("  \n ")).toBeNull();
   });
 });

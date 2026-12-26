@@ -14,6 +14,7 @@ import { orphanLeaseName } from "../../apps/api/src/storage/cleanup-assets";
 import { retryStorageCleanup } from "../../apps/api/src/storage/cleanup-queue";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -33,56 +34,44 @@ async function fixture(provider: (typeof providers)[number]) {
   const { workspace, user } = await createWorkspaceMember();
   const { project } = await createProjectFixture({ workspaceId: workspace.id });
   const baseUrl = `https://${provider}.example`;
-  const [integration] = await db
-    .insert(schema.integrationTable)
-    .values({
-      projectId: project.id,
-      type: provider,
-      config: JSON.stringify({
-        repositoryOwner: "owner",
-        repositoryName: "repo",
-        installationId: 1,
-        repositoryId: 2,
-        verifiedGithubAccountId: "3",
-        verifiedByUserId: user.id,
-        baseUrl,
-        projectPath: "owner/repo",
-      }),
-    })
-    .returning();
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      title: "Diagram",
-      projectId: project.id,
-      description,
-    })
-    .returning();
-  const [asset] = await db
-    .insert(schema.assetTable)
-    .values({
-      id: "diagram1",
-      taskId: task.id,
-      projectId: project.id,
-      workspaceId: workspace.id,
-      objectKey: "diagram.png",
-      filename: "diagram.png",
-      mimeType: "image/png",
-      size: 1,
-      createdBy: user.id,
-    })
-    .returning();
+  const integration = await insertFixture(schema.integrationTable, {
+    projectId: project.id,
+    type: provider,
+    config: JSON.stringify({
+      repositoryOwner: "owner",
+      repositoryName: "repo",
+      installationId: 1,
+      repositoryId: 2,
+      verifiedGithubAccountId: "3",
+      verifiedByUserId: user.id,
+      baseUrl,
+      projectPath: "owner/repo",
+    }),
+  });
+  const task = await insertFixture(schema.taskTable, {
+    title: "Diagram",
+    projectId: project.id,
+    description,
+  });
+  const asset = await insertFixture(schema.assetTable, {
+    id: "diagram1",
+    taskId: task.id,
+    projectId: project.id,
+    workspaceId: workspace.id,
+    objectKey: "diagram.png",
+    filename: "diagram.png",
+    mimeType: "image/png",
+    size: 1,
+    createdBy: user.id,
+  });
   const issueUrl = `${baseUrl}/owner/repo/issues/1`;
-  const [link] = await db
-    .insert(schema.externalLinkTable)
-    .values({
-      taskId: task.id,
-      integrationId: integration.id,
-      resourceType: "issue",
-      externalId: "1",
-      url: issueUrl,
-    })
-    .returning();
+  const link = await insertFixture(schema.externalLinkTable, {
+    taskId: task.id,
+    integrationId: integration.id,
+    resourceType: "issue",
+    externalId: "1",
+    url: issueUrl,
+  });
   const source = {
     installation: { id: 1 },
     repository: {

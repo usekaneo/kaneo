@@ -1,6 +1,6 @@
 import { resolveFileSecret } from "./file-secret";
 
-export const MIN_AUTH_SECRET_LENGTH = 32;
+const MIN_AUTH_SECRET_LENGTH = 32;
 
 export function resolveAuthSecret(
   raw = resolveFileSecret("AUTH_SECRET"),

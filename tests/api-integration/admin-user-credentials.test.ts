@@ -143,21 +143,10 @@ describe("POST /api/admin/users/{userId}/password-reset-email", () => {
 
     expect(await readAuditLog()).toEqual([]);
   });
-
-  it("refuses guest accounts", async () => {
-    await db
-      .update(schema.userTable)
-      .set({ isAnonymous: true })
-      .where(eq(schema.userTable.id, setup.target.userId));
-    const response = await post("/password-reset-email");
-    expect(response.status).toBe(409);
-    expect((await readErrorBody(response)).code).toBe("GUEST_ACCOUNT");
-    expect(email.sendAccountPasswordEmail).not.toHaveBeenCalled();
-  });
 });
 
 describe("POST /api/admin/users/{userId}/verification-email", () => {
-  it("emails a link that verifies the address", async () => {
+  it("verifies the address through the emailed link and refuses a resend", async () => {
     const response = await post("/verification-email");
     const text = await response.text();
     expect(response.status, text).toBe(200);
@@ -179,18 +168,12 @@ describe("POST /api/admin/users/{userId}/verification-email", () => {
       "http://localhost:5173/auth/sign-in",
     );
     expect(await targetVerified()).toBe(true);
-  });
 
-  it("refuses an address that is already verified", async () => {
-    await db
-      .update(schema.userTable)
-      .set({ emailVerified: true })
-      .where(eq(schema.userTable.id, setup.target.userId));
-    const response = await post("/verification-email");
-    expect(response.status).toBe(409);
-    expect((await readErrorBody(response)).code).toBe("EMAIL_ALREADY_VERIFIED");
-    expect(email.sendEmailVerificationEmail).not.toHaveBeenCalled();
-    expect(await readAuditLog()).toEqual([]);
+    const again = await post("/verification-email");
+    expect(again.status).toBe(409);
+    expect((await readErrorBody(again)).code).toBe("EMAIL_ALREADY_VERIFIED");
+    expect(email.sendEmailVerificationEmail).toHaveBeenCalledOnce();
+    expect(await readAuditLog()).toHaveLength(1);
   });
 
   it("does not record an email that was not sent", async () => {
@@ -207,11 +190,11 @@ describe("PUT /api/admin/users/{userId}/email-verified", () => {
       .set({ isAnonymous: true })
       .where(eq(schema.userTable.id, setup.target.userId));
 
-    for (const [path, method] of [
-      ["/password-reset-email", "POST"],
-      ["/verification-email", "POST"],
-      ["/email-verified", "PUT"],
-    ]) {
+    for (const [path, method] of Object.entries({
+      "/password-reset-email": "POST",
+      "/verification-email": "POST",
+      "/email-verified": "PUT",
+    })) {
       const response = await post(path, method);
       expect(response.status, path).toBe(409);
       expect((await readErrorBody(response)).code).toBe("GUEST_ACCOUNT");

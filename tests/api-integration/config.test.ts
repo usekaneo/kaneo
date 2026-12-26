@@ -4,17 +4,17 @@ import { createApp } from "../../apps/api/src/index";
 describe("API integration: config", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it.each(["true", "false", undefined])(
-    "returns cloud mode for KANEO_CLOUD=%s",
-    async (value) => {
-      vi.stubEnv("KANEO_CLOUD", value);
-      const response = await createApp().app.request("/api/config");
-      expect(response.status).toBe(200);
-      expect(await response.json()).toHaveProperty("isCloud", value === "true");
-    },
-  );
+  it("returns cloud mode when enabled", async () => {
+    vi.stubEnv("KANEO_CLOUD", "true");
+    const response = await createApp().app.request("/api/config");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toHaveProperty("isCloud", true);
+  });
 
   it("returns the public config shape", async () => {
+    vi.stubEnv("KANEO_CLOUD", undefined);
+    vi.stubEnv("S3_ENDPOINT", "");
+    vi.stubEnv("S3_BUCKET", "");
     const { app } = createApp();
 
     const response = await app.request("/api/config");
@@ -23,19 +23,22 @@ describe("API integration: config", () => {
     const payload = (await response.json()) as Record<string, unknown>;
 
     expect(payload).toMatchObject({
+      isCloud: false,
+      hasImageUploads: false,
       disableRegistration: false,
       disablePasswordRegistration: false,
       disableEmailOtpSignIn: false,
       disableLoginForm: false,
       customOAuthName: null,
       customOAuthAutoLogin: false,
+      customOAuthManagedProfileFields: [],
+      customOAuthAccountUrl: null,
       isDemoMode: false,
       hasGuestAccess: true,
     });
     expect(payload).toSatisfy((value: Record<string, unknown>) =>
       [
         "hasSmtp",
-        "hasImageUploads",
         "hasGithubSignIn",
         "hasGoogleSignIn",
         "hasDiscordSignIn",
@@ -44,38 +47,19 @@ describe("API integration: config", () => {
     );
   });
 
-  it.each([
-    [{ S3_ENDPOINT: "https://s3.example.com", S3_BUCKET: "kaneo" }, true],
-    [{ S3_ENDPOINT: "", S3_BUCKET: "" }, false],
-  ])(
-    "reports image uploads from the storage settings %o",
-    async (storage, expected) => {
-      for (const [key, value] of Object.entries(storage)) {
-        vi.stubEnv(key, value);
-      }
-      const response = await createApp().app.request("/api/config");
-      expect(await response.json()).toHaveProperty("hasImageUploads", expected);
-    },
-  );
-
-  it("returns the trimmed custom OAuth name when one is set", async () => {
-    vi.stubEnv("CUSTOM_OAUTH_NAME", "  Authentik ");
-    const response = await createApp().app.request("/api/config");
-    expect(await response.json()).toHaveProperty(
-      "customOAuthName",
-      "Authentik",
-    );
-  });
-
-  it("reports no managed profile fields and no account page by default", async () => {
+  it("reports configured image storage on a self-hosted instance", async () => {
+    vi.stubEnv("KANEO_CLOUD", "false");
+    vi.stubEnv("S3_ENDPOINT", "https://s3.example.com");
+    vi.stubEnv("S3_BUCKET", "kaneo");
     const response = await createApp().app.request("/api/config");
     expect(await response.json()).toMatchObject({
-      customOAuthManagedProfileFields: [],
-      customOAuthAccountUrl: null,
+      isCloud: false,
+      hasImageUploads: true,
     });
   });
 
-  it("reports the managed profile fields and the provider account page", async () => {
+  it("reports trimmed OAuth branding, managed profile fields and the provider account page", async () => {
+    vi.stubEnv("CUSTOM_OAUTH_NAME", "  Authentik ");
     vi.stubEnv("CUSTOM_OAUTH_MANAGED_PROFILE_FIELDS", " Locale,name ");
     vi.stubEnv(
       "CUSTOM_OAUTH_ACCOUNT_URL",
@@ -83,6 +67,7 @@ describe("API integration: config", () => {
     );
     const response = await createApp().app.request("/api/config");
     expect(await response.json()).toMatchObject({
+      customOAuthName: "Authentik",
       customOAuthManagedProfileFields: ["name", "locale"],
       customOAuthAccountUrl: "https://keycloak.example.com/realms/acme/account",
     });

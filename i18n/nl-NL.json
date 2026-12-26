@@ -842,7 +842,9 @@
 			"configure": "Configureren",
 			"done": "Klaar",
 			"turnedOffByAdmin": "Turned off by an administrator",
-			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status."
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status.",
+			"loadError": "Deze integratie kon niet worden geladen.",
+			"retry": "Opnieuw proberen"
 		},
 		"projectVisibility": {
 			"pageTitle": "Projectzichtbaarheid",
@@ -2490,7 +2492,6 @@
 			},
 			"optional": "Optioneel",
 			"postWhen": "Plaatsen wanneer",
-			"retry": "Opnieuw proberen",
 			"saveChanges": "Wijzigingen opslaan",
 			"savedUrlPlaceholder": "Opgeslagen. Plak een nieuwe URL om deze te vervangen.",
 			"webhookUrlLabel": "Webhook-URL"
@@ -2518,14 +2519,12 @@
 			"importTitle": "Open issues importeren",
 			"issuesSection": "Issues",
 			"lastImport": "Laatste import: {{imported}} aangemaakt, {{updated}} bijgewerkt, {{skipped}} overgeslagen.",
-			"loadError": "Deze integratie kon niet worden geladen.",
 			"pausedHint": "Synchronisatie is gepauzeerd. Koppel opnieuw om te hervatten.",
 			"projectSection": "Project",
 			"reconnect": "Opnieuw koppelen",
 			"repositoryPathInvalid": "Voer de repository in als owner/name.",
 			"repositoryPathLabel": "Repository",
 			"repositorySection": "Repository",
-			"retry": "Opnieuw proberen",
 			"saveToken": "Token opslaan",
 			"showSecret": "Geheim tonen",
 			"signInDescription": "Gebruik een token dat het project en de issues ervan kan lezen.",
@@ -4012,6 +4011,8 @@
 		},
 		"pageTitle": "Uitnodigingen",
 		"pendingInvitations": "Openstaande uitnodigingen",
+		"accept": "Accepteren",
+		"decline": "Weigeren",
 		"acceptSubtitle": "Accepteer uitnodigingen voor werkruimtes",
 		"noPendingTitle": "Geen openstaande uitnodigingen",
 		"noPendingDescription": "Je hebt momenteel geen uitnodigingen voor werkruimtes.",

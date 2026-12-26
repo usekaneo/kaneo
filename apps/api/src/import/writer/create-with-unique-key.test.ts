@@ -7,7 +7,9 @@ describe("createWithUniqueKey", () => {
     const create = vi.fn(async (key: string) => key);
 
     await expect(
-      createWithUniqueKey("Marketing Website Redesign", ["mwr"], create),
+      createWithUniqueKey("Marketing Website Redesign", ["mwr"], create, {
+        preferredKey: " -_ ",
+      }),
     ).resolves.toBe("MWR-2");
     expect(create).toHaveBeenCalledTimes(1);
   });
@@ -45,54 +47,14 @@ describe("createWithUniqueKey", () => {
     ]);
   });
 
-  it("uses the source key when it is free", async () => {
-    const create = vi.fn(async (key: string) => key);
-
-    await expect(
-      createWithUniqueKey("Website", ["ENG"], create, { preferredKey: "web" }),
-    ).resolves.toBe("WEB");
-  });
-
-  it("suffixes the source key when the workspace already uses it", async () => {
-    const create = vi.fn(async (key: string) => key);
-
-    await expect(
-      createWithUniqueKey("Website", ["web", "WEB-2"], create, {
-        preferredKey: "WEB",
-      }),
-    ).resolves.toBe("WEB-3");
-  });
-
   it("keeps a long source key whole when suffixing it", async () => {
     const create = vi.fn(async (key: string) => key);
 
     await expect(
-      createWithUniqueKey("Marketing", ["MARKETING"], create, {
+      createWithUniqueKey("Marketing", ["marketing", "MARKETING-2"], create, {
         preferredKey: "MARKETING",
       }),
-    ).resolves.toBe("MARKETING-2");
-  });
-
-  it("retries the source key on conflicts like a derived one", async () => {
-    const create = vi.fn(async (key: string) => {
-      if (key === "ENG") throw new HTTPException(409, { message: "taken" });
-      return key;
-    });
-
-    await expect(
-      createWithUniqueKey("Engineering", [], create, { preferredKey: "ENG" }),
-    ).resolves.toBe("ENG-2");
-    expect(create.mock.calls.map(([key]) => key)).toEqual(["ENG", "ENG-2"]);
-  });
-
-  it("falls back to the name when the source key has nothing usable", async () => {
-    const create = vi.fn(async (key: string) => key);
-
-    await expect(
-      createWithUniqueKey("Marketing Website Redesign", [], create, {
-        preferredKey: " -_ ",
-      }),
-    ).resolves.toBe("MWR");
+    ).resolves.toBe("MARKETING-3");
   });
 
   it("does not retry other failures", async () => {

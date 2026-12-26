@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { Avatar, EmptyAvatar } from "@/components/avatar";
 import { PriorityIcon, StatusIcon } from "@/components/icons";
+import { assigneeOptions, priorityOptions } from "@/components/picker-options";
 import { DatePickerSheet } from "@/components/pickers";
 import { OptionSheet } from "@/components/sheet";
 import { Txt } from "@/components/text";
@@ -15,12 +16,7 @@ import { displayDueDate } from "@/lib/display-due-date";
 import { formatDate, toApiDate } from "@/lib/format";
 import { useAction } from "@/lib/query";
 import { useWorkspaceCapabilities } from "@/lib/use-workspace-capabilities";
-import {
-  PRIORITIES,
-  priorityLabel,
-  STATUS_ARCHIVED,
-  STATUS_PLANNED,
-} from "@/lib/style";
+import { priorityLabel, STATUS_ARCHIVED, STATUS_PLANNED } from "@/lib/style";
 import { useColors } from "@/theme";
 
 import { LabelPickerSheet } from "./label-picker";
@@ -98,6 +94,7 @@ export function Properties({
   );
   const assigneeName = assignee?.name ?? task.assigneeName;
   const dueDate = displayDueDate(task);
+  const hasPriority = !!task.priority && task.priority !== "no-priority";
   const { column, late, overdue } = taskStatus(task, columns);
   const close = () => setPicker(null);
 
@@ -114,19 +111,14 @@ export function Properties({
           {statusName(task.status, column)}
         </Txt>
       </PropChip>
-      <PropChip
-        onPress={() => setPicker("priority")}
-        dashed={!task.priority || task.priority === "no-priority"}
-      >
+      <PropChip onPress={() => setPicker("priority")} dashed={!hasPriority}>
         <PriorityIcon priority={task.priority} />
         <Txt
           variant="meta"
           weight="medium"
-          tone={
-            !task.priority || task.priority === "no-priority" ? "muted" : "ink"
-          }
+          tone={hasPriority ? "ink" : "muted"}
         >
-          {task.priority && task.priority !== "no-priority"
+          {hasPriority
             ? priorityLabel(task.priority)
             : t("mobile:taskFields.priority")}
         </Txt>
@@ -255,11 +247,7 @@ export function Properties({
         onClose={close}
         title={t("mobile:taskFields.priority")}
         selected={task.priority ?? "no-priority"}
-        options={[...PRIORITIES].reverse().map((p) => ({
-          value: p.value as string,
-          label: p.label,
-          leading: <PriorityIcon priority={p.value} size={16} />,
-        }))}
+        options={priorityOptions().reverse()}
         onSelect={(priority) =>
           run(() => api.updatePriority(task.id, priority))
         }
@@ -271,22 +259,12 @@ export function Properties({
         searchable
         searchPlaceholder={t("mobile:taskFields.searchPeople")}
         selected={task.assigneeId ?? task.userId ?? null}
-        options={[
-          {
-            value: null as string | null,
-            label: t("mobile:taskFields.unassigned"),
-            leading: <EmptyAvatar size={28} />,
-          },
-          ...members.map((m) => ({
-            value: m.id as string | null,
-            label:
-              m.id === currentUserId
-                ? t("mobile:taskFields.you", { name: m.name })
-                : m.name,
-            hint: m.email,
-            leading: <Avatar name={m.name} image={m.image} size={28} />,
-          })),
-        ]}
+        options={assigneeOptions(
+          members,
+          currentUserId,
+          t("mobile:taskFields.unassigned"),
+          (name) => t("mobile:taskFields.you", { name }),
+        )}
         onSelect={(userId) => run(() => api.updateAssignee(task.id, userId))}
       />
       <DatePickerSheet

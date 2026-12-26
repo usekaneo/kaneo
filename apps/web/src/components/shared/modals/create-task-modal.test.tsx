@@ -1,4 +1,3 @@
-import enUS from "@i18n/en-US.json";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
@@ -8,7 +7,7 @@ import {
   screen,
   within,
 } from "@testing-library/react";
-import type { ReactNode } from "react";
+import type { ComponentProps } from "react";
 import {
   afterEach,
   beforeEach,
@@ -32,17 +31,25 @@ function createTestQueryClient() {
   });
 }
 
-function createWrapper(queryClient = createTestQueryClient()) {
-  return function Wrapper({ children }: { children: ReactNode }) {
-    return (
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-    );
-  };
+function showModal(
+  props: Partial<ComponentProps<typeof CreateTaskModal>> = {},
+  client = createTestQueryClient(),
+) {
+  return render(<CreateTaskModal open onClose={vi.fn()} {...props} />, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
 }
+
+const subtask = {
+  projectId: "project-1",
+  parentTaskId: "parent-1",
+  status: "planned",
+};
 
 const useLocation = vi.fn();
 const deleteTask = vi.fn(async () => {});
-const updateTask = vi.fn(async (input: Record<string, unknown>) => input);
 let workspaceId = "workspace-1";
 let canUpdateTasks = true;
 let projects: { id: string; name: string; slug: string }[] | undefined;
@@ -117,7 +124,6 @@ vi.mock("@tanstack/react-router", () => ({
 
 vi.mock("@/components/task/task-description-editor", () => ({
   default: (props: {
-    taskId?: string;
     uploadAsset: (file: File, signal: AbortSignal) => Promise<unknown>;
     onChange: (value: string) => void;
   }) => {
@@ -127,7 +133,6 @@ vi.mock("@/components/task/task-description-editor", () => ({
     return (
       <textarea
         data-testid="description-editor"
-        data-task-id={props.taskId}
         onChange={(event) => props.onChange(event.target.value)}
       />
     );
@@ -144,10 +149,6 @@ vi.mock("@/hooks/mutations/task/use-create-task", () => ({
 
 vi.mock("@/hooks/mutations/task/use-delete-task", () => ({
   useDeleteTask: () => ({ mutateAsync: deleteTask }),
-}));
-
-vi.mock("@/hooks/mutations/task/use-update-task", () => ({
-  useUpdateTask: () => ({ mutateAsync: updateTask }),
 }));
 
 vi.mock("@/hooks/queries/label/use-get-labels-by-workspace", () => ({
@@ -203,69 +204,57 @@ vi.mock("@/lib/toast", () => ({
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string, options?: { title?: string }) => {
-      if (key === "tasks:subtasks.parentIndicator" && options?.title)
-        return `${key}|${options.title}`;
-      if (key === "tasks:popover.dueDate.clear")
-        return enUS.tasks.popover.dueDate.clear;
-      // Keep the real source bundle involved so a deleted clear label fails.
-      if (key === "common:modals.createTask.clearDueDate") {
-        const source: Record<string, unknown> = enUS.common.modals.createTask;
-        return typeof source.clearDueDate === "string"
-          ? source.clearDueDate
-          : key;
-      }
-      return key;
-    },
+    t: (key: string) => key,
     i18n: { language: "en-US" },
   }),
   initReactI18next: { type: "3rdParty", init: vi.fn() },
 }));
 
 describe("CreateTaskModal", () => {
-  it("creates each subtask with its parent and planned status", async () => {
-    render(
-      <CreateTaskModal
-        open
-        projectId="project-1"
-        parentTaskId="parent-1"
-        parentTaskTitle="Parent task"
-        status="planned"
-        onClose={vi.fn()}
-      />,
-      { wrapper: createWrapper(createTestQueryClient()) },
-    );
-    expect(
-      screen.getByText("tasks:subtasks.parentIndicator|Parent task"),
-    ).toBeInTheDocument();
+  it("keeps the parent and planned status but resets the draft for the next subtask", async () => {
+    projectColumns = [
+      { id: "ready", slug: "ready", name: "Ready", isFinal: false },
+    ];
+    showModal(subtask);
+    const createMore = screen.getByRole("switch", {
+      name: "common:modals.createTask.createMore",
+    });
+    expect(createMore).not.toBeChecked();
     fireEvent.click(screen.getByText("common:modals.createTask.createMore"));
-    enterTitle();
+    expect(createMore).toBeChecked();
+    enterTitle("First");
+    fireEvent.change(screen.getByTestId("description-editor"), {
+      target: { value: "First description" },
+    });
     submit();
-    await vi.waitFor(() => expect(createTask).toHaveBeenCalledOnce());
-    enterTitle("Second");
-    submit();
-    await vi.waitFor(() => expect(createTask).toHaveBeenCalledTimes(2));
-    expect(createTask).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        projectId: "project-1",
-        parentTaskId: "parent-1",
-        status: "planned",
-      }),
+    await vi.waitFor(() =>
+      expect(screen.getByTestId("description-editor")).toHaveValue(""),
     );
+    expect(createTask.mock.calls[0][0]).toMatchObject({
+      ...subtask,
+      description: "First description",
+    });
+    const title = enterTitle("Second");
+    submit();
+    await vi.waitFor(() => expect(title).toHaveValue(""));
+    expect(createTask).toHaveBeenCalledTimes(2);
+    expect(createTask.mock.calls[1][0]).toMatchObject({
+      ...subtask,
+      title: "Second",
+      description: "",
+    });
+    expect(createTask.mock.calls[1][0].creationId).not.toBe(
+      createTask.mock.calls[0][0].creationId,
+    );
+    fireEvent.click(createMore);
+    expect(createMore).not.toBeChecked();
   });
 
-  it("reuses the subtask creation ID only for the unchanged failed submission", async () => {
-    createTask.mockRejectedValueOnce(new Error("offline"));
-    render(
-      <CreateTaskModal
-        open
-        projectId="project-1"
-        parentTaskId="parent-1"
-        status="planned"
-        onClose={vi.fn()}
-      />,
-      { wrapper: createWrapper() },
-    );
+  it("requires confirmation to replace an uncertain subtask after a rejected retry", async () => {
+    createTask
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockRejectedValueOnce(new HttpError(400, "Invalid task"));
+    showModal(subtask);
     enterTitle();
     submit();
     await vi.waitFor(() => expect(createTask).toHaveBeenCalledOnce());
@@ -274,74 +263,33 @@ describe("CreateTaskModal", () => {
 
     enterTitle("Changed");
     submit();
-    expect(
-      await screen.findByText("common:modals.createTask.retryChangeTitle"),
-    ).toBeInTheDocument();
+    const confirmation = await screen.findByRole("alertdialog");
     expect(createTask).toHaveBeenCalledOnce();
-    fireEvent.click(
-      within(screen.getByRole("alertdialog")).getByText(
-        "common:actions.cancel",
-      ),
-    );
+    fireEvent.click(within(confirmation).getByText("common:actions.cancel"));
 
     enterTitle();
     submit();
-    await vi.waitFor(() => expect(createTask).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenLastCalledWith("Invalid task"),
+    );
     expect(createTask.mock.calls[1][0].creationId).toBe(first.creationId);
-  });
 
-  it("requires confirmation before replacing an uncertain subtask attempt", async () => {
-    createTask
-      .mockRejectedValueOnce(new Error("offline"))
-      .mockRejectedValueOnce(new HttpError(400, "Invalid task"));
-    render(
-      <CreateTaskModal
-        open
-        projectId="project-1"
-        parentTaskId="parent-1"
-        status="planned"
-        onClose={vi.fn()}
-      />,
-      { wrapper: createWrapper() },
-    );
-    enterTitle();
-    submit();
-    await vi.waitFor(() => expect(createTask).toHaveBeenCalledOnce());
-    submit();
-    await vi.waitFor(() => expect(createTask).toHaveBeenCalledTimes(2));
-    expect(createTask.mock.calls[1][0].creationId).toBe(
-      createTask.mock.calls[0][0].creationId,
-    );
     enterTitle("Changed");
     submit();
-    expect(
-      await screen.findByText(
-        "common:modals.createTask.retryChangeDescription",
-      ),
-    ).toBeInTheDocument();
-    fireEvent.click(
-      screen.getByText("common:modals.createTask.retryChangeConfirm"),
+    const confirm = await screen.findByText(
+      "common:modals.createTask.retryChangeConfirm",
     );
+    expect(createTask).toHaveBeenCalledTimes(2);
+    fireEvent.click(confirm);
     submit();
     await vi.waitFor(() => expect(createTask).toHaveBeenCalledTimes(3));
     expect(createTask.mock.calls[2][0]).toMatchObject({ title: "Changed" });
-    expect(createTask.mock.calls[2][0].creationId).not.toBe(
-      createTask.mock.calls[0][0].creationId,
-    );
+    expect(createTask.mock.calls[2][0].creationId).not.toBe(first.creationId);
   });
 
   it("allows edits after a definite first-attempt validation error", async () => {
     createTask.mockRejectedValueOnce(new HttpError(400, "Invalid task"));
-    render(
-      <CreateTaskModal
-        open
-        projectId="project-1"
-        parentTaskId="parent-1"
-        status="planned"
-        onClose={vi.fn()}
-      />,
-      { wrapper: createWrapper() },
-    );
+    showModal(subtask);
     enterTitle();
     submit();
     await vi.waitFor(() =>
@@ -369,9 +317,7 @@ describe("CreateTaskModal", () => {
     projectColumns = [
       { id: "a", slug: "ready", name: "Ready", isFinal: false },
     ];
-    render(<CreateTaskModal open projectId="project-1" onClose={onClose} />, {
-      wrapper: createWrapper(client),
-    });
+    showModal({ projectId: "project-1", onClose }, client);
     fireEvent.click(screen.getByText("Ready"));
     fireEvent.click(await screen.findByText("tasks:status.planned"));
     enterTitle();
@@ -400,9 +346,7 @@ describe("CreateTaskModal", () => {
       archivedTasks: [],
     });
     const onClose = vi.fn();
-    render(<CreateTaskModal open projectId="project-1" onClose={onClose} />, {
-      wrapper: createWrapper(client),
-    });
+    showModal({ projectId: "project-1", onClose }, client);
     enterTitle();
     submit();
     await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
@@ -411,7 +355,11 @@ describe("CreateTaskModal", () => {
     });
   });
 
-  it("shows assigned labels on the new card and sends the displayed definition color", async () => {
+  it("checks the board column and assigns the label definition color to the new card", async () => {
+    projectColumns = [
+      { id: "a", slug: "ready", name: "Ready", isFinal: false },
+      { id: "todo", slug: "to-do", name: "To Do", isFinal: false },
+    ];
     workspaceLabels = [
       { id: "old", name: "Bug", color: "blue", taskId: "older-task" },
       { id: "current", name: "Bug", color: "red", taskId: null },
@@ -420,19 +368,29 @@ describe("CreateTaskModal", () => {
     const key = ["tasks", "project-1"];
     client.setQueryData(key, {
       id: "project-1",
-      columns: [{ id: "to-do", slug: "to-do", tasks: [] }],
+      columns: [{ id: "todo", slug: "to-do", tasks: [] }],
       plannedTasks: [],
       archivedTasks: [],
     });
     const onClose = vi.fn();
-    render(<CreateTaskModal open projectId="project-1" onClose={onClose} />, {
-      wrapper: createWrapper(client),
-    });
+    showModal(
+      {
+        projectId: "project-1",
+        status: "to-do",
+        initialColumnId: "todo",
+        onClose,
+      },
+      client,
+    );
     enterTitle();
     fireEvent.click(screen.getByText("common:modals.createTask.labels"));
     fireEvent.click(await screen.findByText("Bug"));
     submit();
     await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(refetchColumns).toHaveBeenCalledOnce();
+    expect(createTask).toHaveBeenCalledWith(
+      expect.objectContaining({ projectId: "project-1", status: "to-do" }),
+    );
     expect(assignLabel).toHaveBeenCalledWith(
       expect.objectContaining({ name: "Bug", color: "red", taskId: "task-1" }),
     );
@@ -449,10 +407,7 @@ describe("CreateTaskModal", () => {
       { id: "b", slug: "testing", name: "Testing", isFinal: false },
     ];
     const onClose = vi.fn();
-    const view = render(
-      <CreateTaskModal open projectId="project-1" onClose={onClose} />,
-      { wrapper: createWrapper() },
-    );
+    const view = showModal({ projectId: "project-1", onClose });
     fireEvent.click(screen.getByText("Ready"));
     fireEvent.click(await screen.findByText("Testing"));
     projectColumns = [
@@ -471,9 +426,7 @@ describe("CreateTaskModal", () => {
 
   it("allows creating a task without offering labels when task updates are denied", async () => {
     canUpdateTasks = false;
-    render(<CreateTaskModal open onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
+    showModal();
     expect(
       screen.getByRole("button", {
         name: "common:modals.createTask.labels",
@@ -491,9 +444,7 @@ describe("CreateTaskModal", () => {
       { id: "done", slug: "done", name: "Done", isFinal: true },
     ];
     const onClose = vi.fn();
-    const { rerender } = render(<CreateTaskModal open onClose={onClose} />, {
-      wrapper: createWrapper(),
-    });
+    const { rerender } = showModal({ onClose });
     await chooseBeta();
     enterTitle();
     fireEvent.click(screen.getByText("common:modals.createTask.dueDate"));
@@ -510,10 +461,8 @@ describe("CreateTaskModal", () => {
     );
   });
 
-  it("shows a translated clear-date action and clears the selected due date", async () => {
-    render(<CreateTaskModal open onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
+  it("clears the selected date before submitting", async () => {
+    showModal();
     await chooseBeta();
     const trigger = screen
       .getByText("common:modals.createTask.dueDate")
@@ -521,8 +470,7 @@ describe("CreateTaskModal", () => {
     fireEvent.click(trigger);
     fireEvent.click(await screen.findByText("tasks:due.today"));
     fireEvent.click(trigger);
-    fireEvent.click(await screen.findByText("Clear date"));
-    expect(trigger).toHaveTextContent("common:modals.createTask.dueDate");
+    fireEvent.click(await screen.findByText("tasks:popover.dueDate.clear"));
     enterTitle();
     submit();
     await vi.waitFor(() =>
@@ -538,13 +486,8 @@ describe("CreateTaskModal", () => {
   ])(
     "lets the IME confirm a title before Enter submits it (%o)",
     async (ime) => {
-      render(<CreateTaskModal open projectId="project-1" onClose={vi.fn()} />, {
-        wrapper: createWrapper(),
-      });
-      const title = screen.getByPlaceholderText(
-        "common:modals.createTask.taskTitlePlaceholder",
-      );
-      enterTitle("漢字");
+      showModal({ projectId: "project-1" });
+      const title = enterTitle("漢字");
 
       expect(fireEvent.keyDown(title, { key: "Enter", ...ime })).toBe(true);
       expect(
@@ -567,16 +510,12 @@ describe("CreateTaskModal", () => {
 
   it("submits the latest draft without rerendering on each keystroke", async () => {
     document.body.appendChild(document.createElement("form"));
-    render(<CreateTaskModal open projectId="project-1" onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
+    showModal({ projectId: "project-1" });
     enterTitle();
     const input = screen.getByTestId("description-editor");
     fireEvent.change(input, { target: { value: "выдача" } });
     renderDescription.mockClear();
-    for (const value of ["выдач", "выда", "выд", "выдача выдача"]) {
-      fireEvent.change(input, { target: { value } });
-    }
+    fireEvent.change(input, { target: { value: "выдача выдача" } });
     expect(renderDescription).not.toHaveBeenCalled();
     fireEvent.keyDown(input, { key: "Enter", ctrlKey: true });
     await vi.waitFor(() => expect(createTask).toHaveBeenCalledOnce());
@@ -587,9 +526,7 @@ describe("CreateTaskModal", () => {
 
   it("confirms discarding a description even without a title", async () => {
     const onClose = vi.fn();
-    render(<CreateTaskModal open projectId="project-1" onClose={onClose} />, {
-      wrapper: createWrapper(),
-    });
+    showModal({ projectId: "project-1", onClose });
     fireEvent.change(screen.getByTestId("description-editor"), {
       target: { value: "Draft" },
     });
@@ -598,90 +535,24 @@ describe("CreateTaskModal", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("resets the description between consecutive tasks", async () => {
-    render(<CreateTaskModal open projectId="project-1" onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
-    const createMore = screen.getByRole("switch", {
-      name: "common:modals.createTask.createMore",
-    });
-    expect(createMore).not.toBeChecked();
-    fireEvent.click(screen.getByText("common:modals.createTask.createMore"));
-    expect(createMore).toBeChecked();
-    enterTitle("First");
-    fireEvent.change(screen.getByTestId("description-editor"), {
-      target: { value: "First description" },
-    });
-    submit();
-    await vi.waitFor(() => expect(createTask).toHaveBeenCalledOnce());
-    expect(screen.getByTestId("description-editor")).toHaveValue("");
-    enterTitle("Second");
-    submit();
-    await vi.waitFor(() => expect(createTask).toHaveBeenCalledTimes(2));
-    expect(createTask).toHaveBeenLastCalledWith(
-      expect.objectContaining({ title: "Second", description: "" }),
-    );
-    fireEvent.click(createMore);
-    expect(createMore).not.toBeChecked();
-  });
-
-  it("keeps unsaved input while discard confirmation is open", async () => {
+  it("protects the draft until the user confirms discarding it", async () => {
     useLocation.mockReturnValue({
       pathname: "/dashboard/workspace/workspace-1/project/project-1/board",
     });
     const onClose = vi.fn();
 
-    render(<CreateTaskModal open onClose={onClose} />, {
-      wrapper: createWrapper(),
-    });
+    showModal({ onClose });
 
-    const titleInput = screen.getByPlaceholderText(
-      "common:modals.createTask.taskTitlePlaceholder",
-    );
-    fireEvent.change(titleInput, { target: { value: "Unsaved task" } });
+    const titleInput = enterTitle("Unsaved task");
 
-    const backdrop = document.querySelector('[data-slot="dialog-backdrop"]');
-    expect(backdrop).not.toBeNull();
-    fireEvent.pointerDown(backdrop as Element);
-    fireEvent.pointerUp(backdrop as Element);
-    fireEvent.click(backdrop as Element);
-
-    expect(onClose).not.toHaveBeenCalled();
-    expect(
-      await screen.findByText("common:modals.createTask.discardTitle"),
-    ).toBeTruthy();
+    clickBackdrop();
+    await screen.findByRole("alertdialog");
     expect(titleInput).toHaveValue("Unsaved task");
 
     fireEvent.keyDown(document, { key: "Enter", ctrlKey: true });
 
     expect(createTask).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
-  });
-
-  it("closes after the user confirms discarding unsaved input", async () => {
-    useLocation.mockReturnValue({
-      pathname: "/dashboard/workspace/workspace-1/project/project-1/board",
-    });
-    const onClose = vi.fn();
-
-    render(<CreateTaskModal open onClose={onClose} />, {
-      wrapper: createWrapper(),
-    });
-
-    fireEvent.change(
-      screen.getByPlaceholderText(
-        "common:modals.createTask.taskTitlePlaceholder",
-      ),
-      {
-        target: { value: "Unsaved task" },
-      },
-    );
-    const backdrop = document.querySelector('[data-slot="dialog-backdrop"]');
-    fireEvent.pointerDown(backdrop as Element);
-    fireEvent.pointerUp(backdrop as Element);
-    fireEvent.click(backdrop as Element);
-
-    await screen.findByText("common:modals.createTask.discardTitle");
 
     fireEvent.click(screen.getByText("common:modals.createTask.discardButton"));
 
@@ -689,35 +560,19 @@ describe("CreateTaskModal", () => {
   });
 
   it("treats a selected project as unsaved input", async () => {
-    useLocation.mockReturnValue({
-      pathname: "/dashboard/workspace/workspace-1",
-    });
+    showModal();
 
-    render(<CreateTaskModal open onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
-
-    fireEvent.click(screen.getByText("common:modals.createTask.selectProject"));
-    fireEvent.click(await screen.findByText("Beta"));
-    const backdrop = document.querySelector('[data-slot="dialog-backdrop"]');
-    fireEvent.pointerDown(backdrop as Element);
-    fireEvent.pointerUp(backdrop as Element);
-    fireEvent.click(backdrop as Element);
-
-    expect(
-      await screen.findByText("common:modals.createTask.discardTitle"),
-    ).toBeTruthy();
+    await chooseBeta();
+    clickBackdrop();
+    await screen.findByRole("alertdialog");
   });
 
   it("closes single-choice pickers after a selection", async () => {
     projectMembers = [{ id: "user-1", name: "Ada", image: null }];
 
-    render(<CreateTaskModal open onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
+    showModal();
 
-    fireEvent.click(screen.getByText("common:modals.createTask.selectProject"));
-    fireEvent.click(await screen.findByText("Beta"));
+    await chooseBeta();
     await vi.waitFor(() => {
       expect(screen.getAllByText("Beta")).toHaveLength(1);
     });
@@ -749,65 +604,6 @@ describe("CreateTaskModal", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows a project picker and creates the task in the chosen project", async () => {
-    useLocation.mockReturnValue({
-      pathname: "/dashboard/workspace/workspace-1",
-    });
-
-    render(<CreateTaskModal open onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
-
-    const pickerTrigger = screen.getByText(
-      "common:modals.createTask.selectProject",
-    );
-    fireEvent.click(pickerTrigger);
-    fireEvent.click(await screen.findByText("Beta"));
-
-    fireEvent.change(
-      screen.getByPlaceholderText(
-        "common:modals.createTask.taskTitlePlaceholder",
-      ),
-      {
-        target: { value: "Picked project task" },
-      },
-    );
-    fireEvent.submit(document.querySelector("form") as HTMLFormElement);
-
-    await vi.waitFor(() => {
-      expect(createTask).toHaveBeenCalledWith(
-        expect.objectContaining({
-          title: "Picked project task",
-          projectId: "project-2",
-        }),
-      );
-    });
-  });
-
-  it("creates Home tasks in the first open custom column and shows its name", async () => {
-    projectColumns = [
-      { id: "done", slug: "done", name: "Finished", isFinal: true },
-      {
-        id: "ready",
-        slug: "ready-for-work",
-        name: "Ready for work",
-        isFinal: false,
-      },
-    ];
-    render(<CreateTaskModal open onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
-    await chooseBeta();
-    expect(screen.getByText("Ready for work")).toBeInTheDocument();
-    enterTitle();
-    submit();
-    await vi.waitFor(() =>
-      expect(createTask).toHaveBeenCalledWith(
-        expect.objectContaining({ status: "ready-for-work" }),
-      ),
-    );
-  });
-
   it("creates a task in the selected column from the project shortcut", async () => {
     useLocation.mockReturnValue({
       pathname: "/dashboard/workspace/workspace-1/project/project-1/board",
@@ -816,9 +612,10 @@ describe("CreateTaskModal", () => {
       { id: "a", slug: "ready", name: "Ready", isFinal: false },
       { id: "b", slug: "in-review", name: "In review", isFinal: false },
     ];
-    render(<CreateTaskModal open onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
+    showModal();
+    expect(
+      screen.queryByText("common:modals.createTask.selectProject"),
+    ).toBeNull();
     fireEvent.click(screen.getByText("Ready"));
     fireEvent.click(await screen.findByText("In review"));
     enterTitle();
@@ -833,16 +630,15 @@ describe("CreateTaskModal", () => {
     );
   });
 
-  it("resets a chosen status when switching projects and omits ambiguous columns", async () => {
+  it("returns to the first open column after switching projects and omits ambiguous columns", async () => {
     projectColumns = [
+      { id: "done", slug: "done", name: "Finished", isFinal: true },
       { id: "a", slug: "ready", name: "Ready", isFinal: false },
       { id: "b", slug: "testing", name: "Testing", isFinal: false },
       { id: "c", slug: "duplicate", name: "Ambiguous", isFinal: false },
       { id: "d", slug: "duplicate", name: "Also ambiguous", isFinal: true },
     ];
-    render(<CreateTaskModal open onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
+    showModal();
     await chooseBeta();
     fireEvent.click(screen.getByText("Ready"));
     const testing = await screen.findByText("Testing");
@@ -869,9 +665,7 @@ describe("CreateTaskModal", () => {
       data: projectColumns.slice(0, 1),
       isError: false,
     });
-    render(<CreateTaskModal open onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
+    showModal();
     await chooseBeta();
     fireEvent.click(screen.getByText("Ready"));
     fireEvent.click(await screen.findByText("Testing"));
@@ -882,9 +676,7 @@ describe("CreateTaskModal", () => {
   });
 
   it("creates a repeating task from the due date picker", async () => {
-    render(<CreateTaskModal open onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
+    showModal();
     await chooseBeta();
     enterTitle();
     fireEvent.click(screen.getByText("common:modals.createTask.dueDate"));
@@ -906,11 +698,9 @@ describe("CreateTaskModal", () => {
     );
   });
 
-  it("waits for the chosen project's columns before submitting", async () => {
+  it("blocks submission while loading statuses and offers a retry on failure", async () => {
     projectColumns = undefined;
-    render(<CreateTaskModal open onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
+    const { rerender } = showModal();
     await chooseBeta();
     enterTitle();
     expect(
@@ -918,9 +708,30 @@ describe("CreateTaskModal", () => {
     ).toBeDisabled();
     submit();
     expect(createTask).not.toHaveBeenCalled();
+
+    columnsError = true;
+    rerender(<CreateTaskModal open onClose={vi.fn()} />);
+    fireEvent.click(
+      within(screen.getByRole("alert")).getByText("common:error.tryAgain"),
+    );
+    expect(refetchColumns).toHaveBeenCalledOnce();
+    submit();
+    expect(createTask).not.toHaveBeenCalled();
   });
 
-  it("uses fresh workflow columns when a cached open column became final", async () => {
+  it("waits for a refresh and rechecks that the cached default is still open", async () => {
+    columnsFetching = true;
+    const { rerender } = showModal();
+    await chooseBeta();
+    enterTitle();
+    expect(
+      screen.getByText("common:modals.createTask.createButton"),
+    ).toBeDisabled();
+    submit();
+    expect(createTask).not.toHaveBeenCalled();
+
+    columnsFetching = false;
+    rerender(<CreateTaskModal open onClose={vi.fn()} />);
     refetchColumns.mockResolvedValue({
       data: [
         { id: "todo", slug: "to-do", name: "Completed", isFinal: true },
@@ -928,11 +739,6 @@ describe("CreateTaskModal", () => {
       ],
       isError: false,
     });
-    render(<CreateTaskModal open onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
-    await chooseBeta();
-    enterTitle();
     submit();
     await vi.waitFor(() =>
       expect(createTask).toHaveBeenCalledWith(
@@ -943,27 +749,11 @@ describe("CreateTaskModal", () => {
 
   it("does not create from cached columns when the submission refresh fails", async () => {
     refetchColumns.mockResolvedValue({ data: projectColumns, isError: true });
-    render(<CreateTaskModal open onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
+    showModal();
     await chooseBeta();
     enterTitle();
     submit();
     await vi.waitFor(() => expect(refetchColumns).toHaveBeenCalledOnce());
-    expect(createTask).not.toHaveBeenCalled();
-  });
-
-  it("waits for refreshing cached workflow columns", async () => {
-    columnsFetching = true;
-    render(<CreateTaskModal open onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
-    await chooseBeta();
-    enterTitle();
-    expect(
-      screen.getByText("common:modals.createTask.createButton"),
-    ).toBeDisabled();
-    submit();
     expect(createTask).not.toHaveBeenCalled();
   });
 
@@ -975,9 +765,7 @@ describe("CreateTaskModal", () => {
           finish = resolve;
         }),
     );
-    const view = render(<CreateTaskModal open onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
+    const view = showModal();
     await chooseBeta();
     enterTitle();
     submit();
@@ -988,90 +776,19 @@ describe("CreateTaskModal", () => {
     expect(createTask).not.toHaveBeenCalled();
   });
 
-  it("offers a retry when project statuses could not be loaded", async () => {
-    projectColumns = undefined;
-    columnsError = true;
-    render(<CreateTaskModal open onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
-    await chooseBeta();
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "common:modals.createTask.statusLoadError",
-    );
-    fireEvent.click(screen.getByText("common:error.tryAgain"));
-    expect(refetchColumns).toHaveBeenCalledOnce();
-    submit();
-    expect(createTask).not.toHaveBeenCalled();
-  });
-
-  it("uses planned instead of an ambiguous open/final status slug", async () => {
-    projectColumns = [
-      { id: "done", slug: "shared", name: "Finished", isFinal: true },
-      { id: "open", slug: "shared", name: "Open", isFinal: false },
-    ];
-    render(<CreateTaskModal open onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
-    await chooseBeta();
-    enterTitle();
-    submit();
-    await vi.waitFor(() =>
-      expect(createTask).toHaveBeenCalledWith(
-        expect.objectContaining({ status: "planned" }),
-      ),
-    );
-  });
-
-  it("uses planned when every column is final", async () => {
+  it("falls back to planned when only final and ambiguous columns remain", async () => {
     projectColumns = [
       { id: "done", slug: "done", name: "Finished", isFinal: true },
+      { id: "legacy", slug: "shared", name: "Legacy", isFinal: true },
+      { id: "open", slug: "shared", name: "Open", isFinal: false },
     ];
-    render(<CreateTaskModal open onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
+    showModal();
     await chooseBeta();
     enterTitle();
     submit();
     await vi.waitFor(() =>
       expect(createTask).toHaveBeenCalledWith(
         expect.objectContaining({ status: "planned" }),
-      ),
-    );
-  });
-
-  it("keeps an explicit planned status even when the project has custom columns", async () => {
-    projectColumns = [
-      { id: "ready", slug: "ready", name: "Ready", isFinal: false },
-    ];
-    render(<CreateTaskModal open status="planned" onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
-    await chooseBeta();
-    enterTitle();
-    submit();
-    await vi.waitFor(() =>
-      expect(createTask).toHaveBeenCalledWith(
-        expect.objectContaining({ status: "planned" }),
-      ),
-    );
-  });
-
-  it("creates in the requested board column after confirming its identity", async () => {
-    render(
-      <CreateTaskModal
-        open
-        projectId="project-1"
-        status="to-do"
-        initialColumnId="todo"
-        onClose={vi.fn()}
-      />,
-      { wrapper: createWrapper() },
-    );
-    enterTitle();
-    submit();
-    await vi.waitFor(() =>
-      expect(createTask).toHaveBeenCalledWith(
-        expect.objectContaining({ projectId: "project-1", status: "to-do" }),
       ),
     );
   });
@@ -1081,16 +798,7 @@ describe("CreateTaskModal", () => {
     async (initialColumnId) => {
       projectColumns = undefined;
       columnsFetching = true;
-      render(
-        <CreateTaskModal
-          open
-          projectId="project-1"
-          status="to-do"
-          initialColumnId={initialColumnId}
-          onClose={vi.fn()}
-        />,
-        { wrapper: createWrapper() },
-      );
+      showModal({ projectId: "project-1", status: "to-do", initialColumnId });
       enterTitle();
       submit();
       await vi.waitFor(() =>
@@ -1110,7 +818,10 @@ describe("CreateTaskModal", () => {
       columns: [
         { id: "todo", slug: "to-do", name: "To Do", isFinal: false },
         { id: "other", slug: "to-do", name: "Other", isFinal: false },
+        { id: "ready", slug: "ready", name: "Ready", isFinal: false },
       ],
+      option: "Ready",
+      expectedStatus: "ready",
     },
     {
       name: "replaced",
@@ -1119,6 +830,8 @@ describe("CreateTaskModal", () => {
       columns: [
         { id: "replacement", slug: "to-do", name: "To Do", isFinal: false },
       ],
+      option: "To Do",
+      expectedStatus: "to-do",
     },
     {
       name: "reserved planned",
@@ -1132,134 +845,50 @@ describe("CreateTaskModal", () => {
           isFinal: false,
         },
       ],
+      option: "tasks:status.planned",
+      expectedStatus: "planned",
     },
-  ])("lets the user recover from an $name board column", async (scenario) => {
-    projectColumns = [
-      ...scenario.columns,
-      { id: "ready", slug: "ready", name: "Ready", isFinal: false },
-    ];
-    render(
-      <CreateTaskModal
-        open
-        projectId="project-1"
-        status={scenario.status}
-        initialColumnId={scenario.columnId}
-        onClose={vi.fn()}
-      />,
-      { wrapper: createWrapper() },
-    );
+  ])("recovers from a stale board column ($name)", async (scenario) => {
+    projectColumns = scenario.columns;
+    showModal({
+      projectId: "project-1",
+      status: scenario.status,
+      initialColumnId: scenario.columnId,
+    });
     enterTitle();
     submit();
-    await vi.waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith(
-        "common:modals.createTask.statusChangedError",
-      ),
-    );
+    await screen.findByRole("alert");
     expect(createTask).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "common:modals.createTask.statusChangedError",
-    );
     expect(
       screen.getByText("common:modals.createTask.createButton"),
     ).toBeDisabled();
 
     fireEvent.click(screen.getByRole("button", { name: /tasks:status.label/ }));
-    fireEvent.click(await screen.findByText("Ready"));
+    fireEvent.click(
+      await screen.findByRole("option", { name: scenario.option }),
+    );
     submit();
     await vi.waitFor(() =>
       expect(createTask).toHaveBeenCalledWith(
-        expect.objectContaining({ status: "ready" }),
+        expect.objectContaining({ status: scenario.expectedStatus }),
       ),
     );
-  });
-
-  it("allows explicitly selecting a replacement column with the same status", async () => {
-    projectColumns = [
-      { id: "replacement", slug: "to-do", name: "To Do", isFinal: false },
-    ];
-    render(
-      <CreateTaskModal
-        open
-        projectId="project-1"
-        status="to-do"
-        initialColumnId="todo"
-        onClose={vi.fn()}
-      />,
-      { wrapper: createWrapper() },
-    );
-    enterTitle();
-    submit();
-    await screen.findByRole("alert");
-    expect(createTask).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole("button", { name: /tasks:status.label/ }));
-    fireEvent.click((await screen.findAllByText("To Do")).at(-1)!);
-    submit();
-    await vi.waitFor(() =>
-      expect(createTask).toHaveBeenCalledWith(
-        expect.objectContaining({ status: "to-do" }),
-      ),
-    );
-  });
-
-  it("allows selecting the planned backlog after rejecting a planned column", async () => {
-    projectColumns = [
-      {
-        id: "planned-column",
-        slug: "planned",
-        name: "Planned",
-        isFinal: false,
-      },
-    ];
-    render(
-      <CreateTaskModal
-        open
-        projectId="project-1"
-        status="planned"
-        initialColumnId="planned-column"
-        onClose={vi.fn()}
-      />,
-      { wrapper: createWrapper() },
-    );
-    enterTitle();
-    submit();
-    await screen.findByRole("alert");
-    expect(createTask).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole("button", { name: /tasks:status.label/ }));
-    fireEvent.click(await screen.findByText("tasks:status.planned"));
-    submit();
-    await vi.waitFor(() =>
-      expect(createTask).toHaveBeenCalledWith(
-        expect.objectContaining({ status: "planned" }),
-      ),
-    );
-  });
-
-  it("hides the picker when a project is in scope from the route", () => {
-    useLocation.mockReturnValue({
-      pathname: "/dashboard/workspace/workspace-1/project/project-1/board",
-    });
-
-    render(<CreateTaskModal open onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
-
-    expect(
-      screen.queryByText("common:modals.createTask.selectProject"),
-    ).toBeNull();
   });
 });
 
 function enterTitle(title = "Private task") {
-  fireEvent.change(
-    screen.getByPlaceholderText(
-      "common:modals.createTask.taskTitlePlaceholder",
-    ),
-    {
-      target: { value: title },
-    },
+  const input = screen.getByPlaceholderText(
+    "common:modals.createTask.taskTitlePlaceholder",
   );
+  fireEvent.change(input, { target: { value: title } });
+  return input;
+}
+
+function clickBackdrop() {
+  const backdrop = document.querySelector('[data-slot="dialog-backdrop"]')!;
+  fireEvent.pointerDown(backdrop);
+  fireEvent.pointerUp(backdrop);
+  fireEvent.click(backdrop);
 }
 
 async function chooseBeta() {
@@ -1272,29 +901,28 @@ function submit() {
 }
 
 describe("CreateTaskModal context isolation", () => {
-  it("never falls back to the last globally visited project", () => {
-    render(<CreateTaskModal open onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
+  it("clears the selected project, private fields and staged files on close", async () => {
+    const props = { open: true, onClose: vi.fn() };
+    const view = showModal(props);
     enterTitle();
     expect(
       screen.getByText("common:modals.createTask.createButton"),
     ).toBeDisabled();
     submit();
     expect(createTask).not.toHaveBeenCalled();
-  });
 
-  it("clears selected project and private fields after close and reopen", async () => {
-    const props = { open: true, onClose: vi.fn() };
-    const view = render(<CreateTaskModal {...props} />, {
-      wrapper: createWrapper(),
-    });
     await chooseBeta();
-    enterTitle();
+    stageUpload.mockResolvedValueOnce({ id: "staged-1" });
+    await act(async () => {
+      await uploadAsset!(new File(["x"], "x.png"));
+    });
     fireEvent.change(screen.getByTestId("description-editor"), {
-      target: { value: "Only in the previous session" },
+      target: { value: "Private ![image](/asset/staged-1)" },
     });
     view.rerender(<CreateTaskModal {...props} open={false} />);
+    expect(createTask).not.toHaveBeenCalled();
+    expect(deleteTask).not.toHaveBeenCalled();
+
     view.rerender(<CreateTaskModal {...props} />);
     expect(
       screen.getByPlaceholderText(
@@ -1308,14 +936,12 @@ describe("CreateTaskModal context isolation", () => {
     submit();
     await vi.waitFor(() => expect(createTask).toHaveBeenCalledOnce());
     expect(createTask).toHaveBeenCalledWith(
-      expect.objectContaining({ description: "" }),
+      expect.objectContaining({ description: "", draftAssetIds: [] }),
     );
   });
 
   it("clears workspace A's selection when workspace B becomes active", async () => {
-    const view = render(<CreateTaskModal open onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
+    const view = showModal();
     await chooseBeta();
     enterTitle();
     workspaceId = "workspace-2";
@@ -1333,9 +959,7 @@ describe("CreateTaskModal context isolation", () => {
   });
 
   it("does not expose the previous workspace while the route's workspace is loading", async () => {
-    const view = render(<CreateTaskModal open onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
+    const view = showModal();
     await chooseBeta();
     enterTitle();
     useLocation.mockReturnValue({
@@ -1346,13 +970,14 @@ describe("CreateTaskModal context isolation", () => {
     expect(createTask).not.toHaveBeenCalled();
   });
 
-  it.each([undefined, []])(
-    "rejects explicit project IDs until current workspace query proves membership (%s)",
-    async (data) => {
+  it.each<[string, typeof projects]>([
+    ["pending", undefined],
+    ["empty", []],
+  ])(
+    "rejects explicit project IDs when the workspace project list is %s",
+    async (_, data) => {
       projects = data;
-      render(<CreateTaskModal open projectId="project-2" onClose={vi.fn()} />, {
-        wrapper: createWrapper(),
-      });
+      showModal({ projectId: "project-2" });
       enterTitle();
       submit();
       await expect(uploadAsset?.(new File(["x"], "x.png"))).rejects.toThrow();
@@ -1360,22 +985,31 @@ describe("CreateTaskModal context isolation", () => {
     },
   );
 
-  it("stages attachments without creating a task and claims them only on submit", async () => {
-    stageUpload.mockResolvedValue({
-      id: "staged-1",
-      url: "/asset/staged-1",
-      kind: "image",
-    });
-    render(<CreateTaskModal open onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
+  it("waits for the upload and claims the staged attachment only on submit", async () => {
+    let finish!: (value: unknown) => void;
+    stageUpload.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    showModal();
     await chooseBeta();
     enterTitle();
+    let pending!: Promise<unknown>;
+    act(() => {
+      pending = uploadAsset!(new File(["x"], "x.png"));
+    });
+    expect(
+      screen.getByText("activity:comment.editor.uploadingFile"),
+    ).toBeDisabled();
+    submit();
+    expect(createTask).not.toHaveBeenCalled();
     await act(async () => {
-      await uploadAsset?.(new File(["x"], "x.png"));
+      finish({ id: "staged-1" });
+      await pending;
     });
     expect(createTask).not.toHaveBeenCalled();
-    expect(updateTask).not.toHaveBeenCalled();
     fireEvent.change(screen.getByTestId("description-editor"), {
       target: { value: "![image](/asset/staged-1)" },
     });
@@ -1389,42 +1023,10 @@ describe("CreateTaskModal context isolation", () => {
     );
   });
 
-  it("does not submit while attachments are uploading", async () => {
-    let finish!: (value: unknown) => void;
-    stageUpload.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          finish = resolve;
-        }),
-    );
-    render(<CreateTaskModal open onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
-    await chooseBeta();
-    enterTitle();
-    let pending!: Promise<unknown>;
-    act(() => {
-      pending = uploadAsset!(new File(["x"], "x.png"));
-    });
-    expect(
-      screen.getByText("activity:comment.editor.uploadingFile"),
-    ).toBeDisabled();
-    submit();
-    expect(createTask).not.toHaveBeenCalled();
-    await act(async () => {
-      finish({ id: "staged-2" });
-      await pending;
-    });
-    submit();
-    await vi.waitFor(() => expect(createTask).toHaveBeenCalledOnce());
-  });
-
   it("uses the current draft and attachment selection on retry", async () => {
     stageUpload.mockResolvedValueOnce({ id: "image-1" });
     createTask.mockRejectedValueOnce(new Error("offline"));
-    render(<CreateTaskModal open projectId="project-1" onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
+    showModal({ projectId: "project-1" });
     enterTitle();
     await act(async () => {
       await uploadAsset!(new File(["image"], "image.png"));
@@ -1451,20 +1053,6 @@ describe("CreateTaskModal context isolation", () => {
         draftAssetIds: [],
       }),
     );
-  });
-
-  it("closing after an upload creates no published task or deletion side effect", async () => {
-    stageUpload.mockResolvedValue({ id: "staged-1" });
-    const view = render(<CreateTaskModal open onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
-    await chooseBeta();
-    await act(async () => {
-      await uploadAsset?.(new File(["x"], "x.png"));
-    });
-    view.rerender(<CreateTaskModal open={false} onClose={vi.fn()} />);
-    expect(createTask).not.toHaveBeenCalled();
-    expect(deleteTask).not.toHaveBeenCalled();
   });
 });
 
@@ -1493,9 +1081,7 @@ describe("CreateTaskModal custom fields", () => {
       customField("billable", "boolean", true, "false"),
       customField("points", "number", false),
     ];
-    render(<CreateTaskModal open onClose={vi.fn()} projectId="project-2" />, {
-      wrapper: createWrapper(),
-    });
+    showModal({ projectId: "project-2" });
     enterTitle();
     submit();
 

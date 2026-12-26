@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import type { WSContext } from "hono/ws";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import * as events from "../../apps/api/src/events";
@@ -12,6 +11,7 @@ import { addConnection, removeConnection } from "../../apps/api/src/ws";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -26,15 +26,12 @@ async function addMember(workspaceId: string, userId: string, role = "member") {
 }
 
 async function createTargetWorkspace() {
-  const [workspace] = await db
-    .insert(schema.workspaceTable)
-    .values({
-      id: `workspace-${randomUUID()}`,
-      createdAt: new Date(),
-      name: "Target Workspace",
-      slug: `workspace-${randomUUID()}`,
-    })
-    .returning();
+  const workspace = await insertFixture(schema.workspaceTable, {
+    id: `workspace-${randomUUID()}`,
+    createdAt: new Date(),
+    name: "Target Workspace",
+    slug: `workspace-${randomUUID()}`,
+  });
 
   return workspace;
 }
@@ -57,6 +54,12 @@ async function waitForActivities(taskId: string, timeoutMs = 2000) {
   return [];
 }
 
+function readProject(id: string) {
+  return db.query.projectTable.findFirst({
+    where: eq(schema.projectTable.id, id),
+  });
+}
+
 function moveRequest(workspaceId: string) {
   return {
     method: "PUT",
@@ -66,9 +69,7 @@ function moveRequest(workspaceId: string) {
 }
 
 describe("API integration: moving a project between workspaces", () => {
-  beforeEach(async () => {
-    await resetTestDatabase();
-  });
+  beforeEach(resetTestDatabase);
 
   it("rejects a move into a workspace the caller doesn't belong to", async () => {
     const owner = await createWorkspaceMember({ role: "owner" });
@@ -88,11 +89,10 @@ describe("API integration: moving a project between workspaces", () => {
     expect(response.status).toBe(404);
     expect(await response.text()).toContain("Destination workspace not found");
 
-    const [unchanged] = await db
-      .select()
-      .from(schema.projectTable)
-      .where(eq(schema.projectTable.id, project.id));
-    expect(unchanged.workspaceId).toBe(owner.workspace.id);
+    expect(await readProject(project.id)).toHaveProperty(
+      "workspaceId",
+      owner.workspace.id,
+    );
   });
 
   it("rejects a move when the caller can't create projects in the target", async () => {
@@ -135,11 +135,10 @@ describe("API integration: moving a project between workspaces", () => {
 
     expect(response.status).toBe(403);
 
-    const [unchanged] = await db
-      .select()
-      .from(schema.projectTable)
-      .where(eq(schema.projectTable.id, project.id));
-    expect(unchanged.workspaceId).toBe(owner.workspace.id);
+    expect(await readProject(project.id)).toHaveProperty(
+      "workspaceId",
+      owner.workspace.id,
+    );
   });
 
   it("rejects a move when the target workspace already uses the project's key", async () => {
@@ -170,45 +169,10 @@ describe("API integration: moving a project between workspaces", () => {
     expect(response.status).toBe(409);
     expect(await response.text()).toContain("Incumbent");
 
-    const [unchanged] = await db
-      .select()
-      .from(schema.projectTable)
-      .where(eq(schema.projectTable.id, project.id));
-    expect(unchanged.workspaceId).toBe(owner.workspace.id);
-  });
-
-  it("allows a move when only the source workspace uses that key", async () => {
-    const owner = await createWorkspaceMember({ role: "owner" });
-    const target = await createTargetWorkspace();
-    await addMember(target.id, owner.user.id, "owner");
-
-    // A same-key project left behind in the source must not block the move —
-    // only the target workspace's keys matter.
-    const { project } = await createProjectFixture({
-      workspaceId: owner.workspace.id,
-      slug: "kan",
-    });
-    await createProjectFixture({
-      workspaceId: owner.workspace.id,
-      name: "Sibling",
-      slug: "kan",
-    });
-
-    mockAuthenticatedSession(owner.user);
-    const { app } = createApp();
-
-    const response = await app.request(
-      `/api/project/${project.id}/move`,
-      moveRequest(target.id),
+    expect(await readProject(project.id)).toHaveProperty(
+      "workspaceId",
+      owner.workspace.id,
     );
-
-    expect(response.status).toBe(200);
-
-    const [moved] = await db
-      .select()
-      .from(schema.projectTable)
-      .where(eq(schema.projectTable.id, project.id));
-    expect(moved.workspaceId).toBe(target.id);
   });
 
   it("publishes project.moved with both workspaces once the move commits", async () => {
@@ -224,11 +188,7 @@ describe("API integration: moving a project between workspaces", () => {
       .spyOn(events, "publishEvent")
       .mockImplementation(async (name, data, options) => {
         if (name === "project.moved") {
-          const [row] = await db
-            .select({ workspaceId: schema.projectTable.workspaceId })
-            .from(schema.projectTable)
-            .where(eq(schema.projectTable.id, project.id));
-          workspaceAtPublish = row?.workspaceId;
+          workspaceAtPublish = (await readProject(project.id))?.workspaceId;
         }
         return publish(name, data, options);
       });
@@ -267,6 +227,12 @@ describe("API integration: moving a project between workspaces", () => {
     const { project } = await createProjectFixture({
       workspaceId: owner.workspace.id,
     });
+    // A duplicate key in the source must not count as a target collision.
+    await createProjectFixture({
+      workspaceId: owner.workspace.id,
+      name: "Sibling",
+      slug: project.slug,
+    });
     const { project: firstInTarget } = await createProjectFixture({
       workspaceId: target.id,
       name: "First",
@@ -290,11 +256,10 @@ describe("API integration: moving a project between workspaces", () => {
 
     expect(response.status).toBe(200);
 
-    const [moved] = await db
-      .select()
-      .from(schema.projectTable)
-      .where(eq(schema.projectTable.id, project.id));
-    expect(moved.position).toBe(2);
+    expect(await readProject(project.id)).toMatchObject({
+      workspaceId: target.id,
+      position: 2,
+    });
 
     const positions = await db
       .select({
@@ -339,11 +304,10 @@ describe("API integration: moving a project between workspaces", () => {
 
     expect(response.status).toBe(403);
 
-    const [unchanged] = await db
-      .select()
-      .from(schema.projectTable)
-      .where(eq(schema.projectTable.id, project.id));
-    expect(unchanged.workspaceId).toBe(mover.workspace.id);
+    expect(await readProject(project.id)).toHaveProperty(
+      "workspaceId",
+      mover.workspace.id,
+    );
   });
 
   it("rejects a move into the workspace the project is already in", async () => {
@@ -372,60 +336,48 @@ describe("API integration: moving a project between workspaces", () => {
       workspaceId: owner.workspace.id,
     });
 
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        title: "Ship it",
-        columnId: columns.todo.id,
-        number: 1,
-        userId: owner.user.id,
-      })
-      .returning();
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "Ship it",
+      columnId: columns.todo.id,
+      number: 1,
+      userId: owner.user.id,
+    });
 
-    const [sourceLabel] = await db
-      .insert(schema.labelTable)
-      .values({
-        name: "bug",
-        color: "#ff0000",
-        workspaceId: owner.workspace.id,
-      })
-      .returning();
-    const [label] = await db
-      .insert(schema.labelTable)
-      .values({
-        name: "bug",
-        workspaceLabelId: sourceLabel.id,
-        color: "#ff0000",
-        taskId: task.id,
-        workspaceId: owner.workspace.id,
-      })
-      .returning();
+    const sourceLabel = await insertFixture(schema.labelTable, {
+      name: "bug",
+      color: "#ff0000",
+      workspaceId: owner.workspace.id,
+    });
+    const label = await insertFixture(schema.labelTable, {
+      name: "bug",
+      workspaceLabelId: sourceLabel.id,
+      color: "#ff0000",
+      taskId: task.id,
+      workspaceId: owner.workspace.id,
+    });
 
-    const [asset] = await db
-      .insert(schema.assetTable)
-      .values({
-        workspaceId: owner.workspace.id,
-        projectId: project.id,
-        taskId: task.id,
-        objectKey: `object-${randomUUID()}`,
-        filename: "screenshot.png",
-        mimeType: "image/png",
-        size: 1234,
-      })
-      .returning();
+    const asset = await insertFixture(schema.assetTable, {
+      workspaceId: owner.workspace.id,
+      projectId: project.id,
+      taskId: task.id,
+      objectKey: `object-${randomUUID()}`,
+      filename: "screenshot.png",
+      mimeType: "image/png",
+      size: 1234,
+    });
 
     // A notification rule referencing the project through the composite
     // (workspaceId, projectId) foreign key. Left in place, the workspace
     // update would cascade into it and break the rule-side key.
-    const [rule] = await db
-      .insert(schema.userNotificationWorkspaceRuleTable)
-      .values({
+    const rule = await insertFixture(
+      schema.userNotificationWorkspaceRuleTable,
+      {
         userId: owner.user.id,
         workspaceId: owner.workspace.id,
         projectMode: "selected",
-      })
-      .returning();
+      },
+    );
 
     await db.insert(schema.userNotificationWorkspaceProjectTable).values({
       workspaceId: owner.workspace.id,
@@ -449,18 +401,19 @@ describe("API integration: moving a project between workspaces", () => {
     expect(payload.workspaceId).toBe(target.id);
     expect(payload.unassignedTaskCount).toBe(0);
 
-    const [movedProject] = await db
-      .select()
-      .from(schema.projectTable)
-      .where(eq(schema.projectTable.id, project.id));
-    expect(movedProject.workspaceId).toBe(target.id);
+    expect(await readProject(project.id)).toHaveProperty(
+      "workspaceId",
+      target.id,
+    );
 
     const [movedLabel] = await db
       .select()
       .from(schema.labelTable)
       .where(eq(schema.labelTable.id, label.id));
-    expect(movedLabel.workspaceId).toBe(target.id);
-    expect(movedLabel.workspaceLabelId).toBeNull();
+    expect(movedLabel).toMatchObject({
+      workspaceId: target.id,
+      workspaceLabelId: null,
+    });
 
     // A request authorized before the move must not act in the destination.
     await expect(
@@ -474,7 +427,7 @@ describe("API integration: moving a project between workspaces", () => {
       .select()
       .from(schema.assetTable)
       .where(eq(schema.assetTable.id, asset.id));
-    expect(movedAsset.workspaceId).toBe(target.id);
+    expect(movedAsset).toHaveProperty("workspaceId", target.id);
 
     const notificationProjects = await db
       .select()
@@ -489,7 +442,7 @@ describe("API integration: moving a project between workspaces", () => {
       .select()
       .from(schema.taskTable)
       .where(eq(schema.taskTable.id, task.id));
-    expect(movedTask.columnId).toBe(columns.todo.id);
+    expect(movedTask).toHaveProperty("columnId", columns.todo.id);
 
     const sourceListing = await app.request(
       `/api/project?workspaceId=${owner.workspace.id}`,
@@ -511,27 +464,21 @@ describe("API integration: moving a project between workspaces", () => {
       workspaceId: owner.workspace.id,
     });
 
-    const [keptTask] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        title: "Stays assigned",
-        columnId: columns.todo.id,
-        number: 1,
-        userId: owner.user.id,
-      })
-      .returning();
+    const keptTask = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "Stays assigned",
+      columnId: columns.todo.id,
+      number: 1,
+      userId: owner.user.id,
+    });
 
-    const [droppedTask] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        title: "Loses its assignee",
-        columnId: columns.todo.id,
-        number: 2,
-        userId: outsider.user.id,
-      })
-      .returning();
+    const droppedTask = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "Loses its assignee",
+      columnId: columns.todo.id,
+      number: 2,
+      userId: outsider.user.id,
+    });
 
     mockAuthenticatedSession(owner.user);
     const { app } = createApp();
@@ -549,21 +496,20 @@ describe("API integration: moving a project between workspaces", () => {
       .select()
       .from(schema.taskTable)
       .where(eq(schema.taskTable.id, keptTask.id));
-    expect(kept.userId).toBe(owner.user.id);
+    expect(kept).toHaveProperty("userId", owner.user.id);
 
     const [dropped] = await db
       .select()
       .from(schema.taskTable)
       .where(eq(schema.taskTable.id, droppedTask.id));
-    expect(dropped.userId).toBeNull();
+    expect(dropped).toHaveProperty("userId", null);
 
     // Losing an assignee has to land on the task's timeline, the same way a
     // manual or bulk unassignment does — otherwise there's no record of which
     // tasks a move touched.
-    const activities = await waitForActivities(droppedTask.id);
-    expect(activities).toHaveLength(1);
-    expect(activities[0].type).toBe("unassigned");
-    expect(activities[0].userId).toBe(owner.user.id);
+    expect(await waitForActivities(droppedTask.id)).toMatchObject([
+      { type: "unassigned", userId: owner.user.id },
+    ]);
 
     const keptActivities = await db
       .select()
@@ -589,27 +535,21 @@ describe("API integration: moving a project between workspaces", () => {
       workspaceId: owner.workspace.id,
     });
 
-    const [movedTask] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        title: "Loses its assignee",
-        columnId: columns.todo.id,
-        number: 1,
-        userId: outsider.user.id,
-      })
-      .returning();
+    const movedTask = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "Loses its assignee",
+      columnId: columns.todo.id,
+      number: 1,
+      userId: outsider.user.id,
+    });
 
-    const [untouchedTask] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: other.project.id,
-        title: "Belongs to another project",
-        columnId: other.columns.todo.id,
-        number: 1,
-        userId: outsider.user.id,
-      })
-      .returning();
+    const untouchedTask = await insertFixture(schema.taskTable, {
+      projectId: other.project.id,
+      title: "Belongs to another project",
+      columnId: other.columns.todo.id,
+      number: 1,
+      userId: outsider.user.id,
+    });
 
     mockAuthenticatedSession(owner.user);
     const { app } = createApp();
@@ -627,13 +567,13 @@ describe("API integration: moving a project between workspaces", () => {
       .select()
       .from(schema.taskTable)
       .where(eq(schema.taskTable.id, movedTask.id));
-    expect(moved.userId).toBeNull();
+    expect(moved).toHaveProperty("userId", null);
 
     const [untouched] = await db
       .select()
       .from(schema.taskTable)
       .where(eq(schema.taskTable.id, untouchedTask.id));
-    expect(untouched.userId).toBe(outsider.user.id);
+    expect(untouched).toHaveProperty("userId", outsider.user.id);
   });
 });
 
@@ -651,25 +591,20 @@ describe("project move task relationships", () => {
       const { project: other } = await createProjectFixture({
         workspaceId: owner.workspace.id,
       });
-      const tasks = await db
-        .insert(schema.taskTable)
-        .values([
-          { title: "Moving", projectId: project.id, number: 1 },
-          {
-            title: "Related",
-            projectId: direction === "internal" ? project.id : other.id,
-            number: 2,
-          },
-        ])
-        .returning();
-      const [relation] = await db
-        .insert(schema.taskRelationTable)
-        .values({
-          sourceTaskId: tasks[direction === "incoming" ? 1 : 0].id,
-          targetTaskId: tasks[direction === "incoming" ? 0 : 1].id,
-          relationType: "blocks",
-        })
-        .returning();
+      await db.insert(schema.taskTable).values([
+        { id: "moving", title: "Moving", projectId: project.id, number: 1 },
+        {
+          id: "related",
+          title: "Related",
+          projectId: direction === "internal" ? project.id : other.id,
+          number: 2,
+        },
+      ]);
+      const relation = await insertFixture(schema.taskRelationTable, {
+        sourceTaskId: direction === "incoming" ? "related" : "moving",
+        targetTaskId: direction === "incoming" ? "moving" : "related",
+        relationType: "blocks",
+      });
       mockAuthenticatedSession(owner.user);
       const { app } = createApp();
       const response = await app.request(
@@ -677,11 +612,8 @@ describe("project move task relationships", () => {
         moveRequest(target.id),
       );
       expect(response.status).toBe(direction === "internal" ? 200 : 409);
-      const [after] = await db
-        .select()
-        .from(schema.projectTable)
-        .where(eq(schema.projectTable.id, project.id));
-      expect(after.workspaceId).toBe(
+      expect(await readProject(project.id)).toHaveProperty(
+        "workspaceId",
         direction === "internal" ? target.id : owner.workspace.id,
       );
       expect(
@@ -706,7 +638,13 @@ describe("project move concurrency and realtime access", () => {
     const socket = { send: vi.fn(), close: vi.fn() };
     const conn = addConnection(
       project.id,
-      socket as unknown as WSContext,
+      {
+        ...socket,
+        readyState: 1,
+        url: null,
+        protocol: null,
+        binaryType: "arraybuffer",
+      },
       owner.user.id,
       "window",
       owner.workspace.id,
@@ -740,13 +678,10 @@ describe("project move concurrency and realtime access", () => {
     const { project: other } = await createProjectFixture({
       workspaceId: owner.workspace.id,
     });
-    const tasks = await db
-      .insert(schema.taskTable)
-      .values([
-        { title: "Moving", projectId: project.id, number: 1 },
-        { title: "Staying", projectId: other.id, number: 1 },
-      ])
-      .returning();
+    await db.insert(schema.taskTable).values([
+      { id: "moving", title: "Moving", projectId: project.id, number: 1 },
+      { id: "staying", title: "Staying", projectId: other.id, number: 1 },
+    ]);
     let locked!: () => void;
     let release!: () => void;
     const ready = new Promise<void>((resolve) => {
@@ -770,8 +705,8 @@ describe("project move concurrency and realtime access", () => {
     });
     await ready;
     const relation = createTaskRelation({
-      sourceTaskId: tasks[0].id,
-      targetTaskId: tasks[1].id,
+      sourceTaskId: "moving",
+      targetTaskId: "staying",
       relationType: "blocks",
       userId: owner.user.id,
       workspaceId: owner.workspace.id,

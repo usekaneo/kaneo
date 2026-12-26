@@ -82,6 +82,7 @@ describe("KaneoApi", () => {
     ).result;
     expect(Result.isFailure(forbidden) && forbidden.failure).toMatchObject({
       _tag: "PermissionDenied",
+      message: "Insufficient permissions",
       missingPermissions: ["task:read"],
     });
     const missing = await run(
@@ -94,25 +95,62 @@ describe("KaneoApi", () => {
     });
   });
 
-  it("forgets an expired stored token", async () => {
+  it("recognizes both session-only responses as distinct from denied permissions", async () => {
+    const current = await run(getUser, () =>
+      json({ code: "SESSION_REQUIRED", message: "Forbidden" }, 403),
+    ).result;
+    const legacy = await run(
+      getUser,
+      () => new Response("A user session is required", { status: 403 }),
+    ).result;
+    expect(Result.isFailure(current) && current.failure._tag).toBe(
+      "SessionRequired",
+    );
+    expect(Result.isFailure(legacy) && legacy.failure._tag).toBe(
+      "SessionRequired",
+    );
+  });
+
+  it("forgets an expired stored token without changing the active profile", async () => {
     const store = memoryConfigStore(
-      withProfile(emptyConfig, "default", () => ({
-        apiUrl: "https://kaneo.test",
-        token: "old",
-      })),
+      withProfile(
+        withProfile(emptyConfig, "work", () => ({
+          apiUrl: "https://kaneo.test",
+          token: "old",
+        })),
+        "home",
+        () => ({ apiUrl: "https://home.test", token: "keep" }),
+      ),
     );
     const outcome = await run(
       getUser,
       () => new Response("Unauthorized", { status: 401 }),
       {
         store,
+        session: { profileName: "work", token: "old" },
       },
     ).result;
     expect(Result.isFailure(outcome) && outcome.failure._tag).toBe(
       "SessionExpired",
     );
-    expect(store.read().profiles.default?.token).toBeUndefined();
-    expect(store.read().profiles.default?.apiUrl).toBe("https://kaneo.test");
+    expect(store.read().activeProfile).toBe("home");
+    expect(store.read().profiles.home?.token).toBe("keep");
+    expect(store.read().profiles.work).toEqual({
+      apiUrl: "https://kaneo.test",
+    });
+  });
+
+  it("keeps a replacement login when the old request returns 401", async () => {
+    const config = withProfile(emptyConfig, "default", () => ({
+      apiUrl: "https://kaneo.test",
+      token: "new",
+    }));
+    const store = memoryConfigStore(config);
+    await run(getUser, () => new Response(null, { status: 401 }), {
+      store,
+      session: { token: "old" },
+    }).result;
+    expect(store.read()).toEqual(config);
   });
 
   it("keeps the login when a route answers 401 but the session still works", async () => {
@@ -163,9 +201,10 @@ describe("KaneoApi", () => {
         session: { tokenSource: "env" },
       },
     ).result;
-    expect(Result.isFailure(outcome) && outcome.failure._tag).toBe(
-      "CredentialsRejected",
-    );
+    expect(Result.isFailure(outcome) && outcome.failure).toMatchObject({
+      _tag: "CredentialsRejected",
+      source: "env",
+    });
     expect(store.read().profiles.default?.token).toBe("keep");
   });
 

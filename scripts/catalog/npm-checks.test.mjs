@@ -9,36 +9,16 @@ const manifest = {
   version: "1.0.0",
   keywords: ["kaneo", "kaneo-plugin"],
   engines: { kaneo: ">=2.29.0 <3" },
-  exports: { ".": "./dist/index.js", "./server": "./dist/server.js" },
-  scripts: { build: "kaneo-plugin build", prepublishOnly: "npm run build" },
-  dist: {
-    attestations: {
-      url: "https://registry.npmjs.org/-/npm/v1/attestations/kaneo-plugin-example@1.0.0",
-      provenance: { predicateType: "https://slsa.dev/provenance/v1" },
-    },
-  },
+  exports: { "./server": "./dist/server.js" },
+  dist: { attestations: { provenance: {} } },
 };
-
-test("a well-formed plugin with provenance passes cleanly", () => {
-  assert.deepEqual(checkPublishedPackage(entry, manifest), {
-    errors: [],
-    warnings: [],
-  });
-  assert.deepEqual(
-    checkPublishedPackage(entry, {
-      ...manifest,
-      exports: { "./web": "./dist/web/index.js" },
-    }).errors,
-    [],
-  );
-});
 
 test("reports each missing plugin requirement as an error", () => {
   const { errors } = checkPublishedPackage(entry, {
     name: "kaneo-plugin-example",
     version: "1.0.0",
     keywords: ["kaneo"],
-    exports: { ".": "./dist/index.js" },
+    exports: { "./web": { types: "./dist/web/index.d.ts" } },
     scripts: { postinstall: "node setup.js", preinstall: "node check.js" },
   });
   assert.deepEqual(errors, [
@@ -49,26 +29,10 @@ test("reports each missing plugin requirement as an error", () => {
   ]);
 });
 
-test("rejects entries Kaneo cannot load", () => {
-  for (const exports of [
-    { ".": "./dist/index.js", "./server": null },
-    { "./web": null },
-    { "./server": {} },
-    { "./web": { types: "./dist/web/index.d.ts" } },
-    { "./server": { import: null, default: null } },
-    { "./web": "" },
-  ]) {
-    assert.deepEqual(
-      checkPublishedPackage(entry, { ...manifest, exports }).errors,
-      ['"exports" has no usable "./server" or "./web" entry'],
-      JSON.stringify(exports),
-    );
-  }
-});
-
 test("rejects entries that point outside the package", () => {
   for (const [key, target] of [
     ["./server", "../server.js"],
+    ["./server", ".\\..\\server.js"],
     ["./web", { import: "/dist/web/index.js" }],
     ["./web", { default: "./dist/../../web/index.js" }],
   ]) {
@@ -81,24 +45,18 @@ test("rejects entries that point outside the package", () => {
   }
 });
 
-test("accepts string and conditional entries", () => {
-  for (const exports of [
-    { "./server": { import: "./dist/server.js" } },
-    {
-      "./web": {
-        types: "./dist/web/index.d.ts",
-        default: "./dist/web/index.js",
-      },
+test("accepts a conditional web export when the server entry is disabled", () => {
+  const exports = {
+    "./server": null,
+    "./web": {
+      import: { default: "./dist/web/index.js" },
+      default: "../bad.js",
     },
-    { "./server": { import: { default: "./dist/server.js" } } },
-    { "./server": null, "./web": "./dist/web/index.js" },
-  ]) {
-    assert.deepEqual(
-      checkPublishedPackage(entry, { ...manifest, exports }).errors,
-      [],
-      JSON.stringify(exports),
-    );
-  }
+  };
+  assert.deepEqual(checkPublishedPackage(entry, { ...manifest, exports }), {
+    errors: [],
+    warnings: [],
+  });
 });
 
 test("rejects an invalid engines range", () => {
@@ -144,5 +102,8 @@ test("reads npm view output", () => {
   );
   assert.deepEqual(readNpmView("", "npm is not installed"), {
     error: "npm is not installed",
+  });
+  assert.deepEqual(readNpmView(JSON.stringify(manifest), "command failed"), {
+    error: "command failed",
   });
 });

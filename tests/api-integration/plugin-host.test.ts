@@ -20,6 +20,7 @@ import { clearLoadedPlugins } from "../../apps/api/src/plugin-host/registry";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -152,16 +153,13 @@ async function workspaceWithAdmin() {
   const { project, columns } = await createProjectFixture({
     workspaceId: owner.workspace.id,
   });
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      columnId: columns.todo.id,
-      title: "Plugin task",
-      status: "to-do",
-      number: 1,
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    columnId: columns.todo.id,
+    title: "Plugin task",
+    status: "to-do",
+    number: 1,
+  });
   return { ...owner, project, task: task! };
 }
 
@@ -182,6 +180,24 @@ function json(method: string, body: unknown): RequestInit {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   };
+}
+
+async function publishStatusChange(
+  fixture: Awaited<ReturnType<typeof workspaceWithAdmin>>,
+) {
+  await publishEvent(
+    "task.status_changed",
+    {
+      taskId: fixture.task.id,
+      projectId: fixture.project.id,
+      workspaceId: fixture.workspace.id,
+      userId: fixture.user.id,
+      oldStatus: "to-do",
+      newStatus: "done",
+      title: fixture.task.title,
+    },
+    { waitForHandlers: true },
+  );
 }
 
 describe("plugin host API", () => {
@@ -440,46 +456,7 @@ describe("plugin host API", () => {
     expect(plugins).toEqual([{ workspaceId: second.workspace.id }]);
   });
 
-  it("delivers events only to workspaces that enabled the plugin", async () => {
-    const enabled = await workspaceWithAdmin();
-    const disabled = await workspaceWithAdmin();
-    const { app } = createApp();
-    mockAuthenticatedSession(enabled.user);
-    await app.request(
-      `/api/plugins/${PLUGIN_ID}/workspace/${enabled.workspace.id}`,
-      json("PUT", { enabled: true }),
-    );
-
-    for (const { project, task, user, workspace } of [disabled, enabled]) {
-      await publishEvent(
-        "task.status_changed",
-        {
-          taskId: task.id,
-          projectId: project.id,
-          workspaceId: workspace.id,
-          userId: user.id,
-          oldStatus: "to-do",
-          newStatus: "done",
-          title: task.title,
-        },
-        { waitForHandlers: true },
-      );
-    }
-
-    expect(receivedEvents()).toEqual([
-      {
-        type: "task.status_changed",
-        workspaceId: enabled.workspace.id,
-        projectId: enabled.project.id,
-        taskId: enabled.task.id,
-        actorId: enabled.user.id,
-        from: "to-do",
-        to: "done",
-      },
-    ]);
-  });
-
-  it("bridges a real status change made through the API", async () => {
+  it("bridges status changes only for the workspace that enabled the plugin", async () => {
     const { user, workspace, project, task } = await workspaceWithAdmin();
     mockAuthenticatedSession(user);
     const { app } = createApp();
@@ -488,13 +465,17 @@ describe("plugin host API", () => {
       json("PUT", { enabled: true }),
     );
 
+    const disabled = await workspaceWithAdmin();
+    await publishStatusChange(disabled);
+    expect(receivedEvents()).toEqual([]);
+
     const response = await app.request(
       `/api/task/status/${task.id}`,
       json("PUT", { status: "done" }),
     );
     expect(response.status).toBe(200);
     await vi.waitFor(() => expect(receivedEvents()).toHaveLength(1));
-    expect(receivedEvents()[0]).toMatchObject({
+    expect(receivedEvents()[0]).toEqual({
       type: "task.status_changed",
       workspaceId: workspace.id,
       projectId: project.id,
@@ -539,25 +520,7 @@ describe("plugin host API", () => {
 });
 
 describe("official plugins", () => {
-  async function publishStatusChange(
-    fixture: Awaited<ReturnType<typeof workspaceWithAdmin>>,
-  ) {
-    await publishEvent(
-      "task.status_changed",
-      {
-        taskId: fixture.task.id,
-        projectId: fixture.project.id,
-        workspaceId: fixture.workspace.id,
-        userId: fixture.user.id,
-        oldStatus: "to-do",
-        newStatus: "done",
-        title: fixture.task.title,
-      },
-      { waitForHandlers: true },
-    );
-  }
-
-  it("is on in workspaces that never changed it", async () => {
+  it("defaults to on and stays enabled after a settings-only change", async () => {
     const first = await workspaceWithAdmin();
     const second = await workspaceWithAdmin();
     mockAuthenticatedSession(first.user);
@@ -580,15 +543,9 @@ describe("official plugins", () => {
     expect(officialEvents()).toEqual([first.workspace.id]);
     expect(receivedEvents()).toEqual([]);
     expect(await db.select().from(schema.workspacePluginTable)).toEqual([]);
-  });
-
-  it("keeps an official plugin on when only its settings change", async () => {
-    const { user, workspace } = await workspaceWithAdmin();
-    mockAuthenticatedSession(user);
-    const { app } = createApp();
 
     const saved = await app.request(
-      `/api/plugins/${OFFICIAL_ID}/workspace/${workspace.id}`,
+      `/api/plugins/${OFFICIAL_ID}/workspace/${first.workspace.id}`,
       json("PUT", { settings: { label: "Roadmap" } }),
     );
     expect(await saved.json()).toEqual({
@@ -663,7 +620,6 @@ describe("project.moved", () => {
   }
 
   it.each([
-    { enabledIn: ["source"], delivered: 1 },
     { enabledIn: ["target"], delivered: 1 },
     { enabledIn: ["source", "target"], delivered: 1 },
     { enabledIn: [], delivered: 0 },
@@ -843,7 +799,7 @@ describe("project.moved", () => {
     expect(receivedEvents()).toEqual([]);
   });
 
-  it("bridges a real project move made through the API", async () => {
+  it("bridges a project move through the API for a plugin enabled only at the source", async () => {
     const { user, workspace, project, target } =
       await projectBetweenWorkspaces();
     mockAuthenticatedSession(user);

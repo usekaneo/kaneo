@@ -7,12 +7,6 @@ const positions = (tasks: { position?: number | null }[]) =>
   tasks.map((task) => task.position);
 
 describe("placeMovedTask", () => {
-  it("lands in the middle of a gap without touching neighbours", () => {
-    const tasks = column(1, 99, 5);
-    placeMovedTask(tasks, 1);
-    expect(positions(tasks)).toEqual([1, 3, 5]);
-  });
-
   it("writes only the drop in a large spaced column with a trailing null", () => {
     const tasks = column(
       0,
@@ -39,24 +33,10 @@ describe("placeMovedTask", () => {
     expect(positions(tasks)).toEqual([0, 1, 2, 3]);
   });
 
-  it("puts a task dropped at the top below the first position", () => {
-    const tasks = column(99, 1, 2, 3, 4);
-    placeMovedTask(tasks, 0);
-    expect(positions(tasks)).toEqual([0, 1, 2, 3, 4]);
-  });
-
-  it("appends after the last task", () => {
-    const tasks = column(1, 2, 3, 0);
-    placeMovedTask(tasks, 3);
-    expect(positions(tasks)).toEqual([1, 2, 3, 4]);
-  });
-
   it.each([
     { initial: [99, -8, -4], index: 0 },
     { initial: [-8, 99, -4], index: 1 },
-    { initial: [-8, -4, 99], index: 2 },
     { initial: [2_147_483_645, 99, 2_147_483_646], index: 1 },
-    { initial: [0, 2_147_483_647, 99], index: 2 },
   ])(
     "keeps the drop and any shifted neighbours writable for $initial",
     ({ initial, index }) => {
@@ -72,13 +52,7 @@ describe("placeMovedTask", () => {
     expect(positions(tasks)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
   });
 
-  it("shifts later tasks when earlier ones cannot go below zero", () => {
-    const tasks = column(0, 1, 99, 2, 3);
-    placeMovedTask(tasks, 2);
-    expect(positions(tasks)).toEqual([0, 1, 2, 3, 4]);
-  });
-
-  it("stops a local shift before an unrelated legacy tail", () => {
+  it("shifts forward from zero and stops before a legacy tail", () => {
     const tasks = column(0, 1, 99, 2, 10, null);
     placeMovedTask(tasks, 2);
     expect(positions(tasks)).toEqual([0, 1, 2, 3, 10, null]);

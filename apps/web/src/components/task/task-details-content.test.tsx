@@ -7,12 +7,14 @@ import {
 } from "@testing-library/react";
 import {
   afterEach,
+  beforeAll,
   beforeEach,
   describe,
   expect,
   it,
   vi,
 } from "vite-plus/test";
+import { preloadNamespaces } from "@/lib/i18n";
 import TaskDetailsContent from "./task-details-content";
 
 const mocks = vi.hoisted(() => ({
@@ -27,9 +29,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => mocks.navigate,
-}));
-vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
 }));
 vi.mock("@/hooks/queries/project/use-get-project", () => ({
   default: (params: { id: string; workspaceId: string }) =>
@@ -66,6 +65,8 @@ vi.mock("./task-subtasks", () => ({ default: () => null }));
 vi.mock("./task-title", () => ({ default: () => null }));
 vi.mock("./task-time-tracking", () => ({ TaskTimeTracking: () => null }));
 
+beforeAll(() => preloadNamespaces("en-US"));
+
 beforeEach(() => {
   mocks.canUpdateTasks.mockReturnValue(true);
   mocks.unlinkPending = false;
@@ -85,9 +86,7 @@ beforeEach(() => {
       },
     ],
   });
-  mocks.getProject.mockImplementation(({ id }: { id: string }) => ({
-    data: id ? { id, slug: id === "life" ? "LIF" : "HOM" } : undefined,
-  }));
+  mocks.getProject.mockReturnValue({ data: undefined });
 });
 
 afterEach(() => {
@@ -95,18 +94,18 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-function renderChild(projectId = "home") {
+function renderChild() {
   return render(
     <TaskDetailsContent
       taskId="child"
-      projectId={projectId}
+      projectId="home"
       workspaceId="workspace"
     />,
   );
 }
 
 describe("parent task link", () => {
-  it("shows all parents and unlinks the selected relation", async () => {
+  it("unlinks just the selected parent without navigating", async () => {
     mocks.getRelations.mockReturnValue({
       data: [
         {
@@ -138,21 +137,12 @@ describe("parent task link", () => {
     expect(screen.getByText("First parent")).toBeInTheDocument();
     expect(screen.getByText("Second parent")).toBeInTheDocument();
     fireEvent.click(
-      screen.getAllByRole("button", { name: "tasks:subtasks.removeParent" })[1],
+      screen.getByRole("button", { name: "Unlink parent Second parent" }),
     );
     await waitFor(() =>
-      expect(mocks.deleteRelation).toHaveBeenCalledWith("second-relation"),
-    );
-  });
-
-  it("unlinks the parent relation without navigating", async () => {
-    mocks.deleteRelation.mockResolvedValue({});
-    renderChild();
-    fireEvent.click(
-      screen.getByRole("button", { name: "tasks:subtasks.removeParent" }),
-    );
-    await waitFor(() =>
-      expect(mocks.deleteRelation).toHaveBeenCalledWith("parent-relation"),
+      expect(mocks.deleteRelation).toHaveBeenCalledExactlyOnceWith(
+        "second-relation",
+      ),
     );
     expect(mocks.navigate).not.toHaveBeenCalled();
   });
@@ -161,7 +151,7 @@ describe("parent task link", () => {
     mocks.canUpdateTasks.mockReturnValue(false);
     const view = renderChild();
     expect(
-      screen.queryByRole("button", { name: "tasks:subtasks.removeParent" }),
+      screen.queryByRole("button", { name: /Unlink parent/ }),
     ).not.toBeInTheDocument();
     mocks.canUpdateTasks.mockReturnValue(true);
     mocks.unlinkPending = true;
@@ -173,7 +163,7 @@ describe("parent task link", () => {
       />,
     );
     expect(
-      screen.getByRole("button", { name: "tasks:subtasks.removeParent" }),
+      screen.getByRole("button", { name: "Unlink parent Parent task" }),
     ).toBeDisabled();
   });
 
@@ -181,49 +171,42 @@ describe("parent task link", () => {
     mocks.deleteRelation.mockRejectedValue(new Error("offline"));
     renderChild();
     fireEvent.click(
-      screen.getByRole("button", { name: "tasks:subtasks.removeParent" }),
+      screen.getByRole("button", { name: "Unlink parent Parent task" }),
     );
     await waitFor(() =>
       expect(mocks.toastError).toHaveBeenCalledWith("offline"),
     );
     expect(screen.getByText("Parent task")).toBeInTheDocument();
   });
-  it.each(["home", "life"])(
-    "uses the parent's project when the child belongs to %s",
-    (projectId) => {
-      renderChild(projectId);
-      const button = screen.getByRole("button", {
-        name: /tasks:detail\.subtaskOf\s*LIF-5\s*Parent task/,
-      });
-      expect(screen.queryByText("HOM-5")).not.toBeInTheDocument();
-      fireEvent.click(button);
-      expect(mocks.navigate).toHaveBeenCalledWith({
-        to: "/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId",
-        params: {
-          workspaceId: "workspace",
-          projectId: "life",
-          taskId: "parent",
-        },
-      });
-    },
-  );
 
-  it("opens the parent even while its project is loading", () => {
-    mocks.getProject.mockReturnValue({ data: undefined });
-    renderChild();
+  it("opens the right parent before and after its project label loads", () => {
+    const view = renderChild();
     fireEvent.click(
-      screen.getByRole("button", {
-        name: /tasks:detail\.subtaskOf\s*Parent task/,
-      }),
+      screen.getByRole("button", { name: /Subtask of\s*Parent task/ }),
     );
-    expect(mocks.navigate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        params: {
-          workspaceId: "workspace",
-          projectId: "life",
-          taskId: "parent",
-        },
-      }),
+    const destination = {
+      to: "/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId",
+      params: {
+        workspaceId: "workspace",
+        projectId: "life",
+        taskId: "parent",
+      },
+    };
+    expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith(destination);
+    mocks.getProject.mockImplementation(({ id }: { id: string }) => ({
+      data: { id, slug: id === "life" ? "LIF" : "HOM" },
+    }));
+    view.rerender(
+      <TaskDetailsContent
+        taskId="child"
+        projectId="home"
+        workspaceId="workspace"
+      />,
     );
+    fireEvent.click(
+      screen.getByRole("button", { name: /LIF-5\s*Parent task/ }),
+    );
+    expect(mocks.navigate).toHaveBeenCalledTimes(2);
+    expect(mocks.navigate).toHaveBeenLastCalledWith(destination);
   });
 });

@@ -77,7 +77,7 @@ it("links a fresh development checkout with --token and no saved login", async (
   const command = linkCommand.pipe(Command.withGlobalFlags(globalFlags));
   const link = Command.runWith(command, { version: "test" });
   await Effect.runPromise(
-    link(["--token", "test-token", "-w", "acme", "-p", "KAN"]).pipe(
+    link(["--token", "test-token", "-w", "acme", "-p", " KAN "]).pipe(
       Effect.provide(
         Layer.mergeAll(
           ConfigStoreLive,

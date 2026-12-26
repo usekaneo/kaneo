@@ -1,14 +1,7 @@
 import { Effect, Option } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 import { listTaskLabels } from "../../api/labels.js";
-import {
-  type Priority,
-  updateTaskDescription,
-  updateTaskDueDate,
-  updateTaskPriority,
-  updateTaskStartDate,
-  updateTaskTitle,
-} from "../../api/task-mutations.js";
+import { editTask } from "../../api/task-mutations.js";
 import { InvalidArgument } from "../../errors/errors.js";
 import { toTaskLabelJson } from "../../labels/label-json.js";
 import { describeLabelChanges } from "../../labels/plan-task-labels.js";
@@ -19,15 +12,14 @@ import {
 import { emit } from "../../output/emit.js";
 import { withSpinner } from "../../output/spinner.js";
 import { checkDateRange } from "../../tasks/date-range.js";
-import { calendarDueDate } from "../../tasks/due-date.js";
 import { parseDateChange } from "../../tasks/parse-date.js";
+import { PRIORITIES, type Priority } from "../../tasks/priority.js";
 import { renderTaskChange } from "../../tasks/render-task-change.js";
 import { resolveTask } from "../../tasks/resolve-task.js";
 import { toTaskDetailJson } from "../../tasks/task-detail-json.js";
+import { localTimeZone } from "../../tasks/time-zone.js";
 import { readTextInput } from "../../input/read-text-input.js";
 import { ApiLayer } from "../api-layer.js";
-
-const PRIORITIES = ["no-priority", "low", "medium", "high", "urgent"] as const;
 
 const dateChange = (input: Option.Option<string>, now: Date, flag: string) =>
   Option.match(input, {
@@ -38,7 +30,7 @@ const dateChange = (input: Option.Option<string>, now: Date, flag: string) =>
       ),
   });
 
-export const runTaskEdit = Effect.fn("command.task.edit")(function* (options: {
+const runTaskEdit = Effect.fn("command.task.edit")(function* (options: {
   readonly task: string;
   readonly title: Option.Option<string>;
   readonly description: Option.Option<string>;
@@ -80,7 +72,7 @@ export const runTaskEdit = Effect.fn("command.task.edit")(function* (options: {
       checkDateRange(
         Option.getOrElse(start, () => resolved.task.startDate),
         Option.getOrElse(due, () => resolved.task.dueDate),
-        Option.isNone(due) ? resolved.task.dueDateTimeZone : undefined,
+        Option.isNone(due) ? resolved.task.dueDateTimeZone : localTimeZone(),
       ),
     );
   }
@@ -97,32 +89,19 @@ export const runTaskEdit = Effect.fn("command.task.edit")(function* (options: {
     }),
   );
   const labelChanges = describeLabelChanges(labelPlan);
-  const changed: string[] = [];
+  const changes = {
+    ...(Option.isSome(newTitle) && { title: newTitle.value }),
+    ...(Option.isSome(description) && { description: description.value }),
+    ...(Option.isSome(priority) && { priority: priority.value }),
+    ...(Option.isSome(due) && { dueDate: due.value }),
+    ...(Option.isSome(start) && { startDate: start.value }),
+  };
+  const changed = Object.keys(changes).map((field) =>
+    field.replace(/Date$/, " date"),
+  );
   yield* withSpinner(`Updating ${label}`)(
     Effect.gen(function* () {
-      if (Option.isSome(newTitle)) {
-        yield* updateTaskTitle(id, newTitle.value);
-        changed.push("title");
-      }
-      if (Option.isSome(description)) {
-        yield* updateTaskDescription(id, description.value);
-        changed.push("description");
-      }
-      if (Option.isSome(priority)) {
-        yield* updateTaskPriority(id, priority.value);
-        changed.push("priority");
-      }
-      if (Option.isSome(due)) {
-        yield* updateTaskDueDate(
-          id,
-          due.value ? calendarDueDate(due.value) : {},
-        );
-        changed.push("due date");
-      }
-      if (Option.isSome(start)) {
-        yield* updateTaskStartDate(id, start.value);
-        changed.push("start date");
-      }
+      if (changed.length > 0) yield* editTask(resolved.task, changes);
       if (labelChanges) {
         yield* applyTaskLabelEdits(id, labelPlan);
         changed.push(labelChanges);

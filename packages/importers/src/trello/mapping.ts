@@ -1,5 +1,6 @@
+import { toIsoDate } from "../dates.js";
 import { mapDueDate } from "../map-due-date.js";
-import { checklistSection, joinSections, toIsoDate } from "../markdown.js";
+import { checklistSection, joinSections } from "../markdown.js";
 import type {
   ImportedColumn,
   ImportedComment,
@@ -83,7 +84,7 @@ export function mapColumns(openLists: TrelloList[]): ImportedColumn[] {
   });
 }
 
-export function mapLabel(label: TrelloLabel): ImportedLabel {
+function mapLabel(label: TrelloLabel): ImportedLabel {
   return {
     key: label.id,
     name: label.name?.trim() || trelloColorName(label.color) || "Label",
@@ -91,7 +92,7 @@ export function mapLabel(label: TrelloLabel): ImportedLabel {
   };
 }
 
-export function cardCreatedAt(cardId: string): string | undefined {
+function cardCreatedAt(cardId: string): string | undefined {
   if (!TRELLO_ID.test(cardId)) return undefined;
   const seconds = Number.parseInt(cardId.slice(0, 8), 16);
   return seconds > 0 ? new Date(seconds * 1000).toISOString() : undefined;

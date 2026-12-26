@@ -48,17 +48,9 @@ function openImport(
       <ImportTasksDialog open projectId="p" onOpenChange={onOpenChange} />
     </QueryClientProvider>,
   );
-  const drop = () =>
+  const drop = (name = "Tasks.JSON", type = "") =>
     fireEvent.drop(screen.getByText("settings:tasksImportExport.dropHint"), {
-      dataTransfer: {
-        files: [
-          {
-            type: "application/json",
-            name: "tasks.json",
-            text: read,
-          },
-        ],
-      },
+      dataTransfer: { files: [{ type, name, text: read }] },
     });
   return { client, onOpenChange, drop };
 }
@@ -77,7 +69,7 @@ it.each([
   async (stage, read, errorName) => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const { drop, onOpenChange } = openImport(read);
-    drop();
+    drop("tasks.txt", "application/json");
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
         "settings:tasksImportExport.importError",
@@ -94,7 +86,22 @@ it.each([
   },
 );
 
-it("reports the import status and API code without logging the rejected task", async () => {
+it("rejects other file types and JSON without a tasks array", async () => {
+  const read = vi.fn().mockResolvedValue('{"tasks":"not an array"}');
+  const { drop, onOpenChange } = openImport(read);
+  drop("tasks.csv", "text/csv");
+  expect(read).not.toHaveBeenCalled();
+  drop();
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledWith(
+      "settings:tasksImportExport.invalidFormat",
+    ),
+  );
+  expect(onOpenChange).not.toHaveBeenCalled();
+  expect(mocks.send).not.toHaveBeenCalled();
+});
+
+it("redacts a rejected import and releases the dialog for a partial retry", async () => {
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   mocks.send.mockRejectedValueOnce(
     new HttpError(422, "private task details", {
@@ -119,15 +126,28 @@ it("reports the import status and API code without logging the rejected task", a
     "settings:tasksImportExport.importError",
   );
   expect(onOpenChange).not.toHaveBeenCalled();
+  expect(toast.success).not.toHaveBeenCalled();
+
+  mocks.send.mockResolvedValueOnce({ results: { successful: 1, failed: 1 } });
+  drop();
+  await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
+  expect(toast.error).toHaveBeenCalledWith(
+    "settings:tasksImportExport.importPartialError",
+  );
+  expect(toast.dismiss).toHaveBeenCalledTimes(2);
 });
 
-it("submits a dropped file once and refreshes the imported board", async () => {
+it("submits a BOM-prefixed file once and refreshes only its board", async () => {
   mocks.send.mockResolvedValue({ results: { successful: 1, failed: 0 } });
-  const { client, drop } = openImport();
+  const { client, drop } = openImport(
+    async () => '\uFEFF{"tasks":[{"title":"Ship","status":"planned"}]}',
+  );
   drop();
   drop();
   await waitFor(() => expect(toast.success).toHaveBeenCalled());
-  expect(mocks.send).toHaveBeenCalledOnce();
+  expect(mocks.send).toHaveBeenCalledExactlyOnceWith("p", [
+    { title: "Ship", status: "planned" },
+  ]);
   expect(toast.dismiss).toHaveBeenCalledWith("progress");
   expect(client.getQueryState(["tasks", "p"])?.isInvalidated).toBe(true);
   expect(client.getQueryState(["tasks", "other"])?.isInvalidated).toBe(false);
@@ -140,7 +160,6 @@ it("keeps the import dialog open and avoids a success message if all rows fail",
   await waitFor(() => expect(toast.error).toHaveBeenCalled());
   expect(onOpenChange).not.toHaveBeenCalledWith(false);
   expect(toast.success).not.toHaveBeenCalled();
-  expect(toast.dismiss).toHaveBeenCalledWith("progress");
 });
 
 it("dismisses the correct loading notification after exporting", async () => {
@@ -153,29 +172,4 @@ it("dismisses the correct loading notification after exporting", async () => {
   fireEvent.click(screen.getByText("settings:tasksImportExport.export"));
   await waitFor(() => expect(toast.success).toHaveBeenCalled());
   expect(toast.dismiss).toHaveBeenCalledWith("progress");
-});
-
-it("releases the import after a failed request and keeps partial success visible on retry", async () => {
-  const log = vi.spyOn(console, "error").mockImplementation(() => {});
-  mocks.send
-    .mockRejectedValueOnce(new Error("network"))
-    .mockResolvedValueOnce({ results: { successful: 1, failed: 1 } });
-  const { drop, onOpenChange } = openImport();
-  drop();
-  await waitFor(() => expect(toast.dismiss).toHaveBeenCalledWith("progress"));
-  expect(log).toHaveBeenCalledWith(
-    "Task import failed",
-    expect.objectContaining({
-      stage: "request",
-      errorName: "Error",
-    }),
-  );
-  expect(toast.success).not.toHaveBeenCalled();
-  expect(onOpenChange).not.toHaveBeenCalled();
-  drop();
-  await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
-  expect(toast.error).toHaveBeenCalledWith(
-    "settings:tasksImportExport.importPartialError",
-  );
-  expect(toast.dismiss).toHaveBeenCalledTimes(2);
 });

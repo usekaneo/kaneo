@@ -45,7 +45,6 @@ describe("uploadTaskImage", () => {
       file,
     });
 
-    expect(file.type).toBe("");
     expect(mocks.createImageUpload).toHaveBeenCalledWith(
       expect.objectContaining({ contentType: "application/octet-stream" }),
     );

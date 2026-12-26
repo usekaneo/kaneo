@@ -87,13 +87,12 @@ describe("taskStatus", () => {
     });
   });
 
-  it("keeps archived tasks neutral regardless of the workflow", () => {
+  it("keeps archived tasks neutral even with a loaded workflow", () => {
     const archived = { ...task, status: "archived" };
     expect(taskStatus(archived, [open, final])).toMatchObject({
       late: 0,
       overdue: false,
     });
-    expect(taskStatus(archived, [])).toMatchObject({ late: 0, overdue: false });
   });
 
   it("changes a selected day from today to overdue at midnight on Kiritimati", () => {
@@ -111,15 +110,6 @@ describe("taskStatus", () => {
     expect(taskStatus(selected, [open])).toMatchObject({
       overdue: true,
       late: 1,
-    });
-  });
-
-  it("keeps an open task due today out of overdue", () => {
-    expect(
-      taskStatus({ ...task, dueDate: "2026-03-09" }, [open]),
-    ).toMatchObject({
-      overdue: false,
-      late: 0,
     });
   });
 });

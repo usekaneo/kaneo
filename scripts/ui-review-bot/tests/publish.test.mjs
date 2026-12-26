@@ -45,6 +45,7 @@ function mock(
   comments = [],
   {
     head = run.revisions.after,
+    state = "open",
     existingBranch = false,
     failUpload = false,
     changedDuringUpload = false,
@@ -66,7 +67,7 @@ function mock(
     if (endpoint.includes("/comments?")) return comments;
     if (endpoint.endsWith("/pulls/1719"))
       return {
-        state: "open",
+        state,
         head: {
           sha: changedDuringUpload && headReads++ > 0 ? "c".repeat(40) : head,
         },
@@ -97,52 +98,30 @@ async function screenshots(t) {
   return folder;
 }
 
-test("comment contains the requested attribution, three screenshots, and collapsed findings and run info", () => {
-  const text = commentBody(run, { images });
-  assert.equal(text.split("\n")[0], ATTRIBUTION);
-  assert.equal((text.match(/!\[Screenshot\]/g) || []).length, 3);
-  assert.equal(text.includes("INTERNAL_DIAGNOSTICS"), false);
-  assert.equal(text.includes("INTERNAL_REVIEW"), false);
-  assert.equal(text.includes("INTERNAL_COVERAGE"), false);
-  assert.equal(text.includes("123"), false);
-  assert.equal(text.split("<details>")[0].trim().split("\n").length, 7);
-  assert.equal((text.match(/<details>/g) || []).length, 2);
-  assert.ok(text.includes("<summary>Findings (Beta)</summary>"));
-  assert.ok(text.includes("<summary>Run info</summary>"));
-  assert.ok(!text.includes("<details open"));
-  assert.throws(() => commentBody(run), /Upload the PR screenshots/);
-});
-
-test("manual publishing ignores other authors' markers and preserves exact attribution", async () => {
+test("manual publishing ignores other authors' markers and excludes internal diagnostics", async () => {
   const { api, writes } = mock([
     { id: 9, user: { login: "other" }, body: MARKER },
   ]);
   await publishReport(run, { actor: "tinsever", images }, api);
   assert.equal(writes.length, 1);
   assert.equal(writes[0].method, "POST");
-  assert.equal(writes[0].body.body.split("\n")[0], ATTRIBUTION);
+  const text = writes[0].body.body;
+  assert.equal(text.split("\n")[0], ATTRIBUTION);
+  assert.equal((text.match(/!\[Screenshot\]/g) || []).length, 3);
+  assert.doesNotMatch(text, /INTERNAL_|123|<details open/);
+  assert.equal((text.match(/<details>/g) || []).length, 2);
 });
 
-test("reruns update the existing author's old or new comment format", async () => {
-  for (const body of [
-    `${MARKER}\nold report`,
-    `${ATTRIBUTION}\ntable\n${MARKER}`,
-  ]) {
-    const { api, writes } = mock([
-      { id: 42, user: { login: "tinsever" }, body },
-    ]);
-    await publishReport(run, { actor: "tinsever", images }, api);
-    assert.equal(writes[0].method, "PATCH");
-    assert.match(writes[0].endpoint, /comments\/42$/);
+test("stale, closed or failed reports cannot post", async () => {
+  for (const changes of [{ head: "b".repeat(40) }, { state: "closed" }]) {
+    const { api, writes } = mock([], changes);
+    await assert.rejects(
+      publishReport(run, { actor: "tinsever", images }, api),
+      /PR changed or closed/,
+    );
+    assert.equal(writes.length, 0);
   }
-});
-
-test("stale or failed reports cannot post", async () => {
-  const { api, writes } = mock([], { head: "b".repeat(40) });
-  await assert.rejects(
-    publishReport(run, { actor: "tinsever", images }, api),
-    /PR changed/,
-  );
+  const { api, writes } = mock();
   await assert.rejects(
     publishReport(
       { ...run, status: "failed" },
@@ -180,14 +159,6 @@ test("captions cannot inject Markdown, HTML, or mentions; non-GitHub image URLs 
   );
 });
 
-test("bot authors update their own comments", async () => {
-  const { api, writes } = mock([
-    { id: 17, user: { login: "github-actions[bot]" }, body: MARKER },
-  ]);
-  await publishReport(run, { actor: "github-actions[bot]", images }, api);
-  assert.equal(writes[0].method, "PATCH");
-});
-
 test("publishing automatically uploads only the three PR PNGs before posting their image URLs", async (t) => {
   const folder = await screenshots(t);
   const { api, writes } = mock();
@@ -208,25 +179,8 @@ test("publishing automatically uploads only the three PR PNGs before posting the
     writes.find((w) => w.endpoint.endsWith("/refs")).body.ref,
     "refs/heads/code/ui-screenshots",
   );
-  assert.equal(writes.at(-1).body.body, commentBody(run, { images }));
-});
-
-test("existing screenshot branch keeps previous images and never force pushes", async (t) => {
-  const folder = await screenshots(t);
-  const { api, writes } = mock([], { existingBranch: true });
-  await publishReport(run, { actor: "tinsever", folder }, api);
-  assert.equal(
-    writes.find((w) => w.endpoint.endsWith("/trees")).body.base_tree,
-    "e".repeat(40),
-  );
-  assert.deepEqual(
-    writes.find((w) => w.endpoint.endsWith("/commits")).body.parents,
-    ["d".repeat(40)],
-  );
-  assert.equal(
-    writes.find((w) => w.endpoint.includes("/refs/heads/")).body.force,
-    false,
-  );
+  for (const image of images)
+    assert.ok(writes.at(-1).body.body.includes(image.url));
 });
 
 test("upload failure or a new PR commit during upload prevents commenting", async (t) => {
@@ -263,11 +217,6 @@ test("App identity works with installation tokens and fails closed when missing 
     }),
     "diffshot[bot]",
   );
-  assert.equal(
-    publisherActor({ UI_REVIEW_BOT_LOGIN: "my-ui-bot[bot]" }),
-    "my-ui-bot[bot]",
-  );
-  assert.equal(publisherActor({}), undefined);
   assert.throws(
     () => publisherActor({ GITHUB_ACTIONS: "true" }),
     /Set UI_REVIEW_BOT_LOGIN/,
@@ -281,13 +230,18 @@ test("App identity works with installation tokens and fails closed when missing 
 test("custom App updates only its own comment without requesting a user endpoint", async () => {
   const { api, writes } = mock([
     { id: 1, user: { login: "github-actions[bot]" }, body: MARKER },
-    { id: 2, user: { login: "diffshot[bot]" }, body: MARKER },
+    {
+      id: 2,
+      user: { login: "diffshot[bot]" },
+      body: `${ATTRIBUTION}\nold report\n${MARKER}`,
+    },
   ]);
   const installationAPI = (endpoint, options) => {
     assert.notEqual(endpoint, "user");
     return api(endpoint, options);
   };
   await publishReport(run, { actor: "diffshot[bot]", images }, installationAPI);
+  assert.equal(writes.at(-1).method, "PATCH");
   assert.match(writes.at(-1).endpoint, /comments\/2$/);
 });
 
@@ -313,25 +267,17 @@ test("uploads retry a branch conflict against the new tip without overwriting an
   await publishReport(run, { actor: "tinsever", folder }, concurrentAPI);
   const commits = writes.filter((w) => w.endpoint.endsWith("/commits"));
   assert.equal(commits.length, 2);
+  assert.deepEqual(commits[0].body.parents, ["d".repeat(40)]);
   assert.deepEqual(commits[1].body.parents, ["f".repeat(40)]);
-  assert.equal(writes.filter((w) => w.endpoint.endsWith("/blobs")).length, 3);
-});
-
-test("closed PRs cannot receive an outdated screenshot comment", async () => {
-  const { api, writes } = mock();
-  await assert.rejects(
-    publishReport(
-      run,
-      { actor: "tinsever", images },
-      async (endpoint, options) => {
-        if (endpoint.endsWith("/pulls/1719"))
-          return { state: "closed", head: { sha: run.revisions.after } };
-        return api(endpoint, options);
-      },
-    ),
-    /closed/,
+  assert.equal(
+    writes.findLast((w) => w.endpoint.endsWith("/trees")).body.base_tree,
+    "e".repeat(40),
   );
-  assert.equal(writes.length, 0);
+  assert.equal(
+    writes.find((w) => w.endpoint.includes("/refs/heads/")).body.force,
+    false,
+  );
+  assert.equal(writes.filter((w) => w.endpoint.endsWith("/blobs")).length, 3);
 });
 
 test("focused previews are uploaded instead of full captures, with concise fallback captions", async (t) => {

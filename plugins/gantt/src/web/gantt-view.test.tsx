@@ -1,5 +1,5 @@
 import type { ButtonProps } from "@kaneo/plugin-sdk/ui";
-import type { PluginProject, PluginTask } from "@kaneo/plugin-sdk/web";
+import type { PluginTask } from "@kaneo/plugin-sdk/web";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import {
   afterEach,
@@ -10,77 +10,68 @@ import {
   vi,
 } from "vite-plus/test";
 import { GanttView } from "./gantt-view.js";
-import { enUS } from "./translations/en-US.js";
 
 const scrollIntoView = vi.fn();
-Element.prototype.scrollIntoView = scrollIntoView;
-
+const originalScroll = Element.prototype.scrollIntoView;
 const sdk = vi.hoisted(() => ({
   useProjectView: vi.fn(),
-  useProject: vi.fn(),
   openTask: vi.fn(),
+  updateTask: vi.fn(),
+  mobile: false,
 }));
 
 vi.mock("@kaneo/plugin-sdk/web", () => ({
-  useProjectView: () => sdk.useProjectView(),
-  useProject: (projectId: string) => sdk.useProject(projectId),
-  useUpdateTask: () => vi.fn(),
-  useToast: () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }),
+  useProjectView: sdk.useProjectView,
+  useProject: (id: string) => ({
+    data: {
+      id,
+      slug: "RM",
+      columns: [
+        { id: "c", name: "Doing", slug: "in-progress", isFinal: false },
+      ],
+    },
+  }),
+  useUpdateTask: () => sdk.updateTask,
+  useToast: () => ({ error: vi.fn() }),
   usePreferences: () => ({ weekStartsOn: 0 }),
   useOpenTask: () => sdk.openTask,
-  useT:
-    () =>
-    (key: string, options?: Record<string, unknown>): string => {
-      const source = key
-        .split(".")
-        .reduce<unknown>(
-          (accumulator, part) =>
-            (accumulator as Record<string, unknown> | undefined)?.[part],
-          enUS,
-        );
-
-      if (typeof source !== "string") return key;
-
-      return source.replace(/\{\{(\w+)\}\}/g, (_match, name: string) =>
-        String(options?.[name] ?? `{{${name}}}`),
-      );
-    },
+  useT: () => (key: string) => key,
 }));
-
 vi.mock("@kaneo/plugin-sdk/ui", () => ({
   Button: ({ variant: _variant, size: _size, ...props }: ButtonProps) => (
     <button type="button" {...props} />
   ),
 }));
+vi.mock("./use-is-mobile.js", () => ({ useIsMobile: () => sdk.mobile }));
 
-vi.mock("./use-is-mobile.js", () => ({
-  useIsMobile: () => false,
-}));
-
-vi.mock("./gantt-task-bar.js", () => ({
-  GanttTaskBar: ({ task }: { task: { title: string } }) => (
-    <div>{task.title}</div>
-  ),
-}));
-
-function makeTask(overrides: Partial<PluginTask>): PluginTask {
+function task(
+  id: string,
+  startDate: string | null,
+  dueDate = startDate,
+): PluginTask {
   return {
-    id: "task-1",
-    title: "Task",
+    id,
+    title: id,
+    projectId: "project-1",
     number: 1,
     description: null,
     status: "in-progress",
     priority: null,
-    startDate: null,
-    dueDate: null,
+    startDate,
+    dueDate,
     assigneeId: null,
     assigneeName: null,
-    projectId: "project-1",
-    ...overrides,
   };
 }
 
-function showTasks(tasks: PluginTask[], allTasks: PluginTask[]) {
+const current = {
+  ...task("current-task", "2026-08-28", "2026-09-02"),
+  title: "Ongoing work",
+  number: 7,
+  assigneeName: "Ada",
+};
+
+function showTasks(tasks: PluginTask[], allTasks = tasks) {
   sdk.useProjectView.mockReturnValue({
     tasks,
     allTasks,
@@ -89,311 +80,215 @@ function showTasks(tasks: PluginTask[], allTasks: PluginTask[]) {
   });
 }
 
-function mockProjectWithTasks(
-  tasks: PluginTask[],
-  overrides: { id?: string; name?: string } = {},
-) {
-  const project: PluginProject = {
-    id: overrides.id ?? "project-1",
-    workspaceId: "workspace-1",
-    name: overrides.name ?? "Roadmap",
-    slug: "RM",
-    columns: [
-      {
-        id: "col-1",
-        name: "In Progress",
-        slug: "in-progress",
-        isFinal: false,
-      },
-    ],
-  };
-  showTasks(tasks, tasks);
-  sdk.useProject.mockReturnValue({
-    data: project,
-    isLoading: false,
-    error: null,
-  });
-}
-
-function mockProjectWithTask(
-  task: PluginTask,
-  overrides: { id?: string; name?: string } = {},
-) {
-  mockProjectWithTasks([task], overrides);
-}
-
 function view(projectId = "project-1") {
   return <GanttView workspaceId="workspace-1" projectId={projectId} />;
 }
 
-function preferReducedMotion() {
-  vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: query === "(prefers-reduced-motion: reduce)",
-  }));
-}
+const button = (name: string) => screen.getByRole("button", { name });
 
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 7, 31));
+  Element.prototype.scrollIntoView = scrollIntoView;
+  vi.stubGlobal("PointerEvent", MouseEvent);
   vi.stubGlobal(
     "ResizeObserver",
     class {
       observe() {}
-      unobserve() {}
       disconnect() {}
     },
   );
+  sdk.mobile = false;
+  showTasks([current]);
 });
 
 afterEach(() => {
   cleanup();
+  Element.prototype.scrollIntoView = originalScroll;
   vi.useRealTimers();
   vi.unstubAllGlobals();
-  scrollIntoView.mockClear();
-  sdk.useProjectView.mockReset();
-  sdk.useProject.mockReset();
-  sdk.openTask.mockReset();
+  vi.clearAllMocks();
 });
 
 describe("Gantt jump-to-today", () => {
-  it("centers a new project after the filters stop hiding its timeline", () => {
-    const first = makeTask({
-      title: "First task",
-      startDate: "2026-08-28",
-      dueDate: "2026-09-02",
-    });
-    mockProjectWithTask(first);
-    const { rerender } = render(view());
-    showTasks([], [first]);
-    rerender(view());
-
-    const second = makeTask({
-      title: "Second task",
-      startDate: "2026-08-28",
-      dueDate: "2026-09-02",
-    });
-    mockProjectWithTask(second, { id: "project-2" });
-    showTasks([], [second]);
-    rerender(view("project-2"));
-    expect(scrollIntoView).toHaveBeenCalledTimes(1);
-
-    showTasks([second], [second]);
-    rerender(view("project-2"));
-
-    expect(scrollIntoView).toHaveBeenCalledTimes(2);
-    expect(scrollIntoView).toHaveBeenLastCalledWith(
-      expect.objectContaining({ behavior: "auto", inline: "center" }),
-    );
-  });
-
-  it("disables the button and never auto-scrolls when no task falls near today", () => {
-    mockProjectWithTask(
-      makeTask({
-        id: "past-task",
-        title: "Old milestone",
-        startDate: "2026-05-01",
-        dueDate: "2026-05-03",
-      }),
-    );
-
+  it("centers past the sticky rail on load and scrolls smoothly on demand", () => {
     render(view());
-
-    const button = screen.getByRole("button", { name: "Jump to today" });
-    expect(button).toHaveProperty("disabled", true);
-    expect(scrollIntoView).not.toHaveBeenCalled();
-
-    fireEvent.click(button);
-    expect(scrollIntoView).not.toHaveBeenCalled();
-  });
-
-  it("auto-centers on today and re-centers on demand when today is in range", () => {
-    mockProjectWithTask(
-      makeTask({
-        id: "current-task",
-        title: "Ongoing work",
-        startDate: "2026-08-28",
-        dueDate: "2026-09-02",
-      }),
-    );
-
-    render(view());
-
-    expect(scrollIntoView).toHaveBeenCalledTimes(1);
-    expect(scrollIntoView).toHaveBeenLastCalledWith(
+    expect(
+      screen.getByTestId("gantt-scroll-container").style.scrollPaddingLeft,
+    ).toBe("20rem");
+    expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ behavior: "auto", inline: "center" }),
     );
 
-    const button = screen.getByRole("button", { name: "Jump to today" });
-    expect(button).toHaveProperty("disabled", false);
-
-    fireEvent.click(button);
-
+    const jump = button("jumpToToday");
+    expect(jump.getAttribute("aria-label")).toBe("jumpToToday");
+    fireEvent.click(jump);
     expect(scrollIntoView).toHaveBeenCalledTimes(2);
     expect(scrollIntoView).toHaveBeenLastCalledWith(
       expect.objectContaining({ behavior: "smooth", inline: "center" }),
     );
   });
 
-  it("re-arms auto-centering after switching to a different project on the same route", () => {
-    mockProjectWithTask(
-      makeTask({
-        id: "current-task",
-        title: "Ongoing work",
-        startDate: "2026-08-28",
-        dueDate: "2026-09-02",
-      }),
-    );
-
+  it("re-centers on a new project with the same number of visible tasks", () => {
     const { rerender } = render(view());
+    showTasks([{ ...current, id: "other", projectId: "project-2" }]);
+    rerender(view("project-2"));
+    expect(scrollIntoView).toHaveBeenCalledTimes(2);
+    expect(scrollIntoView).toHaveBeenLastCalledWith(
+      expect.objectContaining({ behavior: "auto", inline: "center" }),
+    );
+  });
 
+  it("waits for filters to reveal the new project's timeline before centering", () => {
+    const { rerender } = render(view());
+    showTasks([], [current]);
+    rerender(view());
+    expect(button("jumpToToday")).toHaveProperty("disabled", true);
+    expect(screen.getByRole("heading", { name: "noTasksFound" })).toBeTruthy();
+    expect(screen.getByText("noMatches")).toBeTruthy();
+
+    const second = { ...current, id: "other", projectId: "project-2" };
+    showTasks([], [second]);
+    rerender(view("project-2"));
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
 
-    mockProjectWithTask(
-      makeTask({
-        id: "other-project-task",
-        title: "Other project's work",
-        startDate: "2026-08-30",
-        dueDate: "2026-09-03",
-      }),
-      { id: "project-2", name: "Other roadmap" },
-    );
-
+    showTasks([second]);
     rerender(view("project-2"));
-
     expect(scrollIntoView).toHaveBeenCalledTimes(2);
     expect(scrollIntoView).toHaveBeenLastCalledWith(
       expect.objectContaining({ behavior: "auto", inline: "center" }),
     );
   });
 
-  it("disables the button once the filters hide every task, even with today in range", () => {
-    const task = makeTask({
-      id: "current-task",
-      title: "Ongoing work",
-      startDate: "2026-08-28",
-      dueDate: "2026-09-02",
-    });
-    mockProjectWithTask(task);
-
-    const { rerender } = render(view());
-
-    const button = screen.getByRole("button", { name: "Jump to today" });
-    expect(button).toHaveProperty("disabled", false);
-
-    showTasks([], [task]);
-    rerender(view());
-
-    expect(screen.getByText("No tasks found")).toBeTruthy();
-    expect(
-      screen.getByText("No tasks match your search or filters."),
-    ).toBeTruthy();
-    expect(button).toHaveProperty("disabled", true);
+  it("disables jumping when today is outside the schedule", () => {
+    showTasks([task("Old milestone", "2026-05-01", "2026-05-03")]);
+    render(view());
+    const jump = button("jumpToToday");
+    expect(jump).toHaveProperty("disabled", true);
+    fireEvent.click(jump);
+    expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
-  it("jumps without smooth scrolling when the person prefers reduced motion", () => {
-    preferReducedMotion();
-    mockProjectWithTask(
-      makeTask({
-        id: "current-task",
-        title: "Ongoing work",
-        startDate: "2026-08-28",
-        dueDate: "2026-09-02",
-      }),
-    );
-
+  it("respects reduced motion on manual jumps", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(prefers-reduced-motion: reduce)",
+    }));
     render(view());
-    fireEvent.click(screen.getByRole("button", { name: "Jump to today" }));
-
+    fireEvent.click(button("jumpToToday"));
     expect(scrollIntoView).toHaveBeenCalledTimes(2);
     expect(scrollIntoView).toHaveBeenLastCalledWith(
       expect.objectContaining({ behavior: "auto", inline: "center" }),
     );
-  });
-
-  it("insets scroll-alignment by the task rail's width so a scrollIntoView center lands in the visible timeline", () => {
-    mockProjectWithTask(
-      makeTask({
-        id: "current-task",
-        title: "Ongoing work",
-        startDate: "2026-08-28",
-        dueDate: "2026-09-02",
-      }),
-    );
-
-    render(view());
-
-    const container = screen.getByTestId("gantt-scroll-container");
-    expect(container.style.scrollPaddingLeft).toBe("20rem");
   });
 });
 
-describe("Gantt filters", () => {
-  it("draws only the filtered tasks on the range of every scheduled task", () => {
-    const current = makeTask({
-      id: "current-task",
-      title: "Ongoing work",
-      startDate: "2026-08-28",
-      dueDate: "2026-09-02",
-    });
-    const early = makeTask({
-      id: "early-task",
-      title: "Kickoff",
-      startDate: "2026-03-01",
-      dueDate: "2026-03-02",
-    });
-    mockProjectWithTasks([early, current]);
+describe("Gantt project tasks", () => {
+  it("keeps the full timeline while showing only filtered tasks", () => {
+    const early = task("Kickoff", "2026-03-01", "2026-03-02");
     showTasks([current], [early, current]);
-
     render(view());
-
-    expect(screen.getAllByText("Ongoing work").length).toBeGreaterThan(0);
+    expect(button("taskAriaLabel").textContent).toBe("Ongoing work");
     expect(screen.queryByText("Kickoff")).toBeNull();
-    expect(screen.getByLabelText("Timeline start date")).toHaveProperty(
+    expect(screen.getByLabelText("periodStart")).toHaveProperty(
       "min",
       "2026-02-22",
     );
   });
 
-  it("explains how to schedule tasks when none in scope have dates", () => {
-    const undated = makeTask({ id: "undated", title: "Someday" });
-    mockProjectWithTasks([undated]);
-
+  it("explains an unscheduled project without duplicating Kaneo's search", () => {
+    showTasks([task("Someday", null)]);
     render(view());
-
-    expect(screen.getByText("No scheduled tasks")).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "title" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.getByRole("heading", { name: "noTasks" })).toBeTruthy();
     expect(screen.queryByText("Someday")).toBeNull();
+  });
+
+  it("toggles the mobile task rail and opens the selected row", () => {
+    sdk.mobile = true;
+    showTasks([
+      current,
+      { ...task("Later", "2026-09-01"), number: 8, status: "planned" },
+      {
+        ...task("Review", "2026-09-02"),
+        number: 9,
+        status: "waiting_on-review",
+      },
+    ]);
+    render(view());
+    expect(button("showTasks").getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByText("RM-7")).toBeNull();
+
+    fireEvent.click(button("showTasks"));
+    expect(button("hideTasks").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText("Doing")).toBeTruthy();
+    expect(screen.getByText("status.planned")).toBeTruthy();
+    expect(screen.getByText("Waiting On Review")).toBeTruthy();
+    expect(screen.getByText("Aug 28, 2026 - Sep 2, 2026 • Ada")).toBeTruthy();
+    fireEvent.click(screen.getByText("RM-7"));
+    expect(sdk.openTask).toHaveBeenCalledWith("current-task");
+
+    fireEvent.click(button("hideTasks"));
+    expect(screen.queryByText("RM-7")).toBeNull();
   });
 });
 
-describe("Gantt task rail", () => {
-  it("labels rows by column name and task key, and opens the task", () => {
-    mockProjectWithTasks([
-      makeTask({
-        id: "current-task",
-        number: 7,
-        title: "Ongoing work",
-        startDate: "2026-08-28",
-        dueDate: "2026-09-02",
-        assigneeName: "Ada",
-      }),
-      makeTask({
-        id: "planned-task",
-        number: 8,
-        title: "Later work",
-        status: "planned",
-        startDate: "2026-09-01",
-        dueDate: "2026-09-04",
-      }),
+describe("Gantt window", () => {
+  it("clips a legacy bar on direct date entry and excludes the adjacent days", () => {
+    showTasks([
+      task("Long-lived", "0001-01-01", "9999-12-31"),
+      task("Before", "2049-12-31"),
+      task("After", "2050-04-02"),
     ]);
+    const { container } = render(view());
+    const grids = container.querySelectorAll<HTMLElement>(
+      '[style*="grid-template-columns: repeat"]',
+    );
+    expect(grids.length).toBeGreaterThan(0);
+    for (const grid of grids) {
+      expect(grid.style.gridTemplateColumns).toMatch(/^repeat\(91,/);
+    }
 
-    render(view());
+    const start = screen.getByLabelText("periodStart");
+    fireEvent.change(start, { target: { value: "2050-01-01" } });
+    expect(start).toHaveProperty("value", "2050-01-01");
+    const bar = button("taskAriaLabel");
+    expect(bar.parentElement?.style.gridColumn).toBe("1 / 92");
+    expect(bar.parentElement?.parentElement?.style.gridTemplateColumns).toMatch(
+      /^repeat\(91,/,
+    );
+    expect(button("resizeStart")).toHaveProperty("disabled", true);
+    expect(button("resizeDue")).toHaveProperty("disabled", true);
+    fireEvent.pointerDown(bar, { button: 0 });
+    expect(sdk.openTask).toHaveBeenCalledWith("Long-lived");
+    expect(sdk.updateTask).not.toHaveBeenCalled();
+  });
 
-    expect(screen.getByText("In Progress")).toBeTruthy();
-    expect(screen.getByText("Planned")).toBeTruthy();
-    expect(screen.getByText("RM-7")).toBeTruthy();
-    expect(screen.getByText("Aug 28, 2026 - Sep 2, 2026 • Ada")).toBeTruthy();
+  it("navigates to both legacy limits without losing the opposite task's row", () => {
+    showTasks([
+      task("Ancient", "0001-01-01", "0001-01-02"),
+      task("Future", "9999-12-30", "9999-12-31"),
+    ]);
+    const { container } = render(view());
+    const jump = screen.getAllByRole("button", { name: "showTaskDates" });
+    expect(jump).toHaveLength(2);
+    fireEvent.click(jump[1]!);
+    const start = screen.getByLabelText("periodStart");
+    expect(start).toHaveProperty("value", "9999-10-02");
+    expect(button("nextPeriod")).toHaveProperty("disabled", true);
+    expect(screen.getByText("Ancient")).toBeTruthy();
+    fireEvent.click(button("previousPeriod"));
+    expect(button("nextPeriod")).toHaveProperty("disabled", false);
+    expect(container.querySelector('[style*="repeat(91,"]')).toBeTruthy();
 
-    fireEvent.click(screen.getByText("RM-7"));
-    expect(sdk.openTask).toHaveBeenCalledWith("current-task");
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "showTaskDates" })[0]!,
+    );
+    expect(start).toHaveProperty("value", "0001-01-01");
+    expect(button("previousPeriod")).toHaveProperty("disabled", true);
+    expect(screen.getByText("Future")).toBeTruthy();
   });
 });

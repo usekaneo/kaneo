@@ -45,18 +45,14 @@ export const AttachmentCard = Node.create({
     ];
   },
 
-  renderMarkdown(
-    node: {
-      attrs?: {
-        url?: string;
-        filename?: string;
-        mimeType?: string;
-        size?: number;
-      };
-    },
-    _helpers: unknown,
-    _context: unknown,
-  ) {
+  renderMarkdown(node: {
+    attrs?: {
+      url?: string;
+      filename?: string;
+      mimeType?: string;
+      size?: number;
+    };
+  }) {
     const url = String(node.attrs?.url || "");
     const filename = String(node.attrs?.filename || "");
     const mimeType = String(node.attrs?.mimeType || "");

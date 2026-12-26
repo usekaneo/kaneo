@@ -1,48 +1,26 @@
-import {
-  getBoardCacheVersion,
-  markBoardCacheChanged,
-} from "@/lib/board-cache-version";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { invalidateMyWork } from "@/lib/invalidate-my-work";
 import updateTaskDueDate from "@/fetchers/task/update-task-due-date";
-import type Task from "@/types/task";
+import { markBoardCacheChanged } from "@/lib/board-cache-version";
 import { updateBoardTaskCache } from "@/lib/update-board-task-cache";
+import type Task from "@/types/task";
+import { invalidateUpdatedTask } from "./invalidate-updated-task";
 
 export function useUpdateTaskDueDate() {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (task: Task) => updateTaskDueDate(task.id, task),
-    onMutate: (task: Task) => {
-      markBoardCacheChanged(queryClient, task.projectId, task.id);
-      return {
-        version: getBoardCacheVersion(queryClient, task.projectId, task.id),
-      };
-    },
-    onSuccess: (updated, variables, context) => {
-      invalidateMyWork(queryClient);
-      queryClient.invalidateQueries({
-        queryKey: ["task", variables.id],
-      });
+    onMutate: ({ projectId, id }) =>
+      markBoardCacheChanged(queryClient, projectId, id),
+    onSuccess: ({ dueDate, dueDateTimeZone }, { projectId, id }, version) => {
+      invalidateUpdatedTask(queryClient, id, { dueDate });
       updateBoardTaskCache(
         queryClient,
-        variables.projectId,
-        variables.id,
-        {
-          dueDate: updated.dueDate,
-          dueDateTimeZone: updated.dueDateTimeZone ?? null,
-        },
-        context?.version,
+        projectId,
+        id,
+        { dueDate, dueDateTimeZone: dueDateTimeZone ?? null },
+        version,
       );
-      queryClient.invalidateQueries({
-        queryKey: ["notifications"],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["projects"],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["activities", variables.id],
-      });
     },
   });
 }

@@ -6,7 +6,7 @@ export default defineConfig({
       compile: {
         command: "kaneo-plugin build --human",
         dependsOn: [
-          { task: "build", from: ["dependencies", "devDependencies"] },
+          { task: "compile", from: ["dependencies", "devDependencies"] },
         ],
         cache: {
           input: [
@@ -23,7 +23,7 @@ export default defineConfig({
       "test:run": {
         command: "vp test run",
         dependsOn: [
-          { task: "build", from: ["dependencies", "devDependencies"] },
+          { task: "compile", from: ["dependencies", "devDependencies"] },
         ],
         cache: false,
       },

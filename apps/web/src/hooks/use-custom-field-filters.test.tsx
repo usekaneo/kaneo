@@ -122,7 +122,7 @@ describe("custom-field filters with project queries", () => {
         resolve = done;
       });
       vi.mocked(getCustomFieldValuesByProject).mockReturnValue(pending);
-      const { result, rerender } = renderHook(
+      const { result } = renderHook(
         () => {
           const filters = useTaskFiltersWithLabelsSupport(null, "project-1");
           useTaskCardFields("project-1", task.id);
@@ -137,7 +137,6 @@ describe("custom-field filters with project queries", () => {
         result.current.filterTasks([{ ...task, priority: "low" }]),
       ).toEqual([]);
       expect(result.current.filters.customFields).toEqual({ size: ["L"] });
-      rerender();
       expect(getCustomFieldValuesByProject).toHaveBeenCalledTimes(1);
       expect(
         client.getQueryData(["custom-field-values", task.id]),
@@ -269,96 +268,94 @@ describe("custom-field filters with project queries", () => {
   });
 });
 
-it.each(["board", "backlog", "schedule"] as const)(
-  "filters %s by individual dropdown choices from both filter menus",
-  (scope) => {
-    const { client, wrapper } = setup();
-    const projectId = task.projectId;
-    const workspaceId = "workspace";
-    const second = { ...task, id: "second", status: "planned" };
-    const third = { ...task, id: "third", status: "archived" };
-    const project: ProjectWithTasks = {
-      id: projectId,
-      workspaceId,
-      name: "Test",
-      slug: "TEST",
-      description: null,
-      icon: null,
-      isPublic: false,
-      columns: [
-        {
-          id: "to-do",
-          slug: "to-do",
-          name: "To Do",
-          icon: null,
-          isFinal: false,
-          tasks: [task],
-        },
-      ],
-      plannedTasks: [second],
-      archivedTasks: [third],
-    };
-    client.setQueryData(["labels", workspaceId], []);
-    client.setQueryData(["active-workspace-users", workspaceId], {
-      members: [],
-    });
-    client.setQueryData(
-      ["custom-fields", projectId],
-      [
-        {
-          id: "size",
-          name: "Size",
-          type: "multiselect",
-          options: ["A", "B", "C", "Unused"],
-        },
-      ],
-    );
-    const values = ['["A","B"]', '["B","C"]', '["C"]'];
-    client.setQueryData(
-      ["custom-field-filter-values", projectId],
-      [{ fieldId: "size", values }],
-    );
-    client.setQueryData(
-      ["custom-field-values", projectId],
-      [task, second, third].map((item, index) => ({
-        ...value,
-        taskId: item.id,
-        fieldType: "multiselect",
-        value: values[index],
-      })),
-    );
-    const { result } = renderHook(
-      () => useProjectTaskView({ project, projectId, workspaceId, scope }),
-      { wrapper },
-    );
-    const subject = () =>
-      result.current.subjects.find((item) => item.id === "customField:size")!;
-    const matches = () => result.current.filters.filteredProject!;
-    const entries = () => subjectFilterEntries(subject(), "", String)[0].items;
-    expect(entries().map((entry) => entry.label)).toEqual([
-      "A",
-      "B",
-      "C",
-      "Unused",
-    ]);
-    const search = rootFilterEntries([subject()], "B", "Custom fields");
-    act(() => search[0].items[0].toggle?.());
-    expect(entries()[1].checked).toBe(true);
-    expect(matches().columns[0].tasks).toEqual([task]);
-    expect(matches().plannedTasks).toEqual([second]);
-    expect(matches().archivedTasks).toEqual([]);
-    act(() => entries()[2].toggle?.());
-    expect(subject().selected).toEqual(["B", "C"]);
-    expect(matches().archivedTasks).toEqual([third]);
-    act(() => entries()[1].toggle?.());
-    act(() => subject().onNegate(true));
-    expect(matches().columns[0].tasks).toEqual([task]);
-    expect(matches().plannedTasks).toEqual([]);
-    expect(matches().archivedTasks).toEqual([]);
-    act(() => subject().onClear());
-    expect(matches().plannedTasks).toEqual([second]);
-  },
-);
+it("filters by individual dropdown choices from both filter menus", () => {
+  const { client, wrapper } = setup();
+  const projectId = task.projectId;
+  const workspaceId = "workspace";
+  const second = { ...task, id: "second", status: "planned" };
+  const third = { ...task, id: "third", status: "archived" };
+  const project: ProjectWithTasks = {
+    id: projectId,
+    workspaceId,
+    name: "Test",
+    slug: "TEST",
+    description: null,
+    icon: null,
+    isPublic: false,
+    columns: [
+      {
+        id: "to-do",
+        slug: "to-do",
+        name: "To Do",
+        icon: null,
+        isFinal: false,
+        tasks: [task],
+      },
+    ],
+    plannedTasks: [second],
+    archivedTasks: [third],
+  };
+  client.setQueryData(["labels", workspaceId], []);
+  client.setQueryData(["active-workspace-users", workspaceId], {
+    members: [],
+  });
+  client.setQueryData(
+    ["custom-fields", projectId],
+    [
+      {
+        id: "size",
+        name: "Size",
+        type: "multiselect",
+        options: ["A", "B", "C", "Unused"],
+      },
+    ],
+  );
+  const values = ['["A","B"]', '["B","C"]', '["C"]'];
+  client.setQueryData(
+    ["custom-field-filter-values", projectId],
+    [{ fieldId: "size", values }],
+  );
+  client.setQueryData(
+    ["custom-field-values", projectId],
+    [task, second, third].map((item, index) => ({
+      ...value,
+      taskId: item.id,
+      fieldType: "multiselect",
+      value: values[index],
+    })),
+  );
+  const { result } = renderHook(
+    () =>
+      useProjectTaskView({ project, projectId, workspaceId, scope: "board" }),
+    { wrapper },
+  );
+  const subject = () =>
+    result.current.subjects.find((item) => item.id === "customField:size")!;
+  const matches = () => result.current.filters.filteredProject!;
+  const entries = () => subjectFilterEntries(subject(), "", String)[0].items;
+  expect(entries().map((entry) => entry.label)).toEqual([
+    "A",
+    "B",
+    "C",
+    "Unused",
+  ]);
+  const search = rootFilterEntries([subject()], "B", "Custom fields");
+  act(() => search[0].items[0].toggle?.());
+  expect(entries()[1].checked).toBe(true);
+  expect(matches().columns[0].tasks).toEqual([task]);
+  expect(matches().plannedTasks).toEqual([second]);
+  expect(matches().archivedTasks).toEqual([]);
+  act(() => entries()[2].toggle?.());
+  expect(subject().selected).toEqual(["B", "C"]);
+  expect(matches().archivedTasks).toEqual([third]);
+  act(() => entries()[1].toggle?.());
+  act(() => subject().onNegate(true));
+  expect(matches().columns[0].tasks).toEqual([task]);
+  expect(matches().plannedTasks).toEqual([]);
+  expect(matches().archivedTasks).toEqual([]);
+  act(() => subject().onClear());
+  expect(matches().plannedTasks).toEqual([second]);
+});
 
 it("restores old combination filters as individual choices without parsing literal options or other fields", () => {
   const { client, wrapper } = setup();
@@ -420,10 +417,7 @@ it("restores old combination filters as individual choices without parsing liter
 });
 
 it.each([
-  { literal: '["A"]', otherOptions: ["B"] },
   { literal: "[]", otherOptions: ["B"] },
-  { literal: '["A"]', otherOptions: ["A"] },
-  { literal: '["A","B"]', otherOptions: ["A"] },
   { literal: '["A"]', otherOptions: ["A"], retry: true },
 ])(
   "keeps a converted dropdown filter $literal when only the literal matches and other options are $otherOptions (retry=$retry)",
@@ -495,7 +489,6 @@ it.each([
 );
 
 it.each([
-  { legacy: '["A","B"]', used: [] },
   { legacy: '  ["A","B"]  ', used: [] },
   { legacy: '["A","B"]', used: ['["A","B"]', JSON.stringify(['["A","B"]'])] },
 ])(

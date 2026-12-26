@@ -956,7 +956,9 @@
 			"configure": "Konfigurasi",
 			"done": "Selesai",
 			"turnedOffByAdmin": "Turned off by an administrator",
-			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status."
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status.",
+			"loadError": "Tidak dapat memuat integrasi ini.",
+			"retry": "Coba lagi"
 		},
 		"projectVisibility": {
 			"pageTitle": "Visibilitas Proyek",
@@ -2448,7 +2450,6 @@
 			},
 			"optional": "Opsional",
 			"postWhen": "Kirim pesan saat",
-			"retry": "Coba lagi",
 			"saveChanges": "Simpan perubahan",
 			"savedUrlPlaceholder": "Tersimpan. Tempel URL baru untuk menggantinya.",
 			"webhookUrlLabel": "URL webhook"
@@ -2476,14 +2477,12 @@
 			"importTitle": "Impor issue terbuka",
 			"issuesSection": "Issue",
 			"lastImport": "Impor terakhir: {{imported}} dibuat, {{updated}} diperbarui, {{skipped}} dilewati.",
-			"loadError": "Tidak dapat memuat integrasi ini.",
 			"pausedHint": "Sinkronisasi dijeda. Hubungkan kembali untuk melanjutkan.",
 			"projectSection": "Proyek",
 			"reconnect": "Hubungkan kembali",
 			"repositoryPathInvalid": "Masukkan repositori dalam format owner/name.",
 			"repositoryPathLabel": "Repositori",
 			"repositorySection": "Repositori",
-			"retry": "Coba lagi",
 			"saveToken": "Simpan token",
 			"showSecret": "Tampilkan rahasia",
 			"signInDescription": "Gunakan token yang dapat membaca proyek beserta issue-nya.",
@@ -3939,6 +3938,8 @@
 		},
 		"pageTitle": "Undangan",
 		"pendingInvitations": "Undangan Tertunda",
+		"accept": "Terima",
+		"decline": "Tolak",
 		"acceptSubtitle": "Terima undangan untuk bergabung ke ruang kerja",
 		"noPendingTitle": "Tidak ada undangan tertunda",
 		"noPendingDescription": "Saat ini Anda tidak memiliki undangan ruang kerja yang tertunda.",

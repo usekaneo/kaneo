@@ -10,8 +10,9 @@ import {
 import { useState, type ReactNode } from "react";
 import { View } from "react-native";
 
-import { Avatar, EmptyAvatar } from "@/components/avatar";
+import { Avatar } from "@/components/avatar";
 import { PriorityIcon, StatusIcon } from "@/components/icons";
+import { assigneeOptions, priorityOptions } from "@/components/picker-options";
 import { OptionSheet, Sheet } from "@/components/sheet";
 import { Txt } from "@/components/text";
 import {
@@ -466,22 +467,12 @@ export function QuickActionsSheet({
         searchable
         searchPlaceholder={t("mobile:board.searchPeople")}
         selected={task?.assigneeId ?? task?.userId ?? null}
-        options={[
-          {
-            value: null as string | null,
-            label: t("mobile:board.unassigned"),
-            leading: <EmptyAvatar size={28} />,
-          },
-          ...members.map((m) => ({
-            value: m.id as string | null,
-            label:
-              m.id === currentUserId
-                ? t("mobile:board.memberYou", { name: m.name })
-                : m.name,
-            hint: m.email,
-            leading: <Avatar name={m.name} image={m.image} size={28} />,
-          })),
-        ]}
+        options={assigneeOptions(
+          members,
+          currentUserId,
+          t("mobile:board.unassigned"),
+          (name) => t("mobile:board.memberYou", { name }),
+        )}
         onSelect={onAssign}
       />
       <OptionSheet
@@ -489,11 +480,7 @@ export function QuickActionsSheet({
         onClose={close}
         title={t("mobile:board.priority")}
         selected={task?.priority ?? "no-priority"}
-        options={PRIORITIES.map((p) => ({
-          value: p.value as string,
-          label: p.label,
-          leading: <PriorityIcon priority={p.value} size={16} />,
-        }))}
+        options={priorityOptions()}
         onSelect={onPriority}
       />
     </>

@@ -1,7 +1,6 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { DEFAULT_COLUMNS } from "@/constants/columns";
 import { getColumnIcon } from "@/lib/column";
 import type { ProjectWithTasks } from "@/types/project";
 import type Task from "@/types/task";
@@ -20,15 +19,7 @@ export function PreviewBoard({
   onTaskClick,
   details,
 }: PreviewBoardProps) {
-  const columns = DEFAULT_COLUMNS.map((col) => ({
-    ...col,
-    tasks:
-      project.columns?.find((c: { id: string }) => c.id === col.id)?.tasks ??
-      [],
-    isFinal:
-      project.columns?.find((c: { id: string }) => c.id === col.id)?.isFinal ??
-      false,
-  }));
+  const { columns } = project;
 
   return (
     <div className="flex-1 min-h-0 overflow-x-hidden md:overflow-x-auto overflow-y-hidden [-webkit-overflow-scrolling:touch]">
@@ -39,9 +30,7 @@ export function PreviewBoard({
             data-column-id={column.id}
             className="h-full max-w-96 min-w-80 shrink-0 flex-1"
           >
-            {/* Column wrapper (private style) */}
             <div className="group relative flex h-full min-h-0 w-full flex-col rounded-xl border transition-all duration-300 ease-out border-border/70 bg-muted/40 shadow-xs/5 hover:border-border/90 dark:bg-card/90">
-              {/* Column header */}
               <div className="shrink-0 border-b border-border/60 px-3 py-2">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2">
@@ -58,7 +47,6 @@ export function PreviewBoard({
                 </div>
               </div>
 
-              {/* Task list */}
               <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-2">
                 <div className="flex flex-col gap-2">
                   {column.tasks.map((task: Task) => (

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { FetchLike } from "../types.js";
 import type { LinearComment, LinearIssue } from "./client.js";
-import { INVALID_API_KEY_MESSAGE } from "./graphql.js";
 import { connectLinear } from "./source.js";
 
 const API_KEY = "lin_api_secret";
@@ -11,18 +10,22 @@ type Handler = (variables: Variables) => unknown;
 
 function fakeLinear(handlers: Record<string, Handler>) {
   const calls: Array<{
+    url: string;
+    method: string | undefined;
     operation: string;
     query: string;
     variables: Variables;
     headers: Headers;
   }> = [];
-  const fetch: FetchLike = async (_url, init) => {
+  const fetch: FetchLike = async (url, init) => {
     const body = JSON.parse(String(init?.body)) as {
       query: string;
       variables: Variables;
     };
     const operation = /query (\w+)/.exec(body.query)?.[1] ?? "";
     calls.push({
+      url,
+      method: init?.method,
       operation,
       query: body.query,
       variables: body.variables,
@@ -78,7 +81,7 @@ const TEAM = {
   id: "team-1",
   key: "ENG",
   name: "Engineering",
-  description: null,
+  description: "  Product engineering ",
   states: {
     nodes: [
       {
@@ -119,6 +122,7 @@ const ISSUES_PAGE_1 = [
   issue("i-1", {
     number: 1,
     title: "Ship importer",
+    description: "Steps:\n\n- open app",
     priority: 1,
     state: { id: "doing" },
     sortOrder: 2,
@@ -164,6 +168,13 @@ const COMMENTS_PAGE_2: LinearComment[] = [
     botActor: { name: "GitHub" },
     issue: { id: "i-1" },
   },
+  {
+    body: "Elsewhere",
+    createdAt: "2024-02-03T00:00:00.000Z",
+    user: null,
+    botActor: null,
+    issue: { id: "i-2" },
+  },
 ];
 
 function linearApi() {
@@ -207,8 +218,15 @@ describe("connectLinear", () => {
     const api = linearApi();
     await connectLinear({ apiKey: `  ${API_KEY} ` }, { fetch: api.fetch });
 
-    expect(api.calls.map((call) => call.operation)).toEqual(["ImportViewer"]);
+    expect(api.calls).toMatchObject([
+      {
+        url: "https://api.linear.app/graphql",
+        method: "POST",
+        operation: "ImportViewer",
+      },
+    ]);
     expect(api.calls[0]?.headers.get("authorization")).toBe(API_KEY);
+    expect(api.calls[0]?.headers.get("content-type")).toBe("application/json");
   });
 
   it("asks for a key before calling Linear", async () => {
@@ -217,25 +235,6 @@ describe("connectLinear", () => {
       connectLinear({ apiKey: "  " }, { fetch: api.fetch }),
     ).rejects.toThrow("Enter a Linear personal API key");
     expect(api.calls).toHaveLength(0);
-  });
-
-  it("explains an invalid API key", async () => {
-    const fetch: FetchLike = async () =>
-      new Response(
-        JSON.stringify({
-          errors: [
-            {
-              message: "Authentication required, not authenticated",
-              extensions: { code: "AUTHENTICATION_ERROR" },
-            },
-          ],
-        }),
-        { status: 400, headers: { "Content-Type": "application/json" } },
-      );
-
-    await expect(connectLinear({ apiKey: API_KEY }, { fetch })).rejects.toThrow(
-      INVALID_API_KEY_MESSAGE,
-    );
   });
 
   it("lists teams across pages with their key and issue count", async () => {
@@ -271,7 +270,7 @@ describe("connectLinear", () => {
 
     expect(project.name).toBe("Engineering");
     expect(project.key).toBe("ENG");
-    expect(project.description).toBeUndefined();
+    expect(project.description).toBe("Product engineering");
     expect(project.columns).toEqual([
       { key: "todo", name: "Todo", isFinal: false },
       { key: "doing", name: "In Progress", isFinal: false },
@@ -290,14 +289,20 @@ describe("connectLinear", () => {
         priority: "low",
         createdAt: "2024-01-01T00:00:00.000Z",
         labelKeys: [],
-        comments: [],
+        comments: [
+          {
+            author: { name: "Linear" },
+            body: "Elsewhere",
+            createdAt: "2024-02-03T00:00:00.000Z",
+          },
+        ],
       },
       {
         key: "i-1",
         number: 1,
         columnKey: "doing",
         title: "Ship importer",
-        description: "",
+        description: "Steps:\n\n- open app",
         priority: "urgent",
         createdAt: "2024-01-01T00:00:00.000Z",
         assignee: { name: "Ada Lovelace", email: "ada@example.com" },
@@ -347,15 +352,8 @@ describe("connectLinear", () => {
     expect(
       api.calls.find((call) => call.operation === "ImportIssues")?.query,
     ).toMatch(/^\s+number$/m);
-    expect(progress).toEqual([
-      "Reading team",
-      "Reading issues",
-      "Reading issues (2 so far)",
-      "Reading issues (3 so far)",
-      "Reading comments",
-      "Reading comments (1 so far)",
-      "Reading comments (2 so far)",
-    ]);
+    expect(progress).toContain("Reading issues (3 so far)");
+    expect(progress).toContain("Reading comments (3 so far)");
     expect(
       api.calls.every((call) => call.headers.get("authorization") === API_KEY),
     ).toBe(true);

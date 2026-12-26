@@ -28,7 +28,7 @@ export function BillingPortalRow({
           variant="outline"
           size="sm"
           className="shrink-0"
-          disabled={!canManage || portal.isPending}
+          disabled={!canManage || !workspaceId || portal.isPending}
           onClick={() => portal.mutate()}
         >
           {portal.isPending

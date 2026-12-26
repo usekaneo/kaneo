@@ -32,7 +32,7 @@ const { checkProjectWebhookReminders } =
 const { DUE_DATE_DURATION_MS } =
   await import("../../apps/api/src/scheduler/reminder-timing");
 const { resetTestDatabase } = await import("./helpers/database");
-const { createProjectFixture, createWorkspaceMember } =
+const { insertFixture, createProjectFixture, createWorkspaceMember } =
   await import("./helpers/fixtures");
 
 const MINUTE_MS = 60 * 1000;
@@ -63,7 +63,7 @@ async function seedScene() {
 // task_project_number_unique means every task in a project needs its own number.
 let nextTaskNumber = 1;
 
-async function seedTask(
+function seedTask(
   scene: Scene,
   {
     status,
@@ -77,21 +77,16 @@ async function seedTask(
 ) {
   const number = nextTaskNumber++;
 
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: scene.project.id,
-      columnId: column.id,
-      userId: scene.user.id,
-      title: `Task ${number}`,
-      createdAt: new Date(Date.now() - 2 * DUE_DATE_DURATION_MS),
-      number,
-      status,
-      dueDate,
-    })
-    .returning();
-
-  return task;
+  return insertFixture(schema.taskTable, {
+    projectId: scene.project.id,
+    columnId: column.id,
+    userId: scene.user.id,
+    title: `Task ${number}`,
+    createdAt: new Date(Date.now() - 2 * DUE_DATE_DURATION_MS),
+    number,
+    status,
+    dueDate,
+  });
 }
 
 function notificationsFor(taskId: string) {
@@ -115,68 +110,33 @@ function archive(workspaceId: string) {
     .where(eq(schema.workspaceTable.id, workspaceId));
 }
 
+beforeEach(async () => {
+  await resetTestDatabase();
+  nextTaskNumber = 1;
+  sendDueDateReminder.mockClear();
+});
+
 describe("due date reminders", () => {
-  beforeEach(async () => {
-    await resetTestDatabase();
-    nextTaskNumber = 1;
-    sendDueDateReminder.mockClear();
-  });
-
-  it("notifies the assignee about an open task inside the window", async () => {
-    const scene = await seedScene();
-    const task = await seedTask(scene, { status: "to-do" });
-
-    await checkDueDateReminders();
-
-    const notifications = await notificationsFor(task.id);
-    expect(notifications).toHaveLength(1);
-    expect(notifications[0]?.type).toBe("due_date_reminder");
-    expect(notifications[0]?.userId).toBe(scene.user.id);
-    expect(await remindersSentFor(task.id)).toHaveLength(1);
-  });
-
-  it("stays silent about an archived task with the same due date", async () => {
-    const scene = await seedScene();
-    const task = await seedTask(scene, { status: "archived" });
-
-    await checkDueDateReminders();
-
-    expect(await notificationsFor(task.id)).toHaveLength(0);
-    expect(await remindersSentFor(task.id)).toHaveLength(0);
-  });
-
-  it("skips only the archived task when both are due", async () => {
+  it("notifies and claims only open and planned tasks in a mixed project", async () => {
     const scene = await seedScene();
     const open = await seedTask(scene, { status: "to-do" });
-    const archived = await seedTask(scene, { status: "archived" });
+    const planned = await seedTask(scene, { status: "planned" });
+    await seedTask(scene, { status: "archived" });
+    await seedTask(scene, { status: "done", column: scene.columns.done });
 
     await checkDueDateReminders();
 
+    const dueIds = [open.id, planned.id].sort();
     const notifications = await db.select().from(schema.notificationTable);
-    expect(notifications).toHaveLength(1);
-    expect(notifications[0]?.resourceId).toBe(open.id);
-    expect(await notificationsFor(archived.id)).toHaveLength(0);
-  });
-
-  it("still notifies about planned tasks, which are not archived", async () => {
-    const scene = await seedScene();
-    const task = await seedTask(scene, { status: "planned" });
-
-    await checkDueDateReminders();
-
-    expect(await notificationsFor(task.id)).toHaveLength(1);
-  });
-
-  it("stays silent about a task in a final column", async () => {
-    const scene = await seedScene();
-    const task = await seedTask(scene, {
-      status: "done",
-      column: scene.columns.done,
-    });
-
-    await checkDueDateReminders();
-
-    expect(await notificationsFor(task.id)).toHaveLength(0);
+    expect(notifications.map((row) => row.resourceId).sort()).toEqual(dueIds);
+    for (const notification of notifications) {
+      expect(notification).toMatchObject({
+        type: "due_date_reminder",
+        userId: scene.user.id,
+      });
+    }
+    const claims = await db.select().from(schema.taskReminderSentTable);
+    expect(claims.map((row) => row.taskId).sort()).toEqual(dueIds);
   });
 
   it("stays silent while the workspace is archived", async () => {
@@ -193,43 +153,22 @@ describe("due date reminders", () => {
 });
 
 describe("project webhook due date reminders", () => {
-  beforeEach(async () => {
-    await resetTestDatabase();
-    nextTaskNumber = 1;
-    sendDueDateReminder.mockClear();
-  });
-
-  async function seedWebhookIntegration(projectId: string) {
-    const [integration] = await db
-      .insert(schema.integrationTable)
-      .values({
-        projectId,
-        type: "generic-webhook",
-        createdAt: new Date(Date.now() - 2 * DUE_DATE_DURATION_MS),
-        isActive: true,
-        config: JSON.stringify({
-          webhookUrl: "https://hooks.example.com/kaneo",
-          events: { dueDateReminder: true },
-        }),
-      })
-      .returning();
-
-    return integration;
+  function seedWebhookIntegration(projectId: string) {
+    return insertFixture(schema.integrationTable, {
+      projectId,
+      type: "generic-webhook",
+      createdAt: new Date(Date.now() - 2 * DUE_DATE_DURATION_MS),
+      isActive: true,
+      config: JSON.stringify({
+        webhookUrl: "https://hooks.example.com/kaneo",
+        events: { dueDateReminder: true },
+      }),
+    });
   }
 
   function remindedTaskIds() {
     return sendDueDateReminder.mock.calls.map(([, taskId]) => taskId);
   }
-
-  it("posts a reminder for an open task inside the window", async () => {
-    const scene = await seedScene();
-    await seedWebhookIntegration(scene.project.id);
-    const task = await seedTask(scene, { status: "to-do" });
-
-    await checkProjectWebhookReminders();
-
-    expect(remindedTaskIds()).toEqual([task.id]);
-  });
 
   it("skips only the archived task when both are due", async () => {
     const scene = await seedScene();

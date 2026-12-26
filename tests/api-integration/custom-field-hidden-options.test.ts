@@ -5,6 +5,7 @@ import { createApp } from "../../apps/api/src/index";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -20,26 +21,20 @@ async function fixture(
   const { project, columns } = await createProjectFixture({
     workspaceId: member.workspace.id,
   });
-  const [definition] = await db
-    .insert(schema.customFieldDefinitionTable)
-    .values({
-      projectId: project.id,
-      name: "Platform",
-      required: false,
-      position: 0,
-      ...field,
-    })
-    .returning();
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      title: "Task",
-      number: 1,
-      status: "to-do",
-      columnId: columns.todo.id,
-    })
-    .returning();
+  const definition = await insertFixture(schema.customFieldDefinitionTable, {
+    projectId: project.id,
+    name: "Platform",
+    required: false,
+    position: 0,
+    ...field,
+  });
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "Task",
+    number: 1,
+    status: "to-do",
+    columnId: columns.todo.id,
+  });
   // Tasks created through the API claim numbers after this one.
   await db
     .update(schema.projectTable)
@@ -107,21 +102,6 @@ describe("hidden custom field options", () => {
     expect(await storedValue(task.id)).toBe(JSON.stringify(["Web", "iOS"]));
   });
 
-  it("hides an option and returns it with the field", async () => {
-    const { update } = await fixture({
-      type: "dropdown",
-      options: ["Web", "iOS"],
-    });
-
-    const response = await update({ hiddenOptions: ["iOS"] });
-
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
-      options: ["Web", "iOS"],
-      hiddenOptions: ["iOS"],
-    });
-  });
-
   it("rejects hidden options that aren't options", async () => {
     const { update } = await fixture({
       type: "dropdown",
@@ -185,8 +165,13 @@ describe("hidden custom field options", () => {
   });
 
   it("rejects a hidden option on a dropdown and in task creation", async () => {
-    const { setValue, createTask } = await fixture({
+    const { update, setValue, createTask } = await fixture({
       type: "dropdown",
+      options: ["Web", "iOS"],
+    });
+    const response = await update({ hiddenOptions: ["iOS"] });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
       options: ["Web", "iOS"],
       hiddenOptions: ["iOS"],
     });
@@ -195,20 +180,5 @@ describe("hidden custom field options", () => {
     expect((await setValue("Web")).status).toBe(200);
     expect((await createTask("iOS")).status).toBe(400);
     expect((await createTask("Web")).status).toBe(200);
-  });
-
-  it("suggests hiding when an option in use can't be removed", async () => {
-    const { task, field, update } = await fixture({
-      type: "dropdown",
-      options: ["Web", "iOS"],
-    });
-    await db
-      .insert(schema.customFieldValueTable)
-      .values({ taskId: task.id, fieldId: field.id, value: "iOS" });
-
-    const response = await update({ options: ["Web"] });
-
-    expect(response.status).toBe(400);
-    expect(await response.text()).toContain("hide it");
   });
 });

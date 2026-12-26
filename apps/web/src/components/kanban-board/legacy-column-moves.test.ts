@@ -41,13 +41,14 @@ it("blocks card and column drops to either duplicate status after loading metada
     "end",
     "second",
   ]);
-  for (const overId of ["c", "d", "first", "second", "doing"]) {
-    expect(moveBoardTask(project, "a", overId)).toBeNull();
-    expect(moveBoardTask(project, "a", overId, true)).toBeNull();
-    expect(previewBoardMoves(project, [{ activeId: "a", overId }], false)).toBe(
-      project,
-    );
-  }
+  expect(moveBoardTask(project, "a", "c")).toBeNull();
+  expect(moveBoardTask(project, "a", "d", true)).toBeNull();
+  expect(moveBoardTask(project, "a", "first")).toBeNull();
+  expect(moveBoardTask(project, "a", "second")).toBeNull();
+  expect(moveBoardTask(project, "a", "doing")).toBeNull();
+  expect(
+    previewBoardMoves(project, [{ activeId: "a", overId: "c" }], false),
+  ).toBe(project);
   expect(getPreviewDropPlacement(project, "a", "d")).toBeNull();
 });
 

@@ -8,6 +8,7 @@ import type { AssignedTask, CurrentUser, Workspace } from "../api/schemas.js";
 import { emit } from "../output/emit.js";
 import { withSpinner } from "../output/spinner.js";
 import { type Cell, text } from "../render/cell.js";
+import { displayHost } from "../render/links.js";
 import { logo } from "../render/logo.js";
 import { renderTable } from "../render/table.js";
 import { dueSegments, prioritySegments } from "../render/task-format.js";
@@ -36,7 +37,7 @@ export function renderHome(
   now = new Date(),
 ): string[] {
   const { theme, glyphs } = ui;
-  const host = new URL(result.apiUrl).host;
+  const host = displayHost(result.apiUrl);
   const lines = ["", ...logo(ui), ""];
   if (!result.user) {
     lines.push(

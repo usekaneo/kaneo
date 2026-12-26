@@ -11,6 +11,7 @@ import { LeadTimeControls } from "./lead-time-controls";
 type DueDateReminderRowProps = {
   enabled: boolean;
   leadTime: LeadTime;
+  leadTimeReset: number;
   onEnabledChange: (enabled: boolean) => void;
   onLeadTimeChange: (leadTime: LeadTime) => void;
 };
@@ -18,6 +19,7 @@ type DueDateReminderRowProps = {
 export function DueDateReminderRow({
   enabled,
   leadTime,
+  leadTimeReset,
   onEnabledChange,
   onLeadTimeChange,
 }: DueDateReminderRowProps) {
@@ -42,7 +44,9 @@ export function DueDateReminderRow({
         </>
       }
     >
+      {/* Reset the number field's draft text only when a save rolls back. */}
       <LeadTimeControls
+        key={leadTimeReset}
         disabled={!enabled}
         invalid={invalid}
         leadTime={leadTime}

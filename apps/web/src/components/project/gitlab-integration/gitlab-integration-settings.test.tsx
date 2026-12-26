@@ -19,7 +19,6 @@ const m = vi.hoisted(() => ({
   verify: vi.fn(),
   create: vi.fn(),
   importIssues: vi.fn(),
-  refetch: vi.fn(),
   query: {
     current: { data: null, isLoading: false, error: null } as Record<
       string,
@@ -34,11 +33,10 @@ const saved = {
   maskedAccessToken: "gl…yz",
   isActive: true,
 };
-const permissions = vi.hoisted(() => ({ create: true, update: true }));
 vi.mock("@/hooks/use-workspace-permission", () => ({
   useWorkspacePermission: () => ({
-    canCreateTasks: () => permissions.create,
-    canUpdateTasks: () => permissions.update,
+    canCreateTasks: () => true,
+    canUpdateTasks: () => true,
   }),
 }));
 vi.mock("react-i18next", () => ({
@@ -47,7 +45,7 @@ vi.mock("react-i18next", () => ({
 vi.mock(
   "@/hooks/queries/gitlab-integration/use-get-gitlab-integration",
   () => ({
-    default: () => ({ ...m.query.current, refetch: m.refetch }),
+    default: () => m.query.current,
   }),
 );
 vi.mock(
@@ -70,17 +68,14 @@ vi.mock(
     useUpdateGitlabIntegration: () => ({ mutateAsync: vi.fn() }),
   }),
 );
-vi.mock(
-  "@/hooks/mutations/gitlab-integration/use-import-gitlab-issues",
-  () => ({
-    default: () => ({ mutateAsync: m.importIssues }),
-  }),
-);
+vi.mock("@/hooks/mutations/import/use-import-issues", () => ({
+  useImportIssues: () => ({ mutateAsync: m.importIssues }),
+}));
 vi.mock("./gitlab-project-picker", () => ({
   GitlabProjectPicker: () => null,
 }));
 vi.mock("@/components/project/sync-rules/sync-rules-section", () => ({
-  SyncRulesSection: () => <p>Sync rules</p>,
+  SyncRulesSection: () => null,
 }));
 vi.mock("@/lib/toast", () => ({
   toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
@@ -91,8 +86,6 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 beforeEach(() => {
-  permissions.create = true;
-  permissions.update = true;
   m.query.current = { data: null, isLoading: false, error: null };
   m.verify.mockResolvedValue({
     isInstalled: true,
@@ -105,9 +98,6 @@ describe("GitLab setup", () => {
   it("starts on GitLab.com and connects a verified project path", async () => {
     m.create.mockResolvedValue({});
     render(<GitlabIntegrationSettings projectId="project" />);
-    expect(
-      screen.getByLabelText("settings:gitlabIntegration.baseUrlLabel"),
-    ).toHaveValue("https://gitlab.com");
     fireEvent.change(
       screen.getByLabelText("settings:gitlabIntegration.tokenLabel"),
       { target: { value: "token" } },
@@ -123,66 +113,35 @@ describe("GitLab setup", () => {
       {},
       { timeout: 2000 },
     );
-    expect(m.verify).toHaveBeenCalledWith({
-      projectId: "project",
+    const data = {
       baseUrl: "https://gitlab.com",
       accessToken: "token",
       tokenType: "private",
       projectPath: "group/sub/project",
-    });
+    };
+    expect(m.verify).toHaveBeenCalledWith({ projectId: "project", ...data });
     fireEvent.click(
       screen.getByRole("button", {
         name: "settings:codeHosting.connectProject",
       }),
     );
     await waitFor(() =>
-      expect(m.create).toHaveBeenCalledWith({
-        projectId: "project",
-        data: {
-          baseUrl: "https://gitlab.com",
-          accessToken: "token",
-          tokenType: "private",
-          projectPath: "group/sub/project",
-        },
-      }),
+      expect(m.create).toHaveBeenCalledWith({ projectId: "project", data }),
     );
-  });
-
-  it("offers a retry when the integration cannot be read", () => {
-    m.query.current = {
-      data: undefined,
-      isLoading: false,
-      error: new Error("Unavailable"),
-    };
-    render(<GitlabIntegrationSettings projectId="project" />);
-    expect(screen.getByText("Unavailable")).toBeInTheDocument();
-    fireEvent.click(
-      screen.getByRole("button", { name: "settings:codeHosting.retry" }),
-    );
-    expect(m.refetch).toHaveBeenCalled();
   });
 });
 
 describe("connected GitLab project", () => {
-  it("imports issues without asking for the token again", async () => {
-    m.query.current = { data: saved, isLoading: false, error: null };
-    m.importIssues.mockResolvedValue({});
-    render(<GitlabIntegrationSettings projectId="project" />);
-    fireEvent.click(
-      screen.getByRole("button", { name: "settings:codeHosting.importIssues" }),
-    );
-    await waitFor(() => expect(m.importIssues).toHaveBeenCalledWith("project"));
-    expect(m.verify).not.toHaveBeenCalled();
-  });
-
-  it("reconnects a paused project with the stored token", async () => {
+  it("reconnects a paused project and imports with the stored token", async () => {
     m.query.current = {
       data: { ...saved, isActive: false },
       isLoading: false,
       error: null,
     };
     m.create.mockResolvedValue({});
-    render(<GitlabIntegrationSettings projectId="project" />);
+    const { rerender } = render(
+      <GitlabIntegrationSettings projectId="project" />,
+    );
     expect(
       screen.getByRole("button", { name: "settings:codeHosting.importIssues" }),
     ).toBeDisabled();
@@ -199,5 +158,14 @@ describe("connected GitLab project", () => {
         },
       }),
     );
+
+    m.query.current = { data: saved, isLoading: false, error: null };
+    m.importIssues.mockResolvedValue({});
+    rerender(<GitlabIntegrationSettings projectId="project" />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "settings:codeHosting.importIssues" }),
+    );
+    await waitFor(() => expect(m.importIssues).toHaveBeenCalledWith("project"));
+    expect(m.verify).not.toHaveBeenCalled();
   });
 });

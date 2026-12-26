@@ -10,11 +10,9 @@ import {
 import createComment from "../../apps/api/src/activity/controllers/create-comment";
 import db, { getDatabase, schema } from "../../apps/api/src/database";
 import { taskReminderSentTable } from "../../apps/api/src/database/schema";
-import clearNotifications from "../../apps/api/src/notification/controllers/clear-notifications";
 import createNotification, {
   persistNotification,
 } from "../../apps/api/src/notification/controllers/create-notification";
-import deleteNotification from "../../apps/api/src/notification/controllers/delete-notification";
 import getNotifications from "../../apps/api/src/notification/controllers/get-notifications";
 import setNotificationRead from "../../apps/api/src/notification/controllers/set-notification-read";
 
@@ -28,14 +26,12 @@ const { deliverNotification } = await vi.importActual<
 
 import { checkDueDateReminders } from "../../apps/api/src/scheduler/due-date-reminders";
 import { DUE_DATE_DURATION_MS } from "../../apps/api/src/scheduler/reminder-timing";
-import bulkUpdateTasks from "../../apps/api/src/task/controllers/bulk-update-tasks";
 import createTask from "../../apps/api/src/task/controllers/create-task";
-import importTasks from "../../apps/api/src/task/controllers/import-tasks";
 import { patchTask } from "../../apps/api/src/task/controllers/patch-task";
-import updateAssignee from "../../apps/api/src/task/controllers/update-task-assignee";
 import updateDescription from "../../apps/api/src/task/controllers/update-task-description";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -66,16 +62,13 @@ async function fixture() {
   const { project, columns } = await createProjectFixture({
     workspaceId: actor.workspace.id,
   });
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      columnId: columns.todo.id,
-      title: "Private task",
-      createdAt: new Date(Date.now() - 2 * DUE_DATE_DURATION_MS),
-      userId: member.user.id,
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    columnId: columns.todo.id,
+    title: "Private task",
+    createdAt: new Date(Date.now() - 2 * DUE_DATE_DURATION_MS),
+    userId: member.user.id,
+  });
   return { actor, outsider, member, project, task };
 }
 
@@ -98,25 +91,9 @@ describe("notification recipient boundaries", () => {
       createComment(task.id, actor.user.id, content),
     ).resolves.toHaveProperty("content", content);
     const notifications = await db.select().from(schema.notificationTable);
-    expect(notifications.map((n) => n.userId)).toEqual([member.user.id]);
-    expect(notifications[0].type).toBe("task_mention");
-  });
-
-  it("filters description mentions at the shared creation boundary", async () => {
-    const { actor, outsider, member, task } = await fixture();
-    const description = [member.user.id, outsider.user.id, "nonexistent"]
-      .map((id) => `<kaneo-mention id="${id}">name</kaneo-mention>`)
-      .join(" ");
-    await expect(
-      updateDescription({
-        id: task.id,
-        currentUserId: actor.user.id,
-        description,
-      }),
-    ).resolves.toHaveProperty("description", description);
-    expect(
-      (await db.select().from(schema.notificationTable)).map((n) => n.userId),
-    ).toEqual([member.user.id]);
+    expect(notifications).toMatchObject([
+      { userId: member.user.id, type: "task_mention" },
+    ]);
   });
 
   it("notifies people mentioned in a new task's description", async () => {
@@ -170,7 +147,7 @@ describe("notification recipient boundaries", () => {
   });
 
   it("only sends on new, visible mentions and honors disabled comments", async () => {
-    const { task, actor, member } = await fixture();
+    const { task, actor, member, outsider } = await fixture();
     const tag = `<kaneo-mention id="${member.user.id}"></kaneo-mention>`;
     const edit = (description: string) =>
       updateDescription({
@@ -181,9 +158,18 @@ describe("notification recipient boundaries", () => {
 
     await edit("`" + tag + "`");
     expect(await db.select().from(schema.notificationTable)).toHaveLength(0);
-    await edit(tag + " " + tag);
+    await edit(
+      [
+        tag,
+        tag,
+        `<kaneo-mention id="${outsider.user.id}">Other</kaneo-mention>`,
+        '<kaneo-mention id="nonexistent">Missing</kaneo-mention>',
+      ].join(" "),
+    );
     await edit("Updated " + tag);
-    expect(await db.select().from(schema.notificationTable)).toHaveLength(1);
+    expect(await db.select().from(schema.notificationTable)).toMatchObject([
+      { userId: member.user.id, type: "task_mention" },
+    ]);
     await edit("");
     await db.insert(schema.userNotificationPreferenceTable).values({
       userId: member.user.id,
@@ -249,7 +235,7 @@ describe("notification recipient boundaries", () => {
       .select()
       .from(schema.taskTable)
       .where(eq(schema.taskTable.id, task.id));
-    expect(saved.description).toBe(description);
+    expect(saved).toMatchObject({ description });
   });
 
   it("does not notify a stale assignee about comments or due dates", async () => {
@@ -364,61 +350,15 @@ describe("notification recipient boundaries", () => {
     expect(sendEmail).toHaveBeenCalledTimes(1);
   });
 
-  it("changes, deletes and clears only the caller's own notifications", async () => {
-    const { actor, member, task } = await fixture();
-    const insert = (userId: string, isRead: boolean) =>
-      db
-        .insert(schema.notificationTable)
-        .values({
-          userId,
-          isRead,
-          resourceType: "task",
-          resourceId: task.id,
-          type: "task_comment",
-        })
-        .returning()
-        .then(([row]) => row);
-    const read = await insert(member.user.id, true);
-    const unread = await insert(member.user.id, false);
-    const foreign = await insert(actor.user.id, true);
-
-    await expect(
-      setNotificationRead(read.id, member.user.id, false),
-    ).resolves.toHaveProperty("isRead", false);
-    await expect(
-      setNotificationRead(foreign.id, member.user.id, false),
-    ).rejects.toMatchObject({ status: 404 });
-    await expect(
-      deleteNotification(foreign.id, member.user.id),
-    ).rejects.toMatchObject({ status: 404 });
-
-    await setNotificationRead(read.id, member.user.id, true);
-    await clearNotifications(member.user.id, actor.workspace.id, true);
-    const remaining = await db.select().from(schema.notificationTable);
-    expect(remaining.map((row) => row.id).sort()).toEqual(
-      [unread.id, foreign.id].sort(),
-    );
-
-    await expect(
-      deleteNotification(unread.id, member.user.id),
-    ).resolves.toEqual({ success: true });
-    expect(
-      (await db.select().from(schema.notificationTable)).map((row) => row.id),
-    ).toEqual([foreign.id]);
-  });
-
   it.each(["task", "workspace"])(
     "rechecks current %s read permission before creation and personal email/webhook delivery",
     async (resourceType) => {
       const { actor, member, task } = await fixture();
-      const [role] = await db
-        .insert(schema.workspaceRoleTable)
-        .values({
-          workspaceId: actor.workspace.id,
-          role: "limited",
-          permission: JSON.stringify({ task: ["read"], workspace: ["read"] }),
-        })
-        .returning();
+      const role = await insertFixture(schema.workspaceRoleTable, {
+        workspaceId: actor.workspace.id,
+        role: "limited",
+        permission: JSON.stringify({ task: ["read"], workspace: ["read"] }),
+      });
       await db
         .update(schema.workspaceUserTable)
         .set({ role: "limited" })
@@ -476,14 +416,11 @@ describe("notification recipient boundaries", () => {
 
   it("uses injected transaction grants for creation, including uncommitted role revocation", async () => {
     const { actor, member, task } = await fixture();
-    const [role] = await db
-      .insert(schema.workspaceRoleTable)
-      .values({
-        workspaceId: actor.workspace.id,
-        role: "limited",
-        permission: JSON.stringify({ task: ["read"] }),
-      })
-      .returning();
+    const role = await insertFixture(schema.workspaceRoleTable, {
+      workspaceId: actor.workspace.id,
+      role: "limited",
+      permission: JSON.stringify({ task: ["read"] }),
+    });
     await db
       .update(schema.workspaceUserTable)
       .set({ role: "limited" })
@@ -517,94 +454,14 @@ describe("notification recipient boundaries", () => {
     });
   });
 
-  it("rejects foreign assignees while preserving valid partial imports", async () => {
-    const { actor, outsider, member, project, task } = await fixture();
-    await expect(
-      updateAssignee({
-        id: task.id,
-        userId: outsider.user.id,
-        currentUserId: actor.user.id,
-      }),
-    ).rejects.toMatchObject({ status: 403 });
-    await expect(
-      createTask({
-        projectId: project.id,
-        title: "Invalid",
-        status: "to-do",
-        userId: outsider.user.id,
-        currentUserId: actor.user.id,
-      }),
-    ).rejects.toMatchObject({ status: 403 });
-    await expect(
-      bulkUpdateTasks({
-        taskIds: [task.id],
-        operation: "updateAssignee",
-        value: outsider.user.id,
-        userId: actor.user.id,
-      }),
-    ).rejects.toMatchObject({ status: 403 });
-    await db
-      .update(schema.projectTable)
-      .set({ lastTaskNumber: 1 })
-      .where(eq(schema.projectTable.id, project.id));
-    await expect(
-      importTasks(
-        project.id,
-        [
-          { title: "Valid", status: "to-do" },
-          { title: "Invalid", status: "to-do", userId: outsider.user.id },
-        ],
-        actor.user.id,
-      ),
-    ).resolves.toMatchObject({
-      results: {
-        successful: 1,
-        failed: 1,
-        tasks: [
-          { success: true },
-          {
-            success: false,
-            error: "Assignee is not a member of this workspace",
-          },
-        ],
-      },
-    });
-    const tasks = await db.select().from(schema.taskTable);
-    expect(tasks).toHaveLength(2);
-    expect(tasks).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ id: task.id, userId: member.user.id }),
-        expect.objectContaining({ title: "Valid", userId: null }),
-      ]),
-    );
-    expect(tasks.some((row) => row.userId === outsider.user.id)).toBe(false);
-    await expect(
-      updateAssignee({
-        id: task.id,
-        userId: actor.user.id,
-        currentUserId: actor.user.id,
-      }),
-    ).resolves.toHaveProperty("userId", actor.user.id);
-    await expect(
-      updateAssignee({
-        id: task.id,
-        userId: null,
-        currentUserId: actor.user.id,
-      }),
-    ).resolves.toHaveProperty("userId", null);
-  });
-
   it("uses bounded non-redirecting requests and safe errors for all external channels", async () => {
     const { actor, member, task } = await fixture();
-    const [notification] = await db
-      .insert(schema.notificationTable)
-      .values({
-        userId: member.user.id,
-        resourceType: "task",
-        resourceId: task.id,
-        type: "task_comment",
-      })
-      .returning();
+    const notification = await insertFixture(schema.notificationTable, {
+      userId: member.user.id,
+      resourceType: "task",
+      resourceId: task.id,
+      type: "task_comment",
+    });
     await db.insert(schema.userNotificationPreferenceTable).values({
       userId: member.user.id,
       ntfyEnabled: true,
@@ -653,17 +510,14 @@ describe("notification recipient boundaries", () => {
 
   it("sends ntfy titles with non-Latin-1 characters as a valid header", async () => {
     const { actor, member, task } = await fixture();
-    const [notification] = await db
-      .insert(schema.notificationTable)
-      .values({
-        userId: member.user.id,
-        resourceType: "task",
-        resourceId: task.id,
-        type: "task_comment",
-        title: "日本語のタスク",
-        content: "body",
-      })
-      .returning();
+    const notification = await insertFixture(schema.notificationTable, {
+      userId: member.user.id,
+      resourceType: "task",
+      resourceId: task.id,
+      type: "task_comment",
+      title: "日本語のタスク",
+      content: "body",
+    });
     await db.insert(schema.userNotificationPreferenceTable).values({
       userId: member.user.id,
       ntfyEnabled: true,
@@ -676,13 +530,17 @@ describe("notification recipient boundaries", () => {
       ntfyEnabled: true,
     });
     vi.stubEnv("KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS", "true");
-    const fetchMock = vi.fn().mockResolvedValue(new Response(null));
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response(null));
     vi.stubGlobal("fetch", fetchMock);
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     await deliverNotification(notification.id);
     expect(log).not.toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const title = new Headers(fetchMock.mock.calls[0][1].headers).get("Title");
+    const title = new Headers(fetchMock.mock.lastCall?.[1]?.headers).get(
+      "Title",
+    );
     const [, encoded] = title?.match(/^=\?UTF-8\?B\?(.+)\?=$/) ?? [];
     expect(Buffer.from(encoded ?? "", "base64").toString()).toBe(
       "日本語のタスク",

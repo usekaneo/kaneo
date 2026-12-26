@@ -23,7 +23,7 @@ export const customFieldDefinitionListSchema = z.array(
   customFieldDefinitionSchema,
 );
 
-export const customFieldValueSchema = z
+const customFieldValueSchema = z
   .object({
     id: z.string(),
     taskId: z.string(),
@@ -38,7 +38,7 @@ export const customFieldValueSchema = z
 
 export const customFieldValueListSchema = z.array(customFieldValueSchema);
 
-export const customFieldFilterValuesSchema = z
+const customFieldFilterValuesSchema = z
   .object({
     fieldId: z.string(),
     fieldName: z.string(),

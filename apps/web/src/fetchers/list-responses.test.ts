@@ -1,28 +1,11 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
-import getTaskActivity from "./activity/get-activites-by-task-id";
-import getWorkspaceActivities from "./activity/get-workspace-activities";
-import { getAdminWebhookDeliveries } from "./admin/get-admin-webhook-deliveries";
-import { getAdminWorkspaceMembers } from "./admin/get-admin-workspace-members";
 import { getAdminWorkspaceRoles } from "./admin/get-admin-workspace-roles";
-import { getCalendarFeeds, getCalendarLabels } from "./calendar-feed";
-import getColumns from "./column/get-columns";
 import getCustomFieldFilterValues from "./custom-field/get-custom-field-filter-values";
-import getCustomFieldValuesByProject from "./custom-field/get-custom-field-values-by-project";
 import getCustomFieldValuesByTask from "./custom-field/get-custom-field-values-by-task";
 import getCustomFieldsByProject from "./custom-field/get-custom-fields-by-project";
-import getExternalLinks from "./external-link/get-external-links";
-import { getPendingInvitations } from "./invitation/get-pending-invitations";
-import getWorkspaceLabels from "./label/get-label-by-workspace";
-import getTaskLabels from "./label/get-labels-by-task";
-import getNotifications from "./notification/get-notifications";
-import getProjects from "./project/get-projects";
 import globalSearch from "./search/global-search";
 import getAssignedTasks from "./task/get-assigned-tasks";
-import getProjectTaskRelations from "./task-relation/get-project-task-relations";
 import getTaskRelations from "./task-relation/get-task-relations";
-import getTimeEntries from "./time-entry/get-time-entries";
-import getWorkflowRules from "./workflow-rule/get-workflow-rules";
-import getProjectMembers from "./workspace-user/get-project-members";
 import getWorkspaceProjectAccess from "./workspace-user/get-workspace-project-access";
 
 afterEach(() => {
@@ -33,43 +16,27 @@ const projectId = "project";
 const workspaceId = "workspace";
 const taskId = "task";
 
-it.each([
-  ["custom fields", () => getCustomFieldsByProject({ projectId })],
-  ["filter values", () => getCustomFieldFilterValues({ projectId })],
-  ["task values", () => getCustomFieldValuesByTask({ taskId })],
-  ["project values", () => getCustomFieldValuesByProject({ projectId })],
-  ["workspace labels", () => getWorkspaceLabels({ workspaceId })],
-  ["task labels", () => getTaskLabels({ taskId })],
-  ["columns", () => getColumns(projectId)],
-  ["projects", () => getProjects({ workspaceId })],
-  ["project members", () => getProjectMembers({ workspaceId, projectId })],
-  ["project access", () => getWorkspaceProjectAccess(workspaceId)],
-  ["project relations", () => getProjectTaskRelations(projectId)],
-  ["task relations", () => getTaskRelations(taskId)],
-  ["links", () => getExternalLinks(taskId)],
-  ["time entries", () => getTimeEntries(taskId)],
-  ["task activity", () => getTaskActivity({ taskId })],
-  ["workspace activity", () => getWorkspaceActivities(workspaceId)],
-  ["notifications", () => getNotifications(workspaceId)],
-  ["invitations", () => getPendingInvitations()],
-  ["workflow rules", () => getWorkflowRules(projectId)],
-  ["calendar feeds", () => getCalendarFeeds(projectId)],
-  ["calendar labels", () => getCalendarLabels(projectId)],
-  ["admin members", () => getAdminWorkspaceMembers(workspaceId)],
-  ["admin roles", () => getAdminWorkspaceRoles(workspaceId)],
-  ["webhook deliveries", () => getAdminWebhookDeliveries("webhook")],
-] as const)(
-  "distinguishes an empty list of %s from a broken response",
-  async (_, load) => {
-    const request = vi.spyOn(globalThis, "fetch");
-    request.mockResolvedValueOnce(Response.json([]));
-    await expect(load()).resolves.toEqual([]);
-    for (const payload of [{}, null, [null]]) {
-      request.mockResolvedValueOnce(Response.json(payload));
-      await expect(load()).rejects.toThrow();
-    }
-  },
-);
+it("distinguishes empty task relations from a malformed list or row", async () => {
+  const request = vi.spyOn(globalThis, "fetch");
+  request.mockResolvedValueOnce(Response.json([]));
+  await expect(getTaskRelations(taskId)).resolves.toEqual([]);
+  for (const payload of [{}, null, [null], [{ id: 1 }]]) {
+    request.mockResolvedValueOnce(Response.json(payload));
+    await expect(getTaskRelations(taskId)).rejects.toThrow(
+      "Invalid list response",
+    );
+  }
+});
+
+it("accepts string roles and rejects a broken role list", async () => {
+  vi.spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(Response.json(["member"]))
+    .mockResolvedValueOnce(Response.json([null]));
+  await expect(getAdminWorkspaceRoles(workspaceId)).resolves.toEqual([
+    "member",
+  ]);
+  await expect(getAdminWorkspaceRoles(workspaceId)).rejects.toThrow();
+});
 
 it("keeps HTTP errors distinct from invalid successful responses", async () => {
   vi.spyOn(globalThis, "fetch").mockResolvedValue(

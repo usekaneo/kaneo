@@ -6,6 +6,7 @@ import { handleTaskCreated as gitlab } from "../../apps/api/src/plugins/gitlab/e
 import { createIssueOnce } from "../../apps/api/src/plugins/sync/create-issue-once";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -43,7 +44,7 @@ it.each([
   { provider: "gitea", invalid: { pull_request: {} } },
   { provider: "gitlab", invalid: { confidential: true } },
 ] as const)(
-  "refuses to recover an unsafe $provider issue from a confirmed creation, $invalid",
+  "refuses to recover a confirmed creation with an unsafe issue (%j)",
   async ({ provider, invalid }) => {
     const { workspace, user } = await createWorkspaceMember();
     const { project, columns } = await createProjectFixture({
@@ -63,25 +64,19 @@ it.each([
           }
         : { baseUrl: "https://git.example", accessToken: "fake-test-token" }),
     };
-    const [integration] = await db
-      .insert(schema.integrationTable)
-      .values({
-        projectId,
-        type: provider,
-        config: JSON.stringify(config),
-        isActive: true,
-      })
-      .returning();
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId,
-        title: "Export task",
-        number: 1,
-        status: "to-do",
-        columnId: columns.todo.id,
-      })
-      .returning();
+    const integration = await insertFixture(schema.integrationTable, {
+      projectId,
+      type: provider,
+      config: JSON.stringify(config),
+      isActive: true,
+    });
+    const task = await insertFixture(schema.taskTable, {
+      projectId,
+      title: "Export task",
+      number: 1,
+      status: "to-do",
+      columnId: columns.todo.id,
+    });
     const context = { integrationId: integration!.id, projectId, config };
     const taskId = task!.id;
     // Simulate process loss after the create response and before the link commit.

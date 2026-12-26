@@ -22,6 +22,7 @@ import {
 } from "../../apps/api/src/plugins/sync/lease";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -87,29 +88,23 @@ async function setup() {
     verifiedByUserId: user.id,
     commentTaskLinkOnGitHubIssue: false,
   };
-  const [integration] = await db
-    .insert(schema.integrationTable)
-    .values({
-      projectId: project.id,
-      type: "github",
-      config: JSON.stringify(config),
-      isActive: true,
-    })
-    .returning();
+  const integration = await insertFixture(schema.integrationTable, {
+    projectId: project.id,
+    type: "github",
+    config: JSON.stringify(config),
+    isActive: true,
+  });
   await db
     .update(schema.projectTable)
     .set({ lastTaskNumber: 1 })
     .where(eq(schema.projectTable.id, project.id));
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      number: 1,
-      title: issue.title,
-      columnId: columns.todo.id,
-      status: columns.todo.slug,
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    number: 1,
+    title: issue.title,
+    columnId: columns.todo.id,
+    status: columns.todo.slug,
+  });
   const context = {
     projectId: project.id,
     integrationId: integration!.id,
@@ -224,15 +219,12 @@ it("defers only the busy binding of a verified issue-open delivery", async () =>
   const { context, taskId } = await setup();
   const { workspace, user } = await createWorkspaceMember();
   const { project } = await createProjectFixture({ workspaceId: workspace.id });
-  const [other] = await db
-    .insert(schema.integrationTable)
-    .values({
-      projectId: project.id,
-      type: "github",
-      isActive: true,
-      config: JSON.stringify({ ...context.config, verifiedByUserId: user.id }),
-    })
-    .returning();
+  const other = await insertFixture(schema.integrationTable, {
+    projectId: project.id,
+    type: "github",
+    isActive: true,
+    config: JSON.stringify({ ...context.config, verifiedByUserId: user.id }),
+  });
   await withSyncLease(
     issueCreationKey(context.integrationId, taskId),
     async () => {
@@ -567,14 +559,11 @@ it("rolls back the receipt claim if another task already owns the issue", async 
     (result) => result,
     vi.fn(),
   );
-  const [existing] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: context.projectId,
-      title: "Other task",
-      number: 2,
-    })
-    .returning();
+  const existing = await insertFixture(schema.taskTable, {
+    projectId: context.projectId,
+    title: "Other task",
+    number: 2,
+  });
   await db.insert(schema.externalLinkTable).values({
     taskId: existing!.id,
     integrationId: context.integrationId,

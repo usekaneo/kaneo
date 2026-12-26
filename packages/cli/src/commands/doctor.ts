@@ -12,16 +12,9 @@ import { REQUIRED_OPERATIONS } from "../doctor/required-operations.js";
 import { describeError } from "../errors/describe.js";
 import { emit } from "../output/emit.js";
 import { withSpinner } from "../output/spinner.js";
+import { displayHost } from "../render/links.js";
 import { Session, type SessionShape } from "../services/session.js";
 import { ApiLayer } from "./api-layer.js";
-
-function host(url: string): string {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
-}
 
 const AUTH_LABELS = {
   flag: "--token",
@@ -59,7 +52,7 @@ const checkServer = Effect.fn("doctor.server")(function* (apiUrl: string) {
     return {
       name: "server",
       ok: false,
-      detail: `Could not reach ${host(apiUrl)} (${response.failure})`,
+      detail: `Could not reach ${displayHost(apiUrl)} (${response.failure})`,
     } satisfies DoctorCheck;
   }
   const { status, milliseconds } = response.success;
@@ -68,8 +61,8 @@ const checkServer = Effect.fn("doctor.server")(function* (apiUrl: string) {
     ok: status >= 200 && status < 300,
     detail:
       status >= 200 && status < 300
-        ? `${host(apiUrl)} responded in ${milliseconds} ms`
-        : `${host(apiUrl)} answered ${status} on /api/health`,
+        ? `${displayHost(apiUrl)} responded in ${milliseconds} ms`
+        : `${displayHost(apiUrl)} answered ${status} on /api/health`,
   } satisfies DoctorCheck;
 });
 
@@ -174,12 +167,12 @@ const checkCompatibility = Effect.fn("doctor.compatibility")(function* (
   } satisfies DoctorCheck;
 });
 
-export const runDoctor = Effect.fn("command.doctor")(function* () {
+const runDoctor = Effect.fn("command.doctor")(function* () {
   const session = yield* Session;
   const store = yield* ConfigStore;
 
   const config = checkConfig(session, store.path);
-  const server = yield* withSpinner(`Checking ${host(session.apiUrl)}`)(
+  const server = yield* withSpinner(`Checking ${displayHost(session.apiUrl)}`)(
     checkServer(session.apiUrl),
   );
   const [login, compatibility] = yield* withSpinner("Checking your account")(
@@ -218,7 +211,7 @@ export const runDoctor = Effect.fn("command.doctor")(function* () {
   }
 }, Effect.provide(FetchHttpClient.layer));
 
-export const doctorCommand = Command.make("doctor", {}, () => runDoctor()).pipe(
+export const doctorCommand = Command.make("doctor", {}, runDoctor).pipe(
   Command.withDescription("Check the server, your login and API compatibility"),
   Command.provide(ApiLayer),
 );

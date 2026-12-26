@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import {
   afterEach,
@@ -56,17 +57,6 @@ function renderResources(externalLinks: ExternalLink[] = []) {
   return invalidate;
 }
 
-async function submitResource() {
-  fireEvent.click(
-    screen.getByRole("button", { name: "settings:externalLinks.addResource" }),
-  );
-  const input = await screen.findByLabelText("settings:externalLinks.url");
-  fireEvent.change(input, {
-    target: { value: "https://example.com/resource" },
-  });
-  fireEvent.submit(input.closest("form") as HTMLFormElement);
-}
-
 describe("manual task resources", () => {
   it("clears canceled values before reopening the form", async () => {
     renderResources();
@@ -104,44 +94,40 @@ describe("manual task resources", () => {
     ).toHaveValue("");
   });
 
-  it("hides creation from users without task update permission", () => {
-    canUpdateTasks.mockReturnValue(false);
-    renderResources();
-    expect(
-      screen.queryByRole("button", {
+  it("keeps failed input and refreshes the task after a successful retry", async () => {
+    vi.mocked(createExternalLink)
+      .mockRejectedValueOnce(new Error("request rejected"))
+      .mockResolvedValueOnce(
+        {} as Awaited<ReturnType<typeof createExternalLink>>,
+      );
+    const invalidate = renderResources();
+    fireEvent.click(
+      screen.getByRole("button", {
         name: "settings:externalLinks.addResource",
       }),
-    ).toBeNull();
-  });
-
-  it("keeps failed input available and shows an error", async () => {
-    vi.mocked(createExternalLink).mockRejectedValue(
-      new Error("request rejected"),
     );
-    const invalidate = renderResources();
-    await submitResource();
+    const input = await screen.findByLabelText("settings:externalLinks.url");
+    fireEvent.change(input, {
+      target: { value: "https://example.com/resource" },
+    });
+    fireEvent.submit(input.closest("form")!);
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith("common:error.messages.unknown"),
     );
-    expect(screen.getByLabelText("settings:externalLinks.url")).toHaveValue(
-      "https://example.com/resource",
-    );
+    const dialog = within(screen.getByRole("dialog"));
+    const retry = await dialog.findByRole("button", {
+      name: "settings:externalLinks.addResource",
+    });
+    expect(input).toHaveValue("https://example.com/resource");
     expect(invalidate).not.toHaveBeenCalled();
-  });
 
-  it("refreshes the resource list and closes the form after success", async () => {
-    vi.mocked(createExternalLink).mockResolvedValue(
-      {} as Awaited<ReturnType<typeof createExternalLink>>,
-    );
-    const invalidate = renderResources();
-    await submitResource();
+    fireEvent.click(retry);
     await waitFor(() =>
       expect(invalidate).toHaveBeenCalledWith({
         queryKey: ["external-links", "task-1"],
       }),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(toast.error).not.toHaveBeenCalled();
   });
 });
 
@@ -155,21 +141,6 @@ const manualLink: ExternalLink = {
   title: "Design",
   metadata: null,
 };
-
-describe("linked pull requests", () => {
-  it.each([
-    [{ state: "closed", merged: false }, "closed"],
-    [{ state: "closed", draft: true }, "closed"],
-    [{ state: "closed", merged: true }, "merged"],
-    [{ state: "open", draft: true }, "draft"],
-    [{ state: "open" }, "open"],
-  ] as const)("shows the board status for %j", (metadata, expected) => {
-    renderResources([
-      { ...manualLink, resourceType: "pull_request", metadata },
-    ]);
-    expect(screen.getByText(`tasks:pr.${expected}`)).toBeInTheDocument();
-  });
-});
 
 describe("Tangled resources", () => {
   it("keeps a Tangled branch visible when another provider has a pull request", () => {
@@ -190,8 +161,10 @@ describe("Tangled resources", () => {
         integration: { id: "github-1", type: "github" },
         resourceType: "pull_request",
         title: "PR 42",
+        metadata: { state: "closed", merged: true },
       },
     ]);
+    expect(screen.getByText("tasks:pr.merged")).toBeVisible();
     expect(screen.getByRole("link", { name: /KAN-12/ })).toHaveAttribute(
       "href",
       "https://tangled.org/owner/repo/tree/KAN-12",
@@ -231,13 +204,19 @@ describe("removing manual resources", () => {
     canUpdateTasks.mockReturnValue(false);
     renderResources([manualLink]);
     expect(
+      screen.queryByRole("button", {
+        name: "settings:externalLinks.addResource",
+      }),
+    ).toBeNull();
+    expect(
       screen.queryByRole("button", { name: "settings:externalLinks.remove" }),
     ).toBeNull();
   });
 
   it("keeps a failed removal visible and reports the error", async () => {
     vi.mocked(deleteExternalLink).mockRejectedValue(new Error("failed"));
-    const invalidate = renderResources([manualLink]);
+    const url = "obsidian://open?vault=Agents&file=Notes";
+    const invalidate = renderResources([{ ...manualLink, url }]);
     fireEvent.click(
       screen.getByRole("button", { name: "settings:externalLinks.remove" }),
     );
@@ -246,10 +225,9 @@ describe("removing manual resources", () => {
         "settings:externalLinks.removeError",
       ),
     );
-    expect(screen.getByRole("link", { name: /^Design/ })).toHaveAttribute(
-      "href",
-      manualLink.url,
-    );
+    expect(
+      screen.getByRole("link", { name: /Design.*obsidian/ }),
+    ).toHaveAttribute("href", url);
     expect(invalidate).not.toHaveBeenCalled();
   });
 });

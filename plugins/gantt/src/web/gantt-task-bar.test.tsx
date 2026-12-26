@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { addDays, parseISO } from "date-fns";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { MIN_INLINE_LABEL_PX, MIN_TOUCH_RESIZABLE_PX } from "./bar-layout.js";
 import { GanttTaskBar } from "./gantt-task-bar.js";
 import type { ScheduledTask } from "./scheduled-task.js";
 
@@ -16,7 +17,6 @@ const rangeStart = parseISO("2026-09-01");
 const timeline = {
   rangeStart,
   days: Array.from({ length: 10 }, (_, index) => addDays(rangeStart, index)),
-  gridTemplateColumns: "repeat(10, 44px)",
 };
 
 function scheduledTask(start: string, end: string): ScheduledTask {
@@ -37,21 +37,46 @@ function scheduledTask(start: string, end: string): ScheduledTask {
   };
 }
 
-function renderBar(task: ScheduledTask, isMobile: boolean) {
+function renderBar(task: ScheduledTask, isMobile: boolean, pixelsPerDay = 44) {
   return render(
     <GanttTaskBar
       task={task}
-      timeline={timeline}
-      pixelsPerDay={44}
+      timeline={{
+        ...timeline,
+        gridTemplateColumns: `repeat(10, ${pixelsPerDay}px)`,
+      }}
+      pixelsPerDay={pixelsPerDay}
       isMobile={isMobile}
       onOpenTask={vi.fn()}
     />,
   );
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  updateTask.mockClear();
+});
 
 describe("GanttTaskBar", () => {
+  it.each(["taskAriaLabel", "resizeStart", "resizeDue"])(
+    "does not replace timestamps or the picker zone after a same-day drag on %s",
+    (handle) => {
+      renderBar(
+        {
+          ...scheduledTask("2026-09-02T12:15:00", "2026-09-05T15:00:00"),
+          dueDateTimeZone: "America/Los_Angeles",
+        },
+        false,
+      );
+      fireEvent.pointerDown(screen.getByRole("button", { name: handle }), {
+        clientX: 100,
+        button: 0,
+      });
+      fireEvent.pointerUp(window, { clientX: 110 });
+      expect(updateTask).not.toHaveBeenCalled();
+    },
+  );
+
   it("resizes one end in the bar's zone without moving the other end", () => {
     renderBar(
       {
@@ -77,13 +102,13 @@ describe("GanttTaskBar", () => {
     });
   });
 
-  it("records the picker zone when dragging a task to new dates", () => {
+  it("rounds a whole-bar drag to the nearest day in the picker zone", () => {
     renderBar(scheduledTask("2026-09-02", "2026-09-05"), false);
     fireEvent.pointerDown(
       screen.getByRole("button", { name: "taskAriaLabel" }),
       { clientX: 100, button: 0 },
     );
-    fireEvent.pointerUp(window, { clientX: 144 });
+    fireEvent.pointerUp(window, { clientX: 139 });
     expect(updateTask).toHaveBeenLastCalledWith("task-1", {
       startDate: parseISO("2026-09-03").toISOString(),
       dueDate: parseISO("2026-09-06").toISOString(),
@@ -91,14 +116,19 @@ describe("GanttTaskBar", () => {
     });
   });
 
-  it("leaves an existing due date untouched when resizing only the start", () => {
-    renderBar(scheduledTask("2026-09-02", "2026-09-05T13:30:00Z"), false);
+  it("resizes a one-day desktop bar without touching its due timestamp", () => {
+    const { container } = renderBar(
+      scheduledTask("2026-09-02", "2026-09-02T13:30:00"),
+      false,
+    );
+    expect(screen.getByRole("button", { name: "resizeDue" })).toBeTruthy();
+    expect(container.querySelector('span[aria-hidden="true"]')).toBeNull();
     fireEvent.pointerDown(screen.getByRole("button", { name: "resizeStart" }), {
       clientX: 100,
     });
-    fireEvent.pointerUp(window, { clientX: 144 });
+    fireEvent.pointerUp(window, { clientX: 56 });
     expect(updateTask).toHaveBeenLastCalledWith("task-1", {
-      startDate: parseISO("2026-09-03").toISOString(),
+      startDate: parseISO("2026-09-01").toISOString(),
     });
   });
 
@@ -106,14 +136,16 @@ describe("GanttTaskBar", () => {
     const { container } = renderBar(
       scheduledTask("2026-09-02", "2026-09-03"),
       true,
+      (MIN_INLINE_LABEL_PX - 1) / 2,
     );
 
     expect(screen.queryByRole("button", { name: "resizeStart" })).toBeNull();
     expect(screen.queryByRole("button", { name: "resizeDue" })).toBeNull();
-    const inside = screen
-      .getByRole("button", { name: "taskAriaLabel" })
-      .querySelector("span");
-    expect(inside?.className).toContain("gantt:sr-only");
+    const bar = screen.getByRole("button", { name: "taskAriaLabel" });
+    expect(bar.parentElement?.style.gridColumn).toBe("2 / 4");
+    const title = bar.querySelector("span");
+    expect(title?.textContent).toBe("Short task");
+    expect(title?.classList.contains("gantt:sr-only")).toBe(true);
     const beside = container.querySelector<HTMLElement>(
       'span[aria-hidden="true"]',
     );
@@ -128,21 +160,18 @@ describe("GanttTaskBar", () => {
     );
 
     expect(container.querySelector('span[aria-hidden="true"]')).toBeNull();
-    const inside = screen
+    const title = screen
       .getByRole("button", { name: "taskAriaLabel" })
       .querySelector("span");
-    expect(inside?.className).not.toContain("gantt:sr-only");
+    expect(title?.textContent).toBe("Short task");
+    expect(title?.classList.contains("gantt:sr-only")).toBe(false);
   });
 
-  it("keeps resize handles and the inline title on wide phone bars and on desktop", () => {
-    renderBar(scheduledTask("2026-09-02", "2026-09-05"), true);
-    expect(screen.getByRole("button", { name: "resizeStart" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "resizeDue" })).toBeTruthy();
-    cleanup();
-
+  it("keeps the title and handles inside a phone bar at the touch threshold", () => {
     const { container } = renderBar(
-      scheduledTask("2026-09-02", "2026-09-02"),
-      false,
+      scheduledTask("2026-09-02", "2026-09-04"),
+      true,
+      Math.max(MIN_INLINE_LABEL_PX, MIN_TOUCH_RESIZABLE_PX) / 3,
     );
     expect(screen.getByRole("button", { name: "resizeStart" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "resizeDue" })).toBeTruthy();

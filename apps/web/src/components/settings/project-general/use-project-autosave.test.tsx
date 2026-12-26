@@ -8,14 +8,13 @@ import { useProjectAutosave } from "./use-project-autosave";
 
 const mocks = vi.hoisted(() => ({
   update: vi.fn(),
-  error: vi.fn(),
   t: (key: string) => key,
 }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: mocks.t }) }));
 vi.mock("@/hooks/mutations/project/use-update-project", () => ({
   default: () => ({ mutateAsync: mocks.update }),
 }));
-vi.mock("@/lib/toast", () => ({ toast: { error: mocks.error } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn() } }));
 
 const initial = {
   id: "p",
@@ -30,7 +29,6 @@ let server = { ...initial };
 
 function setup() {
   const queryClient = new QueryClient();
-  vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue(undefined);
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
@@ -48,7 +46,6 @@ beforeEach(() => {
   vi.useFakeTimers();
   server = { ...initial };
   mocks.update.mockReset();
-  mocks.error.mockReset();
   mocks.update.mockImplementation(async (data: UpdateProjectRequest) => {
     server = { ...server, ...data };
     return server;
@@ -57,6 +54,28 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+});
+
+it("ignores whitespace-only edits and saves a changed project key", async () => {
+  const { result } = setup();
+  act(() =>
+    result.current.form.setValue("slug", " PROJ ", { shouldDirty: true }),
+  );
+  await act(() => vi.advanceTimersByTimeAsync(800));
+  expect(mocks.update).not.toHaveBeenCalled();
+
+  act(() =>
+    result.current.form.setValue("slug", " SITE ", { shouldDirty: true }),
+  );
+  await act(() => vi.advanceTimersByTimeAsync(800));
+  expect(mocks.update).toHaveBeenCalledWith({
+    id: "p",
+    name: "Project",
+    slug: "SITE",
+    description: "",
+    icon: "Layout",
+    isPublic: false,
+  });
 });
 
 it("omits an untouched subtask default even when another user changes it without a refresh", async () => {

@@ -1,4 +1,4 @@
-export const IMPORT_CHUNK_SIZE = 500;
+const IMPORT_CHUNK_SIZE = 500;
 
 export function chunk<T>(items: readonly T[], size = IMPORT_CHUNK_SIZE): T[][] {
   const chunks: T[][] = [];

@@ -2,105 +2,69 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { handleGiteaIssueCommentCreated } from "../../../../../apps/api/src/plugins/gitea/webhooks/issue-comment-created";
 import { handleGiteaIssueOpened } from "../../../../../apps/api/src/plugins/gitea/webhooks/issue-opened";
 
-const mocks = vi.hoisted(() => {
-  const insertedValues: Array<Record<string, unknown>> = [];
-
-  return {
-    insertedValues,
-    findAllIntegrationsByGiteaRepo: vi.fn(),
-    findExternalLink: vi.fn(),
-    createExternalLink: vi.fn(),
-    claimTaskNumber: vi.fn(),
-    resolveTargetStatus: vi.fn(),
-    publishEvent: vi.fn(),
-    lockedIntegration: vi.fn(),
-    columnFindFirst: vi.fn(),
-    projectFindFirst: vi.fn(),
-    createGiteaClient: vi.fn(),
-    addLabelsToIssueGitea: vi.fn(),
-    db: {
-      execute: async () => ({ rowCount: 0 }),
-      transaction: async (run: (tx: unknown) => Promise<unknown>) =>
-        run(mocks.db),
-      select: () => ({
-        from: () => ({ where: () => ({ for: mocks.lockedIntegration }) }),
-      }),
-      insert: () => ({
-        values: (values: Record<string, unknown>) => {
-          insertedValues.push(values);
-          return { returning: async () => [{ id: "task-1", number: 7 }] };
-        },
-      }),
-      query: {
-        columnTable: {
-          findFirst: (...args: unknown[]) => mocks.columnFindFirst(...args),
-        },
-        projectTable: {
-          findFirst: (...args: unknown[]) => mocks.projectFindFirst(...args),
-        },
+const mocks = vi.hoisted(() => ({
+  findExternalLink: vi.fn(),
+  createIssueComment: vi.fn(),
+  values: vi.fn(() => ({
+    returning: async () => [{ id: "task-1", number: 7 }],
+  })),
+}));
+vi.mock("../../../../../apps/api/src/database", () => {
+  const db = {
+    execute: async () => ({ rowCount: 0 }),
+    transaction: (run: (tx: unknown) => Promise<unknown>) => run(db),
+    select: () => ({
+      from: () => ({ where: () => ({ for: async () => [integration] }) }),
+    }),
+    insert: () => ({ values: mocks.values }),
+    query: {
+      columnTable: { findFirst: async () => null },
+      projectTable: {
+        findFirst: async () => ({ workspaceId: "workspace-1", slug: "test" }),
       },
     },
   };
+  return { default: db };
 });
-
 vi.mock("../../../../../apps/api/src/plugins/sync/eligibility", () => ({
   canSyncTask: async () => true,
 }));
-
 vi.mock(
   "../../../../../apps/api/src/plugins/sync/dispatch-issue-write",
   () => ({
     createIssueWrite: () => (send: () => Promise<unknown>) => send(),
   }),
 );
-
-vi.mock("../../../../../apps/api/src/database", () => ({ default: mocks.db }));
-
 vi.mock("../../../../../apps/api/src/events", () => ({
-  publishEvent: (...args: unknown[]) => mocks.publishEvent(...args),
+  publishEvent: vi.fn(),
 }));
-
 vi.mock(
   "../../../../../apps/api/src/task/controllers/claim-task-numbers",
   () => ({
-    claimTaskNumber: (...args: unknown[]) => mocks.claimTaskNumber(...args),
+    claimTaskNumber: async () => 7,
   }),
 );
-
 vi.mock(
   "../../../../../apps/api/src/plugins/github/services/link-manager",
   () => ({
-    createExternalLink: (...args: unknown[]) =>
-      mocks.createExternalLink(...args),
-    findExternalLink: (...args: unknown[]) => mocks.findExternalLink(...args),
+    createExternalLink: async () => ({ id: "link-1" }),
+    findExternalLink: mocks.findExternalLink,
   }),
 );
-
 vi.mock(
   "../../../../../apps/api/src/plugins/gitea/services/integration-lookup",
   () => ({
-    findAllIntegrationsByGiteaRepo: (...args: unknown[]) =>
-      mocks.findAllIntegrationsByGiteaRepo(...args),
-    repoOwnerLogin: (repository: { owner: { login?: string } }) =>
-      repository.owner.login ?? "",
+    findAllIntegrationsByGiteaRepo: async () => [integration],
   }),
 );
-
 vi.mock(
-  "../../../../../apps/api/src/plugins/gitea/utils/resolve-column",
+  "../../../../../apps/api/src/plugins/sync/resolve-workflow-column",
   () => ({
-    resolveTargetStatus: (...args: unknown[]) =>
-      mocks.resolveTargetStatus(...args),
+    resolveWorkflowColumnSlug: async () => "to-do",
   }),
 );
-
 vi.mock("../../../../../apps/api/src/plugins/gitea/utils/gitea-api", () => ({
-  createGiteaClient: (...args: unknown[]) => mocks.createGiteaClient(...args),
-}));
-
-vi.mock("../../../../../apps/api/src/plugins/gitea/utils/labels", () => ({
-  addLabelsToIssueGitea: (...args: unknown[]) =>
-    mocks.addLabelsToIssueGitea(...args),
+  createGiteaClient: () => ({ createIssueComment: mocks.createIssueComment }),
 }));
 
 const integration = {
@@ -113,7 +77,7 @@ const integration = {
     baseUrl: "https://gitea.example.com",
     repositoryOwner: "usekaneo",
     repositoryName: "kaneo",
-    token: "token",
+    accessToken: "token",
   }),
 };
 
@@ -138,36 +102,24 @@ function issueOpenedPayload(labels: Array<string | { name?: string }>) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.lockedIntegration.mockResolvedValue([integration]);
-  mocks.insertedValues.length = 0;
-  mocks.findAllIntegrationsByGiteaRepo.mockResolvedValue([integration]);
   mocks.findExternalLink.mockResolvedValue(null);
-  mocks.claimTaskNumber.mockResolvedValue(7);
-  mocks.resolveTargetStatus.mockResolvedValue("to-do");
-  mocks.columnFindFirst.mockResolvedValue(null);
-  mocks.projectFindFirst.mockResolvedValue(null);
-  mocks.createExternalLink.mockResolvedValue({ id: "link-1" });
-  mocks.publishEvent.mockResolvedValue(undefined);
 });
 
 describe("handleGiteaIssueOpened", () => {
   it("marks automatic task links and skips their comment webhook", async () => {
-    const createIssueComment = vi.fn();
-    mocks.projectFindFirst.mockResolvedValue({
-      workspaceId: "workspace-1",
-      slug: "test",
-    });
-    mocks.createGiteaClient.mockReturnValue({ createIssueComment });
-    const payload = issueOpenedPayload([]);
+    const payload = issueOpenedPayload(["type:bug"]);
     await handleGiteaIssueOpened(payload);
-    expect(createIssueComment).toHaveBeenCalledWith(
+    expect(mocks.values).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ priority: "low" }),
+    );
+    expect(mocks.createIssueComment).toHaveBeenCalledWith(
       "usekaneo",
       "kaneo",
       42,
       expect.stringMatching(/^<!-- kaneo:comment -->\n\n\[TEST-7\]\(/),
     );
-    const body = createIssueComment.mock.calls[0][3] as string;
-    mocks.insertedValues.length = 0;
+    const body = mocks.createIssueComment.mock.calls[0]?.[3] as string;
+    mocks.values.mockClear();
     mocks.findExternalLink.mockResolvedValue({ taskId: "task-1" });
     await handleGiteaIssueCommentCreated({
       ...payload,
@@ -180,15 +132,7 @@ describe("handleGiteaIssueOpened", () => {
         created_at: "2026-09-27T00:00:00Z",
       },
     });
-    expect(mocks.insertedValues).toHaveLength(0);
-  });
-
-  it("persists a valid default priority when the issue has no priority: label", async () => {
-    await handleGiteaIssueOpened(issueOpenedPayload(["type:bug"]));
-
-    expect(mocks.insertedValues).toHaveLength(1);
-    expect(mocks.insertedValues[0].priority).not.toBeNull();
-    expect(mocks.insertedValues[0].priority).toBe("low");
+    expect(mocks.values).not.toHaveBeenCalled();
   });
 
   it("persists the extracted priority label when present", async () => {
@@ -196,8 +140,9 @@ describe("handleGiteaIssueOpened", () => {
       issueOpenedPayload(["type:bug", "priority:high"]),
     );
 
-    expect(mocks.insertedValues).toHaveLength(1);
-    expect(mocks.insertedValues[0].priority).toBe("high");
+    expect(mocks.values).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ priority: "high" }),
+    );
   });
 });
 

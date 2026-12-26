@@ -9,7 +9,7 @@ import { evictProjectCache } from "@/lib/evict-project-cache";
 import { reconcileProjectFields } from "@/lib/invalidate-project-field-values";
 import { createProjectMessageHandler } from "./project-message-handler";
 
-export function getWsUrl(projectId: string) {
+function getWsUrl(projectId: string) {
   const base = getApiUrl("ws");
   const wsBase = base.replace(/^http/, "ws");
   return `${wsBase}/${encodeURIComponent(projectId)}?windowId=${encodeURIComponent(windowId)}`;

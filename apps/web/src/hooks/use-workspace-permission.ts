@@ -7,9 +7,6 @@ import { useMemo } from "react";
 import getMyCapabilities from "@/fetchers/workspace/get-my-capabilities";
 import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
 import { useGetActiveWorkspaceUser } from "@/hooks/queries/workspace-users/use-active-workspace-user";
-import { authClient } from "@/lib/auth-client";
-
-export type PermissionLevel = "owner" | "admin" | "member";
 
 // Capabilities are named permission bundles (see `workspaceCapabilities` in
 // @kaneo/permissions). The server evaluates all of them in one request with
@@ -18,13 +15,9 @@ export type PermissionLevel = "owner" | "admin" | "member";
 // auth client.
 type CapabilityMap = Record<WorkspaceCapability, boolean>;
 
-function emptyCapabilityMap(): CapabilityMap {
-  const out = {} as CapabilityMap;
-  for (const key of WORKSPACE_CAPABILITY_NAMES) {
-    out[key] = false;
-  }
-  return out;
-}
+const noCapabilities = Object.fromEntries(
+  WORKSPACE_CAPABILITY_NAMES.map((key) => [key, false]),
+) as CapabilityMap;
 
 export function useWorkspacePermission() {
   const { data: activeWorkspace } = useActiveWorkspace();
@@ -32,14 +25,10 @@ export function useWorkspacePermission() {
   const workspaceId = activeWorkspace?.id;
   const role = activeMember?.role as string | undefined;
 
-  // Cached by (workspaceId, role). Refetches when either changes, e.g., when
-  // the admin edits the role's permissions in the Roles UI and we invalidate
-  // this key.
   const {
     data: capabilities,
     isLoading,
     isError,
-    isFetching,
   } = useQuery({
     queryKey: ["workspace-capabilities", workspaceId, role],
     enabled: Boolean(workspaceId && role),
@@ -48,11 +37,10 @@ export function useWorkspacePermission() {
       getMyCapabilities(workspaceId as string),
   });
 
-  const can: CapabilityMap = capabilities ?? emptyCapabilityMap();
+  const can: CapabilityMap = capabilities ?? noCapabilities;
 
   const helpers = useMemo(() => {
     return {
-      canManageProjects: () => can.manageProjects,
       canCreateProjects: () => can.createProjects,
       canUpdateProjects: () => can.updateProjects,
       canShareProjects: () => can.shareProjects,
@@ -71,37 +59,16 @@ export function useWorkspacePermission() {
       canManageTeam: () => can.manageTeam,
       canUpdateMembers: () => can.updateMembers,
       canRemoveMembers: () => can.removeMembers,
-      // Escape hatch for ad-hoc permission checks (uncached). Prefer adding
-      // a capability above.
-      hasPermission: async (permissions: Record<string, string[]>) => {
-        try {
-          const res = await authClient.organization.hasPermission({
-            organizationId: workspaceId,
-            permissions,
-          });
-          return res.data?.success === true;
-        } catch (error) {
-          console.error("hasPermission check failed:", error);
-          return false;
-        }
-      },
     };
-  }, [can, workspaceId]);
+  }, [can]);
 
   return {
     ...helpers,
     workspace: activeWorkspace,
-    member: activeMember,
-    role,
     isOwner: role === "owner",
     isAdmin: role === "owner" || role === "admin",
-    // True while the first capability fetch is in flight. Useful for hiding
-    // action UI during the initial render instead of flashing it on then
-    // off when the server check resolves. A failed check settles to
-    // "nothing allowed" instead of loading forever.
     isCheckingPermissions:
       Boolean(workspaceId && role) &&
       (isLoading || (!capabilities && !isError)),
-    isRefetchingPermissions: isFetching,
   };
 }

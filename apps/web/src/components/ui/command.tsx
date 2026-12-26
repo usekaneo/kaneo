@@ -20,17 +20,6 @@ const CommandDialog = CommandDialogPrimitive.Root;
 
 const CommandDialogPortal = CommandDialogPrimitive.Portal;
 
-const CommandCreateHandle = CommandDialogPrimitive.createHandle;
-
-function CommandDialogTrigger(props: CommandDialogPrimitive.Trigger.Props) {
-  return (
-    <CommandDialogPrimitive.Trigger
-      data-slot="command-dialog-trigger"
-      {...props}
-    />
-  );
-}
-
 function CommandDialogBackdrop({
   className,
   ...props
@@ -255,10 +244,8 @@ function CommandFooter({ className, ...props }: React.ComponentProps<"div">) {
 export {
   Command,
   CommandCollection,
-  CommandCreateHandle,
   CommandDialog,
   CommandDialogPopup,
-  CommandDialogTrigger,
   CommandEmpty,
   CommandFooter,
   CommandGroup,

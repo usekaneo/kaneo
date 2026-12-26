@@ -1,41 +1,15 @@
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import { getDueDateStatus, isTaskCompleted } from "./due-date-status";
 
-const YESTERDAY = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-const TOMORROW = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-const NEXT_MONTH = new Date(
-  Date.now() + 30 * 24 * 60 * 60 * 1000,
-).toISOString();
+const today = new Date(2026, 9, 14, 0, 1).getTime();
+const yesterday = new Date(2026, 9, 13, 23, 59).toISOString();
 
-describe("getDueDateStatus", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("uses the local date even when midnight was only a minute ago", () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 9, 14, 0, 1));
-    expect(getDueDateStatus(new Date(2026, 9, 13, 23, 59).toISOString())).toBe(
-      "overdue",
-    );
-    expect(getDueDateStatus(new Date(2026, 9, 17, 23, 59).toISOString())).toBe(
-      "due-soon",
-    );
-    expect(getDueDateStatus("2026-10-18")).toBe("far-future");
-    expect(getDueDateStatus("invalid")).toBe("no-due-date");
-  });
-
-  it("flags overdue and due-soon dates for open tasks", () => {
-    expect(getDueDateStatus(YESTERDAY)).toBe("overdue");
-    expect(getDueDateStatus(TOMORROW)).toBe("due-soon");
-    expect(getDueDateStatus(NEXT_MONTH)).toBe("far-future");
-    expect(getDueDateStatus(null)).toBe("no-due-date");
-  });
-
-  it("never warns about a completed task, however overdue", () => {
-    expect(getDueDateStatus(YESTERDAY, true)).toBe("far-future");
-    expect(getDueDateStatus(TOMORROW, true)).toBe("far-future");
-  });
+it("counts local days across midnight and the three-day warning window", () => {
+  const dayThree = new Date(2026, 9, 17, 23, 59).toISOString();
+  expect(getDueDateStatus(yesterday, false, today)).toBe("overdue");
+  expect(getDueDateStatus(dayThree, false, today)).toBe("due-soon");
+  expect(getDueDateStatus("2026-10-18", false, today)).toBe("far-future");
+  expect(getDueDateStatus(null)).toBe("no-due-date");
 });
 
 describe("isTaskCompleted", () => {
@@ -43,11 +17,6 @@ describe("isTaskCompleted", () => {
     { slug: "to-do", isFinal: false },
     { slug: "shipped", isFinal: true },
   ];
-
-  it("uses the column isFinal flag when columns are available", () => {
-    expect(isTaskCompleted("shipped", columns)).toBe(true);
-    expect(isTaskCompleted("to-do", columns)).toBe(false);
-  });
 
   it("keeps the virtual archive neutral while the workflow is loaded", () => {
     expect(isTaskCompleted("archived", columns)).toBe(true);
@@ -71,32 +40,20 @@ describe("isTaskCompleted", () => {
     expect(isTaskCompleted("review", board, "open")).toBe(false);
   });
 
-  it("does not assume a column named done is final", () => {
+  it("only assumes done is final before columns load", () => {
+    expect(isTaskCompleted("done")).toBe(true);
     expect(isTaskCompleted("done", [{ slug: "done", isFinal: false }])).toBe(
       false,
     );
   });
 
-  it("falls back to the slug when columns are not loaded", () => {
-    expect(isTaskCompleted("done")).toBe(true);
-    expect(isTaskCompleted("archived")).toBe(true);
-    expect(isTaskCompleted("in-progress")).toBe(false);
-    expect(isTaskCompleted("done", [])).toBe(true);
-  });
-
   // The public views hold the column, so they must not take the slug path: a
   // project whose final column is named anything else warned on finished tasks.
   it("resolves a final column that is not named done", () => {
-    const columns = [
-      { slug: "in-progress", isFinal: false },
-      { slug: "shipped", isFinal: true },
-    ];
-
-    expect(isTaskCompleted("shipped", columns)).toBe(true);
     expect(
-      getDueDateStatus(YESTERDAY, isTaskCompleted("shipped", columns)),
+      getDueDateStatus(yesterday, isTaskCompleted("shipped", columns), today),
     ).toBe("far-future");
-    expect(getDueDateStatus(YESTERDAY, isTaskCompleted("shipped"))).toBe(
+    expect(getDueDateStatus(yesterday, isTaskCompleted("shipped"), today)).toBe(
       "overdue",
     );
   });

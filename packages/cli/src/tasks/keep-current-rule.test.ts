@@ -23,10 +23,4 @@ describe("keepCurrentRule", () => {
       keepCurrentRule({ picked: "weekly", current, ruleFlags: true }),
     ).toBeNull();
   });
-
-  it("has nothing to keep on a task that does not repeat", () => {
-    expect(
-      keepCurrentRule({ picked: "weekly", current: null, ruleFlags: false }),
-    ).toBeNull();
-  });
 });

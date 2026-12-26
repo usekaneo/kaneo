@@ -1,37 +1,18 @@
-import type { ExternalLink } from "@/types/external-link";
 import type { ProjectWithTasks } from "@/types/project";
 import type Task from "@/types/task";
 
-// Extended task type – same base Task but with embedded labels and
-// optional external links (just like the real API returns them).
-export type TaskWithExtras = Task & {
-  labels?: Array<{ id: string; name: string; color: string }>;
-  externalLinks?: Array<ExternalLink>;
+export const WORKSPACE_NAME = "Dunder Mifflin";
+
+const labels = {
+  urgent: { id: "lbl-1", name: "urgent", color: "#ef4444" },
+  sales: { id: "lbl-2", name: "sales", color: "#6366f1" },
+  hr: { id: "lbl-3", name: "hr", color: "#10b981" },
+  bears: { id: "lbl-4", name: "bears", color: "#f59e0b" },
+  cinema: { id: "lbl-5", name: "cinema", color: "#8b5cf6" },
 };
 
-// ------------------------------------------------------------------
-// Mock workspace
-// ------------------------------------------------------------------
-export const MOCK_WORKSPACE = {
-  id: "ws-preview",
-  name: "Dunder Mifflin",
-  slug: "dunder",
-};
+export const MOCK_WORKSPACE_LABELS = Object.values(labels);
 
-// ------------------------------------------------------------------
-// Mock workspace labels
-// ------------------------------------------------------------------
-export const MOCK_WORKSPACE_LABELS = [
-  { id: "lbl-1", name: "urgent", color: "#ef4444" },
-  { id: "lbl-2", name: "sales", color: "#6366f1" },
-  { id: "lbl-3", name: "hr", color: "#10b981" },
-  { id: "lbl-4", name: "bears", color: "#f59e0b" },
-  { id: "lbl-5", name: "cinema", color: "#8b5cf6" },
-];
-
-// ------------------------------------------------------------------
-// Mock users
-// ------------------------------------------------------------------
 export const MOCK_USERS = {
   members: [
     { userId: "u-1", user: { name: "Michael Scott", image: null } },
@@ -44,25 +25,28 @@ export const MOCK_USERS = {
 // The person signed in to the preview: Home, Inbox and My tasks are theirs.
 export const CURRENT_USER = { id: "u-3", name: "Jim Halpert" };
 
-// ------------------------------------------------------------------
-// Helper timestamps / dates
-// ------------------------------------------------------------------
-const CREATED_AT = "2024-01-01T00:00:00.000Z";
-const UPDATED_AT = "2024-07-01T00:00:00.000Z";
+function dateOffset(offset: number) {
+  const date = new Date();
+  date.setDate(date.getDate() + offset);
+  return date.toISOString();
+}
 
-const d = (offset: number): string => {
-  const dt = new Date();
-  dt.setDate(dt.getDate() + offset);
-  return dt.toISOString();
-};
+export function buildColumns(tasks: Task[]) {
+  return [
+    { id: "to-do", name: "To Do", isFinal: false },
+    { id: "in-progress", name: "In Progress", isFinal: false },
+    { id: "in-review", name: "In Review", isFinal: false },
+    { id: "done", name: "Done", isFinal: true },
+  ].map((column) => ({
+    ...column,
+    tasks: tasks.filter((task) => task.status === column.id),
+  }));
+}
 
-// ------------------------------------------------------------------
 // Project 1: Scranton Branch
-// ------------------------------------------------------------------
 const SCR_ID = "p-1";
-const WS_ID = "ws-preview";
 
-const scrTasks: TaskWithExtras[] = [
+const scrTasks: Task[] = [
   {
     id: "t-101",
     number: 1,
@@ -71,17 +55,12 @@ const scrTasks: TaskWithExtras[] = [
       "Book Chili's, prepare trophies, write acceptance speech (just in case), and arrange the PowerPoint slideshow.",
     priority: "high",
     status: "in-progress",
-    position: 1,
-    startDate: d(-3),
-    dueDate: d(2),
+    startDate: dateOffset(-3),
+    dueDate: dateOffset(2),
     userId: "u-1",
     projectId: SCR_ID,
-    workspaceId: WS_ID,
-    createdAt: CREATED_AT,
-    updatedAt: UPDATED_AT,
     assigneeName: "Michael Scott",
-    assigneeImage: null,
-    labels: [{ id: "lbl-3", name: "hr", color: "#10b981" }],
+    labels: [labels.hr],
   },
   {
     id: "t-102",
@@ -91,17 +70,12 @@ const scrTasks: TaskWithExtras[] = [
       "Undercut their pricing while maintaining a friendly relationship. Do not mention the secret intel.",
     priority: "medium",
     status: "in-progress",
-    position: 2,
-    startDate: d(1),
-    dueDate: d(5),
+    startDate: dateOffset(1),
+    dueDate: dateOffset(5),
     userId: "u-3",
     projectId: SCR_ID,
-    workspaceId: WS_ID,
-    createdAt: CREATED_AT,
-    updatedAt: UPDATED_AT,
     assigneeName: "Jim Halpert",
-    assigneeImage: null,
-    labels: [{ id: "lbl-2", name: "sales", color: "#6366f1" }],
+    labels: [labels.sales],
   },
   {
     id: "t-103",
@@ -111,17 +85,12 @@ const scrTasks: TaskWithExtras[] = [
       "Coordinate with the pretzel vendor, manage the queue system, and prevent stampedes near the reception desk.",
     priority: "urgent",
     status: "to-do",
-    position: 1,
-    startDate: d(-4),
-    dueDate: d(-1),
+    startDate: dateOffset(-4),
+    dueDate: dateOffset(-1),
     userId: "u-4",
     projectId: SCR_ID,
-    workspaceId: WS_ID,
-    createdAt: CREATED_AT,
-    updatedAt: UPDATED_AT,
     assigneeName: "Pam Beesly",
-    assigneeImage: null,
-    labels: [{ id: "lbl-1", name: "urgent", color: "#ef4444" }],
+    labels: [labels.urgent],
   },
   {
     id: "t-104",
@@ -131,16 +100,11 @@ const scrTasks: TaskWithExtras[] = [
       "The current video references a fax machine nobody uses anymore. Replace fire extinguisher scene. Do NOT involve Kevin.",
     priority: "low",
     status: "to-do",
-    position: 2,
-    startDate: d(7),
-    dueDate: d(14),
+    startDate: dateOffset(7),
+    dueDate: dateOffset(14),
     userId: "u-2",
     projectId: SCR_ID,
-    workspaceId: WS_ID,
-    createdAt: CREATED_AT,
-    updatedAt: UPDATED_AT,
     assigneeName: "Dwight Schrute",
-    assigneeImage: null,
     labels: [],
   },
   {
@@ -151,16 +115,11 @@ const scrTasks: TaskWithExtras[] = [
       "Third time this quarter. Use the lime flavor so he can still identify it.",
     priority: "low",
     status: "to-do",
-    position: 3,
-    startDate: d(-4),
-    dueDate: d(-2),
+    startDate: dateOffset(-4),
+    dueDate: dateOffset(-2),
     userId: "u-3",
     projectId: SCR_ID,
-    workspaceId: WS_ID,
-    createdAt: CREATED_AT,
-    updatedAt: UPDATED_AT,
     assigneeName: "Jim Halpert",
-    assigneeImage: null,
     labels: [],
   },
   {
@@ -171,17 +130,12 @@ const scrTasks: TaskWithExtras[] = [
       "He's submitted $400 in 'office-related beet research'. Finance needs a sign-off before the quarter closes.",
     priority: "high",
     status: "in-review",
-    position: 1,
-    startDate: d(-1),
-    dueDate: d(3),
+    startDate: dateOffset(-1),
+    dueDate: dateOffset(3),
     userId: "u-3",
     projectId: SCR_ID,
-    workspaceId: WS_ID,
-    createdAt: CREATED_AT,
-    updatedAt: UPDATED_AT,
     assigneeName: "Jim Halpert",
-    assigneeImage: null,
-    labels: [{ id: "lbl-4", name: "bears", color: "#f59e0b" }],
+    labels: [labels.bears],
   },
   {
     id: "t-106",
@@ -191,17 +145,12 @@ const scrTasks: TaskWithExtras[] = [
       "Annual requirement. Staple has agreed to leave the mannequin face intact this time.",
     priority: "medium",
     status: "done",
-    position: 1,
-    startDate: d(18),
+    startDate: dateOffset(18),
     dueDate: null,
     userId: "u-4",
     projectId: SCR_ID,
-    workspaceId: WS_ID,
-    createdAt: CREATED_AT,
-    updatedAt: UPDATED_AT,
     assigneeName: "Pam Beesly",
-    assigneeImage: null,
-    labels: [{ id: "lbl-3", name: "hr", color: "#10b981" }],
+    labels: [labels.hr],
   },
   {
     id: "t-107",
@@ -211,72 +160,27 @@ const scrTasks: TaskWithExtras[] = [
       "Dwight insists the card system is more secure. It isn't. Move everything to Salesforce.",
     priority: "medium",
     status: "done",
-    position: 2,
-    startDate: d(23),
+    startDate: dateOffset(23),
     dueDate: null,
     userId: "u-2",
     projectId: SCR_ID,
-    workspaceId: WS_ID,
-    createdAt: CREATED_AT,
-    updatedAt: UPDATED_AT,
     assigneeName: "Dwight Schrute",
-    assigneeImage: null,
-    labels: [{ id: "lbl-2", name: "sales", color: "#6366f1" }],
+    labels: [labels.sales],
   },
 ];
 
-export const WEB_PROJECT: ProjectWithTasks = {
+const scranton: ProjectWithTasks = {
   id: SCR_ID,
   name: "Scranton Branch",
   slug: "SCR",
-  description: "Day-to-day operations of the Scranton office.",
   icon: "Building2",
-  workspaceId: WS_ID,
-  isPublic: false,
-  createdAt: CREATED_AT,
-  updatedAt: UPDATED_AT,
-  columns: [
-    {
-      id: "to-do",
-      name: "To Do",
-      order: 0,
-      isFinal: false,
-      projectId: SCR_ID,
-      tasks: scrTasks.filter((t) => t.status === "to-do"),
-    },
-    {
-      id: "in-progress",
-      name: "In Progress",
-      order: 1,
-      isFinal: false,
-      projectId: SCR_ID,
-      tasks: scrTasks.filter((t) => t.status === "in-progress"),
-    },
-    {
-      id: "in-review",
-      name: "In Review",
-      order: 2,
-      isFinal: false,
-      projectId: SCR_ID,
-      tasks: scrTasks.filter((t) => t.status === "in-review"),
-    },
-    {
-      id: "done",
-      name: "Done",
-      order: 3,
-      isFinal: true,
-      projectId: SCR_ID,
-      tasks: scrTasks.filter((t) => t.status === "done"),
-    },
-  ],
+  columns: buildColumns(scrTasks),
 };
 
-// ------------------------------------------------------------------
 // Project 2: Threat Level Midnight
-// ------------------------------------------------------------------
 const TLM_ID = "p-2";
 
-const tlmTasks: TaskWithExtras[] = [
+const tlmTasks: Task[] = [
   {
     id: "t-201",
     number: 1,
@@ -285,17 +189,12 @@ const tlmTasks: TaskWithExtras[] = [
       "Michael Scarn's dialogue in act 2 needs tightening. The line 'Threat Level Midnight' should land harder.",
     priority: "high",
     status: "in-progress",
-    position: 1,
-    startDate: d(2),
-    dueDate: d(7),
+    startDate: dateOffset(2),
+    dueDate: dateOffset(7),
     userId: "u-1",
     projectId: TLM_ID,
-    workspaceId: WS_ID,
-    createdAt: CREATED_AT,
-    updatedAt: UPDATED_AT,
     assigneeName: "Michael Scott",
-    assigneeImage: null,
-    labels: [{ id: "lbl-5", name: "cinema", color: "#8b5cf6" }],
+    labels: [labels.cinema],
   },
   {
     id: "t-202",
@@ -305,17 +204,12 @@ const tlmTasks: TaskWithExtras[] = [
       "Catherine Zeta-Jones was unavailable. Recasting with Carol from the realtor office. Update all related scenes.",
     priority: "high",
     status: "to-do",
-    position: 1,
-    startDate: d(5),
-    dueDate: d(10),
+    startDate: dateOffset(5),
+    dueDate: dateOffset(10),
     userId: "u-4",
     projectId: TLM_ID,
-    workspaceId: WS_ID,
-    createdAt: CREATED_AT,
-    updatedAt: UPDATED_AT,
     assigneeName: "Pam Beesly",
-    assigneeImage: null,
-    labels: [{ id: "lbl-5", name: "cinema", color: "#8b5cf6" }],
+    labels: [labels.cinema],
   },
   {
     id: "t-203",
@@ -325,20 +219,12 @@ const tlmTasks: TaskWithExtras[] = [
       "Dwight's delivery is technically correct but lacks menace. Consider additional coaching.",
     priority: "urgent",
     status: "in-review",
-    position: 1,
-    startDate: d(-2),
-    dueDate: d(1),
+    startDate: dateOffset(-2),
+    dueDate: dateOffset(1),
     userId: "u-3",
     projectId: TLM_ID,
-    workspaceId: WS_ID,
-    createdAt: CREATED_AT,
-    updatedAt: UPDATED_AT,
     assigneeName: "Jim Halpert",
-    assigneeImage: null,
-    labels: [
-      { id: "lbl-4", name: "bears", color: "#f59e0b" },
-      { id: "lbl-5", name: "cinema", color: "#8b5cf6" },
-    ],
+    labels: [labels.bears, labels.cinema],
   },
   {
     id: "t-204",
@@ -348,14 +234,10 @@ const tlmTasks: TaskWithExtras[] = [
       "The Scranton rink has agreed to a half-day rental. Confirm insurance waiver and bring spare zamboni driver.",
     priority: "medium",
     status: "to-do",
-    position: 2,
-    startDate: d(15),
-    dueDate: d(21),
+    startDate: dateOffset(15),
+    dueDate: dateOffset(21),
     userId: null,
     projectId: TLM_ID,
-    workspaceId: WS_ID,
-    createdAt: CREATED_AT,
-    updatedAt: UPDATED_AT,
     labels: [],
   },
   {
@@ -366,67 +248,27 @@ const tlmTasks: TaskWithExtras[] = [
       "Kevin has offered to handle the music. Nobody else applied. Finalize the saxophone arrangement.",
     priority: "medium",
     status: "done",
-    position: 1,
-    startDate: d(25),
+    startDate: dateOffset(25),
     dueDate: null,
     userId: "u-3",
     projectId: TLM_ID,
-    workspaceId: WS_ID,
-    createdAt: CREATED_AT,
-    updatedAt: UPDATED_AT,
     assigneeName: "Jim Halpert",
-    assigneeImage: null,
-    labels: [{ id: "lbl-5", name: "cinema", color: "#8b5cf6" }],
+    labels: [labels.cinema],
   },
 ];
 
-export const MOB_PROJECT: ProjectWithTasks = {
+const threatLevelMidnight: ProjectWithTasks = {
   id: TLM_ID,
   name: "Threat Level Midnight",
   slug: "TLM",
-  description: "Michael Scott's magnum opus. In production since 1996.",
   icon: "Video",
-  workspaceId: WS_ID,
-  isPublic: false,
-  createdAt: CREATED_AT,
-  updatedAt: UPDATED_AT,
-  columns: [
-    {
-      id: "to-do",
-      name: "To Do",
-      order: 0,
-      isFinal: false,
-      projectId: TLM_ID,
-      tasks: tlmTasks.filter((t) => t.status === "to-do"),
-    },
-    {
-      id: "in-progress",
-      name: "In Progress",
-      order: 1,
-      isFinal: false,
-      projectId: TLM_ID,
-      tasks: tlmTasks.filter((t) => t.status === "in-progress"),
-    },
-    {
-      id: "in-review",
-      name: "In Review",
-      order: 2,
-      isFinal: false,
-      projectId: TLM_ID,
-      tasks: tlmTasks.filter((t) => t.status === "in-review"),
-    },
-    {
-      id: "done",
-      name: "Done",
-      order: 3,
-      isFinal: true,
-      projectId: TLM_ID,
-      tasks: tlmTasks.filter((t) => t.status === "done"),
-    },
-  ],
+  columns: buildColumns(tlmTasks),
 };
 
-export const MOCK_PROJECTS: ProjectWithTasks[] = [WEB_PROJECT, MOB_PROJECT];
+export const MOCK_PROJECTS: ProjectWithTasks[] = [
+  scranton,
+  threatLevelMidnight,
+];
 
 export type PreviewTaskDetails = {
   checklist: { id: string; title: string; completed: boolean }[];

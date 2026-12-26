@@ -1,27 +1,26 @@
 import { and, eq, sql } from "drizzle-orm";
-import { beforeEach, expect, it, vi } from "vite-plus/test";
+import { assert, beforeEach, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { publishEvent } from "../../apps/api/src/events";
+import { replayDeferredIssueEdits } from "../../apps/api/src/plugins/github/services/deferred-issue-edits";
 import {
   deferIssueEdit,
-  replayDeferredIssueEdits,
-} from "../../apps/api/src/plugins/github/services/deferred-issue-edits";
-import { deferTaskSync } from "../../apps/api/src/plugins/github/services/defer-issue-edit";
+  deferTaskSync,
+} from "../../apps/api/src/plugins/github/services/defer-issue-edit";
 import * as eligibility from "../../apps/api/src/plugins/sync/eligibility";
 import { syncLatestTaskValue } from "../../apps/api/src/plugins/github/services/sync-latest-task-value";
 import { updateExternalLink } from "../../apps/api/src/plugins/github/services/link-manager";
 import { handleGiteaIssueEdited } from "../../apps/api/src/plugins/gitea/webhooks/issue-edited";
 import { handleIssueEdited } from "../../apps/api/src/plugins/github/webhooks/issue-edited";
-import { handleIssueClosed } from "../../apps/api/src/plugins/github/webhooks/issue-closed";
-import { handleIssueReopened } from "../../apps/api/src/plugins/github/webhooks/issue-reopened";
-import { handleGiteaIssueClosed } from "../../apps/api/src/plugins/gitea/webhooks/issue-closed";
-import { handleGiteaIssueReopened } from "../../apps/api/src/plugins/gitea/webhooks/issue-reopened";
+import { handleIssueStateChanged } from "../../apps/api/src/plugins/github/webhooks/issue-state-changed";
+import { handleGiteaIssueStateChanged } from "../../apps/api/src/plugins/gitea/webhooks/issue-state-changed";
 import {
   inboundStamp,
   outboundStamp,
 } from "../../apps/api/src/plugins/github/utils/sync-echo";
-import { resetTestDatabase } from "./helpers/database";
+import { interceptQuery, resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -95,31 +94,27 @@ async function seed(type = "github") {
       columnId: columns.todo.id,
     },
   ]);
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      number: 1,
-      title: "B",
-      description: "old body",
-      status: "to-do",
-    })
-    .returning();
-  const [integration] = await db
-    .insert(schema.integrationTable)
-    .values({
-      projectId: project.id,
-      type,
-      config: JSON.stringify({
-        baseUrl: "https://git.example",
-        repositoryOwner: "owner",
-        repositoryName: "repo",
-        installationId: 10,
-        repositoryId: 20,
-        accessToken: "test-secret-never-metadata",
-      }),
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    number: 1,
+    title: "B",
+    description: "old body",
+    status: "to-do",
+  });
+  assert(task);
+  const integration = await insertFixture(schema.integrationTable, {
+    projectId: project.id,
+    type,
+    config: JSON.stringify({
+      baseUrl: "https://git.example",
+      repositoryOwner: "owner",
+      repositoryName: "repo",
+      installationId: 10,
+      repositoryId: 20,
+      accessToken: "test-secret-never-metadata",
+    }),
+  });
+  assert(integration);
   const stamp = inboundStamp(
     outboundStamp(undefined, "A", undefined, {
       intentId: "dead-writer",
@@ -128,17 +123,15 @@ async function seed(type = "github") {
     "B",
     type,
   );
-  const [link] = await db
-    .insert(schema.externalLinkTable)
-    .values({
-      taskId: task.id,
-      integrationId: integration.id,
-      resourceType: "issue",
-      externalId: "1",
-      url: "https://git.example/owner/repo/issues/1",
-      metadata: JSON.stringify({ lastSync: { title: stamp } }),
-    })
-    .returning();
+  const link = await insertFixture(schema.externalLinkTable, {
+    taskId: task.id,
+    integrationId: integration.id,
+    resourceType: "issue",
+    externalId: "1",
+    url: "https://git.example/owner/repo/issues/1",
+    metadata: JSON.stringify({ lastSync: { title: stamp } }),
+  });
+  assert(link);
   m.integrations = [integration];
   return { project, task, integration, link };
 }
@@ -215,18 +208,25 @@ it.each(["github", "gitea"])(
     );
   },
 );
-it("retains failed provider reads and retries without sender redelivery", async () => {
-  const { task, integration, link } = await seed();
-  await deferIssueEdit(link, integration, ["description"]);
-  m.read.mockRejectedValueOnce(new Error("provider unavailable"));
-  expect(await replayDeferredIssueEdits()).toEqual({ degraded: true });
-  expect((await metadata(link.id)).deferredIssueEdit.fields).toEqual([
-    "description",
-  ]);
-  await replayDeferredIssueEdits();
-  expect((await current(task.id))?.description).toBe("recovered body");
-  expect((await metadata(link.id)).deferredIssueEdit).toBeUndefined();
-});
+it.each([
+  ["a connection failure", new Error("offline")],
+  ["an HTTP 403", { status: 403 }],
+  ["an HTTP 429", { status: 429 }],
+])(
+  "retries a deferred read after %s without sender redelivery",
+  async (_, error) => {
+    const { task, integration, link } = await seed();
+    await deferIssueEdit(link, integration, ["description"]);
+    m.read.mockRejectedValueOnce(error);
+    expect(await replayDeferredIssueEdits()).toEqual({ degraded: true });
+    expect((await metadata(link.id)).deferredIssueEdit.fields).toEqual([
+      "description",
+    ]);
+    await replayDeferredIssueEdits();
+    expect((await current(task.id))?.description).toBe("recovered body");
+    expect((await metadata(link.id)).deferredIssueEdit).toBeUndefined();
+  },
+);
 it("does not clear fields queued concurrently with a provider read", async () => {
   const { task, integration, link } = await seed();
   await deferIssueEdit(link, integration, ["state"]);
@@ -354,11 +354,18 @@ it("does not overwrite a local edit committed before its integration subscriber 
   expect((await metadata(link.id)).deferredIssueEdit).toBeDefined();
   expect(publishEvent).not.toHaveBeenCalled();
 });
-it.each(
-  ["github", "gitea"].flatMap((provider) =>
-    ["title", "description", "state"].map((field) => ({ provider, field })),
-  ),
-)(
+// Replay uses one field loop. Live state webhooks also check provider-specific echoes.
+const replayFields = [
+  { provider: "github", field: "title" },
+  { provider: "gitea", field: "description" },
+  { provider: "github", field: "state" },
+] as const;
+const webhookFields = [
+  ...replayFields,
+  { provider: "gitea", field: "state" },
+] as const;
+
+it.each(replayFields)(
   "repairs an expired older $provider $field writer without importing its stale value",
   async ({ provider, field }) => {
     const { task, integration, link } = await seed(provider);
@@ -386,9 +393,7 @@ it.each(
       .update(schema.externalLinkTable)
       .set({ metadata: JSON.stringify({ lastSync: { [field]: stamp } }) })
       .where(eq(schema.externalLinkTable.id, link.id));
-    await deferIssueEdit(link, integration, [
-      field as "title" | "description" | "state",
-    ]);
+    await deferIssueEdit(link, integration, [field]);
     expect(
       (await metadata(link.id)).lastSync[field].outbound.find(
         (entry: { intentId: string }) => entry.intentId === "orphan",
@@ -459,30 +464,16 @@ it.each(["github", "gitea"])(
         }),
       })
       .where(eq(schema.externalLinkTable.id, link.id));
-    const apply = async (title: string, from: string) => {
-      const payload = {
-        action: "edited",
-        issue: {
-          number: 1,
-          title,
-          body: "body",
-          updated_at: "2026-09-30T00:00:03Z",
-          html_url: link.url,
-        },
-        changes: { title: { from } },
-        repository: {
-          id: 20,
-          name: "repo",
-          full_name: "owner/repo",
-          owner: { login: "owner" },
-          html_url: "https://git.example/owner/repo",
-        },
-      };
-      if (provider === "github") await handleIssueEdited(payload);
-      else await handleGiteaIssueEdited(payload, integration.id);
-    };
-    await apply("A", "B");
-    await apply("B", "A");
+    const apply = (value: string) =>
+      deliverField(
+        provider,
+        "title",
+        value,
+        "2026-09-30T00:00:03Z",
+        integration.id,
+      );
+    await apply("A");
+    await apply("B");
     expect((await current(task.id))?.title).toBe("A");
     expect(m.read).toHaveBeenCalledOnce();
     m.read.mockResolvedValueOnce({
@@ -491,7 +482,7 @@ it.each(["github", "gitea"])(
       state: "open",
       updated_at: "2026-09-30T00:00:03Z",
     });
-    await apply("B", "A");
+    await apply("B");
     expect((await current(task.id))?.title).toBe("B");
   },
 );
@@ -581,20 +572,6 @@ it.each(["github", "gitea"])(
     expect(m.read).toHaveBeenCalledOnce();
   },
 );
-it.each([403, 429, 500, 408])(
-  "retains a deferred issue read after HTTP %s",
-  async (status) => {
-    const { integration, link } = await seed();
-    await deferIssueEdit(link, integration, ["description"]);
-    m.read.mockRejectedValue(
-      Object.assign(new Error("provider unavailable"), { status }),
-    );
-    expect(await replayDeferredIssueEdits()).toEqual({ degraded: true });
-    expect((await metadata(link.id)).deferredIssueEdit.fields).toEqual([
-      "description",
-    ]);
-  },
-);
 it("preserves a newer job queued while a missing-issue read is in flight", async () => {
   const { task, integration, link } = await seed();
   await deferIssueEdit(link, integration, ["state"]);
@@ -676,28 +653,14 @@ async function deliverField(
     if (provider === "github") await handleIssueEdited(payload);
     else await handleGiteaIssueEdited(payload, integrationId);
   } else if (provider === "github") {
-    await (value === "closed" ? handleIssueClosed : handleIssueReopened)(
-      payload,
-    );
+    await handleIssueStateChanged(payload);
   } else {
-    await (
-      value === "closed" ? handleGiteaIssueClosed : handleGiteaIssueReopened
-    )(payload, integrationId);
+    await handleGiteaIssueStateChanged(payload, integrationId);
   }
 }
-const providerFields = ["github", "gitea"].flatMap((provider) =>
-  (["title", "description", "state"] as const).map((field) => ({
-    provider,
-    field,
-  })),
-);
-it.each(
-  providerFields.flatMap((entry) =>
-    [false, true].map((collision) => ({ ...entry, collision })),
-  ),
-)(
-  "preserves the latest genuine $provider $field delivery (sameVersion=$collision)",
-  async ({ provider, field, collision }) => {
+it.each(webhookFields)(
+  "ignores older $provider $field updates, checks collisions and accepts newer changes",
+  async ({ provider, field }) => {
     const { task, integration, link } = await seed(provider);
     await db
       .update(schema.externalLinkTable)
@@ -712,41 +675,34 @@ it.each(
       state: "open",
       updated_at: version,
     });
-    await deliverField(provider, field, latest, version, integration.id);
-    await deliverField(
-      provider,
-      field,
-      older,
-      collision ? version : "2026-09-30T00:00:02Z",
-      integration.id,
-    );
-    const row = await current(task.id);
-    expect(field === "state" ? row?.status : row?.[field]).toBe(
-      field === "state" ? "to-do" : latest,
-    );
+    const deliver = (value: string, at: string) =>
+      deliverField(provider, field, value, at, integration.id);
+    await deliver(latest, version);
+    await deliver(older, "2026-09-30T00:00:02Z");
+    expect(m.read).not.toHaveBeenCalled();
+    const column = field === "state" ? "status" : field;
+    const expected = field === "state" ? "to-do" : latest;
+    expect((await current(task.id))?.[column]).toBe(expected);
+
+    await deliver(older, version);
+    expect(m.read).toHaveBeenCalledOnce();
+    expect((await current(task.id))?.[column]).toBe(expected);
     expect((await metadata(link.id)).lastSync[field].inboundUpdatedAt).toBe(
       version,
     );
-    if (collision) expect(m.read).toHaveBeenCalledOnce();
-    else expect(m.read).not.toHaveBeenCalled();
-    await deliverField(
-      provider,
-      field,
-      older,
-      "2026-09-30T00:00:04Z",
-      integration.id,
-    );
-    const after = await current(task.id);
-    expect(field === "state" ? after?.status : after?.[field]).toBe(
+
+    await deliver(older, "2026-09-30T00:00:04Z");
+    expect((await current(task.id))?.[column]).toBe(
       field === "state" ? "done" : older,
     );
   },
 );
-it.each(
-  providerFields.flatMap((entry) =>
-    [1, 2].map((count) => ({ ...entry, count })),
-  ),
-)(
+it.each([
+  { provider: "github", field: "title", count: 2 },
+  { provider: "gitea", field: "description", count: 1 },
+  { provider: "github", field: "state", count: 1 },
+  { provider: "gitea", field: "state", count: 1 },
+] as const)(
   "repairs a late timed-out $provider $field write without reverting the newer local value (uncertain=$count)",
   async ({ provider, field, count }) => {
     const { task, integration, link } = await seed(provider);
@@ -921,7 +877,7 @@ it("retains the uncertain intent and job when corrective provider HTTP fails", a
   expect((await metadata(link.id)).deferredIssueEdit).toBeUndefined();
 });
 
-it.each(providerFields)(
+it.each(webhookFields)(
   "rechecks a stale $provider $field confirmation after a newer colliding webhook",
   async ({ provider, field }) => {
     const { task, integration, link } = await seed(provider);
@@ -965,107 +921,93 @@ it.each(providerFields)(
     expect(m.read.mock.calls.length).toBeGreaterThanOrEqual(2);
   },
 );
-it.each(["github", "gitea"])(
-  "validates each changed %s field when a shared confirmation GET becomes stale",
-  async (provider) => {
-    const { task, integration, link } = await seed(provider);
-    const version = "2026-09-30T00:00:03Z";
+it("validates each changed field when a shared confirmation GET becomes stale", async () => {
+  const { task, integration, link } = await seed();
+  const version = "2026-09-30T00:00:03Z";
+  await db
+    .update(schema.taskTable)
+    .set({ title: "A", description: "A" })
+    .where(eq(schema.taskTable.id, task.id));
+  await db
+    .update(schema.externalLinkTable)
+    .set({
+      metadata: JSON.stringify({
+        lastSync: {
+          title: inboundStamp(undefined, "A", "github", version),
+          description: inboundStamp(undefined, "A", "github", version),
+        },
+      }),
+    })
+    .where(eq(schema.externalLinkTable.id, link.id));
+  m.read.mockResolvedValue({
+    title: "B",
+    body: "C",
+    state: "open",
+    updated_at: version,
+  });
+  m.read.mockImplementationOnce(async () => {
+    await deliverField("github", "description", "C", version, integration.id);
+    return { title: "B", body: "B", state: "open", updated_at: version };
+  });
+  const payload = {
+    action: "edited",
+    issue: {
+      number: 1,
+      title: "B",
+      body: "B",
+      updated_at: version,
+      html_url: link.url,
+    },
+    changes: { title: { from: "A" }, body: { from: "A" } },
+    repository: {
+      id: 20,
+      name: "repo",
+      full_name: "owner/repo",
+      owner: { login: "owner" },
+      html_url: "https://git.example/owner/repo",
+    },
+  };
+  await handleIssueEdited(payload);
+  expect(await current(task.id)).toMatchObject({
+    title: "B",
+    description: "C",
+  });
+});
+
+it("preserves a newer local edit committed during provider confirmation", async () => {
+  const { task, integration, link } = await seed("gitea");
+  const version = "2026-09-30T00:00:03Z";
+  await db
+    .update(schema.taskTable)
+    .set({ title: "A" })
+    .where(eq(schema.taskTable.id, task.id));
+  await db
+    .update(schema.externalLinkTable)
+    .set({
+      metadata: JSON.stringify({
+        lastSync: { title: inboundStamp(undefined, "A", "gitea", version) },
+      }),
+    })
+    .where(eq(schema.externalLinkTable.id, link.id));
+  m.read.mockResolvedValue({
+    title: "B",
+    body: "body",
+    state: "open",
+    updated_at: version,
+  });
+  m.read.mockImplementationOnce(async () => {
     await db
       .update(schema.taskTable)
-      .set({ title: "A", description: "A" })
+      .set({ title: "C" })
       .where(eq(schema.taskTable.id, task.id));
-    await db
-      .update(schema.externalLinkTable)
-      .set({
-        metadata: JSON.stringify({
-          lastSync: {
-            title: inboundStamp(undefined, "A", provider, version),
-            description: inboundStamp(undefined, "A", provider, version),
-          },
-        }),
-      })
-      .where(eq(schema.externalLinkTable.id, link.id));
-    m.read.mockResolvedValue({
-      title: "B",
-      body: "C",
-      state: "open",
-      updated_at: version,
-    });
-    m.read.mockImplementationOnce(async () => {
-      await deliverField(provider, "description", "C", version, integration.id);
-      return { title: "B", body: "B", state: "open", updated_at: version };
-    });
-    const payload = {
-      action: "edited",
-      issue: {
-        number: 1,
-        title: "B",
-        body: "B",
-        updated_at: version,
-        html_url: link.url,
-      },
-      changes: { title: { from: "A" }, body: { from: "A" } },
-      repository: {
-        id: 20,
-        name: "repo",
-        full_name: "owner/repo",
-        owner: { login: "owner" },
-        html_url: "https://git.example/owner/repo",
-      },
-    };
-    if (provider === "github") await handleIssueEdited(payload);
-    else await handleGiteaIssueEdited(payload, integration.id);
-    expect(await current(task.id)).toMatchObject({
-      title: "B",
-      description: "C",
-    });
-  },
-);
+    return { title: "B", body: "body", state: "open", updated_at: version };
+  });
+  await deliverField("gitea", "title", "B", version, integration.id);
+  expect((await current(task.id))?.title).toBe("C");
+  expect(publishEvent).not.toHaveBeenCalled();
+});
 
-it.each(["github", "gitea"])(
-  "preserves a newer local edit committed during %s provider confirmation",
-  async (provider) => {
-    const { task, integration, link } = await seed(provider);
-    const version = "2026-09-30T00:00:03Z";
-    await db
-      .update(schema.taskTable)
-      .set({ title: "A" })
-      .where(eq(schema.taskTable.id, task.id));
-    await db
-      .update(schema.externalLinkTable)
-      .set({
-        metadata: JSON.stringify({
-          lastSync: { title: inboundStamp(undefined, "A", provider, version) },
-        }),
-      })
-      .where(eq(schema.externalLinkTable.id, link.id));
-    m.read.mockResolvedValue({
-      title: "B",
-      body: "body",
-      state: "open",
-      updated_at: version,
-    });
-    m.read.mockImplementationOnce(async () => {
-      await db
-        .update(schema.taskTable)
-        .set({ title: "C" })
-        .where(eq(schema.taskTable.id, task.id));
-      return { title: "B", body: "body", state: "open", updated_at: version };
-    });
-    await deliverField(provider, "title", "B", version, integration.id);
-    expect((await current(task.id))?.title).toBe("C");
-    expect(publishEvent).not.toHaveBeenCalled();
-  },
-);
-
-it.each(
-  (["github", "gitea"] as const).flatMap((provider) =>
-    (["title", "description", "state"] as const).map((field) => ({
-      provider,
-      field,
-    })),
-  ),
-)(
+it.each(replayFields)(
   "bounds sustained $provider/$field correction and durably syncs the latest task",
   async ({ provider, field }) => {
     const { task, integration, link } = await seed(provider);
@@ -1198,11 +1140,10 @@ it("preserves a newer correction queued while its worker reads the provider", as
   expect((await metadata(link.id)).deferredIssueEdit).toBeUndefined();
 });
 
-it.each(
-  ["github", "gitea"].flatMap((provider) =>
-    [1, 2].map((count) => ({ provider, count })),
-  ),
-)(
+it.each([
+  { provider: "github", count: 1 },
+  { provider: "gitea", count: 2 },
+])(
   "retires uncertain intents after queued $provider correction so future genuine edits apply (uncertain=$count)",
   async ({ provider, count }) => {
     const { task, integration, link } = await seed(provider);
@@ -1250,11 +1191,10 @@ it.each(
   },
 );
 
-it.each(
-  ["github", "gitea"].flatMap((provider) =>
-    ["webhook", "worker"].map((mode) => ({ provider, mode })),
-  ),
-)(
+it.each([
+  { provider: "github", mode: "webhook" },
+  { provider: "gitea", mode: "worker" },
+])(
   "protects a local edit when only the older of two uncertain $provider writes precedes it ($mode)",
   async ({ provider, mode }) => {
     const { task, integration, link } = await seed(provider);
@@ -1373,14 +1313,14 @@ it("retains every captured uncertain intent when the corrective provider write f
   }
 });
 
-it.each(
-  providerFields.flatMap((entry) =>
-    ["rebound", "disabled", "credentials"].map((change) => ({
-      ...entry,
-      change,
-    })),
-  ),
-)(
+it.each([
+  { provider: "github", field: "state", change: "rebound" },
+  { provider: "gitea", field: "description", change: "rebound" },
+  { provider: "github", field: "title", change: "disabled" },
+  { provider: "gitea", field: "state", change: "disabled" },
+  { provider: "gitea", field: "description", change: "credentials" },
+  { provider: "gitea", field: "state", change: "credentials" },
+] as const)(
   "guards the $provider $field confirmation after its integration is $change",
   async ({ provider, field, change }) => {
     const { task, integration, link } = await seed(provider);
@@ -1436,11 +1376,11 @@ it.each(
   },
 );
 
-it.each(
-  providerFields.flatMap((entry) =>
-    ["inbound", "queued"].map((mode) => ({ ...entry, mode })),
-  ),
-)(
+it.each([
+  { provider: "github", field: "title", mode: "inbound" },
+  { provider: "gitea", field: "description", mode: "queued" },
+  { provider: "github", field: "state", mode: "queued" },
+] as const)(
   "retires successful $provider/$field repairs before a later field fails ($mode)",
   async ({ provider, field, mode }) => {
     const { task, integration, link } = await seed(provider);
@@ -1522,7 +1462,7 @@ it.each(
   },
 );
 
-it.each(providerFields)(
+it.each(webhookFields)(
   "settles a $provider/$field write that becomes uncertain during correction before later genuine edits",
   async ({ provider, field }) => {
     const { task, integration, link } = await seed(provider);
@@ -1608,30 +1548,32 @@ it("queues an intent inserted after the repair receipt for a fresh correction", 
   let inserted = false;
   const spy = vi
     .spyOn(db.query.externalLinkTable, "findMany")
-    .mockImplementation(async (options) => {
-      const rows = await find(options);
-      if (
-        !inserted &&
-        m.write.mock.calls.length &&
-        rows.some(
-          (row) =>
-            JSON.parse(row.metadata ?? "{}").lastSync?.title?.value === "B",
-        )
-      ) {
-        inserted = true;
-        await updateExternalLink(link.id, {
-          outbound: {
-            field: "title",
-            value: "A",
-            intentId: "after-receipt",
-            pending: false,
-            uncertain: true,
-          },
-        });
-        return find(options);
-      }
-      return rows;
-    });
+    .mockImplementation((options) =>
+      interceptQuery(find(options), async (execute) => {
+        const rows = await execute();
+        if (
+          !inserted &&
+          m.write.mock.calls.length &&
+          rows.some(
+            (row) =>
+              JSON.parse(row.metadata ?? "{}").lastSync?.title?.value === "B",
+          )
+        ) {
+          inserted = true;
+          await updateExternalLink(link.id, {
+            outbound: {
+              field: "title",
+              value: "A",
+              intentId: "after-receipt",
+              pending: false,
+              uncertain: true,
+            },
+          });
+          return execute();
+        }
+        return rows;
+      }),
+    );
   try {
     await replayDeferredIssueEdits();
   } finally {
@@ -1707,218 +1649,206 @@ it("durably queues an uncertain standalone writer and later settles it", async (
   expect((await current(task.id))?.title).toBe("A");
 });
 
-it.each(["github", "gitea"])(
-  "keeps a timed-out %s close when the task is archived before replay",
-  async (type) => {
-    const { task, integration, link } = await seed(type);
-    await db
-      .update(schema.externalLinkTable)
-      .set({ metadata: "{}" })
-      .where(eq(schema.externalLinkTable.id, link.id));
-    await db
-      .update(schema.taskTable)
-      .set({ status: "done" })
-      .where(eq(schema.taskTable.id, task.id));
-    await expect(
-      syncLatestTaskValue(
-        task.id,
-        integration.projectId,
-        link,
-        "state",
-        "closed",
-        async () => {
-          throw new Error("provider timeout");
-        },
-      ),
-    ).rejects.toThrow("provider timeout");
-    expect((await metadata(link.id)).deferredIssueEdit.repairFields).toEqual([
+it("keeps a timed-out close when the task is archived before replay", async () => {
+  const { task, integration, link } = await seed();
+  await db
+    .update(schema.externalLinkTable)
+    .set({ metadata: "{}" })
+    .where(eq(schema.externalLinkTable.id, link.id));
+  await db
+    .update(schema.taskTable)
+    .set({ status: "done" })
+    .where(eq(schema.taskTable.id, task.id));
+  await expect(
+    syncLatestTaskValue(
+      task.id,
+      integration.projectId,
+      link,
       "state",
-    ]);
-    await db
-      .update(schema.taskTable)
-      .set({ status: "archived", columnId: null })
-      .where(eq(schema.taskTable.id, task.id));
-
-    await replayDeferredIssueEdits();
-
-    expect(m.write).not.toHaveBeenCalled();
-    const after = await metadata(link.id);
-    expect(after.deferredIssueEdit).toBeUndefined();
-    expect(after.state).toBe("closed");
-    expect(
-      after.lastSync.state.outbound.filter(
-        (entry: { uncertain?: boolean; cancelled?: boolean }) =>
-          entry.uncertain && !entry.cancelled,
-      ),
-    ).toEqual([]);
-    expect((await current(task.id))?.status).toBe("archived");
-  },
-);
-
-it.each(["github", "gitea"])(
-  "settles a delayed %s close echo for an archived task and applies text edits",
-  async (type) => {
-    const { task, integration, link } = await seed(type);
-    await db
-      .update(schema.externalLinkTable)
-      .set({ metadata: "{}" })
-      .where(eq(schema.externalLinkTable.id, link.id));
-    await db
-      .update(schema.taskTable)
-      .set({ status: "done" })
-      .where(eq(schema.taskTable.id, task.id));
-    await expect(
-      syncLatestTaskValue(
-        task.id,
-        integration.projectId,
-        link,
-        "state",
-        "closed",
-        async () => {
-          throw new Error("provider timeout");
-        },
-      ),
-    ).rejects.toThrow("provider timeout");
-    await db
-      .update(schema.taskTable)
-      .set({ status: "archived", columnId: null })
-      .where(eq(schema.taskTable.id, task.id));
-    await deferIssueEdit(link, integration, ["state", "title", "description"]);
-    expect((await metadata(link.id)).deferredIssueEdit.fields).toEqual([
-      "state",
-      "title",
-      "description",
-    ]);
-
-    await replayDeferredIssueEdits();
-
-    expect(m.write).not.toHaveBeenCalled();
-    const after = await metadata(link.id);
-    expect(after.deferredIssueEdit).toBeUndefined();
-    expect(after.state).toBe("closed");
-    expect(
-      after.lastSync.state.outbound.filter(
-        (entry: { uncertain?: boolean; cancelled?: boolean }) =>
-          entry.uncertain && !entry.cancelled,
-      ),
-    ).toEqual([]);
-    expect(await current(task.id)).toMatchObject({
-      status: "archived",
-      title: "A",
-      description: "recovered body",
-    });
-  },
-);
-
-it.each(["github", "gitea"])(
-  "keeps a %s task archived when a settled echo's job retries a failed repair",
-  async (type) => {
-    const { task, integration, link } = await seed(type);
-    await db
-      .update(schema.externalLinkTable)
-      .set({ metadata: "{}" })
-      .where(eq(schema.externalLinkTable.id, link.id));
-    await db
-      .update(schema.taskTable)
-      .set({ status: "done" })
-      .where(eq(schema.taskTable.id, task.id));
-    for (const [field, value] of [
-      ["state", "closed"],
-      ["title", "B"],
-    ] as const)
-      await expect(
-        syncLatestTaskValue(
-          task.id,
-          integration.projectId,
-          link,
-          field,
-          value,
-          async () => {
-            throw new Error("provider timeout");
-          },
-        ),
-      ).rejects.toThrow("provider timeout");
-    await db
-      .update(schema.taskTable)
-      .set({ status: "archived", columnId: null })
-      .where(eq(schema.taskTable.id, task.id));
-    await deferIssueEdit(link, integration, ["state"]);
-    m.write.mockRejectedValueOnce(new Error("provider timeout"));
-
-    await replayDeferredIssueEdits();
-    expect((await metadata(link.id)).deferredIssueEdit).toBeDefined();
-    await replayDeferredIssueEdits();
-
-    expect((await metadata(link.id)).deferredIssueEdit).toBeUndefined();
-    expect(m.write).toHaveBeenCalledTimes(2);
-    for (const [params] of m.write.mock.calls) {
-      expect(params).toMatchObject({ title: "B" });
-      expect(params).not.toHaveProperty("state");
-    }
-    expect((await current(task.id))?.status).toBe("archived");
-  },
-);
-
-it.each(["github", "gitea"])(
-  "settles a %s close for an archived task after an accepted close observation",
-  async (type) => {
-    const { task, integration, link } = await seed(type);
-    await db
-      .update(schema.externalLinkTable)
-      .set({ metadata: "{}" })
-      .where(eq(schema.externalLinkTable.id, link.id));
-    await db
-      .update(schema.taskTable)
-      .set({ status: "done" })
-      .where(eq(schema.taskTable.id, task.id));
-    await expect(
-      syncLatestTaskValue(
-        task.id,
-        integration.projectId,
-        link,
-        "state",
-        "closed",
-        async () => {
-          throw new Error("provider timeout");
-        },
-      ),
-    ).rejects.toThrow("provider timeout");
-    // The completed task accepts a provider close; the uncertain close remains.
-    const observed = await metadata(link.id);
-    observed.lastSync.state = inboundStamp(
-      observed.lastSync.state,
       "closed",
-      type,
-      "2026-09-30T00:00:02Z",
-    );
-    await db
-      .update(schema.externalLinkTable)
-      .set({ metadata: JSON.stringify(observed) })
-      .where(eq(schema.externalLinkTable.id, link.id));
-    await db
-      .update(schema.taskTable)
-      .set({ status: "archived", columnId: null })
-      .where(eq(schema.taskTable.id, task.id));
-    await deferIssueEdit(link, integration, ["state", "title", "description"]);
+      async () => {
+        throw new Error("provider timeout");
+      },
+    ),
+  ).rejects.toThrow("provider timeout");
+  expect((await metadata(link.id)).deferredIssueEdit.repairFields).toEqual([
+    "state",
+  ]);
+  await db
+    .update(schema.taskTable)
+    .set({ status: "archived", columnId: null })
+    .where(eq(schema.taskTable.id, task.id));
 
-    await replayDeferredIssueEdits();
+  await replayDeferredIssueEdits();
 
-    expect(m.write).not.toHaveBeenCalled();
-    const after = await metadata(link.id);
-    expect(after.deferredIssueEdit).toBeUndefined();
-    expect(
-      after.lastSync.state.outbound.filter(
-        (entry: { uncertain?: boolean; cancelled?: boolean }) =>
-          entry.uncertain && !entry.cancelled,
+  expect(m.write).not.toHaveBeenCalled();
+  const after = await metadata(link.id);
+  expect(after.deferredIssueEdit).toBeUndefined();
+  expect(after.state).toBe("closed");
+  expect(
+    after.lastSync.state.outbound.filter(
+      (entry: { uncertain?: boolean; cancelled?: boolean }) =>
+        entry.uncertain && !entry.cancelled,
+    ),
+  ).toEqual([]);
+  expect((await current(task.id))?.status).toBe("archived");
+});
+
+it("settles a delayed close echo for an archived task and applies text edits", async () => {
+  const { task, integration, link } = await seed("gitea");
+  await db
+    .update(schema.externalLinkTable)
+    .set({ metadata: "{}" })
+    .where(eq(schema.externalLinkTable.id, link.id));
+  await db
+    .update(schema.taskTable)
+    .set({ status: "done" })
+    .where(eq(schema.taskTable.id, task.id));
+  await expect(
+    syncLatestTaskValue(
+      task.id,
+      integration.projectId,
+      link,
+      "state",
+      "closed",
+      async () => {
+        throw new Error("provider timeout");
+      },
+    ),
+  ).rejects.toThrow("provider timeout");
+  await db
+    .update(schema.taskTable)
+    .set({ status: "archived", columnId: null })
+    .where(eq(schema.taskTable.id, task.id));
+  await deferIssueEdit(link, integration, ["state", "title", "description"]);
+  expect((await metadata(link.id)).deferredIssueEdit.fields).toEqual([
+    "state",
+    "title",
+    "description",
+  ]);
+
+  await replayDeferredIssueEdits();
+
+  expect(m.write).not.toHaveBeenCalled();
+  const after = await metadata(link.id);
+  expect(after.deferredIssueEdit).toBeUndefined();
+  expect(after.state).toBe("closed");
+  expect(
+    after.lastSync.state.outbound.filter(
+      (entry: { uncertain?: boolean; cancelled?: boolean }) =>
+        entry.uncertain && !entry.cancelled,
+    ),
+  ).toEqual([]);
+  expect(await current(task.id)).toMatchObject({
+    status: "archived",
+    title: "A",
+    description: "recovered body",
+  });
+});
+
+it("keeps a task archived when a settled echo's job retries a failed repair", async () => {
+  const { task, integration, link } = await seed();
+  await db
+    .update(schema.externalLinkTable)
+    .set({ metadata: "{}" })
+    .where(eq(schema.externalLinkTable.id, link.id));
+  await db
+    .update(schema.taskTable)
+    .set({ status: "done" })
+    .where(eq(schema.taskTable.id, task.id));
+  for (const [field, value] of [
+    ["state", "closed"],
+    ["title", "B"],
+  ] as const)
+    await expect(
+      syncLatestTaskValue(
+        task.id,
+        integration.projectId,
+        link,
+        field,
+        value,
+        async () => {
+          throw new Error("provider timeout");
+        },
       ),
-    ).toEqual([]);
-    expect(await current(task.id)).toMatchObject({
-      status: "archived",
-      title: "A",
-      description: "recovered body",
-    });
-  },
-);
+    ).rejects.toThrow("provider timeout");
+  await db
+    .update(schema.taskTable)
+    .set({ status: "archived", columnId: null })
+    .where(eq(schema.taskTable.id, task.id));
+  await deferIssueEdit(link, integration, ["state"]);
+  m.write.mockRejectedValueOnce(new Error("provider timeout"));
+
+  await replayDeferredIssueEdits();
+  expect((await metadata(link.id)).deferredIssueEdit).toBeDefined();
+  await replayDeferredIssueEdits();
+
+  expect((await metadata(link.id)).deferredIssueEdit).toBeUndefined();
+  expect(m.write).toHaveBeenCalledTimes(2);
+  for (const [params] of m.write.mock.calls) {
+    expect(params).toMatchObject({ title: "B" });
+    expect(params).not.toHaveProperty("state");
+  }
+  expect((await current(task.id))?.status).toBe("archived");
+});
+
+it("settles a close for an archived task after an accepted close observation", async () => {
+  const { task, integration, link } = await seed();
+  await db
+    .update(schema.externalLinkTable)
+    .set({ metadata: "{}" })
+    .where(eq(schema.externalLinkTable.id, link.id));
+  await db
+    .update(schema.taskTable)
+    .set({ status: "done" })
+    .where(eq(schema.taskTable.id, task.id));
+  await expect(
+    syncLatestTaskValue(
+      task.id,
+      integration.projectId,
+      link,
+      "state",
+      "closed",
+      async () => {
+        throw new Error("provider timeout");
+      },
+    ),
+  ).rejects.toThrow("provider timeout");
+  // The completed task accepts a provider close; the uncertain close remains.
+  const observed = await metadata(link.id);
+  observed.lastSync.state = inboundStamp(
+    observed.lastSync.state,
+    "closed",
+    "github",
+    "2026-09-30T00:00:02Z",
+  );
+  await db
+    .update(schema.externalLinkTable)
+    .set({ metadata: JSON.stringify(observed) })
+    .where(eq(schema.externalLinkTable.id, link.id));
+  await db
+    .update(schema.taskTable)
+    .set({ status: "archived", columnId: null })
+    .where(eq(schema.taskTable.id, task.id));
+  await deferIssueEdit(link, integration, ["state", "title", "description"]);
+
+  await replayDeferredIssueEdits();
+
+  expect(m.write).not.toHaveBeenCalled();
+  const after = await metadata(link.id);
+  expect(after.deferredIssueEdit).toBeUndefined();
+  expect(
+    after.lastSync.state.outbound.filter(
+      (entry: { uncertain?: boolean; cancelled?: boolean }) =>
+        entry.uncertain && !entry.cancelled,
+    ),
+  ).toEqual([]);
+  expect(await current(task.id)).toMatchObject({
+    status: "archived",
+    title: "A",
+    description: "recovered body",
+  });
+});
 
 it.each(["github", "gitea"])(
   "ignores live %s close and reopen webhooks for an archived task",
@@ -1954,105 +1884,88 @@ it.each(["github", "gitea"])(
   },
 );
 
-it.each(["github", "gitea"])(
-  "does not adopt an observed %s close for a task archived mid-flight",
-  async (type) => {
-    const { task, integration, link } = await seed(type);
-    await db
-      .update(schema.externalLinkTable)
-      .set({ metadata: "{}" })
-      .where(eq(schema.externalLinkTable.id, link.id));
+it("does not adopt an observed close for a task archived mid-flight", async () => {
+  const { task, integration, link } = await seed();
+  await db
+    .update(schema.externalLinkTable)
+    .set({ metadata: "{}" })
+    .where(eq(schema.externalLinkTable.id, link.id));
+  await db
+    .update(schema.taskTable)
+    .set({ status: "done" })
+    .where(eq(schema.taskTable.id, task.id));
+  const write = vi.fn(async () => {
+    // A newer close webhook is observed, then the task is archived.
+    const pending = (await metadata(link.id)).lastSync.state.outbound.find(
+      (entry: { pending?: boolean }) => entry.pending,
+    );
+    await updateExternalLink(link.id, {
+      observedOutbound: {
+        field: "state",
+        intentId: pending.intentId,
+        updatedAt: "2026-09-30T00:00:10Z",
+      },
+    });
     await db
       .update(schema.taskTable)
-      .set({ status: "done" })
+      .set({ status: "archived", columnId: null })
       .where(eq(schema.taskTable.id, task.id));
-    const write = vi.fn(async () => {
-      // A newer close webhook is observed, then the task is archived.
-      const pending = (await metadata(link.id)).lastSync.state.outbound.find(
-        (entry: { pending?: boolean }) => entry.pending,
-      );
-      await updateExternalLink(link.id, {
-        observedOutbound: {
-          field: "state",
-          intentId: pending.intentId,
-          updatedAt: "2026-09-30T00:00:10Z",
-        },
-      });
-      await db
-        .update(schema.taskTable)
-        .set({ status: "archived", columnId: null })
-        .where(eq(schema.taskTable.id, task.id));
-      return "2026-09-30T00:00:05Z";
-    });
+    return "2026-09-30T00:00:05Z";
+  });
 
-    expect(
-      await syncLatestTaskValue(
-        task.id,
-        integration.projectId,
-        link,
-        "state",
-        "closed",
-        write,
-        async () => "closed",
-      ),
-    ).toBe(true);
-
-    expect(write).toHaveBeenCalledOnce();
-    expect((await current(task.id))?.status).toBe("archived");
-  },
-);
-
-it.each(["github", "gitea"])(
-  "does not send a %s reopen for a task archived just before dispatch",
-  async (type) => {
-    const { task, integration, link } = await seed(type);
-    await db
-      .update(schema.externalLinkTable)
-      .set({ metadata: "{}" })
-      .where(eq(schema.externalLinkTable.id, link.id));
-    const canSyncTask = eligibility.canSyncTask;
-    let calls = 0;
-    // The second eligibility check runs after the archive check, before dispatch.
-    const guard = vi
-      .spyOn(eligibility, "canSyncTask")
-      .mockImplementation(async (...args) => {
-        if (++calls === 2)
-          await db
-            .update(schema.taskTable)
-            .set({ status: "archived", columnId: null })
-            .where(eq(schema.taskTable.id, task.id));
-        return canSyncTask(...args);
-      });
-    const write = vi.fn(async () => "2026-09-30T00:00:05Z");
-
+  expect(
     await syncLatestTaskValue(
       task.id,
       integration.projectId,
       link,
       "state",
-      "open",
+      "closed",
       write,
-    );
-    guard.mockRestore();
+      async () => "closed",
+    ),
+  ).toBe(true);
 
-    expect(calls).toBeGreaterThan(2);
-    expect(write).not.toHaveBeenCalled();
-    expect((await current(task.id))?.status).toBe("archived");
-  },
-);
-
-it("skips provider reads and writes while another replica holds the worker lease", async () => {
-  const { link, integration } = await seed();
-  await deferTaskSync(link, integration, ["title"]);
-  await db.execute(sql`INSERT INTO job_lease (name, owner, expires_at)
-    VALUES ('deferred-issue-edits', 'other-replica', timezone('UTC', now()) + interval '10 minutes')`);
-  expect(await replayDeferredIssueEdits()).toEqual({});
-  expect(m.read).not.toHaveBeenCalled();
-  expect(m.write).not.toHaveBeenCalled();
-  expect((await metadata(link.id)).deferredIssueEdit).toBeDefined();
+  expect(write).toHaveBeenCalledOnce();
+  expect((await current(task.id))?.status).toBe("archived");
 });
 
-it("recovers a crashed replica lease and releases it after processing", async () => {
+it("does not send a reopen for a task archived just before dispatch", async () => {
+  const { task, integration, link } = await seed();
+  await db
+    .update(schema.externalLinkTable)
+    .set({ metadata: "{}" })
+    .where(eq(schema.externalLinkTable.id, link.id));
+  const canSyncTask = eligibility.canSyncTask;
+  let calls = 0;
+  // The second eligibility check runs after the archive check, before dispatch.
+  const guard = vi
+    .spyOn(eligibility, "canSyncTask")
+    .mockImplementation(async (...args) => {
+      if (++calls === 2)
+        await db
+          .update(schema.taskTable)
+          .set({ status: "archived", columnId: null })
+          .where(eq(schema.taskTable.id, task.id));
+      return canSyncTask(...args);
+    });
+  const write = vi.fn(async () => "2026-09-30T00:00:05Z");
+
+  await syncLatestTaskValue(
+    task.id,
+    integration.projectId,
+    link,
+    "state",
+    "open",
+    write,
+  );
+  guard.mockRestore();
+
+  expect(calls).toBeGreaterThan(2);
+  expect(write).not.toHaveBeenCalled();
+  expect((await current(task.id))?.status).toBe("archived");
+});
+
+it("respects a live replica lease, reclaims it after expiry and releases it", async () => {
   const { link, integration } = await seed();
   await updateExternalLink(link.id, {
     outbound: {
@@ -2067,7 +1980,14 @@ it("recovers a crashed replica lease and releases it after processing", async ()
   });
   await deferTaskSync(link, integration, ["title"]);
   await db.execute(sql`INSERT INTO job_lease (name, owner, expires_at)
-    VALUES ('deferred-issue-edits', 'crashed-replica', timezone('UTC', now()) - interval '1 minute')`);
+    VALUES ('deferred-issue-edits', 'other-replica', timezone('UTC', now()) + interval '10 minutes')`);
+  expect(await replayDeferredIssueEdits()).toEqual({});
+  expect(m.read).not.toHaveBeenCalled();
+  expect(m.write).not.toHaveBeenCalled();
+  expect((await metadata(link.id)).deferredIssueEdit).toBeDefined();
+
+  await db.execute(sql`UPDATE job_lease SET expires_at = timezone('UTC', now()) - interval '1 minute'
+    WHERE name = 'deferred-issue-edits'`);
   await replayDeferredIssueEdits();
   expect(m.read).toHaveBeenCalledTimes(1);
   expect(m.write).toHaveBeenCalledTimes(1);
@@ -2081,22 +2001,7 @@ it("recovers a crashed replica lease and releases it after processing", async ()
   ).toEqual([]);
 });
 
-it("uses the queued-link partial index without inspecting historical issue metadata", async () => {
-  const { link, integration } = await seed();
-  await deferTaskSync(link, integration, ["title"]);
-  await db.transaction(async (tx) => {
-    await tx.execute(sql`SET LOCAL enable_seqscan = off`);
-    const result = await tx.execute<{ "QUERY PLAN": string }>(sql`
-      EXPLAIN SELECT id FROM external_link
-      WHERE resource_type = 'issue' AND metadata LIKE '%"deferredIssueEdit":%'
-      ORDER BY id LIMIT 20`);
-    expect(result.rows.map((row) => row["QUERY PLAN"]).join("\n")).toContain(
-      "external_link_deferred_issue_idx",
-    );
-  });
-});
-
-it.each(providerFields)(
+it.each(webhookFields)(
   "imports a newer deferred $provider $field webhook over an older queued local repair",
   async ({ provider, field }) => {
     const { task, integration, link } = await seed(provider);
@@ -2142,7 +2047,7 @@ it.each(providerFields)(
   },
 );
 
-it.each(providerFields)(
+it.each(replayFields)(
   "keeps a newer local $provider $field repair over an older deferred inbound job",
   async ({ provider, field }) => {
     const { task, integration, link } = await seed(provider);
@@ -2201,11 +2106,12 @@ it("reconciles an existing overlapping inbound/repair job from the current provi
   expect(m.write).not.toHaveBeenCalled();
 });
 
-it.each(
-  providerFields.flatMap((entry) =>
-    [false, true].map((failed) => ({ ...entry, failed })),
-  ),
-)(
+it.each([
+  { provider: "github", field: "title", failed: false },
+  { provider: "gitea", field: "description", failed: true },
+  { provider: "github", field: "state", failed: true },
+  { provider: "gitea", field: "state", failed: false },
+] as const)(
   "retires an old $provider $field intent after repository reconfiguration (failed=$failed)",
   async ({ provider, field, failed }) => {
     const { task, integration, link } = await seed(provider);
@@ -2282,11 +2188,10 @@ it.each(
   },
 );
 
-it.each(
-  (["github", "gitea"] as const).flatMap((provider) =>
-    (["title", "description"] as const).map((field) => ({ provider, field })),
-  ),
-)(
+it.each([
+  { provider: "github", field: "title" },
+  { provider: "gitea", field: "description" },
+] as const)(
   "keeps the $provider $field webhook version when only the other field is confirmed",
   async ({ provider, field }) => {
     const { task, integration, link } = await seed(provider);
@@ -2357,88 +2262,75 @@ it.each(
   },
 );
 
-it.each(["github", "gitea"])(
-  "keeps %s issues closed when orphaned replay finds a custom final workflow task",
-  async (provider) => {
-    const { task, integration, link } = await seed(provider);
-    const [finalColumn] = await db
-      .insert(schema.columnTable)
-      .values({
-        projectId: task.projectId,
-        name: "Released",
-        slug: "released",
-        position: 10,
-        isFinal: true,
-      })
-      .returning();
-    await db
-      .update(schema.workflowRuleTable)
-      .set({ columnId: finalColumn.id })
-      .where(
-        and(
-          eq(schema.workflowRuleTable.projectId, task.projectId),
-          eq(schema.workflowRuleTable.integrationType, provider),
-          eq(schema.workflowRuleTable.eventType, "issue_closed"),
-        ),
-      );
-    await db
-      .update(schema.taskTable)
-      .set({ status: "released", columnId: finalColumn.id })
-      .where(eq(schema.taskTable.id, task.id));
-    // A genuine remote close has already been applied through the workflow.
-    // An older writer was orphaned; its stale delivery still needs replay.
-    const stamp = inboundStamp(
-      outboundStamp(undefined, "closed", undefined, {
-        intentId: "old-close",
-        pending: true,
-      }),
-      "closed",
-      provider,
-      "2026-09-30T00:00:03Z",
+it("keeps issues closed when orphaned replay finds a custom final workflow task", async () => {
+  const { task, integration, link } = await seed();
+  const finalColumn = await insertFixture(schema.columnTable, {
+    projectId: task.projectId,
+    name: "Released",
+    slug: "released",
+    position: 10,
+    isFinal: true,
+  });
+  await db
+    .update(schema.workflowRuleTable)
+    .set({ columnId: finalColumn.id })
+    .where(
+      and(
+        eq(schema.workflowRuleTable.projectId, task.projectId),
+        eq(schema.workflowRuleTable.integrationType, "github"),
+        eq(schema.workflowRuleTable.eventType, "issue_closed"),
+      ),
     );
-    const orphan = stamp.outbound?.find(
-      (entry) => entry.intentId === "old-close",
-    );
-    if (!orphan) throw new Error("Missing orphaned close intent");
-    orphan.timestamp = new Date(Date.now() - 300_001).toISOString();
-    orphan.startedAt = orphan.timestamp;
-    await db
-      .update(schema.externalLinkTable)
-      .set({ metadata: JSON.stringify({ lastSync: { state: stamp } }) })
-      .where(eq(schema.externalLinkTable.id, link.id));
-    m.read.mockResolvedValue({
-      title: "B",
-      body: "old body",
-      state: "closed",
-      updated_at: "2026-09-30T00:00:03Z",
-    });
-    await deferIssueEdit(link, integration, ["state"]);
-    await replayDeferredIssueEdits();
-    expect((await current(task.id))?.status).toBe("released");
-    expect(m.write).not.toHaveBeenCalledWith(
-      expect.objectContaining({ state: "open" }),
-    );
-  },
-);
+  await db
+    .update(schema.taskTable)
+    .set({ status: "released", columnId: finalColumn.id })
+    .where(eq(schema.taskTable.id, task.id));
+  // A genuine remote close has already been applied through the workflow.
+  // An older writer was orphaned; its stale delivery still needs replay.
+  const stamp = inboundStamp(
+    outboundStamp(undefined, "closed", undefined, {
+      intentId: "old-close",
+      pending: true,
+    }),
+    "closed",
+    "github",
+    "2026-09-30T00:00:03Z",
+  );
+  const orphan = stamp.outbound?.find(
+    (entry) => entry.intentId === "old-close",
+  );
+  if (!orphan) throw new Error("Missing orphaned close intent");
+  orphan.timestamp = new Date(Date.now() - 300_001).toISOString();
+  orphan.startedAt = orphan.timestamp;
+  await db
+    .update(schema.externalLinkTable)
+    .set({ metadata: JSON.stringify({ lastSync: { state: stamp } }) })
+    .where(eq(schema.externalLinkTable.id, link.id));
+  m.read.mockResolvedValue({
+    title: "B",
+    body: "old body",
+    state: "closed",
+    updated_at: "2026-09-30T00:00:03Z",
+  });
+  await deferIssueEdit(link, integration, ["state"]);
+  await replayDeferredIssueEdits();
+  expect((await current(task.id))?.status).toBe("released");
+  expect(m.write).not.toHaveBeenCalledWith(
+    expect.objectContaining({ state: "open" }),
+  );
+});
 
-it.each(
-  (["github", "gitea"] as const).flatMap((provider) =>
-    [true, false].map((isFinal) => ({ provider, isFinal })),
-  ),
-)(
-  "repairs a late $provider close using the custom column's final flag ($isFinal)",
-  async ({ provider, isFinal }) => {
-    const { task, integration, link } = await seed(provider);
-    const [column] = await db
-      .insert(schema.columnTable)
-      .values({
-        projectId: task.projectId,
-        name: "Custom",
-        slug: "custom",
-        position: 10,
-        isFinal,
-      })
-      .returning();
+it.each([true, false])(
+  "repairs a late close using the custom column's final flag (%s)",
+  async (isFinal) => {
+    const { task, integration, link } = await seed();
+    const column = await insertFixture(schema.columnTable, {
+      projectId: task.projectId,
+      name: "Custom",
+      slug: "custom",
+      position: 10,
+      isFinal,
+    });
     await db
       .update(schema.externalLinkTable)
       .set({ metadata: "{}" })

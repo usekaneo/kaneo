@@ -59,17 +59,18 @@ export function toWorkspaceBoardQuery(
       to: endOfWeek(nextWeek, { weekStartsOn }),
     });
   }
-  // Selected values are alternatives, so the server may only narrow by date
-  // when every one of them is a week: "no due date" and custom conditions
-  // match tasks outside the weeks.
-  const onlyWeeks = dueDate.length === ranges.length;
-  const range =
-    ranges.length > 0 && onlyWeeks
-      ? {
-          from: new Date(Math.min(...ranges.map((r) => r.from.getTime()))),
-          to: new Date(Math.max(...ranges.map((r) => r.to.getTime()))),
-        }
+  // Mixed filters can match tasks outside the selected weeks. Even a week
+  // alone needs the viewer's zone or the API could drop a Monday stored as Sunday UTC.
+  const dueDateFilterTimeZone =
+    ranges.length > 0 && dueDate.length === ranges.length
+      ? Intl.DateTimeFormat().resolvedOptions().timeZone || undefined
       : undefined;
+  const range = dueDateFilterTimeZone
+    ? {
+        from: new Date(Math.min(...ranges.map((r) => r.from.getTime()))),
+        to: new Date(Math.max(...ranges.map((r) => r.to.getTime()))),
+      }
+    : undefined;
 
   return {
     projectIds: joinIds(positive("project")),
@@ -79,9 +80,7 @@ export function toWorkspaceBoardQuery(
     labelIds: joinIds(labelIds),
     dueAfter: range?.from.toISOString(),
     dueBefore: range?.to.toISOString(),
-    dueDateFilterTimeZone: range
-      ? Intl.DateTimeFormat().resolvedOptions().timeZone
-      : undefined,
+    dueDateFilterTimeZone,
     includeCompleted: includeCompleted ? "true" : "false",
   };
 }

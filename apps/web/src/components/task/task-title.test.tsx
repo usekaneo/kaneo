@@ -50,30 +50,15 @@ describe("TaskTitle", () => {
     mocks.toastError.mockReset();
   });
 
-  it("does not save while typing, only once on Enter", async () => {
+  it("waits for Enter after Safari confirms a conversion, then saves once", async () => {
     mocks.mutateAsync.mockResolvedValue({});
     const { container } = render(<TaskTitle taskId="task-1" />);
     const textarea = getTextarea(container);
-
     textarea.focus();
-    fireEvent.change(textarea, { target: { value: "New" } });
-    fireEvent.change(textarea, { target: { value: "New title" } });
+    fireEvent.change(textarea, { target: { value: "漢" } });
+    fireEvent.change(textarea, { target: { value: "漢字" } });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(mocks.mutateAsync).not.toHaveBeenCalled();
-
-    fireEvent.keyDown(textarea, { key: "Enter" });
-    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledTimes(1));
-    expect(mocks.mutateAsync).toHaveBeenCalledWith(
-      expect.objectContaining({ id: "task-1", title: "New title" }),
-    );
-  });
-
-  it("keeps focus when Safari confirms an IME conversion", async () => {
-    mocks.mutateAsync.mockResolvedValue({});
-    const { container } = render(<TaskTitle taskId="task-1" />);
-    const textarea = getTextarea(container);
-    textarea.focus();
-    fireEvent.change(textarea, { target: { value: "漢字" } });
     fireEvent.keyDown(textarea, {
       key: "Enter",
       isComposing: false,
@@ -83,13 +68,19 @@ describe("TaskTitle", () => {
     expect(mocks.mutateAsync).not.toHaveBeenCalled();
 
     fireEvent.keyDown(textarea, { key: "Enter", keyCode: 13 });
-    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledOnce());
+    await waitFor(() =>
+      expect(mocks.mutateAsync).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ id: "task-1", title: "漢字" }),
+      ),
+    );
   });
 
-  it("does not save on blur when the title is unchanged", async () => {
+  it("does not save when the title is restored before blur", async () => {
     const { container } = render(<TaskTitle taskId="task-1" />);
 
-    edit(getTextarea(container), "Old title");
+    const textarea = getTextarea(container);
+    fireEvent.change(textarea, { target: { value: "Temporary edit" } });
+    edit(textarea, "Old title");
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(mocks.mutateAsync).not.toHaveBeenCalled();
   });

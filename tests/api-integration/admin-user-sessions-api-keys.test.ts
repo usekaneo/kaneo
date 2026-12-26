@@ -5,7 +5,8 @@ import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
 import { SESSION_ENDED_CLOSE_CODE } from "../../apps/api/src/ws";
 import { readAuditLog } from "./helpers/admin/read-audit-log";
-import { signIn, signUpWithSession } from "./helpers/auth-session";
+import { adminWithTarget } from "./helpers/admin/admin-users-api";
+import { signIn } from "./helpers/auth-session";
 import { resetTestDatabase } from "./helpers/database";
 import {
   connectSocket,
@@ -47,24 +48,16 @@ async function createKey(userId: string, name: string) {
   return auth.api.createApiKey({ body: { userId, name } });
 }
 
-const keyStatus = (key: string) =>
-  app
-    .request("/api/user/me", { headers: { "x-api-key": key } })
-    .then((response) => response.status);
+async function keyStatus(key: string) {
+  const response = await app.request("/api/user/me", {
+    headers: { "x-api-key": key },
+  });
+  return response.status;
+}
 
 beforeEach(async () => {
   await resetTestDatabase();
-  ({ app } = createApp());
-  admin = await signUpWithSession(app, {
-    email: "admin@example.com",
-    name: "Ada Admin",
-    role: "admin",
-  });
-  target = await signUpWithSession(app, {
-    email: "target@example.com",
-    name: "Tom Target",
-    role: "user",
-  });
+  ({ app, admin, target } = await adminWithTarget());
   targetLaptop = await signIn(app, "target@example.com", {
     "user-agent": FIREFOX_ON_LINUX,
   });
@@ -246,9 +239,9 @@ describe("API integration: admin access to sessions and API keys", () => {
     expect(await meStatus(app, otherAdminSession)).toBe(401);
   });
 
-  it("lists API keys as metadata only", async () => {
+  it("lists only metadata and prevents revoking another user's hidden key", async () => {
     const created = await createKey(target.userId, "CI deploys");
-    await createKey(admin.userId, "Admin key");
+    const other = await createKey(admin.userId, "Admin key");
     const [stored] = await db
       .select({ key: schema.apikeyTable.key })
       .from(schema.apikeyTable)
@@ -280,6 +273,14 @@ describe("API integration: admin access to sessions and API keys", () => {
     const text = JSON.stringify(apiKeys);
     expect(text).not.toContain(created.key);
     expect(text).not.toContain(stored?.key);
+
+    const denied = await asAdmin(
+      "DELETE",
+      `${target.userId}/api-keys/${other.id}`,
+    );
+    expect(denied.status).toBe(404);
+    expect(await keyStatus(other.key)).toBe(200);
+    expect(await readAuditLog()).toEqual([]);
   });
 
   it("revokes a user's API key at once and audits it once", async () => {
@@ -302,15 +303,5 @@ describe("API integration: admin access to sessions and API keys", () => {
     expect(
       (await asAdmin("DELETE", `${target.userId}/api-keys/${id}`)).status,
     ).toBe(404);
-  });
-
-  it("does not revoke a key through another user's path", async () => {
-    const { id, key } = await createKey(admin.userId, "Admin key");
-
-    const response = await asAdmin("DELETE", `${target.userId}/api-keys/${id}`);
-
-    expect(response.status).toBe(404);
-    expect(await keyStatus(key)).toBe(200);
-    expect(await readAuditLog()).toEqual([]);
   });
 });

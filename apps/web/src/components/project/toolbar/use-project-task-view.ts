@@ -11,7 +11,7 @@ import { scopeTasks } from "./scope-tasks";
 const NO_IGNORED_FILTERS: ReadonlyArray<keyof BoardFilters> = [];
 const BACKLOG_IGNORED_FILTERS: ReadonlyArray<keyof BoardFilters> = ["status"];
 
-export type TaskViewScope = "board" | "backlog" | "schedule";
+type TaskViewScope = "board" | "backlog" | "schedule";
 
 export type ProjectTaskView = ReturnType<typeof useProjectTaskView>;
 

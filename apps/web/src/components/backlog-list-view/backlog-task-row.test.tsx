@@ -16,7 +16,7 @@ import {
   it,
   vi,
 } from "vite-plus/test";
-import useBacklogBulkSelectionStore from "@/store/backlog-bulk-selection";
+import { useBacklogBulkSelectionStore } from "@/store/bulk-selection";
 import type { ProjectWithTasks } from "@/types/project";
 import type Task from "@/types/task";
 import BacklogTaskRow from "./backlog-task-row";
@@ -114,6 +114,15 @@ const project: ProjectWithTasks = {
   archivedTasks: [],
 };
 
+function renderRows() {
+  render(
+    <>
+      <BacklogTaskRow task={task} />
+      <BacklogTaskRow task={otherTask} />
+    </>,
+  );
+}
+
 beforeEach(() => {
   testQueryClient.setQueryData(["tasks", project.id], project);
   useBacklogBulkSelectionStore.setState(
@@ -124,46 +133,27 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("backlog row subscriptions", () => {
-  it.each([
-    ["plain click", {}],
-    ["Ctrl+click", { ctrlKey: true }],
-  ])(
-    "selects the visible range after %s and Shift+click",
-    (_label, firstClick) => {
-      useBacklogBulkSelectionStore
-        .getState()
-        .setAvailableTasks([task.id, otherTask.id]);
-      render(
-        <>
-          <BacklogTaskRow task={task} />
-          <BacklogTaskRow task={otherTask} />
-        </>,
-      );
-
-      fireEvent.click(
-        screen.getByRole("button", { name: /First task/ }),
-        firstClick,
-      );
-      fireEvent.click(screen.getByRole("button", { name: /Second task/ }), {
-        shiftKey: true,
-      });
-
-      expect(useBacklogBulkSelectionStore.getState().selectedTaskIds).toEqual(
-        new Set([task.id, otherTask.id]),
-      );
-    },
-  );
+  it("extends a Ctrl+click selection with Shift+click", () => {
+    useBacklogBulkSelectionStore
+      .getState()
+      .setAvailableTasks([task.id, otherTask.id]);
+    renderRows();
+    fireEvent.click(screen.getByRole("button", { name: /First task/ }), {
+      ctrlKey: true,
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Second task/ }), {
+      shiftKey: true,
+    });
+    expect(useBacklogBulkSelectionStore.getState().selectedTaskIds).toEqual(
+      new Set([task.id, otherTask.id]),
+    );
+  });
 
   it("selects the visible range with Shift+Enter", () => {
     useBacklogBulkSelectionStore
       .getState()
       .setAvailableTasks([task.id, otherTask.id]);
-    render(
-      <>
-        <BacklogTaskRow task={task} />
-        <BacklogTaskRow task={otherTask} />
-      </>,
-    );
+    renderRows();
 
     fireEvent.click(screen.getByRole("button", { name: /First task/ }));
     fireEvent.keyDown(screen.getByRole("button", { name: /Second task/ }), {
@@ -181,22 +171,8 @@ describe("backlog row subscriptions", () => {
     expect(sortableKeyDown).not.toHaveBeenCalled();
   });
 
-  it("takes keyboard focus when the row is focused", () => {
-    render(<BacklogTaskRow task={task} />);
-
-    fireEvent.keyDown(document, { key: "Tab" });
-    act(() => screen.getByRole("button", { name: /First task/ }).focus());
-
-    expect(useBacklogBulkSelectionStore.getState().focusedTaskId).toBe(task.id);
-  });
-
   it("only renders the row whose selection changes, including deselection", () => {
-    render(
-      <>
-        <BacklogTaskRow task={task} />
-        <BacklogTaskRow task={otherTask} />
-      </>,
-    );
+    renderRows();
     useSortable.mockClear();
 
     fireEvent.click(screen.getByRole("button", { name: /First task/ }), {
@@ -220,12 +196,7 @@ describe("backlog row subscriptions", () => {
   });
 
   it("updates focus highlights without rendering rows on available-task changes", () => {
-    render(
-      <>
-        <BacklogTaskRow task={task} />
-        <BacklogTaskRow task={otherTask} />
-      </>,
-    );
+    renderRows();
     useSortable.mockClear();
     act(() =>
       useBacklogBulkSelectionStore
@@ -234,7 +205,9 @@ describe("backlog row subscriptions", () => {
     );
     expect(useSortable).not.toHaveBeenCalled();
 
-    act(() => useBacklogBulkSelectionStore.getState().setFocusedTask(task.id));
+    fireEvent.keyDown(document, { key: "Tab" });
+    act(() => screen.getByRole("button", { name: /First task/ }).focus());
+    expect(useBacklogBulkSelectionStore.getState().focusedTaskId).toBe(task.id);
     expect(useSortable.mock.calls.map(([options]) => options.id)).toEqual([
       "task-1",
     ]);
@@ -264,12 +237,7 @@ describe("backlog row subscriptions", () => {
   });
 
   it("ignores unrelated project updates but keeps task numbers in sync with the slug", async () => {
-    render(
-      <>
-        <BacklogTaskRow task={task} />
-        <BacklogTaskRow task={otherTask} />
-      </>,
-    );
+    renderRows();
     useSortable.mockClear();
     await act(async () => {
       testQueryClient.setQueryData(["tasks", project.id], {

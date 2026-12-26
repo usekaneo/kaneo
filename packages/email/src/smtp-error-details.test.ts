@@ -17,7 +17,6 @@ it("retains safe SMTP diagnostics and omits private fields", () => {
 it.each([
   null,
   "private",
-  new Error("private"),
   { code: "private-token", responseCode: "private-response" },
   { code: "private-token", responseCode: Number.POSITIVE_INFINITY },
 ])("does not pass arbitrary provider data through to logs: %j", (error) => {

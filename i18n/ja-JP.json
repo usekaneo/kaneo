@@ -1202,7 +1202,9 @@
 			"configure": "設定",
 			"done": "完了",
 			"turnedOffByAdmin": "Turned off by an administrator",
-			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status."
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status.",
+			"loadError": "この連携を読み込めませんでした。",
+			"retry": "再試行"
 		},
 		"projectVisibility": {
 			"pageTitle": "プロジェクトの公開設定",
@@ -2448,7 +2450,6 @@
 			},
 			"optional": "任意",
 			"postWhen": "投稿するタイミング",
-			"retry": "再試行",
 			"saveChanges": "変更を保存",
 			"savedUrlPlaceholder": "保存済みです。置き換えるには新しい URL を貼り付けてください。",
 			"webhookUrlLabel": "Webhook URL"
@@ -2476,14 +2477,12 @@
 			"importTitle": "オープンな Issue をインポート",
 			"issuesSection": "Issue",
 			"lastImport": "前回のインポート: 作成 {{imported}} 件、更新 {{updated}} 件、スキップ {{skipped}} 件。",
-			"loadError": "この連携を読み込めませんでした。",
 			"pausedHint": "同期は一時停止中です。再開するには再接続してください。",
 			"projectSection": "プロジェクト",
 			"reconnect": "再接続",
 			"repositoryPathInvalid": "リポジトリは owner/name の形式で入力してください。",
 			"repositoryPathLabel": "リポジトリ",
 			"repositorySection": "リポジトリ",
-			"retry": "再試行",
 			"saveToken": "トークンを保存",
 			"showSecret": "シークレットを表示",
 			"signInDescription": "プロジェクトとその Issue を読み取れるトークンを使用してください。",
@@ -3939,6 +3938,8 @@
 		},
 		"pageTitle": "招待",
 		"pendingInvitations": "保留中の招待",
+		"accept": "承諾",
+		"decline": "辞退",
 		"acceptSubtitle": "招待を承諾してワークスペースに参加",
 		"noPendingTitle": "保留中の招待はありません",
 		"noPendingDescription": "現在、保留中のワークスペース招待はありません。",

@@ -10,7 +10,7 @@ import {
   vi,
 } from "vite-plus/test";
 import { getPendingInvitations } from "@/fetchers/invitation/get-pending-invitations";
-import { HttpError, handleUnauthorized } from "@/lib/http-error";
+import { handleUnauthorized } from "@/lib/http-error";
 import queryClient from "@/query-client";
 import { usePendingInvitations } from "./use-pending-invitations";
 
@@ -46,6 +46,7 @@ async function advance(ms: number) {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.mocked(getPendingInvitations).mockReset();
+  vi.mocked(handleUnauthorized).mockClear();
   auth.email = "member@example.test";
 });
 
@@ -56,29 +57,25 @@ afterEach(() => {
 });
 
 describe("pending invitation polling", () => {
-  it.each([
-    ["HttpError", new HttpError(401, "Session expired")],
-    ["an error with a different prototype", { name: "HttpError", status: 401 }],
-  ])(
-    "stops after a 401 from %s even with a stale session",
-    async (_, error) => {
-      vi.mocked(getPendingInvitations).mockRejectedValue(error);
-      const { result, rerender } = renderHook(usePendingInvitations, {
-        wrapper,
-      });
-      await advance(1);
-      expect(handleUnauthorized).toHaveBeenCalledTimes(1);
+  it("stops polling after a cross-realm 401 even with a stale session", async () => {
+    const error = { name: "HttpError", status: 401 };
+    vi.mocked(getPendingInvitations).mockRejectedValue(error);
+    const { result, rerender } = renderHook(usePendingInvitations, {
+      wrapper,
+    });
+    await advance(1);
+    expect(handleUnauthorized).toHaveBeenCalledTimes(1);
 
-      rerender();
-      await advance(180_000);
+    rerender();
+    await advance(180_000);
 
-      expect(getPendingInvitations).toHaveBeenCalledTimes(1);
-      expect(result.current.error).toBe(error);
-      expect(handleUnauthorized).toHaveBeenCalledTimes(1);
-    },
-  );
+    expect(getPendingInvitations).toHaveBeenCalledTimes(1);
+    expect(result.current.error).toBe(error);
+    expect(handleUnauthorized).toHaveBeenCalledTimes(1);
+  });
 
-  it("continues polling every minute while signed in", async () => {
+  it("polls every minute under the signed-in user's lowercase email", async () => {
+    auth.email = "Member@Example.test";
     vi.mocked(getPendingInvitations).mockResolvedValue([]);
     renderHook(usePendingInvitations, { wrapper });
     await advance(1);
@@ -86,6 +83,13 @@ describe("pending invitation polling", () => {
     await advance(60_000);
     expect(getPendingInvitations).toHaveBeenCalledTimes(2);
     expect(handleUnauthorized).not.toHaveBeenCalled();
+    expect(
+      queryClient.getQueryData([
+        "invitations",
+        "pending",
+        "member@example.test",
+      ]),
+    ).toEqual([]);
   });
 
   it("does not poll without a session email", async () => {

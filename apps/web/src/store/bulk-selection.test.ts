@@ -1,13 +1,11 @@
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import useBacklogBulkSelectionStore from "./backlog-bulk-selection";
-import useBulkSelectionStore from "./bulk-selection";
+import useBulkSelectionStore, {
+  useBacklogBulkSelectionStore,
+} from "./bulk-selection";
 
-const stores = [
-  ["board and list", useBulkSelectionStore],
-  ["backlog", useBacklogBulkSelectionStore],
-] as const;
+describe("range selection", () => {
+  const store = useBulkSelectionStore;
 
-describe.each(stores)("%s range selection", (_name, store) => {
   beforeEach(() => {
     store.setState(store.getInitialState());
     store.getState().setAvailableTasks(["a", "b", "c", "d", "e"]);
@@ -32,6 +30,7 @@ describe.each(stores)("%s range selection", (_name, store) => {
     expect(store.getState().selectedTaskIds).toEqual(new Set(["b", "c", "d"]));
 
     store.getState().clearSelection();
+    expect(store.getState().selectionAnchorId).toBeNull();
     store.getState().setSelectionAnchor("b");
     store.getState().setAvailableTasks(["d", "e"]);
     store.getState().selectRange("e");
@@ -92,19 +91,24 @@ describe.each(stores)("%s range selection", (_name, store) => {
       new Set(["a", "b", "c", "d", "e"]),
     );
   });
-
-  it("clears the anchor with the selection", () => {
-    store.getState().toggleSelection("b");
-    store.getState().clearSelection();
-    store.getState().selectRange("d");
-    expect(store.getState().selectedTaskIds).toEqual(new Set(["d"]));
-  });
 });
 
 describe("board selection switch", () => {
   beforeEach(() => {
     useBulkSelectionStore.setState(useBulkSelectionStore.getInitialState());
     useBulkSelectionStore.getState().setAvailableTasks(["a", "b", "c"]);
+  });
+
+  it("keeps backlog selections independent from the board", () => {
+    useBacklogBulkSelectionStore.setState(
+      useBacklogBulkSelectionStore.getInitialState(),
+    );
+    useBulkSelectionStore.getState().selectTask("a");
+    useBacklogBulkSelectionStore.getState().selectTask("b");
+    useBulkSelectionStore.getState().setSelectionEnabled(false);
+    expect([
+      ...useBacklogBulkSelectionStore.getState().selectedTaskIds,
+    ]).toEqual(["b"]);
   });
 
   it("ignores every way of selecting while switched off", () => {
@@ -114,6 +118,7 @@ describe("board selection switch", () => {
     expect(useBulkSelectionStore.getState().selectedTaskIds.size).toBe(0);
 
     store.toggleSelection("b");
+    store.setSelectionAnchor("b");
     store.selectRange("c");
     store.selectTasks(["a", "b"]);
     store.selectAll();
@@ -121,9 +126,9 @@ describe("board selection switch", () => {
     expect(useBulkSelectionStore.getState().isSelectMode).toBe(false);
 
     store.setSelectionEnabled(true);
-    store.toggleSelection("b");
+    store.selectRange("c");
     expect([...useBulkSelectionStore.getState().selectedTaskIds]).toEqual([
-      "b",
+      "c",
     ]);
   });
 });

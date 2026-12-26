@@ -6,7 +6,7 @@ import { KaneoMention } from "./kaneo-mention";
 const MARKDOWN = [
   "# Release notes",
   "",
-  'Ping <kaneo-mention id="user-1" label="Ada"></kaneo-mention> about this.',
+  'Ping <kaneo-mention id="user&quot;1" label="Ada &quot;B&quot; &amp; &lt;Bob&gt; &amp;amp;"></kaneo-mention> about this.',
   "",
   "",
   '<kaneo-attachment url="https://kaneo.app/files/report.pdf" filename="report.pdf" mime-type="application/pdf" size="2048" />',
@@ -58,11 +58,12 @@ describe("createBaseExtensions", () => {
     const instance = createEditor();
     instance.commands.setContent(MARKDOWN, { contentType: "markdown" });
 
-    expect(
-      instance
-        .getJSON()
-        .content?.map((node) => node.content?.[0]?.type ?? node.type),
-    ).toEqual([
+    const nodes = instance.getJSON().content;
+    expect(nodes?.[1]?.content?.[1]).toMatchObject({
+      type: "kaneoMention",
+      attrs: { id: 'user"1', label: 'Ada "B" & <Bob> &amp;' },
+    });
+    expect(nodes?.map((node) => node.content?.[0]?.type ?? node.type)).toEqual([
       "text",
       "text",
       "attachmentCard",
@@ -77,67 +78,19 @@ describe("createBaseExtensions", () => {
     expect(instance.getMarkdown()).toBe(MARKDOWN);
   });
 
-  it("preserves quoted names and literal entities when reloading mentions", () => {
+  it("leaves a read-only document unchanged on Shift+Enter (KANEO-WEB-6)", () => {
     const instance = createEditor();
-    const attrs = { id: 'user"1', label: 'Ada "B" & <Bob> &amp;' };
-    instance.commands.insertContent({ type: "kaneoMention", attrs });
-    const markdown = instance.getMarkdown();
-    expect(markdown).toContain(
-      '<kaneo-mention id="user&quot;1" label="Ada &quot;B&quot; &amp; &lt;Bob&gt; &amp;amp;"></kaneo-mention>',
+    instance.setEditable(false);
+    const before = instance.getJSON();
+    instance.view.dom.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        code: "Enter",
+        shiftKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
     );
-
-    instance.commands.setContent(markdown, { contentType: "markdown" });
-    expect(instance.getJSON().content?.[0]?.content?.[0]).toMatchObject({
-      type: "kaneoMention",
-      attrs,
-    });
-  });
-
-  it("serializes custom node attributes into markdown", () => {
-    const instance = createEditor();
-    instance.commands.setContent({
-      type: "doc",
-      content: [
-        {
-          type: "paragraph",
-          content: [
-            {
-              type: "attachmentCard",
-              attrs: {
-                url: "https://kaneo.app/files/report.pdf",
-                filename: "report.pdf",
-                mimeType: "application/pdf",
-                size: 2048,
-              },
-            },
-          ],
-        },
-        {
-          type: "paragraph",
-          content: [
-            {
-              type: "kaneoIssueLink",
-              attrs: {
-                url: "https://kaneo.app/task/t1",
-                issueKey: "KAN-1",
-                taskId: "t1",
-              },
-            },
-          ],
-        },
-      ],
-    });
-
-    expect(instance.getMarkdown()).toBe(
-      [
-        "",
-        '<kaneo-attachment url="https://kaneo.app/files/report.pdf" filename="report.pdf" mime-type="application/pdf" size="2048" />',
-        "",
-        "",
-        "",
-        '<kaneo-issue-link url="https://kaneo.app/task/t1" issue-key="KAN-1" task-id="t1" />',
-        "",
-      ].join("\n"),
-    );
+    expect(instance.getJSON()).toEqual(before);
   });
 });

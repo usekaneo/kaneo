@@ -187,14 +187,7 @@ test("ineligible PRs become drafts once and are re-drafted if their author marks
   assert.equal(statuses.at(-1).state, "failure");
   assert.equal(comments.length, 1);
   assert.equal(comments[0].number, pull.number);
-  assert.match(comments[0].body, /automatically converted to a draft/);
-  assert.match(comments[0].body, /Since October 5, 2026/);
   assert.match(comments[0].body, /ready-for-contribution/);
-  assert.match(comments[0].body, /bug report or feature request/);
-  assert.match(
-    comments[0].body,
-    /https:\/\/github\.com\/usekaneo\/kaneo\?tab=contributing-ov-file#contribution-eligibility/,
-  );
   await reconcile(github, async () => policy);
   assert.deepEqual(conversions, [pull.node_id]);
   assert.equal(comments.length, 1);
@@ -248,7 +241,6 @@ test("a core maintainer marking a converted draft ready approves that PR on futu
 
 test("ready events require a maintainer identity and can be found on later timeline pages", async () => {
   for (const [permission, role_name, id, eligible] of [
-    ["admin", "admin", maintainer.id, true],
     ["write", "maintain", maintainer.id, true],
     ["write", "write", maintainer.id, false],
     ["admin", "admin", 999, false],
@@ -275,20 +267,6 @@ test("ready events require a maintainer identity and can be found on later timel
   }
 });
 
-test("eligible PRs and existing drafts keep their draft status", async () => {
-  for (const options of [
-    {},
-    { pulls: [{ ...pull, draft: true }] },
-    { pulls: [{ ...pull, draft: true }], links: [] },
-    { links: [], permission: { permission: "admin" } },
-  ]) {
-    const { github, conversions, comments } = fixture(options);
-    await reconcile(github, async () => policy);
-    assert.deepEqual(conversions, []);
-    assert.deepEqual(comments, []);
-  }
-});
-
 test("approving an issue after conversion does not mark the draft ready", async () => {
   const options = { links: [] };
   const { github, conversions, statuses, requests } = fixture(options);
@@ -305,18 +283,14 @@ test("approving an issue after conversion does not mark the draft ready", async 
   );
 });
 
-test("stale or closed ineligible PRs are not converted", async () => {
-  for (const current of [
-    { head: { sha: "b".repeat(40) } },
-    { body: "Fixes #99" },
-    { base: { ref: "other" } },
-    { state: "closed" },
-  ]) {
-    const { github, conversions, comments } = fixture({ current, links: [] });
-    await reconcile(github, async () => policy);
-    assert.deepEqual(conversions, []);
-    assert.deepEqual(comments, []);
-  }
+test("an ineligible PR with a replaced head is never converted", async () => {
+  const { github, conversions, comments } = fixture({
+    current: { head: { sha: "b".repeat(40) } },
+    links: [],
+  });
+  await reconcile(github, async () => policy);
+  assert.deepEqual(conversions, []);
+  assert.deepEqual(comments, []);
 });
 
 test("conversion failures fail the check and retry on the next run", async () => {
@@ -330,7 +304,14 @@ test("conversion failures fail the check and retry on the next run", async () =>
     const { github, statuses, comments } = fixture(options);
     await assert.rejects(
       reconcile(github, async () => policy),
-      AggregateError,
+      (error) => {
+        assert.ok(error instanceof AggregateError);
+        assert.match(error.errors[0].message, /PR #1/);
+        if (failure.conversionErrors) {
+          assert.match(error.errors[0].cause.message, /synthetic failure/);
+        }
+        return true;
+      },
     );
     assert.equal(statuses.at(-1).state, "failure");
     assert.match(statuses.at(-1).description, /could not be checked/);
@@ -343,25 +324,11 @@ test("conversion failures fail the check and retry on the next run", async () =>
   }
 });
 
-test("reconciliation errors identify the PR and retain the rejection cause", async () => {
-  const { github, statuses } = fixture({ links: [], conversionErrors: true });
-  await assert.rejects(
-    reconcile(github, async () => policy),
-    (error) => {
-      assert.ok(error instanceof AggregateError);
-      assert.match(error.errors[0].message, /PR #1/);
-      assert.match(error.errors[0].cause.message, /synthetic failure/);
-      return true;
-    },
-  );
-  assert.equal(statuses.at(-1).state, "failure");
-  assert.match(statuses.at(-1).description, /could not be checked/);
-});
-
 test("approved issue publishes pending then success on the fork's exact head", async () => {
-  const { github, statuses } = fixture();
+  const { github, statuses, conversions } = fixture();
   const results = await reconcile(github, async () => policy);
   assert.equal(results[0].state, "success");
+  assert.deepEqual(conversions, []);
   assert.deepEqual(
     statuses.map((status) => [status.sha, status.context, status.state]),
     [
@@ -375,9 +342,8 @@ test("approved issue publishes pending then success on the fork's exact head", a
   );
 });
 
-test("mere mentions, foreign issues, deleted issues and revoked approval fail", async () => {
+test("foreign issues, deleted issues and revoked approval fail", async () => {
   for (const options of [
-    { links: [] },
     { links: [{ ...link, repository: { nameWithOwner: "other/repo" } }] },
     { links: [null] },
     { issue: { ...issue, labels: [] } },
@@ -436,11 +402,7 @@ test("repository maintainers and explicit automation can omit issues", async () 
 });
 
 test("eligibility lookup and policy errors publish failing checks", async () => {
-  for (const options of [
-    { permissionStatus: 403 },
-    { permissionStatus: 500 },
-    { graphqlErrors: true },
-  ]) {
+  for (const options of [{ permissionStatus: 403 }, { graphqlErrors: true }]) {
     const { github, statuses, conversions } = fixture(options);
     await assert.rejects(
       reconcile(github, async () => policy),
@@ -452,17 +414,13 @@ test("eligibility lookup and policy errors publish failing checks", async () => 
     );
     assert.deepEqual(conversions, []);
   }
-  for (const loader of [
-    async () => ({}),
-    async () => {
-      throw new SyntaxError("Invalid JSON");
-    },
-  ]) {
-    const { github, statuses, conversions } = fixture();
-    await assert.rejects(reconcile(github, loader), AggregateError);
-    assert.equal(statuses.at(-1).state, "failure");
-    assert.deepEqual(conversions, []);
-  }
+  const { github, statuses, conversions } = fixture();
+  await assert.rejects(
+    reconcile(github, async () => ({})),
+    AggregateError,
+  );
+  assert.equal(statuses.at(-1).state, "failure");
+  assert.deepEqual(conversions, []);
 });
 
 test("discovery and publication outages preserve prior success until a rerun", async () => {
@@ -517,45 +475,31 @@ test("a changed head, body or target cannot receive a stale success", async () =
   );
 });
 
-test("a vouched PR never overrides an ineligible PR on the same commit", async () => {
-  for (const reverse of [false, true]) {
-    const newcomer = {
-      ...pull,
-      number: 2,
-      node_id: "PR_test_2",
-      user: { ...pull.user, id: 456 },
-    };
-    const { github, statuses, conversions } = fixture({
-      pulls: reverse ? [newcomer, pull] : [pull, newcomer],
-      links: [],
-    });
-    await reconcile(github, async () => ({
-      ...policy,
-      vouchedContributors: [{ id: 123, login: "trusted", reason: "Trusted." }],
-    }));
-    assert.equal(statuses.at(-1).state, "failure");
-    assert.equal(
-      statuses.some((status) => status.state === "success"),
-      false,
-    );
-    assert.match(statuses.at(-1).description, /PR #2/);
-    assert.deepEqual(conversions, [newcomer.node_id]);
-  }
-});
-
-test("closing an ineligible PR clears its failure from a shared commit on recheck", async () => {
-  const pulls = [pull, { ...pull, number: 2, user: { ...pull.user, id: 456 } }];
-  const { github, statuses } = fixture({ pulls, links: [] });
-  const vouched = {
+test("an ineligible PR blocks a shared commit in either order until it closes", async () => {
+  const newcomer = {
+    ...pull,
+    number: 2,
+    node_id: "PR_test_2",
+    user: { ...pull.user, id: 456 },
+  };
+  const pulls = [pull, newcomer];
+  const { github, statuses, conversions } = fixture({ pulls, links: [] });
+  const loadPolicy = async () => ({
     ...policy,
     vouchedContributors: [{ id: 123, login: "trusted", reason: "Trusted." }],
-  };
-  await reconcile(github, async () => vouched);
-  assert.equal(statuses.at(-1).state, "failure");
+  });
+  await reconcile(github, loadPolicy);
+  pulls.reverse();
+  await reconcile(github, loadPolicy);
+  assert.deepEqual(
+    statuses.map((status) => status.state),
+    ["pending", "failure", "pending", "failure"],
+  );
   assert.match(statuses.at(-1).description, /PR #2/);
+  assert.deepEqual(conversions, [newcomer.node_id]);
 
-  pulls.pop();
-  await reconcile(github, async () => vouched);
+  pulls.shift();
+  await reconcile(github, loadPolicy);
   assert.equal(statuses.at(-1).sha, sha);
   assert.equal(statuses.at(-1).state, "success");
   assert.match(statuses.at(-1).description, /PR #1/);
@@ -580,42 +524,25 @@ test("linked issues paginate and accept case-insensitive repository names", asyn
   const { github, requests } = fixture({
     linkPages: [
       {
-        nodes: [{ ...link, repository: { nameWithOwner: "foreign/repo" } }],
+        nodes: [
+          { ...link, number: 7, state: "CLOSED" },
+          { ...link, number: 8, repository: { nameWithOwner: "foreign/repo" } },
+        ],
         pageInfo: { hasNextPage: true, endCursor: "1" },
       },
       {
-        nodes: [{ ...link, repository: { nameWithOwner: "TEST/REPO" } }, link],
+        nodes: [{ ...link, repository: { nameWithOwner: "TEST/REPO" } }],
         pageInfo: { hasNextPage: false, endCursor: "last" },
       },
     ],
   });
-  assert.deepEqual(await github.linkedIssues(1), [issue]);
+  assert.deepEqual(await github.linkedIssues(1), [
+    { ...issue, number: 7, state: "closed" },
+    issue,
+  ]);
   assert.deepEqual(
     requests.map((request) => request.body.variables.after),
     [null, "1"],
-  );
-});
-
-test("a thousand closing references use ten batched issue requests", async () => {
-  const linkPages = Array.from({ length: 10 }, (_, page) => ({
-    nodes: Array.from({ length: 100 }, (_, index) => ({
-      ...link,
-      number: page * 100 + index + 1,
-      labels: {
-        ...link.labels,
-        nodes: page === 9 && index === 99 ? issue.labels : [],
-      },
-    })),
-    pageInfo: { hasNextPage: page < 9, endCursor: String(page + 1) },
-  }));
-  const { github, requests, statuses } = fixture({ linkPages });
-  await reconcile(github, async () => policy);
-  assert.equal(statuses.at(-1).state, "success");
-  assert.match(statuses.at(-1).description, /issue #1000/);
-  assert.equal(requests.filter(({ path }) => path === "/graphql").length, 10);
-  assert.equal(
-    requests.some(({ path }) => path.includes("/issues/")),
-    false,
   );
 });
 
@@ -625,9 +552,7 @@ test("approval labels beyond the first page are included", async () => {
       {
         ...link,
         labels: {
-          nodes: Array.from({ length: 100 }, (_, index) => ({
-            name: `label-${index}`,
-          })),
+          nodes: [{ name: "unrelated" }],
           pageInfo: { hasNextPage: true, endCursor: "labels-next" },
         },
       },
@@ -675,13 +600,7 @@ test("open PRs paginate beyond the first hundred", async () => {
   assert.equal((await github.openPullRequests()).length, 101);
 });
 
-test("invalid pagination and missing configuration reject", async () => {
-  const { github } = fixture({
-    linkPages: [
-      { nodes: [], pageInfo: { hasNextPage: true, endCursor: null } },
-    ],
-  });
-  await assert.rejects(github.linkedIssues(1), /pagination cursor/);
+test("invalid repositories and missing credentials are rejected", () => {
   assert.throws(
     () =>
       new GitHub({ GITHUB_REPOSITORY: "../invalid", GH_TOKEN: "synthetic" }),

@@ -11,6 +11,7 @@ import { addUserConnection, removeUserConnection } from "../../apps/api/src/ws";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -26,11 +27,10 @@ vi.mock("../../apps/api/src/plugins/github/utils/sync-label-to-github", () => ({
 
 async function addTask(workspaceId: string) {
   const { project } = await createProjectFixture({ workspaceId });
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({ projectId: project.id, title: "Test task" })
-    .returning();
-  return task;
+  return insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "Test task",
+  });
 }
 
 async function fixture() {
@@ -84,7 +84,8 @@ describe("workspace labels created with a task", () => {
     }).finally(() => transport.mockRestore());
     expect(result.isError).toBe(false);
     const content = result.content[0];
-    if (content.type !== "text") throw new Error("Expected an MCP text result");
+    if (content?.type !== "text")
+      throw new Error("Expected an MCP text result");
     const copy = JSON.parse(content.text);
     expect(copy).toMatchObject({
       taskId: task.id,
@@ -92,7 +93,8 @@ describe("workspace labels created with a task", () => {
       color: "#ef4444",
     });
     expect(copy).not.toHaveProperty("workspaceLabelId");
-    const [root] = (await labels()).filter((row) => row.taskId === null);
+    const root = (await labels()).find((row) => row.taskId === null);
+    if (!root) throw new Error("Missing workspace label");
     expect(root).toMatchObject({ workspaceId, name: "Bug", color: "#ef4444" });
     expect(root.id).not.toBe(copy.id);
     const attach = await app.request(`/api/label/${root.id}/task`, {
@@ -182,6 +184,7 @@ describe("workspace labels created with a task", () => {
     const { task, workspaceId, create, labels, app } = await fixture();
     await importIssueLabels(task.id, workspaceId, ["Bug"]);
     const [copy] = await labels();
+    if (!copy) throw new Error("Expected an imported task label");
     const root = await (await create()).json();
     const pool = getDatabasePool();
     const gate = await pool.connect();
@@ -193,8 +196,10 @@ describe("workspace labels created with a task", () => {
             "SELECT pid FROM pg_stat_activity WHERE datname=current_database() AND $1=ANY(pg_blocking_pids(pid))",
             [pid],
           );
-          expect(rows).toHaveLength(1);
-          return rows[0].pid;
+          const [blocked] = rows;
+          if (!blocked || rows.length !== 1)
+            throw new Error("Expected one blocked request");
+          return blocked.pid;
         },
         { timeout: 3000 },
       );
@@ -206,8 +211,10 @@ describe("workspace labels created with a task", () => {
         "SELECT pg_backend_pid() AS pid FROM label WHERE id=$1 FOR UPDATE",
         [copy.id],
       );
+      const [lock] = rows;
+      if (!lock) throw new Error("Expected to lock the task label");
       requests.push(Promise.resolve(create(task.id)));
-      const attaching = await blockedBy(rows[0].pid);
+      const attaching = await blockedBy(lock.pid);
       requests.push(
         Promise.resolve(
           app.request(`/api/label/${root.id}`, {
@@ -247,15 +254,12 @@ describe("workspace labels created with a task", () => {
   it("rolls back both sides if a task assignment or workspace rename conflicts", async () => {
     const { task, workspaceId, create, labels, app } = await fixture();
     const other = await createWorkspaceMember();
-    const [invalid] = await db
-      .insert(schema.labelTable)
-      .values({
-        taskId: task.id,
-        workspaceId: other.workspace.id,
-        name: "Bug",
-        color: "#123456",
-      })
-      .returning();
+    const invalid = await insertFixture(schema.labelTable, {
+      taskId: task.id,
+      workspaceId: other.workspace.id,
+      name: "Bug",
+      color: "#123456",
+    });
     expect((await create(task.id)).status).toBe(409);
     expect(await labels()).toEqual([]);
     expect(sync).not.toHaveBeenCalled();
@@ -413,7 +417,7 @@ describe("workspace labels created with a task", () => {
     try {
       expect((await create(task.id)).status).toBe(200);
       await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
-      expect(JSON.parse(send.mock.calls[0][0])).toEqual({
+      expect(JSON.parse(send.mock.calls[0]?.[0])).toEqual({
         type: "WORKSPACE_LABELS_UPDATED",
         workspaceId,
       });
@@ -478,20 +482,18 @@ describe("workspace labels created with a task", () => {
 
   it("requires task access for each attachment path and label:update before adopting an existing copy", async () => {
     const { task, workspaceId, create, labels, app } = await fixture();
-    const [role] = await db
-      .insert(schema.workspaceRoleTable)
-      .values({
-        workspaceId,
-        role: "admin",
-        permission: JSON.stringify({ label: ["create", "update"] }),
-      })
-      .returning();
+    const role = await insertFixture(schema.workspaceRoleTable, {
+      workspaceId,
+      role: "admin",
+      permission: JSON.stringify({ label: ["create", "update"] }),
+    });
     expect((await create(task.id)).status).toBe(403);
     expect(await labels()).toEqual([]);
-    const [root] = await db
-      .insert(schema.labelTable)
-      .values({ workspaceId, name: "Other", color: "red" })
-      .returning();
+    const root = await insertFixture(schema.labelTable, {
+      workspaceId,
+      name: "Other",
+      color: "red",
+    });
     const bulk = await app.request("/api/task/bulk", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
@@ -519,7 +521,10 @@ describe("workspace labels created with a task", () => {
     const { task, user, workspaceId, labels, app } = await fixture();
     const other = await addTask(workspaceId);
     await importIssueLabels(other.id, workspaceId, ["Private"]);
-    const [privateLabel] = await labels();
+    const privateLabel = (await labels()).find(
+      (label) => label.taskId === other.id,
+    );
+    if (!privateLabel) throw new Error("Missing private label");
     await db
       .insert(schema.workspaceMemberAccessTable)
       .values({ workspaceId, userId: user.id, projectAccess: "selected" });

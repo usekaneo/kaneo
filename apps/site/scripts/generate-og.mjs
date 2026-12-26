@@ -14,6 +14,9 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { authors } from "../lib/blog/authors.ts";
+import { categories } from "../lib/blog/categories.ts";
+import { parseFrontmatter } from "../lib/blog/frontmatter.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CONTENT_DIR = path.join(ROOT, "content", "blog");
@@ -104,41 +107,6 @@ function escapeXml(value) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 }
-
-function readFrontmatter(file) {
-  const source = fs.readFileSync(file, "utf8");
-  const end = source.indexOf("\n---", 3);
-  const data = {};
-
-  for (const line of source.slice(4, end).split("\n")) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const at = trimmed.indexOf(":");
-    if (at === -1) continue;
-    let value = trimmed.slice(at + 1).trim();
-    const quote = value[0];
-    if ((quote === '"' || quote === "'") && value.endsWith(quote)) {
-      value = value
-        .slice(1, -1)
-        .replace(new RegExp(`\\\\${quote}`, "g"), quote);
-    }
-    data[trimmed.slice(0, at).trim()] = value;
-  }
-
-  return data;
-}
-
-const AUTHORS = {
-  andrej: { name: "Andrej Acevski", role: "Founder, Kaneo" },
-  "kaneo-team": { name: "The Kaneo team", role: "Kaneo" },
-};
-
-const CATEGORIES = {
-  alternatives: "Alternatives",
-  evergreens: "Evergreens",
-  product: "Product",
-  updates: "Updates",
-};
 
 /**
  * Breaks a title into groups of lines: the main clause, and a trailing
@@ -234,13 +202,17 @@ function rasterise(svgPath, pngPath) {
     ["convert", [svgPath, "-resize", `${WIDTH}x${HEIGHT}`, pngPath]],
   ];
 
+  let failure;
   for (const [command, args] of attempts) {
     try {
       execFileSync(command, args, { stdio: "pipe" });
       return command;
-    } catch {}
+    } catch (error) {
+      if (error.code !== "ENOENT") failure = error;
+    }
   }
 
+  if (failure) throw failure;
   return null;
 }
 
@@ -262,9 +234,10 @@ let rasterised = 0;
 
 for (const file of files) {
   const slug = file.replace(/\.md$/, "");
-  const data = readFrontmatter(path.join(CONTENT_DIR, file));
-  const author = AUTHORS[data.author];
-  const category = CATEGORIES[data.category];
+  const source = fs.readFileSync(path.join(CONTENT_DIR, file), "utf8");
+  const { data } = parseFrontmatter(source, file);
+  const author = authors.get(data.author);
+  const category = categories.get(data.category)?.name;
 
   if (!author) throw new Error(`${file}: unknown author "${data.author}"`);
   if (!category)

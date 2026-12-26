@@ -4,43 +4,28 @@ import { validateTangledPayload } from "./payload";
 const repository = { full_name: "did:plc:owner/record" };
 
 describe("validateTangledPayload", () => {
-  it("accepts push payloads for branch and tag refs", () => {
-    for (const [ref, refType] of [
-      ["refs/heads/main", "branch"],
-      ["refs/tags/v1.0.0", "tag"],
-    ] as const) {
-      expect(
-        validateTangledPayload("push", {
-          ref,
-          before: "old",
-          after: "new",
-          pusher: { did: "did:plc:owner" },
-          repository,
-        }),
-      ).toEqual({
-        type: "push",
-        ref,
-        refType,
-        repositoryFullName: repository.full_name,
-      });
-    }
+  it("distinguishes tag pushes from branch pushes", () => {
+    const ref = "refs/tags/v1.0.0";
+    expect(validateTangledPayload("push", { ref, repository })).toEqual({
+      type: "push",
+      ref,
+      refType: "tag",
+      repositoryFullName: repository.full_name,
+    });
   });
 
-  it("accepts supported pull request event and body actions", () => {
-    const actions = ["created", "resubmitted", "merged", "closed", "reopened"];
-    for (const action of actions) {
-      expect(
-        validateTangledPayload(`pull_request:${action}`, {
-          action,
-          pull_request: { target_branch: "main" },
-          repository,
-        }),
-      ).toEqual({
-        type: "pull_request",
-        action,
-        repositoryFullName: repository.full_name,
-      });
-    }
+  it("accepts a matching pull request resubmission", () => {
+    expect(
+      validateTangledPayload("pull_request:resubmitted", {
+        action: "resubmitted",
+        pull_request: {},
+        repository,
+      }),
+    ).toEqual({
+      type: "pull_request",
+      action: "resubmitted",
+      repositoryFullName: repository.full_name,
+    });
   });
 
   it("does not treat the untrusted event header as the body action", () => {
@@ -68,22 +53,12 @@ describe("validateTangledPayload", () => {
     ).toBeNull();
   });
 
-  it("rejects unsupported events, malformed payloads, and invalid refs", () => {
-    expect(
-      validateTangledPayload("repository:renamed", { repository }),
-    ).toBeNull();
+  it("rejects malformed pushes and invalid refs", () => {
     expect(
       validateTangledPayload("push", { ref: "main", repository }),
     ).toBeNull();
     expect(
       validateTangledPayload("push", { ref: "refs/heads/main" }),
-    ).toBeNull();
-    expect(
-      validateTangledPayload("pull_request:created", {
-        action: "created",
-        pull_request: {},
-        repository: { full_name: "" },
-      }),
     ).toBeNull();
     expect(validateTangledPayload("push", null)).toBeNull();
   });

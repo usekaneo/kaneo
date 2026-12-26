@@ -96,14 +96,12 @@ function pushValid(input) {
     /^[a-z0-9_.-]+\/[a-z0-9_.-]+$/i.test(input.repository)
   );
 }
-function changes(compare, baseline, head) {
+function hasNeutralChanges(compare, baseline, head) {
   if (
     !compare ||
     compare.truncated === true ||
     compare.incomplete_results === true ||
     compare.status !== "ahead" ||
-    !Number.isSafeInteger(compare.ahead_by) ||
-    compare.ahead_by < 1 ||
     compare.behind_by !== 0 ||
     !Number.isSafeInteger(compare.total_commits) ||
     compare.total_commits < 1 ||
@@ -115,27 +113,14 @@ function changes(compare, baseline, head) {
     compare.merge_base_commit?.sha !== baseline ||
     compare.commits.at(-1)?.sha !== head ||
     !Array.isArray(compare.files) ||
-    compare.files.length === 0 ||
     compare.files.length >= 300
   )
-    return null;
-  for (const file of compare.files) {
-    if (
-      !file ||
-      typeof file.filename !== "string" ||
-      !file.filename ||
-      !["added", "modified", "removed", "renamed"].includes(file.status)
-    )
-      return null;
-    if (
-      file.previous_filename !== undefined &&
-      (typeof file.previous_filename !== "string" || !file.previous_filename)
-    )
-      return null;
-    if (file.status === "renamed" && typeof file.previous_filename !== "string")
-      return null;
-  }
-  return compare.files;
+    return false;
+  // GitHub must supply change records with statuses, never bare paths.
+  return (
+    compare.files.every((file) => file && typeof file === "object") &&
+    areRuntimeNeutralFiles(compare.files)
+  );
 }
 
 async function classify(input) {
@@ -180,16 +165,11 @@ async function classify(input) {
       history.total_count < history.workflow_runs.length
     )
       return neutral("history-incomplete");
+    const currentIds = [Number(input.runId), String(input.runId)];
     const records = history.workflow_runs.filter(
-      (run) => run?.id !== Number(input.runId),
+      (run) => !currentIds.includes(run?.id),
     );
-    if (
-      records.length !==
-      history.workflow_runs.length -
-        (history.workflow_runs.some((run) => run?.id === Number(input.runId))
-          ? 1
-          : 0)
-    )
+    if (history.workflow_runs.length - records.length > 1)
       return neutral("history-malformed");
     let baseline = null;
     let jobsRead = 0;
@@ -221,8 +201,7 @@ async function classify(input) {
     const comparison = await get(
       `${root}/compare/${baseline.head_sha}...${input.sha}`,
     );
-    const files = changes(comparison, baseline.head_sha, input.sha);
-    if (!files || !areRuntimeNeutralFiles(files))
+    if (!hasNeutralChanges(comparison, baseline.head_sha, input.sha))
       return neutral("changes-require-full-validation");
     return {
       skip: true,

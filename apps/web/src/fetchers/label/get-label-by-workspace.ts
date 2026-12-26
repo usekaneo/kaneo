@@ -4,11 +4,13 @@ import type { InferRequestType } from "hono/client";
 import { HttpError } from "@/lib/http-error";
 import { isLabel } from "./is-label";
 
-export type GetLabelsByTaskRequest = InferRequestType<
+type GetLabelsByWorkspaceRequest = InferRequestType<
   (typeof client)["label"]["workspace"][":workspaceId"]["$get"]
 >["param"];
 
-async function getLabelsByTask({ workspaceId }: GetLabelsByTaskRequest) {
+async function getLabelsByWorkspace({
+  workspaceId,
+}: GetLabelsByWorkspaceRequest) {
   const response = await client.label.workspace[":workspaceId"].$get({
     param: {
       workspaceId,
@@ -22,4 +24,4 @@ async function getLabelsByTask({ workspaceId }: GetLabelsByTaskRequest) {
   return requireRecordList(await response.json(), isLabel);
 }
 
-export default getLabelsByTask;
+export default getLabelsByWorkspace;

@@ -199,10 +199,8 @@ describe("CommentEditor drafts", () => {
 });
 
 describe("CommentEditor Markdown paste", () => {
-  it.each([
-    "Status\n---\n22/tcp ALLOW Anywhere",
-    "Status\n\n    22/tcp ALLOW Anywhere",
-  ])("inserts %s into the replacement editor", async (text) => {
+  it("pastes indented code into the replacement editor", async () => {
+    const text = "Status\n\n    22/tcp ALLOW Anywhere";
     const onChange = vi.fn();
     const props = { value: "", onChange, placeholder: "first" };
     const { rerender } = render(<CommentEditor {...props} />);
@@ -218,9 +216,7 @@ describe("CommentEditor Markdown paste", () => {
     pasteText(currentEditor, text);
 
     expect(currentEditor.getText()).toContain("22/tcp ALLOW Anywhere");
-    expect(currentEditor.getHTML()).toContain(
-      text.includes("---") ? "<h2>Status</h2>" : "<pre",
-    );
+    expect(currentEditor.getHTML()).toContain("<pre");
     expect(onChange).toHaveBeenCalledWith(
       expect.stringContaining("22/tcp ALLOW Anywhere"),
     );

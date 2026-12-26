@@ -23,7 +23,7 @@ type UnlinkResult = {
   readonly deleted: boolean;
 };
 
-export function renderUnlink(ui: Ui, result: UnlinkResult): string[] {
+function renderUnlink(ui: Ui, result: UnlinkResult): string[] {
   const { theme, glyphs } = ui;
   if (!result.path || !result.unlinked) {
     return [
@@ -38,7 +38,7 @@ export function renderUnlink(ui: Ui, result: UnlinkResult): string[] {
   ];
 }
 
-export const runUnlink = Effect.fn("command.unlink")(function* (options: {
+const runUnlink = Effect.fn("command.unlink")(function* (options: {
   readonly yes: boolean;
 }) {
   const environment = yield* CliEnvironment;
@@ -83,7 +83,7 @@ export const unlinkCommand = Command.make(
       Flag.withDefault(false),
     ),
   },
-  (options) => runUnlink(options),
+  runUnlink,
 ).pipe(
   Command.withDescription("Remove this repository's .kaneo.json settings"),
   Command.provide(ApiLayer),

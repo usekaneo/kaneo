@@ -85,15 +85,32 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-it("moves the card at once and sends the new status", () => {
-  const { client, move, task, column } = setup(true);
+it("moves the card at once and rolls it back if the new status is rejected", () => {
+  const { client, move, task, column } = setup(false);
+  const initial = board();
+  initial.columns[0].tasks = [{ ...task, dueDate: "2026-10-10" }];
+  initial.columns[1].tasks = [
+    { ...task, id: "b", status: "doing", dueDate: "2026-10-01" },
+    { ...task, id: "c", status: "doing", dueDate: null },
+  ];
+  client.setQueryData(key, initial);
   // Synchronously, so the drop animation measures the card's new place.
-  move(task, column("doing"));
-  expect(idsIn(client, "doing")).toEqual(["a"]);
+  move(initial.columns[0].tasks[0], column("doing"));
+  expect(idsIn(client, "todo")).toEqual([]);
+  expect(idsIn(client, "doing")).toEqual(["b", "a", "c"]);
+  const next = client.getQueryData<WorkspaceBoard>(key)!;
+  expect(next.columns[1].tasks[1].status).toBe("doing");
+  expect(initial.columns[0].tasks).toHaveLength(1);
   expect(m.mutate).toHaveBeenCalledWith(
     expect.objectContaining({ id: "a", status: "doing" }),
     expect.anything(),
   );
+
+  const { onError } = m.mutate.mock.calls[0][1] as { onError: () => void };
+  act(() => onError());
+  expect(idsIn(client, "todo")).toEqual(["a"]);
+  expect(idsIn(client, "doing")).toEqual(["b", "c"]);
+  expect(m.toastError).toHaveBeenCalledWith("workspace:tasks.moveFailed");
 });
 
 it("keeps the filtered board's due-day order while a move is pending", () => {
@@ -138,14 +155,4 @@ it("refuses columns the task's project does not have", async () => {
   await act(() => move(task, column("qa")));
   expect(m.mutate).not.toHaveBeenCalled();
   expect(m.toastError).toHaveBeenCalledWith("workspace:tasks.moveNotAvailable");
-});
-
-it("puts the card back when the server refuses the move", async () => {
-  const { client, move, task, column } = setup(true);
-  await act(() => move(task, column("doing")));
-  const { onError } = m.mutate.mock.calls[0][1] as { onError: () => void };
-  act(() => onError());
-  expect(idsIn(client, "todo")).toEqual(["a"]);
-  expect(idsIn(client, "doing")).toEqual([]);
-  expect(m.toastError).toHaveBeenCalledWith("workspace:tasks.moveFailed");
 });

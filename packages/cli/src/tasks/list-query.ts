@@ -1,9 +1,11 @@
 import { Result } from "effect";
 import type { BoardTask } from "../api/schemas.js";
 import { InvalidArgument } from "../errors/errors.js";
+import { normalizeLabelName } from "../labels/match-label.js";
 import { displayDueDate } from "./due-date.js";
 import type { BoardColumnSummary, TaskSortField } from "./load-board.js";
 import { parseDateInput } from "./parse-date.js";
+import { PRIORITIES } from "./priority.js";
 
 export const SORT_FIELDS = [
   "created",
@@ -93,19 +95,15 @@ export function checkDueWindow(
   return Result.succeed(undefined);
 }
 
-function normalizeLabel(name: string): string {
-  return name.normalize("NFKC").trim().toLowerCase();
-}
-
-export function hasLabels(
+function hasLabels(
   task: Pick<BoardTask, "labels">,
   wanted: ReadonlyArray<string>,
 ): boolean {
   if (wanted.length === 0) return true;
   const names = new Set(
-    (task.labels ?? []).map((label) => normalizeLabel(label.name)),
+    (task.labels ?? []).map((label) => normalizeLabelName(label.name)),
   );
-  return wanted.every((name) => names.has(normalizeLabel(name)));
+  return wanted.every((name) => names.has(normalizeLabelName(name)));
 }
 
 export type ClientFilters = {
@@ -132,12 +130,9 @@ export function filterTasks(
   );
 }
 
-const PRIORITY_RANK: Readonly<Record<string, number>> = {
-  urgent: 4,
-  high: 3,
-  medium: 2,
-  low: 1,
-};
+const PRIORITY_RANK = new Map<string, number>(
+  PRIORITIES.map((priority, rank) => [priority, rank]),
+);
 
 function sortKey(
   task: BoardTask,
@@ -145,7 +140,7 @@ function sortKey(
 ): number | string | null {
   switch (field) {
     case "priority":
-      return PRIORITY_RANK[task.priority] ?? 0;
+      return PRIORITY_RANK.get(task.priority) ?? 0;
     case "dueDate":
       return task.dueDate
         ? displayDueDate(task.dueDate, task.dueDateTimeZone).getTime()

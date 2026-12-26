@@ -1,10 +1,7 @@
-import React from "react";
 import { type EmailLocale, emailHtmlLang } from "../templates/resolve-locale";
 import { type DetailRow, DetailRows } from "./detail-rows";
 import { type DateInput, formatDateTime } from "./format-date";
 import { Frame } from "./frame";
-
-void React;
 
 export type RequestDevice = {
   browser?: string;

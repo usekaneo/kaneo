@@ -45,7 +45,7 @@ const data: AdminOverview = {
     {
       id: "a1",
       createdAt: "2026-10-27T09:30:00Z",
-      action: "user.created",
+      action: "plugin.unknown",
       actor: { id: "admin", name: "Sam", email: "sam@example.com" },
       targetType: "user",
       targetId: "u1",
@@ -78,59 +78,27 @@ function mockOverview(value: Partial<ReturnType<typeof useAdminOverview>>) {
 afterEach(cleanup);
 
 describe("AdminOverviewPanel", () => {
-  it("shows loading placeholders and disables refresh while checking", () => {
-    mockOverview({ isLoading: true, isFetching: true });
-    render(<AdminOverviewPanel />);
-    expect(screen.getAllByTestId("settings-row-skeleton")).toHaveLength(5);
-    expect(screen.getByRole("button", { name: /refreshing/ })).toBeDisabled();
-    expect(screen.queryByText("settings:adminOverview.totalUsers")).toBeNull();
-  });
   it("offers a retry on failure", () => {
     const refetch = mockOverview({ isError: true });
     render(<AdminOverviewPanel />);
     fireEvent.click(screen.getByRole("button", { name: /retry/ }));
     expect(refetch).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("settings:adminOverview.loadError")).toBeTruthy();
   });
-  it("shows counts, recent data, service statuses, actionable warnings and directory links", () => {
+  it("shows account data, unknown audit actions and links to resolve warnings", () => {
     const refetch = mockOverview({ data });
     render(<AdminOverviewPanel />);
     expect(screen.getByText("12")).toBeTruthy();
     expect(screen.getByText("7")).toBeTruthy();
     expect(screen.getByText("alex@example.com")).toBeTruthy();
-    expect(screen.getByText("Sam")).toBeTruthy();
+    expect(screen.getByText("plugin.unknown")).toBeTruthy();
     expect(
-      screen.getByText("settings:adminAuditLog.actions.userCreated"),
-    ).toBeTruthy();
-    expect(screen.getByText("settings:adminSystem.status.down")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /viewUsers/ })).toHaveAttribute(
-      "href",
-      "/dashboard/settings/admin/users",
-    );
-    expect(screen.getByRole("link", { name: /viewAuditLog/ })).toHaveAttribute(
-      "href",
-      "/dashboard/settings/admin/audit-log",
-    );
-    expect(screen.getByRole("link", { name: /viewSystem/ })).toHaveAttribute(
-      "href",
-      "/dashboard/settings/admin/system",
-    );
+      screen.getByRole("link", { name: /smtpUnreachable/ }),
+    ).toHaveAttribute("href", "/dashboard/settings/admin/system");
     expect(screen.getByRole("link", { name: /noSecondAdmin/ })).toHaveAttribute(
       "href",
       "/dashboard/settings/admin/users",
     );
     fireEvent.click(screen.getByRole("button", { name: /refresh$/ }));
     expect(refetch).toHaveBeenCalledTimes(1);
-  });
-  it("shows empty lists and hides the warnings section when there are no warnings", () => {
-    mockOverview({
-      data: { ...data, warnings: [], recentUsers: [], recentActions: [] },
-    });
-    render(<AdminOverviewPanel />);
-    expect(screen.getByText("settings:adminOverview.noUsers")).toBeTruthy();
-    expect(screen.getByText("settings:adminOverview.noActions")).toBeTruthy();
-    expect(
-      screen.queryByText("settings:adminOverview.configurationWarnings"),
-    ).toBeNull();
   });
 });

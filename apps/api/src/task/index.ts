@@ -876,7 +876,7 @@ const descriptionPageRoute = createRoute({
   tags: ["Tasks"],
   summary: "Read a description page",
   middleware: [
-    workspaceAccess.fromTaskId("id"),
+    workspaceAccess.fromTask(),
     requireWorkspacePermission({ task: ["read"] }),
   ] as const,
   request: { params: taskParam, query: descriptionPageQuery },

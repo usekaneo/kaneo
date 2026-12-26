@@ -1,3 +1,4 @@
+import { configValidator } from "../config-validator";
 import * as v from "valibot";
 import { type SyncRules, syncRulesSchema } from "../sync/rules";
 
@@ -11,8 +12,6 @@ export const branchPatterns = [
   "fix/{slug}-{number}",
   "fix/{number}-{title}",
 ] as const;
-
-export type BranchPattern = (typeof branchPatterns)[number] | "custom";
 
 export const githubConfigSchema = v.object({
   repositoryOwner: v.string(),
@@ -38,25 +37,7 @@ export const githubConfigSchema = v.object({
 
 export type GitHubConfig = v.InferOutput<typeof githubConfigSchema>;
 
-export async function validateGitHubConfig(
-  config: unknown,
-): Promise<{ valid: boolean; errors?: string[] }> {
-  try {
-    v.parse(githubConfigSchema, config);
-    return { valid: true };
-  } catch (error) {
-    if (error instanceof v.ValiError) {
-      return {
-        valid: false,
-        errors: error.issues.map((issue) => issue.message),
-      };
-    }
-    return {
-      valid: false,
-      errors: [error instanceof Error ? error.message : "Invalid config"],
-    };
-  }
-}
+export const validateGitHubConfig = configValidator(githubConfigSchema);
 
 export const defaultGitHubConfig: Partial<GitHubConfig> = {
   branchPattern: "{slug}-{number}",
@@ -67,19 +48,6 @@ export const defaultGitHubConfig: Partial<GitHubConfig> = {
     onPRMerge: "done",
   },
 };
-
-export function getDefaultConfig(
-  repositoryOwner: string,
-  repositoryName: string,
-  installationId: number | null = null,
-): GitHubConfig {
-  return {
-    repositoryOwner,
-    repositoryName,
-    installationId,
-    ...defaultGitHubConfig,
-  };
-}
 
 /** Legacy integrations require explicit re-verification by a repository administrator. */
 export function hasVerifiedGitHubBinding(config: GitHubConfig): boolean {

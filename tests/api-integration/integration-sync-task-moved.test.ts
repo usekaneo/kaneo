@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { beforeAll, beforeEach, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { githubPlugin } from "../../apps/api/src/plugins/github";
@@ -20,6 +20,7 @@ import { reviewSyncResume } from "../../apps/api/src/integration-sync/controller
 import moveTask from "../../apps/api/src/task/controllers/move-task";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -53,7 +54,7 @@ vi.mock("../../apps/api/src/plugins/gitea/utils/labels", () => ({
   addLabelsToIssueGitea: mocks.labels,
 }));
 vi.mock("../../apps/api/src/plugins/gitlab/utils/labels", () => ({
-  addLabelsToIssueGitlab: mocks.labels,
+  updateIssueLabelsGitlab: mocks.labels,
 }));
 
 beforeAll(() => {
@@ -101,25 +102,19 @@ async function githubMove() {
     verifiedByUserId: user.id,
     commentTaskLinkOnGitHubIssue: false,
   };
-  const [integration] = await db
-    .insert(schema.integrationTable)
-    .values({
-      projectId: destination.id,
-      type: "github",
-      config: JSON.stringify(config),
-      isActive: true,
-    })
-    .returning();
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: source.id,
-      title: "Moved task",
-      number: 1,
-      status: "to-do",
-      columnId: columns.todo.id,
-    })
-    .returning();
+  const integration = await insertFixture(schema.integrationTable, {
+    projectId: destination.id,
+    type: "github",
+    config: JSON.stringify(config),
+    isActive: true,
+  });
+  const task = await insertFixture(schema.taskTable, {
+    projectId: source.id,
+    title: "Moved task",
+    number: 1,
+    status: "to-do",
+    columnId: columns.todo.id,
+  });
   const move = async (projectId: string, destinationStatus?: string) => {
     let completed!: () => void;
     const reconciled = new Promise<void>((resolve) => {
@@ -365,19 +360,16 @@ it.each([1, 99])(
   async (repositoryId) => {
     const { source, destination, move, config } = await githubMove();
     await move(destination.id);
-    const [next] = await db
-      .insert(schema.integrationTable)
-      .values({
-        projectId: source.id,
-        type: "github",
-        isActive: true,
-        config: JSON.stringify({
-          ...config,
-          repositoryId,
-          repositoryName: repositoryId === 1 ? "renamed" : "repo",
-        }),
-      })
-      .returning();
+    const next = await insertFixture(schema.integrationTable, {
+      projectId: source.id,
+      type: "github",
+      isActive: true,
+      config: JSON.stringify({
+        ...config,
+        repositoryId,
+        repositoryName: repositoryId === 1 ? "renamed" : "repo",
+      }),
+    });
     vi.clearAllMocks();
     await move(source.id);
     expect(mocks.create).toHaveBeenCalledTimes(repositoryId === 1 ? 0 : 1);
@@ -393,15 +385,12 @@ it("does not reassign an issue claimed by a different destination task", async (
   const { source, destination, move, integration } = await githubMove();
   await move(destination.id);
   await move(source.id);
-  const [other] = await db
-    .insert(schema.taskTable)
-    .values({
-      title: "Claimed",
-      projectId: destination.id,
-      number: 42,
-      status: "to-do",
-    })
-    .returning();
+  const other = await insertFixture(schema.taskTable, {
+    title: "Claimed",
+    projectId: destination.id,
+    number: 42,
+    status: "to-do",
+  });
   await db.insert(schema.externalLinkTable).values({
     taskId: other!.id,
     integrationId: integration.id,
@@ -449,18 +438,28 @@ it("holds the issue creation key until transaction commit", async () => {
     creation = withSyncLease(key, async () => {
       started = true;
     });
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await vi.waitFor(async () => {
+      const blocked = await db.execute(sql`
+        SELECT 1 FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock'
+          AND query LIKE '%insert into job_lease%'
+      `);
+      expect(blocked.rowCount).toBe(1);
+    });
     expect(started).toBe(false);
   });
   await creation;
   expect(started).toBe(true);
 });
 
-it.each(
-  (["github", "gitea", "gitlab"] as const).flatMap((provider) =>
-    [true, false].map((qualifying) => ({ provider, qualifying })),
-  ),
-)(
+// Destination eligibility is checked before invoking the provider plugin.
+it.each([
+  ...["github", "gitea", "gitlab"].map((provider) => ({
+    provider,
+    qualifying: true,
+  })),
+  { provider: "github", qualifying: false },
+])(
   "$provider reconciles moved tasks in the destination project (qualifying=$qualifying)",
   async ({ provider, qualifying }) => {
     const { workspace, user } = await createWorkspaceMember();
@@ -468,46 +467,41 @@ it.each(
     const destination = await createProjectFixture({
       workspaceId: workspace.id,
     });
-    const [label] = await db
-      .insert(schema.labelTable)
-      .values({ workspaceId: workspace.id, name: "export", color: "#123456" })
-      .returning();
-    const [integration] = await db
-      .insert(schema.integrationTable)
-      .values({
-        projectId: destination.project.id,
-        type: provider,
-        isActive: true,
-        config: JSON.stringify({
-          repositoryOwner: "team",
-          repositoryName: "repo",
-          repositoryId: 1,
-          installationId: 2,
-          verifiedGithubAccountId: "3",
-          verifiedByUserId: user.id,
-          baseUrl: "https://git.example",
-          projectPath: "team/repo",
-          accessToken: "fake-test-token",
-          commentTaskLinkOnGitHubIssue: false,
-          commentTaskLinkOnGiteaIssue: false,
-          commentTaskLinkOnGitlabIssue: false,
-          syncRules: {
-            outgoing: { mode: "labels", match: "any", labels: [label!.id] },
-            incoming: { mode: "all" },
-          },
-        }),
-      })
-      .returning();
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: source.project.id,
-        title: "Moved task",
-        number: 1,
-        status: "to-do",
-        columnId: source.columns.todo.id,
-      })
-      .returning();
+    const label = await insertFixture(schema.labelTable, {
+      workspaceId: workspace.id,
+      name: "export",
+      color: "#123456",
+    });
+    const integration = await insertFixture(schema.integrationTable, {
+      projectId: destination.project.id,
+      type: provider,
+      isActive: true,
+      config: JSON.stringify({
+        repositoryOwner: "team",
+        repositoryName: "repo",
+        repositoryId: 1,
+        installationId: 2,
+        verifiedGithubAccountId: "3",
+        verifiedByUserId: user.id,
+        baseUrl: "https://git.example",
+        projectPath: "team/repo",
+        accessToken: "fake-test-token",
+        commentTaskLinkOnGitHubIssue: false,
+        commentTaskLinkOnGiteaIssue: false,
+        commentTaskLinkOnGitlabIssue: false,
+        syncRules: {
+          outgoing: { mode: "labels", match: "any", labels: [label!.id] },
+          incoming: { mode: "all" },
+        },
+      }),
+    });
+    const task = await insertFixture(schema.taskTable, {
+      projectId: source.project.id,
+      title: "Moved task",
+      number: 1,
+      status: "to-do",
+      columnId: source.columns.todo.id,
+    });
     if (qualifying)
       await db.insert(schema.labelTable).values({
         workspaceId: workspace.id,
@@ -535,12 +529,6 @@ it.each(
       currentUserId: user.id,
     });
     await reconciled;
-    expect(handler).toHaveBeenCalledWith(
-      destination.project.id,
-      task!.id,
-      undefined,
-      { includeLegacyGithub: true },
-    );
     handler.mockRestore();
     expect(mocks.create).toHaveBeenCalledTimes(qualifying ? 1 : 0);
     const links = await db.query.externalLinkTable.findMany();

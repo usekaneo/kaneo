@@ -1127,7 +1127,9 @@
 			"configure": "Konfigurieren",
 			"done": "Fertig",
 			"turnedOffByAdmin": "Turned off by an administrator",
-			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status."
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status.",
+			"loadError": "Diese Integration konnte nicht geladen werden.",
+			"retry": "Erneut versuchen"
 		},
 		"projectVisibility": {
 			"pageTitle": "Projektsichtbarkeit",
@@ -2490,7 +2492,6 @@
 			},
 			"optional": "Optional",
 			"postWhen": "Posten bei",
-			"retry": "Erneut versuchen",
 			"saveChanges": "Änderungen speichern",
 			"savedUrlPlaceholder": "Gespeichert. Füge eine neue URL ein, um sie zu ersetzen.",
 			"webhookUrlLabel": "Webhook-URL"
@@ -2518,14 +2519,12 @@
 			"importTitle": "Offene Issues importieren",
 			"issuesSection": "Issues",
 			"lastImport": "Letzter Import: {{imported}} erstellt, {{updated}} aktualisiert, {{skipped}} übersprungen.",
-			"loadError": "Diese Integration konnte nicht geladen werden.",
 			"pausedHint": "Die Synchronisierung ist pausiert. Verbinde erneut, um sie fortzusetzen.",
 			"projectSection": "Projekt",
 			"reconnect": "Erneut verbinden",
 			"repositoryPathInvalid": "Gib das Repository als owner/name ein.",
 			"repositoryPathLabel": "Repository",
 			"repositorySection": "Repository",
-			"retry": "Erneut versuchen",
 			"saveToken": "Token speichern",
 			"showSecret": "Secret anzeigen",
 			"signInDescription": "Verwende einen Token, der das Projekt und seine Issues lesen kann.",
@@ -4012,6 +4011,8 @@
 		},
 		"pageTitle": "Einladungen",
 		"pendingInvitations": "Ausstehende Einladungen",
+		"accept": "Annehmen",
+		"decline": "Ablehnen",
 		"acceptSubtitle": "Nimm Einladungen an, um Workspaces beizutreten",
 		"noPendingTitle": "Keine ausstehenden Einladungen",
 		"noPendingDescription": "Du hast derzeit keine ausstehenden Workspace-Einladungen.",

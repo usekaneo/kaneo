@@ -33,7 +33,7 @@ import {
   updateExternalLink,
   findExternalLinkByTaskAndType,
 } from "../services/link-manager";
-import { formatIssueBody, formatIssueTitle } from "../utils/format";
+import { formatIssueBody } from "../utils/format";
 import { taskLinkCommentExists } from "../services/task-link-comment-exists";
 import {
   getGithubApp,
@@ -120,7 +120,7 @@ async function createTaskIssue(
             await octokit.rest.issues.create({
               owner: repositoryOwner,
               repo: repositoryName,
-              title: formatIssueTitle(event.title),
+              title: event.title,
               body: formatIssueBody(event.description, event.taskId),
             })
           ).data,
@@ -191,7 +191,6 @@ async function createTaskIssue(
             repositoryName,
             issueNumber,
             add,
-            true,
             write,
           );
         },
@@ -230,7 +229,7 @@ async function createTaskIssue(
             repo: repositoryName,
             issue_number: issueNumber,
             ...(field === "title"
-              ? { title: formatIssueTitle(value) }
+              ? { title: value }
               : { body: formatIssueBody(value, event.taskId) }),
           })
         )?.data?.updated_at,

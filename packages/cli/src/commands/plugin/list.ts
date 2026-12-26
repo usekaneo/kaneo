@@ -16,7 +16,7 @@ export const runPluginList = Effect.fn("command.plugin.list")(function* () {
   yield* emit(plugins.map(toPluginJson), renderPluginList);
 });
 
-export const pluginList = Command.make("list", {}, () => runPluginList()).pipe(
+export const pluginList = Command.make("list", {}, runPluginList).pipe(
   Command.withDescription(
     "List the plugins installed on the server and whether your workspace uses them",
   ),

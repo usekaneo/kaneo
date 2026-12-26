@@ -3,6 +3,7 @@ import * as email from "@kaneo/email";
 import { eq, inArray } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
+import { insertFixture } from "./helpers/fixtures";
 import { resetTestDatabase } from "./helpers/database";
 import {
   invitationSecurityFixture,
@@ -129,21 +130,15 @@ describe("invitation ownership with API keys", () => {
 });
 
 describe("API key invitation and removal targets", () => {
-  const cases = [false, true].flatMap((bearer) =>
-    ["admin, owner", "owner"].map((role) => ({ bearer, role })),
-  );
-
-  it.each(cases)(
-    "does not inherit an active workspace (bearer=$bearer, role=$role)",
-    async ({ bearer, role }) => {
+  it.each(["admin, owner", "owner"])(
+    "does not inherit an active workspace for %s",
+    async (role) => {
       const ctx = await invitationSecurityFixture("owner");
-      const keys: Awaited<ReturnType<typeof createKey>>[] = [];
-      for (const permissions of [
-        { invitation: ["create"], member: ["delete"] },
-        null,
-      ]) {
-        keys.push(await createKey(ctx, ctx.actor.cookies, permissions));
-      }
+      const scoped = await createKey(ctx, ctx.actor.cookies, {
+        invitation: ["create"],
+        member: ["delete"],
+      });
+      const legacy = await createKey(ctx, ctx.actor.cookies, null);
       await db
         .update(schema.workspaceUserTable)
         .set({ role })
@@ -159,15 +154,12 @@ describe("API key invitation and removal targets", () => {
         );
       // A second canonical owner prevents the last-owner check from masking
       // an unauthorized removal if the key ever inherits a browser target.
-      const [otherOwner] = await db
-        .insert(schema.userTable)
-        .values({
-          id: randomUUID(),
-          email: "other-owner@example.com",
-          emailVerified: true,
-          name: "Other owner",
-        })
-        .returning();
+      const otherOwner = await insertFixture(schema.userTable, {
+        id: randomUUID(),
+        email: "other-owner@example.com",
+        emailVerified: true,
+        name: "Other owner",
+      });
       await db.insert(schema.workspaceUserTable).values({
         workspaceId: ctx.workspace.id,
         userId: otherOwner.id,
@@ -181,7 +173,10 @@ describe("API key invitation and removal targets", () => {
         .orderBy(schema.workspaceUserTable.id);
       const send = vi.spyOn(email, "sendWorkspaceInvitationEmail");
 
-      for (const key of keys) {
+      for (const [key, bearer] of [
+        [scoped, true],
+        [legacy, false],
+      ] as const) {
         const headers = {
           cookie: ctx.owner.cookies,
           ...(bearer

@@ -1,11 +1,11 @@
-import { toIsoDate } from "../markdown.js";
+import { byCreatedAt, toIsoDate } from "../dates.js";
 import type { ImportedComment, ImportedPerson } from "../types.js";
 import type { LinearComment } from "./client.js";
 import { toPerson } from "./people.js";
 
 const FALLBACK_AUTHOR = "Linear";
 
-export function commentAuthor(comment: LinearComment): ImportedPerson {
+function commentAuthor(comment: LinearComment): ImportedPerson {
   const user = toPerson(comment.user);
   if (user?.name) return user;
   const name = comment.botActor?.name?.trim() || FALLBACK_AUTHOR;
@@ -16,9 +16,7 @@ export function groupComments(
   comments: LinearComment[],
 ): Map<string, ImportedComment[]> {
   const byIssue = new Map<string, ImportedComment[]>();
-  const ordered = [...comments].sort(
-    (a, b) => timestamp(a.createdAt) - timestamp(b.createdAt),
-  );
+  const ordered = [...comments].sort(byCreatedAt);
 
   for (const comment of ordered) {
     const issueId = comment.issue?.id;
@@ -34,9 +32,4 @@ export function groupComments(
   }
 
   return byIssue;
-}
-
-function timestamp(value: string | null): number {
-  const parsed = value ? Date.parse(value) : Number.NaN;
-  return Number.isNaN(parsed) ? 0 : parsed;
 }

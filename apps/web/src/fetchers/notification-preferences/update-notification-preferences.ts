@@ -1,43 +1,21 @@
-import { getApiUrl } from "@/fetchers/get-api-url";
+import { client } from "@kaneo/libs";
 import { HttpError } from "@/lib/http-error";
 import type { NotificationPreferences } from "./get-notification-preferences";
+import type { InferRequestType } from "hono/client";
 
-export type UpdateNotificationPreferencesRequest = {
-  emailEnabled?: boolean;
-  ntfyEnabled?: boolean;
-  ntfyServerUrl?: string | null;
-  ntfyTopic?: string | null;
-  ntfyToken?: string | null;
-  gotifyEnabled?: boolean;
-  gotifyServerUrl?: string | null;
-  gotifyToken?: string | null;
-  webhookEnabled?: boolean;
-  webhookUrl?: string | null;
-  webhookSecret?: string | null;
-  taskAssignmentEnabled?: boolean;
-  taskCommentEnabled?: boolean;
-  taskStatusChangeEnabled?: boolean;
-  dueDateReminderEnabled?: boolean;
-  dueDateReminderLeadTimeMinutes?: number;
-};
+export type UpdateNotificationPreferencesRequest = InferRequestType<
+  (typeof client)["notification-preferences"]["$put"]
+>["json"];
 
 async function updateNotificationPreferences(
   json: UpdateNotificationPreferencesRequest,
 ): Promise<NotificationPreferences> {
-  const response = await fetch(getApiUrl("/notification-preferences"), {
-    body: JSON.stringify(json),
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    method: "PUT",
-  });
-
+  const response = await client["notification-preferences"].$put({ json });
   if (!response.ok) {
     throw await HttpError.fromResponse(response);
   }
 
-  return (await response.json()) as NotificationPreferences;
+  return response.json();
 }
 
 export default updateNotificationPreferences;

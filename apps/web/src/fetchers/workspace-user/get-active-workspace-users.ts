@@ -1,7 +1,7 @@
 import { requireRecordList } from "@/fetchers/require-record-list";
 import { authClient } from "@/lib/auth-client";
 
-export type GetActiveWorkspaceUsersRequest = {
+type GetActiveWorkspaceUsersRequest = {
   workspaceId: string;
 };
 

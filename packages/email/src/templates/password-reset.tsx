@@ -1,4 +1,3 @@
-import React from "react";
 import { EmailButton } from "../components/email-button";
 import { EmailFooter } from "../components/email-footer";
 import { EmailIntro } from "../components/email-intro";
@@ -12,8 +11,6 @@ import {
 } from "../components/request-details";
 import { passwordResetReason } from "../components/security-reasons";
 import { emailHtmlLang, resolveEmailLocale } from "./resolve-locale";
-
-void React;
 
 export type PasswordResetEmailProps = RequestContext & {
   resetLink: string;
@@ -31,7 +28,6 @@ const messages = {
     subtitleDefault:
       "Use the button below to choose a new password. The link works once and expires in 1 hour.",
     cta: "Reset password",
-    fallback: "Button not working? Paste this link into your browser:",
     ignoreTitle: "Didn't ask for this?",
     ignore:
       "You can ignore this email. Your password stays the same until someone opens this link and sets a new one.",
@@ -46,7 +42,6 @@ const messages = {
     subtitleDefault:
       "Brug knappen nedenfor til at vælge en ny adgangskode. Linket virker én gang og udløber om 1 time.",
     cta: "Nulstil adgangskode",
-    fallback: "Virker knappen ikke? Indsæt dette link i din browser:",
     ignoreTitle: "Har du ikke bedt om dette?",
     ignore:
       "Du kan ignorere denne e-mail. Din adgangskode forbliver den samme, indtil nogen åbner linket og vælger en ny.",
@@ -61,8 +56,6 @@ const messages = {
     subtitleDefault:
       "Verwende die Schaltfläche unten, um ein neues Passwort festzulegen. Der Link funktioniert nur einmal und läuft in 1 Stunde ab.",
     cta: "Passwort zurücksetzen",
-    fallback:
-      "Schaltfläche funktioniert nicht? Füge diesen Link in deinen Browser ein:",
     ignoreTitle: "Du hast das nicht angefordert?",
     ignore:
       "Dann kannst du diese E-Mail ignorieren. Dein Passwort bleibt gleich, bis jemand diesen Link öffnet und ein neues festlegt.",
@@ -77,7 +70,6 @@ const messages = {
     subtitleDefault:
       "Hãy dùng nút bên dưới để đặt mật khẩu mới. Liên kết chỉ dùng được một lần và hết hạn sau 1 giờ.",
     cta: "Đặt lại mật khẩu",
-    fallback: "Nút không hoạt động? Dán liên kết này vào trình duyệt:",
     ignoreTitle: "Bạn không yêu cầu điều này?",
     ignore:
       "Bạn có thể bỏ qua email này. Mật khẩu của bạn sẽ giữ nguyên cho đến khi có người mở liên kết này và đặt mật khẩu mới.",
@@ -92,8 +84,6 @@ const messages = {
     subtitleDefault:
       "下のボタンから新しいパスワードを設定してください。リンクは1回のみ有効で、1時間で有効期限が切れます。",
     cta: "パスワードをリセット",
-    fallback:
-      "ボタンが機能しない場合は、このリンクをブラウザに貼り付けてください：",
     ignoreTitle: "心当たりがありませんか？",
     ignore:
       "このメールは無視してかまいません。誰かがこのリンクを開いて新しいパスワードを設定しない限り、パスワードは変更されません。",
@@ -107,7 +97,6 @@ const messages = {
     subtitleDefault:
       "請點選下方按鈕設定新密碼。連結只能使用一次，並將在 1 小時後失效。",
     cta: "重設密碼",
-    fallback: "按鈕無法使用？請將此連結貼到瀏覽器：",
     ignoreTitle: "沒有提出這項要求？",
     ignore:
       "你可以忽略這封郵件。在有人開啟此連結並設定新密碼之前，你的密碼都不會變更。",
@@ -142,7 +131,7 @@ const PasswordResetEmail = ({
       <EmailButton href={resetLink} icon="key-round-light">
         {copy.cta}
       </EmailButton>
-      <FallbackLink label={copy.fallback} href={resetLink} />
+      <FallbackLink locale={emailLocale} href={resetLink} />
       <RequestDetails
         locale={emailLocale}
         email={email}

@@ -1,85 +1,34 @@
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
-import { runInNewContext } from "node:vm";
-import { describe, expect, it } from "vite-plus/test";
-import {
-  createImportMap,
-  createSharedModuleShim,
-  exportableNames,
-  sharedModuleFileName,
-  sharedModuleUrl,
-} from "./shared-module-shims";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { createImportMap, createSharedModuleShim } from "./shared-module-shims";
 
 const GLOBAL = "__KANEO_SHARED_MODULES__";
 
-describe("sharedModuleFileName", () => {
-  it.each([
-    ["react", "react.js"],
-    ["react/jsx-runtime", "react-jsx-runtime.js"],
-    ["react/jsx-dev-runtime", "react-jsx-dev-runtime.js"],
-    ["react-dom", "react-dom.js"],
-    ["@tanstack/react-query", "tanstack-react-query.js"],
-  ])("maps %s to %s", (specifier, fileName) => {
-    expect(sharedModuleFileName(specifier)).toBe(fileName);
-  });
-});
-
-describe("exportableNames", () => {
-  it("keeps sorted identifiers and drops default, __esModule and invalid keys", () => {
-    expect(
-      exportableNames([
-        "useState",
-        "default",
-        "__esModule",
-        "Children",
-        "not-valid",
-        "1abc",
-        "delete",
-        "$value",
-        "useState",
-      ]),
-    ).toEqual(["$value", "Children", "useState"]);
-  });
-});
-
 describe("createSharedModuleShim", () => {
-  it("re-exports the host module from the shared global", () => {
+  it("exports the same default and named values the host installed", async () => {
+    const host = {
+      default: { marker: true },
+      useState: () => "state",
+      __esModule: true,
+      "invalid-key": 1,
+      delete: 2,
+    };
     const shim = createSharedModuleShim(
       "react",
-      ["default", "useEffect", "useState", "__esModule"],
+      [...Object.keys(host), "useState"],
       GLOBAL,
     );
-
-    expect(shim).toEqual({
-      specifier: "react",
-      fileName: "react.js",
-      source: [
-        `const m = globalThis.${GLOBAL}["react"];`,
-        "export default m.default ?? m;",
-        "export const { useEffect, useState } = m;",
-        "",
-      ].join("\n"),
-    });
-  });
-
-  it("evaluates to the same values the host installed", () => {
-    const host = { default: { marker: true }, useState: () => "state" };
-    const shim = createSharedModuleShim("react", Object.keys(host), GLOBAL);
-    const script = shim.source
-      .replace(
-        "export default m.default ?? m;",
-        "globalThis.out = m.default ?? m;",
-      )
-      .replace("export const {", "const {")
-      .concat("globalThis.named = { useState };");
-    const context: Record<string, unknown> = {
-      [GLOBAL]: { react: host },
-    };
-
-    runInNewContext(script, context);
-
-    expect(context.out).toBe(host.default);
-    expect(context.named).toEqual({ useState: host.useState });
+    vi.stubGlobal(GLOBAL, { react: host });
+    try {
+      const url = `data:text/javascript,${encodeURIComponent(shim.source)}`;
+      const shared = await import(/* @vite-ignore */ url);
+      expect(shared.default).toBe(host.default);
+      expect(Object.keys(shared)).not.toContain("__esModule");
+      expect(shared.useState).toBe(host.useState);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("is left untouched by the runtime environment renderer", () => {
@@ -113,25 +62,18 @@ describe("createSharedModuleShim", () => {
 });
 
 describe("createImportMap", () => {
-  const shims = [
-    { specifier: "react", fileName: "react.js" },
-    { specifier: "@tanstack/react-query", fileName: "tanstack-react-query.js" },
-  ];
-
   it("maps each specifier to its shim under the base path", () => {
+    const shims = ["react", "react/jsx-runtime", "@tanstack/react-query"].map(
+      (specifier) => createSharedModuleShim(specifier, [], GLOBAL),
+    );
     expect(createImportMap(shims, "/")).toEqual({
       imports: {
         react: "/plugin-runtime/react.js",
+        "react/jsx-runtime": "/plugin-runtime/react-jsx-runtime.js",
         "@tanstack/react-query": "/plugin-runtime/tanstack-react-query.js",
       },
     });
-  });
-
-  it("respects a nested base with or without a trailing slash", () => {
-    expect(sharedModuleUrl("/kaneo/", "react.js")).toBe(
-      "/kaneo/plugin-runtime/react.js",
-    );
-    expect(sharedModuleUrl("/kaneo", "react.js")).toBe(
+    expect(createImportMap(shims, "/kaneo").imports.react).toBe(
       "/kaneo/plugin-runtime/react.js",
     );
   });

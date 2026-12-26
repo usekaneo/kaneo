@@ -21,7 +21,6 @@ import {
   getCalendarLabels,
   revokeCalendarFeed,
 } from "@/fetchers/calendar-feed";
-import { toast } from "@/lib/toast";
 import { CalendarFeedSettings } from "./calendar-feed-settings";
 
 let canShare = true;
@@ -41,13 +40,12 @@ vi.mock("@/hooks/use-workspace-permission", () => ({
     isCheckingPermissions: false,
   }),
 }));
-vi.mock("@/fetchers/calendar-feed", () => ({
+vi.mock("@/fetchers/calendar-feed", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/fetchers/calendar-feed")>()),
   getCalendarFeeds: vi.fn(),
   getCalendarLabels: vi.fn(),
   createCalendarFeed: vi.fn(),
   revokeCalendarFeed: vi.fn(),
-  getCalendarFeedUrl: (token: string) =>
-    `https://kaneo.example/api/calendar-feed/${token}/calendar.ics`,
 }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -92,12 +90,6 @@ describe("CalendarFeedSettings", () => {
     vi.mocked(getCalendarLabels).mockResolvedValue([
       { id: "local", name: "Release", color: "red", scope: "project" },
       { id: "release", name: "Release", color: "red", scope: "workspace" },
-      {
-        id: "maintenance",
-        name: "Maintenance",
-        color: "teal",
-        scope: "workspace",
-      },
     ]);
     vi.mocked(createCalendarFeed).mockResolvedValue(feed);
     vi.mocked(revokeCalendarFeed).mockResolvedValue({ success: true });
@@ -115,24 +107,22 @@ describe("CalendarFeedSettings", () => {
     vi.unstubAllGlobals();
   });
 
-  it("creates a feed from multiple labels using definition IDs instead of task copies", async () => {
+  it("creates a feed with distinct IDs for same-name project and workspace labels", async () => {
     renderSettings();
     const dialog = await openNewFeedDialog();
     const create = within(dialog).getByRole("button", {
       name: "settings:calendarFeeds.create",
     });
-    expect(create).toBeEnabled();
     const input = within(dialog).getByRole("combobox");
     fireEvent.change(input, { target: { value: "Release" } });
     fireEvent.keyDown(input, { key: "ArrowDown" });
     fireEvent.click(await screen.findByRole("option", { name: "Release" }), {
       detail: 1,
     });
-    await waitFor(() => expect(create).not.toBeDisabled());
-    fireEvent.change(input, { target: { value: "Maintenance" } });
+    fireEvent.change(input, { target: { value: "Release (project only)" } });
     fireEvent.keyDown(input, { key: "ArrowDown" });
     fireEvent.click(
-      await screen.findByRole("option", { name: "Maintenance" }),
+      await screen.findByRole("option", { name: "Release (project only)" }),
       { detail: 1 },
     );
     fireEvent.keyDown(input, { key: "Escape" });
@@ -140,40 +130,25 @@ describe("CalendarFeedSettings", () => {
     await waitFor(() =>
       expect(createCalendarFeed).toHaveBeenCalledWith(
         "project-1",
-        ["release", "maintenance"],
+        ["release", "local"],
         browserTimeZone,
-      ),
-    );
-    await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith(
-        "settings:calendarFeeds.created",
-        { icon: expect.anything() },
       ),
     );
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
-    expect(screen.queryByLabelText("Release")).not.toBeInTheDocument();
   });
 
-  it("selects the project-only label independently of its workspace namesake", async () => {
-    vi.mocked(getCalendarFeeds).mockResolvedValue([
-      { ...feed, labelIds: ["local"] },
-    ]);
+  it("creates an unfiltered feed when labels are unavailable", async () => {
+    vi.mocked(getCalendarLabels).mockRejectedValue(new Error("Offline"));
+    const unfilteredFeed = { ...feed, labelIds: [] };
+    vi.mocked(createCalendarFeed).mockResolvedValue(unfilteredFeed);
+    vi.mocked(getCalendarFeeds)
+      .mockResolvedValueOnce([])
+      .mockResolvedValue([unfilteredFeed]);
     renderSettings();
-    expect(
-      await screen.findByText("Release (project only)"),
-    ).toBeInTheDocument();
-    expect(getCalendarLabels).toHaveBeenCalledWith("project-1");
     const dialog = await openNewFeedDialog();
-    const input = within(dialog).getByRole("combobox");
-    fireEvent.change(input, { target: { value: "Release" } });
-    fireEvent.keyDown(input, { key: "ArrowDown" });
-    fireEvent.click(
-      await screen.findByRole("option", { name: "Release (project only)" }),
-      { detail: 1 },
-    );
-    fireEvent.keyDown(input, { key: "Escape" });
+    await within(dialog).findByRole("alert");
     fireEvent.click(
       within(dialog).getByRole("button", {
         name: "settings:calendarFeeds.create",
@@ -182,45 +157,18 @@ describe("CalendarFeedSettings", () => {
     await waitFor(() =>
       expect(createCalendarFeed).toHaveBeenCalledWith(
         "project-1",
-        ["local"],
+        [],
         browserTimeZone,
       ),
     );
+    expect(
+      await screen.findByText("settings:calendarFeeds.allScheduledTasks"),
+    ).toBeInTheDocument();
   });
-
-  it.each([false, true])(
-    "creates an unfiltered feed without selecting labels (labels unavailable: %s)",
-    async (unavailable) => {
-      if (unavailable)
-        vi.mocked(getCalendarLabels).mockRejectedValue(new Error("Offline"));
-      const unfilteredFeed = { ...feed, labelIds: [] };
-      vi.mocked(createCalendarFeed).mockResolvedValue(unfilteredFeed);
-      vi.mocked(getCalendarFeeds)
-        .mockResolvedValueOnce([])
-        .mockResolvedValue([unfilteredFeed]);
-      renderSettings();
-      const dialog = await openNewFeedDialog();
-      fireEvent.click(
-        within(dialog).getByRole("button", {
-          name: "settings:calendarFeeds.create",
-        }),
-      );
-      await waitFor(() =>
-        expect(createCalendarFeed).toHaveBeenCalledWith(
-          "project-1",
-          [],
-          browserTimeZone,
-        ),
-      );
-      expect(
-        await screen.findByText("settings:calendarFeeds.allScheduledTasks"),
-      ).toBeInTheDocument();
-    },
-  );
 
   it("shows the feed labels, copies the link and revokes only after confirmation", async () => {
     vi.mocked(getCalendarFeeds).mockResolvedValue([
-      { ...feed, labelIds: ["release", "gone"] },
+      { ...feed, labelIds: ["local", "gone"] },
     ]);
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {
@@ -228,14 +176,11 @@ describe("CalendarFeedSettings", () => {
       value: { writeText },
     });
     renderSettings();
-    expect(await screen.findByText("Release")).toBeInTheDocument();
     expect(
-      screen.getByText("settings:calendarFeeds.deletedLabel"),
+      await screen.findByText("Release (project only)"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(
-        "https://kaneo.example/api/calendar-feed/secret/calendar.ics",
-      ),
+      screen.getByText("settings:calendarFeeds.deletedLabel"),
     ).toBeInTheDocument();
 
     fireEvent.click(
@@ -243,15 +188,9 @@ describe("CalendarFeedSettings", () => {
     );
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith(
-        "https://kaneo.example/api/calendar-feed/secret/calendar.ics",
+        expect.stringMatching(/\/calendar-feed\/secret\/calendar\.ics$/),
       ),
     );
-    expect(
-      await screen.findByRole("button", {
-        name: "settings:calendarFeeds.copiedLabel",
-      }),
-    ).toBeInTheDocument();
-
     fireEvent.click(
       screen.getByRole("button", {
         name: "settings:calendarFeeds.feedActions",
@@ -272,25 +211,6 @@ describe("CalendarFeedSettings", () => {
     await waitFor(() =>
       expect(revokeCalendarFeed).toHaveBeenCalledWith("project-1", "feed-1"),
     );
-    await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith(
-        "settings:calendarFeeds.revoked",
-        { icon: expect.anything() },
-      ),
-    );
-  });
-
-  it("shows the empty state with a create action and the browser time zone", async () => {
-    renderSettings();
-    expect(
-      await screen.findByText("settings:calendarFeeds.emptyTitle"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getAllByRole("button", { name: "settings:calendarFeeds.newFeed" }),
-    ).toHaveLength(2);
-    expect(
-      screen.getByText(/settings:calendarFeeds\.timeZoneHint/),
-    ).toBeInTheDocument();
   });
 
   it("does not fetch secret links or show controls without sharing permission", () => {

@@ -364,7 +364,8 @@
 					"failed": "Couldn't invite {{email}}: {{message}}",
 					"invalidEmail": "Enter a valid email address",
 					"remove": "Remove email {{index}}",
-					"sent_other": "{{count}} invitations sent",
+					"sent_one": "Đã gửi {{count}} lời mời",
+					"sent_other": "Đã gửi {{count}} lời mời",
 					"skip": "Skip for now"
 				},
 				"plan": {
@@ -423,11 +424,13 @@
 				"title": "Mời nhóm của bạn",
 				"description": "Họ sẽ nhận được email để tham gia {{name}}. Bỏ qua bước này nếu bạn muốn xem qua trước.",
 				"label": "Email của đồng đội",
+				"send_one": "Gửi {{count}} lời mời",
 				"send_other": "Gửi {{count}} lời mời",
 				"sendNone": "Gửi lời mời"
 			},
 			"plan": {
 				"title": "Bạn muốn bắt đầu thế nào?",
+				"descriptionTrial_one": "Mọi gói đều bao gồm dự án và công việc không giới hạn. Dùng thử {{name}} miễn phí trong {{count}} ngày, hoặc đăng ký ngay.",
 				"descriptionTrial_other": "Mọi gói đều bao gồm dự án và công việc không giới hạn. Dùng thử {{name}} miễn phí trong {{count}} ngày, hoặc đăng ký ngay.",
 				"choose": "Chọn gói",
 				"description": {
@@ -446,8 +449,10 @@
 				"description": "Đây là những gì chúng tôi đã thiết lập. Bạn có thể thay đổi bất cứ lúc nào.",
 				"workspace": "Không gian làm việc",
 				"project": "Dự án đầu tiên",
+				"projectValue_one": "{{name}}, với {{count}} công việc mẫu",
 				"projectValue_other": "{{name}}, với {{count}} công việc mẫu",
 				"invitations": "Lời mời",
+				"invitationsValue_one": "Đã gửi cho {{count}} người",
 				"invitationsValue_other": "Đã gửi cho {{count}} người",
 				"open": "Mở {{name}}"
 			},
@@ -706,8 +711,11 @@
 			"loadFailed": "Không thể tải cài đặt thông báo.",
 			"onlyInKaneo": "Chỉ trong Kaneo",
 			"optional": "Không bắt buộc",
+			"projectCount_one": "{{count}} dự án",
 			"projectCount_other": "{{count}} dự án",
+			"reminderLeadTimeUnitDaysBefore_one": "ngày trước",
 			"reminderLeadTimeUnitDaysBefore_other": "ngày trước",
+			"reminderLeadTimeUnitHoursBefore_one": "giờ trước",
 			"reminderLeadTimeUnitHoursBefore_other": "giờ trước",
 			"reminderLeadTimeUnitLabel": "Đơn vị nhắc nhở",
 			"ruleActiveDescription": "Tắt để tạm dừng không gian làm việc này và giữ nguyên thiết lập.",
@@ -886,6 +894,7 @@
 			"emptyTitle": "Chưa có vai trò nào",
 			"emptyDescription": "Các vai trò mặc định sẽ xuất hiện ở đây khi được khởi tạo cho không gian làm việc này.",
 			"defaultBadge": "Mặc định",
+			"permissionCount_one": "{{count}} quyền",
 			"permissionCount_other": "{{count}} quyền",
 			"nameLabel": "Tên",
 			"nameHint": "Chữ thường. Không thể thay đổi sau này.",
@@ -1202,7 +1211,9 @@
 			"configure": "Cấu hình",
 			"done": "Xong",
 			"turnedOffByAdmin": "Turned off by an administrator",
-			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status."
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status.",
+			"loadError": "Không thể tải tích hợp này.",
+			"retry": "Thử lại"
 		},
 		"projectVisibility": {
 			"pageTitle": "Chế độ hiển thị dự án",
@@ -1676,7 +1687,8 @@
 				"admin": "Quản trị viên",
 				"user": "User"
 			},
-			"searchCount_other": "{{count}} matching users",
+			"searchCount_one": "{{count}} người dùng phù hợp",
+			"searchCount_other": "{{count}} người dùng phù hợp",
 			"searchLabel": "Search users",
 			"searchPlaceholder": "Tìm theo tên hoặc email",
 			"status": {
@@ -1948,7 +1960,8 @@
 			},
 			"processedBy": "Payments are securely processed by Creem. Prices exclude tax where applicable.",
 			"renews": "Renews",
-			"seats_other": "{{count}} seats",
+			"seats_one": "{{count}} chỗ",
+			"seats_other": "{{count}} chỗ",
 			"starting": "Starting...",
 			"status": {
 				"active": "Active",
@@ -1965,12 +1978,14 @@
 				"expiredDescription": "Subscribe to a plan below to keep creating and editing. Your data stays safe and exportable in the meantime.",
 				"expiredTitle": "Your trial has ended",
 				"noDate": "Choose a plan below to continue after your trial.",
+				"badgeDaysLeft_one": "Còn {{count}} ngày",
 				"badgeDaysLeft_other": "Còn {{count}} ngày"
 			},
 			"trialCard": {
 				"activeDescription": "Upgrade anytime to keep your workspace after the trial.",
 				"choosePlan": "Choose a plan",
-				"daysLeft_other": "{{count}} days left in trial",
+				"daysLeft_one": "Còn {{count}} ngày dùng thử",
+				"daysLeft_other": "Còn {{count}} ngày dùng thử",
 				"dismiss": "Dismiss",
 				"ended": "Trial ended",
 				"endingDescription": "Pick a plan now so your team isn't interrupted.",
@@ -2080,6 +2095,7 @@
 			"joinAnd": "và",
 			"joinOr": "hoặc",
 			"kaneoToProvider": "Kaneo sang {{provider}}",
+			"pausedSummary_one": "{{count}} công việc đã ngừng đồng bộ vì không còn khớp với quy tắc đồng bộ.",
 			"pausedSummary_other": "{{count}} công việc đã ngừng đồng bộ vì không còn khớp với quy tắc đồng bộ.",
 			"providerToKaneo": "{{provider}} sang Kaneo",
 			"reviewPaused": "Xem lại",
@@ -2146,7 +2162,8 @@
 			"members": {
 				"actions": "Actions for {{name}}",
 				"add": "Add member",
-				"count_other": "{{count}} members",
+				"count_one": "{{count}} thành viên",
+				"count_other": "{{count}} thành viên",
 				"description": "Change roles, project access, and ownership, even if you aren't a member of this workspace.",
 				"editAccess": "Change project access for {{name}} ({{access}})",
 				"empty": "This workspace has no members.",
@@ -2162,7 +2179,8 @@
 			"previous": "Previous",
 			"refreshing": "Refreshing workspaces",
 			"retry": "Retry",
-			"searchCount_other": "{{count}} matching workspaces",
+			"searchCount_one": "{{count}} không gian làm việc phù hợp",
+			"searchCount_other": "{{count}} không gian làm việc phù hợp",
 			"searchLabel": "Search workspaces",
 			"searchPlaceholder": "Tìm theo tên hoặc slug",
 			"subtitle": "Mọi không gian làm việc trên phiên bản Kaneo này, kể cả những nơi bạn không tham gia.",
@@ -2207,10 +2225,14 @@
 				"whereToFind": "Where to find it"
 			},
 			"counts": {
-				"columns_other": "{{count, number}} columns",
-				"comments_other": "{{count, number}} comments",
-				"labels_other": "{{count, number}} labels",
-				"tasks_other": "{{count, number}} tasks"
+				"columns_one": "{{count, number}} cột",
+				"columns_other": "{{count, number}} cột",
+				"comments_one": "{{count, number}} bình luận",
+				"comments_other": "{{count, number}} bình luận",
+				"labels_one": "{{count, number}} nhãn",
+				"labels_other": "{{count, number}} nhãn",
+				"tasks_one": "{{count, number}} công việc",
+				"tasks_other": "{{count, number}} công việc"
 			},
 			"entry": {
 				"createProjectLink": "Import your projects",
@@ -2271,7 +2293,8 @@
 			"retry": "Try again",
 			"run": {
 				"failedBadge": "Failed",
-				"failedNames_other": "{{names, list}} failed, so nothing was created for them.",
+				"failedNames_one": "Không thể nhập {{names, list}} nên không có dữ liệu nào được tạo cho các mục này.",
+				"failedNames_other": "Không thể nhập {{names, list}} nên không có dữ liệu nào được tạo cho các mục này.",
 				"failedTitle": "Import failed",
 				"finishedNote": "Imported tasks did not send notifications. Comments keep their original author and date.",
 				"finishedNoteNoComments": "Imported tasks did not send notifications.",
@@ -2291,11 +2314,13 @@
 				"queued": "Queued",
 				"started": "Started {{time}}",
 				"starting": "Starting",
-				"took_other": "Took {{count}} minutes",
+				"took_one": "Mất {{count}} phút",
+				"took_other": "Mất {{count}} phút",
 				"tookUnderMinute": "Took less than a minute",
 				"totals": "{{parts, list}} imported",
 				"waiting": "Waiting",
-				"warnings_other": "{{count}} warnings"
+				"warnings_one": "{{count}} cảnh báo",
+				"warnings_other": "{{count}} cảnh báo"
 			},
 			"select": {
 				"back": "Back",
@@ -2344,7 +2369,8 @@
 				"imported": "Imported",
 				"importing": "Importing {{current}} of {{total}}",
 				"partial": "{{done}} of {{total}} imported",
-				"warnings_other": "Done with {{count}} warnings"
+				"warnings_one": "Hoàn tất với {{count}} cảnh báo",
+				"warnings_other": "Hoàn tất với {{count}} cảnh báo"
 			},
 			"steps": {
 				"connect": "Connect",
@@ -2373,42 +2399,60 @@
 			},
 			"units": {
 				"board": {
-					"allImported_other": "All {{count}} boards imported.",
+					"allImported_one": "Đã nhập tất cả {{count}} bảng.",
+					"allImported_other": "Đã nhập tất cả {{count}} bảng.",
 					"empty": "No boards found. Check that this key can see the boards you want to import.",
-					"found_other": "{{count}} boards found. Each one you pick becomes a new project in {{workspace}}.",
-					"importButton_other": "Import {{count}} boards",
+					"found_one": "Tìm thấy {{count}} bảng. Mỗi bảng bạn chọn sẽ trở thành một dự án mới trong {{workspace}}.",
+					"found_other": "Tìm thấy {{count}} bảng. Mỗi bảng bạn chọn sẽ trở thành một dự án mới trong {{workspace}}.",
+					"importButton_one": "Nhập {{count}} bảng",
+					"importButton_other": "Nhập {{count}} bảng",
 					"limit": "Pick up to {{max}} boards per import.",
 					"pick": "Pick the boards to bring over.",
-					"progress_other": "{{done}} of {{count}} boards imported",
-					"runTitle_other": "{{source}}, {{count}} boards",
+					"progress_one": "Đã nhập {{done}} trong số {{count}} bảng",
+					"progress_other": "Đã nhập {{done}} trong số {{count}} bảng",
+					"runTitle_one": "{{source}}, {{count}} bảng",
+					"runTitle_other": "{{source}}, {{count}} bảng",
 					"section": "Boards",
-					"someImported_other": "{{done}} of {{count}} boards imported.",
+					"someImported_one": "Đã nhập {{done}} trong số {{count}} bảng.",
+					"someImported_other": "Đã nhập {{done}} trong số {{count}} bảng.",
 					"step": "Choose boards"
 				},
 				"project": {
-					"allImported_other": "All {{count}} projects imported.",
+					"allImported_one": "Đã nhập tất cả {{count}} dự án.",
+					"allImported_other": "Đã nhập tất cả {{count}} dự án.",
 					"empty": "No projects found. Check that this key can see the projects you want to import.",
-					"found_other": "{{count}} projects found. Each one you pick becomes a new project in {{workspace}}.",
-					"importButton_other": "Import {{count}} projects",
+					"found_one": "Tìm thấy {{count}} dự án. Mỗi dự án bạn chọn sẽ trở thành một dự án mới trong {{workspace}}.",
+					"found_other": "Tìm thấy {{count}} dự án. Mỗi dự án bạn chọn sẽ trở thành một dự án mới trong {{workspace}}.",
+					"importButton_one": "Nhập {{count}} dự án",
+					"importButton_other": "Nhập {{count}} dự án",
 					"limit": "Pick up to {{max}} projects per import.",
 					"pick": "Pick the projects to bring over.",
-					"progress_other": "{{done}} of {{count}} projects imported",
-					"runTitle_other": "{{source}}, {{count}} projects",
+					"progress_one": "Đã nhập {{done}} trong số {{count}} dự án",
+					"progress_other": "Đã nhập {{done}} trong số {{count}} dự án",
+					"runTitle_one": "{{source}}, {{count}} dự án",
+					"runTitle_other": "{{source}}, {{count}} dự án",
 					"section": "Projects",
-					"someImported_other": "{{done}} of {{count}} projects imported.",
+					"someImported_one": "Đã nhập {{done}} trong số {{count}} dự án.",
+					"someImported_other": "Đã nhập {{done}} trong số {{count}} dự án.",
 					"step": "Choose projects"
 				},
 				"team": {
-					"allImported_other": "All {{count}} teams imported.",
+					"allImported_one": "Đã nhập tất cả {{count}} nhóm.",
+					"allImported_other": "Đã nhập tất cả {{count}} nhóm.",
 					"empty": "No teams found. Check that this key can see the teams you want to import.",
-					"found_other": "{{count}} teams found. Each one you pick becomes a new project in {{workspace}}.",
-					"importButton_other": "Import {{count}} teams",
+					"found_one": "Tìm thấy {{count}} nhóm. Mỗi nhóm bạn chọn sẽ trở thành một dự án mới trong {{workspace}}.",
+					"found_other": "Tìm thấy {{count}} nhóm. Mỗi nhóm bạn chọn sẽ trở thành một dự án mới trong {{workspace}}.",
+					"importButton_one": "Nhập {{count}} nhóm",
+					"importButton_other": "Nhập {{count}} nhóm",
 					"limit": "Pick up to {{max}} teams per import.",
 					"pick": "Pick the teams to bring over.",
-					"progress_other": "{{done}} of {{count}} teams imported",
-					"runTitle_other": "{{source}}, {{count}} teams",
+					"progress_one": "Đã nhập {{done}} trong số {{count}} nhóm",
+					"progress_other": "Đã nhập {{done}} trong số {{count}} nhóm",
+					"runTitle_one": "{{source}}, {{count}} nhóm",
+					"runTitle_other": "{{source}}, {{count}} nhóm",
 					"section": "Teams",
-					"someImported_other": "{{done}} of {{count}} teams imported.",
+					"someImported_one": "Đã nhập {{done}} trong số {{count}} nhóm.",
+					"someImported_other": "Đã nhập {{done}} trong số {{count}} nhóm.",
 					"step": "Choose teams"
 				}
 			},
@@ -2448,7 +2492,6 @@
 			},
 			"optional": "Không bắt buộc",
 			"postWhen": "Đăng khi",
-			"retry": "Thử lại",
 			"saveChanges": "Lưu thay đổi",
 			"savedUrlPlaceholder": "Đã lưu. Dán URL mới để thay thế.",
 			"webhookUrlLabel": "URL webhook"
@@ -2476,14 +2519,12 @@
 			"importTitle": "Nhập các issue đang mở",
 			"issuesSection": "Issue",
 			"lastImport": "Lần nhập gần nhất: tạo {{imported}}, cập nhật {{updated}}, bỏ qua {{skipped}}.",
-			"loadError": "Không thể tải tích hợp này.",
 			"pausedHint": "Đồng bộ đang tạm dừng. Kết nối lại để tiếp tục.",
 			"projectSection": "Dự án",
 			"reconnect": "Kết nối lại",
 			"repositoryPathInvalid": "Nhập kho lưu trữ theo dạng owner/name.",
 			"repositoryPathLabel": "Kho lưu trữ",
 			"repositorySection": "Kho lưu trữ",
-			"retry": "Thử lại",
 			"saveToken": "Lưu token",
 			"showSecret": "Hiện khóa bí mật",
 			"signInDescription": "Dùng token có thể đọc dự án và các issue của dự án.",
@@ -2570,7 +2611,8 @@
 				"noRole": "No role",
 				"reason": "Reason: {{reason}}",
 				"createdWithRole": "Role: {{role}}",
-				"sessionCount_other": "{{count}} sessions",
+				"sessionCount_one": "{{count}} phiên",
+				"sessionCount_other": "{{count}} phiên",
 				"workspaceContents": "{{members}} members, {{projects}} projects",
 				"permissionsChanged": "{{added}} permissions added, {{removed}} removed"
 			},
@@ -2633,9 +2675,11 @@
 				"databaseDown": "Can't reach PostgreSQL ({{code}})",
 				"databaseVersion": "PostgreSQL {{version}}",
 				"latency": "{{ms}} ms",
-				"migrations_other": "{{count}} migrations applied",
+				"migrations_one": "Đã áp dụng {{count}} bản di chuyển dữ liệu",
+				"migrations_other": "Đã áp dụng {{count}} bản di chuyển dữ liệu",
 				"realtime": "Live updates",
-				"realtimeConnections_other": "{{count}} open connections on this instance",
+				"realtimeConnections_one": "{{count}} kết nối đang mở trên máy chủ này",
+				"realtimeConnections_other": "{{count}} kết nối đang mở trên máy chủ này",
 				"realtimeInMemory": "delivered in memory",
 				"realtimeNotStarted": "WebSockets haven't started",
 				"realtimeRedis": "shared with other instances through Redis",
@@ -2661,7 +2705,8 @@
 			},
 			"integrations": {
 				"available": "Available",
-				"connectedProjects_other": "Connected in {{count}} projects",
+				"connectedProjects_one": "Đã kết nối trong {{count}} dự án",
+				"connectedProjects_other": "Đã kết nối trong {{count}} dự án",
 				"connectedUnknown": "Project count unavailable",
 				"instanceSetup": {
 					"down": "GitHub App unavailable",
@@ -2755,7 +2800,8 @@
 			"listTitle": "All roles",
 			"loadError": "Roles could not be loaded.",
 			"noPermissions": "No permissions",
-			"permissionCount_other": "{{count}} permissions",
+			"permissionCount_one": "{{count}} quyền",
+			"permissionCount_other": "{{count}} quyền",
 			"permissions": {
 				"auditRead": "View the audit log",
 				"instanceSettings": "Change instance settings",
@@ -2780,7 +2826,8 @@
 				"error": "The role could not be saved.",
 				"updated": "Role updated"
 			},
-			"userCount_other": "{{count}} users",
+			"userCount_one": "{{count}} người dùng",
+			"userCount_other": "{{count}} người dùng",
 			"viewUsers": "View users"
 		},
 		"adminSettings": {
@@ -2810,7 +2857,8 @@
 		"adminWebhooks": {
 			"actions": "Actions for {{url}}",
 			"add": "Add webhook",
-			"attempts_other": "{{count}} attempts",
+			"attempts_one": "{{count}} lần thử",
+			"attempts_other": "{{count}} lần thử",
 			"categories": "Events",
 			"deleteTitle": "Delete webhook?",
 			"deliveries": "Recent deliveries",
@@ -3081,6 +3129,7 @@
 			},
 			"title": "Phím tắt",
 			"searchPlaceholder": "Tìm theo thao tác hoặc phím",
+			"results_one": "{{count}} kết quả",
 			"results_other": "{{count}} kết quả",
 			"noResults": "Không có phím tắt phù hợp",
 			"then": "rồi",
@@ -3089,6 +3138,7 @@
 		}
 	},
 	"notifications": {
+		"newCount_one": "{{count}} mới",
 		"newCount_other": "{{count}} mới",
 		"emptyTitle": "Chưa có thông báo nào",
 		"emptySubtitle": "Bạn sẽ thấy các cập nhật và hoạt động ở đây.",
@@ -3096,8 +3146,11 @@
 		"clearDialogTitle": "Xóa tất cả thông báo?",
 		"clearDialogDescription": "Thao tác này sẽ xóa vĩnh viễn tất cả thông báo. Bạn không thể hoàn tác hành động này.",
 		"reminderLeadTime": {
+			"minutes_one": "{{count}} phút",
 			"minutes_other": "{{count}} phút",
+			"hours_one": "{{count}} giờ",
 			"hours_other": "{{count}} giờ",
+			"days_one": "{{count}} ngày",
 			"days_other": "{{count}} ngày"
 		},
 		"events": {
@@ -3591,10 +3644,14 @@
 				"repeats": "Lặp lại",
 				"toggle": "Lặp lại",
 				"unit": {
+					"days_one": "ngày",
 					"days_other": "ngày",
 					"label": "Đơn vị",
+					"months_one": "tháng",
 					"months_other": "tháng",
+					"weeks_one": "tuần",
 					"weeks_other": "tuần",
+					"years_one": "năm",
 					"years_other": "năm"
 				}
 			}
@@ -3656,7 +3713,8 @@
 			"allCustomFieldValues": "All values",
 			"noCustomFieldValues": "No custom field values",
 			"noValuesUsedYet": "No values used yet",
-			"moreMembers_other": "{{count}} more people",
+			"moreMembers_one": "Thêm {{count}} người",
+			"moreMembers_other": "Thêm {{count}} người",
 			"quickFilterLabel": "Filter by assignee",
 			"unassigned": "Unassigned"
 		},
@@ -3694,6 +3752,7 @@
 		},
 		"archive": {
 			"success": "Đã lưu trữ {{count}} công việc",
+			"confirmTitle_one": "Lưu trữ {{count}} công việc đã hoàn thành?",
 			"confirmTitle_other": "Lưu trữ {{count}} công việc đã hoàn thành?",
 			"confirmDescription": "Chúng sẽ rời khỏi bảng và chuyển sang mục \"Đã lưu trữ\" trong Backlog."
 		},
@@ -3715,6 +3774,7 @@
 			"draft": "Bản nháp",
 			"open": "Đang mở",
 			"label": "Pull Request",
+			"count_one": "{{count}} PR",
 			"count_other": "{{count}} PR",
 			"closed": "Đã đóng"
 		},
@@ -3753,6 +3813,7 @@
 			"moveToBoardSuccess": "Đã chuyển {{count}} công việc sang bảng",
 			"moveToBoardError": "Không thể chuyển công việc sang bảng",
 			"delete": "Xóa công việc",
+			"deleteConfirmTitle_one": "Xóa {{count}} công việc?",
 			"deleteConfirmTitle_other": "Xóa {{count}} công việc?",
 			"deleteConfirmDescription": "Thao tác này sẽ xóa vĩnh viễn các công việc đã chọn và toàn bộ dữ liệu của chúng. Bạn không thể hoàn tác hành động này.",
 			"deleteSuccess": "Đã xóa {{count}} công việc",
@@ -3826,8 +3887,10 @@
 			"clear": "Xóa",
 			"setValue": "Đặt {{field}}…",
 			"noMatches": "Không có tùy chọn phù hợp",
+			"missingRequired_one": "{{count}} trường bắt buộc còn trống",
 			"missingRequired_other": "{{count}} trường bắt buộc còn trống",
 			"saveError": "Không thể lưu {{field}}",
+			"moreFields_one": "Thêm {{count}} trường",
 			"moreFields_other": "Thêm {{count}} trường",
 			"manage": "Quản lý trường"
 		},
@@ -3840,16 +3903,22 @@
 			"tryAgain": "Thử lại"
 		},
 		"recurrence": {
+			"daily_one": "Mỗi {{count}} ngày",
 			"daily_other": "Mỗi {{count}} ngày",
+			"monthly_one": "Mỗi {{count}} tháng",
 			"monthly_other": "Mỗi {{count}} tháng",
+			"weekly_one": "Mỗi {{count}} tuần",
 			"weekly_other": "Mỗi {{count}} tuần",
+			"yearly_one": "Mỗi {{count}} năm",
 			"yearly_other": "Mỗi {{count}} năm",
 			"onDays": "{{rule}} vào {{days}}"
 		},
 		"toolbar": {
 			"search": "Tìm công việc",
 			"clearSearch": "Xóa tìm kiếm",
+			"taskCount_one": "{{count}} công việc",
 			"taskCount_other": "{{count}} công việc",
+			"shownCount_one": "{{shown}} trên {{count}} công việc",
 			"shownCount_other": "{{shown}} trên {{count}} công việc"
 		},
 		"display": {
@@ -3885,10 +3954,13 @@
 			"pageUrlCopied": "Đã sao chép URL trang"
 		},
 		"due": {
+			"overdueDays_one": "Quá hạn {{count}} ngày",
 			"overdueDays_other": "Quá hạn {{count}} ngày",
+			"overdueWeeks_one": "Quá hạn {{count}} tuần",
 			"overdueWeeks_other": "Quá hạn {{count}} tuần",
 			"today": "Hôm nay",
 			"tomorrow": "Ngày mai",
+			"inDays_one": "Còn {{count}} ngày",
 			"inDays_other": "Còn {{count}} ngày",
 			"fullDate": "Hạn {{date}}"
 		},
@@ -3939,6 +4011,8 @@
 		},
 		"pageTitle": "Lời mời",
 		"pendingInvitations": "Lời mời đang chờ",
+		"accept": "Chấp nhận",
+		"decline": "Từ chối",
 		"acceptSubtitle": "Chấp nhận lời mời để tham gia không gian làm việc",
 		"noPendingTitle": "Không có lời mời đang chờ",
 		"noPendingDescription": "Bạn hiện không có lời mời tham gia không gian làm việc nào đang chờ.",
@@ -3990,6 +4064,7 @@
 			"placeholder": "Tìm công việc theo tiêu đề hoặc mã ngắn (ví dụ: DEP-23)...",
 			"hint": "Tìm kiếm trong tất cả dự án của không gian làm việc này. Dùng mã ngắn như DEP-23 để tìm công việc cụ thể.",
 			"searching": "Đang tìm kiếm...",
+			"resultsFound_one": "Tìm thấy {{count}} kết quả",
 			"resultsFound_other": "Tìm thấy {{count}} kết quả",
 			"noResultsTitle": "Không tìm thấy kết quả nào",
 			"noResultsDescription": "Hãy thử điều chỉnh từ khóa tìm kiếm hoặc tìm nội dung khác",
@@ -4033,17 +4108,20 @@
 			"pageTitle": "Home",
 			"projects": {
 				"all": "All projects",
-				"tasks_other": "{{count}} tasks",
+				"tasks_one": "{{count}} công việc",
+				"tasks_other": "{{count}} công việc",
 				"title": "Your projects",
 				"loadError": "Projects couldn't be loaded."
 			},
 			"upNext": {
-				"assigned_other": "{{count}} assigned to you",
+				"assigned_one": "{{count}} công việc được giao cho bạn",
+				"assigned_other": "{{count}} công việc được giao cho bạn",
 				"title": "Up next",
 				"viewAll": "View all"
 			},
 			"week": {
-				"more_other": "+{{count}} more",
+				"more_one": "+{{count}} mục khác",
+				"more_other": "+{{count}} mục khác",
 				"truncated": "The week preview includes only the first {{shown}} of {{total}} assigned tasks."
 			}
 		},
@@ -4156,7 +4234,8 @@
 			"editAria": "Change project access for {{name}} ({{access}})",
 			"label": "Project access",
 			"noProjects": "No projects in this workspace yet.",
-			"projectCount_other": "{{count}} projects",
+			"projectCount_one": "{{count}} dự án",
+			"projectCount_other": "{{count}} dự án",
 			"projectsLabel": "Projects",
 			"save": "Save",
 			"selectAtLeastOne": "Choose at least one project.",
@@ -4653,6 +4732,7 @@
 			"archived": "Đã lưu trữ",
 			"doneColumn": "Cột hoàn thành",
 			"starts": "Bắt đầu {{date}}",
+			"overdue_one": "{{date}}, quá hạn {{count}} ngày",
 			"overdue_other": "{{date}}, quá hạn {{count}} ngày",
 			"done": "Hoàn thành",
 			"searchOrCreate": "Tìm hoặc tạo",
@@ -4700,8 +4780,10 @@
 		"board": {
 			"filterTasksActive": "Lọc công việc… ({{count}} đang bật)",
 			"movedTask": "Đã chuyển {{ticket}} sang {{status}}",
+			"showTasks_one": "Hiện {{count}} công việc",
 			"showTasks_other": "Hiện {{count}} công việc",
 			"memberYou": "{{name}} (bạn)",
+			"dueDateOverdue_one": "{{date}}, quá hạn {{count}} ngày",
 			"dueDateOverdue_other": "{{date}}, quá hạn {{count}} ngày",
 			"projects": "Dự án",
 			"back": "Quay lại",
@@ -4825,6 +4907,7 @@
 				"title": "Chưa có không gian làm việc",
 				"body": "Không gian làm việc chứa các dự án và nhóm của bạn. Hãy tạo mới hoặc chấp nhận một lời mời.",
 				"create": "Tạo không gian làm việc",
+				"viewInvitations_one": "Xem {{count}} lời mời",
 				"viewInvitations_other": "Xem {{count}} lời mời",
 				"joinWithLink": "Tham gia bằng liên kết mời",
 				"signedInAs": "Đã đăng nhập với {{email}}"
@@ -4892,6 +4975,7 @@
 				"message": "Công việc được giao cho bạn trong không gian làm việc này sẽ hiện ở đây."
 			},
 			"showing": "Đang hiện {{shown}}/{{total}} công việc",
+			"assigned_one": "{{count}} được giao",
 			"assigned_other": "{{count}} được giao"
 		},
 		"nav": {
@@ -4964,6 +5048,7 @@
 			"workspaceCreated": "Đã tạo không gian làm việc “{{name}}”"
 		},
 		"background": {
+			"summary_one": "Thêm {{count}} thông báo mới",
 			"summary_other": "Thêm {{count}} thông báo mới",
 			"channelName": "Hoạt động Kaneo",
 			"channelDescription": "Việc được giao, bình luận và lượt nhắc đến từ các không gian làm việc của bạn"
@@ -4983,10 +5068,15 @@
 		"time": {
 			"now": "bây giờ",
 			"justNow": "vừa xong",
+			"minutesShort_one": "{{count}} phút",
 			"minutesShort_other": "{{count}} phút",
+			"hoursShort_one": "{{count}} giờ",
 			"hoursShort_other": "{{count}} giờ",
+			"secondsShort_one": "{{count}} giây",
 			"secondsShort_other": "{{count}} giây",
+			"minutesAgo_one": "{{count}} phút trước",
 			"minutesAgo_other": "{{count}} phút trước",
+			"hoursAgo_one": "{{count}} giờ trước",
 			"hoursAgo_other": "{{count}} giờ trước",
 			"durationHoursMinutes": "{{hours}} giờ {{minutes}} phút",
 			"goodEvening": "Chào buổi tối",
@@ -4995,7 +5085,9 @@
 			"today": "Hôm nay",
 			"tomorrow": "Ngày mai",
 			"yesterday": "Hôm qua",
+			"minutes_one": "{{count}} phút",
 			"minutes_other": "{{count}} phút",
+			"hours_one": "{{count}} giờ",
 			"hours_other": "{{count}} giờ"
 		},
 		"meta": {
@@ -5138,6 +5230,7 @@
 				"day1": "1 ngày",
 				"days2": "2 ngày",
 				"week1": "1 tuần",
+				"minutes_one": "{{count}} phút",
 				"minutes_other": "{{count}} phút"
 			},
 			"channel": {
@@ -5190,6 +5283,7 @@
 		},
 		"members": {
 			"title": "Thành viên",
+			"description_one": "{{count}} người trong {{name}}",
 			"description_other": "{{count}} người trong {{name}}",
 			"thisWorkspace": "không gian làm việc này",
 			"invite": "Mời",

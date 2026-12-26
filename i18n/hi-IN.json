@@ -1211,7 +1211,9 @@
 			"configure": "कॉन्फ़िगर करें",
 			"done": "हो गया",
 			"turnedOffByAdmin": "Turned off by an administrator",
-			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status."
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status.",
+			"loadError": "यह एकीकरण लोड नहीं हो सका।",
+			"retry": "पुनः प्रयास करें"
 		},
 		"projectVisibility": {
 			"pageTitle": "प्रोजेक्ट दृश्यता",
@@ -2490,7 +2492,6 @@
 			},
 			"optional": "वैकल्पिक",
 			"postWhen": "कब पोस्ट करें",
-			"retry": "पुनः प्रयास करें",
 			"saveChanges": "परिवर्तन सहेजें",
 			"savedUrlPlaceholder": "सहेजा गया। बदलने के लिए नया URL चिपकाएँ।",
 			"webhookUrlLabel": "वेबहुक URL"
@@ -2518,14 +2519,12 @@
 			"importTitle": "खुले इश्यू आयात करें",
 			"issuesSection": "इश्यू",
 			"lastImport": "पिछला आयात: {{imported}} बनाए गए, {{updated}} अपडेट किए गए, {{skipped}} छोड़े गए।",
-			"loadError": "यह एकीकरण लोड नहीं हो सका।",
 			"pausedHint": "सिंक रुका हुआ है। फिर से शुरू करने के लिए दोबारा कनेक्ट करें।",
 			"projectSection": "प्रोजेक्ट",
 			"reconnect": "फिर से कनेक्ट करें",
 			"repositoryPathInvalid": "रिपॉज़िटरी को owner/name के रूप में दर्ज करें।",
 			"repositoryPathLabel": "रिपॉज़िटरी",
 			"repositorySection": "रिपॉज़िटरी",
-			"retry": "पुनः प्रयास करें",
 			"saveToken": "टोकन सहेजें",
 			"showSecret": "सीक्रेट दिखाएँ",
 			"signInDescription": "ऐसा टोकन उपयोग करें जो प्रोजेक्ट और उसके इश्यू पढ़ सके।",
@@ -4012,6 +4011,8 @@
 		},
 		"pageTitle": "निमंत्रण",
 		"pendingInvitations": "लंबित निमंत्रण",
+		"accept": "स्वीकार करें",
+		"decline": "अस्वीकार करें",
 		"acceptSubtitle": "वर्कस्पेस में शामिल होने के लिए निमंत्रण स्वीकार करें",
 		"noPendingTitle": "कोई लंबित निमंत्रण नहीं",
 		"noPendingDescription": "इस समय आपके पास कोई लंबित वर्कस्पेस निमंत्रण नहीं है।",

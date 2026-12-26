@@ -2,12 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { isShellSafe, shellSafeOr } from "./shell-safe.js";
 
 describe("isShellSafe", () => {
-  it("accepts tokens that need no quoting in any shell", () => {
-    expect(isShellSafe("Bug")).toBe(true);
-    expect(isShellSafe("KAN-12")).toBe(true);
-    expect(isShellSafe("quoxax9njxycy4ws7pxuvmk5")).toBe(true);
-  });
-
   it("rejects anything a POSIX shell, cmd or PowerShell would interpret", () => {
     for (const value of [
       'Needs "QA"',

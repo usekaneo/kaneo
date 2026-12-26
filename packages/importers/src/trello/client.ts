@@ -52,7 +52,7 @@ export type TrelloLabel = {
   color?: string | null;
 };
 
-export type TrelloCheckItem = {
+type TrelloCheckItem = {
   id: string;
   name: string;
   state: "complete" | "incomplete";
@@ -105,8 +105,8 @@ export type TrelloClient = {
   withSignal(signal: AbortSignal | undefined): TrelloClient;
 };
 
-export const TRELLO_API_URL = "https://api.trello.com/1";
-export const COMMENT_PAGE_SIZE = 1000;
+const TRELLO_API_URL = "https://api.trello.com/1";
+const COMMENT_PAGE_SIZE = 1000;
 
 const CARD_FIELDS =
   "idShort,name,desc,due,dueComplete,start,idList,idLabels,idMembers,idChecklists,pos,closed,dateLastActivity,badges";
@@ -136,7 +136,7 @@ const COMMENTS_QUERY = [
 
 const NOT_SPLITTABLE_STATUSES = new Set([401, 403, 404, 429]);
 
-export function trelloAuthHeader(apiKey: string, token: string): string {
+function trelloAuthHeader(apiKey: string, token: string): string {
   return `OAuth oauth_consumer_key="${apiKey}", oauth_token="${token}"`;
 }
 

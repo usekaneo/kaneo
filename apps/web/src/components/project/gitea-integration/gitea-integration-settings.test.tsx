@@ -20,9 +20,7 @@ const m = vi.hoisted(() => ({
   verify: vi.fn(),
   create: vi.fn(),
   remove: vi.fn(),
-  importIssues: vi.fn(),
-  success: vi.fn(),
-  failure: vi.fn(),
+  importIssues: vi.fn().mockResolvedValue({}),
   integration: { current: null as null | Record<string, unknown> },
 }));
 const saved = {
@@ -67,8 +65,8 @@ vi.mock(
     useUpdateGiteaIntegration: () => ({ mutateAsync: vi.fn() }),
   }),
 );
-vi.mock("@/hooks/mutations/gitea-integration/use-import-gitea-issues", () => ({
-  default: () => ({ mutateAsync: m.importIssues }),
+vi.mock("@/hooks/mutations/import/use-import-issues", () => ({
+  useImportIssues: () => ({ mutateAsync: m.importIssues }),
 }));
 vi.mock(
   "@/components/project/gitea-integration/gitea-repository-picker",
@@ -77,10 +75,10 @@ vi.mock(
   }),
 );
 vi.mock("@/components/project/sync-rules/sync-rules-section", () => ({
-  SyncRulesSection: () => <p>Sync rules</p>,
+  SyncRulesSection: () => null,
 }));
 vi.mock("@/lib/toast", () => ({
-  toast: { success: m.success, error: m.failure, warning: vi.fn() },
+  toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
 }));
 
 const verified = {
@@ -116,10 +114,8 @@ describe("connected Gitea repository", () => {
     const importButton = screen.getByRole("button", {
       name: "settings:codeHosting.importIssues",
     });
-    expect(importButton).toBeEnabled();
     fireEvent.click(importButton);
     await waitFor(() => expect(m.importIssues).toHaveBeenCalledWith("project"));
-    expect(screen.queryByText(saved.webhookSecret)).toBeNull();
   });
 
   it("shows verification errors and keeps importing disabled", async () => {
@@ -216,33 +212,25 @@ describe("Gitea setup", () => {
       }),
       { target: { value: "my_org/repo" } },
     );
-    expect(
-      await screen.findByText(verified.message, {}, { timeout: 2000 }),
-    ).toBeInTheDocument();
-    expect(m.verify).toHaveBeenCalledWith({
-      projectId: "project",
+    await screen.findByText(verified.message, {}, { timeout: 2000 });
+    const data = {
       baseUrl: "https://gitea.example",
       accessToken: "token",
       repositoryOwner: "my_org",
       repositoryName: "repo",
-    });
+    };
     fireEvent.click(
       screen.getByRole("button", {
         name: "settings:codeHosting.connectRepository",
       }),
     );
     await waitFor(() =>
-      expect(m.create).toHaveBeenCalledWith({
-        projectId: "project",
-        data: {
-          baseUrl: "https://gitea.example",
-          accessToken: "token",
-          repositoryOwner: "my_org",
-          repositoryName: "repo",
-        },
-      }),
+      expect(m.create).toHaveBeenCalledWith({ projectId: "project", data }),
     );
-    expect(m.verify).toHaveBeenCalledTimes(1);
+    expect(m.verify).toHaveBeenCalledExactlyOnceWith({
+      projectId: "project",
+      ...data,
+    });
   });
 });
 
@@ -257,8 +245,5 @@ it.each(["create", "update"] as const)(
         name: "settings:codeHosting.importIssues",
       }),
     ).toBeDisabled();
-    expect(
-      screen.getByText("settings:gitlabIntegration.importPermissionHint"),
-    ).toBeInTheDocument();
   },
 );

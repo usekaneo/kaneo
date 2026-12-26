@@ -1,9 +1,7 @@
 import { Link, Text } from "react-email";
-import React from "react";
+import { Fragment } from "react";
 import { Section } from "./section";
 import { colors } from "./tokens";
-
-void React;
 
 export type FooterLink = {
   label: string;
@@ -29,12 +27,12 @@ export function EmailFooter({ title, reason, links }: EmailFooterProps) {
       ) : null}
       <Text style={linksStyle}>
         {links.map((link, position) => (
-          <React.Fragment key={link.href}>
+          <Fragment key={link.href}>
             {position > 0 ? <span style={spacer}> </span> : null}
             <Link href={link.href} className="k-link" style={linkStyle}>
               {link.label}
             </Link>
-          </React.Fragment>
+          </Fragment>
         ))}
       </Text>
     </Section>

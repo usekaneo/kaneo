@@ -27,7 +27,9 @@ vi.mock("@/lib/toast", () => ({ toast: { message: vi.fn(), error: vi.fn() } }));
 
 const groups = [
   { id: "todo", taskIds: ["a", "b", "c"] },
+  { id: "empty", taskIds: [] },
   { id: "doing", taskIds: ["d"] },
+  { id: "done", taskIds: ["e"], collapsed: true },
 ];
 
 const callbacks = {
@@ -54,7 +56,7 @@ function Harness({
   return (
     <>
       {groups
-        .flatMap((group) => group.taskIds)
+        .flatMap((group) => (group.collapsed ? [] : group.taskIds))
         .map((id) => (
           <div key={id} data-task-id={id} tabIndex={-1} />
         ))}
@@ -93,11 +95,17 @@ afterEach(() => {
 });
 
 describe("useTaskViewShortcuts", () => {
-  it("moves focus through a board and focuses the card", async () => {
+  it("moves focus through a board and clears it on Escape", async () => {
     renderView();
 
     press({ key: "j", code: "KeyJ" });
     expect(focused()).toBe("a");
+    press({ key: "ArrowUp", code: "ArrowUp" });
+    expect(focused()).toBe("a");
+    press({ key: "ArrowDown", code: "ArrowDown" });
+    expect(focused()).toBe("b");
+    press({ key: "ArrowRight", code: "ArrowRight" });
+    expect(focused()).toBe("d");
     press({ key: "ArrowDown", code: "ArrowDown" });
     press({ key: "ArrowRight", code: "ArrowRight" });
     expect(focused()).toBe("d");
@@ -105,13 +113,6 @@ describe("useTaskViewShortcuts", () => {
 
     expect(document.activeElement?.getAttribute("data-task-id")).toBe("d");
     expect(mocks.navigate).not.toHaveBeenCalled();
-  });
-
-  it("clears the focused task on Escape", async () => {
-    renderView();
-    press({ key: "j", code: "KeyJ" });
-    await nextFrame();
-    expect(document.activeElement?.getAttribute("data-task-id")).toBe("a");
 
     press({ key: "Escape", code: "Escape" });
 
@@ -119,42 +120,35 @@ describe("useTaskViewShortcuts", () => {
     expect(document.activeElement).toBe(document.body);
   });
 
-  it("leaves Escape to the selection while tasks are selected", () => {
+  it("recovers from a removed board task and moves to the nearest visible row", () => {
     renderView();
-    focus("a");
-    act(() => useBulkSelectionStore.getState().selectTasks(["a"]));
-
-    press({ key: "Escape", code: "Escape" });
-
+    focus("missing");
+    press({ key: "ArrowUp", code: "ArrowUp" });
+    expect(focused()).toBe("d");
+    press({ key: "ArrowLeft", code: "ArrowLeft" });
     expect(focused()).toBe("a");
   });
 
-  it("keeps the open preview on the focused task", async () => {
-    window.history.replaceState({}, "", "/board?taskId=a");
+  it("opens a preview with Space, follows focus and closes with Space", async () => {
     renderView();
     focus("a");
 
+    press({ key: " ", code: "Space" });
+    expect(mocks.navigate).toHaveBeenLastCalledWith({
+      to: ".",
+      search: { taskId: "a" },
+      replace: false,
+    });
+
+    window.history.replaceState({}, "", "/board?taskId=a");
     press({ key: "j", code: "KeyJ" });
     await nextFrame();
-
     expect(mocks.navigate).toHaveBeenLastCalledWith({
       to: ".",
       search: { taskId: "b" },
       replace: true,
     });
     expect(document.activeElement).toBe(document.body);
-  });
-
-  it("opens and closes the preview with Space", () => {
-    renderView();
-    focus("b");
-
-    press({ key: " ", code: "Space" });
-    expect(mocks.navigate).toHaveBeenLastCalledWith({
-      to: ".",
-      search: { taskId: "b" },
-      replace: false,
-    });
 
     window.history.replaceState({}, "", "/board?taskId=b");
     press({ key: " ", code: "Space" });
@@ -179,10 +173,23 @@ describe("useTaskViewShortcuts", () => {
     press({ key: "ArrowRight", code: "ArrowRight", altKey: true });
     press({ key: "ArrowUp", code: "ArrowUp", altKey: true });
 
+    press({ key: "ArrowLeft", code: "ArrowLeft", altKey: true });
     expect(callbacks.onMove.mock.calls).toEqual([
       ["a", "b", "todo"],
       ["a", "c", "todo"],
-      ["a", "doing"],
+      ["a", "empty"],
+    ]);
+  });
+
+  it("moves up or to the top without crossing a list group boundary", () => {
+    renderView("list");
+    focus("c");
+    press({ key: "ArrowUp", code: "ArrowUp", altKey: true });
+    press({ key: "ArrowUp", code: "ArrowUp", altKey: true, shiftKey: true });
+    press({ key: "ArrowDown", code: "ArrowDown", altKey: true });
+    expect(callbacks.onMove.mock.calls).toEqual([
+      ["c", "b", "todo"],
+      ["c", "a", "todo"],
     ]);
   });
 
@@ -195,6 +202,19 @@ describe("useTaskViewShortcuts", () => {
     expect(callbacks.onMove).not.toHaveBeenCalled();
   });
 
+  it("restores list focus at the visible ends after a group collapses", () => {
+    renderView("list");
+    press({ key: "k", code: "KeyK" });
+    expect(focused()).toBe("d");
+    press({ key: "j", code: "KeyJ" });
+    expect(focused()).toBe("d");
+    focus("e");
+    press({ key: "j", code: "KeyJ" });
+    expect(focused()).toBe("a");
+    press({ key: "k", code: "KeyK" });
+    expect(focused()).toBe("a");
+  });
+
   it("keeps column moves and column focus to the board", () => {
     renderView("list");
     focus("c");
@@ -205,6 +225,8 @@ describe("useTaskViewShortcuts", () => {
 
     expect(callbacks.onMove).not.toHaveBeenCalled();
     expect(focused()).toBe("d");
+    press({ key: "k", code: "KeyK" });
+    expect(focused()).toBe("c");
   });
 
   it("selects the focused task and its whole group", () => {
@@ -215,6 +237,9 @@ describe("useTaskViewShortcuts", () => {
     expect(useBulkSelectionStore.getState().selectedTaskIds).toEqual(
       new Set(["d"]),
     );
+
+    press({ key: "Escape", code: "Escape" });
+    expect(focused()).toBe("d");
 
     focus("b");
     press({ key: "a", code: "KeyA", ctrlKey: true, altKey: true });

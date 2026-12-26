@@ -1,3 +1,4 @@
+import { maskAccessToken } from "../../integrations/mask-access-token";
 import { and, eq } from "drizzle-orm";
 import db from "../../database";
 import { integrationTable } from "../../database/schema";
@@ -7,13 +8,6 @@ import {
 } from "../../plugins/gitlab/config";
 import { tokenTypeOf } from "../../plugins/gitlab/utils/gitlab-api";
 import { normalizeApiServerUrl } from "../../utils/openapi-spec";
-
-function maskToken(token: string): string {
-  if (token.length <= 8) {
-    return "••••••••";
-  }
-  return `${token.slice(0, 4)}••••••${token.slice(-4)}`;
-}
 
 async function getGitlabIntegration(projectId: string, includeSecrets = false) {
   const integration = await db.query.integrationTable.findFirst({
@@ -39,7 +33,9 @@ async function getGitlabIntegration(projectId: string, includeSecrets = false) {
     baseUrl: config.baseUrl,
     projectPath: config.projectPath,
     tokenType: tokenTypeOf(config),
-    maskedAccessToken: includeSecrets ? maskToken(config.accessToken) : "",
+    maskedAccessToken: includeSecrets
+      ? maskAccessToken(config.accessToken)
+      : "",
     webhookUrl: `${apiBase.replace(/\/$/, "")}/gitlab-integration/webhook/${integration.id}`,
     webhookSecret: includeSecrets ? (config.webhookSecret ?? "") : "",
     branchPattern: config.branchPattern || defaultGitlabConfig.branchPattern,

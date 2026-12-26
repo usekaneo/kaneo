@@ -980,7 +980,9 @@
 			"configure": "Настроить",
 			"done": "Готово",
 			"turnedOffByAdmin": "Отключено администратором",
-			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status."
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status.",
+			"loadError": "Не удалось загрузить эту интеграцию.",
+			"retry": "Повторить"
 		},
 		"projectVisibility": {
 			"pageTitle": "Видимость проекта",
@@ -2582,7 +2584,6 @@
 			},
 			"optional": "Необязательно",
 			"postWhen": "Публиковать, когда",
-			"retry": "Повторить",
 			"saveChanges": "Сохранить изменения",
 			"savedUrlPlaceholder": "Сохранено. Вставьте новый URL, чтобы заменить его.",
 			"webhookUrlLabel": "URL вебхука"
@@ -2610,14 +2611,12 @@
 			"importTitle": "Импорт открытых issues",
 			"issuesSection": "Задачи",
 			"lastImport": "Последний импорт: создано {{imported}}, обновлено {{updated}}, пропущено {{skipped}}.",
-			"loadError": "Не удалось загрузить эту интеграцию.",
 			"pausedHint": "Синхронизация приостановлена. Переподключитесь, чтобы возобновить её.",
 			"projectSection": "Проект",
 			"reconnect": "Переподключить",
 			"repositoryPathInvalid": "Укажите репозиторий в формате owner/name.",
 			"repositoryPathLabel": "Репозиторий",
 			"repositorySection": "Репозиторий",
-			"retry": "Повторить",
 			"saveToken": "Сохранить токен",
 			"showSecret": "Показать секрет",
 			"signInDescription": "Используйте токен, который может читать проект и его issues.",
@@ -4210,6 +4209,8 @@
 		},
 		"pageTitle": "Приглашения",
 		"pendingInvitations": "Ожидающие приглашения",
+		"accept": "Принять",
+		"decline": "Отклонить",
 		"acceptSubtitle": "Примите приглашения для присоединения к рабочим областям",
 		"noPendingTitle": "Нет ожидающих приглашений",
 		"noPendingDescription": "На данный момент у вас нет ожидающих приглашений в рабочие области.",

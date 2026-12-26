@@ -10,6 +10,7 @@ import {
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -25,17 +26,14 @@ async function fixture(description: string | null, isPublic = false) {
       .update(schema.projectTable)
       .set({ isPublic })
       .where(eq(schema.projectTable.id, project.id));
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      title: "Task",
-      description,
-      status: "to-do",
-      priority: "low",
-      number: 1,
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "Task",
+    description,
+    status: "to-do",
+    priority: "low",
+    number: 1,
+  });
   mockAuthenticatedSession(member.user);
   return { ...createApp(), member, project, task };
 }
@@ -44,16 +42,13 @@ describe("large task descriptions", () => {
   it("omits large text from both boards while retaining exact boundary-sized text", async () => {
     const body = "😺".repeat(BOARD_DESCRIPTION_MAX_BYTES / 4 + 1);
     const { app, project, task } = await fixture(body, true);
-    const [small] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        title: "At boundary",
-        number: 2,
-        status: "to-do",
-        description: "a".repeat(BOARD_DESCRIPTION_MAX_BYTES),
-      })
-      .returning();
+    const small = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "At boundary",
+      number: 2,
+      status: "to-do",
+      description: "a".repeat(BOARD_DESCRIPTION_MAX_BYTES),
+    });
     for (const prefix of ["task/tasks", "public-project"]) {
       const response = await app.request(`/api/${prefix}/${project.id}`);
       expect(response.status).toBe(200);

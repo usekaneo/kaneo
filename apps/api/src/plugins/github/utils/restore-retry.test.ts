@@ -1,4 +1,5 @@
 import { expect, it } from "vite-plus/test";
+import type { DeferredIssueEdit } from "./deferred-issue-edit";
 import { githubRetryAt, isRestoreRetry } from "./restore-retry";
 
 it("honors the later GitHub rate-limit reset without trusting invalid delays", () => {
@@ -19,27 +20,15 @@ it("honors the later GitHub rate-limit reset without trusting invalid delays", (
   expect(
     retry({ "retry-after": "unknown", "x-ratelimit-reset": "1800000020" }),
   ).toBeUndefined();
-  expect(githubRetryAt(null)).toBeUndefined();
 });
 
 it("recognizes pending state alongside other edits unless superseded by an incoming state", () => {
-  const job = { id: "job", scope: "scope", fields: [] };
-  expect(isRestoreRetry({ ...job, repairFields: ["state"] })).toBe(true);
-  expect(isRestoreRetry({ ...job, repairFields: ["title", "state"] })).toBe(
-    true,
-  );
-  expect(
-    isRestoreRetry({
-      ...job,
-      repairFields: ["state"],
-      fields: ["description"],
-    }),
-  ).toBe(true);
-  expect(
-    isRestoreRetry({
-      ...job,
-      repairFields: ["description"],
-      fields: ["state"],
-    }),
-  ).toBe(false);
+  const job: DeferredIssueEdit = {
+    id: "job",
+    scope: "scope",
+    fields: ["description"],
+    repairFields: ["title", "state"],
+  };
+  expect(isRestoreRetry(job)).toBe(true);
+  expect(isRestoreRetry({ ...job, fields: ["state"] })).toBe(false);
 });

@@ -964,7 +964,9 @@
 			"configure": "Ρύθμιση",
 			"done": "Τέλος",
 			"turnedOffByAdmin": "Turned off by an administrator",
-			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status."
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status.",
+			"loadError": "Δεν ήταν δυνατή η φόρτωση αυτής της ενσωμάτωσης.",
+			"retry": "Επανάληψη"
 		},
 		"projectVisibility": {
 			"pageTitle": "Ορατότητα έργου",
@@ -2490,7 +2492,6 @@
 			},
 			"optional": "Προαιρετικό",
 			"postWhen": "Δημοσίευση όταν",
-			"retry": "Επανάληψη",
 			"saveChanges": "Αποθήκευση αλλαγών",
 			"savedUrlPlaceholder": "Αποθηκεύτηκε. Επικολλήστε νέο URL για να το αντικαταστήσετε.",
 			"webhookUrlLabel": "URL webhook"
@@ -2518,14 +2519,12 @@
 			"importTitle": "Εισαγωγή ανοιχτών issues",
 			"issuesSection": "Issues",
 			"lastImport": "Τελευταία εισαγωγή: {{imported}} δημιουργήθηκαν, {{updated}} ενημερώθηκαν, {{skipped}} παραλείφθηκαν.",
-			"loadError": "Δεν ήταν δυνατή η φόρτωση αυτής της ενσωμάτωσης.",
 			"pausedHint": "Ο συγχρονισμός είναι σε παύση. Συνδέστε ξανά για να συνεχιστεί.",
 			"projectSection": "Έργο",
 			"reconnect": "Επανασύνδεση",
 			"repositoryPathInvalid": "Εισαγάγετε το αποθετήριο ως owner/name.",
 			"repositoryPathLabel": "Αποθετήριο",
 			"repositorySection": "Αποθετήριο",
-			"retry": "Επανάληψη",
 			"saveToken": "Αποθήκευση token",
 			"showSecret": "Εμφάνιση μυστικού",
 			"signInDescription": "Χρησιμοποιήστε ένα token που μπορεί να διαβάζει το έργο και τα issues του.",
@@ -4012,6 +4011,8 @@
 		},
 		"pageTitle": "Προσκλήσεις",
 		"pendingInvitations": "Εκκρεμείς προσκλήσεις",
+		"accept": "Αποδοχή",
+		"decline": "Απόρριψη",
 		"acceptSubtitle": "Αποδεχτείτε προσκλήσεις για να συμμετάσχετε σε χώρους εργασίας",
 		"noPendingTitle": "Δεν υπάρχουν εκκρεμείς προσκλήσεις",
 		"noPendingDescription": "Δεν έχετε καμία εκκρεμή πρόσκληση για χώρο εργασίας αυτή τη στιγμή.",

@@ -80,47 +80,30 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-it.each([
-  {
-    name: "custom columns only",
-    columns: [column("review"), column("shipped", true)],
-  },
-  { name: "To Do later in the workflow", columns: project.columns },
-  {
-    name: "an ambiguous legacy slug",
-    columns: [column("old"), column("old", true), column("review")],
-  },
-])(
-  "confirms the first open column by name and moves only planned IDs by slug with $name",
-  async ({ columns }) => {
-    bulkChangeStatus.mockResolvedValueOnce({ success: true, updatedCount: 2 });
-    openMoveAll({ ...project, columns });
-    expect(
-      screen.getByText(
-        "tasks:backlog.moveAllToColumnConfirm 2 Ready for review",
-      ),
-    ).toBeInTheDocument();
-    expect(bulkChangeStatus).not.toHaveBeenCalled();
-    confirm();
-    await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith(
-        "tasks:backlog.moveAllToColumnSuccess 2 Ready for review",
-        expect.anything(),
-      ),
-    );
-    expect(bulkChangeStatus).toHaveBeenCalledExactlyOnceWith({
-      taskIds: ["a", "b"],
-      status: "review",
-      expectedColumn: {
-        projectId: "p",
-        workspaceId: "w",
-        columnId: "id-review",
-        slug: "review",
-        name: "Ready for review",
-      },
-    });
-  },
-);
+it("confirms the first usable column and moves only planned IDs", async () => {
+  bulkChangeStatus.mockResolvedValueOnce({ success: true, updatedCount: 2 });
+  openMoveAll({
+    ...project,
+    columns: [column("old"), column("old", true), ...project.columns],
+  });
+  expect(
+    screen.getByText("tasks:backlog.moveAllToColumnConfirm 2 Ready for review"),
+  ).toBeInTheDocument();
+  expect(bulkChangeStatus).not.toHaveBeenCalled();
+  confirm();
+  await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
+  expect(bulkChangeStatus).toHaveBeenCalledExactlyOnceWith({
+    taskIds: ["a", "b"],
+    status: "review",
+    expectedColumn: {
+      projectId: "p",
+      workspaceId: "w",
+      columnId: "id-review",
+      slug: "review",
+      name: "Ready for review",
+    },
+  });
+});
 
 it("explains why a project with no usable destination cannot move tasks", () => {
   openMoveAll({
@@ -146,31 +129,39 @@ it("keeps an empty backlog untouched", () => {
 });
 
 it.each([
-  { columns: [] },
-  { columns: [column("replacement")] },
-  { columns: [{ ...column("review"), name: "Renamed" }] },
-  { columns: [{ ...column("review"), columnId: "replacement-id" }] },
-  { plannedTasks: [{ id: "a" }, { id: "replacement" }] },
-  { id: "other-project" },
-  { workspaceId: "other-workspace" },
-])(
-  "rejects a stale confirmation when the project changes by %o",
-  async (changes) => {
-    openMoveAll(
-      project,
-      vi.fn().mockResolvedValue({
-        data: { ...project, ...changes },
-        isError: false,
-      }),
-    );
-    confirm();
-    await waitFor(() =>
-      expect(toast.info).toHaveBeenCalledWith("tasks:backlog.moveAllChanged"),
-    );
-    expect(bulkChangeStatus).not.toHaveBeenCalled();
-    expect(toast.success).not.toHaveBeenCalled();
-  },
-);
+  ["all columns disappear", { columns: [] }],
+  [
+    "the destination slug changes",
+    { columns: [{ ...column("review"), slug: "replacement" }] },
+  ],
+  [
+    "the destination is renamed",
+    { columns: [{ ...column("review"), name: "Renamed" }] },
+  ],
+  [
+    "the destination ID changes",
+    { columns: [{ ...column("review"), columnId: "replacement-id" }] },
+  ],
+  [
+    "a task is replaced",
+    { plannedTasks: [{ id: "a" }, { id: "replacement" }] },
+  ],
+  ["the project changes", { id: "other-project" }],
+  ["the workspace changes", { workspaceId: "other-workspace" }],
+] as const)("rejects a stale confirmation when %s", async (_, changes) => {
+  openMoveAll(
+    project,
+    vi.fn().mockResolvedValue({
+      data: { ...project, ...changes },
+      isError: false,
+    }),
+  );
+  confirm();
+  await waitFor(() =>
+    expect(toast.info).toHaveBeenCalledWith("tasks:backlog.moveAllChanged"),
+  );
+  expect(bulkChangeStatus).not.toHaveBeenCalled();
+});
 
 it("does not submit cached tasks when the refresh fails", async () => {
   openMoveAll(

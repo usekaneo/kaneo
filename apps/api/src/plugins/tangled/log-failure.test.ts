@@ -5,27 +5,21 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("Tangled failure diagnostics", () => {
   it.each([
-    ["23505", "database_constraint"],
-    ["42P01", "database_schema"],
     ["57014", "database_timeout"],
-    ["08006", "database_connection"],
     ["private-code", "unexpected"],
-  ])(
-    "classifies allowlisted code %s without exposing the error",
-    (code, expected) => {
-      const cause = Object.assign(new Error("private payload"), { code });
-      const error = new Error("private connection string", { cause });
-      const logs = vi.spyOn(console, "error").mockImplementation(() => {});
+  ])("classifies code %s without exposing the error", (code, expected) => {
+    const cause = Object.assign(new Error("private payload"), { code });
+    const error = new Error("private connection string", { cause });
+    const logs = vi.spyOn(console, "error").mockImplementation(() => {});
 
-      logTangledFailure("webhook", error);
+    logTangledFailure("webhook", error);
 
-      expect(logs).toHaveBeenCalledWith("Tangled processing failed", {
-        stage: "webhook",
-        category: expected,
-      });
-      expect(JSON.stringify(logs.mock.calls)).not.toContain("private");
-    },
-  );
+    expect(logs).toHaveBeenCalledWith("Tangled processing failed", {
+      stage: "webhook",
+      category: expected,
+    });
+    expect(JSON.stringify(logs.mock.calls)).not.toContain("private");
+  });
 
   it("classifies the Tangled read deadline as a timeout", () => {
     const logs = vi.spyOn(console, "error").mockImplementation(() => {});

@@ -32,7 +32,7 @@ export type WeekSegment<TTask extends PackableTask> = {
   continuesAfter: boolean;
 };
 
-export type WeekLayout<TTask extends PackableTask> = {
+type WeekLayout<TTask extends PackableTask> = {
   segments: Array<WeekSegment<TTask>>;
   /** Per weekday index, how many tasks did not fit within `maxLanes`. */
   hiddenCountByDay: number[];

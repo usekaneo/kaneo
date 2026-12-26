@@ -42,18 +42,13 @@ describe("scheduleTasks", () => {
     expect(bar?.scheduleEnd).toEqual(parseISO("2026-04-07"));
   });
 
-  it("drops unscheduled tasks and fills a missing start or due date", () => {
-    const scheduled = scheduleTasks(
-      [
-        task({ id: "none" }),
-        task({ id: "due", dueDate: "2026-09-04" }),
-        task({ id: "start", startDate: "2026-09-02" }),
-      ],
+  it("uses both selected calendar days when timestamps are unavailable", () => {
+    const [bar] = scheduleTasks(
+      [task({ startDay: "2026-04-04", dueDay: "2026-04-06" })],
       columns,
     );
-    expect(scheduled.map((item) => item.id)).toEqual(["start", "due"]);
-    expect(scheduled[1]?.scheduleStart).toEqual(parseISO("2026-09-04"));
-    expect(scheduled[1]?.scheduleEnd).toEqual(parseISO("2026-09-04"));
+    expect(bar?.scheduleStart).toEqual(parseISO("2026-04-04"));
+    expect(bar?.scheduleEnd).toEqual(parseISO("2026-04-06"));
   });
 
   it.each([null, "2026-04-05T17:00:00.000Z"])(
@@ -80,13 +75,19 @@ describe("scheduleTasks", () => {
     expect(scheduled?.scheduleEnd).toEqual(parseISO("2026-09-10"));
   });
 
-  it("sorts by start, then by column order with planned tasks last", () => {
+  it("orders schedulable rows by start and column, with planned tasks last on ties", () => {
     const scheduled = scheduleTasks(
       [
+        task({ id: "none" }),
+        task({
+          id: "unsupported",
+          startDate: "+275760-09-13",
+          dueDate: "-000001-01-01",
+        }),
         task({ id: "planned", status: "planned", startDate: "2026-09-01" }),
         task({ id: "done", status: "done", startDate: "2026-09-01" }),
-        task({ id: "later", status: "to-do", startDate: "2026-09-02" }),
-        task({ id: "todo", status: "to-do", startDate: "2026-09-01" }),
+        task({ id: "later", dueDate: "2026-09-02" }),
+        task({ id: "todo", startDate: "2026-09-01" }),
       ],
       columns,
     );
@@ -96,5 +97,8 @@ describe("scheduleTasks", () => {
       "planned",
       "later",
     ]);
+    expect(scheduled[0]?.scheduleEnd).toEqual(parseISO("2026-09-01"));
+    expect(scheduled[3]?.scheduleStart).toEqual(parseISO("2026-09-02"));
+    expect(scheduled[3]?.scheduleEnd).toEqual(parseISO("2026-09-02"));
   });
 });

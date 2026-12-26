@@ -23,38 +23,6 @@ function wrapper(client: QueryClient) {
   );
 }
 
-it("reports partial pages only on the first load", async () => {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  getWorkspaceBoard.mockResolvedValue({ id: "workspace-board:w", columns: [] });
-  const { result } = renderHook(
-    () => useGetWorkspaceBoard("w", { includeCompleted: "false" }),
-    { wrapper: wrapper(client) },
-  );
-  await waitFor(() => expect(result.current.data).toBeDefined());
-  expect(getWorkspaceBoard.mock.calls[0][3]).toBeTypeOf("function");
-
-  await act(() => result.current.refetch());
-  expect(getWorkspaceBoard).toHaveBeenCalledTimes(2);
-  expect(getWorkspaceBoard.mock.calls[1][3]).toBeUndefined();
-});
-
-it("waits while disabled", async () => {
-  const client = new QueryClient();
-  renderHook(
-    () =>
-      useGetWorkspaceBoard(
-        "w",
-        { includeCompleted: "false" },
-        { enabled: false },
-      ),
-    { wrapper: wrapper(client) },
-  );
-  await new Promise((resolve) => setTimeout(resolve, 10));
-  expect(getWorkspaceBoard).not.toHaveBeenCalled();
-});
-
 it("discards a field read that started before the workspace board poll", async () => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
@@ -64,9 +32,12 @@ it("discards a field read that started before the workspace board poll", async (
     projects: [{ id: "p" }],
     columns: [],
   });
-  const { result } = renderHook(() => useGetWorkspaceBoard("w", {}), {
-    wrapper: wrapper(client),
-  });
+  const { result, rerender } = renderHook(
+    (enabled: boolean) => useGetWorkspaceBoard("w", {}, { enabled }),
+    { wrapper: wrapper(client), initialProps: false },
+  );
+  expect(getWorkspaceBoard).not.toHaveBeenCalled();
+  rerender(true);
   await waitFor(() => expect(result.current.data).toBeDefined());
   const queryKey = ["custom-field-values", "p"];
   let finishOld!: (value: string[]) => void;
@@ -79,6 +50,7 @@ it("discards a field read that started before the workspace board poll", async (
   });
   expect(read).toHaveBeenCalledOnce();
   await act(() => result.current.refetch());
+  expect(getWorkspaceBoard.mock.calls[1][3]).toBeUndefined();
   await act(async () => finishOld(["stale"]));
   expect(read).toHaveBeenCalledTimes(2);
   expect(client.getQueryData(queryKey)).toEqual(["current"]);
@@ -130,4 +102,85 @@ it("refreshes visible project badges and open task details when the merged board
     expect(result.current.isFetching).toBe(false);
   });
   expect(fetch).toHaveBeenCalledTimes(3);
+});
+
+it.each([
+  { workspaceId: "other", scope: "all" as const },
+  { workspaceId: "w", scope: undefined },
+])(
+  "hides the previous workspace board when switching to $workspaceId/$scope",
+  async (next) => {
+    const client = new QueryClient();
+    const old = { id: "workspace-board:w", columns: [] };
+    getWorkspaceBoard
+      .mockResolvedValueOnce(old)
+      .mockReturnValue(new Promise(() => {}));
+    const { result, rerender, unmount } = renderHook(
+      ({
+        workspaceId,
+        scope,
+        includeCompleted,
+      }: {
+        workspaceId: string;
+        scope?: "all";
+        includeCompleted: "true" | "false";
+      }) => useGetWorkspaceBoard(workspaceId, { scope, includeCompleted }),
+      {
+        wrapper: wrapper(client),
+        initialProps: {
+          workspaceId: "w",
+          scope: "all",
+          includeCompleted: "false",
+        },
+      },
+    );
+    await waitFor(() => expect(result.current.data).toEqual(old));
+
+    rerender({ workspaceId: "w", scope: "all", includeCompleted: "true" });
+    expect(result.current.data).toEqual(old);
+    rerender({ ...next, includeCompleted: "true" });
+    expect(result.current.data).toBeUndefined();
+    unmount();
+    client.clear();
+  },
+);
+
+it("ignores late pages and completion from a cancelled scope", async () => {
+  const client = new QueryClient();
+  let resolveFirst!: (board: unknown) => void;
+  getWorkspaceBoard
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveFirst = resolve;
+      }),
+    )
+    .mockReturnValue(new Promise(() => {}));
+  const { result, rerender, unmount } = renderHook(
+    (all: boolean) =>
+      useGetWorkspaceBoard("w", {
+        scope: all ? "all" : undefined,
+        includeCompleted: "false",
+      }),
+    { wrapper: wrapper(client), initialProps: true },
+  );
+  const firstProgress = getWorkspaceBoard.mock.calls[0][3];
+  const fieldKey = ["custom-field-values", "old-project"];
+  client.setQueryData(fieldKey, ["previous"], {
+    updatedAt: Date.now() - 60_000,
+  });
+  const old = { id: "old", columns: [], projects: [{ id: "old-project" }] };
+  const current = { id: "current", columns: [] };
+  act(() => firstProgress(old));
+  expect(result.current.data).toEqual(old);
+
+  rerender(false);
+  expect(result.current.data).toBeUndefined();
+  act(() => getWorkspaceBoard.mock.calls[1][3](current));
+  act(() => firstProgress(old));
+  expect(result.current.data).toEqual(current);
+  await act(async () => resolveFirst(old));
+  expect(result.current.data).toEqual(current);
+  expect(client.getQueryState(fieldKey)?.isInvalidated).toBe(false);
+  unmount();
+  client.clear();
 });

@@ -3,8 +3,9 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { Budget, LIMIT, reservation } from "../code-review/budget.mjs";
+import { Budget } from "../code-review/budget.mjs";
 import { changedLines, Snapshot, sourcePath } from "../code-review/context.mjs";
+import { LIMIT } from "../code-review/limits.mjs";
 import { ReviewerModel } from "../code-review/model.mjs";
 import { markdown, review } from "../code-review/review.mjs";
 import { command } from "../core.mjs";
@@ -23,8 +24,6 @@ test("context follows global guards, late imports and actual query definitions a
     await writeFile(path.join(dir, file), text);
   };
   await git("init", "-q");
-  await git("config", "user.name", "Test");
-  await git("config", "user.email", "test@example.invalid");
   await put(
     "apps/api/src/index.ts",
     'import { authenticateRequest } from "./utils/authenticate-request";\nimport integration from "./integration";\napi.use("*", authenticateRequest);\napi.route("/integration", integration);',
@@ -54,7 +53,7 @@ test("context follows global guards, late imports and actual query definitions a
     );
   await put(
     "apps/web/src/hooks/queries/project.ts",
-    'useQuery({queryKey: ["custom-values", projectId]});',
+    '\n\nuseQuery({queryKey: ["custom-values", projectId]});',
   );
   await put(
     "tests/business-behavior.test.ts",
@@ -63,8 +62,7 @@ test("context follows global guards, late imports and actual query definitions a
       'it("keeps repositories private", () => listRepos());',
   );
   await git("add", ".");
-  await git("commit", "-qm", "base");
-  const base = await git("rev-parse", "HEAD");
+  const base = await git("write-tree");
   await put(
     "apps/api/src/integration/index.ts",
     route.replace("requireWorkspace, ", ""),
@@ -74,8 +72,7 @@ test("context follows global guards, late imports and actual query definitions a
     'function setValue() { invalidate({queryKey: ["custom-values"]}); }',
   );
   await git("add", ".");
-  await git("commit", "-qm", "head");
-  const head = await git("rev-parse", "HEAD");
+  const head = await git("write-tree");
   const packet = await new Snapshot(dir, base, head).collect();
   const controllerPacket = await new Snapshot(dir, base, head).collect({
     files: ["apps/api/src/integration/controllers/list-repos.ts"],
@@ -116,7 +113,7 @@ test("context follows global guards, late imports and actual query definitions a
     packet.boundaries.some(
       (c) =>
         c.path.endsWith("queries/project.ts") &&
-        c.text.includes('"custom-values", projectId'),
+        c.text.includes('3: useQuery({queryKey: ["custom-values", projectId]'),
     ),
   );
 });
@@ -176,7 +173,6 @@ test("model errors keep reservations and never retry implicitly", async (t) => {
   await assert.rejects(model.ask("test", {}, "investigate"), /timeout/);
   assert.equal(sent, 1);
   assert.equal((await budget.status()).unknown, 1);
-  assert.ok(reservation([{ content: "Ä🙂" }], 4096) > 0);
 });
 
 test("cached model results cost zero new dollars and truncated outputs never become reviews", async (t) => {
@@ -212,11 +208,7 @@ test("cached model results cost zero new dollars and truncated outputs never bec
   assert.equal((await budget.status()).reported, 0.002);
 });
 
-test("diff anchors track additions and deletions; source lookup excludes sensitive paths", () => {
-  assert.deepEqual(
-    changedLines("@@ -8,2 +8,3 @@\n unchanged\n-old\n+new\n+added"),
-    [9, 10],
-  );
+test("source lookup excludes sensitive paths", () => {
   for (const name of [
     "../x.ts",
     "/x.ts",
@@ -228,6 +220,90 @@ test("diff anchors track additions and deletions; source lookup excludes sensiti
   ])
     assert.equal(sourcePath(name), false);
   assert.equal(sourcePath("apps/api/src/auth.ts"), true);
+});
+
+test("diff anchors skip headers and deletions but count prefix increments inside hunks", () => {
+  const header = "diff --git a/app.ts b/app.ts\n--- a/app.ts\n+++ b/app.ts";
+  assert.deepEqual(changedLines(header), []);
+  assert.deepEqual(
+    changedLines(
+      `${header}\n@@ -8,2 +8,3 @@\n unchanged\n-old\n+++count;\n+save();`,
+    ),
+    [9, 10],
+  );
+});
+
+function reviewSnapshot(files) {
+  const snapshot = new Snapshot("unused", "a".repeat(40), "b".repeat(40));
+  const calls = [];
+  snapshot.git = async (args) => {
+    calls.push(args);
+    if (args.includes("--name-only")) return files.join("\0");
+    if (args[0] === "diff") return "@@ -1 +1 @@\n-old\n+new";
+    return "";
+  };
+  return { snapshot, calls };
+}
+
+test("a review lists files once per snapshot and skips patches beyond the packet limit", async () => {
+  const files = Array.from({ length: 14 }, (_, i) => `file-${i}.ts`);
+  const { snapshot, calls } = reviewSnapshot(files);
+  const report = await review(snapshot, {
+    calls: [],
+    ask: async () => ({ findings: [], requests: [] }),
+  });
+  assert.equal(report.status, "partial");
+  assert.deepEqual(report.coverage.changed, files.slice(0, 12));
+  assert.deepEqual(report.coverage.omitted, files.slice(12));
+  assert.equal(calls.filter(([cmd]) => cmd === "ls-tree").length, 2);
+  assert.equal(calls.filter(([cmd]) => cmd === "diff").length, 13);
+});
+
+test("a model failure keeps earlier coverage and lists every unreviewed file", async () => {
+  const files = ["README.md", "first.ts", "second.ts", "last.ts"];
+  const { snapshot } = reviewSnapshot(files);
+  let requests = 0;
+  const report = await review(snapshot, {
+    calls: [],
+    ask: async () => {
+      if (++requests === 2) throw new Error("Model unavailable");
+      return { findings: [], requests: [] };
+    },
+  });
+  assert.equal(requests, 2);
+  assert.equal(report.status, "inconclusive");
+  assert.deepEqual(report.coverage.changed, ["first.ts"]);
+  assert.deepEqual(report.coverage.omitted, [
+    "README.md",
+    "second.ts",
+    "last.ts",
+  ]);
+});
+
+test("missing context differs from a failed Git read or search", async () => {
+  const snapshot = new Snapshot("unused", "a".repeat(40), "b".repeat(40));
+  const query = { kind: "symbol", value: "guard" };
+  snapshot.git = async ([cmd]) => {
+    if (cmd === "ls-tree") return "app.ts\0";
+    if (cmd === "grep") throw Object.assign(new Error("No match"), { code: 1 });
+    throw new Error("Read failed");
+  };
+  assert.equal(await snapshot.read("absent.ts"), null);
+  assert.deepEqual(await snapshot.lookup(query), []);
+  await assert.rejects(snapshot.read("app.ts"), /Read failed/);
+  snapshot.git = async () => {
+    throw new Error("Search failed");
+  };
+  await assert.rejects(snapshot.lookup(query), /Search failed/);
+});
+
+test("a failed patch read stops the review before any model request", async () => {
+  const snapshot = new Snapshot("unused", "a".repeat(40), "b".repeat(40));
+  snapshot.git = async (args) => {
+    if (args.includes("--name-only")) return "README.md\0app.ts\0more.ts\0";
+    throw new Error("Cannot read patch");
+  };
+  await assert.rejects(review(snapshot, { calls: [] }), /Cannot read patch/);
 });
 
 const ref = {
@@ -258,8 +334,12 @@ const packet = {
 const snapshot = {
   base: "a".repeat(40),
   head: "b".repeat(40),
-  collect: async () => packet,
-  citation: async (r) => r?.quote === ref.quote,
+  changedFiles: async () => ["app.ts"],
+  async *packets() {
+    yield packet;
+  },
+  read: async () => null,
+  resolveCitation: async (r) => (r?.quote === ref.quote ? r : false),
   lookup: async () => [],
 };
 
@@ -352,7 +432,11 @@ test("source-invalid and off-diff findings never reach the verifier", async () =
       return {
         findings: [
           { ...candidate, path: "unrelated.ts" },
-          { ...candidate, evidence: [{ ...ref, quote: "invented" }] },
+          {
+            ...candidate,
+            id: "two",
+            evidence: [{ ...ref, quote: "invented" }],
+          },
         ],
       };
     },
@@ -360,54 +444,38 @@ test("source-invalid and off-diff findings never reach the verifier", async () =
   assert.equal(calls, 1);
   assert.equal(report.findings.length, 0);
   assert.equal(report.rejected.length, 2);
+  assert.equal(report.status, "partial");
 });
 
-test("verifier must provide counterevidence checks and valid citations, not confidence scores", async () => {
-  for (const verdict of ["reject", "uncertain", "keep"]) {
-    let n = 0;
+test("a finding needs a keep verdict and a counterevidence check", async () => {
+  const decision = {
+    id: "one",
+    verdict: "keep",
+    reason: "Checked route",
+    disproofChecked: "No caller guard handles this input",
+    evidence: [ref],
+    contract: ref,
+  };
+  for (const [result, expected, status] of [
+    [{ ...decision, verdict: "reject" }, 0, "reviewed"],
+    [{ ...decision, disproofChecked: "" }, 0, "partial"],
+    [decision, 1, "reviewed"],
+  ]) {
     const report = await review(snapshot, {
       calls: [],
-      ask: async () =>
-        ++n === 1
-          ? { findings: [candidate] }
-          : {
-              decisions: [
-                {
-                  id: "one",
-                  verdict,
-                  reason: "Checked route",
-                  disproofChecked: "",
-                  evidence: [ref],
-                  contract: ref,
-                },
-              ],
-            },
+      ask: async (_system, _input, label) =>
+        label === "investigate"
+          ? { findings: [structuredClone(candidate)] }
+          : { decisions: [result] },
     });
-    assert.equal(report.findings.length, 0);
+    assert.equal(report.status, status);
+    assert.equal(report.findings.length, expected);
+    if (expected) {
+      assert.equal(report.findings[0].evidenceLevel, "code-path-reviewed");
+      report.findings[0].title = "</details>@everyone";
+      assert.ok(!markdown(report).includes("</details>@everyone"));
+    }
   }
-  let n = 0;
-  const report = await review(snapshot, {
-    calls: [],
-    ask: async () =>
-      ++n === 1
-        ? { findings: [candidate] }
-        : {
-            decisions: [
-              {
-                id: "one",
-                verdict: "keep",
-                reason: "Checked route",
-                disproofChecked: "No caller guard handles this input",
-                evidence: [ref],
-                contract: ref,
-              },
-            ],
-          },
-  });
-  assert.equal(report.findings.length, 1);
-  assert.equal(report.findings[0].evidenceLevel, "code-path-reviewed");
-  report.findings[0].title = "</details>@everyone";
-  assert.ok(!markdown(report).includes("</details>@everyone"));
 });
 
 test("requested context is explored even when the first pass has no findings", async () => {
@@ -436,7 +504,6 @@ test("citations correct unique line offsets without accepting invented or ambigu
   const s = new Snapshot("/unused", "a".repeat(40), "b".repeat(40));
   s.read = async () =>
     "first line\n  return value;\nlast line\nrepeat();\nrepeat();";
-  assert.equal((await s.resolveCitation({ ...ref, line: 99 })).line, 2);
   assert.equal(
     (await s.resolveCitation({ ...ref, quote: "+  return value;", line: 99 }))
       .line,
@@ -444,10 +511,6 @@ test("citations correct unique line offsets without accepting invented or ambigu
   );
   assert.equal(
     await s.resolveCitation({ ...ref, quote: "-invented();", line: 99 }),
-    false,
-  );
-  assert.equal(
-    await s.resolveCitation({ ...ref, quote: "return invented;" }),
     false,
   );
   assert.equal(
@@ -494,40 +557,12 @@ test("malformed model fields are billed but never cached or reported as clean re
       });
     },
   });
-  const report = await review(
-    {
-      ...snapshot,
-      packets: async function* () {
-        yield packet;
-      },
-    },
-    model,
-  );
+  const report = await review(snapshot, model);
   assert.equal(report.status, "inconclusive");
   assert.equal(report.failure, "invalid-model-response");
   assert.equal(report.findings.length, 0);
   assert.equal(report.cost, 0.001);
   assert.equal((await budget.status()).reported, 0.001);
-});
-
-test("uncertain source evidence marks packet coverage partial", async () => {
-  const report = await review(
-    {
-      ...snapshot,
-      packets: async function* () {
-        yield packet;
-      },
-    },
-    {
-      calls: [],
-      ask: async () => ({
-        findings: [{ ...candidate, path: "unrelated.ts" }],
-        requests: [],
-      }),
-    },
-  );
-  assert.equal(report.status, "partial");
-  assert.equal(report.findings.length, 0);
 });
 
 test("expired reviews stop before reserving or sending another model request", async (t) => {

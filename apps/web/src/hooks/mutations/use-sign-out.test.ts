@@ -10,7 +10,7 @@ import {
 } from "vite-plus/test";
 import { handleUnauthorized } from "@/lib/http-error";
 import { signOutState } from "@/lib/sign-out-state";
-// Every hook it calls is mocked, so it runs as a plain function.
+import { QueryClient } from "@tanstack/react-query";
 import createSignOut from "./use-sign-out";
 
 const m = vi.hoisted(() => ({
@@ -21,18 +21,17 @@ const m = vi.hoisted(() => ({
   resume: vi.fn(),
   drain: vi.fn(),
   clear: vi.fn(),
-  clearQueries: vi.fn(),
-  clearMutations: vi.fn(),
 }));
 
-vi.mock("@tanstack/react-query", () => ({
+const client = new QueryClient();
+const privateKey = ["tasks", "project-1"];
+
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
   useMutation: ({ mutationFn }: { mutationFn: () => Promise<unknown> }) => ({
     mutateAsync: mutationFn,
   }),
-  useQueryClient: () => ({
-    removeQueries: m.clearQueries,
-    getMutationCache: () => ({ clear: m.clearMutations }),
-  }),
+  useQueryClient: () => client,
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => m.navigate }));
 vi.mock("@/lib/auth-client", () => ({
@@ -58,6 +57,7 @@ const location = {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  client.setQueryData(privateKey, ["private task"]);
   signOutState.isRedirecting = false;
   location.href = "https://kaneo.example.test/dashboard";
   vi.stubGlobal("window", { location });
@@ -69,11 +69,16 @@ beforeEach(() => {
 
 afterEach(() => {
   signOutState.isRedirecting = false;
+  client.clear();
   vi.unstubAllGlobals();
 });
 
-describe("custom OAuth sign-out", () => {
+describe("sign-out", () => {
   it("protects the IdP navigation from 401s during and after local sign-out", async () => {
+    let hrefAtRemoval: string | undefined;
+    const unsubscribe = client.getQueryCache().subscribe(({ type }) => {
+      if (type === "removed") hrefAtRemoval = location.href;
+    });
     m.getIdToken.mockImplementation(async () => {
       handleUnauthorized();
       return { idToken: "test-id-token" };
@@ -89,6 +94,9 @@ describe("custom OAuth sign-out", () => {
       "https://idp.example.test/logout?client_id=kaneo",
     );
     await signOut.mutateAsync();
+    unsubscribe();
+    expect(hrefAtRemoval).toBe("https://kaneo.example.test/dashboard");
+    expect(client.getQueryData(privateKey)).toBeUndefined();
     // Cache cleanup and session listeners can still receive 401s until unload.
     handleUnauthorized();
 
@@ -133,6 +141,7 @@ describe("custom OAuth sign-out", () => {
       expect(signOutState.isRedirecting).toBe(false);
       expect(location.href).toBe("https://kaneo.example.test/dashboard");
       expect(m.clear).not.toHaveBeenCalled();
+      expect(client.getQueryData(privateKey)).toEqual(["private task"]);
       expect(m.resume).toHaveBeenCalledTimes(1);
       handleUnauthorized();
       expect(location.replace).toHaveBeenCalledWith(
@@ -141,15 +150,30 @@ describe("custom OAuth sign-out", () => {
     },
   );
 
-  it("keeps local-only sign-out and unauthorized navigation working", async () => {
-    const signOut = createSignOut();
-    await signOut.mutateAsync();
+  it("leaves the app before local sign-out and drops private data after it succeeds", async () => {
+    client.setQueryData(["config"], { public: true });
+    client.setQueryData(["instance-status"], "ready");
+    client.getMutationCache().build(client, {});
+    m.signOut.mockImplementation(async () => {
+      expect(m.navigate).toHaveBeenCalledWith({
+        to: "/auth/sign-in",
+        replace: true,
+      });
+      expect(client.getQueryData(privateKey)).toEqual(["private task"]);
+      return { data: { success: true }, error: null };
+    });
+    m.clear.mockImplementation(() => {
+      expect(client.getQueryData(privateKey)).toEqual(["private task"]);
+    });
+
+    await createSignOut().mutateAsync();
 
     expect(m.getIdToken).not.toHaveBeenCalled();
-    expect(m.navigate).toHaveBeenCalledWith({
-      to: "/auth/sign-in",
-      replace: true,
-    });
+    expect(m.clear).toHaveBeenCalledOnce();
+    expect(client.getQueryData(privateKey)).toBeUndefined();
+    expect(client.getMutationCache().getAll()).toHaveLength(0);
+    expect(client.getQueryData(["config"])).toEqual({ public: true });
+    expect(client.getQueryData(["instance-status"])).toBe("ready");
     expect(signOutState.isRedirecting).toBe(false);
     handleUnauthorized();
     expect(location.replace).toHaveBeenCalledTimes(1);
@@ -186,73 +210,8 @@ describe("custom OAuth sign-out", () => {
     );
 
     expect(m.signOut).not.toHaveBeenCalled();
+    expect(client.getQueryData(privateKey)).toEqual(["private task"]);
     expect(signOutState.isRedirecting).toBe(false);
     expect(m.resume).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not clear the query cache when pending edits cannot be saved", async () => {
-    m.drain.mockResolvedValue(false);
-
-    const signOut = createSignOut();
-    await expect(signOut.mutateAsync()).rejects.toThrow();
-
-    expect(m.clearQueries).not.toHaveBeenCalled();
-  });
-
-  it("does not clear the query cache when sign-out returns an error", async () => {
-    m.signOut.mockResolvedValue({ error: { message: "Sign-out failed" } });
-
-    const signOut = createSignOut("https://idp.example.test/logout");
-    await expect(signOut.mutateAsync()).rejects.toThrow("Sign-out failed");
-
-    expect(m.clearQueries).not.toHaveBeenCalled();
-  });
-});
-
-describe("query cache cleanup on sign-out", () => {
-  it("drops user data once the local session has ended", async () => {
-    m.signOut.mockImplementation(async () => {
-      expect(m.navigate).toHaveBeenCalledWith({
-        to: "/auth/sign-in",
-        replace: true,
-      });
-      expect(m.clearQueries).not.toHaveBeenCalled();
-      return { data: { success: true }, error: null };
-    });
-
-    const signOut = createSignOut();
-    await signOut.mutateAsync();
-
-    expect(m.clearQueries).toHaveBeenCalledTimes(1);
-    expect(m.clearMutations).toHaveBeenCalledTimes(1);
-    expect(m.clear.mock.invocationCallOrder[0]).toBeLessThan(
-      m.clearQueries.mock.invocationCallOrder[0],
-    );
-  });
-
-  it("keeps the config and instance status the auth pages reuse", async () => {
-    const signOut = createSignOut();
-    await signOut.mutateAsync();
-
-    const { predicate } = m.clearQueries.mock.calls[0][0] as {
-      predicate: (query: { queryKey: unknown[] }) => boolean;
-    };
-    expect(predicate({ queryKey: ["config"] })).toBe(false);
-    expect(predicate({ queryKey: ["instance-status"] })).toBe(false);
-    expect(predicate({ queryKey: ["tasks", "project-1"] })).toBe(true);
-  });
-
-  it("clears the query cache before redirecting to the IdP", async () => {
-    let hrefAtClear: string | undefined;
-    m.clearQueries.mockImplementation(() => {
-      hrefAtClear = location.href;
-    });
-
-    const signOut = createSignOut("https://idp.example.test/logout");
-    await signOut.mutateAsync();
-
-    expect(m.clearQueries).toHaveBeenCalledTimes(1);
-    expect(hrefAtClear).toBe("https://kaneo.example.test/dashboard");
-    expect(new URL(location.href).origin).toBe("https://idp.example.test");
   });
 });

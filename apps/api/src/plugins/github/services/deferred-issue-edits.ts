@@ -59,8 +59,6 @@ const metadataFor = (link: { id: string; metadata: string | null }) =>
     source: "deferred_issue_edit",
   });
 
-export { deferIssueEdit } from "./defer-issue-edit";
-
 async function issueAccess(
   integration: Integration,
   link: { externalId: string; taskId: string },

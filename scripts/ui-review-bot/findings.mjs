@@ -33,14 +33,13 @@ export function findingDetails(run, plain) {
     for (const rule of audit.violations) {
       const existing = grouped.get(rule.id);
       if (existing) {
-        existing.scenarios.add(item.name);
         for (const node of rule.nodes)
           if (
             !existing.nodes.some((n) => n.name === node.name) &&
             existing.nodes.length < 3
           )
             existing.nodes.push(node);
-      } else grouped.set(rule.id, { ...rule, scenarios: new Set([item.name]) });
+      } else grouped.set(rule.id, rule);
     }
   }
   const lines = ["<details>", "<summary>Findings (Beta)</summary>", ""];

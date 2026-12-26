@@ -11,7 +11,7 @@ import {
 import { resolveTask } from "../../tasks/resolve-task.js";
 import { ApiLayer } from "../api-layer.js";
 
-export const runTaskOpen = Effect.fn("command.task.open")(function* (
+const runTaskOpen = Effect.fn("command.task.open")(function* (
   reference: string,
 ) {
   const output = yield* Output;

@@ -43,7 +43,15 @@ const { default: billing } = await import("../../../apps/api/src/billing");
 const { default: oauth } = await import("../../../apps/api/src/oauth");
 
 function appFor(apiKey: object | null, session = true) {
-  const app = new Hono();
+  const app = new Hono<{
+    Variables: {
+      userId: string;
+      userEmail: string;
+      apiKey?: object;
+      user?: { id: string };
+      session?: { id: string };
+    };
+  }>();
   app.use("*", async (c, next) => {
     c.set("userId", "owner");
     c.set("userEmail", "owner@example.invalid");
@@ -85,24 +93,35 @@ describe("sensitive account routes require a session", () => {
     expect(mocks.token).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { session: false, key: null },
+    {
+      session: true,
+      key: { id: "readonly-key", permissions: { task: ["read"] } },
+    },
+  ])(
+    "blocks checkout with a missing session or a scoped API key (%o)",
+    async ({ session, key }) => {
+      const response = await request(
+        appFor(key, session),
+        "/billing/workspace/checkout",
+        "POST",
+      );
+      expect(response.status).toBe(403);
+      expect(mocks.checkout).not.toHaveBeenCalled();
+      expect(mocks.access).not.toHaveBeenCalled();
+    },
+  );
+
   for (const [url, method, effect] of endpoints) {
-    it.each([
-      { id: "readonly-key", permissions: { task: ["read"] } },
-      { id: "unrestricted-key", permissions: null },
-    ])(
-      `${method} ${url} rejects API keys even for an owner with a cookie`,
-      async (key) => {
-        const response = await request(appFor(key), url, method);
-        expect(response.status).toBe(403);
-        expect(effect).not.toHaveBeenCalled();
-        expect(mocks.access).not.toHaveBeenCalled();
-      },
-    );
-    it(`${method} ${url} rejects a missing session`, async () => {
-      const response = await request(appFor(null, false), url, method);
+    it(`${method} ${url} rejects an API key even for an owner with a cookie`, async () => {
+      const key = { id: "unrestricted-key", permissions: null };
+      const response = await request(appFor(key), url, method);
       expect(response.status).toBe(403);
       expect(effect).not.toHaveBeenCalled();
+      expect(mocks.access).not.toHaveBeenCalled();
     });
+
     it(`${method} ${url} accepts an owner session without caching its response`, async () => {
       const response = await request(appFor(null), url, method);
       expect(response.status).toBe(200);

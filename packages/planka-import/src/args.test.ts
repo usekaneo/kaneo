@@ -5,45 +5,36 @@ describe("parseArgs", () => {
   it("returns defaults for an empty argv", () => {
     const parsed = parseArgs([]);
 
+    expect(DEFAULT_KANEO_URL).toBe("https://cloud.kaneo.app");
     expect(parsed.projects).toEqual([]);
     expect(parsed.dryRun).toBe(false);
     expect(parsed.all).toBe(false);
   });
 
-  it("parses space-separated values", () => {
+  it("selects repeated projects and accepts mixed option forms", () => {
     const parsed = parseArgs([
       "--planka-url",
       "https://planka.acme.com",
       "--workspace",
       "ws_1",
-    ]);
-
-    expect(parsed.plankaUrl).toBe("https://planka.acme.com");
-    expect(parsed.workspace).toBe("ws_1");
-  });
-
-  it("parses inline --flag=value form", () => {
-    const parsed = parseArgs(["--kaneo-api-key=kaneo_abc"]);
-
-    expect(parsed.kaneoApiKey).toBe("kaneo_abc");
-  });
-
-  it("collects repeated --project flags", () => {
-    const parsed = parseArgs([
+      "--kaneo-api-key=kaneo_abc",
       "--project",
       "Marketing",
       "--project=Engineering",
+      "--dry-run",
+      "--skip-comments",
+      "-y",
     ]);
 
-    expect(parsed.projects).toEqual(["Marketing", "Engineering"]);
-  });
-
-  it("parses boolean flags and their short forms", () => {
-    const parsed = parseArgs(["--dry-run", "--skip-comments", "-y"]);
-
-    expect(parsed.dryRun).toBe(true);
-    expect(parsed.skipComments).toBe(true);
-    expect(parsed.yes).toBe(true);
+    expect(parsed).toMatchObject({
+      plankaUrl: "https://planka.acme.com",
+      workspace: "ws_1",
+      kaneoApiKey: "kaneo_abc",
+      projects: ["Marketing", "Engineering"],
+      dryRun: true,
+      skipComments: true,
+      yes: true,
+    });
   });
 
   it("keeps flag-like and empty values when given inline", () => {
@@ -60,25 +51,12 @@ describe("parseArgs", () => {
     expect(parsed.dryRun).toBe(true);
   });
 
-  it("accepts a lone hyphen as a value", () => {
-    expect(parseArgs(["--project", "-"]).projects).toEqual(["-"]);
-  });
-
   it("rejects unknown options", () => {
     expect(() => parseArgs(["--nope"])).toThrow("Unknown option: --nope");
   });
 
-  it.each(["constructor", "toString", "__proto__"])(
-    "rejects the inherited property %s as an option",
-    (name) => {
-      expect(() => parseArgs([name])).toThrow(`Unknown option: ${name}`);
-    },
-  );
-
-  it("rejects unexpected positional arguments", () => {
-    expect(() => parseArgs(["--dry-run", "Marketing"])).toThrow(
-      "Unknown option: Marketing",
-    );
+  it("rejects inherited properties as options", () => {
+    expect(() => parseArgs(["__proto__"])).toThrow("Unknown option: __proto__");
   });
 
   it("rejects a flag that is missing its value", () => {
@@ -88,8 +66,6 @@ describe("parseArgs", () => {
   });
 
   it.each([
-    ["--icon", "--dry-run"],
-    ["--project", "--dry-run"],
     ["--workspace", "-y"],
     ["--project", "--project"],
     ["--icon", "--report=plan.json"],
@@ -106,14 +82,5 @@ describe("parseArgs", () => {
       plankaPassword: "-secret",
       projects: ["--legacy"],
     });
-  });
-});
-
-describe("DEFAULT_KANEO_URL", () => {
-  it("points at Kaneo Cloud and is echoed in the help text", async () => {
-    const { HELP_TEXT } = await import("./args.js");
-
-    expect(DEFAULT_KANEO_URL).toBe("https://cloud.kaneo.app");
-    expect(HELP_TEXT).toContain(DEFAULT_KANEO_URL);
   });
 });

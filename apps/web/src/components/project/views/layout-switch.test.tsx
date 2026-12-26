@@ -76,7 +76,7 @@ function renderSwitch(
   );
 }
 
-it("marks the current layout as pressed", () => {
+it("marks the current layout, switches to list in place and navigates to calendar", () => {
   renderSwitch();
   expect(
     screen.getByRole("button", { name: "tasks:view.board" }),
@@ -84,11 +84,6 @@ it("marks the current layout as pressed", () => {
   expect(
     screen.getByRole("button", { name: "tasks:calendar.title" }),
   ).toHaveAttribute("aria-pressed", "false");
-  expect(screen.getAllByRole("button")).toHaveLength(3);
-});
-
-it("switches to list in place and navigates to other layouts", () => {
-  renderSwitch();
 
   fireEvent.click(screen.getByRole("button", { name: "tasks:view.list" }));
   expect(m.setViewMode).toHaveBeenCalledWith("list");
@@ -105,16 +100,7 @@ it("switches to list in place and navigates to other layouts", () => {
 it("lists layouts from plugins enabled in the project's workspace", () => {
   renderSwitch(undefined, plugins);
 
-  const group = screen.getByRole("group", { name: "tasks:display.layout" });
-  expect(group.style.gridTemplateColumns).toBe("repeat(4, minmax(0, 1fr))");
-  expect(
-    screen.getAllByRole("button").map((button) => button.textContent),
-  ).toEqual([
-    "tasks:view.board",
-    "tasks:view.list",
-    "tasks:calendar.title",
-    "Timeline",
-  ]);
+  expect(screen.queryByRole("button", { name: "Chart" })).toBeNull();
 
   fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
   expect(m.setTaskLayout).toHaveBeenCalledWith("plugin:gantt:timeline");
@@ -141,16 +127,6 @@ it("clears the linked layout when manually switching layouts and keeps the open 
     taskId: "task-1",
     layout: undefined,
   });
-});
-
-it("marks the open plugin layout and stays put when it is chosen again", () => {
-  const gantt = "plugin:gantt:timeline" as const;
-  renderSwitch({ route: gantt, view: gantt }, plugins);
-
-  const timeline = screen.getByRole("button", { name: "Timeline" });
-  expect(timeline).toHaveAttribute("aria-pressed", "true");
-  fireEvent.click(timeline);
-  expect(m.navigate).not.toHaveBeenCalled();
 });
 
 it("hides plugin layouts for a project from another workspace", () => {

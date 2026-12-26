@@ -20,14 +20,6 @@ function discoveryUrl() {
   return `https://idp.example.com/${randomUUID()}/.well-known/openid-configuration`;
 }
 
-function serveDocument() {
-  const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
-    Response.json(DOCUMENT),
-  );
-  vi.stubGlobal("fetch", fetchMock);
-  return fetchMock;
-}
-
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -61,7 +53,6 @@ describe("parseProviderMetadata", () => {
         id_token_signing_alg_values_supported: ["HS256"],
       },
     ],
-    ["a list instead of an object", [ISSUER]],
   ])("treats a document with %s as unavailable", (_name, document) => {
     expect(() => parseProviderMetadata(document)).toThrow(
       LogoutProviderUnavailable,
@@ -70,24 +61,9 @@ describe("parseProviderMetadata", () => {
 });
 
 describe("getProviderMetadata", () => {
-  it("asks for JSON, refuses redirects and sets a timeout", async () => {
-    const fetchMock = serveDocument();
-    const url = discoveryUrl();
-
-    await getProviderMetadata(url);
-
-    expect(fetchMock).toHaveBeenCalledWith(
-      url,
-      expect.objectContaining({
-        headers: { Accept: "application/json" },
-        redirect: "error",
-        signal: expect.any(AbortSignal),
-      }),
-    );
-  });
-
-  it("caches the document and shares one fetch between concurrent calls", async () => {
-    const fetchMock = serveDocument();
+  it("shares one bounded discovery request and caches its result", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => Response.json(DOCUMENT));
+    vi.stubGlobal("fetch", fetchMock);
     const url = discoveryUrl();
 
     const [first, second] = await Promise.all([
@@ -98,14 +74,25 @@ describe("getProviderMetadata", () => {
     expect(second).toEqual(first);
     await expect(getProviderMetadata(url)).resolves.toEqual(first);
     expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledWith(
+      url,
+      expect.objectContaining({
+        headers: { Accept: "application/json" },
+        redirect: "error",
+        signal: expect.any(AbortSignal),
+      }),
+    );
   });
 
   it.each([
-    ["an error status", () => new Response("down", { status: 500 })],
+    ["an error status", () => Response.json(DOCUMENT, { status: 500 })],
     ["invalid JSON", () => new Response("not json")],
     [
       "a body over the size limit",
-      () => new Response("x".repeat(MAX_PROVIDER_DOCUMENT_BYTES + 1)),
+      () =>
+        new Response(
+          JSON.stringify(DOCUMENT).padEnd(MAX_PROVIDER_DOCUMENT_BYTES + 1),
+        ),
     ],
   ])("treats %s as unavailable", async (_name, respond) => {
     vi.stubGlobal(

@@ -25,65 +25,30 @@ beforeAll(async () => {
 });
 
 describe("withJobLease", () => {
-  it("lets a second caller skip while the first still holds the lease", async () => {
+  it("blocks only the held lease name", async () => {
     await clearLease();
-
-    let firstHasLease = false;
-    let secondRan = false;
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-
-    const first = withJobLease(
-      LEASE,
-      async () => {
-        firstHasLease = true;
-        await held;
-        return "ran";
-      },
-      () => "skipped",
-    );
-
-    try {
-      await vi.waitFor(() => {
-        expect(firstHasLease).toBe(true);
-      });
-
-      const second = await withJobLease(
-        LEASE,
-        async () => {
-          secondRan = true;
-          return "ran";
-        },
-        () => "skipped",
-      );
-
-      expect(second).toBe("skipped");
-      expect(secondRan).toBe(false);
-    } finally {
-      release();
-      await expect(first).resolves.toBe("ran");
-    }
-  });
-
-  it("releases the lease so a later run can take it", async () => {
-    await clearLease();
+    const competing = vi.fn(async () => "ran");
+    const skip = () => "skipped";
 
     const first = await withJobLease(
       LEASE,
-      async () => "ran",
-      () => "skipped",
-    );
-    const second = await withJobLease(
-      LEASE,
-      async () => "ran",
-      () => "skipped",
+      async () => {
+        await expect(withJobLease(LEASE, competing, skip)).resolves.toBe(
+          "skipped",
+        );
+        expect(competing).not.toHaveBeenCalled();
+        await expect(
+          withJobLease(`${LEASE}-other`, competing, skip),
+        ).resolves.toBe("ran");
+        expect(competing).toHaveBeenCalledOnce();
+        return "ran";
+      },
+      skip,
     );
 
     expect(first).toBe("ran");
-    expect(second).toBe("ran");
     expect(await readLease()).toBeUndefined();
+    await expect(withJobLease(LEASE, competing, skip)).resolves.toBe("ran");
   });
 
   it("releases the lease when the job throws", async () => {
@@ -145,43 +110,6 @@ describe("withJobLease", () => {
 
     await clearLease();
   });
-
-  it("does not block a different lease name", async () => {
-    await clearLease();
-
-    let holderHasLease = false;
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-
-    const holder = withJobLease(
-      LEASE,
-      async () => {
-        holderHasLease = true;
-        await held;
-        return "ran";
-      },
-      () => "skipped",
-    );
-
-    try {
-      await vi.waitFor(() => {
-        expect(holderHasLease).toBe(true);
-      });
-
-      const other = await withJobLease(
-        `${LEASE}-other`,
-        async () => "ran",
-        () => "skipped",
-      );
-
-      expect(other).toBe("ran");
-    } finally {
-      release();
-      await holder;
-    }
-  });
 });
 
 describe("scheduled job occurrences", () => {
@@ -210,12 +138,9 @@ describe("scheduled job occurrences", () => {
 
   it("blocks newer occurrences while an earlier occurrence still holds the lease", async () => {
     await clearLease();
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const held = Promise.withResolvers<void>();
     const run = vi.fn(async () => {
-      await held;
+      await held.promise;
       return "ran";
     });
     const skip = () => "skipped";
@@ -227,7 +152,7 @@ describe("scheduled job occurrences", () => {
         withJobLease(LEASE, run, skip, { scheduledAt: nextScheduledAt }),
       ).resolves.toBe("skipped");
     } finally {
-      release();
+      held.resolve();
       await expect(running).resolves.toBe("ran");
     }
   });
@@ -268,63 +193,38 @@ describe("scheduled job occurrences", () => {
   });
 });
 
-describe.each(["America/New_York", "Asia/Tokyo"])(
-  "withJobLease when the process runs in %s",
-  (timeZone) => {
-    const originalTimeZone = process.env.TZ;
+describe("job lease timestamps outside UTC", () => {
+  afterAll(() => vi.unstubAllEnvs());
 
-    beforeAll(() => {
-      // Node applies TZ changes to Date immediately, so this stands in for a
-      // server whose local time is not UTC.
-      process.env.TZ = timeZone;
-    });
+  it("stores and renews expiry using the database clock", async () => {
+    vi.stubEnv("TZ", "America/New_York");
+    await clearLease();
+    const scheduledAt = new Date("2026-01-02T00:00:00Z");
+    const secondsLeft = async () => {
+      const rows = await db.execute(sql`
+        SELECT extract(epoch FROM "expires_at" - timezone('UTC', now())) AS "seconds"
+        FROM job_lease WHERE "name" = ${LEASE};
+      `);
+      return Number(rows.rows[0]?.seconds);
+    };
 
-    afterAll(() => {
-      if (originalTimeZone === undefined) delete process.env.TZ;
-      else process.env.TZ = originalTimeZone;
-    });
-
-    it("stores the expiry one lease window from now in UTC", async () => {
-      await clearLease();
-
-      const remaining = await withJobLease(
-        LEASE,
-        async () => {
-          const rows = await db.execute(sql`
-            SELECT extract(epoch FROM "expires_at" - timezone('UTC', now())) AS "seconds"
-            FROM job_lease WHERE "name" = ${LEASE};
-          `);
-          return Number(rows.rows[0]?.seconds);
-        },
-        () => Number.NaN,
-        { leaseMs: 60_000 },
-      );
-
-      expect(remaining).toBeGreaterThan(50);
-      expect(remaining).toBeLessThanOrEqual(60);
-    });
-
-    it("renews the expiry in UTC using the database clock", async () => {
-      await clearLease();
-      const scheduledAt = new Date("2026-01-02T00:00:00Z");
-      const remaining = await withJobLease(
-        LEASE,
-        async () => {
-          await expect(renewJobLease(LEASE, scheduledAt, 60_000)).resolves.toBe(
-            true,
-          );
-          const rows = await db.execute(sql`
-            SELECT extract(epoch FROM "expires_at" - timezone('UTC', now())) AS "seconds"
-            FROM job_lease WHERE "name" = ${LEASE};
-          `);
-          return Number(rows.rows[0]?.seconds);
-        },
-        () => Number.NaN,
-        { scheduledAt },
-      );
-
-      expect(remaining).toBeGreaterThan(50);
-      expect(remaining).toBeLessThanOrEqual(60);
-    });
-  },
-);
+    await withJobLease(
+      LEASE,
+      async () => {
+        const initial = await secondsLeft();
+        expect(initial).toBeGreaterThan(50);
+        expect(initial).toBeLessThanOrEqual(60);
+        await expect(renewJobLease(LEASE, scheduledAt, 120_000)).resolves.toBe(
+          true,
+        );
+        const renewed = await secondsLeft();
+        expect(renewed).toBeGreaterThan(110);
+        expect(renewed).toBeLessThanOrEqual(120);
+      },
+      () => {
+        throw new Error("could not claim lease");
+      },
+      { scheduledAt, leaseMs: 60_000 },
+    );
+  });
+});

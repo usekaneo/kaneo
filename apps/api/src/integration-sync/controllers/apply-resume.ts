@@ -10,9 +10,7 @@ import {
   type SyncStamp,
 } from "../../plugins/github/utils/sync-echo";
 import { formatIssueBody } from "../../plugins/github/utils/format";
-import { resolveTargetStatus as resolveGithubStatus } from "../../plugins/github/utils/resolve-column";
-import { resolveTargetStatus as resolveGiteaStatus } from "../../plugins/gitea/utils/resolve-column";
-import { resolveTargetStatus as resolveGitlabStatus } from "../../plugins/gitlab/utils/resolve-column";
+import { resolveWorkflowColumnSlug } from "../../plugins/sync/resolve-workflow-column";
 import {
   recordTaskMutation,
   type TaskBefore,
@@ -45,14 +43,9 @@ export async function applySyncResume(
         throw new HTTPException(409, {
           message: "A matching open or completed column is required",
         });
-      const resolveStatus =
-        provider === "gitea"
-          ? resolveGiteaStatus
-          : provider === "gitlab"
-            ? resolveGitlabStatus
-            : resolveGithubStatus;
-      const slug = await resolveStatus(
+      const slug = await resolveWorkflowColumnSlug(
         task.projectId,
+        provider === "gitea" || provider === "gitlab" ? provider : "github",
         review.remote.state === "closed" ? "issue_closed" : "issue_reopened",
         fallback.slug,
         tx,

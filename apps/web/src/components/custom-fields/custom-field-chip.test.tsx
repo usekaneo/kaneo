@@ -52,14 +52,19 @@ describe("CustomFieldChip", () => {
       <CustomFieldChip
         field={field({
           type: "dropdown",
-          options: ["Staging", "Production"],
+          options: ["Staging", "Production", "Legacy"],
+          hiddenOptions: ["Legacy"],
         })}
         value=""
         onChange={onChange}
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: /Environment/ }));
-    fireEvent.click(await screen.findByText("Production"));
+    const production = await screen.findByRole("option", {
+      name: "Production",
+    });
+    expect(screen.queryByRole("option", { name: "Legacy" })).toBeNull();
+    fireEvent.click(production);
     expect(onChange).toHaveBeenCalledWith("Production");
   });
 
@@ -83,12 +88,14 @@ describe("CustomFieldChip", () => {
     const onChange = vi.fn();
     render(
       <CustomFieldChip
-        field={field({ name: "Customer" })}
+        field={field({ name: "Customer", required: true })}
         value=""
         onChange={onChange}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: /Customer/ }));
+    const customer = screen.getByRole("button", { name: /Customer/ });
+    expect(customer).toHaveAccessibleName(/tasks:customFields.required/);
+    fireEvent.click(customer);
     const input = await screen.findByLabelText("Customer");
     fireEvent.change(input, { target: { value: "東京" } });
     fireEvent.keyDown(input, { key: "Enter", isComposing: true });
@@ -107,6 +114,7 @@ describe("CustomFieldChip", () => {
           name: "Platforms",
           required: true,
           options: ["Web", "iOS"],
+          hiddenOptions: ["Web"],
         })}
         value='["Web"]'
         onChange={onChange}
@@ -118,18 +126,5 @@ describe("CustomFieldChip", () => {
     fireEvent.click(screen.getByRole("option", { name: "iOS" }));
     expect(onChange).toHaveBeenCalledWith('["Web","iOS"]');
     expect(screen.queryByText("tasks:customFields.clear")).toBeNull();
-  });
-
-  it("marks empty required fields for screen readers", () => {
-    render(
-      <CustomFieldChip
-        field={field({ name: "Customer", required: true })}
-        value=""
-        onChange={vi.fn()}
-      />,
-    );
-    expect(screen.getByRole("button", { name: /Customer/ })).toHaveTextContent(
-      "tasks:customFields.required",
-    );
   });
 });

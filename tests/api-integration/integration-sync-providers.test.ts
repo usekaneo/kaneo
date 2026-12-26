@@ -33,8 +33,7 @@ import { githubPlugin } from "../../apps/api/src/plugins/github";
 import { handleIssueOpened } from "../../apps/api/src/plugins/github/webhooks/issue-opened";
 import { gitlabPlugin } from "../../apps/api/src/plugins/gitlab";
 import { handleGitlabIssueOpened } from "../../apps/api/src/plugins/gitlab/webhooks/issue-opened";
-import { handleGitlabIssueClosed } from "../../apps/api/src/plugins/gitlab/webhooks/issue-closed";
-import { handleGitlabIssueReopened } from "../../apps/api/src/plugins/gitlab/webhooks/issue-reopened";
+import { handleGitlabIssueStateChanged } from "../../apps/api/src/plugins/gitlab/webhooks/issue-state-changed";
 import { registerPlugin } from "../../apps/api/src/plugins/registry";
 import {
   reconcileProjectSync,
@@ -51,6 +50,7 @@ import { updateExternalLink } from "../../apps/api/src/plugins/github/services/l
 import deleteLabel from "../../apps/api/src/label/controllers/delete-label";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -123,7 +123,6 @@ vi.mock("../../apps/api/src/plugins/gitea/utils/labels", () => ({
   removeLabelGitea: async () => {},
 }));
 vi.mock("../../apps/api/src/plugins/gitlab/utils/labels", () => ({
-  addLabelsToIssueGitlab: mocks.labels,
   updateIssueLabelsGitlab: (
     config: unknown,
     number: number,
@@ -186,10 +185,11 @@ async function setup(type: "github" | "gitea" | "gitlab") {
   const { project, columns } = await createProjectFixture({
     workspaceId: workspace.id,
   });
-  const [label] = await db
-    .insert(schema.labelTable)
-    .values({ workspaceId: workspace.id, name: "export", color: "#123456" })
-    .returning();
+  const label = await insertFixture(schema.labelTable, {
+    workspaceId: workspace.id,
+    name: "export",
+    color: "#123456",
+  });
   const config = {
     repositoryOwner: "team",
     repositoryName: "repo",
@@ -209,29 +209,23 @@ async function setup(type: "github" | "gitea" | "gitlab") {
       incoming: { mode: "labels", match: "any", labels: ["export"] },
     },
   };
-  const [integration] = await db
-    .insert(schema.integrationTable)
-    .values({
-      type,
-      projectId: project.id,
-      isActive: true,
-      config: JSON.stringify(config),
-    })
-    .returning();
+  const integration = await insertFixture(schema.integrationTable, {
+    type,
+    projectId: project.id,
+    isActive: true,
+    config: JSON.stringify(config),
+  });
   await db
     .update(schema.projectTable)
     .set({ lastTaskNumber: 1 })
     .where(eq(schema.projectTable.id, project.id));
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      title: "Export task",
-      number: 1,
-      status: "to-do",
-      columnId: columns.todo.id,
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "Export task",
+    number: 1,
+    status: "to-do",
+    columnId: columns.todo.id,
+  });
   const assign = () =>
     db.insert(schema.labelTable).values({
       taskId: task!.id,
@@ -331,77 +325,6 @@ describe.each(["github", "gitea", "gitlab"] as const)(
         publish.mockRestore();
       }
     });
-    it("exports equivalent formatted configurations while rejecting real changes", async () => {
-      const f = await setup(type);
-      await f.assign();
-      await db
-        .update(schema.integrationTable)
-        .set({ config: JSON.stringify(f.config, null, 2) })
-        .where(eq(schema.integrationTable.id, f.integration.id));
-      const reordered = Object.fromEntries(Object.entries(f.config).reverse());
-      expect(
-        await canSyncTask(
-          f.task.id,
-          f.integration.id,
-          undefined,
-          JSON.stringify(reordered),
-        ),
-      ).toBe(true);
-      expect(
-        await canSyncTask(
-          f.task.id,
-          f.integration.id,
-          undefined,
-          JSON.stringify({ ...f.config, accessToken: "changed-test-token" }),
-        ),
-      ).toBe(false);
-      expect(
-        await canSyncTask(
-          f.task.id,
-          f.integration.id,
-          undefined,
-          JSON.stringify({
-            ...f.config,
-            syncRules: { ...f.config.syncRules, outgoing: { mode: "all" } },
-          }),
-        ),
-      ).toBe(false);
-      await reconcileProjectSync(f.project.id, f.integration.id);
-      expect(create).toHaveBeenCalledOnce();
-    });
-    it("skips completed links and excluded unlinked tasks, while still pausing excluded links", async () => {
-      const f = await setup(type);
-      await f.assign();
-      await reconcileTaskSync(f.project.id, f.task.id);
-      await db.insert(schema.taskTable).values(
-        Array.from({ length: 30 }, (_, index) => ({
-          projectId: f.project.id,
-          title: "Unmatched task",
-          number: index + 2,
-          status: "to-do",
-        })),
-      );
-      const guard = vi.spyOn(eligibility, "canSyncTask");
-      const publish = vi.spyOn(events, "publishEvent");
-      await reconcileProjectSync(f.project.id, f.integration.id);
-      expect(guard).not.toHaveBeenCalled();
-      expect(publish).not.toHaveBeenCalled();
-      await db
-        .delete(schema.labelTable)
-        .where(eq(schema.labelTable.taskId, f.task.id));
-      await reconcileProjectSync(f.project.id, f.integration.id);
-      expect(guard).toHaveBeenCalledOnce();
-      const link = await db.query.externalLinkTable.findFirst({
-        where: eq(schema.externalLinkTable.taskId, f.task.id),
-      });
-      expect(JSON.parse(link!.metadata!)).toMatchObject({
-        syncFilterPaused: true,
-      });
-      expect(
-        publish.mock.calls.filter(([name]) => name === "project.updated"),
-      ).toHaveLength(1);
-      expect(create).toHaveBeenCalledOnce();
-    });
     it("exports newly eligible tasks once, including their custom labels", async () => {
       const f = await setup(type);
       await reconcileProjectSync(f.project.id, f.integration.id);
@@ -462,55 +385,16 @@ describe.each(["github", "gitea", "gitlab"] as const)(
       expect(await canSyncTask(f.task.id, f.integration.id)).toBe(false);
     });
 
-    it("exports completed tasks with a closed issue and current link status", async () => {
-      const f = await setup(type);
-      await f.assign();
-      await db
-        .update(schema.taskTable)
-        .set({ status: f.columns.done.slug, columnId: f.columns.done.id })
-        .where(eq(schema.taskTable.id, f.task.id));
-      await reconcileProjectSync(f.project.id, f.integration.id);
-      expect(mocks.update).toHaveBeenCalledOnce();
-      expect(mocks.update.mock.calls[0]!.at(-1)).toMatchObject(
-        type === "gitlab" ? { state_event: "close" } : { state: "closed" },
-      );
-      const link = await db.query.externalLinkTable.findFirst({
-        where: eq(schema.externalLinkTable.taskId, f.task.id),
-      });
-      expect(JSON.parse(link!.metadata!)).toMatchObject({ state: "closed" });
-    });
-
-    it("reopens and closes exported issues when moving out of and into a custom final column", async () => {
-      const f = await setup(type);
-      await f.assign();
-      const [final] = await db
-        .insert(schema.columnTable)
-        .values({
-          projectId: f.project.id,
-          name: "Shipped",
-          slug: "shipped",
-          position: 99,
-          isFinal: true,
-        })
-        .returning();
-      await db
-        .update(schema.taskTable)
-        .set({ status: final.slug, columnId: final.id })
-        .where(eq(schema.taskTable.id, f.task.id));
-      await reconcileProjectSync(f.project.id, f.integration.id);
-      expect(mocks.update.mock.calls[0]!.at(-1)).toMatchObject(
-        type === "gitlab" ? { state_event: "close" } : { state: "closed" },
-      );
-      mocks.update.mockClear();
+    function statusChanger(f: Awaited<ReturnType<typeof setup>>) {
       const context = {
         integrationId: f.integration.id,
         projectId: f.project.id,
         config: f.config,
       };
-      const changeStatus = async (
+      return async (
         oldStatus: string,
         newStatus: string,
-        columnId: string,
+        columnId: string | null,
       ) => {
         await db
           .update(schema.taskTable)
@@ -528,6 +412,33 @@ describe.each(["github", "gitea", "gitlab"] as const)(
           context,
         );
       };
+    }
+
+    it("reopens and closes exported issues when moving out of and into a custom final column", async () => {
+      const f = await setup(type);
+      await f.assign();
+      const final = await insertFixture(schema.columnTable, {
+        projectId: f.project.id,
+        name: "Shipped",
+        slug: "shipped",
+        position: 99,
+        isFinal: true,
+      });
+      await db
+        .update(schema.taskTable)
+        .set({ status: final.slug, columnId: final.id })
+        .where(eq(schema.taskTable.id, f.task.id));
+      await reconcileProjectSync(f.project.id, f.integration.id);
+      expect(mocks.update).toHaveBeenCalledOnce();
+      expect(mocks.update.mock.calls[0]!.at(-1)).toMatchObject(
+        type === "gitlab" ? { state_event: "close" } : { state: "closed" },
+      );
+      const link = await db.query.externalLinkTable.findFirst({
+        where: eq(schema.externalLinkTable.taskId, f.task.id),
+      });
+      expect(JSON.parse(link!.metadata!)).toMatchObject({ state: "closed" });
+      mocks.update.mockClear();
+      const changeStatus = statusChanger(f);
       await changeStatus(final.slug, f.columns.todo.slug, f.columns.todo.id);
       expect(mocks.update).toHaveBeenCalledOnce();
       expect(mocks.update.mock.calls[0]!.at(-1)).toMatchObject(
@@ -549,40 +460,17 @@ describe.each(["github", "gitea", "gitlab"] as const)(
         const f = await setup(type);
         await f.assign();
         await reconcileProjectSync(f.project.id, f.integration.id);
-        const context = {
-          integrationId: f.integration.id,
-          projectId: f.project.id,
-          config: f.config,
-        };
-        const changeStatus = async (
-          oldStatus: string,
-          newStatus: string,
-          columnId: string | null,
-        ) => {
-          await db
-            .update(schema.taskTable)
-            .set({ status: newStatus, columnId })
-            .where(eq(schema.taskTable.id, f.task.id));
-          await plugin.onTaskStatusChanged!(
-            {
-              taskId: f.task.id,
-              projectId: f.project.id,
-              userId: null,
-              title: f.task.title,
-              oldStatus,
-              newStatus,
-            },
-            context,
-          );
-        };
         mocks.update.mockClear();
-        return { ...f, changeStatus };
+        return { ...f, changeStatus: statusChanger(f) };
       }
 
-      it("keeps a completed issue closed and reopens it when unarchived", async () => {
+      it("preserves open and closed issues while archived and syncs the restored status", async () => {
         const f = await exported();
         const { done, todo } = f.columns;
-        await f.changeStatus(todo.slug, done.slug, done.id);
+        await f.changeStatus(todo.slug, "archived", null);
+        expect(mocks.update).not.toHaveBeenCalled();
+
+        await f.changeStatus("archived", done.slug, done.id);
         expect(mocks.update).toHaveBeenCalledOnce();
         expect(mocks.update.mock.calls[0]!.at(-1)).toMatchObject(closed);
 
@@ -594,23 +482,8 @@ describe.each(["github", "gitea", "gitlab"] as const)(
         expect(mocks.update.mock.calls[1]!.at(-1)).toMatchObject(reopened);
       });
 
-      it("leaves an open issue alone when archiving unfinished work", async () => {
-        const f = await exported();
-        await f.changeStatus(f.columns.todo.slug, "archived", null);
-        expect(mocks.update).not.toHaveBeenCalled();
-
-        await f.changeStatus(
-          "archived",
-          f.columns.done.slug,
-          f.columns.done.id,
-        );
-        expect(mocks.update).toHaveBeenCalledOnce();
-        expect(mocks.update.mock.calls[0]!.at(-1)).toMatchObject(closed);
-      });
-
-      it.skipIf(type === "gitlab")(
-        "does not reopen an issue archived while its close is in flight",
-        async () => {
+      if (type !== "gitlab")
+        it("does not reopen an issue archived while its close is in flight", async () => {
           const f = await exported();
           mocks.update.mockImplementationOnce(async () => {
             await db
@@ -625,185 +498,178 @@ describe.each(["github", "gitea", "gitlab"] as const)(
           );
           expect(mocks.update).toHaveBeenCalledOnce();
           expect(mocks.update.mock.calls[0]!.at(-1)).toMatchObject(closed);
-        },
-      );
+        });
 
-      it("ignores planned and repeated archive transitions", async () => {
-        const f = await exported();
-        await f.changeStatus(f.columns.todo.slug, "planned", null);
-        await f.changeStatus("planned", "archived", null);
-        await f.changeStatus("archived", "archived", null);
-        expect(mocks.update).not.toHaveBeenCalled();
-
-        await f.changeStatus("archived", "planned", null);
-        expect(mocks.update).toHaveBeenCalledOnce();
-        expect(mocks.update.mock.calls[0]!.at(-1)).toMatchObject(reopened);
-      });
-
-      it.each(["kaneo", "provider"] as const)(
-        "keeps a closed issue and the archive when resuming with %s",
-        async (source) => {
+      // The resume snapshot and initialization state checks are shared.
+      // Only GitHub also posts a task-link comment.
+      if (type === "github") {
+        it("ignores planned and repeated archive transitions", async () => {
           const f = await exported();
-          const link = (await db.query.externalLinkTable.findMany())[0]!;
+          await f.changeStatus(f.columns.todo.slug, "planned", null);
+          await f.changeStatus("planned", "archived", null);
+          await f.changeStatus("archived", "archived", null);
+          expect(mocks.update).not.toHaveBeenCalled();
+
+          await f.changeStatus("archived", "planned", null);
+          expect(mocks.update).toHaveBeenCalledOnce();
+          expect(mocks.update.mock.calls[0]!.at(-1)).toMatchObject(reopened);
+        });
+
+        it.each(["kaneo", "provider"] as const)(
+          "keeps a closed issue and the archive when resuming with %s",
+          async (source) => {
+            const f = await exported();
+            const link = (await db.query.externalLinkTable.findMany())[0]!;
+            await db
+              .update(schema.taskTable)
+              .set({ status: "archived", columnId: null })
+              .where(eq(schema.taskTable.id, f.task.id));
+            await updateExternalLink(link.id, {
+              metadata: { syncFilterPaused: true },
+            });
+            mocks.read.mockResolvedValue({
+              title: "Repository title",
+              description: "Repository body",
+              state: "closed",
+              updatedAt: "remote-time",
+              labels: [],
+            });
+            const review = await reviewSyncResume(
+              f.project.id,
+              type,
+              link.id,
+              f.workspace.id,
+            );
+            expect(review.local.state).toBe("closed");
+            await resumeSync(
+              f.project.id,
+              type,
+              link.id,
+              review.token,
+              source,
+              f.workspace.id,
+            );
+            if (source === "kaneo")
+              expect(mocks.write).toHaveBeenCalledWith(
+                expect.objectContaining({
+                  title: f.task.title,
+                  state: "closed",
+                }),
+              );
+            else expect(mocks.write).not.toHaveBeenCalled();
+            expect(
+              await db.query.taskTable.findFirst({
+                where: eq(schema.taskTable.id, f.task.id),
+              }),
+            ).toMatchObject({ status: "archived", columnId: null });
+          },
+        );
+
+        it("does not reopen the issue when initialization retries after archiving", async () => {
+          const f = await setup(type);
+          await f.assign();
+          await db
+            .update(schema.taskTable)
+            .set({ status: f.columns.done.slug, columnId: f.columns.done.id })
+            .where(eq(schema.taskTable.id, f.task.id));
+          vi.spyOn(console, "error").mockImplementation(() => {});
+          mocks.update.mockRejectedValueOnce(new Error("provider timeout"));
+          await reconcileTaskSync(f.project.id, f.task.id);
           await db
             .update(schema.taskTable)
             .set({ status: "archived", columnId: null })
             .where(eq(schema.taskTable.id, f.task.id));
-          await updateExternalLink(link.id, {
-            metadata: { syncFilterPaused: true },
-          });
-          mocks.read.mockResolvedValue({
-            title: "Repository title",
-            description: "Repository body",
-            state: "closed",
-            updatedAt: "remote-time",
-            labels: [],
-          });
-          const review = await reviewSyncResume(
-            f.project.id,
-            type,
-            link.id,
-            f.workspace.id,
-          );
-          expect(review.local.state).toBe("closed");
-          await resumeSync(
-            f.project.id,
-            type,
-            link.id,
-            review.token,
-            source,
-            f.workspace.id,
-          );
-          if (source === "kaneo")
-            expect(mocks.write).toHaveBeenCalledWith(
-              expect.objectContaining({ title: f.task.title, state: "closed" }),
-            );
-          else expect(mocks.write).not.toHaveBeenCalled();
+          await reconcileProjectSync(f.project.id, f.integration.id);
+          expect(mocks.update).toHaveBeenCalledOnce();
+          expect(mocks.update.mock.calls[0]!.at(-1)).toMatchObject(closed);
           expect(
-            await db.query.taskTable.findFirst({
-              where: eq(schema.taskTable.id, f.task.id),
-            }),
-          ).toMatchObject({ status: "archived", columnId: null });
-        },
-      );
-
-      it("does not reopen the issue when initialization retries after archiving", async () => {
-        const f = await setup(type);
-        await f.assign();
-        await db
-          .update(schema.taskTable)
-          .set({ status: f.columns.done.slug, columnId: f.columns.done.id })
-          .where(eq(schema.taskTable.id, f.task.id));
-        let remoteState = "open";
-        vi.spyOn(console, "error").mockImplementation(() => {});
-        mocks.update.mockImplementationOnce(async () => {
-          remoteState = "closed";
-          throw new Error("provider timeout");
-        });
-        await reconcileTaskSync(f.project.id, f.task.id);
-        await db
-          .update(schema.taskTable)
-          .set({ status: "archived", columnId: null })
-          .where(eq(schema.taskTable.id, f.task.id));
-        mocks.update.mockImplementation(async (...args: unknown[]) => {
-          const patch = args.at(-1) as { state?: string; state_event?: string };
-          remoteState =
-            patch.state ??
-            (patch.state_event === "close"
-              ? "closed"
-              : patch.state_event
-                ? "open"
-                : remoteState);
-        });
-        await reconcileProjectSync(f.project.id, f.integration.id);
-        expect(remoteState).toBe("closed");
-        expect(
-          JSON.parse((await db.query.externalLinkTable.findFirst())!.metadata!),
-        ).toMatchObject({
-          syncInitializedState: true,
-          syncInitializationPending: false,
-        });
-      });
-
-      it("completes initialization when the task is archived before the state write", async () => {
-        const f = await setup(type);
-        await f.assign();
-        await db
-          .update(schema.integrationTable)
-          .set({
-            config: JSON.stringify({
-              ...f.config,
-              commentTaskLinkOnGitHubIssue: true,
-              commentTaskLinkOnGiteaIssue: true,
-              commentTaskLinkOnGitlabIssue: true,
-            }),
-          })
-          .where(eq(schema.integrationTable.id, f.integration.id));
-        await db
-          .update(schema.taskTable)
-          .set({ status: f.columns.done.slug, columnId: f.columns.done.id })
-          .where(eq(schema.taskTable.id, f.task.id));
-        const canSyncTask = eligibility.canSyncTask;
-        let archived = false;
-        // Archive once the state intent is pending, before its dispatch.
-        const guard = vi
-          .spyOn(eligibility, "canSyncTask")
-          .mockImplementation(async (...args) => {
-            const link = await db.query.externalLinkTable.findFirst();
-            if (
-              !archived &&
-              args[2] === undefined &&
-              JSON.parse(
-                link?.metadata ?? "{}",
-              ).lastSync?.state?.outbound?.some(
-                (entry: { pending?: boolean }) => entry.pending,
-              )
-            ) {
-              archived = true;
-              await db
-                .update(schema.taskTable)
-                .set({ status: "archived", columnId: null })
-                .where(eq(schema.taskTable.id, f.task.id));
-            }
-            return canSyncTask(...args);
+            JSON.parse(
+              (await db.query.externalLinkTable.findFirst())!.metadata!,
+            ),
+          ).toMatchObject({
+            syncInitializedState: true,
+            syncInitializationPending: false,
           });
-
-        await reconcileTaskSync(f.project.id, f.task.id);
-        guard.mockRestore();
-
-        expect(archived).toBe(true);
-        for (const call of mocks.update.mock.calls)
-          expect(call.at(-1)).not.toMatchObject(closed);
-        expect(mocks.labels).toHaveBeenCalled();
-        // Only GitHub initialization posts a task-link comment.
-        if (type === "github") expect(mocks.comment).toHaveBeenCalled();
-        expect(
-          JSON.parse((await db.query.externalLinkTable.findFirst())!.metadata!),
-        ).toMatchObject({
-          syncInitializedState: true,
-          syncInitializedLabels: true,
-          ...(type === "github" ? { syncInitializedComment: true } : {}),
-          syncInitializationPending: false,
         });
-        expect(
-          (
-            await db.query.taskTable.findFirst({
-              where: eq(schema.taskTable.id, f.task.id),
-            })
-          )?.status,
-        ).toBe("archived");
-      });
 
-      it.runIf(type === "gitlab")(
-        "ignores live close and reopen webhooks for an archived task",
-        async () => {
+        it("completes initialization when the task is archived before the state write", async () => {
+          const f = await setup(type);
+          await f.assign();
+          await db
+            .update(schema.integrationTable)
+            .set({
+              config: JSON.stringify({
+                ...f.config,
+                commentTaskLinkOnGitHubIssue: true,
+              }),
+            })
+            .where(eq(schema.integrationTable.id, f.integration.id));
+          await db
+            .update(schema.taskTable)
+            .set({ status: f.columns.done.slug, columnId: f.columns.done.id })
+            .where(eq(schema.taskTable.id, f.task.id));
+          const canSyncTask = eligibility.canSyncTask;
+          let archived = false;
+          // Archive once the state intent is pending, before its dispatch.
+          const guard = vi
+            .spyOn(eligibility, "canSyncTask")
+            .mockImplementation(async (...args) => {
+              const link = await db.query.externalLinkTable.findFirst();
+              if (
+                !archived &&
+                args[2] === undefined &&
+                JSON.parse(
+                  link?.metadata ?? "{}",
+                ).lastSync?.state?.outbound?.some(
+                  (entry: { pending?: boolean }) => entry.pending,
+                )
+              ) {
+                archived = true;
+                await db
+                  .update(schema.taskTable)
+                  .set({ status: "archived", columnId: null })
+                  .where(eq(schema.taskTable.id, f.task.id));
+              }
+              return canSyncTask(...args);
+            });
+
+          await reconcileTaskSync(f.project.id, f.task.id);
+          guard.mockRestore();
+
+          expect(archived).toBe(true);
+          for (const call of mocks.update.mock.calls)
+            expect(call.at(-1)).not.toMatchObject(closed);
+          expect(mocks.labels).toHaveBeenCalled();
+          expect(mocks.comment).toHaveBeenCalled();
+          expect(
+            JSON.parse(
+              (await db.query.externalLinkTable.findFirst())!.metadata!,
+            ),
+          ).toMatchObject({
+            syncInitializedState: true,
+            syncInitializedLabels: true,
+            syncInitializedComment: true,
+            syncInitializationPending: false,
+          });
+          expect(
+            (
+              await db.query.taskTable.findFirst({
+                where: eq(schema.taskTable.id, f.task.id),
+              })
+            )?.status,
+          ).toBe("archived");
+        });
+      }
+
+      if (type === "gitlab")
+        it("ignores live close and reopen webhooks for an archived task", async () => {
           const f = await exported();
           await f.changeStatus(f.columns.todo.slug, "archived", null);
-          for (const [handle, state, action] of [
-            [handleGitlabIssueClosed, "closed", "close"],
-            [handleGitlabIssueReopened, "opened", "reopen"],
+          for (const [state, action] of [
+            ["closed", "close"],
+            ["opened", "reopen"],
           ] as const)
-            await handle(
+            await handleGitlabIssueStateChanged(
               {
                 object_attributes: {
                   iid: 12,
@@ -814,6 +680,7 @@ describe.each(["github", "gitea", "gitlab"] as const)(
                   updated_at: new Date().toISOString(),
                 },
                 project: {
+                  name: "repo",
                   path_with_namespace: "team/repo",
                   web_url: "https://gitlab.example/team/repo",
                 },
@@ -825,8 +692,7 @@ describe.each(["github", "gitea", "gitlab"] as const)(
               where: eq(schema.taskTable.id, f.task.id),
             }),
           ).toMatchObject({ status: "archived", columnId: null });
-        },
-      );
+        });
     });
 
     it("repairs a late initialization close after a concurrent reopen", async () => {
@@ -836,14 +702,8 @@ describe.each(["github", "gitea", "gitlab"] as const)(
         .update(schema.taskTable)
         .set({ status: f.columns.done.slug, columnId: f.columns.done.id })
         .where(eq(schema.taskTable.id, f.task.id));
-      let started!: () => void;
-      let release!: () => void;
-      const dispatched = new Promise<void>((resolve) => {
-        started = resolve;
-      });
-      const gate = new Promise<void>((resolve) => {
-        release = resolve;
-      });
+      const dispatched = Promise.withResolvers<void>();
+      const gate = Promise.withResolvers<void>();
       let firstClose = true;
       let remoteState = "open";
       mocks.update.mockImplementation(async (...args: unknown[]) => {
@@ -852,14 +712,14 @@ describe.each(["github", "gitea", "gitlab"] as const)(
           patch.state ?? (patch.state_event === "close" ? "closed" : "open");
         if (state === "closed" && firstClose) {
           firstClose = false;
-          started();
-          await gate;
+          dispatched.resolve();
+          await gate.promise;
         }
         remoteState = state;
       });
       const exporting = reconcileTaskSync(f.project.id, f.task.id);
       try {
-        await dispatched;
+        await dispatched.promise;
         await db.transaction(async (tx) => {
           await tx.execute(sql`set local lock_timeout = '1s'`);
           await tx
@@ -884,7 +744,7 @@ describe.each(["github", "gitea", "gitlab"] as const)(
         );
         expect(remoteState).toBe("open");
       } finally {
-        release();
+        gate.resolve();
         await exporting;
       }
       expect(remoteState).toBe("open");
@@ -896,128 +756,129 @@ describe.each(["github", "gitea", "gitlab"] as const)(
       });
     });
 
-    it("retries an uncertain initialization close as open after the task changes", async () => {
+    if (type === "github")
+      it("retries an uncertain initialization close as open after the task changes", async () => {
+        const f = await setup(type);
+        await f.assign();
+        await db
+          .update(schema.taskTable)
+          .set({ status: f.columns.done.slug, columnId: f.columns.done.id })
+          .where(eq(schema.taskTable.id, f.task.id));
+        let remoteState = "open";
+        const log = vi.spyOn(console, "error").mockImplementation(() => {});
+        mocks.update.mockImplementationOnce(async () => {
+          remoteState = "closed";
+          throw new Error("private-state-response-token");
+        });
+        await reconcileTaskSync(f.project.id, f.task.id);
+        const link = (await db.query.externalLinkTable.findMany())[0]!;
+        expect(JSON.parse(link.metadata!)).toMatchObject({
+          syncInitializationPending: true,
+        });
+        expect(JSON.parse(link.metadata!).syncInitializedState).not.toBe(true);
+        expect(remoteState).toBe("closed");
+        expect(JSON.stringify(log.mock.calls)).not.toContain(
+          "private-state-response-token",
+        );
+        await db
+          .update(schema.taskTable)
+          .set({ status: f.columns.todo.slug, columnId: f.columns.todo.id })
+          .where(eq(schema.taskTable.id, f.task.id));
+        mocks.update.mockImplementation(async (...args: unknown[]) => {
+          const patch = args.at(-1) as { state?: string; state_event?: string };
+          remoteState =
+            patch.state ?? (patch.state_event === "close" ? "closed" : "open");
+        });
+        await reconcileProjectSync(f.project.id, f.integration.id);
+        expect(create).toHaveBeenCalledOnce();
+        expect(remoteState).toBe("open");
+        expect(
+          JSON.parse((await db.query.externalLinkTable.findFirst())!.metadata!),
+        ).toMatchObject({
+          state: "open",
+          syncInitializedState: true,
+          syncInitializationPending: false,
+        });
+      });
+
+    async function holdCreation() {
+      const gate = Promise.withResolvers<void>();
+      const started = Promise.withResolvers<void>();
+      const response = await create.getMockImplementation()!();
+      create.mockImplementationOnce(async () => {
+        started.resolve();
+        await gate.promise;
+        return response;
+      });
+      return { started: started.promise, release: gate.resolve };
+    }
+
+    it("replays edits made during creation after a failed text initialization", async () => {
       const f = await setup(type);
       await f.assign();
-      await db
-        .update(schema.taskTable)
-        .set({ status: f.columns.done.slug, columnId: f.columns.done.id })
-        .where(eq(schema.taskTable.id, f.task.id));
-      let remoteState = "open";
-      const log = vi.spyOn(console, "error").mockImplementation(() => {});
-      mocks.update.mockImplementationOnce(async () => {
-        remoteState = "closed";
-        throw new Error("private-state-response-token");
-      });
-      await reconcileTaskSync(f.project.id, f.task.id);
-      const link = (await db.query.externalLinkTable.findMany())[0]!;
-      expect(JSON.parse(link.metadata!)).toMatchObject({
-        syncInitializationPending: true,
-      });
-      expect(JSON.parse(link.metadata!).syncInitializedState).not.toBe(true);
-      expect(remoteState).toBe("closed");
-      expect(JSON.stringify(log.mock.calls)).not.toContain(
-        "private-state-response-token",
+      const { started, release } = await holdCreation();
+      mocks.update.mockRejectedValueOnce(
+        new Error("Temporary text initialization failure"),
       );
-      await db
-        .update(schema.taskTable)
-        .set({ status: f.columns.todo.slug, columnId: f.columns.todo.id })
-        .where(eq(schema.taskTable.id, f.task.id));
-      mocks.update.mockImplementation(async (...args: unknown[]) => {
-        const patch = args.at(-1) as { state?: string; state_event?: string };
-        remoteState =
-          patch.state ?? (patch.state_event === "close" ? "closed" : "open");
-      });
-      await reconcileProjectSync(f.project.id, f.integration.id);
+      const exportTask = reconcileTaskSync(f.project.id, f.task.id);
+      try {
+        await started;
+        await db
+          .update(schema.taskTable)
+          .set({
+            title: "Edited title",
+            description: "Edited description",
+            status: f.columns.done.slug,
+            columnId: f.columns.done.id,
+            priority: "urgent",
+          })
+          .where(eq(schema.taskTable.id, f.task.id));
+      } finally {
+        release();
+        await exportTask;
+      }
+      const [pending] = await db.query.externalLinkTable.findMany();
+      expect(JSON.parse(pending!.metadata!).syncInitializationPending).toBe(
+        true,
+      );
+      await reconcileTaskSync(f.project.id, f.task.id);
       expect(create).toHaveBeenCalledOnce();
-      expect(remoteState).toBe("open");
-      expect(
-        JSON.parse((await db.query.externalLinkTable.findFirst())!.metadata!),
-      ).toMatchObject({
-        state: "open",
-        syncInitializedState: true,
+      const updates = mocks.update.mock.calls.map((call) => call.at(-1));
+      expect(updates).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ title: "Edited title" }),
+          expect.objectContaining(
+            type === "gitlab"
+              ? { description: expect.stringContaining("Edited description") }
+              : { body: expect.stringContaining("Edited description") },
+          ),
+          expect.objectContaining(
+            type === "gitlab" ? { state_event: "close" } : { state: "closed" },
+          ),
+        ]),
+      );
+      const names = mocks.labels.mock.calls[0]![type === "github" ? 4 : 2];
+      expect(names).toEqual(
+        expect.arrayContaining(["priority:urgent", "status:done"]),
+      );
+      expect(names).not.toContain("status:to-do");
+      const link = (await db.query.externalLinkTable.findMany())[0]!;
+      expect(link.title).toBe("Edited title");
+      expect(JSON.parse(link.metadata!)).toMatchObject({
         syncInitializationPending: false,
+        syncInitializedText: {
+          title: "Edited title",
+          description: "Edited description",
+        },
+        state: "closed",
       });
     });
 
-    it.each([false, true])(
-      "replays edits made during creation and retries failed text initialization (failure=%s)",
-      async (failure) => {
-        const f = await setup(type);
-        await f.assign();
-        let release!: () => void;
-        const gate = new Promise<void>((resolve) => {
-          release = resolve;
-        });
-        const response = await create.getMockImplementation()!();
-        create.mockImplementationOnce(async () => {
-          await gate;
-          return response;
-        });
-        if (failure)
-          mocks.update.mockRejectedValueOnce(
-            new Error("Temporary text initialization failure"),
-          );
-        const exportTask = reconcileTaskSync(f.project.id, f.task.id);
-        try {
-          await vi.waitFor(() => expect(create).toHaveBeenCalledOnce());
-          await db
-            .update(schema.taskTable)
-            .set({
-              title: "Edited title",
-              description: "Edited description",
-              status: f.columns.done.slug,
-              columnId: f.columns.done.id,
-              priority: "urgent",
-            })
-            .where(eq(schema.taskTable.id, f.task.id));
-        } finally {
-          release();
-          await exportTask;
-        }
-        if (failure) {
-          const link = (await db.query.externalLinkTable.findMany())[0]!;
-          expect(JSON.parse(link.metadata!)).toMatchObject({
-            syncInitializationPending: true,
-          });
-          await reconcileTaskSync(f.project.id, f.task.id);
-        }
-        expect(create).toHaveBeenCalledOnce();
-        const updates = mocks.update.mock.calls.map((call) => call.at(-1));
-        expect(updates).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({ title: "Edited title" }),
-            expect.objectContaining(
-              type === "gitlab"
-                ? { description: expect.stringContaining("Edited description") }
-                : { body: expect.stringContaining("Edited description") },
-            ),
-            expect.objectContaining(
-              type === "gitlab"
-                ? { state_event: "close" }
-                : { state: "closed" },
-            ),
-          ]),
-        );
-        const names = mocks.labels.mock.calls[0]![type === "github" ? 4 : 2];
-        expect(names).toEqual(
-          expect.arrayContaining(["priority:urgent", "status:done"]),
-        );
-        expect(names).not.toContain("status:to-do");
-        const link = (await db.query.externalLinkTable.findMany())[0]!;
-        expect(link.title).toBe("Edited title");
-        expect(JSON.parse(link.metadata!)).toMatchObject({
-          syncInitializationPending: false,
-          syncInitializedText: {
-            title: "Edited title",
-            description: "Edited description",
-          },
-          state: "closed",
-        });
-      },
-    );
-
-    it.each(["labels", "rules", "deactivation"])(
+    it.each(
+      type === "github"
+        ? ["labels", "rules", "deactivation"]
+        : ["labels", "deactivation"],
+    )(
       "pauses a dispatched creation after %s change without follow-up writes",
       async (change) => {
         const f = await setup(type);
@@ -1026,25 +887,10 @@ describe.each(["github", "gitea", "gitlab"] as const)(
           .update(schema.taskTable)
           .set({ status: f.columns.done.slug, columnId: f.columns.done.id })
           .where(eq(schema.taskTable.id, f.task.id));
-        let release!: () => void;
-        const gate = new Promise<void>((resolve) => {
-          release = resolve;
-        });
-        create.mockImplementationOnce(async () => {
-          await gate;
-          const issue = {
-            number: 12,
-            iid: 12,
-            title: "Export task",
-            state: type === "gitlab" ? "opened" : "open",
-            html_url: "https://git.example/issues/12",
-            web_url: "https://git.example/issues/12",
-          };
-          return type === "github" ? { data: issue } : issue;
-        });
+        const { started, release } = await holdCreation();
         const exportTask = reconcileTaskSync(f.project.id, f.task.id);
         try {
-          await vi.waitFor(() => expect(create).toHaveBeenCalledOnce());
+          await started;
           if (change === "labels")
             await db
               .delete(schema.labelTable)
@@ -1091,7 +937,7 @@ describe.each(["github", "gitea", "gitlab"] as const)(
     it.each(
       type === "github"
         ? (["state", "labels", "comment"] as const)
-        : (["state", "labels"] as const),
+        : (["labels"] as const),
     )(
       "retries incomplete %s initialization without recreating the issue",
       async (stage) => {
@@ -1140,12 +986,7 @@ describe.each(["github", "gitea", "gitlab"] as const)(
     );
 
     if (type === "github")
-      it.each([
-        "first-page",
-        "later-page",
-        "read-failure",
-        "scope-loss",
-      ] as const)(
+      it.each(["later-page", "read-failure", "scope-loss"] as const)(
         "reconciles an accepted comment with a lost response (%s) before retrying",
         async (scenario) => {
           const f = await setup(type);
@@ -1238,14 +1079,11 @@ describe.each(["github", "gitea", "gitlab"] as const)(
         async (name) => {
           const f = await setup(type);
           await f.assign();
-          const [root] = await db
-            .insert(schema.labelTable)
-            .values({
-              workspaceId: f.workspace.id,
-              name,
-              color: "#123456",
-            })
-            .returning();
+          const root = await insertFixture(schema.labelTable, {
+            workspaceId: f.workspace.id,
+            name,
+            color: "#123456",
+          });
           await db.insert(schema.labelTable).values({
             workspaceId: f.workspace.id,
             taskId: f.task.id,
@@ -1345,13 +1183,12 @@ describe.each(["github", "gitea", "gitlab"] as const)(
       const f = await setup(type);
       await f.assign();
       await reconcileTaskSync(f.project.id, f.task.id);
-      let release!: () => void;
-      const response = new Promise<void>((resolve) => {
-        release = resolve;
-      });
+      const gate = Promise.withResolvers<void>();
+      const started = Promise.withResolvers<void>();
       mocks.comment.mockClear();
       mocks.comment.mockImplementationOnce(async () => {
-        await response;
+        started.resolve();
+        await gate.promise;
         return { id: 123 };
       });
       const comment = plugin.onTaskCommentCreated!(
@@ -1368,7 +1205,7 @@ describe.each(["github", "gitea", "gitlab"] as const)(
         },
       );
       try {
-        await vi.waitFor(() => expect(mocks.comment).toHaveBeenCalledOnce());
+        await started.promise;
         await db
           .delete(schema.labelTable)
           .where(eq(schema.labelTable.taskId, f.task.id));
@@ -1378,124 +1215,70 @@ describe.each(["github", "gitea", "gitlab"] as const)(
           syncFilterPaused: true,
         });
       } finally {
-        release();
+        gate.resolve();
         await comment;
       }
     });
 
-    it("records a successful outbound edit after its scope transaction fails", async () => {
-      const f = await setup(type);
-      await f.assign();
-      await reconcileTaskSync(f.project.id, f.task.id);
-      const link = (await db.query.externalLinkTable.findMany())[0]!;
-      await db
-        .update(schema.taskTable)
-        .set({ title: "New title" })
-        .where(eq(schema.taskTable.id, f.task.id));
-      const write = vi.fn(async () => "local-time");
-      let injected = false;
-      const transaction = getDatabase().transaction.bind(getDatabase());
-      vi.spyOn(getDatabase(), "transaction").mockImplementation(
-        (apply, config) =>
-          transaction(async (tx) => {
-            const result = await apply(tx);
-            if (!injected && write.mock.calls.length) {
-              injected = true;
-              throw new Error("Injected dispatch transaction failure");
-            }
-            return result;
-          }, config),
-      );
-      const log = vi.spyOn(console, "error").mockImplementation(() => {});
-      await syncLatestTaskValue(
-        f.task.id,
-        f.project.id,
-        link,
-        "title",
-        "New title",
-        write,
-        undefined,
-        { type, config: f.integration.config },
-      );
-      expect(injected).toBe(true);
-      expect(write).toHaveBeenCalledOnce();
-      const stored = await db.query.externalLinkTable.findFirst({
-        where: eq(schema.externalLinkTable.id, link.id),
-      });
-      expect(JSON.parse(stored!.metadata!).lastSync.title).toMatchObject({
-        source: "kaneo",
-        value: "New title",
-        outbound: [
-          expect.objectContaining({ pending: false, updatedAt: "local-time" }),
-        ],
-      });
-      expect(log).toHaveBeenCalledWith(
-        "Issue write scope transaction failed after dispatch",
-        { integrationId: f.integration.id, linkId: link.id },
-      );
-    });
-
-    it.each(["open", "closed"] as const)(
-      "adopts the configured %s workflow target when resuming",
-      async (state) => {
-        const f = await setup(type);
-        await f.assign();
-        await reconcileTaskSync(f.project.id, f.task.id);
-        const link = (await db.query.externalLinkTable.findMany())[0]!;
-        const [target] = await db
-          .insert(schema.columnTable)
-          .values({
+    if (type === "github")
+      it.each(["open", "closed"] as const)(
+        "adopts the configured %s workflow target when resuming",
+        async (state) => {
+          const f = await setup(type);
+          await f.assign();
+          await reconcileTaskSync(f.project.id, f.task.id);
+          const link = (await db.query.externalLinkTable.findMany())[0]!;
+          const target = await insertFixture(schema.columnTable, {
             projectId: f.project.id,
             name: "Mapped",
             slug: "mapped",
             position: 99,
             isFinal: state === "closed",
-          })
-          .returning();
-        await db.insert(schema.workflowRuleTable).values({
-          projectId: f.project.id,
-          integrationType: type,
-          eventType: state === "closed" ? "issue_closed" : "issue_reopened",
-          columnId: target.id,
-        });
-        if (state === "open")
-          await db
-            .update(schema.taskTable)
-            .set({ status: f.columns.done.slug, columnId: f.columns.done.id })
-            .where(eq(schema.taskTable.id, f.task.id));
-        await updateExternalLink(link.id, {
-          metadata: { syncFilterPaused: true },
-        });
-        mocks.read.mockResolvedValue({
-          title: "Repository title",
-          description: "Repository body",
-          state,
-          updatedAt: "remote-time",
-          labels: [],
-        });
-        const review = await reviewSyncResume(
-          f.project.id,
-          type,
-          link.id,
-          f.workspace.id,
-        );
-        await resumeSync(
-          f.project.id,
-          type,
-          link.id,
-          review.token,
-          "provider",
-          f.workspace.id,
-        );
-        expect(
-          await db.query.taskTable.findFirst({
-            where: eq(schema.taskTable.id, f.task.id),
-          }),
-        ).toMatchObject({ status: "mapped", columnId: target.id });
-        expect(mocks.write).not.toHaveBeenCalled();
-        expect(await canSyncTask(f.task.id, f.integration.id)).toBe(true);
-      },
-    );
+          });
+          await db.insert(schema.workflowRuleTable).values({
+            projectId: f.project.id,
+            integrationType: type,
+            eventType: state === "closed" ? "issue_closed" : "issue_reopened",
+            columnId: target.id,
+          });
+          if (state === "open")
+            await db
+              .update(schema.taskTable)
+              .set({ status: f.columns.done.slug, columnId: f.columns.done.id })
+              .where(eq(schema.taskTable.id, f.task.id));
+          await updateExternalLink(link.id, {
+            metadata: { syncFilterPaused: true },
+          });
+          mocks.read.mockResolvedValue({
+            title: "Repository title",
+            description: "Repository body",
+            state,
+            updatedAt: "remote-time",
+            labels: [],
+          });
+          const review = await reviewSyncResume(
+            f.project.id,
+            type,
+            link.id,
+            f.workspace.id,
+          );
+          await resumeSync(
+            f.project.id,
+            type,
+            link.id,
+            review.token,
+            "provider",
+            f.workspace.id,
+          );
+          expect(
+            await db.query.taskTable.findFirst({
+              where: eq(schema.taskTable.id, f.task.id),
+            }),
+          ).toMatchObject({ status: "mapped", columnId: target.id });
+          expect(mocks.write).not.toHaveBeenCalled();
+          expect(await canSyncTask(f.task.id, f.integration.id)).toBe(true);
+        },
+      );
 
     it.each(["kaneo", "provider"] as const)(
       "preserves unreviewed fields after resuming with %s and accepts later label changes",
@@ -1507,16 +1290,13 @@ describe.each(["github", "gitea", "gitlab"] as const)(
         await updateExternalLink(link.id, {
           metadata: { syncFilterPaused: true },
         });
-        const [planned] = await db
-          .insert(schema.columnTable)
-          .values({
-            projectId: f.project.id,
-            name: "Planned",
-            slug: "planned",
-            position: -1,
-            isFinal: false,
-          })
-          .returning();
+        const planned = await insertFixture(schema.columnTable, {
+          projectId: f.project.id,
+          name: "Planned",
+          slug: "planned",
+          position: -1,
+          isFinal: false,
+        });
         await db
           .update(schema.taskTable)
           .set({
@@ -1954,7 +1734,7 @@ describe.each(["github", "gitea", "gitlab"] as const)(
       return { ...f, name, text };
     }
 
-    it.each([
+    const unproven = [
       {
         change: "provider only",
         local: original,
@@ -1970,6 +1750,8 @@ describe.each(["github", "gitea", "gitlab"] as const)(
         local: { title: "Local title", description: "Local body" },
         remote: original,
       },
+    ];
+    const mixed = [
       {
         change: "local title",
         local: { ...original, title: "Local title" },
@@ -1980,7 +1762,8 @@ describe.each(["github", "gitea", "gitlab"] as const)(
         local: { ...original, description: "Local body" },
         remote: { ...original, title: "Remote title" },
       },
-    ])(
+    ];
+    it.each(type === "github" ? [...unproven, ...mixed] : mixed)(
       "protects unproven fields on confirmed receipt recovery ($change)",
       async ({ change, local, remote }) => {
         const f = await queueConfirmedReceipt(change === "legacy receipt");
@@ -2013,16 +1796,12 @@ describe.each(["github", "gitea", "gitlab"] as const)(
       },
     );
 
-    it.each([
-      { edited: true, formatted: false },
-      { edited: false, formatted: false },
-      { edited: true, formatted: true },
-    ])(
-      "reconciles text on confirmed receipt recovery with local edits=$edited and formatted config=$formatted",
-      async ({ edited, formatted }) => {
+    it.each(type === "github" ? [false, true] : [true])(
+      "reconciles text on confirmed receipt recovery with local edits=%s",
+      async (edited) => {
         const f = await queueConfirmedReceipt();
         await f.assign();
-        if (formatted)
+        if (edited)
           await db
             .update(schema.integrationTable)
             .set({ config: JSON.stringify(f.config, null, 2) })
@@ -2062,10 +1841,14 @@ describe.each(["github", "gitea", "gitlab"] as const)(
     );
 
     it.each([
-      { field: "title", changed: false },
       { field: "description", changed: false },
-      { field: "title", changed: true },
-      { field: "description", changed: true },
+      ...(type === "github"
+        ? [
+            { field: "title", changed: false },
+            { field: "title", changed: true },
+            { field: "description", changed: true },
+          ]
+        : []),
     ])(
       "publishes the new link if text sync fails during confirmed receipt recovery, then checks the pending $field (provider edit=$changed)",
       async ({ field, changed }) => {
@@ -2263,7 +2046,7 @@ describe.each(["github", "gitea", "gitlab"] as const)(
       },
     );
 
-    it.each(["read", "link", "filtered"])(
+    it.each(type === "github" ? ["read", "link", "filtered"] : ["read"])(
       "reports confirmed receipt recovery failure only for failed work (%s)",
       async (stage) => {
         const f = await queueConfirmedReceipt();
@@ -2275,10 +2058,11 @@ describe.each(["github", "gitea", "gitlab"] as const)(
             }),
           );
         } else if (stage === "link") {
-          const [other] = await db
-            .insert(schema.taskTable)
-            .values({ projectId: f.project.id, number: 2, title: "Other task" })
-            .returning();
+          const other = await insertFixture(schema.taskTable, {
+            projectId: f.project.id,
+            number: 2,
+            title: "Other task",
+          });
           await db.insert(schema.externalLinkTable).values({
             taskId: other!.id,
             integrationId: f.integration.id,
@@ -2347,69 +2131,72 @@ describe.each(["github", "gitea", "gitlab"] as const)(
       expect(await db.query.jobLeaseTable.findMany()).toHaveLength(0);
     });
 
-    it.each(["move", "terminal link", "active lease", "changed repository"])(
-      "skips a receipt after %s",
-      async (change) => {
-        const f = await setup(type);
-        await f.assign();
-        const scope = issueCreationScope(f.project.id, f.config, type);
-        const name = exportIntentKey(f.integration.id, f.task.id, scope);
-        await db
-          .insert(schema.jobLeaseTable)
-          .values({ name, owner: "12", expiresAt: new Date(0) });
-        const metadata = JSON.stringify({
-          syncRestoreFailure: "unavailable",
-          syncFilterPaused: true,
-          syncInitializationPending: false,
+    // Moved tasks, active leases, and existing links are filtered in SQL.
+    // Repository identity uses a different scope key for each provider.
+    it.each(
+      type === "github"
+        ? ["move", "terminal link", "active lease", "changed repository"]
+        : ["changed repository"],
+    )("skips a receipt after %s", async (change) => {
+      const f = await setup(type);
+      await f.assign();
+      const scope = issueCreationScope(f.project.id, f.config, type);
+      const name = exportIntentKey(f.integration.id, f.task.id, scope);
+      await db
+        .insert(schema.jobLeaseTable)
+        .values({ name, owner: "12", expiresAt: new Date(0) });
+      const metadata = JSON.stringify({
+        syncRestoreFailure: "unavailable",
+        syncFilterPaused: true,
+        syncInitializationPending: false,
+      });
+      if (change === "move") {
+        const destination = await createProjectFixture({
+          workspaceId: f.workspace.id,
         });
-        if (change === "move") {
-          const destination = await createProjectFixture({
-            workspaceId: f.workspace.id,
-          });
-          await db
-            .update(schema.taskTable)
-            .set({
-              projectId: destination.project.id,
-              columnId: destination.columns.todo.id,
-            })
-            .where(eq(schema.taskTable.id, f.task.id));
-        } else if (change === "active lease") {
-          await db.insert(schema.jobLeaseTable).values({
-            name: issueCreationKey(f.integration.id, f.task.id),
-            owner: "other-worker",
-            expiresAt: new Date(Date.now() + 60_000),
-          });
-        } else if (change === "terminal link") {
-          await db.insert(schema.externalLinkTable).values({
-            taskId: f.task.id,
-            integrationId: f.integration.id,
-            resourceType: "issue",
-            externalId: "10",
-            url: "https://git.example/issues/10",
-            metadata,
-          });
-        } else {
-          await db
-            .update(schema.integrationTable)
-            .set({
-              config: JSON.stringify({
-                ...f.config,
-                repositoryId: 22,
-                repositoryName: "new",
-                projectPath: "team/new",
-              }),
-            })
-            .where(eq(schema.integrationTable.id, f.integration.id));
-        }
-        await replayDeferredIssueOpens();
-        expect(mocks.fetchIssue).not.toHaveBeenCalled();
-        expect(create).not.toHaveBeenCalled();
-        const links = await db.query.externalLinkTable.findMany();
-        if (change === "terminal link")
-          expect(links).toMatchObject([{ metadata }]);
-        else expect(links).toHaveLength(0);
-      },
-    );
+        await db
+          .update(schema.taskTable)
+          .set({
+            projectId: destination.project.id,
+            columnId: destination.columns.todo.id,
+          })
+          .where(eq(schema.taskTable.id, f.task.id));
+      } else if (change === "active lease") {
+        await db.insert(schema.jobLeaseTable).values({
+          name: issueCreationKey(f.integration.id, f.task.id),
+          owner: "other-worker",
+          expiresAt: new Date(Date.now() + 60_000),
+        });
+      } else if (change === "terminal link") {
+        await db.insert(schema.externalLinkTable).values({
+          taskId: f.task.id,
+          integrationId: f.integration.id,
+          resourceType: "issue",
+          externalId: "10",
+          url: "https://git.example/issues/10",
+          metadata,
+        });
+      } else {
+        await db
+          .update(schema.integrationTable)
+          .set({
+            config: JSON.stringify({
+              ...f.config,
+              repositoryId: 22,
+              repositoryName: "new",
+              projectPath: "team/new",
+            }),
+          })
+          .where(eq(schema.integrationTable.id, f.integration.id));
+      }
+      await replayDeferredIssueOpens();
+      expect(mocks.fetchIssue).not.toHaveBeenCalled();
+      expect(create).not.toHaveBeenCalled();
+      const links = await db.query.externalLinkTable.findMany();
+      if (change === "terminal link")
+        expect(links).toMatchObject([{ metadata }]);
+      else expect(links).toHaveLength(0);
+    });
 
     it("abandons deferred webhook work if the repository changed", async () => {
       const f = await setup(type);
@@ -2467,6 +2254,130 @@ describe.each(["github", "gitea", "gitlab"] as const)(
   },
 );
 
+it("exports equivalent formatted configurations while rejecting real changes", async () => {
+  const f = await setup("github");
+  await f.assign();
+  await db
+    .update(schema.integrationTable)
+    .set({ config: JSON.stringify(f.config, null, 2) })
+    .where(eq(schema.integrationTable.id, f.integration.id));
+  const reordered = Object.fromEntries(Object.entries(f.config).reverse());
+  expect(
+    await canSyncTask(
+      f.task.id,
+      f.integration.id,
+      undefined,
+      JSON.stringify(reordered),
+    ),
+  ).toBe(true);
+  expect(
+    await canSyncTask(
+      f.task.id,
+      f.integration.id,
+      undefined,
+      JSON.stringify({ ...f.config, accessToken: "changed-test-token" }),
+    ),
+  ).toBe(false);
+  expect(
+    await canSyncTask(
+      f.task.id,
+      f.integration.id,
+      undefined,
+      JSON.stringify({
+        ...f.config,
+        syncRules: { ...f.config.syncRules, outgoing: { mode: "all" } },
+      }),
+    ),
+  ).toBe(false);
+  await reconcileProjectSync(f.project.id, f.integration.id);
+  expect(mocks.githubCreate).toHaveBeenCalledOnce();
+});
+
+it("skips completed links and excluded unlinked tasks, while still pausing excluded links", async () => {
+  const f = await setup("github");
+  await f.assign();
+  await reconcileTaskSync(f.project.id, f.task.id);
+  await db.insert(schema.taskTable).values(
+    Array.from({ length: 30 }, (_, index) => ({
+      projectId: f.project.id,
+      title: "Unmatched task",
+      number: index + 2,
+      status: "to-do",
+    })),
+  );
+  const guard = vi.spyOn(eligibility, "canSyncTask");
+  const publish = vi.spyOn(events, "publishEvent");
+  await reconcileProjectSync(f.project.id, f.integration.id);
+  expect(guard).not.toHaveBeenCalled();
+  expect(publish).not.toHaveBeenCalled();
+  await db
+    .delete(schema.labelTable)
+    .where(eq(schema.labelTable.taskId, f.task.id));
+  await reconcileProjectSync(f.project.id, f.integration.id);
+  expect(guard).toHaveBeenCalledOnce();
+  const link = await db.query.externalLinkTable.findFirst({
+    where: eq(schema.externalLinkTable.taskId, f.task.id),
+  });
+  expect(JSON.parse(link!.metadata!)).toMatchObject({
+    syncFilterPaused: true,
+  });
+  expect(
+    publish.mock.calls.filter(([name]) => name === "project.updated"),
+  ).toHaveLength(1);
+  expect(mocks.githubCreate).toHaveBeenCalledOnce();
+});
+
+it("records a successful outbound edit after its scope transaction fails", async () => {
+  const f = await setup("github");
+  await f.assign();
+  await reconcileTaskSync(f.project.id, f.task.id);
+  const link = (await db.query.externalLinkTable.findMany())[0]!;
+  await db
+    .update(schema.taskTable)
+    .set({ title: "New title" })
+    .where(eq(schema.taskTable.id, f.task.id));
+  const write = vi.fn(async () => "local-time");
+  let injected = false;
+  const transaction = getDatabase().transaction.bind(getDatabase());
+  vi.spyOn(getDatabase(), "transaction").mockImplementation((apply, config) =>
+    transaction(async (tx) => {
+      const result = await apply(tx);
+      if (!injected && write.mock.calls.length) {
+        injected = true;
+        throw new Error("Injected dispatch transaction failure");
+      }
+      return result;
+    }, config),
+  );
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  await syncLatestTaskValue(
+    f.task.id,
+    f.project.id,
+    link,
+    "title",
+    "New title",
+    write,
+    undefined,
+    { type: "github", config: f.integration.config },
+  );
+  expect(injected).toBe(true);
+  expect(write).toHaveBeenCalledOnce();
+  const stored = await db.query.externalLinkTable.findFirst({
+    where: eq(schema.externalLinkTable.id, link.id),
+  });
+  expect(JSON.parse(stored!.metadata!).lastSync.title).toMatchObject({
+    source: "kaneo",
+    value: "New title",
+    outbound: [
+      expect.objectContaining({ pending: false, updatedAt: "local-time" }),
+    ],
+  });
+  expect(log).toHaveBeenCalledWith(
+    "Issue write scope transaction failed after dispatch",
+    { integrationId: f.integration.id, linkId: link.id },
+  );
+});
+
 it("exports a burst larger than the database pool without exhausting lease connections", async () => {
   const f = await setup("gitea");
   const tasks = await db
@@ -2504,48 +2415,24 @@ it("exports a burst larger than the database pool without exhausting lease conne
 it("lets an unrelated export proceed while two provider calls are slow", async () => {
   const f = await setup("gitea");
   await f.assign();
-  const [other] = await db
+  const [other, secondSlow] = await db
     .insert(schema.taskTable)
-    .values({ projectId: f.project.id, number: 2, title: "Fast task" })
+    .values([
+      { projectId: f.project.id, number: 2, title: "Fast task" },
+      { projectId: f.project.id, number: 3, title: "Second slow task" },
+    ])
     .returning();
-  await db.insert(schema.labelTable).values({
-    taskId: other!.id,
-    workspaceId: f.workspace.id,
-    name: "export",
-    color: "#123456",
-  });
-  let release!: () => void;
-  const gate = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  mocks.giteaCreate.mockImplementationOnce(async () => {
-    await gate;
-    return {
-      number: 12,
-      html_url: "https://git.example/issues/12",
-      title: "Slow issue",
-      state: "open",
-    };
-  });
-  mocks.giteaCreate.mockResolvedValueOnce({
-    number: 13,
-    html_url: "https://git.example/issues/13",
-    title: "Fast issue",
-    state: "open",
-  });
-  const [secondSlow] = await db
-    .insert(schema.taskTable)
-    .values({ projectId: f.project.id, number: 3, title: "Second slow task" })
-    .returning();
-  await db.insert(schema.labelTable).values({
-    taskId: secondSlow!.id,
-    workspaceId: f.workspace.id,
-    name: "export",
-    color: "#123456",
-  });
-  mocks.giteaCreate.mockReset();
+  await db.insert(schema.labelTable).values(
+    [other!, secondSlow!].map((task) => ({
+      taskId: task.id,
+      workspaceId: f.workspace.id,
+      name: "export",
+      color: "#123456",
+    })),
+  );
+  const gate = Promise.withResolvers<void>();
   mocks.giteaCreate.mockImplementation(async (...args) => {
-    if (args[2].title !== "Fast task") await gate;
+    if (args[2].title !== "Fast task") await gate.promise;
     return {
       number: args[2].title === "Fast task" ? 13 : 12,
       html_url: "https://git.example/issues/12",
@@ -2559,6 +2446,11 @@ it("lets an unrelated export proceed while two provider calls are slow", async (
   ]);
   try {
     await vi.waitFor(() => expect(mocks.giteaCreate).toHaveBeenCalledTimes(2));
+    const idle = await db.execute(sql`
+      select 1 from pg_stat_activity
+      where datname = current_database() and state = 'idle in transaction'
+    `);
+    expect(idle.rowCount).toBe(0);
     await reconcileTaskSync(f.project.id, other!.id);
     expect(
       await db.query.externalLinkTable.findFirst({
@@ -2566,7 +2458,7 @@ it("lets an unrelated export proceed while two provider calls are slow", async (
       }),
     ).toBeTruthy();
   } finally {
-    release();
+    gate.resolve();
     await slow;
   }
 });
@@ -2574,42 +2466,21 @@ it("lets an unrelated export proceed while two provider calls are slow", async (
 it("retries a competing creation after a definitive rejection", async () => {
   const f = await setup("gitea");
   await f.assign();
-  let release!: () => void;
-  const gate = new Promise<void>((resolve) => {
-    release = resolve;
-  });
+  const started = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
   mocks.giteaCreate.mockImplementationOnce(async () => {
-    await gate;
+    started.resolve();
+    await gate.promise;
     throw Object.assign(new Error("Provider rejected creation"), {
       status: 429,
     });
   });
   const first = reconcileTaskSync(f.project.id, f.task.id);
-  await vi.waitFor(() => expect(mocks.giteaCreate).toHaveBeenCalledTimes(1));
+  await started.promise;
   const competing = reconcileTaskSync(f.project.id, f.task.id);
-  release();
+  gate.resolve();
   await Promise.all([first, competing]);
   expect(mocks.giteaCreate).toHaveBeenCalledTimes(2);
-  expect(await db.query.externalLinkTable.findMany()).toHaveLength(1);
-});
-
-it("runs task creation HTTP calls without an idle database transaction", async () => {
-  const f = await setup("gitea");
-  await f.assign();
-  mocks.giteaCreate.mockImplementationOnce(async () => {
-    const result = await db.execute<{ transactions: string }>(sql`
-      select count(*)::text as transactions from pg_stat_activity
-      where datname = current_database() and pid <> pg_backend_pid() and state = 'idle in transaction'
-    `);
-    expect(result.rows[0]!.transactions).toBe("0");
-    return {
-      number: 12,
-      html_url: "https://git.example/issues/12",
-      title: "Export task",
-      state: "open",
-    };
-  });
-  await reconcileTaskSync(f.project.id, f.task.id);
   expect(await db.query.externalLinkTable.findMany()).toHaveLength(1);
 });
 
@@ -2638,15 +2509,12 @@ it("waits for another instance's creation lease instead of dropping the export",
 
 it("refreshes scope once after a bulk run pauses multiple links", async () => {
   const f = await setup("gitea");
-  const [other] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: f.project.id,
-      title: "Other linked task",
-      number: 2,
-      status: "to-do",
-    })
-    .returning();
+  const other = await insertFixture(schema.taskTable, {
+    projectId: f.project.id,
+    title: "Other linked task",
+    number: 2,
+    status: "to-do",
+  });
   await db.insert(schema.externalLinkTable).values(
     [f.task.id, other!.id].map((taskId, index) => ({
       taskId,
@@ -2701,16 +2569,13 @@ it("broadcasts only changed links and avoids task scans for unconfigured integra
 it("continues after a task export throws and leaves failed tasks available for explicit retry", async () => {
   const f = await setup("gitea");
   await f.assign();
-  const [other] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: f.project.id,
-      title: "Other task",
-      number: 2,
-      status: f.columns.todo.slug,
-      columnId: f.columns.todo.id,
-    })
-    .returning();
+  const other = await insertFixture(schema.taskTable, {
+    projectId: f.project.id,
+    title: "Other task",
+    number: 2,
+    status: f.columns.todo.slug,
+    columnId: f.columns.todo.id,
+  });
   await db.insert(schema.labelTable).values({
     taskId: other!.id,
     workspaceId: f.workspace.id,

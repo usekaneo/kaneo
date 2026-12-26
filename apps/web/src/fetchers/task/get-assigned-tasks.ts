@@ -4,7 +4,7 @@ import { isLabel } from "@/fetchers/label/is-label";
 import { requireRecordList } from "@/fetchers/require-record-list";
 import { HttpError } from "@/lib/http-error";
 
-export type AssignedTasks = InferResponseType<
+type AssignedTasks = InferResponseType<
   (typeof client)["task"]["assigned"]["$get"],
   200
 >;

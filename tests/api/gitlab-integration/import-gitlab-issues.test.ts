@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
   listIssues: vi.fn(),
@@ -66,7 +66,7 @@ vi.mock("../../../apps/api/src/plugins/github/services/link-manager", () => ({
 
 vi.mock("../../../apps/api/src/plugins/gitlab/utils/gitlab-api", () => ({
   createGitlabClient: () => ({
-    listIssues: (...args: unknown[]) => mocks.listIssues(...args),
+    listIssues: mocks.listIssues,
     listIssueNotes: async () => [],
     listMergeRequests: async () => [],
   }),
@@ -86,39 +86,23 @@ function linkedIssue(labels: string[]) {
   };
 }
 
-beforeEach(() => {
-  vi.clearAllMocks();
+it("adds GitLab labels without removing the ones set in Kaneo", async () => {
+  mocks.listIssues.mockResolvedValueOnce([
+    linkedIssue(["bug", "priority:high"]),
+  ]);
+
+  const result = await importGitlabIssues("project-1");
+  expect(result.updated).toBe(1);
+
+  expect(mocks.deleteLabels).not.toHaveBeenCalled();
+  expect(mocks.insertValues).toHaveBeenCalledWith(
+    expect.objectContaining({ name: "bug", taskId: "task-1" }),
+  );
+  expect(mocks.insertValues).not.toHaveBeenCalledWith(
+    expect.objectContaining({ name: "priority:high" }),
+  );
 });
 
-describe("importGitlabIssues labels on an already linked task", () => {
-  it("keeps task labels when the GitLab issue has none", async () => {
-    mocks.listIssues.mockResolvedValueOnce([linkedIssue([])]);
-
-    const result = await importGitlabIssues("project-1");
-
-    expect(result.updated).toBe(1);
-    expect(mocks.deleteLabels).not.toHaveBeenCalled();
-  });
-
-  it("adds GitLab labels without removing the ones set in Kaneo", async () => {
-    mocks.listIssues.mockResolvedValueOnce([
-      linkedIssue(["bug", "priority:high"]),
-    ]);
-
-    await importGitlabIssues("project-1");
-
-    expect(mocks.deleteLabels).not.toHaveBeenCalled();
-    expect(mocks.insertValues).toHaveBeenCalledWith(
-      expect.objectContaining({ name: "bug", taskId: "task-1" }),
-    );
-    expect(mocks.insertValues).not.toHaveBeenCalledWith(
-      expect.objectContaining({ name: "priority:high" }),
-    );
-  });
-});
-
-// Ownership locking is covered by integration-task-scope.test.ts. These cases
-// exercise provider behavior with the transaction's existing database mock.
 vi.mock(
   "../../../apps/api/src/plugins/github/services/integration-task-scope",
   async (importOriginal) => {

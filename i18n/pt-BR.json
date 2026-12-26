@@ -1220,7 +1220,9 @@
 			"configure": "Configurar",
 			"done": "Concluído",
 			"turnedOffByAdmin": "Turned off by an administrator",
-			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status."
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status.",
+			"loadError": "Não foi possível carregar esta integração.",
+			"retry": "Tentar novamente"
 		},
 		"projectVisibility": {
 			"pageTitle": "Visibilidade do projeto",
@@ -2532,7 +2534,6 @@
 			},
 			"optional": "Opcional",
 			"postWhen": "Publicar quando",
-			"retry": "Tentar novamente",
 			"saveChanges": "Salvar alterações",
 			"savedUrlPlaceholder": "Salva. Cole uma nova URL para substituí-la.",
 			"webhookUrlLabel": "URL do webhook"
@@ -2560,14 +2561,12 @@
 			"importTitle": "Importar issues abertas",
 			"issuesSection": "Issues",
 			"lastImport": "Última importação: {{imported}} criadas, {{updated}} atualizadas, {{skipped}} ignoradas.",
-			"loadError": "Não foi possível carregar esta integração.",
 			"pausedHint": "A sincronização está pausada. Reconecte para retomar.",
 			"projectSection": "Projeto",
 			"reconnect": "Reconectar",
 			"repositoryPathInvalid": "Informe o repositório como owner/name.",
 			"repositoryPathLabel": "Repositório",
 			"repositorySection": "Repositório",
-			"retry": "Tentar novamente",
 			"saveToken": "Salvar token",
 			"showSecret": "Mostrar segredo",
 			"signInDescription": "Use um token que possa ler o projeto e as issues dele.",
@@ -4085,6 +4084,8 @@
 		},
 		"pageTitle": "Convites",
 		"pendingInvitations": "Convites pendentes",
+		"accept": "Aceitar",
+		"decline": "Recusar",
 		"acceptSubtitle": "Aceite convites para participar de espaços de trabalho",
 		"noPendingTitle": "Nenhum convite pendente",
 		"noPendingDescription": "Você não tem nenhum convite pendente de espaço de trabalho no momento.",

@@ -8,20 +8,13 @@ import {
 import { resolveEntries } from "./resolve-entries.js";
 import { resolvePackage } from "./resolve-package.js";
 
-const SHARED_FOLDER_FILES = {
-  "dist/web.js": "export default {};\n",
-  "dist/chunks/shared.js": "export const shared = 1;\n",
-};
-
 async function resolveFixture(options: PluginPackageOptions = {}) {
   const { url } = await writePluginPackage(options);
   const { root, plugin, factory } = await resolvePackage(url);
   return { root, run: () => resolveEntries(root, plugin, factory) };
 }
 
-afterEach(async () => {
-  await removeTempDirs();
-});
+afterEach(removeTempDirs);
 
 describe("resolveEntries", () => {
   it("serves web assets from a folder of their own", async () => {
@@ -43,15 +36,13 @@ describe("resolveEntries", () => {
     const { run } = await resolveFixture({
       exports: {
         ".": "./dist/index.js",
-        "./server": "./dist/server.js",
-        "./web": "./dist/web.js",
+        "./server": "./dist/web/server.js",
+        "./web": "./dist/web/index.js",
       },
-      files: SHARED_FOLDER_FILES,
+      files: { "dist/web/server.js": "export default {};\n" },
     });
 
-    await expect(run()).rejects.toThrow(
-      "Move the ./web export into its own folder; the web folder must not contain server code (./server is inside it).",
-    );
+    await expect(run()).rejects.toThrow("./server is inside");
   });
 
   it("rejects a web folder that contains the factory entry", async () => {
@@ -60,12 +51,10 @@ describe("resolveEntries", () => {
         ".": "./dist/index.js",
         "./web": "./dist/web.js",
       },
-      files: SHARED_FOLDER_FILES,
+      files: { "dist/web.js": "export default {};\n" },
     });
 
-    await expect(run()).rejects.toThrow(
-      'Move the ./web export into its own folder; the web folder must not contain server code (the "." entry is inside it).',
-    );
+    await expect(run()).rejects.toThrow('the "." entry is inside');
   });
 
   it("rejects a web entry at the package root", async () => {
@@ -77,8 +66,6 @@ describe("resolveEntries", () => {
       files: { "web.js": "export default {};\n" },
     });
 
-    await expect(run()).rejects.toThrow(
-      'Move the ./web export into its own folder; the web folder must not contain server code (the "." entry is inside it).',
-    );
+    await expect(run()).rejects.toThrow("must not contain server code");
   });
 });

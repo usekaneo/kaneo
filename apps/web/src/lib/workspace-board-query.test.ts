@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import type { BoardFilters } from "@/lib/task-filters/board-filters";
 import { taskMatchesFilters } from "@/lib/task-filters/task-matches-filters";
 import type Task from "@/types/task";
@@ -16,12 +16,6 @@ const empty: BoardFilters = {
 };
 
 describe("toWorkspaceBoardQuery", () => {
-  it("sends nothing but the completion flag when no filter is set", () => {
-    expect(toWorkspaceBoardQuery(empty, false)).toEqual({
-      includeCompleted: "false",
-    });
-  });
-
   it("joins multi-value filters with commas", () => {
     expect(
       toWorkspaceBoardQuery(
@@ -60,6 +54,22 @@ describe("toWorkspaceBoardQuery", () => {
     expect(query.dueBefore).toBe(
       new Date(2026, 9, 18, 23, 59, 59, 999).toISOString(),
     );
+  });
+
+  it("keeps week filtering on the client when the browser reports no zone", () => {
+    const options = Intl.DateTimeFormat().resolvedOptions();
+    const resolved = vi
+      .spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions")
+      .mockReturnValue({ ...options, timeZone: "" });
+    try {
+      const query = toWorkspaceBoardQuery(
+        { ...empty, project: ["p"], dueDate: ["dueThisWeek"] },
+        false,
+      );
+      expect(query).toEqual({ projectIds: "p", includeCompleted: "false" });
+    } finally {
+      resolved.mockRestore();
+    }
   });
 
   it("checks the exact week again after a zone change on the same instant", () => {
@@ -112,21 +122,11 @@ describe("toWorkspaceBoardQuery", () => {
     ).toBe("w1");
   });
 
-  it("keeps undated tasks a client-side filter", () => {
-    const query = toWorkspaceBoardQuery(
-      { ...empty, dueDate: ["noDueDate", "dueThisWeek"] },
-      false,
-    );
-    expect(query.dueAfter).toBeUndefined();
-    expect(query.dueBefore).toBeUndefined();
-  });
-
   it("keeps a week next to a custom date condition a client-side filter", () => {
     const query = toWorkspaceBoardQuery(
       { ...empty, dueDate: ["dueThisWeek", "after:2026-12-01"] },
       false,
     );
-    expect(query.dueAfter).toBeUndefined();
-    expect(query.dueBefore).toBeUndefined();
+    expect(query).toEqual({ includeCompleted: "false" });
   });
 });

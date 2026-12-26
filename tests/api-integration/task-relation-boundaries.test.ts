@@ -5,6 +5,7 @@ import { createApp } from "../../apps/api/src/index";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -24,10 +25,11 @@ async function context() {
   const { project } = await createProjectFixture({
     workspaceId: member.workspace.id,
   });
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({ projectId: project.id, title: "Private title", number: 1 })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "Private title",
+    number: 1,
+  });
   return { ...member, task };
 }
 function request(path: string, method: string, body?: unknown) {
@@ -42,39 +44,44 @@ function request(path: string, method: string, body?: unknown) {
   });
 }
 async function seedRelation(sourceTaskId: string, targetTaskId: string) {
-  const [relation] = await db
-    .insert(schema.taskRelationTable)
-    .values({ sourceTaskId, targetTaskId, relationType: "blocks" })
-    .returning();
-  return relation;
+  return insertFixture(schema.taskRelationTable, {
+    sourceTaskId,
+    targetTaskId,
+    relationType: "blocks",
+  });
 }
 
 describe("task relation tenant boundaries", () => {
-  it("rejects a subtask link that closes a hierarchy cycle", async () => {
-    const own = await context();
-    const [middle, child] = await db
-      .insert(schema.taskTable)
-      .values([
-        { projectId: own.task.projectId, title: "Middle", number: null },
-        { projectId: own.task.projectId, title: "Child", number: null },
-      ])
-      .returning();
-    await db.insert(schema.taskRelationTable).values([
+  async function seedHierarchy() {
+    const { task, user } = await context();
+    await db.insert(schema.taskTable).values([
       {
-        sourceTaskId: own.task.id,
-        targetTaskId: middle.id,
-        relationType: "subtask",
+        id: "middle",
+        projectId: task.projectId,
+        title: "Middle",
+        number: null,
       },
-      {
-        sourceTaskId: middle.id,
-        targetTaskId: child.id,
-        relationType: "subtask",
-      },
+      { id: "child", projectId: task.projectId, title: "Child", number: null },
     ]);
-    mockAuthenticatedSession(own.user);
+    await db.insert(schema.taskRelationTable).values({
+      sourceTaskId: task.id,
+      targetTaskId: "middle",
+      relationType: "subtask",
+    });
+    mockAuthenticatedSession(user);
+    return task.id;
+  }
+
+  it("rejects a subtask link that closes a hierarchy cycle", async () => {
+    const rootId = await seedHierarchy();
+    await db.insert(schema.taskRelationTable).values({
+      sourceTaskId: "middle",
+      targetTaskId: "child",
+      relationType: "subtask",
+    });
     const response = await request("", "POST", {
-      sourceTaskId: child.id,
-      targetTaskId: own.task.id,
+      sourceTaskId: "child",
+      targetTaskId: rootId,
       relationType: "subtask",
     });
     expect(response.status).toBe(400);
@@ -82,29 +89,16 @@ describe("task relation tenant boundaries", () => {
   });
 
   it("serializes concurrent subtask links that would together form a cycle", async () => {
-    const own = await context();
-    const [middle, child] = await db
-      .insert(schema.taskTable)
-      .values([
-        { projectId: own.task.projectId, title: "Middle", number: null },
-        { projectId: own.task.projectId, title: "Child", number: null },
-      ])
-      .returning();
-    await db.insert(schema.taskRelationTable).values({
-      sourceTaskId: own.task.id,
-      targetTaskId: middle.id,
-      relationType: "subtask",
-    });
-    mockAuthenticatedSession(own.user);
+    const rootId = await seedHierarchy();
     const responses = await Promise.all([
       request("", "POST", {
-        sourceTaskId: middle.id,
-        targetTaskId: child.id,
+        sourceTaskId: "middle",
+        targetTaskId: "child",
         relationType: "subtask",
       }),
       request("", "POST", {
-        sourceTaskId: child.id,
-        targetTaskId: own.task.id,
+        sourceTaskId: "child",
+        targetTaskId: rootId,
         relationType: "subtask",
       }),
     ]);
@@ -134,23 +128,17 @@ describe("task relation tenant boundaries", () => {
     expect(m.publish).not.toHaveBeenCalled();
   });
 
-  it.each([false, true])(
-    "hides legacy cross-workspace relations from reads in either direction (reverse=%s)",
-    async (reverse) => {
-      const own = await context();
-      const foreign = await context();
-      await seedRelation(
-        reverse ? foreign.task.id : own.task.id,
-        reverse ? own.task.id : foreign.task.id,
-      );
-      for (const member of [own, foreign]) {
-        mockAuthenticatedSession(member.user);
-        const response = await request(`/${member.task.id}`, "GET");
-        expect(response.status).toBe(200);
-        expect(await response.json()).toEqual([]);
-      }
-    },
-  );
+  it("hides legacy cross-workspace relations from reads in either direction", async () => {
+    const own = await context();
+    const foreign = await context();
+    await seedRelation(own.task.id, foreign.task.id);
+    for (const member of [own, foreign]) {
+      mockAuthenticatedSession(member.user);
+      const response = await request(`/${member.task.id}`, "GET");
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual([]);
+    }
+  });
 
   it("rejects deletion of a legacy foreign-target row without mutation or event", async () => {
     const own = await context();
@@ -188,10 +176,11 @@ describe("task relation tenant boundaries", () => {
     const { project } = await createProjectFixture({
       workspaceId: own.workspace.id,
     });
-    const [target] = await db
-      .insert(schema.taskTable)
-      .values({ projectId: project.id, title: "Related", number: 1 })
-      .returning();
+    const target = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "Related",
+      number: 1,
+    });
     mockAuthenticatedSession(own.user);
     const created = await request("", "POST", {
       sourceTaskId: own.task.id,

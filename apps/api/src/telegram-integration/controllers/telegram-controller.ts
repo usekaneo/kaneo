@@ -1,3 +1,7 @@
+import { maskValue } from "../../integrations/mask-value";
+import type { z } from "../../openapi";
+import type { updateTelegramBody } from "../schema";
+import { defaultNotificationEvents } from "../../plugins/notifications/settings";
 import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import * as v from "valibot";
@@ -5,27 +9,13 @@ import db from "../../database";
 import { integrationTable } from "../../database/schema";
 import {
   assertTelegramTransport,
-  defaultTelegramEvents,
   normalizeTelegramConfig,
   type TelegramConfig,
-  type TelegramEventKey,
   telegramConfigSchema,
   validateTelegramConfig,
 } from "../../plugins/telegram/config";
 
-// The HTTP body is validated by updateTelegramBody in ../schema; this is the
-// shape it produces. Every event toggle is genuinely optional -- a patch merges
-// the toggles it carries over the stored ones and leaves the rest alone.
-export type TelegramIntegrationPatchBody = {
-  botToken?: string;
-  serverUrl?: string | null;
-  expectedServerUrl?: string | null;
-  chatId?: string;
-  threadId?: number | null;
-  chatLabel?: string | null;
-  isActive?: boolean;
-  events?: Partial<Record<TelegramEventKey, boolean>>;
-};
+type TelegramIntegrationPatchBody = z.infer<typeof updateTelegramBody>;
 
 export function buildNextTelegramConfigFromPatch(
   body: TelegramIntegrationPatchBody,
@@ -51,7 +41,7 @@ export function buildNextTelegramConfigFromPatch(
         ? currentConfig.chatLabel
         : (body.chatLabel ?? undefined),
     events: {
-      ...defaultTelegramEvents,
+      ...defaultNotificationEvents,
       ...currentConfig.events,
       ...body.events,
     },
@@ -92,28 +82,7 @@ function maskBotToken(value: string): string {
     return "Configured";
   }
 
-  const maskedSuffix =
-    suffix.length > 8 ? `${suffix.slice(0, 4)}…${suffix.slice(-4)}` : "••••";
-  return `${prefix}:${maskedSuffix}`;
-}
-
-function sanitizeTelegramConfigForLog(rawConfig: string): string {
-  try {
-    const parsed = JSON.parse(rawConfig) as Record<string, unknown>;
-    for (const key of [
-      "botToken",
-      "chatId",
-      "threadId",
-      "chatLabel",
-    ] as const) {
-      if (key in parsed) {
-        parsed[key] = "[REDACTED]";
-      }
-    }
-    return JSON.stringify(parsed);
-  } catch {
-    return "[UNPARSEABLE]";
-  }
+  return `${prefix}:${maskValue(suffix)}`;
 }
 
 type TelegramIntegrationRecord = {
@@ -134,12 +103,10 @@ export function parseTelegramIntegrationConfig(
       JSON.parse(integration.config),
     );
     return normalizeTelegramConfig(parsed);
-  } catch (error) {
+  } catch {
     console.error("Failed to parse Telegram integration config", {
-      error,
       integrationId: integration.id,
       projectId: integration.projectId,
-      sanitizedConfig: sanitizeTelegramConfigForLog(integration.config),
     });
     throw new HTTPException(500, {
       message: "Stored Telegram integration configuration is invalid",
@@ -147,7 +114,7 @@ export function parseTelegramIntegrationConfig(
   }
 }
 
-export function toResponse(integration: TelegramIntegrationRecord) {
+function toResponse(integration: TelegramIntegrationRecord) {
   const config = parseTelegramIntegrationConfig(integration);
 
   return {
@@ -160,7 +127,7 @@ export function toResponse(integration: TelegramIntegrationRecord) {
     botTokenConfigured: Boolean(config.botToken),
     maskedBotToken: config.botToken ? maskBotToken(config.botToken) : "",
     events: {
-      ...defaultTelegramEvents,
+      ...defaultNotificationEvents,
       ...config.events,
     },
     isActive: integration.isActive,

@@ -24,7 +24,7 @@ export async function generateMetadata({
   params: Promise<Params>;
 }): Promise<Metadata> {
   const { category: slug } = await params;
-  const category = categories[slug];
+  const category = categories.get(slug);
   if (!category) return {};
 
   return withSocialMetadata({
@@ -36,7 +36,7 @@ export async function generateMetadata({
 
 export default async function Page({ params }: { params: Promise<Params> }) {
   const { category: slug } = await params;
-  const category = categories[slug];
+  const category = categories.get(slug);
   if (!category) notFound();
 
   const posts = getPostsByCategory(category.slug);

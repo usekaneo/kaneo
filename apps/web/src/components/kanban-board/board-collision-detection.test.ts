@@ -68,16 +68,12 @@ describe("boardCollisionDetection", () => {
     expect(detect({ x: 400, y: 197 })).toEqual(["d"]);
   });
 
-  it("targets the first card when the pointer is over a column header", () => {
-    expect(detect({ x: 400, y: 104 })).toEqual(["c"]);
-  });
-
   it("snaps to the nearer column across the gap between columns", () => {
     expect(detect({ x: 305, y: 160 })).toEqual(["empty"]);
     expect(detect({ x: 315, y: 160 })).toEqual(["c"]);
   });
 
-  it("ignores cards scrolled out of their column", () => {
+  it("ignores scrolled-out cards and targets the first visible card at the header", () => {
     expect(detect({ x: 400, y: 50 })).toEqual([]);
     expect(detect({ x: 400, y: 101 })).toEqual(["c"]);
   });

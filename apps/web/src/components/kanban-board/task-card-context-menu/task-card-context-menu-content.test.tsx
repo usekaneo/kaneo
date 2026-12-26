@@ -4,6 +4,7 @@ import type Task from "@/types/task";
 import TaskCardContextMenuContent from "./task-card-context-menu-content";
 
 const duplicateTask = vi.fn();
+const updateStatus = vi.fn();
 const canCreateTasks = vi.fn(() => true);
 const canUpdateTasks = vi.fn(() => true);
 const canUpdateLabels = vi.fn(() => true);
@@ -38,76 +39,34 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-vi.mock("@/components/ui/context-menu", () => ({
-  ContextMenuContent: ({
-    children,
-  }: {
-    children: React.ReactNode;
-  }): React.JSX.Element => <div>{children}</div>,
-  ContextMenuItem: ({
-    children,
-    onClick,
-  }: {
-    children: React.ReactNode;
-    onClick?: () => void;
-  }): React.JSX.Element => (
-    <button type="button" onClick={onClick}>
-      {children}
-    </button>
-  ),
-  ContextMenuSeparator: (): React.JSX.Element => <div />,
-  ContextMenuSub: ({
-    children,
-  }: {
-    children: React.ReactNode;
-  }): React.JSX.Element => <div>{children}</div>,
-  ContextMenuSubContent: ({
-    children,
-  }: {
-    children: React.ReactNode;
-  }): React.JSX.Element => <div>{children}</div>,
-  ContextMenuSubTrigger: ({
-    children,
-  }: {
-    children: React.ReactNode;
-  }): React.JSX.Element => <div>{children}</div>,
-  ContextMenuCheckboxItem: ({
-    children,
-  }: {
-    children: React.ReactNode;
-  }): React.JSX.Element => <div>{children}</div>,
-}));
+vi.mock("@/components/ui/context-menu", () => {
+  const group = ({ children }: { children: React.ReactNode }) => (
+    <div>{children}</div>
+  );
+  return {
+    ContextMenuContent: group,
+    ContextMenuSub: group,
+    ContextMenuSubContent: group,
+    ContextMenuSubTrigger: group,
+    ContextMenuCheckboxItem: group,
+    ContextMenuSeparator: () => null,
+    ContextMenuItem: ({
+      children,
+      onClick,
+    }: {
+      children: React.ReactNode;
+      onClick?: () => void;
+    }) => (
+      <button type="button" onClick={onClick}>
+        {children}
+      </button>
+    ),
+  };
+});
 
 vi.mock("@/hooks/queries/column/use-get-columns", () => ({
-  useGetColumns: (projectId: string) =>
-    getColumns(projectId) ?? {
-      data:
-        projectId === "project-2"
-          ? [
-              {
-                slug: "child-only",
-                name: "Child project status",
-                isFinal: false,
-              },
-            ]
-          : [
-              {
-                slug: "parent-only",
-                name: "Parent project status",
-                isFinal: false,
-              },
-            ],
-    },
+  useGetColumns: (projectId: string) => getColumns(projectId) ?? {},
 }));
-
-vi.mock(
-  "@/hooks/queries/workspace-users/use-get-active-workspace-users",
-  () => ({
-    useGetActiveWorkspaceUsers: () => ({
-      data: { members: [] },
-    }),
-  }),
-);
 
 vi.mock("@/hooks/queries/workspace-users/use-get-project-members", () => ({
   default: () => ({ data: [] }),
@@ -130,12 +89,10 @@ vi.mock("@/hooks/mutations/task/use-update-task-description", () => ({
   useUpdateTaskDescription: () => ({ mutateAsync: vi.fn() }),
 }));
 
-vi.mock("@/hooks/mutations/task/use-update-task-due-date", () => ({
-  useUpdateTaskDueDate: () => ({ mutateAsync: vi.fn() }),
-}));
+vi.mock("./due-date-submenu", () => ({ DueDateSubmenu: () => null }));
 
 vi.mock("@/hooks/mutations/task/use-update-task-status", () => ({
-  useUpdateTaskStatus: () => ({ mutateAsync: vi.fn() }),
+  useUpdateTaskStatus: () => ({ mutateAsync: updateStatus }),
 }));
 
 vi.mock("@/hooks/mutations/task/use-update-task-status-priority", () => ({
@@ -154,10 +111,6 @@ vi.mock("@/hooks/use-workspace-permission", () => ({
     canAssignTasks: () => true,
     canUpdateLabels,
   }),
-}));
-
-vi.mock("@/hooks/queries/task/use-cached-project", () => ({
-  useCachedProject: () => ({ columns: [] }),
 }));
 
 vi.mock("react-i18next", () => ({
@@ -190,113 +143,95 @@ const taskCardContext = {
   worskpaceId: "workspace-1",
 };
 
-function renderTask(taskToRender: Task) {
-  render(
+function menu(taskToRender: Task = task) {
+  return (
     <TaskCardContextMenuContent
       task={taskToRender}
       taskCardContext={taskCardContext}
       onDeleteClick={vi.fn()}
-    />,
+    />
   );
 }
 
 describe("TaskCardContextMenuContent", () => {
-  it("opens the create dialog with this task as parent", () => {
-    renderTask(task);
+  it("opens the create dialog in the selected subtask's own project", () => {
+    render(menu({ ...task, projectId: "project-2" }));
     fireEvent.click(
       screen.getByRole("button", { name: "tasks:subtasks.create" }),
     );
     expect(screen.getByTestId("create-subtask-modal")).toHaveTextContent(
-      "task-1:project-1:Test task",
+      "task-1:project-2:Test task",
     );
   });
 
-  it("uses the subtask project's columns for its status options", () => {
-    renderTask({ ...task, projectId: "project-2" });
-
-    expect(screen.getByText("Child project status")).toBeInTheDocument();
-    expect(screen.queryByText("Parent project status")).not.toBeInTheDocument();
-  });
-
-  it("uses the task project's cached board columns while its workflow is unavailable", () => {
-    getColumns.mockReturnValue({ data: undefined, isError: true });
+  it("uses the child's cached workflow until its own project columns load", () => {
+    const child = { ...task, projectId: "project-2" };
+    getColumns.mockReturnValue({ isError: true });
     getQueryData.mockImplementation((key: unknown[]) =>
-      key[0] === "tasks" && key[1] === "project-2"
-        ? {
-            columns: [
-              { slug: "cached", name: "Cached status", isFinal: false },
-            ],
-          }
-        : [],
+      key[0] === "tasks" && key[1] === child.projectId
+        ? { columns: [{ slug: "cached", name: "Cached status" }] }
+        : undefined,
     );
-    renderTask({ ...task, projectId: "project-2" });
+    const { rerender } = render(menu(child));
     expect(screen.getByText("Cached status")).toBeInTheDocument();
-    expect(getQueryData).toHaveBeenCalledWith(["tasks", "project-2"]);
+
+    getColumns.mockImplementation((id: string) => ({
+      data: id === child.projectId ? [{ slug: "new", name: "New status" }] : [],
+    }));
+    rerender(menu(child));
+    expect(screen.getByText("New status")).toBeInTheDocument();
+    expect(screen.queryByText("Cached status")).toBeNull();
   });
 
-  it.each([
-    [false, "common:empty.loading"],
-    [true, "common:modals.createTask.statusLoadError"],
-  ])(
-    "shows workflow loading or failure when no board is cached",
-    (isError, label) => {
-      getColumns.mockReturnValue({ data: undefined, isError });
-      getQueryData.mockReturnValue(undefined);
-      renderTask(task);
-      expect(screen.getByText(label)).toBeInTheDocument();
-    },
-  );
+  it("reports loading and failure when no workflow is cached", () => {
+    const { rerender } = render(menu());
+    expect(screen.getByText("common:empty.loading")).toBeInTheDocument();
+    getColumns.mockReturnValue({ isError: true });
+    rerender(menu());
+    expect(
+      screen.getByText("common:modals.createTask.statusLoadError"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("common:empty.loading")).toBeNull();
+  });
 
-  it.each(["create", "update"])(
-    "hides subtask creation without %s permission",
-    (permission) => {
-      if (permission === "create") canCreateTasks.mockReturnValue(false);
-      else canUpdateTasks.mockReturnValue(false);
-      renderTask(task);
-      expect(
-        screen.queryByText("tasks:subtasks.create"),
-      ).not.toBeInTheDocument();
-    },
-  );
+  it("hides creation and duplication without create permission", () => {
+    canCreateTasks.mockReturnValue(false);
+    render(menu());
+    expect(screen.queryByText("tasks:subtasks.create")).toBeNull();
+    expect(screen.queryByText("tasks:actions.duplicate")).toBeNull();
+  });
 
-  it("hides Mark as planned for planned tasks", () => {
-    renderTask({
+  it("allows duplication but not subtask creation without update permission", () => {
+    canUpdateTasks.mockReturnValue(false);
+    render(menu());
+    expect(screen.queryByText("tasks:subtasks.create")).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "tasks:actions.duplicate" }),
+    );
+    expect(duplicateTask).toHaveBeenCalledWith({
+      taskId: task.id,
+      title: "tasks:duplicate.titleSuffix|Test task",
+    });
+  });
+
+  it("marks the task as planned and removes the action after the update", () => {
+    const { rerender } = render(menu());
+    fireEvent.click(
+      screen.getByRole("button", { name: "tasks:actions.markAsPlanned" }),
+    );
+    expect(updateStatus).toHaveBeenCalledExactlyOnceWith({
       ...task,
       status: "planned",
     });
-
-    expect(
-      screen.queryByText("tasks:actions.markAsPlanned"),
-    ).not.toBeInTheDocument();
-  });
-
-  it("shows Mark as planned for tasks that are not planned", () => {
-    renderTask(task);
-
-    expect(screen.getByText("tasks:actions.markAsPlanned")).toBeInTheDocument();
+    rerender(menu({ ...task, status: "planned" }));
+    expect(screen.queryByText("tasks:actions.markAsPlanned")).toBeNull();
   });
 
   it("only offers labels when the user can update them", () => {
     canUpdateLabels.mockReturnValue(false);
-    renderTask(task);
+    render(menu());
     expect(
       screen.queryByText("tasks:properties.labels"),
     ).not.toBeInTheDocument();
   });
-});
-
-it("duplicates using the localized title suffix", () => {
-  renderTask(task);
-  fireEvent.click(
-    screen.getByRole("button", { name: "tasks:actions.duplicate" }),
-  );
-  expect(duplicateTask).toHaveBeenCalledWith({
-    taskId: task.id,
-    title: `tasks:duplicate.titleSuffix|${task.title}`,
-  });
-});
-it("hides duplication without task-create permission", () => {
-  canCreateTasks.mockReturnValue(false);
-  renderTask(task);
-  expect(screen.queryByText("tasks:actions.duplicate")).toBeNull();
 });

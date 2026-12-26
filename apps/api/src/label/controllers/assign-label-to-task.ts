@@ -1,10 +1,8 @@
+import { syncRemovedTaskLabel } from "../sync-removed-task-label";
 import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { labelTable } from "../../database/schema";
 import { publishEvent } from "../../events";
-import { removeLabelFromGitea } from "../../plugins/gitea/utils/sync-label-to-gitea";
-import { removeLabelFromGitHub } from "../../plugins/github/utils/sync-label-to-github";
-import { removeLabelFromGitlab } from "../../plugins/gitlab/utils/sync-label-to-gitlab";
 import { insertTaskLabel } from "../insert-task-label";
 import { lockLabelDefinition } from "../lock-label-definition";
 import { lockLabelTask } from "../lock-label-task";
@@ -58,16 +56,7 @@ async function assignLabelToTask(
       projectId: previous.projectId,
       taskId: previous.id,
     });
-    for (const remove of [
-      removeLabelFromGitHub,
-      removeLabelFromGitea,
-      removeLabelFromGitlab,
-    ])
-      remove(previous.id, label.name).catch(() => {
-        console.error(
-          "Failed to synchronize a label removal with an external provider",
-        );
-      });
+    syncRemovedTaskLabel(previous.id, label.name);
   }
   if (inserted) {
     syncNewTaskLabel(taskId, label);

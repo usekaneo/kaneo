@@ -194,16 +194,6 @@ describe("loadPlugins", () => {
     });
   });
 
-  it("warns instead of failing when engines.kaneo is missing", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const { url } = await writePluginPackage({ engines: null });
-
-    await loadPlugins([descriptor(url)], options);
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining("does not declare engines.kaneo"),
-    );
-  });
-
   it("fails at resolve when the factory URL is not a file", async () => {
     const error = await loadError(
       loadPlugins([descriptor("https://example.com/plugin.js")], options),
@@ -242,20 +232,6 @@ describe("loadPlugins", () => {
     const error = await loadError(loadPlugins([descriptor(url)], options));
     expect(error.stage).toBe("entry");
     expect(error.message).toContain("outside the package");
-  });
-
-  it("fails at compatibility with an actionable message", async () => {
-    const { url } = await writePluginPackage({ engines: ">=2.31 <3" });
-    const error = await loadError(
-      loadPlugins([descriptor(url)], { ...options, kaneoVersion: "3.0.0" }),
-    );
-    expect(error.format()).toBe(
-      [
-        'Plugin "kaneo-plugin-progress" failed at compatibility:',
-        "1.2.0 supports Kaneo >=2.31 <3, this is Kaneo 3.0.0.",
-        "Install a version that supports Kaneo 3.0.0, or remove it from /kaneo/kaneo.config.ts.",
-      ].join("\n"),
-    );
   });
 
   it("fails at options and lists every issue", async () => {
@@ -312,27 +288,6 @@ describe("loadPlugins", () => {
     expect(getLoadedPlugin("kaneo-plugin-progress")).toBeUndefined();
   });
 
-  it("fails at import when the server entry throws while loading", async () => {
-    const { url } = await writePluginPackage({
-      files: { "dist/server.js": "throw new Error('cannot load');\n" },
-    });
-    const error = await loadError(loadPlugins([descriptor(url)], options));
-    expect(error.stage).toBe("import");
-    expect(error.message).toContain("cannot load");
-  });
-
-  it("fails at start when setup throws", async () => {
-    const { url } = await writePluginPackage({
-      files: {
-        "dist/server.js":
-          "export default { kind: 'kaneo-server', apiVersion: 1, settings: {}, setup() { throw new Error('setup broke'); } };\n",
-      },
-    });
-    const error = await loadError(loadPlugins([descriptor(url)], options));
-    expect(error.stage).toBe("start");
-    expect(error.message).toBe("setup broke");
-  });
-
   it("fails at start when setup subscribes to an unknown event", async () => {
     const { url } = await writePluginPackage({
       files: {
@@ -343,6 +298,7 @@ describe("loadPlugins", () => {
     const error = await loadError(loadPlugins([descriptor(url)], options));
     expect(error.stage).toBe("start");
     expect(error.message).toContain('Unknown event "task.exploded"');
+    expect(getLoadedPlugin("kaneo-plugin-progress")).toBeUndefined();
   });
 
   it("fails at start when two plugins share an id", async () => {

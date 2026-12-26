@@ -1,4 +1,4 @@
-export const approvalLabel = "ready-for-contribution";
+const approvalLabel = "ready-for-contribution";
 export const statusContext = "Contribution eligibility";
 
 export function validatePolicy(policy) {

@@ -7,10 +7,10 @@ export function findKaneoVersion(startDir: string): string | null {
 }
 
 export function getKaneoVersion(startDir?: string): string | null {
-  if (cached === undefined) {
-    cached =
-      process.env.KANEO_VERSION?.trim() ||
-      findKaneoVersion(startDir ?? process.cwd());
-  }
-  return cached;
+  if (startDir === undefined && cached !== undefined) return cached;
+  const version =
+    process.env.KANEO_VERSION?.trim() ||
+    findKaneoVersion(startDir ?? process.cwd());
+  if (startDir === undefined) cached = version;
+  return version;
 }

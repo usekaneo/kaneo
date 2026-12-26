@@ -5,7 +5,6 @@ import { DemoAlert } from "@/components/demo-alert";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { isDemoMode } from "@/constants/urls";
 import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
-import { useUserPreferencesEffects } from "@/hooks/use-user-preferences-effects";
 import { cn } from "@/lib/cn";
 import { useBackgroundStore } from "@/store/background";
 import { useUserPreferencesStore } from "@/store/user-preferences";
@@ -17,17 +16,7 @@ type LayoutProps = {
   className?: string;
 };
 
-type HeaderProps = {
-  children: ReactNode;
-  className?: string;
-};
-
-type ContentProps = {
-  children: ReactNode;
-  className?: string;
-};
-
-function LayoutHeader({ children, className }: HeaderProps) {
+function LayoutHeader({ children, className }: LayoutProps) {
   return (
     <header
       className={cn(
@@ -40,7 +29,7 @@ function LayoutHeader({ children, className }: HeaderProps) {
   );
 }
 
-function LayoutContent({ children, className }: ContentProps) {
+function LayoutContent({ children, className }: LayoutProps) {
   return (
     <div className={cn("flex-1 min-h-0", className)}>
       <div className="h-full">{children}</div>
@@ -49,13 +38,13 @@ function LayoutContent({ children, className }: ContentProps) {
 }
 
 function Layout({ children, className }: LayoutProps) {
-  const { sidebarDefaultOpen } = useUserPreferencesStore();
+  const sidebarDefaultOpen = useUserPreferencesStore(
+    (state) => state.sidebarDefaultOpen,
+  );
   const { background } = useBackgroundStore();
   const [isEntering] = useState(() => !hasShellEntered());
   const { data: workspace } = useActiveWorkspace();
   const isRevealed = useShellReveal(isEntering, !!workspace);
-
-  useUserPreferencesEffects();
 
   useEffect(markShellEntered, []);
 
@@ -85,10 +74,11 @@ function Layout({ children, className }: LayoutProps) {
             },
             className,
           )}
-          style={{
-            // @ts-expect-error variables are not typed by React
-            "--bg": `url(${background})`,
-          }}
+          style={
+            {
+              "--bg": `url(${background})`,
+            } as React.CSSProperties
+          }
         >
           {isDemoMode && <DemoAlert />}
           {children}

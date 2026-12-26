@@ -1,7 +1,7 @@
 import { differenceInCalendarDays } from "date-fns";
 import type { AssignedTask } from "./assigned-tasks";
 
-export const DUE_BUCKETS = [
+const DUE_BUCKETS = [
   "overdue",
   "today",
   "thisWeek",
@@ -9,7 +9,7 @@ export const DUE_BUCKETS = [
   "noDueDate",
 ] as const;
 
-export type DueBucket = (typeof DUE_BUCKETS)[number];
+type DueBucket = (typeof DUE_BUCKETS)[number];
 
 export type AssignedTaskGroup = {
   id: string;
@@ -18,10 +18,7 @@ export type AssignedTaskGroup = {
   tasks: AssignedTask[];
 };
 
-export function getDueBucket(
-  dueDate: string | null,
-  now = new Date(),
-): DueBucket {
+function getDueBucket(dueDate: string | null, now: Date): DueBucket {
   if (!dueDate) return "noDueDate";
   const days = differenceInCalendarDays(new Date(dueDate), now);
   if (days < 0) return "overdue";
@@ -31,10 +28,14 @@ export function getDueBucket(
 }
 
 export function groupByDueDate(tasks: AssignedTask[]): AssignedTaskGroup[] {
-  return DUE_BUCKETS.flatMap((bucket) => {
-    const group = tasks.filter((task) => getDueBucket(task.dueDate) === bucket);
-    return group.length ? [{ id: bucket, bucket, tasks: group }] : [];
-  });
+  const now = new Date();
+  const groups = new Map<DueBucket, AssignedTaskGroup>(
+    DUE_BUCKETS.map((bucket) => [bucket, { id: bucket, bucket, tasks: [] }]),
+  );
+  for (const task of tasks) {
+    groups.get(getDueBucket(task.dueDate, now))?.tasks.push(task);
+  }
+  return [...groups.values()].filter((group) => group.tasks.length);
 }
 
 export function groupByProject(tasks: AssignedTask[]): AssignedTaskGroup[] {

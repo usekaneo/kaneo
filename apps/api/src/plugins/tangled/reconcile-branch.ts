@@ -10,7 +10,7 @@ import {
   createOrUpdateExternalLink,
   findExternalLink,
 } from "../github/services/link-manager";
-import { extractTaskNumberFromBranch } from "../github/utils/branch-matcher";
+import { extractTaskNumberFromBranch } from "../sync/branch-matcher";
 import { tangledRefSchema } from "./api-contract";
 import { applyTangledWorkflow } from "./apply-workflow";
 import { logTangledFailure } from "./log-failure";
@@ -51,6 +51,7 @@ export async function reconcileTangledBranch(
         return result;
       };
       const project = await tx.query.projectTable.findFirst({
+        columns: { slug: true },
         where: eq(projectTable.id, connection.projectId),
       });
       if (!project) throw new Error("Tangled project no longer exists");
@@ -94,8 +95,31 @@ export async function reconcileTangledBranch(
         logTangledFailure("branch_lookup", error);
         return finish("failed", "upstream_failed");
       }
+      // Resolve the workspace after the provider read. A project can move while
+      // the request is in flight, and the plugin bridge needs the mutation's scope.
+      const [currentProject] = await tx
+        .select({ workspaceId: projectTable.workspaceId })
+        .from(projectTable)
+        .where(
+          and(
+            eq(projectTable.id, connection.projectId),
+            eq(projectTable.slug, project.slug),
+          ),
+        )
+        .for("key share");
+      if (!currentProject) return finish("skipped", "branch_unmatched");
       const [task] = await tx
-        .select({ id: taskTable.id, statusRevision: taskTable.statusRevision })
+        .select({
+          id: taskTable.id,
+          projectId: taskTable.projectId,
+          title: taskTable.title,
+          priority: taskTable.priority,
+          status: taskTable.status,
+          statusRevision: taskTable.statusRevision,
+          columnId: taskTable.columnId,
+          userId: taskTable.userId,
+          dueDate: taskTable.dueDate,
+        })
         .from(taskTable)
         .where(
           and(
@@ -134,7 +158,12 @@ export async function reconcileTangledBranch(
         eventType === "push" ||
         (previousHead !== null && previousHead !== head.oid)
       ) {
-        workflow.change = await applyTangledWorkflow(tx, connection, task.id);
+        workflow.change = await applyTangledWorkflow(
+          tx,
+          connection,
+          task,
+          currentProject.workspaceId,
+        );
         if (workflow.change) workflow.taskId = task.id;
       }
       if (

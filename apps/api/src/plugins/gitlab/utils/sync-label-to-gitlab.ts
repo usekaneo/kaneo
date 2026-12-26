@@ -1,101 +1,15 @@
 import { dispatchIssueWrite } from "../../sync/dispatch-issue-write";
-import { canSyncTask } from "../../sync/eligibility";
-import { eq } from "drizzle-orm";
-import db from "../../../database";
-import { externalLinkTable } from "../../../database/schema";
+import { toHexColor } from "../../sync/label-colors";
+import { findLabelSyncIssue } from "../../sync/label-sync-issue";
 import type { GitlabConfig } from "../config";
 import { createGitlabClient } from "./gitlab-api";
 
-const namedColorToHex: Record<string, string> = {
-  red: "EF4444",
-  orange: "F97316",
-  amber: "F59E0B",
-  yellow: "EAB308",
-  lime: "84CC16",
-  green: "22C55E",
-  emerald: "10B981",
-  teal: "14B8A6",
-  cyan: "0092B8",
-  sky: "00A6F4",
-  blue: "155DFC",
-  indigo: "6366F1",
-  violet: "8B5CF6",
-  purple: "A855F7",
-  fuchsia: "C800DE",
-  pink: "EC4899",
-  rose: "F43F5E",
-  gray: "6B7280",
-  slate: "64748B",
-  zinc: "71717A",
-  neutral: "737373",
-  stone: "78716C",
-};
-
-function toHexColor(color: string): string {
-  const lower = color.toLowerCase().replace(/^#/, "");
-  if (namedColorToHex[lower]) {
-    return namedColorToHex[lower];
-  }
-  if (/^[0-9a-f]{6}$/i.test(lower)) {
-    return lower;
-  }
-  if (/^[0-9a-f]{3}$/i.test(lower)) {
-    const [r, g, b] = lower.split("");
-    return `${r}${r}${g}${g}${b}${b}`;
-  }
-  return "6B7280";
-}
-
 async function getGitlabIssueContext(taskId: string) {
-  const externalLinks = await db.query.externalLinkTable.findMany({
-    where: eq(externalLinkTable.taskId, taskId),
-    with: {
-      integration: true,
-    },
-  });
-
-  // Called from label controllers, bypassing the registry's isActive filter.
-  const externalLink = externalLinks.find(
-    (link) =>
-      link.resourceType === "issue" &&
-      link.integration?.type === "gitlab" &&
-      link.integration.isActive === true,
-  );
-
-  if (!externalLink?.integration) {
-    return null;
-  }
-
-  if (!(await canSyncTask(taskId, externalLink.integration.id))) return null;
-
-  let config: GitlabConfig;
-  try {
-    config = JSON.parse(externalLink.integration.config) as GitlabConfig;
-  } catch {
-    return null;
-  }
-
-  if (!config.accessToken || !config.baseUrl) {
-    return null;
-  }
-
-  const issueIid = Number.parseInt(externalLink.externalId, 10);
-  if (Number.isNaN(issueIid)) {
-    console.warn("Invalid GitLab issue externalId for label sync", {
-      externalLinkId: externalLink.id,
-      externalId: externalLink.externalId,
-      taskId,
-    });
-    return null;
-  }
-
-  return {
-    externalLink,
-    expectedConfig: externalLink.integration.config,
-    client: createGitlabClient(config),
-    config,
-    issueIid,
-  };
+  const issue = await findLabelSyncIssue(taskId, "gitlab");
+  if (!issue) return null;
+  const config = issue.config as GitlabConfig;
+  if (!config.accessToken || !config.baseUrl) return null;
+  return { ...issue, config, client: createGitlabClient(config) };
 }
 
 function containsTaskFieldLabel(labelName: string) {
@@ -117,7 +31,7 @@ export async function syncLabelToGitlab(
   const ctx = await getGitlabIssueContext(taskId);
   if (!ctx) return;
 
-  const { client, config, issueIid } = ctx;
+  const { client, config, issueNumber } = ctx;
 
   const labels = await client.listLabels(config.projectPath);
 
@@ -134,24 +48,28 @@ export async function syncLabelToGitlab(
           ),
       );
       if (!created) return;
-    } catch (error) {
-      console.error(`Failed to create label "${labelName}" in GitLab:`, error);
+    } catch {
+      console.error("Failed to create a GitLab label", {
+        integrationId: ctx.externalLink.integrationId,
+      });
       return;
     }
   }
 
   try {
-    const issue = await client.getIssue(config.projectPath, issueIid);
+    const issue = await client.getIssue(config.projectPath, issueNumber);
     if (issue.labels?.includes(labelName)) {
       return;
     }
     await dispatchIssueWrite(ctx.externalLink, ctx.expectedConfig, () =>
-      client.updateIssue(config.projectPath, issueIid, {
+      client.updateIssue(config.projectPath, issueNumber, {
         add_labels: labelName,
       }),
     );
-  } catch (error) {
-    console.error(`Failed to add label "${labelName}" to GitLab issue:`, error);
+  } catch {
+    console.error("Failed to add a GitLab issue label", {
+      integrationId: ctx.externalLink.integrationId,
+    });
   }
 }
 
@@ -160,18 +78,17 @@ export async function removeLabelFromGitlab(taskId: string, labelName: string) {
   const ctx = await getGitlabIssueContext(taskId);
   if (!ctx) return;
 
-  const { client, config, issueIid } = ctx;
+  const { client, config, issueNumber } = ctx;
 
   try {
     await dispatchIssueWrite(ctx.externalLink, ctx.expectedConfig, () =>
-      client.updateIssue(config.projectPath, issueIid, {
+      client.updateIssue(config.projectPath, issueNumber, {
         remove_labels: labelName,
       }),
     );
-  } catch (error) {
-    console.error(
-      `Failed to remove label "${labelName}" from GitLab issue:`,
-      error,
-    );
+  } catch {
+    console.error("Failed to remove a GitLab issue label", {
+      integrationId: ctx.externalLink.integrationId,
+    });
   }
 }

@@ -263,13 +263,6 @@ export function useTaskFiltersWithLabelsSupport(
     });
   };
 
-  const updateLabelFilter = (labelId: string) => {
-    setFilters((prev) => ({
-      ...prev,
-      labels: toggleFilterValue(prev.labels, labelId),
-    }));
-  };
-
   const updateCustomFieldFilter = (fieldId: string, value: string) => {
     setFilters((prev) => {
       const updated = { ...prev.customFields };
@@ -307,7 +300,6 @@ export function useTaskFiltersWithLabelsSupport(
     updateFilter,
     toggleFilter,
     setNegated,
-    updateLabelFilter,
     updateCustomFieldFilter,
     filterTasks,
     filteredProject,

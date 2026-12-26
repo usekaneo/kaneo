@@ -2,7 +2,7 @@ import { useLayoutEffect, useState } from "react";
 
 // Roughly ten lines of description text at the editor's line height, plus the
 // space the editor keeps at the bottom for its attach button.
-export const DESCRIPTION_COLLAPSED_HEIGHT = 320;
+const DESCRIPTION_COLLAPSED_HEIGHT = 320;
 
 // The editor keeps its full height while the wrapper clips it, so measuring the
 // editor itself works whether the description is open or closed.

@@ -6,6 +6,7 @@ import { giteaPlugin } from "../../apps/api/src/plugins/gitea";
 import { gitlabPlugin } from "../../apps/api/src/plugins/gitlab";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -27,6 +28,11 @@ const names = [
   "keep",
 ];
 const available = () => names.map((name, id) => ({ name, id: id + 1 }));
+function labelName(id: number) {
+  const name = names[id - 1];
+  if (!name) throw new Error(`Unknown label ${id}`);
+  return name;
+}
 const issue = () => ({
   title: "Task",
   body: "",
@@ -66,7 +72,7 @@ vi.mock("../../apps/api/src/plugins/gitea/utils/gitea-api", () => ({
       id: number,
     ) => {
       await mocks.remove();
-      mocks.labels.delete(names[id - 1]);
+      mocks.labels.delete(labelName(id));
     },
     addLabelsToIssue: async (
       _owner: string,
@@ -75,7 +81,7 @@ vi.mock("../../apps/api/src/plugins/gitea/utils/gitea-api", () => ({
       ids: number[],
     ) => {
       await mocks.write();
-      for (const id of ids) mocks.labels.add(names[id - 1]);
+      for (const id of ids) mocks.labels.add(labelName(id));
     },
   }),
 }));
@@ -106,23 +112,24 @@ beforeEach(async () => {
   mocks.labels = new Set(["status:planned", "priority:low", "keep"]);
 });
 
+// GitHub covers both orders of the shared initialization race. Gitea can
+// fail in separate list and remove requests, and GitLab writes labels as CSV.
 it.each(
   (["github", "gitea", "gitlab"] as const).flatMap((provider) =>
     (["status", "priority"] as const).flatMap((field) =>
-      (field === "priority"
-        ? [
-            false,
-            true,
-            "clear",
-            "read-error",
-            "initialization",
-            "initialization-waits",
-            ...(provider === "gitea"
-              ? ["initialization-list-error", "initialization-remove-error"]
-              : []),
-          ]
-        : [false, true, "initialization", "initialization-waits"]
-      ).map((overlap) => ({ provider, field, overlap })),
+      [
+        false,
+        ...(field === "priority" ? ["clear", "read-error"] : []),
+        ...(provider === "github"
+          ? [true, "initialization", "initialization-waits"]
+          : []),
+        ...(provider === "gitlab" && field === "priority"
+          ? ["initialization"]
+          : []),
+        ...(provider === "gitea" && field === "priority"
+          ? ["initialization-list-error", "initialization-remove-error"]
+          : []),
+      ].map((overlap) => ({ provider, field, overlap })),
     ),
   ),
 )(
@@ -143,16 +150,13 @@ it.each(
     const first =
       field === "status" ? "in-progress" : clearing ? "no-priority" : "high";
     const last = field === "status" ? "in-review" : "urgent";
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        number: 1,
-        title: "Task",
-        status: "in-progress",
-        priority: field === "priority" ? first : "high",
-      })
-      .returning();
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      number: 1,
+      title: "Task",
+      status: "in-progress",
+      priority: field === "priority" ? first : "high",
+    });
     const config = {
       baseUrl: "https://git.example",
       accessToken: "fake-test-token",
@@ -165,35 +169,29 @@ it.each(
       verifiedByUserId: user.id,
       commentTaskLinkOnGitHubIssue: false,
     };
-    const [integration] = await db
-      .insert(schema.integrationTable)
-      .values({
-        projectId: project.id,
-        type: provider,
-        isActive: true,
-        config: JSON.stringify(config),
-      })
-      .returning();
-    const [link] = await db
-      .insert(schema.externalLinkTable)
-      .values({
-        taskId: task.id,
-        integrationId: integration.id,
-        resourceType: "issue",
-        externalId: "1",
-        url: "https://git.example/team/repo/issues/1",
-        metadata: JSON.stringify({
-          syncResumeLabelBaseline: [...mocks.labels],
-          ...(initializing
-            ? {
-                syncInitializationPending: true,
-                syncInitializedState: true,
-                syncCreatedText: { title: "Task", description: "" },
-              }
-            : {}),
-        }),
-      })
-      .returning();
+    const integration = await insertFixture(schema.integrationTable, {
+      projectId: project.id,
+      type: provider,
+      isActive: true,
+      config: JSON.stringify(config),
+    });
+    const link = await insertFixture(schema.externalLinkTable, {
+      taskId: task.id,
+      integrationId: integration.id,
+      resourceType: "issue",
+      externalId: "1",
+      url: "https://git.example/team/repo/issues/1",
+      metadata: JSON.stringify({
+        syncResumeLabelBaseline: [...mocks.labels],
+        ...(initializing
+          ? {
+              syncInitializationPending: true,
+              syncInitializedState: true,
+              syncCreatedText: { title: "Task", description: "" },
+            }
+          : {}),
+      }),
+    });
     const plugin =
       provider === "github"
         ? githubPlugin

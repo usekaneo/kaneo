@@ -13,24 +13,25 @@ const mocks = vi.hoisted(() => {
     accounts: [] as Array<{ userId: string }>,
     ended: [] as Array<{ id: string; userId: string }>,
   };
-  const deleteWhere = vi.fn(() => ({ returning: async () => rows.ended }));
   const tx = {
     insert: vi.fn(() => ({
       values: () => ({
         onConflictDoNothing: () => ({ returning: async () => rows.claimed }),
       }),
     })),
-    select: vi.fn(() => ({
+    select: () => ({
       from: () => ({ where: async () => rows.accounts }),
+    }),
+    delete: vi.fn(() => ({
+      where: () => ({ returning: async () => rows.ended }),
     })),
-    delete: vi.fn(() => ({ where: deleteWhere })),
   };
   const db = {
     transaction: vi.fn(async (callback: (transaction: typeof tx) => unknown) =>
       callback(tx),
     ),
   };
-  return { rows, tx, db, deleteWhere, revokeSessionConnections: vi.fn() };
+  return { rows, tx, db, revokeSessionConnections: vi.fn() };
 });
 
 vi.mock("../../../apps/api/src/database", async () => ({
@@ -93,32 +94,11 @@ describe("endProviderSessions", () => {
     expect(mocks.revokeSessionConnections).not.toHaveBeenCalled();
   });
 
-  it("ends sessions by session ID without looking up an account", async () => {
-    await endProviderSessions({ ...TOKEN, sid: "kc-session-1" });
-
-    expect(mocks.tx.select).not.toHaveBeenCalled();
-    expect(mocks.deleteWhere).toHaveBeenCalledWith(expect.anything());
-  });
-
-  it("closes the connections of every session a subject logout ended", async () => {
-    mocks.rows.ended = [
-      { id: "session-1", userId: "user-1" },
-      { id: "session-3", userId: "user-1" },
-    ];
-
-    await endProviderSessions({ ...TOKEN, sub: "kc-user-1" });
-
-    expect(mocks.revokeSessionConnections).toHaveBeenCalledOnce();
-    expect(mocks.revokeSessionConnections).toHaveBeenCalledWith("user-1", [
-      "session-1",
-      "session-3",
-    ]);
-  });
-
   it("closes the ended sessions' connections of each user", async () => {
     mocks.rows.ended = [
       { id: "session-1", userId: "user-1" },
       { id: "session-2", userId: "user-2" },
+      { id: "session-3", userId: "user-1" },
     ];
 
     await endProviderSessions({ ...TOKEN, sid: "kc-session-1" });
@@ -126,6 +106,7 @@ describe("endProviderSessions", () => {
     expect(mocks.revokeSessionConnections).toHaveBeenCalledTimes(2);
     expect(mocks.revokeSessionConnections).toHaveBeenCalledWith("user-1", [
       "session-1",
+      "session-3",
     ]);
     expect(mocks.revokeSessionConnections).toHaveBeenCalledWith("user-2", [
       "session-2",

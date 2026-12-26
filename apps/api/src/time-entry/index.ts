@@ -26,7 +26,7 @@ const getTaskTimeEntriesRoute = createRoute({
   summary: "Get task time entries",
   description: "Get every time entry logged against a task.",
   middleware: [
-    workspaceAccess.fromTaskId(),
+    workspaceAccess.fromTask("taskId"),
     requireWorkspacePermission({ task: ["read"] }),
   ] as const,
   request: { params: taskIdParam },
@@ -65,7 +65,7 @@ const createTimeEntryRoute = createRoute({
   description:
     "Log time against a task. Omit endTime to start a running entry that can be closed later with an update.",
   middleware: [
-    workspaceAccess.fromTaskId(),
+    workspaceAccess.fromTask("taskId"),
     requireWorkspacePermission({ task: ["update"] }),
   ] as const,
   request: {

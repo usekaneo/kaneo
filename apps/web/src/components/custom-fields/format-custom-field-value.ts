@@ -5,7 +5,7 @@ import { parseMultiselect } from "./parse-multiselect";
 
 const VISIBLE_OPTIONS = 2;
 
-export type CustomFieldDisplay = { text: string; more: number };
+type CustomFieldDisplay = { text: string; more: number };
 
 export function formatCustomFieldValue(
   type: CustomFieldType,

@@ -4,32 +4,22 @@ import {
   parseWorkspaceBoardScope,
 } from "./workspace-board-scope";
 
-describe("parseWorkspaceBoardScope", () => {
-  it("defaults to the open workspace", () => {
-    expect(parseWorkspaceBoardScope(undefined)).toBe("workspace");
-    expect(parseWorkspaceBoardScope("nonsense")).toBe("workspace");
-    expect(parseWorkspaceBoardScope("all")).toBe("all");
-  });
-});
-
-describe("filterOptionWorkspaceIds", () => {
+describe("workspace board scope", () => {
   const memberships = [{ id: "b" }, { id: "a" }, { id: "c" }];
 
-  it("covers only the current workspace in workspace scope", () => {
-    expect(filterOptionWorkspaceIds("a", "workspace", memberships)).toEqual([
-      "a",
-    ]);
+  it("keeps absent and unknown saved scopes in the open workspace", () => {
+    expect(parseWorkspaceBoardScope(undefined)).toBe("workspace");
+    const scope = parseWorkspaceBoardScope("nonsense");
+    expect(filterOptionWorkspaceIds("a", scope, memberships)).toEqual(["a"]);
   });
 
-  it("puts the current workspace first in all scope", () => {
-    expect(filterOptionWorkspaceIds("a", "all", memberships)).toEqual([
+  it("adds other workspaces only after memberships load in all scope", () => {
+    const scope = parseWorkspaceBoardScope("all");
+    expect(filterOptionWorkspaceIds("a", scope, undefined)).toEqual(["a"]);
+    expect(filterOptionWorkspaceIds("a", scope, memberships)).toEqual([
       "a",
       "b",
       "c",
     ]);
-  });
-
-  it("falls back to the current workspace while memberships load", () => {
-    expect(filterOptionWorkspaceIds("a", "all", undefined)).toEqual(["a"]);
   });
 });

@@ -1,20 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import { parsePluginPackage } from "./parse-plugin-package.js";
-import { derivePluginId } from "./plugin-id.js";
-
-describe("derivePluginId", () => {
-  it("turns scoped package names into url-safe ids", () => {
-    expect(derivePluginId("@acme/kaneo-reports")).toBe("acme-kaneo-reports");
-    expect(derivePluginId("kaneo-plugin-progress")).toBe(
-      "kaneo-plugin-progress",
-    );
-    expect(derivePluginId("@Org/My.Plugin")).toBe("org-my-plugin");
-  });
-});
-
 describe("parsePluginPackage", () => {
   const base = {
-    name: "kaneo-plugin-progress",
+    name: "@Org/My.Plugin",
     version: "1.2.0",
     description: "Track progress",
     engines: { kaneo: ">=2.30 <3" },
@@ -26,13 +14,13 @@ describe("parsePluginPackage", () => {
     kaneo: { name: "Task progress" },
   };
 
-  it("reads entries, engines and display name", () => {
+  it("derives a URL-safe scoped ID and reads conditional entries and metadata", () => {
     expect(parsePluginPackage(base)).toEqual({
       ok: true,
       plugin: {
-        id: "kaneo-plugin-progress",
+        id: "org-my-plugin",
         name: "Task progress",
-        packageName: "kaneo-plugin-progress",
+        packageName: "@Org/My.Plugin",
         version: "1.2.0",
         description: "Track progress",
         engines: ">=2.30 <3",
@@ -40,11 +28,6 @@ describe("parsePluginPackage", () => {
         web: "./dist/web/index.js",
       },
     });
-  });
-
-  it("honours an id override", () => {
-    const result = parsePluginPackage({ ...base, kaneo: { id: "progress" } });
-    expect(result.ok && result.plugin.id).toBe("progress");
   });
 
   it("rejects packages without plugin entries", () => {

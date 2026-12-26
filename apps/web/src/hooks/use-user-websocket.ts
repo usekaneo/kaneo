@@ -12,7 +12,7 @@ import { authClient } from "@/lib/auth-client";
 import { reconcileProjectAccess } from "@/lib/reconcile-project-access";
 import { refreshParentIndicators } from "@/lib/refresh-parent-indicators";
 
-export function getUserWsUrl() {
+function getUserWsUrl() {
   const base = getApiUrl("ws");
   const wsBase = base.replace(/^http/, "ws");
   return `${wsBase}/user?windowId=${encodeURIComponent(windowId)}`;

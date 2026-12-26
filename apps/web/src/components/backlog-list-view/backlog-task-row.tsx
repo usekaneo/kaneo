@@ -24,7 +24,7 @@ import { isKeyboardFocus } from "@/lib/is-keyboard-focus";
 import { isOwnDomEvent } from "@/lib/is-own-dom-event";
 import { isTaskCompleted } from "@/lib/due-date-status";
 import { toast } from "@/lib/toast";
-import useBacklogBulkSelectionStore from "@/store/backlog-bulk-selection";
+import { useBacklogBulkSelectionStore } from "@/store/bulk-selection";
 import { useCachedProject } from "@/hooks/queries/task/use-cached-project";
 import type Task from "@/types/task";
 import TaskCardContextMenuContent from "../kanban-board/task-card-context-menu/task-card-context-menu-content";

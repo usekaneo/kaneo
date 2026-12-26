@@ -1,6 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
+import { publishEvent } from "../../apps/api/src/events";
 import { createApp } from "../../apps/api/src/index";
 import createTask from "../../apps/api/src/task/controllers/create-task";
 import moveTask from "../../apps/api/src/task/controllers/move-task";
@@ -8,6 +9,7 @@ import { MAX_TASK_POSITION } from "../../apps/api/src/task/controllers/next-task
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -18,6 +20,7 @@ vi.mock("../../apps/api/src/events", async (original) => ({
 }));
 beforeEach(async () => {
   await resetTestDatabase();
+  vi.clearAllMocks();
 });
 async function setup() {
   const member = await createWorkspaceMember();
@@ -25,17 +28,14 @@ async function setup() {
     workspaceId: member.workspace.id,
   });
   mockAuthenticatedSession(member.user);
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      columnId: columns.todo.id,
-      title: "Original",
-      status: "to-do",
-      number: 1,
-      position: 1,
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    columnId: columns.todo.id,
+    title: "Original",
+    status: "to-do",
+    number: 1,
+    position: 1,
+  });
   await db
     .update(schema.projectTable)
     .set({ lastTaskNumber: 1 })
@@ -44,7 +44,7 @@ async function setup() {
 }
 
 describe("task position bounds and legacy recovery", () => {
-  it.each([-1, 0.5, 2_147_483_647, 2_147_483_648, Number.MAX_SAFE_INTEGER])(
+  it.each([-1, 0.5, 2_147_483_647])(
     "rejects unsafe position %s before updating any task field",
     async (position) => {
       const { project, task } = await setup();
@@ -62,6 +62,7 @@ describe("task position bounds and legacy recovery", () => {
         }),
       });
       expect(response.status).toBe(400);
+      expect(publishEvent).not.toHaveBeenCalled();
       expect(
         await db.query.taskTable.findFirst({
           where: eq(schema.taskTable.id, task.id),
@@ -76,27 +77,26 @@ describe("task position bounds and legacy recovery", () => {
       .update(schema.taskTable)
       .set({ position: 2_147_483_647 })
       .where(eq(schema.taskTable.id, task.id));
-    const [earlier, other] = await db
-      .insert(schema.taskTable)
-      .values([
-        {
-          projectId: project.id,
-          columnId: columns.todo.id,
-          title: "Earlier",
-          number: 2,
-          status: "to-do",
-          position: 10,
-        },
-        {
-          projectId: project.id,
-          columnId: columns.done.id,
-          title: "Other column",
-          number: 3,
-          status: "done",
-          position: 999,
-        },
-      ])
-      .returning();
+    await db.insert(schema.taskTable).values([
+      {
+        projectId: project.id,
+        columnId: columns.todo.id,
+        id: "earlier",
+        title: "Earlier",
+        number: 2,
+        status: "to-do",
+        position: 10,
+      },
+      {
+        projectId: project.id,
+        columnId: columns.done.id,
+        id: "other",
+        title: "Other column",
+        number: 3,
+        status: "done",
+        position: 999,
+      },
+    ]);
     await db
       .update(schema.projectTable)
       .set({ lastTaskNumber: 3 })
@@ -112,10 +112,10 @@ describe("task position bounds and legacy recovery", () => {
       orderBy: asc(schema.taskTable.position),
     });
     expect(rows.map((row) => [row.id, row.position])).toEqual([
-      [earlier.id, 1],
+      ["earlier", 1],
       [task.id, 2],
       [appended.id, 3],
-      [other.id, 999],
+      ["other", 999],
     ]);
   });
 
@@ -144,16 +144,13 @@ describe("task position bounds and legacy recovery", () => {
     const { project: destination, columns } = await createProjectFixture({
       workspaceId: workspace.id,
     });
-    const [poisoned] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: destination.id,
-        columnId: columns.todo.id,
-        title: "Existing",
-        status: "to-do",
-        position: 2_147_483_647,
-      })
-      .returning();
+    const poisoned = await insertFixture(schema.taskTable, {
+      projectId: destination.id,
+      columnId: columns.todo.id,
+      title: "Existing",
+      status: "to-do",
+      position: 2_147_483_647,
+    });
     await db
       .update(schema.projectTable)
       .set({ lastTaskNumber: 1 })

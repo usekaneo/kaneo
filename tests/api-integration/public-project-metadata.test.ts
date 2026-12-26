@@ -7,6 +7,7 @@ import getTasks from "../../apps/api/src/task/controllers/get-tasks";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -24,10 +25,11 @@ describe("public project link metadata", () => {
       .update(schema.projectTable)
       .set({ isPublic: true })
       .where(eq(schema.projectTable.id, project.id));
-    const [integration] = await db
-      .insert(schema.integrationTable)
-      .values({ projectId: project.id, type: "gitlab", config: "{}" })
-      .returning();
+    const integration = await insertFixture(schema.integrationTable, {
+      projectId: project.id,
+      type: "gitlab",
+      config: "{}",
+    });
     const metadata = withLastSync(
       withLastSync(
         {
@@ -118,7 +120,7 @@ describe("public project link metadata", () => {
     const authenticated = await getTasks(project.id, {}, member.user.id);
     expect(
       authenticated.data.columns.flatMap((column) => column.tasks)[0]
-        .externalLinks[0].metadata,
+        ?.externalLinks[0]?.metadata,
     ).toEqual(metadata);
   });
 });

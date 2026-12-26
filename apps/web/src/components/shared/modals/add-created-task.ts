@@ -1,3 +1,4 @@
+import { hasProjectBoardTask } from "@/lib/board-task";
 import { patchBoardTask } from "@/lib/patch-board-task";
 import type { ProjectWithTasks } from "@/types/project";
 import type Task from "@/types/task";
@@ -10,13 +11,7 @@ export function addCreatedTask(
 ) {
   if (!board || board.id !== task.projectId) return;
   // A refresh or a live update can arrive before the create response.
-  const isCreated = (item: Task) => item.id === task.id;
-  if (
-    board.columns.some((column) => column.tasks.some(isCreated)) ||
-    board.plannedTasks.some(isCreated) ||
-    board.archivedTasks.some(isCreated)
-  )
-    return;
+  if (hasProjectBoardTask(board, task.id)) return;
 
   const user = assignee?.id === task.userId ? assignee : undefined;
   const card: Task = {

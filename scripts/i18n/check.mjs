@@ -4,20 +4,11 @@ import {
   formatKeyList,
   getValueAtKey,
   loadLocales,
-  PLURAL_CATEGORIES,
+  pluralBase,
+  pluralFallback,
   setValueAtKey,
   writeJson,
 } from "./shared.mjs";
-
-function pluralBase(key) {
-  for (const category of PLURAL_CATEGORIES) {
-    const suffix = `_${category}`;
-    if (key.endsWith(suffix)) {
-      return key.slice(0, -suffix.length);
-    }
-  }
-  return null;
-}
 
 function categoriesFor(locale) {
   let categories;
@@ -50,43 +41,6 @@ function pluralFamilies(referenceKeys) {
     }
   }
   return families;
-}
-
-function localeValueFor(localeData, key) {
-  const base = pluralBase(key);
-  if (!base) {
-    return undefined;
-  }
-
-  for (const candidate of [`${base}_other`, base, `${base}_one`]) {
-    const value = getValueAtKey(localeData, candidate);
-    if (value !== undefined) {
-      return value;
-    }
-  }
-
-  return undefined;
-}
-
-function referenceValueFor(referenceData, key) {
-  const direct = getValueAtKey(referenceData, key);
-  if (direct !== undefined) {
-    return direct;
-  }
-
-  const base = pluralBase(key);
-  if (!base) {
-    return undefined;
-  }
-
-  for (const candidate of [`${base}_other`, base, `${base}_one`]) {
-    const value = getValueAtKey(referenceData, candidate);
-    if (value !== undefined) {
-      return value;
-    }
-  }
-
-  return undefined;
 }
 
 const args = process.argv.slice(2);
@@ -177,7 +131,7 @@ for (const locale of filteredLocales) {
     continue;
   }
 
-  hasIssues = true;
+  hasIssues ||= !shouldFix || extra.size > 0;
   console.log(`${locale.locale}:`);
 
   const localeSnapshot = shouldFix ? structuredClone(locale.data) : null;
@@ -197,8 +151,8 @@ for (const locale of filteredLocales) {
           key,
           exact !== undefined
             ? exact
-            : (localeValueFor(localeSnapshot, key) ??
-                referenceValueFor(reference.data, key)),
+            : (pluralFallback(localeSnapshot, key) ??
+                pluralFallback(reference.data, key)),
         );
       }
     }
@@ -219,9 +173,8 @@ for (const locale of filteredLocales) {
   }
 }
 
-if (!hasIssues) {
+if (hasIssues) {
+  process.exitCode = 1;
+} else {
   console.log("All locale files are in sync with en-US.");
-  process.exit(0);
 }
-
-process.exit(shouldFix ? 0 : 1);

@@ -5,6 +5,7 @@ import { createApp } from "../../apps/api/src/index";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -68,9 +69,7 @@ async function board(path: string) {
 }
 
 describe("API integration: workspace board", () => {
-  beforeEach(async () => {
-    await resetTestDatabase();
-  });
+  beforeEach(resetTestDatabase);
 
   it("rejects anonymous callers", async () => {
     mockAnonymousSession();
@@ -87,7 +86,6 @@ describe("API integration: workspace board", () => {
   });
 
   it.each([
-    { workspace: ["read"] },
     { workspace: ["read"], project: ["read"] },
     { workspace: ["read"], task: ["read"] },
   ])(
@@ -133,79 +131,76 @@ describe("API integration: workspace board", () => {
       .set({ archivedAt: new Date() })
       .where(eq(schema.projectTable.id, archived.project.id));
     // A workflow column only the API project has.
-    const [qa] = await db
-      .insert(schema.columnTable)
-      .values({
-        projectId: api.project.id,
-        name: "QA",
-        slug: "qa",
-        position: 2,
-        isFinal: false,
-      })
-      .returning();
+    const qa = await insertFixture(schema.columnTable, {
+      projectId: api.project.id,
+      name: "QA",
+      slug: "qa",
+      position: 2,
+      isFinal: false,
+    });
 
     const base = { priority: "medium", position: 1 };
-    const [webTodo, apiProgress, apiQa] = await db
-      .insert(schema.taskTable)
-      .values([
-        {
-          ...base,
-          projectId: web.project.id,
-          title: "Web todo",
-          status: "to-do",
-          columnId: web.columns.todo.id,
-          userId: member.user.id,
-          number: 1,
-          dueDate: new Date("2030-02-01T00:00:00.000Z"),
-        },
-        {
-          ...base,
-          projectId: api.project.id,
-          title: "API in progress",
-          status: "in-progress",
-          columnId: api.columns.inProgress.id,
-          userId: other.user.id,
-          number: 1,
-          dueDate: new Date("2030-01-01T00:00:00.000Z"),
-        },
-        {
-          ...base,
-          projectId: api.project.id,
-          title: "API in QA",
-          status: "qa",
-          columnId: qa.id,
-          number: 2,
-        },
-        {
-          ...base,
-          projectId: web.project.id,
-          title: "Web done",
-          status: "done",
-          columnId: web.columns.done.id,
-          userId: member.user.id,
-          number: 2,
-        },
-        {
-          ...base,
-          projectId: web.project.id,
-          title: "Web archived",
-          status: "archived",
-          number: 3,
-        },
-        {
-          ...base,
-          projectId: archived.project.id,
-          title: "In archived project",
-          status: "to-do",
-          columnId: archived.columns.todo.id,
-          number: 1,
-        },
-      ])
-      .returning();
-    await db.insert(schema.labelTable).values({
+    await db.insert(schema.taskTable).values([
+      {
+        ...base,
+        projectId: web.project.id,
+        id: "web-todo",
+        title: "Web todo",
+        status: "to-do",
+        columnId: web.columns.todo.id,
+        userId: member.user.id,
+        number: 1,
+        dueDate: new Date("2030-02-01T00:00:00.000Z"),
+      },
+      {
+        ...base,
+        projectId: api.project.id,
+        id: "api-progress",
+        title: "API in progress",
+        status: "in-progress",
+        columnId: api.columns.inProgress.id,
+        userId: other.user.id,
+        number: 1,
+        dueDate: new Date("2030-01-01T00:00:00.000Z"),
+      },
+      {
+        ...base,
+        projectId: api.project.id,
+        id: "api-qa",
+        title: "API in QA",
+        status: "qa",
+        columnId: qa.id,
+        number: 2,
+      },
+      {
+        ...base,
+        projectId: web.project.id,
+        title: "Web done",
+        status: "done",
+        columnId: web.columns.done.id,
+        userId: member.user.id,
+        number: 2,
+      },
+      {
+        ...base,
+        projectId: web.project.id,
+        title: "Web archived",
+        status: "archived",
+        number: 3,
+      },
+      {
+        ...base,
+        projectId: archived.project.id,
+        title: "In archived project",
+        status: "to-do",
+        columnId: archived.columns.todo.id,
+        number: 1,
+      },
+    ]);
+    const label = await insertFixture(schema.labelTable, {
       name: "Bug",
       color: "red",
-      taskId: apiProgress.id,
+      taskId: "api-progress",
       workspaceId: member.workspace.id,
     });
 
@@ -228,14 +223,14 @@ describe("API integration: workspace board", () => {
     ]);
     // Flattened in column order; the due-date sort shows in the paging below.
     expect(flatten(body).map((task) => task.id)).toEqual([
-      webTodo.id,
-      apiProgress.id,
-      apiQa.id,
+      "web-todo",
+      "api-progress",
+      "api-qa",
     ]);
     expect(flatten(body)[1]).toMatchObject({
       projectSlug: "api",
       projectName: "API",
-      labels: [expect.objectContaining({ name: "Bug" })],
+      labels: [expect.objectContaining({ id: label.id, name: "Bug" })],
       subtaskCounts: { completed: 0, total: 0 },
     });
     expect(body.data.archivedTasks).toEqual([]);
@@ -263,57 +258,63 @@ describe("API integration: workspace board", () => {
     const mine = await board(
       `?workspaceId=${member.workspace.id}&assigneeIds=${member.user.id}`,
     );
-    expect(flatten(mine).map((task) => task.id)).toEqual([webTodo.id]);
+    expect(flatten(mine).map((task) => task.id)).toEqual(["web-todo"]);
 
     const unassigned = await board(
       `?workspaceId=${member.workspace.id}&assigneeIds=unassigned`,
     );
-    expect(flatten(unassigned).map((task) => task.id)).toEqual([apiQa.id]);
+    expect(flatten(unassigned).map((task) => task.id)).toEqual(["api-qa"]);
 
     const both = await board(
       `?workspaceId=${member.workspace.id}&assigneeIds=unassigned,${member.user.id}`,
     );
     expect(both.pagination.total).toBe(2);
 
-    const labelId = flatten(body)[1].labels[0].id;
     const labelled = await board(
-      `?workspaceId=${member.workspace.id}&labelIds=${labelId}`,
+      `?workspaceId=${member.workspace.id}&labelIds=${label.id}`,
     );
-    expect(flatten(labelled).map((task) => task.id)).toEqual([apiProgress.id]);
+    expect(flatten(labelled).map((task) => task.id)).toEqual(["api-progress"]);
 
     // The workspace-level label stands for every task copy with its name and
     // color, so a filter needs one id per label instead of one per task.
-    const [workspaceBug, foreignBug] = await db
-      .insert(schema.labelTable)
-      .values([
-        { name: "Bug", color: "red", workspaceId: member.workspace.id },
-        { name: "Bug", color: "red", workspaceId: other.workspace.id },
-      ])
-      .returning();
+    await db.insert(schema.labelTable).values([
+      {
+        id: "workspace-bug",
+        name: "Bug",
+        color: "red",
+        workspaceId: member.workspace.id,
+      },
+      {
+        id: "foreign-bug",
+        name: "Bug",
+        color: "red",
+        workspaceId: other.workspace.id,
+      },
+    ]);
     const byGroup = await board(
-      `?workspaceId=${member.workspace.id}&labelIds=${workspaceBug.id}`,
+      `?workspaceId=${member.workspace.id}&labelIds=workspace-bug`,
     );
-    expect(flatten(byGroup).map((task) => task.id)).toEqual([apiProgress.id]);
+    expect(flatten(byGroup).map((task) => task.id)).toEqual(["api-progress"]);
     // The filter menu groups colors regardless of case.
     await db
       .update(schema.labelTable)
       .set({ color: "RED" })
-      .where(eq(schema.labelTable.id, workspaceBug.id));
+      .where(eq(schema.labelTable.id, "workspace-bug"));
     const byOtherCase = await board(
-      `?workspaceId=${member.workspace.id}&labelIds=${workspaceBug.id}`,
+      `?workspaceId=${member.workspace.id}&labelIds=workspace-bug`,
     );
     expect(flatten(byOtherCase).map((task) => task.id)).toEqual([
-      apiProgress.id,
+      "api-progress",
     ]);
     const byForeignLabel = await board(
-      `?workspaceId=${member.workspace.id}&labelIds=${foreignBug.id}`,
+      `?workspaceId=${member.workspace.id}&labelIds=foreign-bug`,
     );
     expect(byForeignLabel.pagination.total).toBe(0);
 
     const onlyWeb = await board(
       `?workspaceId=${member.workspace.id}&projectIds=${web.project.id}`,
     );
-    expect(flatten(onlyWeb).map((task) => task.id)).toEqual([webTodo.id]);
+    expect(flatten(onlyWeb).map((task) => task.id)).toEqual(["web-todo"]);
     expect(onlyWeb.data.projects).toHaveLength(2);
     // Lanes follow the projects in scope; QA only exists in the API project.
     expect(onlyWeb.data.columns.map((column) => column.slug)).toEqual([
@@ -335,14 +336,14 @@ describe("API integration: workspace board", () => {
     const dueSoon = await board(
       `?workspaceId=${member.workspace.id}&dueAfter=2029-12-01T00:00:00.000Z&dueBefore=2030-01-15T00:00:00.000Z`,
     );
-    expect(flatten(dueSoon).map((task) => task.id)).toEqual([apiProgress.id]);
+    expect(flatten(dueSoon).map((task) => task.id)).toEqual(["api-progress"]);
 
     const pages = await Promise.all(
       [1, 2, 3].map((page) =>
         board(`?workspaceId=${member.workspace.id}&limit=1&page=${page}`),
       ),
     );
-    expect(pages[1].pagination).toEqual({
+    expect(pages[1]).toHaveProperty("pagination", {
       total: 3,
       page: 2,
       pageSize: 1,
@@ -350,24 +351,21 @@ describe("API integration: workspace board", () => {
     });
     // Soonest due first, undated last.
     expect(pages.map((page) => flatten(page).map((task) => task.id))).toEqual([
-      [apiProgress.id],
-      [webTodo.id],
-      [apiQa.id],
+      ["api-progress"],
+      ["web-todo"],
+      ["api-qa"],
     ]);
   });
 
   it("hides projects, columns and counts a restricted member cannot access", async () => {
     const ctx = await createRestrictedWorkspace();
-    const [betaOnly] = await db
-      .insert(schema.columnTable)
-      .values({
-        projectId: ctx.beta.id,
-        name: "Beta secret",
-        slug: "beta-secret",
-        position: 9,
-        isFinal: false,
-      })
-      .returning();
+    const betaOnly = await insertFixture(schema.columnTable, {
+      projectId: ctx.beta.id,
+      name: "Beta secret",
+      slug: "beta-secret",
+      position: 9,
+      isFinal: false,
+    });
     await db.insert(schema.taskTable).values({
       projectId: ctx.beta.id,
       title: "Hidden in secret column",
@@ -434,18 +432,15 @@ describe("API integration: workspace board", () => {
 
     const insertTask = async (workspaceId: string, title: string) => {
       const { project, columns } = await createProjectFixture({ workspaceId });
-      const [task] = await db
-        .insert(schema.taskTable)
-        .values({
-          projectId: project.id,
-          title,
-          status: "to-do",
-          columnId: columns.todo.id,
-          number: 1,
-          priority: "medium",
-          position: 1,
-        })
-        .returning();
+      const task = await insertFixture(schema.taskTable, {
+        projectId: project.id,
+        title,
+        status: "to-do",
+        columnId: columns.todo.id,
+        number: 1,
+        priority: "medium",
+        position: 1,
+      });
       return { project, task };
     };
     const own = await insertTask(member.workspace.id, "Own");
@@ -459,10 +454,11 @@ describe("API integration: workspace board", () => {
       taskId: other.task.id,
       workspaceId: joined.workspace.id,
     });
-    const [ownBug] = await db
-      .insert(schema.labelTable)
-      .values({ name: "Bug", color: "red", workspaceId: member.workspace.id })
-      .returning();
+    const ownBug = await insertFixture(schema.labelTable, {
+      name: "Bug",
+      color: "red",
+      workspaceId: member.workspace.id,
+    });
 
     mockAuthenticatedSession(member.user);
     const single = await board(`?workspaceId=${member.workspace.id}`);

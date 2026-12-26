@@ -6,7 +6,7 @@ export default defineConfig({
       compile: {
         command: "tsc -p tsconfig.json",
         dependsOn: [
-          { task: "build", from: ["dependencies", "devDependencies"] },
+          { task: "compile", from: ["dependencies", "devDependencies"] },
         ],
         cache: {
           input: [
@@ -28,7 +28,7 @@ export default defineConfig({
       "test:run": {
         command: "vp test run --config vitest.config.ts",
         dependsOn: [
-          { task: "build", from: ["dependencies", "devDependencies"] },
+          { task: "compile", from: ["dependencies", "devDependencies"] },
         ],
         cache: false,
       },

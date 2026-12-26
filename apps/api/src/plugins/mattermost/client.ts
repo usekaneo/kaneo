@@ -1,6 +1,6 @@
 import { sendOutboundRequest } from "../../utils/outbound-request";
 
-export type MattermostAttachment = {
+type MattermostAttachment = {
   color?: string;
   title?: string;
   title_link?: string;

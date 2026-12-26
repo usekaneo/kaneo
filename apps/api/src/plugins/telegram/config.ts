@@ -1,27 +1,11 @@
+import {
+  defaultNotificationEvents,
+  notificationEvents,
+} from "../notifications/settings";
 import * as v from "valibot";
 import { privateDestinationsAllowed } from "../../utils/assert-public-destination";
 
 export const TELEGRAM_API_URL = "https://api.telegram.org";
-
-export const telegramEventKeys = [
-  "taskCreated",
-  "taskStatusChanged",
-  "taskPriorityChanged",
-  "taskTitleChanged",
-  "taskDescriptionChanged",
-  "taskCommentCreated",
-] as const;
-
-export type TelegramEventKey = (typeof telegramEventKeys)[number];
-
-export const telegramEventsSchema = v.object(
-  Object.fromEntries(
-    telegramEventKeys.map((key) => [key, v.optional(v.boolean())]),
-  ) as Record<
-    TelegramEventKey,
-    v.OptionalSchema<v.BooleanSchema<undefined>, never>
-  >,
-);
 
 const telegramBotTokenSchema = v.pipe(
   v.string(),
@@ -64,19 +48,10 @@ export const telegramConfigSchema = v.object({
   chatId: telegramChatIdSchema,
   threadId: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
   chatLabel: v.optional(v.string()),
-  events: v.optional(telegramEventsSchema),
+  events: v.optional(notificationEvents),
 });
 
 export type TelegramConfig = v.InferOutput<typeof telegramConfigSchema>;
-
-export const defaultTelegramEvents: Record<TelegramEventKey, boolean> = {
-  taskCreated: true,
-  taskStatusChanged: true,
-  taskPriorityChanged: false,
-  taskTitleChanged: false,
-  taskDescriptionChanged: false,
-  taskCommentCreated: true,
-};
 
 export function normalizeTelegramConfig(
   config: TelegramConfig,
@@ -90,7 +65,7 @@ export function normalizeTelegramConfig(
         : undefined,
     chatLabel: config.chatLabel?.trim() || undefined,
     events: {
-      ...defaultTelegramEvents,
+      ...defaultNotificationEvents,
       ...config.events,
     },
   };
@@ -113,21 +88,8 @@ export function validateTelegramConfig(config: unknown): {
   valid: boolean;
   errors?: string[];
 } {
-  try {
-    const parsed = v.parse(telegramConfigSchema, config);
-    normalizeTelegramConfig(parsed);
-    return { valid: true };
-  } catch (error) {
-    if (error instanceof v.ValiError) {
-      return {
-        valid: false,
-        errors: error.issues.map((issue) => issue.message),
-      };
-    }
-
-    return {
-      valid: false,
-      errors: [error instanceof Error ? error.message : "Invalid config"],
-    };
-  }
+  const result = v.safeParse(telegramConfigSchema, config);
+  return result.success
+    ? { valid: true }
+    : { valid: false, errors: result.issues.map((issue) => issue.message) };
 }

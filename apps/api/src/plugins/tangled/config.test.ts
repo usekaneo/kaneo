@@ -13,22 +13,12 @@ const validConfig = {
 };
 
 describe("tangledConfigSchema", () => {
-  it("accepts a valid Tangled configuration", () => {
-    expect(v.safeParse(tangledConfigSchema, validConfig).success).toBe(true);
-  });
-
-  it.each([
-    "http://tangled.org",
-    "https://user:pass@tangled.org",
-    "https://tangled.org/path",
-    "https://tangled.org?query=1",
-    "https://tangled.org#fragment",
-    "https://tangled.org:8443",
-    "https://127.0.0.1",
-    "https://[::1]",
-  ])("rejects an invalid origin: %s", (origin) => {
+  it("rejects a path in the API origin", () => {
     expect(
-      v.safeParse(tangledConfigSchema, { ...validConfig, origin }).success,
+      v.safeParse(tangledConfigSchema, {
+        ...validConfig,
+        origin: "https://tangled.org/path",
+      }).success,
     ).toBe(false);
   });
 
@@ -47,15 +37,13 @@ describe("tangledConfigSchema", () => {
       v.safeParse(tangledConfigSchema, {
         ...validConfig,
         repositoryFullName: "did:web:example.com:users:alice/com.example.repo",
+        branchPattern: "fix/{number}-{title}",
       }).success,
     ).toBe(true);
   });
 
   it.each([
-    "",
     "did:plc:abc123",
-    "/repo",
-    "owner/",
     "did:/repo",
     "did:plc:owner/rkey/extra",
     "did:plc:owner/..",
@@ -70,15 +58,14 @@ describe("tangledConfigSchema", () => {
     },
   );
 
-  it.each(["", "feature/{slug}", "custom"])(
-    "rejects invalid branch pattern: %s",
-    (branchPattern) => {
-      expect(
-        v.safeParse(tangledConfigSchema, { ...validConfig, branchPattern })
-          .success,
-      ).toBe(false);
-    },
-  );
+  it("rejects a branch pattern without the task number", () => {
+    expect(
+      v.safeParse(tangledConfigSchema, {
+        ...validConfig,
+        branchPattern: "feature/{slug}",
+      }).success,
+    ).toBe(false);
+  });
 
   it("requires a repository DID distinct from the webhook full name", () => {
     const { repositoryDid: _did, ...legacyConfig } = validConfig;

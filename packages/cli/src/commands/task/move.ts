@@ -7,17 +7,17 @@ import { InvalidArgument, ProjectNotFound } from "../../errors/errors.js";
 import { emit, note } from "../../output/emit.js";
 import { Output } from "../../output/output.js";
 import { withSpinner } from "../../output/spinner.js";
+import { matchProject } from "../../projects/match-project.js";
 import { pick } from "../../prompts/pick.js";
 import { taskUrl } from "../../render/links.js";
 import { ticketId } from "../../render/task-format.js";
-import { matchProject } from "../../services/selection.js";
 import { Session } from "../../services/session.js";
 import { matchColumn } from "../../tasks/match-column.js";
 import { renderTaskMove } from "../../tasks/render-task-move.js";
 import { resolveTask } from "../../tasks/resolve-task.js";
 import { ApiLayer } from "../api-layer.js";
 
-export const runTaskMove = Effect.fn("command.task.move")(function* (options: {
+const runTaskMove = Effect.fn("command.task.move")(function* (options: {
   readonly task: string;
   readonly project: Option.Option<string>;
   readonly status: Option.Option<string>;
@@ -154,7 +154,7 @@ export const taskMove = Command.make(
       Flag.optional,
     ),
   },
-  (options) => runTaskMove(options),
+  runTaskMove,
 ).pipe(
   Command.withDescription("Move a task to another project"),
   Command.provide(ApiLayer),

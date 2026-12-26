@@ -1,6 +1,8 @@
-import { WeekStartControl } from "@kaneo/plugin-sdk/ui";
+import { PLUGIN_HOST_GLOBAL } from "@kaneo/plugin-sdk";
 import type { PluginTask } from "@kaneo/plugin-sdk/web";
-import { describe, expect, it } from "vite-plus/test";
+import { cleanup, render } from "@testing-library/react";
+import { createElement } from "react";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import definition from "./web.js";
 
 const [timeline] = definition.projectViews ?? [];
@@ -22,6 +24,11 @@ function task(overrides: Partial<PluginTask>): PluginTask {
   };
 }
 
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
 describe("Gantt timeline layout", () => {
   it("covers the board and the backlog's planned tasks, with the week start in Display", () => {
     expect(timeline).toMatchObject({
@@ -29,7 +36,17 @@ describe("Gantt timeline layout", () => {
       shortcut: "g",
       scope: "schedule",
     });
-    expect(timeline?.display).toBe(WeekStartControl);
+    vi.stubGlobal(PLUGIN_HOST_GLOBAL, {
+      ui: {
+        WeekStartControl: () => createElement("button", null, "Week start"),
+      },
+    });
+    const display = timeline?.display;
+    if (!display) throw new Error("Missing timeline display");
+    const view = render(
+      createElement(display, { workspaceId: "w", projectId: "p" }),
+    );
+    expect(view.getByRole("button", { name: "Week start" })).toBeDefined();
   });
 
   it("counts only the tasks the timeline can place", () => {
@@ -37,9 +54,12 @@ describe("Gantt timeline layout", () => {
     expect(countsTask?.(task({ dueDate: "2026-09-01T00:00:00.000Z" }))).toBe(
       true,
     );
-    expect(countsTask?.(task({ startDate: "2026-09-01T00:00:00.000Z" }))).toBe(
-      true,
-    );
+    expect(countsTask?.(task({ startDate: "2026-09-01" }))).toBe(true);
+    expect(countsTask?.(task({ startDay: "2026-09-01" }))).toBe(true);
+    expect(countsTask?.(task({ dueDay: "2026-09-01" }))).toBe(true);
     expect(countsTask?.(task({}))).toBe(false);
+    expect(countsTask?.(task({ startDate: "bad", dueDate: "bad" }))).toBe(
+      false,
+    );
   });
 });

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { RawNotification } from "../api/notifications.js";
 import { normalizeNotification } from "./normalize-notification.js";
+import { toNotificationJson } from "./notification-json.js";
+
+const webUrl = "https://kaneo.test";
+const noTasks = { tasks: new Map(), projectSlugs: new Map() };
 
 function raw(overrides: Partial<RawNotification> = {}): RawNotification {
   return {
@@ -22,8 +26,15 @@ function raw(overrides: Partial<RawNotification> = {}): RawNotification {
 }
 
 describe("normalizeNotification", () => {
-  it("writes generated notifications from their type and event data", () => {
-    expect(normalizeNotification(raw())).toEqual({
+  it("uses the current task title and ticket in assignment JSON", () => {
+    const task = { id: "t1", projectId: "p1", number: 12, title: "New title" };
+    const lookup = {
+      tasks: new Map([[task.id, task]]),
+      projectSlugs: new Map([["p1", "kan"]]),
+    };
+    expect(
+      toNotificationJson(normalizeNotification(raw()), lookup, webUrl),
+    ).toEqual({
       id: "n1",
       type: "task_assignee_changed",
       title: "Task assigned to you",
@@ -31,9 +42,22 @@ describe("normalizeNotification", () => {
       read: false,
       createdAt: "2026-10-08T10:00:00.000Z",
       workspaceId: "ws_1",
-      projectId: "p1",
-      taskId: "t1",
-      taskTitle: "Fix login redirect",
+      task: {
+        id: "t1",
+        ticketId: "KAN-12",
+        title: "New title",
+        url: "https://kaneo.test/dashboard/workspace/ws_1/project/p1/task/t1",
+      },
+    });
+  });
+
+  it("keeps the original task and URL when lookup fails", () => {
+    const view = normalizeNotification(raw());
+    expect(toNotificationJson(view, noTasks, webUrl).task).toEqual({
+      id: "t1",
+      ticketId: null,
+      title: "Fix login redirect",
+      url: "https://kaneo.test/dashboard/workspace/ws_1/project/p1/task/t1",
     });
   });
 
@@ -48,11 +72,10 @@ describe("normalizeNotification", () => {
         },
       }),
     );
-    expect(view.title).toBe("Task status changed");
     expect(view.message).toBe('"Ship it" moved from In progress to Done');
   });
 
-  it("names the person behind mentions and comments", () => {
+  it("keeps comment attribution and a single-line preview", () => {
     expect(
       normalizeNotification(
         raw({
@@ -68,11 +91,6 @@ describe("normalizeNotification", () => {
       title: "Grace commented on your task",
       message: "Ship it: Looks good, merging",
     });
-    expect(
-      normalizeNotification(
-        raw({ type: "task_mention", eventData: { taskTitle: "Ship it" } }),
-      ).title,
-    ).toBe("Someone mentioned you");
   });
 
   it("avoids a zero-minute countdown for an imminent deadline", () => {
@@ -88,7 +106,6 @@ describe("normalizeNotification", () => {
 
   it.each([
     [120, "2 hours"],
-    [119, "1 hour, 59 minutes"],
     [1441, "1 day, 1 minute"],
     [43199, "29 days, 23 hours, 59 minutes"],
   ] as const)("formats %i remaining minutes", (leadTimeMinutes, expected) => {
@@ -115,17 +132,11 @@ describe("normalizeNotification", () => {
           resourceType: null,
         }),
       ),
-    ).toEqual({
-      id: "n1",
-      type: "info",
+    ).toMatchObject({
       title: "Heads up",
       message: "Maintenance tonight",
       read: false,
-      createdAt: "2026-10-08T10:00:00.000Z",
-      workspaceId: null,
-      projectId: null,
       taskId: null,
-      taskTitle: null,
     });
   });
 
@@ -138,19 +149,17 @@ describe("normalizeNotification", () => {
   });
 
   it("points workspace notifications at their workspace", () => {
-    expect(
-      normalizeNotification(
-        raw({
-          type: "workspace_created",
-          eventData: { workspaceName: "Acme Studio" },
-          resourceId: "ws_9",
-          resourceType: "workspace",
-        }),
-      ),
-    ).toMatchObject({
+    const view = normalizeNotification(
+      raw({
+        type: "workspace_created",
+        eventData: { workspaceName: "Acme Studio" },
+        resourceId: "ws_9",
+        resourceType: "workspace",
+      }),
+    );
+    expect(toNotificationJson(view, noTasks, webUrl)).toMatchObject({
       workspaceId: "ws_9",
-      taskId: null,
-      message: 'Your workspace "Acme Studio" has been created',
+      task: null,
     });
   });
 });

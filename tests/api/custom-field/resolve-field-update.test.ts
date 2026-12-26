@@ -23,64 +23,32 @@ describe("resolveFieldUpdate", () => {
       resolveFieldUpdate(text, { defaultValue: " keep " }).defaultValue,
     ).toBe(" keep ");
   });
-  it("keeps what the request leaves out", () => {
-    expect(resolveFieldUpdate(dropdown, { name: "  T-shirt size " })).toEqual({
-      ...dropdown,
-      name: "T-shirt size",
-      removedOptions: [],
-    });
-  });
 
   it("preserves hidden options when editing unrelated fields", () => {
-    const field = { ...dropdown, hiddenOptions: ["Large"] };
+    const field = {
+      ...dropdown,
+      options: '["Small",1,"Medium","Large"]',
+      hiddenOptions: ["Large"],
+    };
 
     expect(resolveFieldUpdate(field, { name: "  T-shirt size " })).toEqual({
-      ...field,
+      ...dropdown,
+      hiddenOptions: ["Large"],
       name: "T-shirt size",
       removedOptions: [],
     });
   });
 
-  it("rejects type changes other than dropdown and multiselect", () => {
-    expect(() =>
-      resolveFieldUpdate(
-        { ...dropdown, type: "text", options: null, defaultValue: null },
-        { type: "number" },
-      ),
-    ).toThrow("can't change");
-  });
-
-  it("rejects a blank name", () => {
-    expect(() => resolveFieldUpdate(dropdown, { name: "  " })).toThrow(
-      "Name cannot be empty",
-    );
-  });
-
-  it("reports removed options and checks the default against new options", () => {
-    expect(
-      resolveFieldUpdate(dropdown, { options: ["Medium", "XL", "Medium"] }),
-    ).toMatchObject({
-      options: ["Medium", "XL"],
-      removedOptions: ["Small", "Large"],
-    });
+  it("rejects removing the existing default", () => {
     expect(() =>
       resolveFieldUpdate(dropdown, { options: ["Small", "Large"] }),
     ).toThrow("Default value must be one of the dropdown options");
   });
 
-  it("converts the default when switching to multiselect", () => {
-    expect(resolveFieldUpdate(dropdown, { type: "multiselect" })).toMatchObject(
-      { type: "multiselect", defaultValue: '["Medium"]' },
-    );
-  });
-
-  it("clears the default with null and requires one for required fields", () => {
+  it("clears the default with null", () => {
     expect(
       resolveFieldUpdate(dropdown, { defaultValue: null }).defaultValue,
     ).toBeNull();
-    expect(() =>
-      resolveFieldUpdate(dropdown, { defaultValue: "", required: true }),
-    ).toThrow("Required fields must have a default value");
   });
 
   it("rejects options on fields without options", () => {

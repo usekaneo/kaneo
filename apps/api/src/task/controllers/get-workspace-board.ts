@@ -35,7 +35,7 @@ export type WorkspaceBoardOptions = {
   limit?: number;
 };
 
-export const WORKSPACE_BOARD_ID_PREFIX = "workspace-board:";
+const WORKSPACE_BOARD_ID_PREFIX = "workspace-board:";
 
 async function getWorkspaceBoardPage(
   db: TaskReadDatabase,

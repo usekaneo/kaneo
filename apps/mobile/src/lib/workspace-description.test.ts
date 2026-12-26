@@ -15,25 +15,19 @@ describe("workspace descriptions", () => {
     ).toBe("Current description");
   });
 
-  it.each([undefined, null, "", "   "])(
-    "falls back to legacy object or JSON metadata when the column is %s",
-    (description) => {
-      expect(
-        getWorkspaceDescription({
-          description,
-          metadata: { description: "Legacy description" },
-        }),
-      ).toBe("Legacy description");
-      expect(
-        getWorkspaceDescription({
-          description,
-          metadata: '{"description":"Legacy description"}',
-        }),
-      ).toBe("Legacy description");
-    },
-  );
+  it("reads old object and JSON descriptions when the column is missing or blank", () => {
+    expect(
+      getWorkspaceDescription({ metadata: { description: "Legacy" } }),
+    ).toBe("Legacy");
+    expect(
+      getWorkspaceDescription({
+        description: "  ",
+        metadata: '{"description":"Legacy"}',
+      }),
+    ).toBe("Legacy");
+  });
 
-  it.each([undefined, null, "invalid JSON", "[]", [], 42])(
+  it.each([null, "invalid JSON", "[]", 42])(
     "handles missing or malformed metadata: %j",
     (metadata) => {
       expect(getWorkspaceDescription({ metadata })).toBe("");
@@ -44,22 +38,22 @@ describe("workspace descriptions", () => {
   );
 
   it("saves and clears a migrated description without reviving the legacy value", () => {
-    for (const metadata of [
-      {
-        description: "Old description",
-        custom: { enabled: true, value: null },
-      },
-      '{"description":"Old description","custom":{"enabled":true,"value":null}}',
-    ]) {
-      for (const description of ["New description", ""]) {
-        const update = workspaceDescriptionUpdate(description, metadata);
-        expect(update).toEqual({
-          description,
-          metadata: { description, custom: { enabled: true, value: null } },
-        });
-        expect(getWorkspaceDescription(update)).toBe(description);
-      }
-    }
+    const metadata = { description: "Old", custom: { enabled: true } };
+    const saved = workspaceDescriptionUpdate("New", metadata);
+    expect(saved).toEqual({
+      description: "New",
+      metadata: { ...metadata, description: "New" },
+    });
+
+    const cleared = workspaceDescriptionUpdate(
+      "",
+      JSON.stringify(saved.metadata),
+    );
+    expect(cleared).toEqual({
+      description: "",
+      metadata: { ...metadata, description: "" },
+    });
+    expect(getWorkspaceDescription(cleared)).toBe("");
   });
 
   it("ignores a non-string legacy description", () => {

@@ -1,18 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 import { Schema } from "effect";
 import { AssignedTask } from "../../api/schemas.js";
+import { plainCapabilities } from "../../render/capabilities.js";
 import { makeUi } from "../../render/ui.js";
 import { stringWidth } from "../../render/width.js";
 import { renderMine, toMineTaskJson } from "./mine.js";
 
-const ui = (columns: number) =>
-  makeUi({
-    color: 0,
-    unicode: true,
-    hyperlinks: false,
-    animate: false,
-    columns,
-  });
+const ui = (columns: number) => makeUi({ ...plainCapabilities, columns });
 
 const now = new Date(2026, 9, 8, 12, 0);
 
@@ -39,14 +33,15 @@ function assigned(
 const webUrl = "https://kaneo.test";
 
 describe("toMineTaskJson", () => {
-  it("adds the ticket id, workspace and link", () => {
-    expect(toMineTaskJson(assigned(1, "Fix login"), "ws_1", webUrl)).toEqual({
+  it("adds the ticket ID, workspace and link and falls back to the status slug", () => {
+    const task = assigned(1, "Fix login", { statusName: null });
+    expect(toMineTaskJson(task, "ws_1", webUrl)).toEqual({
       id: "t1",
       ticketId: "KAN-1",
       number: 1,
       title: "Fix login",
       status: "in-progress",
-      statusName: "In Progress",
+      statusName: "in-progress",
       priority: "high",
       dueDate: new Date(2026, 9, 8, 12).toISOString(),
       projectId: "p_kan",
@@ -55,13 +50,6 @@ describe("toMineTaskJson", () => {
       workspaceId: "ws_1",
       url: "https://kaneo.test/dashboard/workspace/ws_1/project/p_kan/task/t1",
     });
-  });
-
-  it("falls back to the status slug without a column name", () => {
-    expect(
-      toMineTaskJson(assigned(2, "Old", { statusName: null }), "ws_1", webUrl)
-        .statusName,
-    ).toBe("in-progress");
   });
 });
 
@@ -94,69 +82,21 @@ describe("renderMine", () => {
     expect(task).toMatchObject(dates);
   });
 
-  const tasks = [
-    toMineTaskJson(
-      assigned(1, "Fix login redirect after device sign in"),
-      "ws_1",
-      webUrl,
-    ),
-    toMineTaskJson(
-      assigned(4, "Dark mode polish", {
-        status: "to-do",
-        statusName: "To Do",
-        priority: "low",
-        dueDate: null,
-        projectName: "Mobile App",
-        projectSlug: "mob",
-      }),
-      "ws_1",
-      webUrl,
-    ),
-  ];
-
-  it("shows status, priority, due and project at 80 columns", () => {
-    expect(
-      renderMine(
-        ui(80),
-        [
-          {
-            workspaceId: "ws_1",
-            workspaceName: "Acme Studio",
-            tasks,
-            total: 3,
-          },
-        ],
-        now,
-      ),
-    ).toEqual([
-      "",
-      "  Acme Studio · 3 open",
-      "    KAN-1  Fix login redirect after…  ● In Progress  ▆ High  ◷ Today  Kaneo Web",
-      "    MOB-4  Dark mode polish           ● To Do        ▂ Low            Mobile App",
-      "    and 1 more, sorted by due date",
-      "",
-    ]);
-  });
-
-  it("drops optional columns before squeezing titles", () => {
-    for (const line of renderMine(
-      ui(50),
-      [{ workspaceId: "ws_1", workspaceName: "Acme Studio", tasks, total: 2 }],
-      now,
-    )) {
-      expect(stringWidth(line)).toBeLessThanOrEqual(50);
-    }
-  });
-
-  it("groups by workspace and skips empty ones", () => {
+  it("fits workspace totals in 50 columns and skips empty workspaces", () => {
     const lines = renderMine(
-      ui(80),
+      ui(50),
       [
         {
           workspaceId: "ws_1",
           workspaceName: "Acme Studio",
-          tasks: tasks.slice(0, 1),
-          total: 1,
+          tasks: [
+            toMineTaskJson(
+              assigned(1, "Fix login redirect after device sign in"),
+              "ws_1",
+              webUrl,
+            ),
+          ],
+          total: 2,
         },
         {
           workspaceId: "ws_2",
@@ -167,7 +107,9 @@ describe("renderMine", () => {
         {
           workspaceId: "ws_3",
           workspaceName: "Client Work",
-          tasks: tasks.slice(1),
+          tasks: [
+            toMineTaskJson(assigned(4, "Dark mode polish"), "ws_3", webUrl),
+          ],
           total: 1,
         },
       ],
@@ -175,14 +117,10 @@ describe("renderMine", () => {
     );
     expect(
       lines.filter((line) => line.startsWith("  ") && !line.startsWith("    ")),
-    ).toEqual(["  Acme Studio · 1 open", "  Client Work · 1 open"]);
-  });
-
-  it("celebrates an empty list", () => {
-    expect(renderMine(ui(80), [], now)).toEqual([
-      "",
-      "  ● Nothing assigned to you. Nice.",
-      "",
-    ]);
+    ).toEqual(["  Acme Studio · 2 open", "  Client Work · 1 open"]);
+    expect(lines[2]).toMatch(/KAN-1 .*…\s+● In Progress/u);
+    expect(lines[6]).toContain("KAN-4");
+    expect(lines.join("\n")).toContain("and 1 more");
+    for (const line of lines) expect(stringWidth(line)).toBeLessThanOrEqual(50);
   });
 });

@@ -3,7 +3,6 @@ import { Argument, Command, Flag } from "effect/cli";
 import { type BulkOperation, bulkUpdateTasks } from "../../api/bulk.js";
 import { listColumns } from "../../api/endpoints.js";
 import { listWorkspaceLabels } from "../../api/labels.js";
-import type { Priority } from "../../api/task-mutations.js";
 import { type BulkChange, parseBulkChange } from "../../bulk/bulk-change.js";
 import { resolveBulkStatus } from "../../bulk/bulk-status.js";
 import { labelForRemoval } from "../../bulk/label-for-removal.js";
@@ -20,11 +19,10 @@ import { resolveLabels } from "../../labels/resolve-labels.js";
 import { emit } from "../../output/emit.js";
 import { withSpinner } from "../../output/spinner.js";
 import { confirmDestructive } from "../../prompts/confirm-destructive.js";
+import { PRIORITIES, type Priority } from "../../tasks/priority.js";
 import { resolveAssignee } from "../../tasks/resolve-assignee.js";
 import { calendarDueDate } from "../../tasks/due-date.js";
 import { ApiLayer } from "../api-layer.js";
-
-const PRIORITIES = ["no-priority", "low", "medium", "high", "urgent"] as const;
 
 type Plan = {
   readonly operation: BulkOperation;
@@ -131,7 +129,7 @@ const planChange = Effect.fnUntraced(function* (
   }
 });
 
-export const runTaskBulk = Effect.fn("command.task.bulk")(function* (options: {
+const runTaskBulk = Effect.fn("command.task.bulk")(function* (options: {
   readonly tasks: ReadonlyArray<string>;
   readonly status: Option.Option<string>;
   readonly priority: Option.Option<Priority>;
@@ -236,7 +234,7 @@ export const taskBulk = Command.make(
       Flag.withDefault(false),
     ),
   },
-  (options) => runTaskBulk(options),
+  runTaskBulk,
 ).pipe(
   Command.withDescription(
     "Apply one change to many tasks at once; nothing changes if a task is unknown",

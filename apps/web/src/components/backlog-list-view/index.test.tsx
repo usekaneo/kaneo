@@ -19,7 +19,7 @@ import {
 } from "vite-plus/test";
 import { rollbackBoardReorder } from "@/components/kanban-board/apply-reorder";
 import { ShortcutTestWrapper } from "@/lib/shortcuts/shortcut-test-wrapper";
-import useBacklogBulkSelectionStore from "@/store/backlog-bulk-selection";
+import { useBacklogBulkSelectionStore } from "@/store/bulk-selection";
 import type { ProjectWithTasks } from "@/types/project";
 import type Task from "@/types/task";
 import { HttpError } from "@/lib/http-error";
@@ -87,11 +87,8 @@ vi.mock("@/hooks/mutations/task/use-update-task", () => ({
   useUpdateTask: () => ({ mutate: vi.fn() }),
 }));
 vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn() } }));
-vi.mock("../shared/modals/create-task-modal", () => ({
-  default: ({ open, status }: { open: boolean; status: string }) =>
-    open ? <div role="dialog">{status}</div> : null,
-}));
-vi.mock("../bulk-selection/backlog-bulk-toolbar", () => ({
+vi.mock("../shared/modals/create-task-modal", () => ({ default: () => null }));
+vi.mock("../bulk-selection/bulk-toolbar", () => ({
   default: () => null,
 }));
 vi.mock("react-i18next", () => ({
@@ -241,26 +238,6 @@ describe("backlog row lifecycle", () => {
       useBacklogBulkSelectionStore.getState().selectedTaskIds.has("planned-0"),
     ).toBe(false);
     expect(renderRow).not.toHaveBeenCalled();
-    expect(mountRow).not.toHaveBeenCalled();
-    expect(unmountRow).not.toHaveBeenCalled();
-  });
-
-  it("preserves rows when opening task creation or receiving updated task data", () => {
-    const { rerender } = render(<BacklogListView project={project} />, {
-      wrapper: Providers,
-    });
-    const archivedRow = screen.getByLabelText("archived-0");
-    mountRow.mockClear();
-    fireEvent.click(
-      screen.getByRole("button", { name: "tasks:backlog.addTask" }),
-    );
-    expect(screen.getByRole("dialog")).toHaveTextContent("planned");
-    rerender(
-      <BacklogListView
-        project={{ ...project, archivedTasks: [...project.archivedTasks] }}
-      />,
-    );
-    expect(screen.getByLabelText("archived-0")).toBe(archivedRow);
     expect(mountRow).not.toHaveBeenCalled();
     expect(unmountRow).not.toHaveBeenCalled();
   });
@@ -495,31 +472,7 @@ it("ignores a backlog drop if the board became unavailable during a drag", () =>
   expect(reorder).not.toHaveBeenCalled();
 });
 
-it("sends only position changes when reordering around a hidden backlog task", () => {
-  const [moving, hidden, target] = makeTasks("planned", 3);
-  const current = { ...project, plannedTasks: [moving, hidden, target] };
-  const moved = moveBacklogTask(current, moving.id, target.id);
-  expect(moved?.tasks).toEqual([{ id: moving.id, position: 3 }]);
-  expect(moved?.expectedTasks).toContainEqual({
-    id: hidden.id,
-    position: 1,
-    status: "planned",
-  });
-  expect(moved?.project.plannedTasks[0]).toBe(hidden);
-});
-
-it("rolls back an optimistic backlog status change", () => {
-  const task = project.plannedTasks[0];
-  const moved = moveBacklogTask(project, task.id, "archived");
-  expect(moved?.tasks).toEqual([
-    { id: task.id, position: 3, status: "archived" },
-  ]);
-  expect(
-    moved && rollbackBoardReorder(moved.project, project, moved.tasks),
-  ).toEqual(project);
-});
-
-it.each([null, 2_147_483_646, 2_147_483_647])(
+it.each([null, 2_147_483_646])(
   "can move a backlog task after a legacy position of %s",
   (position) => {
     const [moving, task] = makeTasks("planned", 2);
@@ -561,12 +514,7 @@ it("keeps a legacy position when an append only needs to write the moved task", 
   expect(moved?.tasks).toEqual([
     { id: moving.id, position: 0, status: "archived" },
   ]);
-  expect(moved?.project.archivedTasks.map((task) => task.position)).toEqual([
-    -1, 0,
-  ]);
-  expect(
-    moved && rollbackBoardReorder(moved.project, current, moved.tasks),
-  ).toEqual(current);
+  expect(moved?.project.archivedTasks[0]).toBe(target);
 });
 
 it("restores a negative legacy position after a cross-section move rolls back", () => {

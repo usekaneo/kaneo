@@ -77,14 +77,13 @@ export const BoardTask = Schema.Struct({
 });
 export type BoardTask = typeof BoardTask.Type;
 
-export const BoardColumn = Schema.Struct({
+const BoardColumn = Schema.Struct({
   id: Schema.String,
   slug: Schema.String,
   name: Schema.String,
   isFinal: Schema.Boolean,
   tasks: Schema.Array(BoardTask),
 });
-export type BoardColumn = typeof BoardColumn.Type;
 
 export const BoardPage = Schema.Struct({
   data: Schema.Struct({

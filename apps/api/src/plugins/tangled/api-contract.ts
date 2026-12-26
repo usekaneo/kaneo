@@ -71,4 +71,3 @@ export const tangledRepositorySchema = z.object({
 
 export type TangledRef = z.infer<typeof tangledRefSchema>;
 export type TangledBranchPage = z.infer<typeof tangledBranchesSchema>;
-export type TangledRepository = z.infer<typeof tangledRepositorySchema>;

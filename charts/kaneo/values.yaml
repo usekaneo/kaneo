@@ -41,7 +41,6 @@ postgresql:
     # Use existing secret for database credentials (optional)
     existingSecret: ""
     secretKeys:
-      adminPasswordKey: postgres-password
       userPasswordKey: password
   # Persistence for PostgreSQL data
   persistence:

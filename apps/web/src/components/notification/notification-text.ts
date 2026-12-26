@@ -1,16 +1,7 @@
+import { isRecord } from "@/lib/value-guards";
 import i18n from "i18next";
 import { getStatusLabel } from "@/lib/i18n/domain";
 import type { Notification } from "@/types/notification";
-
-export function getEventDataRecord(
-  eventData: unknown,
-): Record<string, unknown> | null {
-  if (!eventData || typeof eventData !== "object" || Array.isArray(eventData)) {
-    return null;
-  }
-
-  return eventData as Record<string, unknown>;
-}
 
 function getReminderLeadTime(
   minutes: number,
@@ -36,7 +27,9 @@ export function getNotificationTitle(
   notification: Notification,
   t: (key: string, options?: Record<string, unknown>) => string,
 ) {
-  const eventData = getEventDataRecord(notification.eventData);
+  const eventData = isRecord(notification.eventData)
+    ? notification.eventData
+    : null;
   if (eventData) {
     switch (notification.type) {
       case "task_created":
@@ -96,7 +89,9 @@ export function getNotificationContent(
   notification: Notification,
   t: (key: string, options?: Record<string, unknown>) => string,
 ) {
-  const eventData = getEventDataRecord(notification.eventData);
+  const eventData = isRecord(notification.eventData)
+    ? notification.eventData
+    : null;
   if (eventData) {
     switch (notification.type) {
       case "task_created":

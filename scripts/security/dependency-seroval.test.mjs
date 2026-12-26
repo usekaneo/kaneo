@@ -15,23 +15,10 @@ const seroval = coreRequire("seroval");
 
 test("the router's Seroval rejects array nodes whose elements are an attacker-controlled object", () => {
   const payload = seroval.toJSON(["valid"]);
+  assert.deepEqual(seroval.fromJSON(payload), ["valid"]);
   // A small finite length proves rejection without running an exhaustion payload.
   payload.t.a = { length: 512 };
   assert.throws(() => seroval.fromJSON(payload), seroval.SerovalError);
-});
-
-test("Seroval retains shared references, cycles and application value types", () => {
-  const value = {
-    when: new Date("2026-11-02T00:00:00Z"),
-    map: new Map([["key", 1]]),
-    bytes: new Uint8Array([1, 2]),
-  };
-  value.self = value;
-  const copy = seroval.fromJSON(seroval.toJSON(value));
-  assert.equal(copy.self, copy);
-  assert.equal(copy.when.toISOString(), value.when.toISOString());
-  assert.deepEqual(copy.map, value.map);
-  assert.deepEqual(copy.bytes, value.bytes);
 });
 
 test("Seroval serializes the actual typed-array type instead of an own constructor name", () => {

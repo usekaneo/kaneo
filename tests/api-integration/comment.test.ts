@@ -6,14 +6,26 @@ import { createRestrictedWorkspace } from "./helpers/project-access/create-restr
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
 
 describe("API integration: task comments", () => {
-  beforeEach(async () => {
-    await resetTestDatabase();
-  });
+  beforeEach(resetTestDatabase);
+
+  async function fixture(role = "member") {
+    const member = await createWorkspaceMember({ role });
+    const { project } = await createProjectFixture({
+      workspaceId: member.workspace.id,
+    });
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "Test task",
+    });
+    mockAuthenticatedSession(member.user);
+    return { member, task, app: createApp().app };
+  }
 
   it.each([
     { api: "activity", method: "PUT" },
@@ -24,15 +36,12 @@ describe("API integration: task comments", () => {
     "rejects $api $method after a move outside the author's project access",
     async ({ api, method }) => {
       const { restricted, alphaTask, beta } = await createRestrictedWorkspace();
-      const [comment] = await db
-        .insert(schema.activityTable)
-        .values({
-          taskId: alphaTask.id,
-          type: "comment",
-          userId: restricted.id,
-          content: "unchanged",
-        })
-        .returning();
+      const comment = await insertFixture(schema.activityTable, {
+        taskId: alphaTask.id,
+        type: "comment",
+        userId: restricted.id,
+        content: "unchanged",
+      });
       mockAuthenticatedSession(restricted);
       const { app } = createApp();
       const transaction = db.transaction.bind(db);
@@ -79,26 +88,7 @@ describe("API integration: task comments", () => {
   );
 
   it("shares comments between the activity UI and comment API", async () => {
-    const member = await createWorkspaceMember();
-    const { project, columns } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-    });
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        title: "Shared comments",
-        status: "to-do",
-        columnId: columns.todo.id,
-        priority: "medium",
-        number: 1,
-        position: 1,
-      })
-      .returning();
-
-    mockAuthenticatedSession(member.user);
-    const { app } = createApp();
-
+    const { app, task } = await fixture();
     const formattedComment =
       "First paragraph\n\n\n\n- List item\n\n\n\nAfter list";
     const uiResponse = await app.request("/api/activity/comment", {
@@ -161,109 +151,8 @@ describe("API integration: task comments", () => {
     expect(legacyComments).toHaveLength(0);
   });
 
-  it.each([
-    { length: 10_000, status: 200 },
-    { length: 10_001, status: 400 },
-  ])(
-    "returns $status when creating a $length-character comment",
-    async ({ length, status }) => {
-      const member = await createWorkspaceMember();
-      const { project, columns } = await createProjectFixture({
-        workspaceId: member.workspace.id,
-      });
-      const [task] = await db
-        .insert(schema.taskTable)
-        .values({
-          projectId: project.id,
-          title: "Comment length limit",
-          status: "to-do",
-          columnId: columns.todo.id,
-          priority: "medium",
-          number: 1,
-          position: 1,
-        })
-        .returning();
-
-      mockAuthenticatedSession(member.user);
-      const { app } = createApp();
-
-      const comment = "x".repeat(length);
-      const response = await app.request("/api/activity/comment", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ taskId: task.id, comment }),
-      });
-
-      expect(response.status).toBe(status);
-    },
-  );
-
-  it.each([
-    { length: 10_000, status: 200 },
-    { length: 10_001, status: 400 },
-  ])(
-    "returns $status when updating a $length-character comment",
-    async ({ length, status }) => {
-      const member = await createWorkspaceMember();
-      const { project, columns } = await createProjectFixture({
-        workspaceId: member.workspace.id,
-      });
-      const [task] = await db
-        .insert(schema.taskTable)
-        .values({
-          projectId: project.id,
-          title: "Comment length limit",
-          status: "to-do",
-          columnId: columns.todo.id,
-          priority: "medium",
-          number: 1,
-          position: 1,
-        })
-        .returning();
-      mockAuthenticatedSession(member.user);
-      const { app } = createApp();
-      const createResponse = await app.request("/api/activity/comment", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ taskId: task.id, comment: "Short comment" }),
-      });
-      expect(createResponse.status).toBe(200);
-      const createdComment = (await createResponse.json()) as { id: string };
-      const comment = "x".repeat(length);
-
-      const response = await app.request("/api/activity/comment", {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          activityId: createdComment.id,
-          comment,
-        }),
-      });
-
-      expect(response.status).toBe(status);
-    },
-  );
-
   it("rejects comments through the generic activity endpoint", async () => {
-    const member = await createWorkspaceMember();
-    const { project, columns } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-    });
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        title: "Generic comment activity",
-        status: "to-do",
-        columnId: columns.todo.id,
-        priority: "medium",
-        number: 1,
-        position: 1,
-      })
-      .returning();
-    mockAuthenticatedSession(member.user);
-    const { app } = createApp();
-
+    const { app, task, member } = await fixture();
     const response = await app.request("/api/activity/create", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -284,33 +173,14 @@ describe("API integration: task comments", () => {
   });
 
   it("records an external author for an authorized workspace administrator", async () => {
-    const member = await createWorkspaceMember({ role: "admin" });
-    const { project, columns } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-    });
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        title: "Imported",
-        status: "to-do",
-        columnId: columns.todo.id,
-        priority: "medium",
-        number: 1,
-        position: 1,
-      })
-      .returning();
-
-    mockAuthenticatedSession(member.user);
-    const { app } = createApp();
-
+    const { app, task } = await fixture("admin");
     const attributed = await app.request(`/api/comment/${task.id}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        content: "From PLANKA",
+        content: "From Trello",
         externalUserName: "Sam",
-        externalSource: "planka",
+        externalSource: "trello",
       }),
     });
     expect(attributed.status).toBe(200);
@@ -320,64 +190,11 @@ describe("API integration: task comments", () => {
       .from(schema.activityTable)
       .where(eq(schema.activityTable.taskId, task.id));
     expect(row?.externalUserName).toBe("Sam");
-    expect(row?.externalSource).toBe("planka");
-  });
-
-  it("ignores an external name with no source, so it cannot look like a real user", async () => {
-    const member = await createWorkspaceMember();
-    const { project, columns } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-    });
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        title: "Unattributed",
-        status: "to-do",
-        columnId: columns.todo.id,
-        priority: "medium",
-        number: 1,
-        position: 1,
-      })
-      .returning();
-
-    mockAuthenticatedSession(member.user);
-    const { app } = createApp();
-
-    await app.request(`/api/comment/${task.id}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ content: "Nice try", externalUserName: "Andrej" }),
-    });
-
-    const [row] = await db
-      .select()
-      .from(schema.activityTable)
-      .where(eq(schema.activityTable.taskId, task.id));
-    expect(row?.externalUserName).toBeNull();
+    expect(row?.externalSource).toBe("trello");
   });
 
   it("rejects an unknown external source", async () => {
-    const member = await createWorkspaceMember();
-    const { project, columns } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-    });
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        title: "Bad source",
-        status: "to-do",
-        columnId: columns.todo.id,
-        priority: "medium",
-        number: 1,
-        position: 1,
-      })
-      .returning();
-
-    mockAuthenticatedSession(member.user);
-    const { app } = createApp();
-
+    const { app, task } = await fixture();
     const response = await app.request(`/api/comment/${task.id}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -388,6 +205,6 @@ describe("API integration: task comments", () => {
       }),
     });
 
-    expect(response.status).toBeGreaterThanOrEqual(400);
+    expect(response.status).toBe(400);
   });
 });

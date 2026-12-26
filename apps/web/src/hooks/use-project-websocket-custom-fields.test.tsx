@@ -19,7 +19,6 @@ const mocks = vi.hoisted(() => ({
   save: vi.fn(),
   navigate: vi.fn(),
 }));
-vi.mock("@kaneo/libs", () => ({ windowId: "test" }));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => mocks.navigate,
 }));
@@ -180,11 +179,13 @@ it.each(["socket", "save"])(
   },
 );
 
-it("refreshes closed activity on reopen and removes cleared values from cards", async () => {
+it("shows cleared values on cards and reloads closed fields and history on reopen", async () => {
   const { client, wrapper } = setup();
   client.setQueryData(["activities", "task"], []);
   client.setQueryData(["activities", "task", { limit: 6 }], []);
   client.setQueryData(["custom-field-values", "project"], [row]);
+  client.setQueryData(["custom-field-values", "task"], [row]);
+  mocks.detail.mockResolvedValue([]);
   mocks.values.mockResolvedValue([{ ...row, value: "" }]);
   mocks.activity.mockResolvedValue([{ id: "clear" }]);
   const { result } = renderHook(
@@ -203,15 +204,22 @@ it("refreshes closed activity on reopen and removes cleared values from cards", 
   act(() => Socket.current.change());
   await waitFor(() => expect(result.current).toEqual([]));
   expect(mocks.activity).not.toHaveBeenCalled();
+  expect(mocks.detail).not.toHaveBeenCalled();
   expect(
     client.getQueryState(["activities", "task", { limit: 6 }])?.isInvalidated,
   ).toBe(true);
-  const history = renderHook(() => useGetActivitiesByTaskId("task"), {
-    wrapper,
-  });
-  await waitFor(() =>
-    expect(history.result.current.data).toEqual([{ id: "clear" }]),
+  const reopened = renderHook(
+    () => ({
+      fields: useGetCustomFieldValuesByTask("task").data,
+      history: useGetActivitiesByTaskId("task").data,
+    }),
+    { wrapper },
   );
+  await waitFor(() => {
+    expect(reopened.result.current.fields).toEqual([]);
+    expect(reopened.result.current.history).toEqual([{ id: "clear" }]);
+  });
+  expect(mocks.detail).toHaveBeenCalledExactlyOnceWith({ taskId: "task" });
 });
 
 it.each(["reconnect", "fallback poll"])(
@@ -222,6 +230,8 @@ it.each(["reconnect", "fallback poll"])(
     renderHook(() => useProjectWebSocket("project"), { wrapper });
     await act(async () => Socket.current.onopen?.());
     const affected = [
+      ["tasks", "project"],
+      ["task-relations", "project", "project"],
       ["custom-field-values", "project"],
       ["custom-field-filter-values", "project"],
       ["custom-field-values", "task"],

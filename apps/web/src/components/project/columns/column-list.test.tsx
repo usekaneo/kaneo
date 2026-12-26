@@ -23,7 +23,6 @@ const m = vi.hoisted(() => ({
   createColumn: vi.fn(),
   updateColumn: vi.fn(),
   deleteColumn: vi.fn(),
-  reorderColumns: vi.fn(),
 }));
 
 vi.mock("@/lib/i18n", () => ({ i18n: { t: (key: string) => key } }));
@@ -67,7 +66,7 @@ vi.mock("@/hooks/mutations/column/use-delete-column", () => ({
   useDeleteColumn: () => ({ mutateAsync: m.deleteColumn, isPending: false }),
 }));
 vi.mock("@/hooks/mutations/column/use-reorder-columns", () => ({
-  useReorderColumns: () => ({ mutateAsync: m.reorderColumns }),
+  useReorderColumns: () => ({ mutateAsync: vi.fn() }),
 }));
 
 describe("ColumnList", () => {
@@ -84,29 +83,6 @@ describe("ColumnList", () => {
   });
   afterEach(cleanup);
 
-  it("waits for composition to finish before renaming or creating a column", () => {
-    render(<ColumnList projectId="p1" />);
-    const [existing] = screen.getAllByRole("textbox", {
-      name: "settings:columnEditor.renameAria",
-    });
-    existing.focus();
-    fireEvent.change(existing, { target: { value: "開発" } });
-    fireEvent.keyDown(existing, { key: "Enter", keyCode: 229 });
-    expect(existing).toHaveFocus();
-    expect(m.updateColumn).not.toHaveBeenCalled();
-    fireEvent.keyDown(existing, { key: "Escape" });
-    fireEvent.click(
-      screen.getByRole("button", { name: "settings:columnEditor.addColumn" }),
-    );
-    const added = screen.getByRole("textbox", {
-      name: "settings:columnEditor.newColumnPlaceholder",
-    });
-    fireEvent.change(added, { target: { value: "審査" } });
-    fireEvent.keyDown(added, { key: "Enter", isComposing: true });
-    expect(m.createColumn).not.toHaveBeenCalled();
-    expect(added).toHaveValue("審査");
-  });
-
   it("renames on Enter and reverts a blank name without saving", async () => {
     render(<ColumnList projectId="p1" />);
     const [name] = screen.getAllByRole("textbox", {
@@ -118,9 +94,17 @@ describe("ColumnList", () => {
     expect(name.value).toBe("To Do");
     expect(m.updateColumn).not.toHaveBeenCalled();
 
+    name.focus();
+    fireEvent.change(name, { target: { value: "開発" } });
+    fireEvent.keyDown(name, { key: "Enter", keyCode: 229 });
+    expect(name).toHaveFocus();
+    expect(m.updateColumn).not.toHaveBeenCalled();
+    fireEvent.keyDown(name, { key: "Escape" });
+    expect(name).toHaveValue("To Do");
+
+    name.focus();
     fireEvent.change(name, { target: { value: "  Backlog " } });
     fireEvent.keyDown(name, { key: "Enter" });
-    fireEvent.blur(name);
     await waitFor(() =>
       expect(m.updateColumn).toHaveBeenCalledWith({
         id: "c1",
@@ -156,9 +140,6 @@ describe("ColumnList", () => {
       })[0],
     );
     const confirm = await screen.findByRole("alertdialog");
-    expect(
-      within(confirm).getByText("settings:columnEditor.deleteDescription"),
-    ).toBeInTheDocument();
     expect(m.deleteColumn).not.toHaveBeenCalled();
 
     fireEvent.click(
@@ -177,25 +158,6 @@ describe("ColumnList", () => {
         "Cannot delete column that contains tasks.",
       ),
     );
-  });
-
-  it("adds a column from the inline row", async () => {
-    render(<ColumnList projectId="p1" />);
-    fireEvent.click(
-      screen.getByRole("button", { name: "settings:columnEditor.addColumn" }),
-    );
-    const input = screen.getByRole("textbox", {
-      name: "settings:columnEditor.newColumnPlaceholder",
-    });
-    fireEvent.change(input, { target: { value: " Review " } });
-    fireEvent.keyDown(input, { key: "Enter" });
-    await waitFor(() =>
-      expect(m.createColumn).toHaveBeenCalledWith({
-        projectId: "p1",
-        data: { name: "Review", icon: "Circle" },
-      }),
-    );
-    await waitFor(() => expect(input).toHaveValue(""));
   });
 
   it("saves a new column when focus leaves the inline row", async () => {
@@ -252,7 +214,10 @@ describe("ColumnList", () => {
     const input = screen.getByRole("textbox", {
       name: "settings:columnEditor.newColumnPlaceholder",
     });
-    fireEvent.change(input, { target: { value: "Review" } });
+    fireEvent.change(input, { target: { value: "審査" } });
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    expect(m.createColumn).not.toHaveBeenCalled();
+    expect(input).toHaveValue("審査");
     fireEvent.keyDown(input, { key: "Enter" });
     fireEvent.blur(input);
     finish({});

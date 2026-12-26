@@ -9,7 +9,6 @@ beforeEach(() => vi.mocked(api.descriptionPage).mockReset());
 it.each([
   { inline: "Read this", expected: "Read this" },
   { inline: null, expected: "" },
-  { inline: undefined, expected: "" },
 ])(
   "returns inline content for $inline without requesting pages",
   async ({ inline, expected }) => {

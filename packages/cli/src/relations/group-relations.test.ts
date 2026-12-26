@@ -5,24 +5,17 @@ import type {
 } from "../api/task-relations.js";
 import { groupRelations, relationsBetween } from "./group-relations.js";
 
-const task = (id: string, number: number, done = false): RelatedTask => ({
+const task = (id: string, number: number): RelatedTask => ({
   id,
   title: `Task ${id}`,
-  status: done ? "done" : "to-do",
-  isCompleted: done,
+  status: "to-do",
+  isCompleted: false,
   number,
   projectId: "p1",
 });
 
-const tasks = {
-  me: task("me", 3),
-  parent: task("parent", 1),
-  child1: task("child1", 10),
-  child2: task("child2", 4, true),
-  blocker: task("blocker", 7),
-  blocked: task("blocked", 8),
-  related: task("related", 9),
-};
+const me = task("me", 3);
+const blocked = task("blocked", 8);
 
 let next = 0;
 const relation = (
@@ -44,82 +37,34 @@ const context = {
   webUrl: "https://kaneo.test",
 };
 
-const all = [
-  relation(tasks.related, tasks.me, "related"),
-  relation(tasks.me, tasks.child1, "subtask"),
-  relation(tasks.blocker, tasks.me, "blocks"),
-  relation(tasks.parent, tasks.me, "subtask"),
-  relation(tasks.me, tasks.blocked, "blocks"),
-  relation(tasks.me, tasks.child2, "subtask"),
-];
-
 describe("groupRelations", () => {
-  it("splits the parent, subtasks and other relations", () => {
-    const grouped = groupRelations(all, "me", context);
-    expect(grouped.parent).toEqual({
-      id: "parent",
-      ticketId: "KAN-1",
-      title: "Task parent",
-      status: "to-do",
-      completed: false,
-      url: "https://kaneo.test/dashboard/workspace/w1/project/p1/task/parent",
-    });
-    expect(grouped.subtasks.map((item) => item.ticketId)).toEqual([
-      "KAN-4",
-      "KAN-10",
-    ]);
-    expect(
-      grouped.relations.map((item) => [
-        item.type,
-        item.direction,
-        item.task.ticketId,
-      ]),
-    ).toEqual([
-      ["blocks", "outgoing", "KAN-8"],
-      ["blocked-by", "incoming", "KAN-7"],
-      ["relates-to", "incoming", "KAN-9"],
-    ]);
-  });
-
-  it("keeps extra parents as subtask-of relations", () => {
-    const second = task("second", 2);
+  it("orders tickets numerically and preserves extra parents", () => {
     const grouped = groupRelations(
       [
-        relation(tasks.parent, tasks.me, "subtask"),
-        relation(second, tasks.me, "subtask"),
+        relation(me, task("child1", 10), "subtask"),
+        relation(task("second", 12), me, "subtask"),
+        relation(task("parent", 1), me, "subtask"),
+        relation(me, task("child2", 4), "subtask"),
       ],
       "me",
       context,
     );
     expect(grouped.parent?.id).toBe("parent");
-    expect(grouped.relations).toEqual([
-      expect.objectContaining({ type: "subtask-of", direction: "incoming" }),
+    expect(grouped.subtasks.map((item) => item.ticketId)).toEqual([
+      "KAN-4",
+      "KAN-10",
     ]);
-  });
-
-  it("leaves the ticket id null for unknown projects", () => {
-    const grouped = groupRelations(
-      [relation(tasks.me, { ...tasks.related, projectId: "p2" }, "related")],
-      "me",
-      context,
-    );
-    expect(grouped.relations[0]?.task.ticketId).toBeNull();
-  });
-
-  it("is empty without relations", () => {
-    expect(groupRelations([], "me", context)).toEqual({
-      parent: null,
-      subtasks: [],
-      relations: [],
-    });
+    expect(grouped.relations).toMatchObject([
+      { type: "subtask-of", direction: "incoming", task: { id: "second" } },
+    ]);
   });
 });
 
 describe("relationsBetween", () => {
   const pair = [
-    relation(tasks.me, tasks.blocked, "blocks"),
-    relation(tasks.blocked, tasks.me, "related"),
-    relation(tasks.me, tasks.related, "related"),
+    relation(me, blocked, "blocks"),
+    relation(blocked, me, "related"),
+    relation(me, task("other", 9), "related"),
   ];
 
   it("finds every relation between two tasks in either direction", () => {

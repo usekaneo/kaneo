@@ -20,7 +20,7 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export function normalizeBaseUrl(raw: string): string {
+function normalizeBaseUrl(raw: string): string {
   const trimmed = raw.trim().replace(/\/+$/, "");
   try {
     const url = new URL(trimmed);
@@ -37,7 +37,7 @@ export function normalizeBaseUrl(raw: string): string {
 export class KaneoClient {
   readonly baseUrl: string;
   private readonly apiKey: string;
-  private readonly onRateLimit: LimitHandler;
+  private readonly onRateLimit?: LimitHandler;
 
   constructor(options: {
     baseUrl: string;
@@ -46,7 +46,7 @@ export class KaneoClient {
   }) {
     this.baseUrl = normalizeBaseUrl(options.baseUrl);
     this.apiKey = options.apiKey;
-    this.onRateLimit = options.onRateLimit ?? (() => {});
+    this.onRateLimit = options.onRateLimit;
   }
 
   listWorkspaces(): Promise<KaneoWorkspace[]> {
@@ -186,7 +186,7 @@ export class KaneoClient {
           `Kaneo ${path}: rate limited (HTTP 429)${wait}${cap}. Run again later.`,
         );
       }
-      this.onRateLimit(waitMs, kind);
+      this.onRateLimit?.(waitMs, kind);
       const remaining = waitMs - Math.max(0, Date.now() - received);
       if (remaining > 0) await sleep(remaining);
     }

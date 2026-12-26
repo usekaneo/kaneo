@@ -2,7 +2,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite-plus";
 
 const buildDependencies = {
-  task: "build",
+  task: "compile",
   from: ["dependencies", "devDependencies"],
 } as const;
 

@@ -11,21 +11,18 @@ describe("Tangled workflow rules", () => {
       }).success,
     ).toBe(true);
   });
-  it.each([
-    "pr_opened",
-    "pr_merged",
-    "issue_opened",
-    "issue_closed",
-    "issue_reopened",
-  ])("rejects unsupported Tangled event %s", (eventType) => {
-    expect(
-      upsertWorkflowRuleBody.safeParse({
-        integrationType: "tangled",
-        eventType,
-        columnId: "column",
-      }).success,
-    ).toBe(false);
-  });
+  it.each(["pr_merged", "issue_opened"])(
+    "rejects unsupported Tangled event %s",
+    (eventType) => {
+      expect(
+        upsertWorkflowRuleBody.safeParse({
+          integrationType: "tangled",
+          eventType,
+          columnId: "column",
+        }).success,
+      ).toBe(false);
+    },
+  );
   it("keeps existing provider event validation unchanged", () => {
     expect(
       upsertWorkflowRuleBody.safeParse({

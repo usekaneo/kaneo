@@ -6,6 +6,7 @@ import { publishEvent } from "../../apps/api/src/events";
 import "../../apps/api/src/task/recurrence/subscribe";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -25,18 +26,15 @@ describe("API integration: recurrence completion events", () => {
         interval: 1,
         timeZone: "UTC",
       } as const;
-      const [source] = await db
-        .insert(schema.taskTable)
-        .values({
-          projectId: project.id,
-          columnId:
-            completion === "legacy-column-finality" ? null : columns.todo.id,
-          status: columns.todo.slug,
-          title: "Weekly report",
-          dueDate: new Date("2026-03-10T00:00:00Z"),
-          recurrence,
-        })
-        .returning();
+      const source = await insertFixture(schema.taskTable, {
+        projectId: project.id,
+        columnId:
+          completion === "legacy-column-finality" ? null : columns.todo.id,
+        status: columns.todo.slug,
+        title: "Weekly report",
+        dueDate: new Date("2026-03-10T00:00:00Z"),
+        recurrence,
+      });
       await db
         .update(schema.projectTable)
         .set({ lastTaskNumber: source.number ?? 1 })

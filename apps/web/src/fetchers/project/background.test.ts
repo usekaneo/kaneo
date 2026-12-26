@@ -1,10 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { removeProjectBackground, uploadProjectBackground } from "./background";
+import { uploadProjectBackground } from "./background";
 
 const mocks = vi.hoisted(() => ({
   createUpload: vi.fn(),
   finalizeUpload: vi.fn(),
-  remove: vi.fn(),
 }));
 
 vi.mock("@kaneo/libs", () => ({
@@ -15,7 +14,6 @@ vi.mock("@kaneo/libs", () => ({
           $put: mocks.createUpload,
           finalize: { $post: mocks.finalizeUpload },
         },
-        background: { $delete: mocks.remove },
       },
     },
   },
@@ -26,7 +24,6 @@ describe("project background fetchers", () => {
     vi.restoreAllMocks();
     mocks.createUpload.mockReset();
     mocks.finalizeUpload.mockReset();
-    mocks.remove.mockReset();
   });
 
   it("uploads the file with the signed headers before finalizing it", async () => {
@@ -97,15 +94,5 @@ describe("project background fetchers", () => {
 
     await expect(uploadProjectBackground("project-1", file)).rejects.toThrow();
     expect(mocks.finalizeUpload).not.toHaveBeenCalled();
-  });
-
-  it("removes the project background", async () => {
-    mocks.remove.mockResolvedValue({ ok: true });
-
-    await removeProjectBackground("project-1");
-
-    expect(mocks.remove).toHaveBeenCalledWith({
-      param: { id: "project-1" },
-    });
   });
 });

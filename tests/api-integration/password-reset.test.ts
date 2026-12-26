@@ -63,7 +63,9 @@ async function requestReset() {
   await vi.waitFor(() =>
     expect(email.sendPasswordResetEmail).toHaveBeenCalled(),
   );
-  const props = vi.mocked(email.sendPasswordResetEmail).mock.calls.at(-1)?.[2];
+  const delivery = vi.mocked(email.sendPasswordResetEmail).mock.lastCall;
+  if (!delivery) throw new Error("Missing reset email");
+  const [, subject, props] = delivery;
   expect(props).toEqual(
     expect.objectContaining({
       locale: "de-DE",
@@ -72,18 +74,16 @@ async function requestReset() {
       requestedAt: expect.any(Date),
     }),
   );
-  const link = new URL((props as { resetLink: string }).resetLink);
+  const link = new URL(props.resetLink);
   expect(link.origin).toBe("http://localhost:1337");
   expect(link.searchParams.get("callbackURL")).toBe(redirectTo);
-  const subject = vi
-    .mocked(email.sendPasswordResetEmail)
-    .mock.calls.at(-1)?.[1];
-  expect(typeof subject).toBe("function");
   if (typeof subject !== "function")
     throw new Error("Missing subject resolver");
   expect(subject("Kaneo")).toBe("Kaneo-Passwort zurücksetzen");
   expect(subject("Acme $&")).toBe("Acme $&-Passwort zurücksetzen");
-  return { link, token: link.pathname.split("/").at(-1) };
+  const token = link.pathname.split("/").at(-1);
+  if (!token) throw new Error("Missing password reset token");
+  return { link, token };
 }
 
 describe("password reset with email OTP disabled", () => {
@@ -93,12 +93,10 @@ describe("password reset with email OTP disabled", () => {
     ).toBe(false);
     const { link, token } = await requestReset();
     const [verification] = await db.select().from(schema.verificationTable);
-    expect(verification.expiresAt.getTime() - Date.now()).toBeGreaterThan(
-      3_500_000,
-    );
-    expect(verification.expiresAt.getTime() - Date.now()).toBeLessThanOrEqual(
-      3_600_000,
-    );
+    if (!verification) throw new Error("Missing password reset verification");
+    const lifetime = verification.expiresAt.getTime() - Date.now();
+    expect(lifetime).toBeGreaterThan(3_500_000);
+    expect(lifetime).toBeLessThanOrEqual(3_600_000);
     const callback = await createApp().app.request(
       `${link.pathname}${link.search}`,
     );
@@ -107,6 +105,11 @@ describe("password reset with email OTP disabled", () => {
     expect(destination.origin + destination.pathname).toBe(redirectTo);
     expect(destination.searchParams.get("token")).toBe(token);
     expect(await db.select().from(schema.sessionTable)).not.toHaveLength(0);
+    for (const invalid of ["short", "x".repeat(129)]) {
+      expect(
+        (await post("/reset-password", { token, newPassword: invalid })).status,
+      ).toBe(400);
+    }
     expect((await post("/reset-password", { token, newPassword })).status).toBe(
       200,
     );
@@ -125,7 +128,8 @@ describe("password reset with email OTP disabled", () => {
 
   it("immediately rejects old cached cookies on session and protected API requests", async () => {
     const context = await auth.$context;
-    const cookieCache = context.options.session?.cookieCache;
+    const cookieCache: { enabled: boolean } | undefined =
+      context.options.session?.cookieCache;
     if (!cookieCache) throw new Error("Missing cookie cache configuration");
     const originalEnabled = cookieCache.enabled;
     let cookie: string;
@@ -200,18 +204,6 @@ describe("password reset with email OTP disabled", () => {
     expect(
       (await post("/sign-in/email", { email: address, password })).status,
     ).toBe(200);
-  });
-
-  it("validates passwords without consuming the reset token", async () => {
-    const { token } = await requestReset();
-    for (const invalid of ["short", "x".repeat(129)]) {
-      expect(
-        (await post("/reset-password", { token, newPassword: invalid })).status,
-      ).toBe(400);
-    }
-    expect((await post("/reset-password", { token, newPassword })).status).toBe(
-      200,
-    );
   });
 
   it("rejects untrusted redirects and requests without SMTP", async () => {

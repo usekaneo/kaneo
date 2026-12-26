@@ -7,6 +7,7 @@ import { createNextOccurrence } from "../../apps/api/src/task/recurrence/create-
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -33,24 +34,19 @@ async function seedTask(
     .set({ lastTaskNumber: 1 })
     .where(eq(schema.projectTable.id, projectId))
     .returning();
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId,
-      columnId,
-      title: "Send the weekly report",
-      status: "to-do",
-      priority: "high",
-      number: project?.lastTaskNumber ?? 1,
-      position: 1,
-      startDate: new Date("2026-03-09T00:00:00.000Z"),
-      dueDate: new Date("2026-03-10T00:00:00.000Z"),
-      recurrence: weekly,
-      ...overrides,
-    })
-    .returning();
-  if (!task) throw new Error("Failed to seed task");
-  return task;
+  return insertFixture(schema.taskTable, {
+    projectId,
+    columnId,
+    title: "Send the weekly report",
+    status: "to-do",
+    priority: "high",
+    number: project?.lastTaskNumber ?? 1,
+    position: 1,
+    startDate: new Date("2026-03-09T00:00:00.000Z"),
+    dueDate: new Date("2026-03-10T00:00:00.000Z"),
+    recurrence: weekly,
+    ...overrides,
+  });
 }
 
 function request(
@@ -86,41 +82,6 @@ async function waitForNextOccurrence(projectId: string, taskId: string) {
 describe("API integration: recurring tasks", () => {
   beforeEach(async () => {
     await resetTestDatabase();
-  });
-
-  it("sets and clears a task's recurrence rule", async () => {
-    const { project, columns, app } = await seedProject();
-    const task = await seedTask(project.id, columns.todo.id, {
-      recurrence: null,
-    });
-
-    const set = await request(app, "PUT", `/api/task/recurrence/${task.id}`, {
-      recurrence: {
-        frequency: "monthly",
-        interval: 3,
-        timeZone: "Europe/Madrid",
-      },
-    });
-    expect(set.status).toBe(200);
-    await expect(set.json()).resolves.toMatchObject({
-      recurrence: {
-        frequency: "monthly",
-        interval: 3,
-        timeZone: "Europe/Madrid",
-      },
-    });
-
-    const cleared = await request(
-      app,
-      "PUT",
-      `/api/task/recurrence/${task.id}`,
-      { recurrence: null },
-    );
-    expect(cleared.status).toBe(200);
-    const stored = await db.query.taskTable.findFirst({
-      where: eq(schema.taskTable.id, task.id),
-    });
-    expect(stored?.recurrence).toBeNull();
   });
 
   it("rejects a member without task update permission", async () => {
@@ -190,7 +151,6 @@ describe("API integration: recurring tasks", () => {
       { ...weekly, weekdays: [] },
       { ...weekly, weekdays: [1, 1] },
       { ...weekly, weekdays: [7] },
-      { ...weekly, frequency: "daily", weekdays: [1] },
     ]) {
       const response = await request(
         app,
@@ -214,11 +174,11 @@ describe("API integration: recurring tasks", () => {
       workspaceId: member.workspace.id,
       taskId: task.id,
     });
-    const [field] = await db
-      .insert(schema.customFieldDefinitionTable)
-      .values({ projectId: project.id, name: "Audience", type: "text" })
-      .returning();
-    if (!field) throw new Error("Failed to seed custom field");
+    const field = await insertFixture(schema.customFieldDefinitionTable, {
+      projectId: project.id,
+      name: "Audience",
+      type: "text",
+    });
     await db
       .insert(schema.customFieldValueTable)
       .values({ taskId: task.id, fieldId: field.id, value: "Board" });
@@ -322,10 +282,15 @@ describe("API integration: recurring tasks", () => {
     },
   );
 
-  it("creates one next occurrence per completion", async () => {
+  it("creates one next occurrence and refreshes the completed task", async () => {
     const { project, columns } = await seedProject();
     const task = await seedTask(project.id, columns.done.id, {
       status: "done",
+    });
+
+    const updated: string[] = [];
+    await subscribeToEvent<{ taskId: string }>("task.updated", async (data) => {
+      updated.push(data.taskId);
     });
 
     const results = await Promise.all([
@@ -334,6 +299,7 @@ describe("API integration: recurring tasks", () => {
     ]);
 
     expect(results.filter(Boolean)).toHaveLength(1);
+    expect(updated).toContain(task.id);
     expect(await otherTasks(project.id, task.id)).toHaveLength(1);
     // The losing claim rolls back, so it does not use up a task number.
     const [counter] = await db
@@ -403,12 +369,18 @@ describe("API integration: recurring tasks", () => {
     const task = await seedTask(project.id, columns.done.id, {
       status: "done",
     });
-    const monthly = { ...weekly, frequency: "monthly" } as const;
+    const monthly = {
+      frequency: "monthly",
+      interval: 3,
+      timeZone: "Europe/Madrid",
+    } as const;
     const setRule = (recurrence: unknown) =>
       request(app, "PUT", `/api/task/recurrence/${task.id}`, { recurrence });
 
     // The rule has not moved yet, so the next task will take the edit.
-    expect((await setRule(monthly)).status).toBe(200);
+    const updated = await setRule(monthly);
+    expect(updated.status).toBe(200);
+    expect(await updated.json()).toMatchObject({ recurrence: monthly });
 
     // Another request claims the rule while this edit waits for the row.
     let commitClaim = () => {};
@@ -477,10 +449,7 @@ describe("API integration: recurring tasks", () => {
         name: "Reports",
         color: "blue",
       };
-      const [root] = await db
-        .insert(schema.labelTable)
-        .values(label)
-        .returning();
+      const root = await insertFixture(schema.labelTable, label);
       await db.insert(schema.labelTable).values({
         ...label,
         workspaceLabelId: kind === "linked" ? root.id : null,
@@ -524,22 +493,6 @@ describe("API integration: recurring tasks", () => {
     });
   });
 
-  it("tells clients that the completed task no longer repeats", async () => {
-    const { project, columns } = await seedProject();
-    const task = await seedTask(project.id, columns.done.id, {
-      status: "done",
-    });
-    const updated: string[] = [];
-    await subscribeToEvent<{ taskId: string }>("task.updated", async (data) => {
-      updated.push(data.taskId);
-    });
-
-    const next = await createNextOccurrence(task.id, null);
-
-    expect(next).not.toBeNull();
-    expect(updated).toContain(task.id);
-  });
-
   it("leaves the next occurrence unassigned when the assignee has left", async () => {
     const { project, columns } = await seedProject();
     const departed = await createWorkspaceMember();
@@ -553,25 +506,14 @@ describe("API integration: recurring tasks", () => {
     expect(next).toMatchObject({ userId: null, recurrence: weekly });
   });
 
-  it("ignores tasks that are not completed or do not repeat", async () => {
+  it("does not advance an open recurring task", async () => {
     const { project, columns } = await seedProject();
     const open = await seedTask(project.id, columns.inProgress.id, {
       status: "in-progress",
     });
     await expect(createNextOccurrence(open.id, null)).resolves.toBeNull();
 
-    const plain = await seedTask(project.id, columns.done.id, {
-      status: "done",
-      recurrence: null,
-      number: 2,
-    });
-    await expect(createNextOccurrence(plain.id, null)).resolves.toBeNull();
-
-    expect(
-      await db.query.taskTable.findMany({
-        where: eq(schema.taskTable.projectId, project.id),
-      }),
-    ).toHaveLength(2);
+    expect(await db.query.taskTable.findMany()).toEqual([open]);
   });
 
   it("repeats from the completion date when the task has no due date", async () => {

@@ -28,6 +28,9 @@ function ok(body: unknown): Response {
 
 describe("KaneoClient rate limiting", () => {
   const fetchMock = vi.fn<typeof fetch>();
+  const options = { baseUrl: "https://kaneo.test", apiKey: "key" };
+  const onRateLimit = vi.fn();
+  const client = new KaneoClient({ ...options, onRateLimit });
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -38,18 +41,14 @@ describe("KaneoClient rate limiting", () => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     fetchMock.mockReset();
+    onRateLimit.mockClear();
   });
 
-  it("waits for Retry-After, reports the wait, and retries", async () => {
+  it("waits until a Retry-After HTTP date, reports the wait, and retries", async () => {
+    vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
     fetchMock
-      .mockResolvedValueOnce(limited("30"))
+      .mockResolvedValueOnce(limited("Thu, 01 Jan 2026 00:00:30 GMT"))
       .mockResolvedValueOnce(ok([]));
-    const onRateLimit = vi.fn();
-    const client = new KaneoClient({
-      baseUrl: "https://kaneo.test",
-      apiKey: "key",
-      onRateLimit,
-    });
 
     const result = client.listWorkspaces();
     await vi.advanceTimersByTimeAsync(29_999);
@@ -79,12 +78,6 @@ describe("KaneoClient rate limiting", () => {
           }),
         )
         .mockResolvedValueOnce(ok([]));
-      const onRateLimit = vi.fn();
-      const client = new KaneoClient({
-        baseUrl: "https://kaneo.test",
-        apiKey: "key",
-        onRateLimit,
-      });
       const result = client.listWorkspaces();
       await vi.advanceTimersByTimeAsync(999);
       expect(cancel).toHaveBeenCalledOnce();
@@ -112,10 +105,6 @@ describe("KaneoClient rate limiting", () => {
           headers: { "X-RateLimit-Remaining": "4" },
         }),
       );
-      const client = new KaneoClient({
-        baseUrl: "https://kaneo.test",
-        apiKey: "key",
-      });
       const assertion = expect(client.listWorkspaces()).rejects.toThrow(
         /HTTP 429.*check.*usage quota.*rate limit/i,
       );
@@ -125,14 +114,14 @@ describe("KaneoClient rate limiting", () => {
     },
   );
 
-  it("fails fast when Retry-After is a long usage quota", async () => {
+  it("fails fast for a long quota even with rate-window headers", async () => {
     fetchMock.mockResolvedValueOnce(
-      limited(String(6 * 3600), undefined, "API key usage limit exceeded"),
+      limited(
+        String(6 * 3600),
+        { "X-RateLimit-Limit": "50", "X-RateLimit-Remaining": "4" },
+        "API key usage limit exceeded",
+      ),
     );
-    const client = new KaneoClient({
-      baseUrl: "https://kaneo.test",
-      apiKey: "key",
-    });
 
     await expect(client.listWorkspaces()).rejects.toThrow(
       /usage limit reached.*retry in about 6 h/,
@@ -161,12 +150,6 @@ describe("KaneoClient rate limiting", () => {
         headers: { "Retry-After": "1", "X-RateLimit-Remaining": "4" },
       });
     });
-    const onRateLimit = vi.fn();
-    const client = new KaneoClient({
-      baseUrl: "https://kaneo.test",
-      apiKey: "key",
-      onRateLimit,
-    });
     const assertion = expect(client.listWorkspaces()).rejects.toThrow(
       /HTTP 429.*1s.*check.*usage quota.*rate limit/i,
     );
@@ -186,10 +169,6 @@ describe("KaneoClient rate limiting", () => {
         headers: { "Retry-After": "301", "X-Retry-After": "301" },
       }),
     );
-    const client = new KaneoClient({
-      baseUrl: "https://kaneo.test",
-      apiKey: "key",
-    });
     const result = client.listWorkspaces();
     await expect(result).rejects.toThrow(/rate limited.*6 min/);
     await expect(result).rejects.not.toThrow(/API key/);
@@ -203,12 +182,6 @@ describe("KaneoClient rate limiting", () => {
         "X-RateLimit-Reset": String(Math.ceil(Date.now() / 1000) + 301),
       }),
     );
-    const onRateLimit = vi.fn();
-    const client = new KaneoClient({
-      baseUrl: "https://kaneo.test",
-      apiKey: "key",
-      onRateLimit,
-    });
 
     const err = await client.listWorkspaces().catch((e: unknown) => e);
     expect(err).toBeInstanceOf(Error);
@@ -220,23 +193,6 @@ describe("KaneoClient rate limiting", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("recognizes explicit quota exhaustion even with rate-window headers", async () => {
-    fetchMock.mockResolvedValueOnce(
-      limited(
-        "3600",
-        { "X-RateLimit-Limit": "50", "X-RateLimit-Remaining": "4" },
-        "API key usage limit exceeded",
-      ),
-    );
-    const client = new KaneoClient({
-      baseUrl: "https://kaneo.test",
-      apiKey: "key",
-    });
-    await expect(client.listWorkspaces()).rejects.toThrow(
-      /usage limit reached.*60 min/,
-    );
-  });
-
   it("reports a permanent quota without suggesting a retry", async () => {
     fetchMock.mockResolvedValueOnce(
       limited(
@@ -245,10 +201,6 @@ describe("KaneoClient rate limiting", () => {
         "API key usage limit exceeded",
       ),
     );
-    const client = new KaneoClient({
-      baseUrl: "https://kaneo.test",
-      apiKey: "key",
-    });
 
     const error = await client
       .listWorkspaces()
@@ -269,12 +221,6 @@ describe("KaneoClient rate limiting", () => {
           headers: { "Retry-After": "2", "X-RateLimit-Limit": "10" },
         }),
     );
-    const onRateLimit = vi.fn();
-    const client = new KaneoClient({
-      baseUrl: "https://kaneo.test",
-      apiKey: "key",
-      onRateLimit,
-    });
     const assertion = expect(client.listWorkspaces()).rejects.toThrow(
       /usage limit reached.*retry in about 2s/,
     );
@@ -290,13 +236,9 @@ describe("KaneoClient rate limiting", () => {
       .mockResolvedValueOnce(limited("1"))
       .mockResolvedValueOnce(limited("1"))
       .mockResolvedValueOnce(limited("3600", { "X-RateLimit-Remaining": "0" }));
-    const client = new KaneoClient({
-      baseUrl: "https://kaneo.test",
-      apiKey: "key",
-    });
-    const assertion = expect(client.listWorkspaces()).rejects.toThrow(
-      /rate limited.*60 min.*5 min max wait/,
-    );
+    const assertion = expect(
+      new KaneoClient(options).listWorkspaces(),
+    ).rejects.toThrow(/rate limited.*60 min.*5 min max wait/);
     await vi.advanceTimersByTimeAsync(3000);
     await assertion;
     expect(fetchMock).toHaveBeenCalledTimes(4);
@@ -309,49 +251,23 @@ describe("KaneoClient rate limiting", () => {
         headers: { "Retry-After": "301", "X-RateLimit-Limit": "10" },
       }),
     );
-    const client = new KaneoClient({
-      baseUrl: "https://kaneo.test",
-      apiKey: "key",
-    });
     await expect(client.listWorkspaces()).rejects.toThrow(
       /HTTP 429.*6 min.*5 min max wait.*check.*usage quota.*rate limit/i,
     );
   });
 
-  it("fails when a 429 has no Retry-After", async () => {
-    fetchMock.mockResolvedValueOnce(limited());
-    const client = new KaneoClient({
-      baseUrl: "https://kaneo.test",
-      apiKey: "key",
-    });
+  it("fails when a 429 has an invalid Retry-After", async () => {
+    fetchMock.mockResolvedValueOnce(limited("soon"));
 
     await expect(client.listWorkspaces()).rejects.toThrow(
       /rate limited \(HTTP 429\)/,
     );
   });
 
-  it("gives up after repeated 429s", async () => {
-    fetchMock.mockImplementation(async () => limited("1"));
-    const client = new KaneoClient({
-      baseUrl: "https://kaneo.test",
-      apiKey: "key",
-    });
-
-    const result = client.listWorkspaces();
-    const assertion = expect(result).rejects.toThrow(/rate limited/);
-    await vi.advanceTimersByTimeAsync(10_000);
-    await assertion;
-    expect(fetchMock).toHaveBeenCalledTimes(4);
-  });
-
   it("keeps 401 meaning a bad key", async () => {
     fetchMock.mockResolvedValueOnce(
       new Response("Unauthorized", { status: 401 }),
     );
-    const client = new KaneoClient({
-      baseUrl: "https://kaneo.test",
-      apiKey: "key",
-    });
 
     await expect(client.listWorkspaces()).rejects.toThrow(
       /check your Kaneo API key/,

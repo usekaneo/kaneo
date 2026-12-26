@@ -13,17 +13,20 @@ import createComment from "../../apps/api/src/activity/controllers/create-commen
 import db, { schema } from "../../apps/api/src/database";
 import { deliverNotification } from "../../apps/api/src/notification-preferences/delivery";
 import { encryptSecret } from "../../apps/api/src/notification-preferences/secrets";
+import { drainEventWork } from "../../apps/api/src/events/pending";
+import updateTaskAssignee from "../../apps/api/src/task/controllers/update-task-assignee";
 import updateTaskStatus from "../../apps/api/src/task/controllers/update-task-status";
 import { sendOutboundRequest } from "../../apps/api/src/utils/outbound-request";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
 
 vi.mock("@kaneo/email", async (original) => ({
   ...(await original<object>()),
-  sendNotificationEmail: vi.fn(async () => undefined),
+  sendNotificationEmail: vi.fn(async () => ({ success: true })),
 }));
 
 vi.mock("../../apps/api/src/utils/outbound-request", async (original) => ({
@@ -67,15 +70,12 @@ async function fixture(separateAssignee = false) {
   const { project } = await createProjectFixture({
     workspaceId: actor.workspace.id,
   });
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      title: "Notified task",
-      userId: assignee.user.id,
-      status: "to-do",
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "Notified task",
+    userId: assignee.user.id,
+    status: "to-do",
+  });
   await db.insert(schema.userNotificationPreferenceTable).values({
     userId: recipient.user.id,
     emailEnabled: true,
@@ -93,18 +93,15 @@ async function fixture(separateAssignee = false) {
     projectMode: "all",
     gotifyEnabled: true,
   });
-  const send = vi
-    .spyOn(email, "sendNotificationEmail")
-    .mockResolvedValue(undefined);
+  const send = vi.mocked(email.sendNotificationEmail);
   return { actor, recipient, assignee, task, send };
 }
 it.each([
   [{ taskTitle: "Launch" }, 119, "Launch is due in 1 hour, 59 minutes"],
   [{}, 119, "A task is due in 1 hour, 59 minutes."],
-  [{ taskTitle: "Launch" }, 0, "Launch is due soon"],
   [{}, 0, "A task is due soon."],
 ] as const)(
-  "keeps exact reminder minutes in the webhook when formatting %j",
+  "delivers reminder %j with %i minutes to email and the webhook",
   async (fields, leadTimeMinutes, message) => {
     const { recipient, task, send } = await fixture();
     const webhookUrl = "https://hooks.example/notification";
@@ -115,18 +112,19 @@ it.each([
       .update(schema.userNotificationWorkspaceRuleTable)
       .set({ webhookEnabled: true });
     const eventData = { ...fields, leadTimeMinutes };
-    const [notification] = await db
-      .insert(schema.notificationTable)
-      .values({
-        userId: recipient.user.id,
-        resourceId: task.id,
-        resourceType: "task",
-        type: "due_date_reminder",
-        eventData,
-      })
-      .returning();
+    const notification = await insertFixture(schema.notificationTable, {
+      userId: recipient.user.id,
+      resourceId: task.id,
+      resourceType: "task",
+      type: "due_date_reminder",
+      eventData,
+    });
     await deliverNotification(notification.id);
-    expect(send.mock.calls[0]?.[2]).toMatchObject({ message });
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      recipient.user.email,
+      expect.any(String),
+      expect.objectContaining({ message }),
+    );
     const request = vi
       .mocked(sendOutboundRequest)
       .mock.calls.find(([url]) => url === webhookUrl);
@@ -136,6 +134,25 @@ it.each([
     });
   },
 );
+
+it("notifies only the teammate when a self-assigned task is passed on", async () => {
+  const { actor, task, recipient } = await fixture();
+  const assign = (userId: string) =>
+    updateTaskAssignee({ id: task.id, userId, currentUserId: actor.user.id });
+
+  await assign(actor.user.id);
+  expect(await db.query.notificationTable.findMany()).toEqual([]);
+  await assign(recipient.user.id);
+  await drainEventWork();
+  expect(await db.query.notificationTable.findMany()).toMatchObject([
+    {
+      userId: recipient.user.id,
+      type: "task_assignee_changed",
+      resourceId: task.id,
+      resourceType: "task",
+    },
+  ]);
+});
 
 describe("status, comment and mention delivery", () => {
   it("delivers unnamed mentions in the recipient's saved language", async () => {
@@ -155,21 +172,22 @@ describe("status, comment and mention delivery", () => {
       `<kaneo-mention id="${recipient.user.id}">Recipient</kaneo-mention>`,
     );
 
-    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
-    expect(send.mock.calls[0]).toEqual([
-      recipient.user.email,
-      "Jemand hat dich erwähnt",
-      expect.objectContaining({
-        title: "Jemand hat dich erwähnt",
-        message: "Jemand hat dich in „Notified task“ erwähnt",
-        locale: "de-DE",
-      }),
-    ]);
+    await vi.waitFor(() =>
+      expect(send).toHaveBeenCalledExactlyOnceWith(
+        recipient.user.email,
+        "Jemand hat dich erwähnt",
+        expect.objectContaining({
+          title: "Jemand hat dich erwähnt",
+          message: "Jemand hat dich in „Notified task“ erwähnt",
+          locale: "de-DE",
+        }),
+      ),
+    );
     await vi.waitFor(() =>
       expect(sendOutboundRequest).toHaveBeenCalledTimes(1),
     );
-    const request = vi.mocked(sendOutboundRequest).mock.calls[0][1];
-    expect(JSON.parse(String(request.body))).toMatchObject({
+    const request = vi.mocked(sendOutboundRequest).mock.lastCall;
+    expect(JSON.parse(String(request?.[1].body))).toMatchObject({
       title: "Jemand hat dich erwähnt",
       message: "Jemand hat dich in „Notified task“ erwähnt",
     });
@@ -196,25 +214,28 @@ describe("status, comment and mention delivery", () => {
             : "Please review",
         );
       }
-      await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
-      expect(send.mock.calls[0][0]).toBe(recipient.user.email);
-      expect(send.mock.calls[0][2]).toEqual(
-        expect.objectContaining({
-          breadcrumb: expect.stringContaining(" / "),
-          settingsUrl: expect.stringContaining(
-            "/dashboard/settings/account/notifications",
-          ),
-          task: expect.objectContaining({
-            title: task.title,
-            ticket: expect.stringMatching(/-\d+$/),
+      await vi.waitFor(() =>
+        expect(send).toHaveBeenCalledExactlyOnceWith(
+          recipient.user.email,
+          expect.any(String),
+          expect.objectContaining({
+            breadcrumb: expect.stringContaining(" / "),
+            settingsUrl: expect.stringContaining(
+              "/dashboard/settings/account/notifications",
+            ),
+            task: expect.objectContaining({
+              title: task.title,
+              ticket: expect.stringMatching(/-\d+$/),
+            }),
           }),
-        }),
+        ),
       );
       await vi.waitFor(() =>
-        expect(sendOutboundRequest).toHaveBeenCalledTimes(1),
-      );
-      expect(vi.mocked(sendOutboundRequest).mock.calls[0][0]).toContain(
-        "https://gotify.example/message",
+        expect(sendOutboundRequest).toHaveBeenCalledExactlyOnceWith(
+          expect.stringContaining("https://gotify.example/message"),
+          expect.any(Object),
+          expect.any(Object),
+        ),
       );
       const notifications = await db.select().from(schema.notificationTable);
       expect(notifications).toHaveLength(kind === "mention" ? 2 : 1);

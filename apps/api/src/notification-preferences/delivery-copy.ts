@@ -1,3 +1,4 @@
+import { toDisplayCase } from "../utils/to-display-case";
 import azAZ from "../../../../i18n/az-AZ.json";
 import daDK from "../../../../i18n/da-DK.json";
 import deDE from "../../../../i18n/de-DE.json";
@@ -79,15 +80,6 @@ function plural(
   const template =
     forms[`${prefix}_${category}`] ?? forms[`${prefix}_other`] ?? "";
   return interpolate(template, { count });
-}
-
-function toDisplayCase(value: string) {
-  return value
-    .replace(/[-_]/g, " ")
-    .split(" ")
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
-    .join(" ");
 }
 
 function statusLabel(bundle: Bundle, status: unknown) {

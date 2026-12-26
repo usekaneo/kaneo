@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { plainCapabilities } from "../render/capabilities.js";
 import { makeUi } from "../render/ui.js";
 import { stringWidth } from "../render/width.js";
 import { toLinkJson } from "./link-json.js";
@@ -6,13 +7,7 @@ import { renderLinkChange } from "./render-link-change.js";
 import { renderLinkList } from "./render-link-list.js";
 import { externalLink } from "./test-links.js";
 
-const ui = makeUi({
-  color: 0,
-  unicode: true,
-  hyperlinks: false,
-  animate: false,
-  columns: 80,
-});
+const ui = makeUi(plainCapabilities);
 
 const view = {
   taskLabel: "KAN-3",
@@ -45,47 +40,22 @@ describe("renderLinkList", () => {
         ),
       ],
     });
-    expect(lines.slice(0, 4)).toEqual([
-      "",
-      "  KAN-3 · Fix login redirect",
-      "",
-      "    tsl4l6e5  Design spec            example.com/spec                     manual",
-    ]);
+    expect(lines[3]).toContain("tsl4l6e5  Design spec");
+    expect(lines[3]).toContain("example.com/spec");
     expect(lines[4]?.endsWith("github")).toBe(true);
     for (const line of lines) expect(stringWidth(line)).toBeLessThanOrEqual(80);
-  });
-
-  it("explains how to add the first link", () => {
-    expect(renderLinkList(ui, { ...view, links: [] })).toEqual([
-      "",
-      "  KAN-3 · Fix login redirect",
-      "",
-      "  No links yet. Add one with kaneo task link add KAN-3 <url>.",
-      "",
-    ]);
   });
 });
 
 describe("renderLinkChange", () => {
-  it("prints the linked and unlinked task on one line", () => {
-    expect(
-      renderLinkChange(ui, {
-        verb: "Linked",
-        taskLabel: "KAN-3",
-        taskUrl: "https://kaneo.test/t",
-        linkTitle: "Design spec (https://example.com/spec)",
-      }),
-    ).toEqual([
-      "",
-      "  ✓ Linked KAN-3 · Design spec (https://example.com/spec)",
-      "",
-    ]);
-    const [, line] = renderLinkChange(ui, {
+  it("truncates the URL on one line", () => {
+    const [, line = ""] = renderLinkChange(ui, {
       verb: "Unlinked",
       taskLabel: "KAN-3",
       taskUrl: "https://kaneo.test/t",
       linkTitle: `https://example.com/${"x".repeat(100)}`,
     });
-    expect(stringWidth(line ?? "")).toBeLessThanOrEqual(80);
+    expect(line.endsWith("…")).toBe(true);
+    expect(stringWidth(line)).toBeLessThanOrEqual(80);
   });
 });

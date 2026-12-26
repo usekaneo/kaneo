@@ -34,25 +34,6 @@ afterEach(() => {
 });
 
 describe("Telegram server URL config", () => {
-  it("accepts a server with a path prefix and drops the trailing slash", () => {
-    const config = normalizeTelegramConfig({
-      botToken: token,
-      chatId: "chat",
-      serverUrl: " https://tg.example.com/proxy/ ",
-    });
-    expect(config.serverUrl).toBe("https://tg.example.com/proxy");
-    expect(validateTelegramConfig(config).valid).toBe(true);
-  });
-
-  it("keeps the official server when the field is empty", () => {
-    const config = normalizeTelegramConfig({
-      botToken: token,
-      chatId: "chat",
-      serverUrl: "  ",
-    });
-    expect(config.serverUrl).toBeUndefined();
-  });
-
   it.each([
     "https://tg.example.com/?x=1",
     "https://tg.example.com/#top",
@@ -64,6 +45,10 @@ describe("Telegram server URL config", () => {
       validateTelegramConfig({ botToken: token, chatId: "chat", serverUrl })
         .valid,
     ).toBe(false);
+  });
+
+  it("rejects credentials on both server settings routes", () => {
+    const serverUrl = "https://user:pass@tg.example.com";
     expect(
       createTelegramBody.safeParse({ botToken: token, chatId: "c", serverUrl })
         .success,
@@ -88,7 +73,16 @@ describe("Telegram server URL config", () => {
 describe("postToTelegram server URL", () => {
   it("uses api.telegram.org by default", async () => {
     const fetchMock = okFetch();
-    await postToTelegram(token, { chat_id: "chat", text: "hi" });
+    const config = normalizeTelegramConfig({
+      botToken: token,
+      chatId: "chat",
+      serverUrl: "  ",
+    });
+    await postToTelegram(
+      token,
+      { chat_id: "chat", text: "hi" },
+      config.serverUrl,
+    );
     expect(fetchMock.mock.calls[0]?.[0]).toBe(
       `https://api.telegram.org/bot${token}/sendMessage`,
     );
@@ -97,10 +91,16 @@ describe("postToTelegram server URL", () => {
   it("sends to the custom server", async () => {
     vi.stubEnv("KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS", "true");
     destinationFetch.mockResolvedValue(Response.json({ ok: true }));
+    const config = normalizeTelegramConfig({
+      botToken: token,
+      chatId: "chat",
+      serverUrl: " https://tg.example.com/proxy/ ",
+    });
+    expect(validateTelegramConfig(config).valid).toBe(true);
     await postToTelegram(
       token,
       { chat_id: "chat", text: "hi" },
-      "https://tg.example.com/proxy",
+      config.serverUrl,
     );
     expect(destinationFetch).toHaveBeenCalledExactlyOnceWith(
       `https://tg.example.com/proxy/bot${token}/sendMessage`,
@@ -108,31 +108,16 @@ describe("postToTelegram server URL", () => {
     );
   });
 
-  it("refuses plain http to a custom server before sending the token", async () => {
-    vi.stubEnv("KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS", "false");
-    const fetchMock = okFetch();
-    await expect(
-      postToTelegram(
-        token,
-        { chat_id: "chat", text: "hi" },
-        "http://tg.example.com",
-      ),
-    ).rejects.toMatchObject({ reason: "destination" });
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(destinationFetch).not.toHaveBeenCalled();
-  });
-
-  it("refuses a custom server on a private address", async () => {
-    vi.stubEnv("KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS", "false");
-    const fetchMock = okFetch();
-    await expect(
-      postToTelegram(
-        token,
-        { chat_id: "chat", text: "hi" },
-        "https://127.0.0.1:8081",
-      ),
-    ).rejects.toMatchObject({ reason: "destination" });
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(destinationFetch).not.toHaveBeenCalled();
-  });
+  it.each(["http://tg.example.com", "https://127.0.0.1:8081"])(
+    "refuses %s before sending the bot token",
+    async (serverUrl) => {
+      vi.stubEnv("KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS", "false");
+      const fetchMock = okFetch();
+      await expect(
+        postToTelegram(token, { chat_id: "chat", text: "hi" }, serverUrl),
+      ).rejects.toMatchObject({ reason: "destination" });
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(destinationFetch).not.toHaveBeenCalled();
+    },
+  );
 });

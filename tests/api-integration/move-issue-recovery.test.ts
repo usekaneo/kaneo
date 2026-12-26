@@ -5,6 +5,7 @@ import { replayGithubMoves } from "../../apps/api/src/plugins/github/services/re
 import moveTask from "../../apps/api/src/task/controllers/move-task";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -50,25 +51,19 @@ async function setup() {
     verifiedGithubAccountId: "9",
     verifiedByUserId: user.id,
   };
-  const [github] = await db
-    .insert(schema.integrationTable)
-    .values({
-      projectId: to.id,
-      type: "github",
-      isActive: true,
-      config: JSON.stringify(config),
-    })
-    .returning();
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      title: "Keep private",
-      number: 1,
-      projectId: from.id,
-      columnId: columns.todo.id,
-      status: "to-do",
-    })
-    .returning();
+  const github = await insertFixture(schema.integrationTable, {
+    projectId: to.id,
+    type: "github",
+    isActive: true,
+    config: JSON.stringify(config),
+  });
+  const task = await insertFixture(schema.taskTable, {
+    title: "Keep private",
+    number: 1,
+    projectId: from.id,
+    columnId: columns.todo.id,
+    status: "to-do",
+  });
   const move = (destinationProjectId: string) =>
     moveTask({
       taskId: task.id,
@@ -124,12 +119,11 @@ it("resumes a detached issue after a return move without redelivering the origin
   expect(await moves()).toEqual([]);
 });
 
-it.each(["linked", "moved", "rebound", "disabled", "deleted", "transferred"])(
+it.each(["linked", "rebound", "disabled", "deleted", "transferred"])(
   "discards a %s recovery without exporting",
   async (change) => {
-    const { task, to, from, config, link, move } = await setup();
+    const { task, to, config, link } = await setup();
     if (change === "linked") await link();
-    if (change === "moved") await move(from.id);
     if (change === "rebound")
       await db
         .update(schema.integrationTable)

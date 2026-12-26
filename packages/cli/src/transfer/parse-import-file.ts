@@ -151,16 +151,12 @@ export function parseImportDocument(
       const zone =
         dueDateTimeZone ??
         (/^\d{4}-\d{2}-\d{2}$/u.test(dueDate.trim()) ? "UTC" : null);
-      const reversed = zone
-        ? Result.isFailure(
-            checkDateRange(
-              new Date(startDate).toISOString(),
-              dueDate.trim(),
-              zone,
-            ),
-          )
-        : Date.parse(startDate) > Date.parse(dueDate);
-      if (reversed)
+      const range = checkDateRange(
+        new Date(startDate).toISOString(),
+        dueDate.trim(),
+        zone,
+      );
+      if (Result.isFailure(range))
         return Result.fail(invalid(`${named} starts after its due date.`));
     }
     tasks.push(parsed.success);

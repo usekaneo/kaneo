@@ -2,6 +2,9 @@ name: Set up workspace
 description: Restore Node, pnpm, and the pnpm store from one cache, then install dependencies.
 
 inputs:
+  node-version:
+    description: Node.js version to install and cache.
+    default: "24.24.0"
   primary:
     description: >-
       Set in exactly one job per directory. It checks the lockfile against the
@@ -24,8 +27,8 @@ runs:
         # pnpm/action-setup keeps pnpm and its store in ~/setup-pnpm.
         path: |
           ~/setup-pnpm
-          ${{ runner.tool_cache }}/node/24.23.0
-        key: workspace-${{ runner.os }}-${{ runner.arch }}-node-24.23.0-${{ hashFiles(format('{0}/pnpm-lock.yaml', inputs.directory), 'package.json') }}
+          ${{ runner.tool_cache }}/node/${{ inputs.node-version }}
+        key: workspace-${{ runner.os }}-${{ runner.arch }}-node-${{ inputs.node-version }}-${{ hashFiles(format('{0}/pnpm-lock.yaml', inputs.directory), 'package.json') }}
 
     - name: Install pnpm
       if: steps.cache.outputs.cache-hit != 'true'
@@ -43,7 +46,7 @@ runs:
     - name: Set up Node.js
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
       with:
-        node-version: 24.24.0
+        node-version: ${{ inputs.node-version }}
         package-manager-cache: false
 
     - name: Install dependencies
@@ -63,5 +66,5 @@ runs:
       with:
         path: |
           ~/setup-pnpm
-          ${{ runner.tool_cache }}/node/24.23.0
+          ${{ runner.tool_cache }}/node/${{ inputs.node-version }}
         key: ${{ steps.cache.outputs.cache-primary-key }}

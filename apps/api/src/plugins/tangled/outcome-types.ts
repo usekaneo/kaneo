@@ -11,7 +11,7 @@ export const tangledOutcomeCodes = [
   "repository_changed",
 ] as const;
 
-export type TangledOutcomeCode = (typeof tangledOutcomeCodes)[number];
+type TangledOutcomeCode = (typeof tangledOutcomeCodes)[number];
 export type TangledOutcome = {
   eventType: "push" | "pull_request" | "reconciliation";
   outcome: "applied" | "skipped" | "failed";

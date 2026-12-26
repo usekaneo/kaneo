@@ -1,12 +1,10 @@
+import { deferIssueEdit } from "../../apps/api/src/plugins/github/services/defer-issue-edit";
 import { beforeAll, beforeEach, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { resumeSync } from "../../apps/api/src/integration-sync/controllers/resume-sync";
 import { reviewSyncResume } from "../../apps/api/src/integration-sync/controllers/review-resume";
 import { githubPlugin } from "../../apps/api/src/plugins/github";
-import {
-  deferIssueEdit,
-  replayDeferredIssueEdits,
-} from "../../apps/api/src/plugins/github/services/deferred-issue-edits";
+import { replayDeferredIssueEdits } from "../../apps/api/src/plugins/github/services/deferred-issue-edits";
 import { formatIssueBody } from "../../apps/api/src/plugins/github/utils/format";
 import {
   broadcastTaskTitleChanged,
@@ -18,6 +16,7 @@ import { handleTaskCreated } from "../../apps/api/src/plugins/github/events/task
 import { handleIssueCommentCreated } from "../../apps/api/src/plugins/github/webhooks/issue-comment-created";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -73,25 +72,19 @@ async function returningTask() {
     verifiedGithubAccountId: "3",
     verifiedByUserId: user.id,
   };
-  const [integration] = await db
-    .insert(schema.integrationTable)
-    .values({
-      projectId: project.id,
-      type: "github",
-      config: JSON.stringify(config),
-      isActive: true,
-    })
-    .returning();
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      title: "Returning task",
-      number: 1,
-      status: "to-do",
-      columnId: columns.todo.id,
-    })
-    .returning();
+  const integration = await insertFixture(schema.integrationTable, {
+    projectId: project.id,
+    type: "github",
+    config: JSON.stringify(config),
+    isActive: true,
+  });
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "Returning task",
+    number: 1,
+    status: "to-do",
+    columnId: columns.todo.id,
+  });
   await db.insert(schema.detachedGithubIssueTable).values({
     taskId: task!.id,
     repositoryId: "1",

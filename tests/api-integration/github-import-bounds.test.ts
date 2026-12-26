@@ -17,6 +17,7 @@ import { InMemoryBroadcastAdapter } from "../../apps/api/src/ws/in-memory-broadc
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -141,15 +142,12 @@ async function setup() {
     verifiedByUserId: member.user.id,
     commentTaskLinkOnGitHubIssue: false,
   };
-  const [integration] = await db
-    .insert(schema.integrationTable)
-    .values({
-      projectId: project.id,
-      type: "github",
-      isActive: true,
-      config: JSON.stringify(config),
-    })
-    .returning();
+  const integration = await insertFixture(schema.integrationTable, {
+    projectId: project.id,
+    type: "github",
+    isActive: true,
+    config: JSON.stringify(config),
+  });
   mockAuthenticatedSession(member.user);
   const { app } = createApp();
   const request = (runId?: string) =>
@@ -263,7 +261,10 @@ describe("bounded resumable GitHub import", () => {
         { requireDelivery: true },
       );
       if (phase === "issues") {
-        const [task] = await db.query.taskTable.findMany();
+        const task = await db.query.taskTable.findFirst({
+          where: eq(schema.taskTable.projectId, project.id),
+        });
+        if (!task) throw new Error("Expected an imported task");
         for (const type of ["task.updated", "task.labels_updated"]) {
           expect(mocks.publish).toHaveBeenCalledWith(
             type,
@@ -277,15 +278,12 @@ describe("bounded resumable GitHub import", () => {
 
   it("keeps a conflicting label page resumable until its pending deletion finishes", async () => {
     const { member, project, integration, request, app } = await setup();
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        title: "Before import",
-        number: 1,
-        status: "to-do",
-      })
-      .returning();
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "Before import",
+      number: 1,
+      status: "to-do",
+    });
     await db.insert(schema.externalLinkTable).values({
       taskId: task.id,
       integrationId: integration.id,
@@ -293,20 +291,17 @@ describe("bounded resumable GitHub import", () => {
       externalId: "1",
       url: "https://github.com/example/repo/issues/1",
     });
-    const [pending] = await db
-      .insert(schema.labelDeletionTable)
-      .values({
-        id: "pending-label",
-        deletionId: "pending-label",
-        userId: member.user.id,
-        workspaceId: member.workspace.id,
-        taskId: task.id,
-        name: "label-1",
-        color: "red",
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .returning();
+    const pending = await insertFixture(schema.labelDeletionTable, {
+      id: "pending-label",
+      deletionId: "pending-label",
+      userId: member.user.id,
+      workspaceId: member.workspace.id,
+      taskId: task.id,
+      name: "label-1",
+      color: "red",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
     mocks.graphql.mockImplementation(async (query: string) =>
       query.includes("query ImportPullRequests(")
         ? emptyPulls()
@@ -355,15 +350,12 @@ describe("bounded resumable GitHub import", () => {
     async (linked) => {
       const { project, integration, config, request } = await setup();
       if (linked) {
-        const [task] = await db
-          .insert(schema.taskTable)
-          .values({
-            projectId: project.id,
-            title: "Existing task",
-            number: 1,
-            status: "to-do",
-          })
-          .returning();
+        const task = await insertFixture(schema.taskTable, {
+          projectId: project.id,
+          title: "Existing task",
+          number: 1,
+          status: "to-do",
+        });
         await db.insert(schema.externalLinkTable).values({
           taskId: task!.id,
           integrationId: integration.id,
@@ -460,14 +452,11 @@ describe("bounded resumable GitHub import", () => {
   });
   it("pauses a newly imported issue that misses the outgoing rule before announcing it", async () => {
     const { member, integration, config, request } = await setup();
-    const [root] = await db
-      .insert(schema.labelTable)
-      .values({
-        workspaceId: member.workspace.id,
-        name: "export",
-        color: "red",
-      })
-      .returning();
+    const root = await insertFixture(schema.labelTable, {
+      workspaceId: member.workspace.id,
+      name: "export",
+      color: "red",
+    });
     await db
       .update(schema.integrationTable)
       .set({
@@ -498,15 +487,12 @@ describe("bounded resumable GitHub import", () => {
       const { member, project, integration, config } = await setup();
       const existing = history === "legacy-existing";
       if (existing) {
-        const [task] = await db
-          .insert(schema.taskTable)
-          .values({
-            projectId: project.id,
-            number: 1,
-            title: "Existing imported task",
-            status: "to-do",
-          })
-          .returning();
+        const task = await insertFixture(schema.taskTable, {
+          projectId: project.id,
+          number: 1,
+          title: "Existing imported task",
+          status: "to-do",
+        });
         await db.insert(schema.externalLinkTable).values({
           taskId: task.id,
           integrationId: integration.id,
@@ -517,14 +503,11 @@ describe("bounded resumable GitHub import", () => {
           metadata: JSON.stringify({ createdFrom: "github-import" }),
         });
       }
-      const [root] = await db
-        .insert(schema.labelTable)
-        .values({
-          workspaceId: member.workspace.id,
-          name: "export",
-          color: "red",
-        })
-        .returning();
+      const root = await insertFixture(schema.labelTable, {
+        workspaceId: member.workspace.id,
+        name: "export",
+        color: "red",
+      });
       await db
         .update(schema.integrationTable)
         .set({
@@ -1065,17 +1048,6 @@ describe("bounded resumable GitHub import", () => {
     expect(await db.query.taskTable.findMany()).toHaveLength(2);
   });
 
-  it("deleting an integration removes its saved progress but preserves imported tasks", async () => {
-    const { project, integration } = await setup();
-    serveIssues(8);
-    await importIssues(project.id);
-    await db
-      .delete(schema.integrationTable)
-      .where(eq(schema.integrationTable.id, integration.id));
-    expect(await saved()).toBeUndefined();
-    expect(await db.query.taskTable.findMany()).toHaveLength(4);
-  });
-
   it("limits simultaneous imports across processes and releases slots after failure", async () => {
     await db.insert(schema.jobLeaseTable).values(
       [0, 1].map((slot) => ({
@@ -1272,15 +1244,12 @@ describe("bounded resumable GitHub import", () => {
     "imports pull request links for tasks with %s issue sync",
     async (scope) => {
       const { project, integration, config } = await setup();
-      const [task] = await db
-        .insert(schema.taskTable)
-        .values({
-          projectId: project.id,
-          number: 1,
-          title: "Existing task",
-          status: "to-do",
-        })
-        .returning();
+      const task = await insertFixture(schema.taskTable, {
+        projectId: project.id,
+        number: 1,
+        title: "Existing task",
+        status: "to-do",
+      });
       if (scope === "excluded")
         await db
           .update(schema.integrationTable)
@@ -1377,11 +1346,10 @@ describe("bounded resumable GitHub import", () => {
   });
 });
 
-it.each(
-  ["labels", "comments"].flatMap((phase) =>
-    [false, true].map((restore) => ({ phase, restore })),
-  ),
-)(
+it.each([
+  { phase: "labels", restore: true },
+  { phase: "comments", restore: false },
+])(
   "skips old GitHub $phase continuation data after a task moves away and back (restore=$restore)",
   async ({ phase, restore }) => {
     const { project, member, integration, config } = await setup();

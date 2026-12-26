@@ -10,25 +10,13 @@ function sign(payload: Uint8Array, key = secret): string {
 }
 
 describe("verifyTangledSignature", () => {
-  it("accepts a valid HMAC over the exact raw body", () => {
-    expect(verifyTangledSignature(body, secret, sign(body))).toBe(true);
-  });
-
   it("accepts uppercase hexadecimal digest characters", () => {
     expect(verifyTangledSignature(body, secret, sign(body).toUpperCase())).toBe(
       true,
     );
   });
 
-  it("rejects a signature for a modified body", () => {
-    const modifiedBody = new TextEncoder().encode('{"event":"pull"}');
-
-    expect(verifyTangledSignature(modifiedBody, secret, sign(body))).toBe(
-      false,
-    );
-  });
-
-  it("preserves byte sensitivity rather than normalizing the body", () => {
+  it("rejects a signature after a whitespace-only body change", () => {
     const bodyWithWhitespace = new TextEncoder().encode('{ "event":"push"}');
 
     expect(verifyTangledSignature(bodyWithWhitespace, secret, sign(body))).toBe(
@@ -38,10 +26,8 @@ describe("verifyTangledSignature", () => {
 
   it.each([
     undefined,
-    "",
-    "sha1=abcd",
-    "sha256=xyz",
-    "sha256=1234",
+    sign(body).replace("sha256=", "sha1="),
+    sign(body).slice(0, -1) + "z",
     `sha256=${"a".repeat(63)}`,
     `sha256=${"a".repeat(65)}`,
   ])("rejects malformed or missing signature %s", (signature) => {

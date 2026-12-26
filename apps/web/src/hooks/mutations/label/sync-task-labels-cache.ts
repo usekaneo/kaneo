@@ -1,3 +1,4 @@
+import { whenQuerySettles } from "@/lib/when-query-settles";
 import {
   getBoardCacheVersion,
   markBoardCacheChanged,
@@ -28,7 +29,7 @@ function updateTaskLabels(
   };
 }
 
-export function updateTaskLabelsInProject(
+function updateTaskLabelsInProject(
   project: ProjectWithTasks,
   taskId: string,
   updater: TaskLabelsUpdater,
@@ -50,7 +51,7 @@ export function updateTaskLabelsInProject(
   };
 }
 
-export function syncTaskLabelsInTasksCache(
+function syncTaskLabelsInTasksCache(
   queryClient: QueryClient,
   taskId: string,
   updater: TaskLabelsUpdater,
@@ -68,9 +69,8 @@ export function syncTaskLabelsInTasksCache(
   for (const query of boards) {
     const projectId = query.queryKey[1];
     if (typeof projectId !== "string") continue;
-    markBoardCacheChanged(queryClient, projectId, taskId);
-    const version = getBoardCacheVersion(queryClient, projectId, taskId);
-    const apply = () => {
+    const version = markBoardCacheChanged(queryClient, projectId, taskId);
+    whenQuerySettles(queryClient, query, () => {
       if (getBoardCacheVersion(queryClient, projectId, taskId) !== version) {
         void queryClient.invalidateQueries({ queryKey: query.queryKey });
         return;
@@ -78,18 +78,7 @@ export function syncTaskLabelsInTasksCache(
       queryClient.setQueryData<ProjectWithTasks>(query.queryKey, (board) =>
         board ? updateTaskLabelsInProject(board, taskId, updater) : board,
       );
-    };
-    if (query.state.fetchStatus === "fetching") {
-      const unsubscribe = queryClient
-        .getQueryCache()
-        .subscribe(({ query: updated, type }) => {
-          if (updated !== query) return;
-          if (type === "removed" || updated.state.fetchStatus === "idle") {
-            unsubscribe();
-            if (type !== "removed") apply();
-          }
-        });
-    } else apply();
+    });
   }
 }
 

@@ -10,36 +10,26 @@ const task = {
 };
 
 describe("matchesWorkspaceBoardQuery", () => {
-  it("matches when the query has no filters", () => {
-    expect(matchesWorkspaceBoardQuery(task, {})).toBe(true);
-  });
-
   it("checks every comma-separated filter", () => {
+    const unassigned = { ...task, userId: null };
     const query = {
       projectIds: "p1,p2",
       status: "todo",
       priority: "high,urgent",
-      assigneeIds: "u1",
+      assigneeIds: "u1,unassigned",
     };
 
     expect(matchesWorkspaceBoardQuery(task, query)).toBe(true);
+    expect(matchesWorkspaceBoardQuery(unassigned, query)).toBe(true);
+    expect(matchesWorkspaceBoardQuery(unassigned, { assigneeIds: "u1" })).toBe(
+      false,
+    );
     expect(matchesWorkspaceBoardQuery({ ...task, userId: "u2" }, query)).toBe(
       false,
     );
     expect(
       matchesWorkspaceBoardQuery({ ...task, projectId: "p3" }, query),
     ).toBe(false);
-  });
-
-  it("treats a task without an assignee as unassigned", () => {
-    const unassigned = { ...task, userId: null };
-
-    expect(
-      matchesWorkspaceBoardQuery(unassigned, { assigneeIds: "unassigned,u2" }),
-    ).toBe(true);
-    expect(matchesWorkspaceBoardQuery(unassigned, { assigneeIds: "u1" })).toBe(
-      false,
-    );
   });
 
   it("applies the due date range and drops undated tasks from it", () => {

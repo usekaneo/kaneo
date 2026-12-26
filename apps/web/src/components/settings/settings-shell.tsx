@@ -17,7 +17,9 @@ type SettingsShellProps = {
 // (sidebar width, inset panel, header height) so moving between the two
 // doesn't shift anything on screen.
 export function SettingsShell({ children }: SettingsShellProps) {
-  const { sidebarDefaultOpen } = useUserPreferencesStore();
+  const sidebarDefaultOpen = useUserPreferencesStore(
+    (state) => state.sidebarDefaultOpen,
+  );
   const nav = useSettingsNav();
   const pathname = useLocation({ select: (location) => location.pathname });
   const leave = useLeaveSettings();

@@ -44,25 +44,16 @@ describe("Tangled read client", () => {
 
   it("checks the exact returned branch ref instead of accepting another branch", async () => {
     const client = createTangledReadClient(config, async (url) => {
+      expect(url.origin).toBe(config.origin);
+      expect(url.hash).toBe("");
       expect(url.pathname).toBe("/xrpc/org.tangled.temp.git.getRef");
       expect(url.searchParams.get("repo")).toBe(repositoryDid);
-      expect(url.searchParams.get("ref")).toBe("refs/heads/feat/a&b");
+      expect(url.searchParams.get("ref")).toBe("refs/heads/feat/a&b+#1");
       return { name: "refs/heads/main", oid };
     });
-    await expect(client.getBranch("refs/heads/feat/a&b")).rejects.toThrow(
+    await expect(client.getBranch("refs/heads/feat/a&b+#1")).rejects.toThrow(
       /branch/,
     );
-  });
-
-  it("reads a verified current head", async () => {
-    const client = createTangledReadClient(config, async () => ({
-      name: "refs/heads/main",
-      oid,
-    }));
-    await expect(client.getBranch("refs/heads/main")).resolves.toEqual({
-      name: "refs/heads/main",
-      oid,
-    });
   });
 
   it("returns all pages only when the reported total is satisfied", async () => {
@@ -74,14 +65,18 @@ describe("Tangled read client", () => {
       const cursor = url.searchParams.get("cursor");
       cursors.push(cursor);
       return cursor === null
-        ? { branches: [{ name: "main", oid }], total: 2, cursor: "page/+2=" }
+        ? {
+            branches: [{ name: "main", oid, author: { email: "private" } }],
+            total: 2,
+            cursor: "page/+2=&other=value",
+          }
         : { branches: [{ name: "feat/identity-recovery", oid }], total: 2 };
     });
     await expect(client.listBranches()).resolves.toEqual([
       { name: "main", oid },
       { name: "feat/identity-recovery", oid },
     ]);
-    expect(cursors).toEqual([null, "page/+2="]);
+    expect(cursors).toEqual([null, "page/+2=&other=value"]);
   });
 
   it("accepts an authoritative empty list", async () => {

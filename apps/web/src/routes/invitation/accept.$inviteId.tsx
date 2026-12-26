@@ -15,6 +15,7 @@ import { useSettledSession } from "@/components/auth/use-settled-session";
 import PageTitle from "@/components/page-title";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { acceptWorkspaceInvitation } from "@/hooks/mutations/workspace-user/accept-workspace-invitation";
 import { useGetInvitationDetails } from "@/hooks/queries/invitation/use-get-invitation-details";
 import { authClient } from "@/lib/auth-client";
 import { formatDateMedium } from "@/lib/format";
@@ -167,21 +168,10 @@ function AcceptInvitation() {
   const accept = async () => {
     setIsAccepting(true);
     try {
-      const { data, error } = await authClient.organization.acceptInvitation({
-        invitationId: inviteId,
+      const workspaceId = await acceptWorkspaceInvitation(queryClient, {
+        id: inviteId,
+        email: session.user.email,
       });
-      if (error) {
-        toast.error(error.message || t("auth:invitation.toast.acceptFailed"));
-        setIsAccepting(false);
-        return;
-      }
-      // The sidebar is unmounted on this route and won't refetch on mount.
-      void queryClient.invalidateQueries({
-        queryKey: ["invitations", "pending", session.user.email],
-        refetchType: "all",
-      });
-      const workspaceId = data?.invitation.organizationId ?? "";
-      await authClient.organization.setActive({ organizationId: workspaceId });
       toast.success(t("auth:invitation.toast.acceptSuccess"), {
         icon: UserCheckIcon,
       });

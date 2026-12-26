@@ -438,7 +438,7 @@ describe("TaskDescription", () => {
     }
   });
 
-  it("renders the parent description when navigating from a subtask (#1580)", async () => {
+  it("switches from a subtask to its parent without retaining the child's undo history (#1580)", async () => {
     mocks.tasks.set("child-task", {
       id: "child-task",
       description: "child body",
@@ -451,43 +451,16 @@ describe("TaskDescription", () => {
     const { container, rerender } = render(
       <TaskDescription taskId="child-task" />,
     );
-
     await waitFor(() => {
       expect(container.textContent).toContain("child body");
     });
 
-    // The "Subtask of X" backlink: the same component instance is handed a
-    // different task id. Before #1580 was fixed this destroyed the editor and
-    // the hydration effect then read `commands` off the destroyed instance.
+    // The parent backlink reuses the mounted editor with a new task ID.
     rerender(<TaskDescription taskId="parent-task" />);
-
     await waitFor(() => {
       expect(container.textContent).toContain("parent body");
     });
     expect(container.textContent).not.toContain("child body");
-  });
-
-  it("does not let undo pull the previous task's description back (#1580)", async () => {
-    mocks.tasks.set("child-task", {
-      id: "child-task",
-      description: "child body",
-    });
-    mocks.tasks.set("parent-task", {
-      id: "parent-task",
-      description: "parent body",
-    });
-
-    const { container, rerender } = render(
-      <TaskDescription taskId="child-task" />,
-    );
-    await waitFor(() => {
-      expect(container.textContent).toContain("child body");
-    });
-
-    rerender(<TaskDescription taskId="parent-task" />);
-    await waitFor(() => {
-      expect(container.textContent).toContain("parent body");
-    });
 
     // The editor now survives the task switch, so its undo stack would still
     // hold the previous task's document unless hydration is kept out of the
@@ -506,6 +479,7 @@ describe("TaskDescription", () => {
     expect(container.textContent).toContain("parent body");
     expect(container.textContent).not.toContain("child body");
   });
+
   // A full-width transparent popup swallows clicks beside a small image (#2174).
   it("shrinks the image preview popup to the image (#2174)", async () => {
     mocks.tasks.set("image-task", {
@@ -531,96 +505,7 @@ describe("TaskDescription", () => {
     expect(popup.className).not.toContain("w-full");
   });
 
-  it("does not offer a collapse toggle for a short description", async () => {
-    mocks.tasks.set("short-description", {
-      id: "short-description",
-      description: "Short body",
-    });
-    const { container, unmount } = render(
-      <TaskDescription taskId="short-description" />,
-    );
-    try {
-      await waitFor(() =>
-        expect(
-          container.querySelector('[contenteditable="true"]'),
-        ).not.toBeNull(),
-      );
-      await new Promise(requestAnimationFrame);
-      expect(
-        container.querySelector(".kaneo-description-collapsed"),
-      ).toBeNull();
-      expect(
-        screen.queryByRole("button", {
-          name: "tasks:detail.description.showMore",
-        }),
-      ).toBeNull();
-    } finally {
-      unmount();
-    }
-  });
-
-  it("clips a long description until it is expanded and can collapse it again", async () => {
-    const resizeObserver = stubResizeObserver();
-    const taskId = "long-description";
-    mocks.tasks.set(taskId, { id: taskId, description: LONG_DESCRIPTION });
-    const { container, unmount } = render(<TaskDescription taskId={taskId} />);
-    try {
-      await waitFor(() => expect(mocks.editor?.isDestroyed).toBe(false));
-      await new Promise(requestAnimationFrame);
-      Object.defineProperty(mocks.editor!.view.dom, "scrollHeight", {
-        configurable: true,
-        value: 900,
-      });
-      act(() => resizeObserver.trigger());
-
-      await waitFor(() =>
-        expect(
-          container.querySelector(".kaneo-description-collapsed"),
-        ).not.toBeNull(),
-      );
-      // The whole document stays mounted while it is clipped, so expanding
-      // restores the description without rebuilding the editor.
-      expect(container.textContent).toContain("Paragraph 30");
-
-      const showMore = screen.getByRole("button", {
-        name: "tasks:detail.description.showMore",
-      });
-      expect(showMore).toHaveAttribute("aria-expanded", "false");
-      const contentId = showMore.getAttribute("aria-controls");
-      expect(contentId).toBeTruthy();
-      expect(document.getElementById(contentId!)).toHaveClass(
-        "kaneo-description-collapsed",
-      );
-
-      fireEvent.click(showMore);
-      await waitFor(() =>
-        expect(
-          container.querySelector(".kaneo-description-collapsed"),
-        ).toBeNull(),
-      );
-      const collapse = screen.getByRole("button", {
-        name: "tasks:detail.description.collapse",
-      });
-      expect(collapse).toHaveAttribute("aria-expanded", "true");
-
-      fireEvent.click(collapse);
-      await waitFor(() =>
-        expect(
-          container.querySelector(".kaneo-description-collapsed"),
-        ).not.toBeNull(),
-      );
-      expect(
-        screen.getByRole("button", {
-          name: "tasks:detail.description.showMore",
-        }),
-      ).toHaveAttribute("aria-expanded", "false");
-    } finally {
-      unmount();
-      resizeObserver.restore();
-    }
-  });
-
-  it("reveals the full editor when it is focused and keeps edits across collapse", async () => {
+  it("expands on focus and keeps edits across collapse and reopening", async () => {
     const resizeObserver = stubResizeObserver();
     // jsdom doesn't lay out text, and focusing scrolls the selection into view.
     const coordsAtPos = vi
@@ -632,6 +517,11 @@ describe("TaskDescription", () => {
     try {
       await waitFor(() => expect(mocks.editor?.isDestroyed).toBe(false));
       await new Promise(requestAnimationFrame);
+      expect(
+        screen.queryByRole("button", {
+          name: "tasks:detail.description.showMore",
+        }),
+      ).toBeNull();
       Object.defineProperty(mocks.editor!.view.dom, "scrollHeight", {
         configurable: true,
         value: 900,
@@ -643,6 +533,17 @@ describe("TaskDescription", () => {
         ).not.toBeNull(),
       );
 
+      const showMore = screen.getByRole("button", {
+        name: "tasks:detail.description.showMore",
+      });
+      expect(showMore).toHaveAttribute("aria-expanded", "false");
+      const contentId = showMore.getAttribute("aria-controls");
+      expect(contentId).toBeTruthy();
+      expect(document.getElementById(contentId!)).toHaveClass(
+        "kaneo-description-collapsed",
+      );
+      expect(container.textContent).toContain("Paragraph 30");
+
       const editor = mocks.editor!;
       act(() => {
         editor.commands.focus();
@@ -652,11 +553,10 @@ describe("TaskDescription", () => {
           container.querySelector(".kaneo-description-collapsed"),
         ).toBeNull(),
       );
-      expect(
-        screen.getByRole("button", {
-          name: "tasks:detail.description.collapse",
-        }),
-      ).toBeVisible();
+      const collapse = screen.getByRole("button", {
+        name: "tasks:detail.description.collapse",
+      });
+      expect(collapse).toHaveAttribute("aria-expanded", "true");
 
       mocks.save.mockClear();
       act(() => {
@@ -668,11 +568,7 @@ describe("TaskDescription", () => {
         ),
       );
 
-      fireEvent.click(
-        screen.getByRole("button", {
-          name: "tasks:detail.description.collapse",
-        }),
-      );
+      fireEvent.click(collapse);
       await waitFor(() =>
         expect(
           container.querySelector(".kaneo-description-collapsed"),

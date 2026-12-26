@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -9,11 +8,10 @@ import { EmptyState, ErrorState, Loading, Scroll } from "@/components/screen";
 import { Txt } from "@/components/text";
 import { Segmented } from "@/components/ui";
 import { userMessage } from "@/lib/api/client";
-import { api } from "@/lib/api/endpoints";
 import type { AssignedTask } from "@/lib/api/types";
 import { displayDueDate } from "@/lib/display-due-date";
 import { addDays, compareDays, parseDay, ticketId, today } from "@/lib/format";
-import { qk } from "@/lib/query";
+import { useAssignedTasks } from "@/lib/hooks";
 import { inset, useColors } from "@/theme";
 
 import { tasksByDueDate } from "./tasks-by-due-date";
@@ -36,8 +34,11 @@ function group(
   by: Grouping,
 ): [string, AssignedTask[]][] {
   const map = new Map<string, AssignedTask[]>();
-  const add = (key: string, t: AssignedTask) =>
-    map.set(key, [...(map.get(key) ?? []), t]);
+  const add = (key: string, task: AssignedTask) => {
+    const bucket = map.get(key);
+    if (bucket) bucket.push(task);
+    else map.set(key, [task]);
+  };
   if (by === "project") tasks.forEach((t) => add(t.projectName, t));
   else if (by === "status")
     tasks.forEach((t) => add(t.statusName ?? t.status, t));
@@ -64,10 +65,7 @@ export function MyTasksTab({ workspaceId }: { workspaceId: string }) {
   const { t } = useTranslation(["mobile"]);
   const c = useColors();
   const [by, setBy] = useState<Grouping>("due");
-  const query = useQuery({
-    queryKey: qk.assigned(workspaceId),
-    queryFn: () => api.assignedTasks(workspaceId),
-  });
+  const query = useAssignedTasks(workspaceId);
   const tasks = query.data?.tasks ?? [];
   const dueLabel = (bucket: DueBucket) => {
     switch (bucket) {

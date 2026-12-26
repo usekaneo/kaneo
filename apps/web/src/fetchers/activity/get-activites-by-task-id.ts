@@ -3,7 +3,7 @@ import { requireRecordList } from "@/fetchers/require-record-list";
 import type { InferRequestType } from "hono/client";
 import { HttpError } from "@/lib/http-error";
 
-export type GetActivitesByTaskIdRequest = InferRequestType<
+type GetActivitesByTaskIdRequest = InferRequestType<
   (typeof client)["activity"][":taskId"]["$get"]
 >["param"] & { limit?: number };
 

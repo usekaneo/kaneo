@@ -55,7 +55,6 @@ vi.mock(
   "../../../../apps/api/src/plugins/gitea/services/integration-lookup",
   () => ({
     findAllIntegrationsByGiteaRepo: async () => [{ id: "integration-1" }],
-    repoOwnerLogin: () => "owner",
   }),
 );
 vi.mock("../../../../apps/api/src/plugins/gitea/utils/gitea-api", () => ({
@@ -108,54 +107,37 @@ async function outboundBody(comment = "A comment from Kaneo") {
     42,
     expect.stringContaining(comment),
   );
-  return mocks.createIssueComment.mock.calls[0][3] as string;
+  return mocks.createIssueComment.mock.calls[0]?.[3] as string;
 }
 
 beforeEach(() => vi.clearAllMocks());
 
 describe("Gitea comment sync", () => {
   it("does not reimport outbound comments through repeated personal-token webhooks", async () => {
-    const body = await outboundBody();
+    const body = await outboundBody("```ts\nconst example = 1;");
+    expect(body).toBe("<!-- kaneo:comment -->\n\n```ts\nconst example = 1;");
     await deliverWebhook(body);
     await deliverWebhook(`${body}\n`);
     expect(mocks.values).not.toHaveBeenCalled();
   });
 
-  it("puts the hidden marker before unclosed Markdown code fences", async () => {
-    const body = await outboundBody("```ts\nconst example = 1;");
-    expect(body).toBe("<!-- kaneo:comment -->\n\n```ts\nconst example = 1;");
-    await deliverWebhook(body);
-    expect(mocks.values).not.toHaveBeenCalled();
-  });
-
   it.each([
-    "Discussing the marker: <!-- kaneo:comment -->",
     "> <!-- kaneo:comment -->\n\nQuoted marker",
     "```html\n<!-- kaneo:comment -->\n```",
-  ])(
-    "imports native comments discussing or quoting the marker: %s",
-    async (body) => {
-      await deliverWebhook(body);
-      expect(mocks.values).toHaveBeenCalledWith(
-        expect.objectContaining({ content: body }),
-      );
-      mocks.values.mockClear();
-      mocks.listIssueComments.mockResolvedValue([comment(body)]);
-      await importGiteaIssues("project-1");
-      expect(mocks.values).toHaveBeenCalledWith(
-        expect.objectContaining({ content: body }),
-      );
-    },
-  );
-
-  it("still imports native Gitea comments from the same personal-token user", async () => {
-    await deliverWebhook("A comment written in Gitea");
+  ])("imports native comments quoting the marker: %s", async (body) => {
+    await deliverWebhook(body);
     expect(mocks.values).toHaveBeenCalledWith(
       expect.objectContaining({
-        content: "A comment written in Gitea",
+        content: body,
         externalUserName: "regular-user",
         externalSource: "gitea",
       }),
+    );
+    mocks.values.mockClear();
+    mocks.listIssueComments.mockResolvedValue([comment(body)]);
+    await importGiteaIssues("project-1");
+    expect(mocks.values).toHaveBeenCalledWith(
+      expect.objectContaining({ content: body }),
     );
   });
 
@@ -189,42 +171,33 @@ vi.mock(
       withIntegrationTask: async (
         _taskId: string,
         _integration: unknown,
-        apply: (
-          database: unknown,
-          afterCommit: (effect: () => Promise<void>) => void,
-        ) => Promise<unknown>,
-      ) => {
-        const database = (await import("../../../../apps/api/src/database"))
-          .default;
-        const effects: Array<() => Promise<void>> = [];
-        const result = await apply(database, (effect) => effects.push(effect));
-        for (const effect of effects) await effect();
-        return result;
-      },
+        apply: (database: unknown, afterCommit: unknown) => Promise<unknown>,
+      ) =>
+        apply(
+          (await import("../../../../apps/api/src/database")).default,
+          () => {},
+        ),
     };
   },
 );
 
 vi.mock(
   "../../../../apps/api/src/plugins/github/services/with-integration-link",
-  async () => ({
+  () => ({
     withIntegrationLink: async (
       link: unknown,
-      integration: unknown,
+      _integration: unknown,
       apply: (
         database: unknown,
-        afterCommit: (effect: () => Promise<void>) => void,
+        afterCommit: unknown,
         link: unknown,
       ) => Promise<unknown>,
-    ) => {
-      const { withIntegrationTask } =
-        await import("../../../../apps/api/src/plugins/github/services/integration-task-scope");
-      return withIntegrationTask(
-        (link as { taskId: string }).taskId,
-        integration as Parameters<typeof withIntegrationTask>[1],
-        (database, afterCommit) => apply(database, afterCommit, link),
-      );
-    },
+    ) =>
+      apply(
+        (await import("../../../../apps/api/src/database")).default,
+        () => {},
+        link,
+      ),
   }),
 );
 
@@ -234,7 +207,6 @@ vi.mock("../../../../apps/api/src/plugins/sync/eligibility", () => ({
 }));
 
 vi.mock("../../../../apps/api/src/plugins/sync/dispatch-issue-write", () => ({
-  createIssueWrite: () => (send: () => Promise<unknown>) => send(),
   dispatchIssueWrite: async (
     _link: unknown,
     _config: unknown,

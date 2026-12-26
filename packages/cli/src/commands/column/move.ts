@@ -10,46 +10,44 @@ import { renderColumnChange } from "../../columns/render-column-change.js";
 import { emit } from "../../output/emit.js";
 import { withSpinner } from "../../output/spinner.js";
 import { ApiLayer } from "../api-layer.js";
+import { projectFlag } from "../project-flag.js";
 import { loadProjectColumns } from "./load-columns.js";
-import { projectFlag } from "./project-flag.js";
 
-export const runColumnMove = Effect.fn("command.column.move")(
-  function* (options: {
-    readonly column: string;
-    readonly project: Option.Option<string>;
-    readonly before: Option.Option<string>;
-    readonly after: Option.Option<string>;
-  }) {
-    const request = {
-      column: options.column,
-      before: Option.getOrUndefined(options.before),
-      after: Option.getOrUndefined(options.after),
-    };
-    yield* Effect.fromResult(parsePlacement(request));
-    const { project, columns } = yield* loadProjectColumns(options.project);
-    const plan = yield* Effect.fromResult(planColumnMove(columns, request));
-    const ordered = plan.changed
-      ? yield* withSpinner(`Moving ${plan.moved.name}`)(
-          reorderColumns(
-            project.id,
-            plan.order.map((column, position) => ({ id: column.id, position })),
-          ),
-        )
-      : columns;
+const runColumnMove = Effect.fn("command.column.move")(function* (options: {
+  readonly column: string;
+  readonly project: Option.Option<string>;
+  readonly before: Option.Option<string>;
+  readonly after: Option.Option<string>;
+}) {
+  const request = {
+    column: options.column,
+    before: Option.getOrUndefined(options.before),
+    after: Option.getOrUndefined(options.after),
+  };
+  yield* Effect.fromResult(parsePlacement(request));
+  const { project, columns } = yield* loadProjectColumns(options.project);
+  const plan = yield* Effect.fromResult(planColumnMove(columns, request));
+  const ordered = plan.changed
+    ? yield* withSpinner(`Moving ${plan.moved.name}`)(
+        reorderColumns(
+          project.id,
+          plan.order.map((column, position) => ({ id: column.id, position })),
+        ),
+      )
+    : columns;
 
-    yield* emit(
-      ordered.map((column) => toColumnJson(column, null)),
-      (ui) =>
-        renderColumnChange(ui, {
-          verb: "Moved",
-          column: plan.moved,
-          details: [
-            `${plan.changed ? "" : "already "}${plan.placement} ${plan.anchor.name}`,
-          ],
-        }),
-    );
-  },
-);
+  yield* emit(
+    ordered.map((column) => toColumnJson(column, null)),
+    (ui) =>
+      renderColumnChange(ui, {
+        verb: "Moved",
+        column: plan.moved,
+        details: [
+          `${plan.changed ? "" : "already "}${plan.placement} ${plan.anchor.name}`,
+        ],
+      }),
+  );
+});
 
 export const columnMove = Command.make(
   "move",
@@ -67,7 +65,7 @@ export const columnMove = Command.make(
       Flag.optional,
     ),
   },
-  (options) => runColumnMove(options),
+  runColumnMove,
 ).pipe(
   Command.withDescription("Move a column before or after another one"),
   Command.provide(ApiLayer),

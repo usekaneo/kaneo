@@ -62,50 +62,6 @@ beforeEach(() => {
 });
 
 describe("Tangled project connection", () => {
-  it("maps the API shape to TangledConfig and excludes secret bytes from output", async () => {
-    const inserted = {
-      id: "integration",
-      projectId: "project",
-      config: JSON.stringify({
-        origin: body.baseUrl,
-        repositoryDid: body.repositoryDid,
-        repositoryFullName: body.repositoryId,
-        repositoryUrl: body.repositoryUrl,
-        branchPattern: body.branchPattern,
-        webhookSecret: body.webhookSecret,
-        active: true,
-      }),
-      isActive: true,
-    };
-    m.insert.mockReturnValue({
-      values: () => ({
-        onConflictDoNothing: () => ({ returning: async () => [inserted] }),
-      }),
-    });
-    m.integration.mockResolvedValueOnce(null).mockResolvedValueOnce(inserted);
-    const result = await createTangledIntegration({
-      projectId: "project",
-      body,
-    });
-    expect(result).toMatchObject({
-      integrationId: "integration",
-      repositoryDid: body.repositoryDid,
-      hasSecret: true,
-    });
-    expect(JSON.stringify(result)).not.toContain(body.webhookSecret);
-  });
-
-  it("rejects a webhook identity that does not belong to the repository DID", async () => {
-    m.repository.mockResolvedValue({
-      repositoryDid: body.repositoryDid,
-      webhookRepositoryFullName: "did:plc:other/repo",
-    });
-    await expect(
-      createTangledIntegration({ projectId: "project", body }),
-    ).rejects.toMatchObject({ status: 400 });
-    expect(m.insert).not.toHaveBeenCalled();
-  });
-
   it("does not activate a connection when its repository cannot be checked", async () => {
     m.repository.mockRejectedValue(new Error("upstream-sensitive-body"));
     await expect(
@@ -234,8 +190,8 @@ describe("Tangled project connection", () => {
     });
   });
 
-  it("returns the server-configured public webhook URL", async () => {
-    vi.stubEnv("KANEO_API_URL", "https://api.example.test/api/");
+  it("returns the public webhook URL and repository identity without the secret", async () => {
+    vi.stubEnv("KANEO_API_URL", "https://api.example.test/api///");
     try {
       const config = {
         ...body,
@@ -249,33 +205,18 @@ describe("Tangled project connection", () => {
         config: JSON.stringify(config),
         isActive: true,
       });
-      await expect(getTangledIntegration("project")).resolves.toMatchObject({
+      const result = await getTangledIntegration("project");
+      expect(JSON.stringify(result)).not.toContain(body.webhookSecret);
+      expect(result).toMatchObject({
+        integrationId: "integration",
+        repositoryId: body.repositoryId,
+        repositoryDid: body.repositoryDid,
+        hasSecret: true,
         webhookUrl:
           "https://api.example.test/api/tangled-integration/webhook/integration",
       });
     } finally {
       vi.unstubAllEnvs();
     }
-  });
-
-  it("returns a secret-free, project-scoped read model", async () => {
-    const config = {
-      ...body,
-      origin: body.baseUrl,
-      repositoryFullName: body.repositoryId,
-      active: true,
-    };
-    m.integration.mockResolvedValue({
-      id: "integration",
-      projectId: "project",
-      config: JSON.stringify(config),
-      isActive: true,
-    });
-    const result = await getTangledIntegration("project");
-    expect(JSON.stringify(result)).not.toContain(body.webhookSecret);
-    expect(result).toMatchObject({
-      repositoryId: body.repositoryId,
-      hasSecret: true,
-    });
   });
 });

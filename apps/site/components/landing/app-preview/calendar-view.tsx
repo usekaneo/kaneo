@@ -1,11 +1,4 @@
-import {
-  addMonths,
-  format,
-  isSameMonth,
-  isToday,
-  isWeekend,
-  parseISO,
-} from "date-fns";
+import { addMonths, format, isSameMonth, isToday, isWeekend } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -14,6 +7,7 @@ import type { ProjectWithTasks } from "@/types/project";
 import type Task from "@/types/task";
 import messages from "../../../../../i18n/en-US.json";
 import { buildMonthWeeks, packWeekLanes } from "./calendar-model";
+import { scheduledTasks } from "./schedule";
 
 const copy = messages.tasks.calendar;
 // Matches the status colors used by the app's CalendarTaskBar.
@@ -32,26 +26,10 @@ export function PreviewCalendar({
   onTaskClick: (task: Task) => void;
 }) {
   const [month, setMonth] = useState(() => new Date());
-  const weeks = useMemo(() => buildMonthWeeks(month, 1), [month]);
+  const weeks = useMemo(() => buildMonthWeeks(month), [month]);
   const tasks = useMemo(
-    () =>
-      project.columns
-        .flatMap((column) => column.tasks)
-        .flatMap((task) => {
-          const start = task.startDate ?? task.dueDate;
-          const end = task.dueDate ?? task.startDate;
-          if (!start || !end) return [];
-          const first = parseISO(start);
-          const last = parseISO(end);
-          return [
-            {
-              ...task,
-              scheduleStart: first < last ? first : last,
-              scheduleEnd: first < last ? last : first,
-            },
-          ];
-        }),
-    [project],
+    () => scheduledTasks(project.columns),
+    [project.columns],
   );
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
@@ -100,12 +78,8 @@ export function PreviewCalendar({
           ))}
         </div>
         {weeks.map((week) => {
-          // Sample projects are small; give every overlapping task a visible lane.
-          const { segments } = packWeekLanes(week, tasks, tasks.length);
-          const lanes = Math.max(
-            3,
-            ...segments.map((segment) => segment.lane + 1),
-          );
+          const { segments, laneCount } = packWeekLanes(week, tasks);
+          const lanes = Math.max(3, laneCount);
           return (
             <div
               key={week[0].toISOString()}

@@ -2,7 +2,7 @@ import { HTTPException } from "hono/http-exception";
 import type { RequestLease } from "../database/request-lease";
 import { withRequestLease } from "../database/with-request-lease";
 
-export const MAX_GITHUB_IMPORTS_IN_FLIGHT = 2;
+const MAX_GITHUB_IMPORTS_IN_FLIGHT = 2;
 let active = 0;
 
 export function githubImportBusy() {

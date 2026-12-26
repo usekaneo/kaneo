@@ -1,6 +1,6 @@
+import { queueStatusChange } from "../../sync/status-change";
 import { scheduleOrphanedAssetCleanup } from "../../../storage/cleanup-assets";
 import { resumeLabelChanges } from "../../sync/resume-label-changes";
-import { isPendingLabelDeletionError } from "../../../label/is-pending-label-deletion-error";
 import { acceptsIssue, readSyncRules } from "../../sync/rules";
 import { handleGitlabIssueOpened } from "./issue-opened";
 import { withIntegrationLink } from "../../github/services/with-integration-link";
@@ -35,7 +35,6 @@ import type {
 import { labelColor, labelTitles } from "../utils/payload";
 import { isSystemLabelName } from "../utils/system-labels";
 import { gitlabActor } from "../utils/webhook-actor";
-import { baseUrlFromProjectWebUrl } from "../utils/webhook-project";
 
 // Edits and label changes arrive together as one "update" action.
 type IssueUpdatedPayload = {
@@ -158,214 +157,177 @@ export async function handleGitlabIssueUpdated(
     return;
   }
 
-  const baseUrl = baseUrlFromProjectWebUrl(
-    project.web_url,
-    project.path_with_namespace,
-  );
-  if (!baseUrl) return;
-
   const integrations = await findAllIntegrationsByGitlabProject(
-    baseUrl,
-    project.path_with_namespace,
+    project,
     integrationId,
   );
 
   const currentLabels = changes?.labels?.current ?? payload.labels;
 
   for (const integration of integrations) {
-    try {
-      const externalLink = await findExternalLink(
-        integration.id,
-        "issue",
-        issue.iid.toString(),
-      );
+    const externalLink = await findExternalLink(
+      integration.id,
+      "issue",
+      issue.iid.toString(),
+    );
 
-      if (!externalLink) {
-        if (
-          touchedLabels &&
-          readSyncRules(integration.config)?.incoming.mode === "labels" &&
-          acceptsIssue(integration.config, currentLabels)
-        ) {
-          await handleGitlabIssueOpened(
-            { ...payload, labels: currentLabels },
-            integration.id,
-          );
-        }
-        continue;
+    if (!externalLink) {
+      if (
+        touchedLabels &&
+        readSyncRules(integration.config)?.incoming.mode === "labels" &&
+        acceptsIssue(integration.config, currentLabels)
+      ) {
+        await handleGitlabIssueOpened(
+          { ...payload, labels: currentLabels },
+          integration.id,
+        );
       }
+      continue;
+    }
 
-      await withIntegrationLink(
-        externalLink,
-        integration,
-        async (db, afterCommit, externalLink) => {
-          const task = await db.query.taskTable.findFirst({
-            where: linkedTaskScope(externalLink.taskId, integration.projectId),
-            with: { project: true },
-          });
+    await withIntegrationLink(
+      externalLink,
+      integration,
+      async (db, afterCommit, externalLink) => {
+        const task = await db.query.taskTable.findFirst({
+          where: linkedTaskScope(externalLink.taskId, integration.projectId),
+          with: { project: true },
+        });
 
-          if (!task) {
-            return;
+        if (!task) {
+          return;
+        }
+
+        let metadata: LinkMetadata = parseLinkSyncMetadata(
+          externalLink.metadata,
+          { externalLinkId: externalLink.id, field: "issue" },
+        );
+
+        if (touchedText) {
+          const updateData: Record<string, unknown> = {};
+          const lastSync = { ...metadata.lastSync };
+          const now = new Date().toISOString();
+
+          if (
+            changes?.title &&
+            !isEchoOf(metadata.lastSync?.title, "kaneo", issue.title)
+          ) {
+            updateData.title = issue.title;
+            lastSync.title = {
+              timestamp: now,
+              source: "gitlab",
+              value: issue.title,
+            };
           }
 
-          let metadata: LinkMetadata = parseLinkSyncMetadata(
-            externalLink.metadata,
-            { externalLinkId: externalLink.id, field: "issue" },
-          );
-
-          if (touchedText) {
-            const updateData: Record<string, unknown> = {};
-            const lastSync = { ...metadata.lastSync };
-            const now = new Date().toISOString();
-
-            if (
-              changes?.title &&
-              !isEchoOf(metadata.lastSync?.title, "kaneo", issue.title)
-            ) {
-              updateData.title = issue.title;
-              lastSync.title = {
+          if (changes?.description) {
+            // Kaneo recorded the body with its footer, so compare the raw body.
+            const issueBody = issue.description ?? "";
+            if (!isEchoOf(metadata.lastSync?.description, "kaneo", issueBody)) {
+              const description = taskDescriptionFromIssue(issue.description);
+              await scheduleOrphanedAssetCleanup(
+                db,
+                task.id,
+                task.description,
+                description,
+              );
+              updateData.description = description;
+              lastSync.description = {
                 timestamp: now,
                 source: "gitlab",
-                value: issue.title,
+                value: description,
               };
             }
-
-            if (changes?.description) {
-              // Kaneo recorded the body with its footer, so compare the raw body.
-              const issueBody = issue.description ?? "";
-              if (
-                !isEchoOf(metadata.lastSync?.description, "kaneo", issueBody)
-              ) {
-                const description = taskDescriptionFromIssue(issue.description);
-                await scheduleOrphanedAssetCleanup(
-                  db,
-                  task.id,
-                  task.description,
-                  description,
-                );
-                updateData.description = description;
-                lastSync.description = {
-                  timestamp: now,
-                  source: "gitlab",
-                  value: description,
-                };
-              }
-            }
-
-            if (Object.keys(updateData).length > 0) {
-              await db
-                .update(taskTable)
-                .set(updateData)
-                .where(linkedTaskScope(task.id, integration.projectId));
-
-              metadata = { ...metadata, lastSync };
-
-              await updateExternalLink(
-                externalLink.id,
-                {
-                  title: issue.title,
-                  metadata,
-                },
-                db,
-              );
-              afterCommit(() =>
-                publishEvent("task.updated", {
-                  projectId: integration.projectId,
-                  taskId: task.id,
-                  ...(typeof updateData.title === "string"
-                    ? { titleChanged: true }
-                    : {}),
-                }),
-              );
-            }
           }
 
-          if (!touchedLabels || !currentLabels) {
-            return;
-          }
-
-          const titles = labelTitles(currentLabels);
-          const labelChanges = resumeLabelChanges(externalLink, titles);
-          if (labelChanges.baseline)
-            await updateExternalLink(
-              externalLink.id,
-              { metadata: { syncResumeLabelBaseline: titles } },
-              db,
-            );
-
-          const priority = extractIssuePriority(titles);
-          const status = extractIssueStatus(titles);
-
-          if (priority && labelChanges.priorityChanged) {
+          if (Object.keys(updateData).length > 0) {
             await db
               .update(taskTable)
-              .set({ priority })
+              .set(updateData)
               .where(linkedTaskScope(task.id, integration.projectId));
-          }
 
-          // Unrelated label edits also include the full label snapshot. Its status
-          // can predate a close/reopen, so only apply an actual status-label change.
-          const previousStatus = extractIssueStatus(
-            labelTitles(changes?.labels?.previous),
-          );
-          if (
-            status &&
-            labelChanges.statusChanged &&
-            status !== previousStatus
-          ) {
-            const statusResult = await updateTaskStatus(
-              task.id,
-              status,
-              db,
-              gitlabActor(payload.user),
-            );
-            if (
-              statusResult.applied &&
-              statusResult.before.status !== statusResult.after.status
-            ) {
-              afterCommit(() =>
-                publishEvent("task.status_changed", {
-                  workspaceId: integration.project?.workspaceId,
-                  sourceIntegrationId: integration.id,
-                  taskId: statusResult.after.id,
-                  projectId: statusResult.after.projectId,
-                  userId: null,
-                  oldStatus: statusResult.before.status,
-                  newStatus: statusResult.after.status,
-                  title: statusResult.after.title,
-                  assigneeId: statusResult.after.userId,
-                  type: "status_changed",
-                }),
-              );
-            }
-          }
+            metadata = { ...metadata, lastSync };
 
-          if (task.project?.workspaceId) {
-            await syncGitlabLabelsToTask(
-              task.id,
-              task.project.workspaceId,
-              nonSystemLabels(currentLabels),
-              changes?.labels?.previous,
+            await updateExternalLink(
+              externalLink.id,
+              {
+                title: issue.title,
+                metadata,
+              },
               db,
-              labelChanges.baseline,
             );
             afterCommit(() =>
-              publishEvent("task.labels_updated", {
+              publishEvent("task.updated", {
                 projectId: integration.projectId,
                 taskId: task.id,
+                ...(typeof updateData.title === "string"
+                  ? { titleChanged: true }
+                  : {}),
               }),
             );
           }
-        },
-      );
-    } catch (error) {
-      // A rejected assignment must not acknowledge the webhook as successful.
-      if (isPendingLabelDeletionError(error)) throw error;
-      console.error("GitLab issue update handler failed for integration", {
-        integrationId: integration.id,
-        issueIid: issue.iid,
-        project: project.path_with_namespace,
-        error,
-      });
-    }
+        }
+
+        if (!touchedLabels || !currentLabels) {
+          return;
+        }
+
+        const titles = labelTitles(currentLabels);
+        const labelChanges = resumeLabelChanges(externalLink, titles);
+        if (labelChanges.baseline)
+          await updateExternalLink(
+            externalLink.id,
+            { metadata: { syncResumeLabelBaseline: titles } },
+            db,
+          );
+
+        const priority = extractIssuePriority(titles);
+        const status = extractIssueStatus(titles);
+
+        if (priority && labelChanges.priorityChanged) {
+          await db
+            .update(taskTable)
+            .set({ priority })
+            .where(linkedTaskScope(task.id, integration.projectId));
+        }
+
+        // Unrelated label edits also include the full label snapshot. Its status
+        // can predate a close/reopen, so only apply an actual status-label change.
+        const previousStatus = extractIssueStatus(
+          labelTitles(changes?.labels?.previous),
+        );
+        if (status && labelChanges.statusChanged && status !== previousStatus) {
+          const statusResult = await updateTaskStatus(
+            task.id,
+            status,
+            db,
+            gitlabActor(payload.user),
+          );
+          queueStatusChange(
+            afterCommit,
+            statusResult,
+            integration.project?.workspaceId,
+            integration.id,
+          );
+        }
+
+        if (task.project?.workspaceId) {
+          await syncGitlabLabelsToTask(
+            task.id,
+            task.project.workspaceId,
+            nonSystemLabels(currentLabels),
+            changes?.labels?.previous,
+            db,
+            labelChanges.baseline,
+          );
+          afterCommit(() =>
+            publishEvent("task.labels_updated", {
+              projectId: integration.projectId,
+              taskId: task.id,
+            }),
+          );
+        }
+      },
+    );
   }
 }

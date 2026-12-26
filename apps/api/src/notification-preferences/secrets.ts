@@ -42,7 +42,7 @@ function decodePart(value: string) {
   return Buffer.from(value, "base64url");
 }
 
-export function isEncryptedSecret(value: string | null | undefined): boolean {
+function isEncryptedSecret(value: string | null | undefined): boolean {
   return typeof value === "string" && value.startsWith(SECRET_PREFIX);
 }
 

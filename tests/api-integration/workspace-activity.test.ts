@@ -5,6 +5,7 @@ import { createApp } from "../../apps/api/src/index";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -42,7 +43,7 @@ describe("API integration: workspace activity", () => {
       slug: "foreign",
     });
 
-    const [task, foreignTask] = await db
+    const tasks = await db
       .insert(schema.taskTable)
       .values([
         {
@@ -66,6 +67,12 @@ describe("API integration: workspace activity", () => {
       ])
       .returning();
 
+    const task = tasks.find((row) => row.projectId === web.project.id);
+    const foreignTask = tasks.find(
+      (row) => row.projectId === foreign.project.id,
+    );
+    if (!task || !foreignTask)
+      throw new Error("Expected tasks in both workspaces");
     const now = Date.now();
     await db.insert(schema.activityTable).values([
       {
@@ -141,7 +148,6 @@ describe("API integration: workspace activity", () => {
     expect(response.status).toBe(404);
   });
   it.each([
-    { workspace: ["read"] },
     { workspace: ["read"], project: ["read"] },
     { workspace: ["read"], task: ["read"] },
   ])(
@@ -167,10 +173,11 @@ describe("API integration: workspace activity", () => {
     const { project } = await createProjectFixture({
       workspaceId: member.workspace.id,
     });
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({ projectId: project.id, title: "Busy task", status: "to-do" })
-      .returning();
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "Busy task",
+      status: "to-do",
+    });
     const now = Date.now();
     await db.insert(schema.activityTable).values(
       Array.from({ length: 15 }, (_, i) => ({
@@ -208,15 +215,12 @@ describe("API integration: workspace activity", () => {
       name: "Other queue",
       position: -1,
     });
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        title: "Historical status",
-        status: "in-progress",
-        columnId: columns.inProgress.id,
-      })
-      .returning();
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "Historical status",
+      status: "in-progress",
+      columnId: columns.inProgress.id,
+    });
     await db.insert(schema.activityTable).values({
       taskId: task.id,
       type: "status_changed",

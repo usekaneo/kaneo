@@ -980,7 +980,9 @@
 			"configure": "Налаштувати",
 			"done": "Готово",
 			"turnedOffByAdmin": "Вимкнено адміністратором",
-			"tangledSectionSubtitle": "Пов'язуйте гілки Tangled із завданнями та автоматично змінюйте статус завдань."
+			"tangledSectionSubtitle": "Пов'язуйте гілки Tangled із завданнями та автоматично змінюйте статус завдань.",
+			"loadError": "Не вдалося завантажити цю інтеграцію.",
+			"retry": "Повторити"
 		},
 		"projectVisibility": {
 			"pageTitle": "Видимість проєкту",
@@ -2574,7 +2576,6 @@
 			},
 			"optional": "Необов'язково",
 			"postWhen": "Публікувати, коли",
-			"retry": "Повторити",
 			"saveChanges": "Зберегти зміни",
 			"savedUrlPlaceholder": "Збережено. Вставте нову URL-адресу, щоб замінити її.",
 			"webhookUrlLabel": "URL вебхука"
@@ -2602,14 +2603,12 @@
 			"importTitle": "Імпорт відкритих issues",
 			"issuesSection": "Issues",
 			"lastImport": "Останній імпорт: створено {{imported}}, оновлено {{updated}}, пропущено {{skipped}}.",
-			"loadError": "Не вдалося завантажити цю інтеграцію.",
 			"pausedHint": "Синхронізацію призупинено. Перепідключіться, щоб відновити її.",
 			"projectSection": "Проєкт",
 			"reconnect": "Перепідключити",
 			"repositoryPathInvalid": "Вкажіть репозиторій у форматі owner/name.",
 			"repositoryPathLabel": "Репозиторій",
 			"repositorySection": "Репозиторій",
-			"retry": "Повторити",
 			"saveToken": "Зберегти токен",
 			"showSecret": "Показати секрет",
 			"signInDescription": "Використайте токен, який може читати проєкт і його issues.",
@@ -4158,6 +4157,8 @@
 		},
 		"pageTitle": "Запрошення",
 		"pendingInvitations": "Очікуючі запрошення",
+		"accept": "Прийняти",
+		"decline": "Відхилити",
 		"acceptSubtitle": "Прийміть запрошення, щоб приєднатися до робочих просторів",
 		"noPendingTitle": "Немає очікуючих запрошень",
 		"noPendingDescription": "Наразі у вас немає жодних очікуючих запрошень до робочих просторів.",

@@ -1,13 +1,12 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
-import { handleIssueClosed } from "../../apps/api/src/plugins/github/webhooks/issue-closed";
-import { handleIssueReopened } from "../../apps/api/src/plugins/github/webhooks/issue-reopened";
-import { handleGiteaIssueClosed } from "../../apps/api/src/plugins/gitea/webhooks/issue-closed";
-import { handleGiteaIssueReopened } from "../../apps/api/src/plugins/gitea/webhooks/issue-reopened";
+import { handleIssueStateChanged } from "../../apps/api/src/plugins/github/webhooks/issue-state-changed";
+import { handleGiteaIssueStateChanged } from "../../apps/api/src/plugins/gitea/webhooks/issue-state-changed";
 import { outboundStamp } from "../../apps/api/src/plugins/github/utils/sync-echo";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createWorkspaceMember,
   createProjectFixture,
 } from "./helpers/fixtures";
@@ -59,28 +58,22 @@ it.each(
         columnId: columns.todo.id,
       },
     ]);
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        number: 1,
-        title: "card",
-        status: current === "closed" ? "done" : "to-do",
-      })
-      .returning();
-    const [integration] = await db
-      .insert(schema.integrationTable)
-      .values({
-        projectId: project.id,
-        type: provider,
-        config: JSON.stringify({
-          baseUrl: "https://git.example",
-          repositoryOwner: "owner",
-          repositoryName: "repo",
-          accessToken: "test-only",
-        }),
-      })
-      .returning();
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      number: 1,
+      title: "card",
+      status: current === "closed" ? "done" : "to-do",
+    });
+    const integration = await insertFixture(schema.integrationTable, {
+      projectId: project.id,
+      type: provider,
+      config: JSON.stringify({
+        baseUrl: "https://git.example",
+        repositoryOwner: "owner",
+        repositoryName: "repo",
+        accessToken: "test-only",
+      }),
+    });
     m.integrations = [integration];
     m.state = current;
     const stamp = outboundStamp(
@@ -118,16 +111,8 @@ it.each(
       },
     };
     const apply = async () => {
-      if (provider === "github")
-        await (delayed === "closed" ? handleIssueClosed : handleIssueReopened)(
-          payload,
-        );
-      else
-        await (
-          delayed === "closed"
-            ? handleGiteaIssueClosed
-            : handleGiteaIssueReopened
-        )(payload, integration.id);
+      if (provider === "github") await handleIssueStateChanged(payload);
+      else await handleGiteaIssueStateChanged(payload, integration.id);
     };
     await apply();
     expect(

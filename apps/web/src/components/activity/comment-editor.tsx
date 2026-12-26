@@ -10,6 +10,10 @@ import { selectionStartAnchor } from "@/components/editor/selection-start-anchor
 import { TableToolbar } from "@/components/editor/table-toolbar";
 import { createEditorExtensions } from "@/components/editor/extensions";
 import { useEditorAttachments } from "@/components/editor/use-editor-attachments";
+import { useShikiRefresh } from "@/components/editor/use-shiki-refresh";
+import { EditorImagePreview } from "@/components/editor/editor-image-preview";
+import { useEditorFileDrag } from "@/components/editor/use-editor-file-drag";
+import { useCodeBlockCopy } from "@/components/editor/use-code-block-copy";
 import { useEditorHighlighter } from "@/components/editor/use-editor-highlighter";
 import { useSlashMenuFlip } from "@/components/editor/use-slash-menu-flip";
 import { useMentionExtensions } from "@/components/editor/use-mention-extensions";
@@ -34,9 +38,7 @@ import {
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { SHIKI_CODEBLOCK_REFRESH_META } from "@/components/task/extensions/shiki-code-block";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogPopup } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
@@ -165,7 +167,6 @@ export default function CommentEditor({
   );
   const editorShellRef = useRef<HTMLDivElement | null>(null);
   const [uploadStatus, setUploadStatus] = useState("");
-  const dragDepthRef = useRef(0);
   const isSyncingRef = useRef(false);
   const hasHydratedRef = useRef(false);
   const latestValueRef = useRef(normalizeCommentMarkdown(value || ""));
@@ -187,19 +188,12 @@ export default function CommentEditor({
     useState<HoveredCodeBlock | null>(null);
   const hoveredCodeBlockElementRef = useRef<HTMLElement | null>(null);
   const codeLanguageHideTimeoutRef = useRef<number | null>(null);
-  const codeCopyResetTimeoutRef = useRef<number | null>(null);
   const [isCodeLanguageMenuOpen, setIsCodeLanguageMenuOpen] = useState(false);
-  const [isCodeCopied, setIsCodeCopied] = useState(false);
   const [embedComposer, setEmbedComposer] = useState<EmbedComposerState | null>(
     null,
   );
   const [embedComposerError, setEmbedComposerError] =
     useState<EmbedComposerErrorKey | null>(null);
-  const [isDragActive, setIsDragActive] = useState(false);
-  const [previewImage, setPreviewImage] = useState<{
-    src: string;
-    alt: string;
-  } | null>(null);
   const codeLanguages = useMemo(
     () =>
       CODE_LANG_VALUES.map((value) => ({
@@ -260,61 +254,8 @@ export default function CommentEditor({
 
   const canUploadFiles = Boolean(taskId || ensureTaskId || uploadAsset);
 
-  const hasFileDrag = useCallback((event: React.DragEvent<HTMLElement>) => {
-    return Array.from(event.dataTransfer?.items || []).some(
-      (item) => item.kind === "file",
-    );
-  }, []);
-
-  const handleShellDragEnter = useCallback(
-    (event: React.DragEvent<HTMLElement>) => {
-      if (readOnly || disabled || !canUploadFiles || !hasFileDrag(event)) {
-        return;
-      }
-      event.preventDefault();
-      dragDepthRef.current += 1;
-      setIsDragActive(true);
-    },
-    [canUploadFiles, disabled, hasFileDrag, readOnly],
-  );
-
-  const handleShellDragOver = useCallback(
-    (event: React.DragEvent<HTMLElement>) => {
-      if (readOnly || disabled || !canUploadFiles || !hasFileDrag(event)) {
-        return;
-      }
-      event.preventDefault();
-      event.dataTransfer.dropEffect = "copy";
-      if (!isDragActive) {
-        setIsDragActive(true);
-      }
-    },
-    [canUploadFiles, disabled, hasFileDrag, isDragActive, readOnly],
-  );
-
-  const handleShellDragLeave = useCallback(
-    (event: React.DragEvent<HTMLElement>) => {
-      if (readOnly || disabled || !canUploadFiles || !hasFileDrag(event)) {
-        return;
-      }
-      event.preventDefault();
-      dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
-      if (dragDepthRef.current === 0) {
-        setIsDragActive(false);
-      }
-    },
-    [canUploadFiles, disabled, hasFileDrag, readOnly],
-  );
-
-  const handleShellDrop = useCallback(
-    (event: React.DragEvent<HTMLElement>) => {
-      if (readOnly || disabled || !canUploadFiles || !hasFileDrag(event)) {
-        return;
-      }
-      dragDepthRef.current = 0;
-      setIsDragActive(false);
-    },
-    [canUploadFiles, disabled, hasFileDrag, readOnly],
+  const { isDragActive, dragHandlers } = useEditorFileDrag(
+    !readOnly && !disabled && canUploadFiles,
   );
 
   const slashCommands = useMemo<SlashCommand[]>(
@@ -656,63 +597,11 @@ export default function CommentEditor({
     };
   }, [editor, onAttachActionChange, openFilePicker]);
 
-  useEffect(() => {
-    if (!editor || !shikiHighlighter) return;
-    editor.view.dispatch(
-      editor.state.tr.setMeta(SHIKI_CODEBLOCK_REFRESH_META, true),
-    );
-  }, [editor, shikiHighlighter]);
-
-  useEffect(() => {
-    if (!editor || typeof document === "undefined") return;
-
-    const root = document.documentElement;
-    const refreshShikiTheme = () => {
-      editor.view.dispatch(
-        editor.state.tr.setMeta(SHIKI_CODEBLOCK_REFRESH_META, true),
-      );
-    };
-
-    const observer = new MutationObserver((mutations) => {
-      for (const mutation of mutations) {
-        if (mutation.attributeName === "class") {
-          refreshShikiTheme();
-          break;
-        }
-      }
-    });
-
-    observer.observe(root, { attributes: true, attributeFilter: ["class"] });
-    return () => {
-      observer.disconnect();
-    };
-  }, [editor]);
-
-  useEffect(() => {
-    // The editor instance can be destroyed and replaced while effects are
-    // flushing (e.g. Shiki resolving recreates it via useEditor deps). The
-    // next run attaches to the replacement instance.
-    if (!editor || editor.isDestroyed) return;
-
-    const handleImagePreviewClick = (event: MouseEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (!(target instanceof HTMLImageElement)) return;
-      if (!target.classList.contains("kaneo-editor-image")) return;
-
-      event.preventDefault();
-      setPreviewImage({
-        src: target.currentSrc || target.src,
-        alt: target.alt || t("activity:comment.editor.previewImageAlt"),
-      });
-    };
-
-    const dom = editor.view.dom;
-    dom.addEventListener("click", handleImagePreviewClick);
-
-    return () => {
-      dom.removeEventListener("click", handleImagePreviewClick);
-    };
-  }, [editor, t]);
+  useShikiRefresh(editor, shikiHighlighter);
+  const { isCodeCopied, copyHoveredCodeBlock } = useCodeBlockCopy(
+    editor,
+    hoveredCodeBlock?.nodePos,
+  );
 
   const updateSlashMenu = useCallback(
     (activeEditor: Editor) => {
@@ -874,17 +763,11 @@ export default function CommentEditor({
         slashMenuPosition === "fixed" || !shellRect
           ? rect.right - 12
           : rect.right - shellRect.left - 12;
-      setHoveredCodeBlock((current) => {
-        if (current?.nodePos !== nodeData.nodePos) {
-          setIsCodeCopied(false);
-        }
-
-        return {
-          language: nodeData.language.toLowerCase(),
-          nodePos: nodeData.nodePos,
-          top,
-          left,
-        };
+      setHoveredCodeBlock({
+        language: nodeData.language.toLowerCase(),
+        nodePos: nodeData.nodePos,
+        top,
+        left,
       });
       hoveredCodeBlockElementRef.current = element;
     },
@@ -1141,34 +1024,8 @@ export default function CommentEditor({
       if (codeLanguageHideTimeoutRef.current !== null) {
         window.clearTimeout(codeLanguageHideTimeoutRef.current);
       }
-      if (codeCopyResetTimeoutRef.current !== null) {
-        window.clearTimeout(codeCopyResetTimeoutRef.current);
-      }
     };
   }, []);
-
-  const copyHoveredCodeBlock = useCallback(async () => {
-    if (!editor || !hoveredCodeBlock) return;
-    const node = editor.state.doc.nodeAt(hoveredCodeBlock.nodePos);
-    if (node?.type.name !== "codeBlock") return;
-
-    const content = node.textContent || "";
-    if (!content) return;
-
-    try {
-      await navigator.clipboard.writeText(content);
-      setIsCodeCopied(true);
-      if (codeCopyResetTimeoutRef.current !== null) {
-        window.clearTimeout(codeCopyResetTimeoutRef.current);
-      }
-      codeCopyResetTimeoutRef.current = window.setTimeout(() => {
-        setIsCodeCopied(false);
-        codeCopyResetTimeoutRef.current = null;
-      }, 1400);
-    } catch (_error) {
-      // ignore clipboard write failures
-    }
-  }, [editor, hoveredCodeBlock]);
 
   return (
     <section
@@ -1184,10 +1041,7 @@ export default function CommentEditor({
         readOnly && "kaneo-comment-editor-shell-readonly",
         className,
       )}
-      onDragEnter={handleShellDragEnter}
-      onDragOver={handleShellDragOver}
-      onDragLeave={handleShellDragLeave}
-      onDrop={handleShellDrop}
+      {...dragHandlers}
     >
       {!readOnly && (
         <span className="sr-only" role="status">
@@ -1626,28 +1480,10 @@ export default function CommentEditor({
           <span>{t("activity:comment.editor.dropImageToUpload")}</span>
         </div>
       )}
-      <Dialog
-        open={Boolean(previewImage)}
-        onOpenChange={(open) => {
-          if (!open) setPreviewImage(null);
-        }}
-      >
-        <DialogPopup
-          className="w-auto max-w-6xl border-0 bg-transparent p-0 shadow-none before:hidden"
-          showCloseButton={false}
-          bottomStickOnMobile={false}
-        >
-          {previewImage && (
-            <div className="flex max-h-[90vh] items-center justify-center">
-              <img
-                src={previewImage.src}
-                alt={previewImage.alt}
-                className="max-h-[85vh] max-w-[92vw] rounded-xl border border-white/12 bg-black/30 object-contain shadow-2xl"
-              />
-            </div>
-          )}
-        </DialogPopup>
-      </Dialog>
+      <EditorImagePreview
+        editor={editor}
+        fallbackAlt={t("activity:comment.editor.previewImageAlt")}
+      />
     </section>
   );
 }

@@ -1,11 +1,7 @@
 import { Option, Result } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 import type { ProjectRecord } from "../api/project-writes.js";
-import {
-  buildProjectUpdate,
-  describeEdits,
-  parseProjectEdits,
-} from "./project-edits.js";
+import { buildProjectUpdate, parseProjectEdits } from "./project-edits.js";
 
 const none = {
   name: Option.none<string>(),
@@ -29,10 +25,7 @@ const current: ProjectRecord = {
 
 describe("parseProjectEdits", () => {
   it("needs at least one change", () => {
-    const result = parseProjectEdits(none);
-    expect(Result.isFailure(result) && result.failure.message).toBe(
-      "Nothing to change.",
-    );
+    expect(Result.isFailure(parseProjectEdits(none))).toBe(true);
   });
 
   it("refuses --public with --private", () => {
@@ -56,7 +49,7 @@ describe("parseProjectEdits", () => {
       Result.getOrThrow(
         parseProjectEdits({
           ...none,
-          key: Option.some("web"),
+          key: Option.some(" web "),
           icon: Option.some("folder-kanban"),
         }),
       ),
@@ -68,21 +61,31 @@ describe("parseProjectEdits", () => {
       Result.isFailure(parseProjectEdits({ ...none, name: Option.some("  ") })),
     ).toBe(true);
   });
-
-  it("keeps an empty description, which clears it", () => {
-    expect(
-      Result.getOrThrow(
-        parseProjectEdits({ ...none, description: Option.some("") }),
-      ),
-    ).toEqual({ description: "" });
-  });
 });
 
 describe("buildProjectUpdate", () => {
-  it("sends every field back unchanged except the edited ones", () => {
-    expect(
-      buildProjectUpdate(current, { name: "Web", isPublic: true }),
-    ).toEqual({
+  it("can clear the description and make a public project private", () => {
+    const edits = Result.getOrThrow(
+      parseProjectEdits({
+        ...none,
+        description: Option.some(""),
+        private: true,
+      }),
+    );
+    expect(buildProjectUpdate({ ...current, isPublic: true }, edits)).toEqual({
+      name: "Kaneo Web",
+      icon: "Rocket",
+      slug: "KAN",
+      description: "",
+      isPublic: false,
+    });
+  });
+
+  it("preserves unspecified fields when making a project public", () => {
+    const edits = Result.getOrThrow(
+      parseProjectEdits({ ...none, name: Option.some(" Web "), public: true }),
+    );
+    expect(buildProjectUpdate(current, edits)).toEqual({
       name: "Web",
       icon: "Rocket",
       slug: "KAN",
@@ -104,13 +107,5 @@ describe("buildProjectUpdate", () => {
       description: "",
       isPublic: false,
     });
-  });
-});
-
-describe("describeEdits", () => {
-  it("lists the changed fields", () => {
-    expect(describeEdits({ name: "Web", key: "WEB", isPublic: false })).toBe(
-      "name, key, now private",
-    );
   });
 });

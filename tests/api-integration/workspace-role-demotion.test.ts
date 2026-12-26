@@ -1,5 +1,6 @@
 import { beforeEach, expect, it } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
+import { insertFixture } from "./helpers/fixtures";
 import { createApp } from "../../apps/api/src/index";
 import { defaultRolePayloads } from "../../packages/permissions/src";
 import { resetTestDatabase } from "./helpers/database";
@@ -35,15 +36,12 @@ beforeEach(() => resetTestDatabase());
 it("revokes provider administrative permissions after the owner saves an empty role", async () => {
   const owner = await signup("owner@example.com");
   const admin = await signup("admin@example.com");
-  const [workspace] = await db
-    .insert(schema.workspaceTable)
-    .values({
-      id: "role-workspace",
-      name: "Workspace",
-      slug: "roles",
-      createdAt: new Date(),
-    })
-    .returning();
+  const workspace = await insertFixture(schema.workspaceTable, {
+    id: "role-workspace",
+    name: "Workspace",
+    slug: "roles",
+    createdAt: new Date(),
+  });
   await db.insert(schema.workspaceUserTable).values([
     {
       workspaceId: workspace.id,

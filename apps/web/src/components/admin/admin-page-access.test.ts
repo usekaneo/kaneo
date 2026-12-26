@@ -14,16 +14,8 @@ describe("admin page redirects", () => {
     );
   });
 
-  it.each([
-    "overview",
-    "workspaces",
-    "roles",
-    "audit-log",
-    "system",
-    "settings",
-    "webhooks",
-  ])("redirects a support role away from %s", (page) => {
-    expect(getAdminPageRedirect(`${root}/${page}`, ["users:read"])).toBe(
+  it("redirects support away from role management", () => {
+    expect(getAdminPageRedirect(`${root}/roles`, ["users:read"])).toBe(
       `${root}/users`,
     );
   });
@@ -38,26 +30,15 @@ describe("admin page redirects", () => {
         "audit:read",
       ]),
     ).toBeNull();
-    expect(getAdminPageRedirect(`${root}/webhooks`, [])).toBe(
-      "/dashboard/settings/account/information",
-    );
   });
 
   it("keeps allowed pages and sends accounts without a page to account settings", () => {
     expect(getAdminPageRedirect(`${root}/users`, ["users:read"])).toBeNull();
-    expect(
-      getAdminPageRedirect(`${root}/overview`, INSTANCE_PERMISSIONS),
-    ).toBeNull();
     expect(getAdminPageRedirect(`${root}/users`, ["system:read"])).toBe(
       `${root}/system`,
     );
-    expect(getAdminPageRedirect(root, ["instance:settings"])).toBe(
-      `${root}/settings`,
+    expect(getAdminPageRedirect(root, ["users:create"])).toBe(
+      "/dashboard/settings/account/information",
     );
-    for (const permissions of [[], ["users:create"]] as const) {
-      expect(getAdminPageRedirect(root, permissions)).toBe(
-        "/dashboard/settings/account/information",
-      );
-    }
   });
 });

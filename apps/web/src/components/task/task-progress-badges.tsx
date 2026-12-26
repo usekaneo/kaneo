@@ -15,7 +15,9 @@ export function TaskProgressBadges({
   asText?: boolean;
 }) {
   const { t } = useTranslation();
-  const { showTaskItemCounts } = useUserPreferencesStore();
+  const showTaskItemCounts = useUserPreferencesStore(
+    (state) => state.showTaskItemCounts,
+  );
   const checklist = useMemo(
     () =>
       showTaskItemCounts && !task.descriptionDeferred

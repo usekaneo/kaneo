@@ -14,6 +14,7 @@ import {
   it,
   vi,
 } from "vite-plus/test";
+import { toast } from "@/lib/toast";
 import queryClient from "@/query-client";
 import { Route } from "./accept.$inviteId";
 
@@ -28,16 +29,8 @@ const m = vi.hoisted(() => ({
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => options,
-  Link: ({
-    children,
-    className,
-  }: {
-    children: ReactNode;
-    className?: string;
-  }) => (
-    <a className={className} href="/">
-      {children}
-    </a>
+  Link: ({ children, to }: { children: ReactNode; to: string }) => (
+    <a href={to}>{children}</a>
   ),
   useNavigate: () => m.navigate,
   useParams: () => ({ inviteId: "invitation-1" }),
@@ -91,6 +84,7 @@ beforeEach(() => {
     error: null,
   });
   m.signOut.mockResolvedValue({});
+  m.setActive.mockResolvedValue({ error: null });
 });
 afterEach(() => {
   cleanup();
@@ -119,55 +113,34 @@ describe("signed-out invitee", () => {
       search: { invitationId: "invitation-1", email: "invitee@kaneo.test" },
     });
   });
-  it("lets the translated create-account button wrap for signed-out invitees", () => {
-    render(<AcceptInvitation />);
-    const button = screen.getByRole("button", {
-      name: "auth:invitation.createAccount",
-    });
-    expect(button).toHaveClass("whitespace-normal", "h-auto", "sm:h-auto");
-  });
 });
 
 describe("signed-in invitee", () => {
-  it.each([
-    [invitation.email, "auth:invitation.join"],
-    ["other@example.com", "auth:invitation.switchAccount"],
-  ])("lets translated invitation actions wrap for %s", (email, action) => {
-    m.session = { data: { user: { email } }, isPending: false };
-    render(<AcceptInvitation />);
-
-    const primary = screen.getByRole("button", { name: action });
-    const later = screen.getByRole("link", { name: "auth:invitation.notNow" });
-    expect(primary.parentElement).toHaveClass("flex-wrap");
-    for (const control of [primary, later]) {
-      expect(control).toHaveClass("whitespace-normal", "h-auto", "sm:h-auto");
-    }
-  });
-
-  it("joins the workspace when the invited email is signed in", async () => {
+  it("does not navigate to a workspace that failed to activate", async () => {
     m.session = {
-      data: { user: { email: "Invitee@kaneo.test", name: "Invitee" } },
+      data: { user: { email: invitation.email, name: "Invitee" } },
       isPending: false,
     };
+    m.setActive.mockResolvedValue({
+      error: { message: "Workspace unavailable" },
+    });
     render(<AcceptInvitation />);
     fireEvent.click(
       screen.getByRole("button", { name: "auth:invitation.join" }),
     );
     await waitFor(() =>
-      expect(m.navigate).toHaveBeenCalledWith({
-        to: "/dashboard/workspace/$workspaceId",
-        params: { workspaceId: "workspace-1" },
-      }),
+      expect(toast.error).toHaveBeenCalledWith("Workspace unavailable"),
     );
-    expect(m.acceptInvitation).toHaveBeenCalledWith({
-      invitationId: "invitation-1",
-    });
     expect(m.setActive).toHaveBeenCalledWith({ organizationId: "workspace-1" });
+    expect(m.navigate).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
-  it("refreshes only the recipient's pending invitations after joining by link", async () => {
+  it("opens the joined workspace and refreshes only the recipient's invitations", async () => {
     m.session = {
-      data: { user: { email: invitation.email, name: "Invitee" } },
+      data: {
+        user: { email: invitation.email.toUpperCase(), name: "Invitee" },
+      },
       isPending: false,
     };
     const queryKey = ["invitations", "pending", invitation.email];
@@ -184,10 +157,23 @@ describe("signed-in invitee", () => {
     });
 
     render(<AcceptInvitation />);
+    expect(
+      screen.getByRole("link", { name: "auth:invitation.notNow" }),
+    ).toHaveAttribute("href", "/dashboard");
     fireEvent.click(
       screen.getByRole("button", { name: "auth:invitation.join" }),
     );
 
+    await waitFor(() =>
+      expect(m.navigate).toHaveBeenCalledWith({
+        to: "/dashboard/workspace/$workspaceId",
+        params: { workspaceId: "workspace-1" },
+      }),
+    );
+    expect(m.acceptInvitation).toHaveBeenCalledWith({
+      invitationId: invitation.id,
+    });
+    expect(m.setActive).toHaveBeenCalledWith({ organizationId: "workspace-1" });
     await waitFor(() =>
       expect(queryClient.getQueryData(queryKey)).toEqual([remaining]),
     );
@@ -219,7 +205,7 @@ describe("signed-in invitee", () => {
 });
 
 describe("unusable invitations", () => {
-  it("names the inviter when the invitation expired", () => {
+  it("offers no join action for an expired invitation", () => {
     m.details = {
       data: {
         valid: false,
@@ -234,7 +220,7 @@ describe("unusable invitations", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("explains an invitation that was accepted or canceled", () => {
+  it("explains a canceled invitation", () => {
     m.details = {
       data: { valid: false, error: "This invitation has been canceled" },
       isLoading: false,

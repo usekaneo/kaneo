@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import { LegalSection } from "@/components/landing/legal-section";
 import { Footer } from "@/components/landing/footer";
 import { Navbar } from "@/components/landing/navbar";
 import { PageIntro } from "@/components/landing/page-intro";
@@ -13,17 +13,6 @@ export const metadata: Metadata = withSocialMetadata({
     canonical: "/terms",
   },
 });
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="grid gap-3 border-t border-border/50 py-10 md:grid-cols-[260px_1fr] md:gap-10">
-      <h2 className="font-medium text-base">{title}</h2>
-      <div className="space-y-4 text-foreground/85 text-sm leading-relaxed">
-        {children}
-      </div>
-    </section>
-  );
-}
 
 export default function TermsPage() {
   return (
@@ -50,7 +39,7 @@ export default function TermsPage() {
               </p>
             </PageIntro>
 
-            <Section title="1. The service">
+            <LegalSection title="1. The service">
               <p>
                 Kaneo Cloud is a hosted version of the open-source Kaneo project
                 management application. We operate the infrastructure, apply
@@ -58,18 +47,18 @@ export default function TermsPage() {
                 improve or modify the service over time; we will not materially
                 reduce core functionality of a paid plan during a paid period.
               </p>
-            </Section>
+            </LegalSection>
 
-            <Section title="2. Accounts">
+            <LegalSection title="2. Accounts">
               <p>
                 You must provide accurate information and keep your account
                 credentials secure. You are responsible for activity under your
                 account and for content your workspace members create. You must
                 be at least 16 years old to use the service.
               </p>
-            </Section>
+            </LegalSection>
 
-            <Section title="3. Plans, billing, and trials">
+            <LegalSection title="3. Plans, billing, and trials">
               <p>
                 Current prices are listed on our{" "}
                 <a
@@ -92,27 +81,27 @@ export default function TermsPage() {
                 access for at least 12 months from that introduction, and we
                 will give at least 6 months notice before their terms change.
               </p>
-            </Section>
+            </LegalSection>
 
-            <Section title="4. Your content">
+            <LegalSection title="4. Your content">
               <p>
                 Content you create in Kaneo Cloud belongs to you. You grant us
                 only the rights needed to host, back up, and display it to you
                 and the people you share it with. You can export your data at
                 any time, including for migration to a self-hosted installation.
               </p>
-            </Section>
+            </LegalSection>
 
-            <Section title="5. Acceptable use">
+            <LegalSection title="5. Acceptable use">
               <p>
                 Don’t use the service to break the law, infringe others’ rights,
                 distribute malware, send spam, or attempt to disrupt the service
                 or access other customers’ data. We may suspend accounts that
                 do, after notice where practical.
               </p>
-            </Section>
+            </LegalSection>
 
-            <Section title="6. Availability and support">
+            <LegalSection title="6. Availability and support">
               <p>
                 We aim for high availability and maintain monitoring and daily
                 backups, but the service is provided without a formal uptime
@@ -125,9 +114,9 @@ export default function TermsPage() {
                 </a>
                 .
               </p>
-            </Section>
+            </LegalSection>
 
-            <Section title="7. Disclaimer and liability">
+            <LegalSection title="7. Disclaimer and liability">
               <p>
                 The service is provided “as is” without warranties of any kind,
                 to the extent permitted by law. Our total liability for any
@@ -136,9 +125,9 @@ export default function TermsPage() {
                 indirect or consequential damages, or for loss of data you have
                 not given us a reasonable opportunity to help recover.
               </p>
-            </Section>
+            </LegalSection>
 
-            <Section title="8. Termination">
+            <LegalSection title="8. Termination">
               <p>
                 You may delete your account at any time. We may terminate or
                 suspend accounts that violate these terms. If we ever
@@ -146,16 +135,16 @@ export default function TermsPage() {
                 and provide a data export path. The open-source, self-hosted
                 edition of Kaneo will always remain available.
               </p>
-            </Section>
+            </LegalSection>
 
-            <Section title="9. Changes and governing law">
+            <LegalSection title="9. Changes and governing law">
               <p>
                 We may update these terms; material changes will be announced to
                 registered users by email at least 30 days in advance. These
                 terms are governed by the laws of Macedonia, without affecting
                 mandatory consumer protections of your country of residence.
               </p>
-            </Section>
+            </LegalSection>
           </div>
         </section>
       </main>

@@ -1,5 +1,5 @@
+import { toIsoDate } from "../dates.js";
 import { mapDueDate } from "../map-due-date.js";
-import { toIsoDate } from "../markdown.js";
 import type {
   ImportedColumn,
   ImportedComment,
@@ -30,7 +30,7 @@ const PRIORITIES: ImportedPriority[] = [
 
 const RELATION_TYPES: ImportedRelationType[] = ["subtask", "blocks", "related"];
 
-export const UNKNOWN_AUTHOR = "Unknown user";
+const UNKNOWN_AUTHOR = "Unknown user";
 
 export function mapPriority(
   value: string | null | undefined,
@@ -68,7 +68,7 @@ export function collectLabels(tasks: KaneoBoardTask[]): ImportedLabel[] {
   return [...labels.values()];
 }
 
-export function mapAssignee(
+function mapAssignee(
   task: KaneoBoardTask,
   members: Map<string, KaneoMember>,
 ): ImportedPerson | undefined {
@@ -116,9 +116,7 @@ export function mapTask(
   };
 }
 
-export function commentActivities(
-  activities: KaneoActivity[],
-): KaneoActivity[] {
+function commentActivities(activities: KaneoActivity[]): KaneoActivity[] {
   return activities
     .filter(
       (activity) => activity.type === "comment" && activity.content?.trim(),
@@ -142,7 +140,7 @@ export function needsAuthorNames(
   );
 }
 
-export function commentAuthor(
+function commentAuthor(
   activity: KaneoActivity,
   members: Map<string, KaneoMember>,
   names: Map<string, string>,

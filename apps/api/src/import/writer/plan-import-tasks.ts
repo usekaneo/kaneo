@@ -74,7 +74,7 @@ function planDueDate({ dueDate, dueDateTimeZone }: ImportedTask) {
   }
 }
 
-export function importPriority(priority: string): string {
+function importPriority(priority: string): string {
   return (VALID_PRIORITIES as readonly string[]).includes(priority)
     ? priority
     : "no-priority";

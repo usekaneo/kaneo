@@ -14,7 +14,7 @@ import {
   RotateCcwClock,
   Server,
 } from "lucide-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   KeyboardAvoidingView,
@@ -116,11 +116,11 @@ export default function SignInScreen() {
       setConfig(cfg);
     });
 
-  const probeCloud = () => {
+  const probeCloud = useCallback(() => {
     const apply = (cfg: InstanceConfig) =>
       modeRef.current === "cloud" && setConfig(cfg);
     void auth.probe(CLOUD_URL).then(apply, () => apply({ isCloud: true }));
-  };
+  }, []);
   const changeMode = (next: "cloud" | "self") => {
     modeRef.current = next;
     probeRef.current++;
@@ -133,11 +133,8 @@ export default function SignInScreen() {
   // Kaneo Cloud needs no address; check its sign-in options right away.
   const [initialMode] = useState(mode);
   useEffect(() => {
-    if (initialMode !== "cloud") return;
-    const apply = (cfg: InstanceConfig) =>
-      modeRef.current === "cloud" && setConfig(cfg);
-    void auth.probe(CLOUD_URL).then(apply, () => apply({ isCloud: true }));
-  }, [initialMode]);
+    if (initialMode === "cloud") probeCloud();
+  }, [initialMode, probeCloud]);
 
   const back = () => {
     setError(null);
@@ -218,7 +215,6 @@ export default function SignInScreen() {
           ) : null}
           {step === "otp" && serverUrl ? (
             <OtpStep
-              serverUrl={serverUrl}
               email={otpEmail}
               loading={loading}
               error={error}
@@ -578,7 +574,6 @@ function OtpStep({
   onSend,
   onResend,
 }: {
-  serverUrl: string;
   email: string;
   loading: boolean;
   error: string | null;

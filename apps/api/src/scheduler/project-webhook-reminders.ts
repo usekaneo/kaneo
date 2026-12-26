@@ -96,7 +96,7 @@ export async function checkProjectWebhookReminders(): Promise<{
         if (!sentRecord) continue;
 
         const delivered = await sendDueDateReminder(
-          config,
+          { integrationId: integration.id, config },
           task.id,
           integration.projectId,
           remaining,

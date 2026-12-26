@@ -20,14 +20,26 @@ const members = Array.from({ length: QUICK_FILTER_LIMIT + 2 }, (_, i) => ({
 it("toggles a person on and off and marks the selection", () => {
   const onToggle = vi.fn();
   const { rerender } = render(
-    <AssigneeQuickFilter members={members} selected={[]} onToggle={onToggle} />,
+    <AssigneeQuickFilter
+      members={[...members].reverse()}
+      currentUserId="u2"
+      selected={[]}
+      onToggle={onToggle}
+    />,
   );
-  fireEvent.click(screen.getByRole("button", { name: "User 1" }));
-  expect(onToggle).toHaveBeenCalledWith("u1");
+  const people = screen.getAllByRole("button", { name: /^User / });
+  expect(people[0]).toHaveAccessibleName("User 2");
+  expect(people[1]).toHaveAccessibleName("User 0");
+  expect(people[2]).toHaveAccessibleName("User 1");
+  const person = people[2];
+  expect(person).toHaveAttribute("aria-pressed", "false");
+  fireEvent.click(person);
+  expect(onToggle).toHaveBeenCalledExactlyOnceWith("u1");
 
   rerender(
     <AssigneeQuickFilter
       members={members}
+      currentUserId="u2"
       selected={["u1"]}
       onToggle={onToggle}
     />,
@@ -37,12 +49,13 @@ it("toggles a person on and off and marks the selection", () => {
     "true",
   );
   fireEvent.click(screen.getByRole("button", { name: "User 1" }));
+  expect(onToggle).toHaveBeenCalledTimes(2);
   expect(onToggle).toHaveBeenLastCalledWith("u1");
 });
 
 it("keeps the rest reachable behind a +N popover", async () => {
   const onToggle = vi.fn();
-  render(
+  const { rerender } = render(
     <AssigneeQuickFilter members={members} selected={[]} onToggle={onToggle} />,
   );
   expect(
@@ -55,29 +68,22 @@ it("keeps the rest reachable behind a +N popover", async () => {
     screen.getByRole("button", { name: "tasks:boardFilters.moreMembers:2" }),
   );
   fireEvent.click(await screen.findByRole("button", { name: last }));
-  expect(onToggle).toHaveBeenCalledWith(`u${QUICK_FILTER_LIMIT + 1}`);
-});
+  const id = `u${QUICK_FILTER_LIMIT + 1}`;
+  expect(onToggle).toHaveBeenCalledExactlyOnceWith(id);
 
-it("shows a selected person in the row even past the limit", () => {
-  const last = `u${QUICK_FILTER_LIMIT + 1}`;
-  render(
+  rerender(
     <AssigneeQuickFilter
       members={members}
-      selected={[last]}
-      onToggle={vi.fn()}
+      selected={[id]}
+      onToggle={onToggle}
     />,
   );
-  expect(
-    screen.getByRole("button", { name: `User ${QUICK_FILTER_LIMIT + 1}` }),
-  ).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: last })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(screen.getByRole("button", { name: "User 0" })).toBeVisible();
   expect(
     screen.getByRole("button", { name: "tasks:boardFilters.moreMembers:1" }),
   ).toBeInTheDocument();
-});
-
-it("renders nothing without members", () => {
-  const { container } = render(
-    <AssigneeQuickFilter members={[]} selected={[]} onToggle={vi.fn()} />,
-  );
-  expect(container).toBeEmptyDOMElement();
 });

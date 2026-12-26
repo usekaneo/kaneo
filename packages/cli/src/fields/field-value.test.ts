@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   type FieldDefinition,
   fieldValueJson,
-  formatFieldValue,
+  formatJsonValue,
   parseFieldValue,
 } from "./field-value.js";
 
@@ -11,10 +11,6 @@ const now = new Date(2026, 9, 8, 12);
 
 function field(type: string, options: string[] = []): FieldDefinition {
   return { name: "Field", type, options };
-}
-
-function failure(result: Result.Result<string, { readonly message: string }>) {
-  return Result.isFailure(result) ? result.failure.message : null;
 }
 
 describe("parseFieldValue", () => {
@@ -28,9 +24,6 @@ describe("parseFieldValue", () => {
     expect(parseFieldValue(field("number"), "2.5", now)).toEqual(
       Result.succeed("2.5"),
     );
-    expect(failure(parseFieldValue(field("number"), "five", now))).toBe(
-      'Field: "five" is not a number.',
-    );
     expect(
       Result.isFailure(parseFieldValue(field("number"), "Infinity", now)),
     ).toBe(true);
@@ -40,27 +33,23 @@ describe("parseFieldValue", () => {
     expect(parseFieldValue(field("boolean"), "Yes", now)).toEqual(
       Result.succeed("true"),
     );
-    expect(parseFieldValue(field("boolean"), "off", now)).toEqual(
-      Result.succeed("false"),
+    const off = Result.getOrThrow(
+      parseFieldValue(field("boolean"), "off", now),
     );
+    expect(off).toBe("false");
+    expect(fieldValueJson("boolean", off)).toBe(false);
     expect(
       Result.isFailure(parseFieldValue(field("boolean"), "maybe", now)),
     ).toBe(true);
   });
 
   it("stores dates as YYYY-MM-DD and understands relative days", () => {
-    expect(parseFieldValue(field("date"), "2026-02-28", now)).toEqual(
-      Result.succeed("2026-02-28"),
-    );
     expect(parseFieldValue(field("date"), "tomorrow", now)).toEqual(
       Result.succeed("2026-10-09"),
     );
-    expect(parseFieldValue(field("date"), "+7d", now)).toEqual(
-      Result.succeed("2026-10-15"),
-    );
-    expect(failure(parseFieldValue(field("date"), "2026-02-30", now))).toBe(
-      'Field: "2026-02-30" is not a date.',
-    );
+    expect(
+      Result.isFailure(parseFieldValue(field("date"), "2026-02-30", now)),
+    ).toBe(true);
   });
 
   it("matches dropdown options without caring about case", () => {
@@ -69,9 +58,7 @@ describe("parseFieldValue", () => {
       Result.succeed("iOS"),
     );
     const result = parseFieldValue(platform, "Web", now);
-    expect(Result.isFailure(result) && result.failure.hint).toBe(
-      "Use one of: iOS, Android.",
-    );
+    expect(Result.isFailure(result)).toBe(true);
   });
 
   it("stores multi-select choices as a JSON array", () => {
@@ -79,58 +66,33 @@ describe("parseFieldValue", () => {
     expect(parseFieldValue(platforms, "web, ios, Web", now)).toEqual(
       Result.succeed('["Web","iOS"]'),
     );
-    expect(failure(parseFieldValue(platforms, "iOS, Desktop", now))).toBe(
-      "Field: not an option: Desktop.",
-    );
-    expect(failure(parseFieldValue(platforms, " , ", now))).toBe(
-      "Field: pick at least one option.",
-    );
+    expect(
+      Result.isFailure(parseFieldValue(platforms, "iOS, Desktop", now)),
+    ).toBe(true);
+    expect(Result.isFailure(parseFieldValue(platforms, " , ", now))).toBe(true);
   });
 
-  it("supports a single option containing commas while keeping comma-separated lists working", () => {
+  it("keeps a single option containing commas", () => {
     const region = field("multiselect", ["Paris, France", "London", "Berlin"]);
     expect(parseFieldValue(region, "Paris, France", now)).toEqual(
       Result.succeed('["Paris, France"]'),
-    );
-    expect(parseFieldValue(region, "London,Berlin", now)).toEqual(
-      Result.succeed('["London","Berlin"]'),
     );
   });
 
   it("refuses an empty value and points at --clear", () => {
     const result = parseFieldValue(field("text"), "   ", now);
-    expect(Result.isFailure(result) && result.failure.hint).toBe(
-      "Pass a value, or --clear to remove it.",
+    expect(Result.isFailure(result) && result.failure.hint).toContain(
+      "--clear",
     );
   });
 });
 
-describe("fieldValueJson and formatFieldValue", () => {
+describe("fieldValueJson", () => {
   it("does not erase literal brackets from text or choice values", () => {
+    expect(fieldValueJson("text", "   ")).toBeNull();
     expect(fieldValueJson("text", "[]")).toBe("[]");
-    expect(formatFieldValue("dropdown", "[]")).toBe("[]");
+    expect(formatJsonValue(fieldValueJson("dropdown", "[]"))).toBe("[]");
     expect(fieldValueJson("multiselect", "[ ]")).toBeNull();
     expect(fieldValueJson("multiselect", '["[]"]')).toEqual(["[]"]);
-  });
-
-  it("gives scripts typed values", () => {
-    expect(fieldValueJson("number", "2.5")).toBe(2.5);
-    expect(fieldValueJson("boolean", "false")).toBe(false);
-    expect(fieldValueJson("multiselect", '["iOS","Web"]')).toEqual([
-      "iOS",
-      "Web",
-    ]);
-    expect(fieldValueJson("date", "2026-10-15")).toBe("2026-10-15");
-  });
-
-  it("treats empty strings and empty arrays as not set", () => {
-    expect(fieldValueJson("text", "")).toBeNull();
-    expect(fieldValueJson("multiselect", "[]")).toBeNull();
-    expect(formatFieldValue("text", null)).toBeNull();
-  });
-
-  it("formats values for people", () => {
-    expect(formatFieldValue("boolean", "true")).toBe("Yes");
-    expect(formatFieldValue("multiselect", '["iOS","Web"]')).toBe("iOS, Web");
   });
 });

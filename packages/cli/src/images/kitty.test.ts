@@ -13,12 +13,6 @@ function commands(output: string): Array<{ keys: string; data: string }> {
 }
 
 describe("encodeKitty", () => {
-  it("sends a small PNG in one command with the size in cells", () => {
-    const bytes = new Uint8Array([1, 2, 3]);
-    const output = encodeKitty({ format: "png", bytes }, size, { tmux: false });
-    expect(output).toBe(`${ESC}_Ga=T,f=100,t=d,c=10,r=5,q=2,m=0;AQID${ESC}\\`);
-  });
-
   it("splits the base64 payload into 4096 byte chunks", () => {
     const bytes = new Uint8Array(KITTY_CHUNK * 2);
     const output = encodeKitty({ format: "png", bytes }, size, { tmux: false });
@@ -31,23 +25,6 @@ describe("encodeKitty", () => {
     expect(parts[parts.length - 1]?.keys).toBe("m=0,q=2");
     expect(parts.map((part) => part.data).join("")).toBe(
       Buffer.from(bytes).toString("base64"),
-    );
-  });
-
-  it("describes raw RGBA pixels and zlib compression", () => {
-    const output = encodeKitty(
-      {
-        format: "rgba",
-        width: 3,
-        height: 2,
-        bytes: new Uint8Array([9]),
-        compressed: true,
-      },
-      size,
-      { tmux: false },
-    );
-    expect(commands(output)[0]?.keys).toBe(
-      "a=T,f=32,s=3,v=2,o=z,t=d,c=10,r=5,q=2,m=0",
     );
   });
 

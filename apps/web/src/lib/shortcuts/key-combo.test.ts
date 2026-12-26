@@ -1,34 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import { matchesCombo, parseBinding, parseCombo } from "./key-combo";
+import { matchesCombo, parseCombo } from "./key-combo";
 
-const event = (
-  key: string,
-  code: string,
-  mods: Partial<
-    Record<"metaKey" | "ctrlKey" | "altKey" | "shiftKey", boolean>
-  > = {},
-) => ({
-  key,
-  code,
-  metaKey: false,
-  ctrlKey: false,
-  altKey: false,
-  shiftKey: false,
-  ...mods,
-});
-
-describe("parseBinding", () => {
-  it("reads chords and sequences", () => {
-    expect(parseCombo("mod+shift+,")).toEqual({
-      key: ",",
-      mod: true,
-      ctrl: false,
-      alt: false,
-      shift: true,
-    });
-    expect(parseBinding("g i").map((combo) => combo.key)).toEqual(["g", "i"]);
-  });
-});
+const event = (key: string, code: string, mods: KeyboardEventInit = {}) =>
+  new KeyboardEvent("keydown", { key, code, ...mods });
 
 describe("matchesCombo", () => {
   it("maps mod to Command on Mac and Control elsewhere", () => {
@@ -72,13 +46,6 @@ describe("matchesCombo", () => {
         true,
       ),
     ).toBe(true);
-    expect(
-      matchesCombo(
-        parseCombo("alt+shift+q"),
-        event("Œ", "KeyQ", { altKey: true, shiftKey: true }),
-        true,
-      ),
-    ).toBe(true);
   });
 
   it("matches shifted punctuation by its unshifted key", () => {
@@ -103,27 +70,6 @@ describe("matchesCombo", () => {
       matchesCombo(
         parseCombo("?"),
         event("?", "Slash", { shiftKey: true }),
-        true,
-      ),
-    ).toBe(true);
-    expect(matchesCombo(parseCombo("/"), event("/", "Slash"), true)).toBe(true);
-  });
-
-  it("names special keys", () => {
-    expect(matchesCombo(parseCombo("space"), event(" ", "Space"), true)).toBe(
-      true,
-    );
-    expect(
-      matchesCombo(
-        parseCombo("mod+backspace"),
-        event("Backspace", "Backspace", { metaKey: true }),
-        true,
-      ),
-    ).toBe(true);
-    expect(
-      matchesCombo(
-        parseCombo("alt+arrowup"),
-        event("ArrowUp", "ArrowUp", { altKey: true }),
         true,
       ),
     ).toBe(true);

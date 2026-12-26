@@ -34,6 +34,7 @@ import {
 } from "../../apps/api/src/ws";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -68,7 +69,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
 });
 
-const webhookUrl = "https://example.com/hooks/kaneo";
+const webhookUrl = "https://outgoing.example.test/hooks/kaneo";
 const events = { taskDescriptionChanged: true, taskTitleChanged: true };
 
 async function fixture(types = ["generic-webhook"]) {
@@ -88,10 +89,11 @@ async function fixture(types = ["generic-webhook"]) {
       }),
     })),
   );
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({ projectId: project.id, title: "Test", description: "Original" })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "Test",
+    description: "Original",
+  });
   const save = (description: string, currentUserId = user.id) =>
     updateTaskDescription({ id: task!.id, description, currentUserId });
   return { save, task: task!, user, other, project, workspace };
@@ -174,14 +176,11 @@ it("keeps mentions, activity and title notifications immediate on a mixed edit",
 
 it("separates tasks and preserves a null baseline and an explicit clear", async () => {
   const { save, project, task, user } = await fixture();
-  const [second] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      number: 2,
-      title: "Second",
-    })
-    .returning();
+  const second = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    number: 2,
+    title: "Second",
+  });
   await save("intermediate");
   for (const description of ["temp", "finished"]) {
     await updateTaskDescription({
@@ -301,7 +300,7 @@ it.each([
     "reconnected",
     {
       config: JSON.stringify({
-        webhookUrl: "https://example.com/other",
+        webhookUrl: "https://outgoing.example.test/other",
         events,
       }),
     },

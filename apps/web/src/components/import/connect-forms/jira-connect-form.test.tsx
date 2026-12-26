@@ -10,7 +10,7 @@ vi.mock("react-i18next", () => ({
 afterEach(cleanup);
 
 describe("JiraConnectForm", () => {
-  it("collects the site URL, email and token", () => {
+  it("collects Jira credentials and links to the API token page", () => {
     const onChange = vi.fn();
     render(
       <JiraConnectForm
@@ -40,25 +40,13 @@ describe("JiraConnectForm", () => {
     expect(onChange).toHaveBeenCalledWith({ email: "ana@example.com" });
     expect(onChange).toHaveBeenCalledWith({ token: "jira-token" });
     expect(token).toHaveAttribute("type", "password");
-  });
-
-  it("links to the Atlassian API tokens page", () => {
-    render(
-      <JiraConnectForm
-        values={EMPTY_CONNECT_VALUES}
-        onChange={vi.fn()}
-        error={null}
-        trelloAuthorizeUrl={null}
-      />,
-    );
-
-    const link = screen.getByRole("link", {
-      name: /settings:workspaceImport\.jira\.openSettings/,
-    });
-    expect(link).toHaveAttribute(
+    expect(
+      screen.getByRole("link", {
+        name: /settings:workspaceImport\.jira\.openSettings/,
+      }),
+    ).toHaveAttribute(
       "href",
       "https://id.atlassian.com/manage-profile/security/api-tokens",
     );
-    expect(link).toHaveAttribute("target", "_blank");
   });
 });

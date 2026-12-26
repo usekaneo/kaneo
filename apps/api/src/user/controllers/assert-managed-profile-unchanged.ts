@@ -18,7 +18,7 @@ function getEditedUserId(ctx: UpdateHookContext | null | undefined) {
   return undefined;
 }
 
-export async function assertManagedProfileUnchanged(
+export default async function assertManagedProfileUnchanged(
   data: Record<string, unknown>,
   ctx: UpdateHookContext | null | undefined,
 ) {
@@ -34,5 +34,3 @@ export async function assertManagedProfileUnchanged(
     throw new APIError("FORBIDDEN", { ...PROFILE_FIELD_MANAGED_BY_PROVIDER });
   }
 }
-
-export default assertManagedProfileUnchanged;

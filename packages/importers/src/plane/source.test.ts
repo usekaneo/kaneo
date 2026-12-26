@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { FetchLike } from "../types.js";
-import { connectPlane } from "./index.js";
-import { REJECTED_KEY_MESSAGE } from "./source.js";
+import { connectPlane, REJECTED_KEY_MESSAGE } from "./source.js";
 
 type Route = (url: URL) => unknown;
 type Call = { url: URL; headers: Headers };
@@ -103,6 +102,8 @@ const states = [
 
 const labels = [
   { id: "l-bug", name: "Bug", color: "#E11D48", parent: null },
+  { id: "l-ui", name: "UI", color: "0f0" },
+  { id: "l-other", name: "Other", color: "red" },
   { id: "l-idle", name: "Idle", color: "#000000", parent: null },
 ];
 
@@ -171,15 +172,6 @@ describe("connectPlane", () => {
       expect(call.url.href).not.toContain(API_KEY);
     }
     expect(plane.calls[1]?.url.searchParams.get("per_page")).toBe("100");
-  });
-
-  it("talks to a self-hosted origin directly", async () => {
-    const plane = fakePlane(baseRoutes());
-    await connectPlane(
-      { url: "plane.example.com/acme/", apiKey: API_KEY },
-      { fetch: plane.fetch },
-    );
-    expect(plane.calls[0]?.url.origin).toBe("https://plane.example.com");
   });
 
   it.each([401, 403])(
@@ -274,9 +266,10 @@ describe("listProjects", () => {
   it("accepts the bare project list from older Plane versions", async () => {
     const plane = fakePlane(baseRoutes({ [`${WS}/projects/`]: projects }));
     const source = await connectPlane(
-      { url: "https://plane.example.com/acme", apiKey: API_KEY },
+      { url: "plane.example.com/acme/", apiKey: API_KEY },
       { fetch: plane.fetch },
     );
+    expect(plane.calls[0]?.url.origin).toBe("https://plane.example.com");
     expect((await source.listProjects()).map((project) => project.id)).toEqual([
       "p1",
     ]);
@@ -296,6 +289,8 @@ describe("readProject", () => {
                   workItem("w-done", {
                     state: "s-done",
                     priority: "urgent",
+                    parent: "outside",
+                    assignees: ["unknown"],
                     sort_order: 5,
                     sequence_id: 3,
                   }),
@@ -303,8 +298,9 @@ describe("readProject", () => {
                     priority: "medium",
                     sort_order: 2,
                     sequence_id: 1,
-                    assignees: ["u-jane", "u-bob"],
-                    labels: ["l-bug"],
+                    assignees: ["u-jane", "u-bob", "unknown"],
+                    parent: "w-parent",
+                    labels: ["l-ui", "l-bug", "missing", "l-ui", "l-other"],
                     description_html:
                       '<p>Spec</p><ul data-type="taskList"><li data-checked="true" data-type="taskItem"><label><input type="checkbox" checked="checked"><span></span></label><div><p>outline</p></div></li></ul>',
                     target_date: "2026-04-01",
@@ -391,11 +387,14 @@ describe("readProject", () => {
       dueDate: "2026-04-01T00:00:00.000Z",
       dueDateTimeZone: "UTC",
       assignee: { name: "Jane Doe", email: "jane@example.com" },
-      labelKeys: ["l-bug"],
+      labelKeys: ["l-ui", "l-bug", "l-other"],
       comments: [],
     });
+    expect(result.tasks[2]?.assignee).toBeUndefined();
     expect(result.labels).toEqual([
       { key: "l-bug", name: "Bug", color: "#e11d48" },
+      { key: "l-ui", name: "UI", color: "#00ff00" },
+      { key: "l-other", name: "Other", color: "#6b7280" },
     ]);
     expect(result.relations).toEqual([
       { sourceKey: "w-parent", targetKey: "w-child", type: "subtask" },
@@ -408,38 +407,41 @@ describe("readProject", () => {
   it("falls back to /issues/ on older self-hosted builds and reads comments", async () => {
     const plane = fakePlane(
       baseRoutes({
-        [`${PROJECT}/issues/`]: page([
-          workItem("w1"),
-          workItem("w2", { sort_order: 2000 }),
-          workItem("w3", { sort_order: 3000 }),
-        ]),
+        [`${PROJECT}/issues/`]: (url: URL) =>
+          url.searchParams.get("cursor")
+            ? page([
+                workItem("w2", { sort_order: 2000 }),
+                workItem("w3", { sort_order: 3000 }),
+              ])
+            : page(
+                [workItem("w1"), workItem("w2", { sort_order: 2000 })],
+                "next",
+              ),
         [`${PROJECT}/issues/w1/comments/`]: (url: URL) =>
           url.searchParams.get("cursor")
             ? page([
                 {
-                  id: "c2",
-                  comment_html: "<p>Later</p>",
-                  created_at: "2026-02-02T00:00:00Z",
-                  actor: {
-                    id: "u-jane",
-                    display_name: "jane",
-                    first_name: "Jane",
-                    last_name: "Doe",
-                  },
+                  id: "c1",
+                  comment_html:
+                    '<p>Looks <em>good</em> <mention-component entity_identifier="u-bob"></mention-component></p>',
+                  created_at: "2026-02-01T00:00:00Z",
+                  actor: "u-bob",
                 },
               ])
             : page(
                 [
                   {
-                    id: "c1",
-                    comment_html: "<p>Looks <em>good</em></p>",
-                    created_at: "2026-02-01T00:00:00Z",
-                    actor: {
-                      id: "u-bob",
-                      display_name: "bob",
-                      first_name: "Bob",
-                      last_name: "Ray",
-                    },
+                    id: "c2",
+                    comment_html: "<p>Later</p>",
+                    created_at: "2026-02-02T00:00:00Z",
+                    actor: { id: "u-jane", display_name: "jane" },
+                  },
+                  { id: "empty", comment_html: "<p></p>" },
+                  {
+                    id: "guest",
+                    comment_html: "<p>From a guest</p>",
+                    created_at: "2026-02-03T00:00:00Z",
+                    actor: { id: "u-guest" },
                   },
                 ],
                 "100:1:0",
@@ -476,13 +478,18 @@ describe("readProject", () => {
     expect(result.tasks[0]?.comments).toEqual([
       {
         author: { name: "Bob Ray", email: "bob@example.com" },
-        body: "Looks _good_",
+        body: "Looks _good_ @bob",
         createdAt: "2026-02-01T00:00:00.000Z",
       },
       {
         author: { name: "Jane Doe", email: "jane@example.com" },
         body: "Later",
         createdAt: "2026-02-02T00:00:00.000Z",
+      },
+      {
+        author: { name: "Plane user" },
+        body: "From a guest",
+        createdAt: "2026-02-03T00:00:00.000Z",
       },
     ]);
     expect(result.tasks[1]?.comments).toEqual([]);
@@ -502,7 +509,7 @@ describe("readProject", () => {
                 id: "u-jane",
                 display_name: "jane",
                 first_name: "Jane",
-                last_name: "Doe",
+                last_name: "",
               },
             ],
           }),
@@ -519,7 +526,7 @@ describe("readProject", () => {
       call.url.pathname.endsWith("/work-items/"),
     );
     expect(itemCall?.url.searchParams.get("expand")).toBe("assignees");
-    expect(result.tasks[0]?.assignee).toEqual({ name: "Jane Doe" });
+    expect(result.tasks[0]?.assignee).toEqual({ name: "Jane" });
     expect(result.warnings).toContain(
       "Plane did not share the project member list with this token, so some assignee emails may be missing.",
     );
@@ -529,7 +536,7 @@ describe("readProject", () => {
     const plane = fakePlane(
       baseRoutes({
         [`${WS}/projects/`]: page([]),
-        [`${PROJECT}/`]: { id: "p1", name: "Hidden" },
+        [`${PROJECT}/`]: { id: "p1", name: " Hidden ", identifier: " " },
         [`${PROJECT}/work-items/`]: page([]),
       }),
     );
@@ -539,6 +546,8 @@ describe("readProject", () => {
     );
     const result = await source.readProject("p1", { includeComments: false });
     expect(result.name).toBe("Hidden");
+    expect(result).not.toHaveProperty("key");
     expect(result.tasks).toEqual([]);
+    expect(result.warnings).toEqual([]);
   });
 });

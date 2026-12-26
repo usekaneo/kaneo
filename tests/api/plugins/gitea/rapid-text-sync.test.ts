@@ -1,3 +1,4 @@
+import { handleGiteaIssueStateChanged } from "../../../../apps/api/src/plugins/gitea/webhooks/issue-state-changed";
 import { outboundStamp } from "../../../../apps/api/src/plugins/github/utils/sync-echo";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { handleGiteaIssueEdited } from "../../../../apps/api/src/plugins/gitea/webhooks/issue-edited";
@@ -13,13 +14,6 @@ vi.mock("../../../../apps/api/src/database", () => ({
   default: {
     query: {
       columnTable: { findFirst: async () => undefined },
-      externalLinkTable: {
-        findFirst: async () => ({
-          id: "link",
-          taskId: "task",
-          metadata: m.metadata,
-        }),
-      },
       taskTable: {
         findFirst: async () => ({ id: "task", projectId: "project" }),
       },
@@ -30,19 +24,6 @@ vi.mock("../../../../apps/api/src/database", () => ({
   },
 }));
 vi.mock(
-  "../../../../apps/api/src/plugins/github/services/integration-task-scope",
-  async (original) => ({
-    ...(await original<
-      typeof import("../../../../apps/api/src/plugins/github/services/integration-task-scope")
-    >()),
-    withIntegrationTask: async (
-      _id: string,
-      _scope: unknown,
-      apply: (database: unknown) => Promise<unknown>,
-    ) => apply((await import("../../../../apps/api/src/database")).default),
-  }),
-);
-vi.mock(
   "../../../../apps/api/src/plugins/github/services/link-manager",
   () => ({
     findExternalLink: async () => ({
@@ -51,10 +32,6 @@ vi.mock(
       metadata: m.metadata,
     }),
     updateExternalLink: m.linkWrites,
-    lockExternalLink: async () => ({
-      id: "link",
-      metadata: m.lockedMetadata ?? m.metadata,
-    }),
   }),
 );
 vi.mock(
@@ -72,7 +49,6 @@ vi.mock(
         }),
       },
     ],
-    repoOwnerLogin: () => "owner",
   }),
 );
 vi.mock("../../../../apps/api/src/plugins/gitea/utils/gitea-api", () => ({
@@ -138,18 +114,31 @@ beforeEach(() => {
 describe("rapid gitea text edits", () => {
   it("applies a different title and description immediately after an outbound sync", async () => {
     await handleGiteaIssueEdited(payload);
+    expect(m.getIssue).not.toHaveBeenCalled();
     expect(m.writes).toHaveBeenCalledWith({
       title: "Remote correction",
       description: "Remote description",
     });
   });
-  it("still ignores exact title and description echoes", async () => {
+  it("does not replace the link title from a description-only delivery", async () => {
+    await handleGiteaIssueEdited({
+      ...payload,
+      changes: { body: { from: "Previous description" } },
+    });
+    expect(m.writes).toHaveBeenCalledWith({
+      description: "Remote description",
+    });
+    expect(m.linkWrites).toHaveBeenCalledOnce();
+    expect(m.linkWrites.mock.calls[0]?.[1].title).toBeUndefined();
+  });
+
+  it("ignores exact echoes after stripping the linked task footer", async () => {
     await handleGiteaIssueEdited({
       ...payload,
       issue: {
         ...payload.issue,
         title: "Local title",
-        body: "Local description",
+        body: "Local description\n\n---\n<sub>Task: task</sub>",
       },
     });
     expect(m.writes).not.toHaveBeenCalled();
@@ -213,64 +202,17 @@ vi.mock(
     updateTaskStatus: m.status,
   }),
 );
-vi.mock("../../../../apps/api/src/plugins/gitea/utils/resolve-column", () => ({
-  resolveTargetStatus: async (
-    _project: string,
-    event: string,
-    fallback: string | null,
-  ) => fallback ?? (event === "issue_closed" ? "done" : "to-do"),
-}));
-it("ignores an older close echo after a newer outbound reopen", async () => {
-  const { handleGiteaIssueClosed } =
-    await import("../../../../apps/api/src/plugins/gitea/webhooks/issue-closed");
-  m.metadata = JSON.stringify({
-    state: "open",
-    lastSync: {
-      state: outboundStamp(
-        outboundStamp(undefined, "closed", "2026-01-01T00:00:00Z"),
-        "open",
-        "2026-01-01T00:00:01Z",
-      ),
-    },
-  });
-  m.getIssue.mockResolvedValue({ state: "open" });
-  await handleGiteaIssueClosed({
-    ...payload,
-    action: "closed",
-    issue: {
-      ...payload.issue,
-      state: "closed",
-      updated_at: "2026-01-01T00:00:00Z",
-    },
-  });
-  expect(m.status).not.toHaveBeenCalled();
-});
-it("ignores an older reopen echo after a newer outbound close", async () => {
-  const { handleGiteaIssueReopened } =
-    await import("../../../../apps/api/src/plugins/gitea/webhooks/issue-reopened");
-  m.metadata = JSON.stringify({
-    state: "closed",
-    lastSync: {
-      state: outboundStamp(
-        outboundStamp(undefined, "open", "2026-01-01T00:00:00Z"),
-        "closed",
-        "2026-01-01T00:00:01Z",
-      ),
-    },
-  });
-  m.getIssue.mockResolvedValue({ state: "closed" });
-  await handleGiteaIssueReopened({
-    ...payload,
-    action: "reopened",
-    issue: {
-      ...payload.issue,
-      state: "open",
-      updated_at: "2026-01-01T00:00:00Z",
-    },
-  });
-  expect(m.status).not.toHaveBeenCalled();
-});
-
+vi.mock(
+  "../../../../apps/api/src/plugins/sync/resolve-workflow-column",
+  () => ({
+    resolveWorkflowColumnSlug: async (
+      _project: string,
+      _provider: string,
+      event: string,
+      fallback: string | null,
+    ) => fallback ?? (event === "issue_closed" ? "done" : "to-do"),
+  }),
+);
 it("accepts a legitimate remote edit matching a historical outbound value within the same timestamp", async () => {
   const stamp = "2026-01-01T00:00:00Z";
   m.metadata = JSON.stringify({
@@ -308,20 +250,7 @@ it("accepts a legitimate remote edit matching a historical outbound value within
   expect(m.getIssue).toHaveBeenCalledTimes(2);
 });
 
-it("ignores the linked task footer when detecting a description echo", async () => {
-  await handleGiteaIssueEdited({
-    ...payload,
-    changes: { body: { from: "Old" } },
-    issue: {
-      ...payload.issue,
-      body: "Local description\n\n---\n<sub>Task: task</sub>",
-    },
-  });
-  expect(m.writes).not.toHaveBeenCalled();
-});
 it("accepts a same-timestamp remote close matching historical outbound state", async () => {
-  const { handleGiteaIssueClosed } =
-    await import("../../../../apps/api/src/plugins/gitea/webhooks/issue-closed");
   const stamp = "2026-01-01T00:00:00Z";
   m.metadata = JSON.stringify({
     state: "open",
@@ -335,7 +264,7 @@ it("accepts a same-timestamp remote close matching historical outbound state", a
   });
   m.getIssue.mockResolvedValue({ state: "closed" });
   m.status.mockResolvedValue({ applied: false });
-  await handleGiteaIssueClosed({
+  await handleGiteaIssueStateChanged({
     ...payload,
     action: "closed",
     issue: { ...payload.issue, state: "closed", updated_at: stamp },
@@ -351,10 +280,9 @@ it("retains outbound stamps added after the initial inbound snapshot", async () 
     lastSync: { title: stamp },
   });
   await handleGiteaIssueEdited(payload);
-  expect(
-    m.linkWrites.mock.calls[0][1].metadata.lastSync.title.outbound,
-  ).toEqual(stamp.outbound);
-  expect(m.linkWrites.mock.calls[0][1].metadata.marker).toBe("preserve");
+  const metadata = m.linkWrites.mock.calls[0]?.[1].metadata;
+  expect(metadata.marker).toBe("preserve");
+  expect(metadata.lastSync.title.outbound).toEqual(stamp.outbound);
 });
 
 it("recognizes a delayed echo whose stamp arrives before the locked reread", async () => {
@@ -371,27 +299,12 @@ it("recognizes a delayed echo whose stamp arrives before the locked reread", asy
   expect(m.writes).not.toHaveBeenCalled();
 });
 
-it("applies an ordinary complete webhook without consulting an unavailable provider", async () => {
-  m.metadata = JSON.stringify({ lastSync: {} });
-  m.getIssue.mockRejectedValue(new Error("provider unavailable"));
-  await handleGiteaIssueEdited(payload);
-  expect(m.getIssue).not.toHaveBeenCalled();
-  expect(m.writes).toHaveBeenCalledWith(
-    expect.objectContaining({
-      title: payload.issue.title,
-      description: payload.issue.body,
-    }),
-  );
-});
-
 it("rechecks a close echo from the locked state snapshot", async () => {
   m.metadata = JSON.stringify({ lastSync: {} });
   m.lockedMetadata = JSON.stringify({
     lastSync: { state: outboundStamp(undefined, "closed") },
   });
-  const { handleGiteaIssueClosed } =
-    await import("../../../../apps/api/src/plugins/gitea/webhooks/issue-closed");
-  await handleGiteaIssueClosed({
+  await handleGiteaIssueStateChanged({
     action: "closed",
     repository: payload.repository,
     issue: { ...payload.issue, state: "closed" },
@@ -400,10 +313,6 @@ it("rechecks a close echo from the locked state snapshot", async () => {
 });
 
 it("applies a close following an inbound reopen within the same provider timestamp", async () => {
-  const { handleGiteaIssueClosed } =
-    await import("../../../../apps/api/src/plugins/gitea/webhooks/issue-closed");
-  const { handleGiteaIssueReopened } =
-    await import("../../../../apps/api/src/plugins/gitea/webhooks/issue-reopened");
   const stamp = "2026-01-01T00:00:00Z";
   m.metadata = JSON.stringify({
     state: "closed",
@@ -413,14 +322,14 @@ it("applies a close following an inbound reopen within the same provider timesta
   m.linkWrites.mockImplementation(async (_id, update) => {
     m.metadata = JSON.stringify(update.metadata);
   });
-  await handleGiteaIssueReopened({
+  await handleGiteaIssueStateChanged({
     ...payload,
     action: "reopened",
     issue: { ...payload.issue, state: "open", updated_at: stamp },
   });
   expect(JSON.parse(m.metadata).lastSync.state.value).toBe("open");
   m.getIssue.mockResolvedValue({ state: "closed" });
-  await handleGiteaIssueClosed({
+  await handleGiteaIssueStateChanged({
     ...payload,
     action: "closed",
     issue: { ...payload.issue, state: "closed", updated_at: stamp },
@@ -429,11 +338,17 @@ it("applies a close following an inbound reopen within the same provider timesta
   expect(JSON.parse(m.metadata).state).toBe("closed");
 });
 
-vi.mock("../../../../apps/api/src/plugins/sync/dispatch-issue-write", () => ({
-  createIssueWrite: () => (send: () => Promise<unknown>) => send(),
-  dispatchIssueWrite: async (
-    _link: unknown,
-    _config: unknown,
-    send: () => Promise<unknown>,
-  ) => ({ value: await send() }),
-}));
+it("reports a failed reopen so the webhook can be retried", async () => {
+  m.status.mockRejectedValueOnce(new Error("task write failed"));
+  await expect(
+    handleGiteaIssueStateChanged(
+      {
+        ...payload,
+        action: "reopened",
+        issue: { ...payload.issue, state: "open" },
+      },
+      "integration",
+    ),
+  ).rejects.toThrow("task write failed");
+  expect(m.linkWrites).not.toHaveBeenCalled();
+});

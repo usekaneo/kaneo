@@ -1,5 +1,4 @@
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
-import { useQueryClient } from "@tanstack/react-query";
 import { SendIcon } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -8,7 +7,6 @@ import { z } from "zod/v4";
 import useInviteWorkspaceUser from "@/hooks/mutations/workspace-user/use-invite-workspace-user";
 import useGetProjects from "@/hooks/queries/project/use-get-projects";
 import useGetMyProjectAccess from "@/hooks/queries/workspace-users/use-get-my-project-access";
-import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { toast } from "@/lib/toast";
 import { Button } from "../ui/button";
@@ -54,10 +52,8 @@ type TeamMemberFormValues = z.infer<typeof teamMemberSchema>;
 function InviteTeamMemberModal({ open, onClose }: Props) {
   const { t } = useTranslation();
   const { mutateAsync } = useInviteWorkspaceUser();
-  const queryClient = useQueryClient();
-  const { data: workspace } = useActiveWorkspace();
+  const { canInviteUsers, workspace } = useWorkspacePermission();
   const workspaceId = workspace?.id;
-  const { canInviteUsers } = useWorkspacePermission();
   const canInvite = canInviteUsers();
   const [createdInvitation, setCreatedInvitation] = useState<{
     id: string;
@@ -88,14 +84,7 @@ function InviteTeamMemberModal({ open, onClose }: Props) {
   });
 
   const onSubmit = async ({ email }: TeamMemberFormValues) => {
-    if (!workspaceId) {
-      toast.error(t("team:inviteModal.error"));
-      return;
-    }
-    if (!canInvite) {
-      // Defense-in-depth: parent gates the trigger, but if the modal is
-      // somehow open without permission we refuse rather than firing a
-      // mutation the server will reject.
+    if (!workspaceId || !canInvite) {
       toast.error(t("team:inviteModal.error"));
       return;
     }
@@ -113,16 +102,11 @@ function InviteTeamMemberModal({ open, onClose }: Props) {
         workspaceId,
         role: "member",
         ...access,
-      }); // TODO: role and email
-      await queryClient.refetchQueries({
-        queryKey: ["workspace-users", workspaceId],
       });
 
       toast.success(t("team:inviteModal.success"), { icon: SendIcon });
 
-      // The link is the only delivery channel when SMTP is unconfigured, so the
-      // modal stays open on it instead of closing. If the API ever stops
-      // returning an id, fall back to the previous close-on-success behaviour.
+      // Without SMTP the link is the only way to deliver an invitation.
       if (invitation?.id) {
         setCreatedInvitation({ id: invitation.id, email });
         form.reset();
@@ -130,21 +114,12 @@ function InviteTeamMemberModal({ open, onClose }: Props) {
         return;
       }
 
-      closeModal();
+      onClose();
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : t("team:inviteModal.error"),
       );
     }
-  };
-
-  const closeModal = () => {
-    if (workspaceId) {
-      void queryClient.invalidateQueries({
-        queryKey: ["workspace-users", workspaceId],
-      });
-    }
-    onClose();
   };
 
   const resetAfterClose = (isOpen: boolean) => {
@@ -159,7 +134,7 @@ function InviteTeamMemberModal({ open, onClose }: Props) {
     <Dialog
       open={open}
       onOpenChange={(isOpen) => {
-        if (!isOpen) closeModal();
+        if (!isOpen) onClose();
       }}
       onOpenChangeComplete={resetAfterClose}
     >
@@ -183,7 +158,7 @@ function InviteTeamMemberModal({ open, onClose }: Props) {
               <InvitationLinkField invitationId={createdInvitation.id} />
             </DialogPanel>
             <DialogFooter>
-              <Button size="sm" onClick={closeModal}>
+              <Button size="sm" onClick={onClose}>
                 {t("team:inviteModal.done")}
               </Button>
             </DialogFooter>

@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import { InvalidArgument } from "../errors/errors.js";
 import { withSpinner } from "../output/spinner.js";
 import { resolveTask } from "../tasks/resolve-task.js";
-import { taskLabel, taskRef } from "./task-ref.js";
+import { taskLabel, taskRef } from "../tasks/task-ref.js";
 
 export const resolvePair = Effect.fn("relations.resolvePair")(function* (
   taskReference: string,

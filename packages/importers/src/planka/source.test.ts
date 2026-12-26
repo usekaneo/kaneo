@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import type { FetchLike } from "../types.js";
 import { connectPlanka } from "./source.js";
 
@@ -8,7 +8,7 @@ type Call = { method: string; path: string; headers: Headers; body?: string };
 
 function fakePlanka(routes: Record<string, unknown>) {
   const calls: Call[] = [];
-  const fetch: FetchLike = vi.fn(async (url: string, init?: RequestInit) => {
+  const fetch: FetchLike = async (url, init) => {
     init?.signal?.throwIfAborted();
     const path = url.slice(BASE.length);
     const method = init?.method ?? "GET";
@@ -30,7 +30,7 @@ function fakePlanka(routes: Record<string, unknown>) {
       status: 200,
       headers: { "Content-Type": "application/json" },
     });
-  });
+  };
   return { calls, fetch };
 }
 
@@ -42,8 +42,8 @@ const projects = {
   included: {
     boards: [
       { id: "b2", projectId: "p1", name: "Campaigns", position: 2 },
-      { id: "b1", projectId: "p1", name: "Content", position: 1 },
       { id: "b3", projectId: "p2", name: "Main", position: 1 },
+      { id: "b1", projectId: "p1", name: "Content", position: 1 },
     ],
   },
 };
@@ -117,7 +117,7 @@ const board = {
         description: "Ship it",
         dueDate: "2026-03-04T10:00:00.000Z",
         createdAt: "2026-01-02T08:00:00.000Z",
-        commentsTotal: 2,
+        commentsTotal: 3,
       }),
       card({ id: "c3", name: "Third", listId: "l_done", position: 3 }),
       card({ id: "c_old", listId: "l_archive", position: 0, commentsTotal: 4 }),
@@ -134,7 +134,7 @@ const board = {
         id: "lb1",
         boardId: "b1",
         name: "Bug",
-        color: "berry-red",
+        color: "constructor",
         position: 1,
       },
       {
@@ -224,24 +224,38 @@ const commentRoutes = {
   "GET /api/cards/c1/comments": {
     items: [
       {
+        id: "m3",
+        cardId: "c1",
+        userId: "u2",
+        text: "Last note",
+        createdAt: "2026-02-03T09:00:00.000Z",
+      },
+      {
         id: "m2",
         cardId: "c1",
         userId: "u3",
         text: "Second note",
         createdAt: "2026-02-02T09:00:00.000Z",
       },
-      {
-        id: "m1",
-        cardId: "c1",
-        userId: "u2",
-        text: "First note",
-        createdAt: "2026-02-01T09:00:00.000Z",
-      },
     ],
     included: {
       users: [
         { id: "u3", name: "Lee", username: "lee", email: "lee@example.com" },
       ],
+    },
+  },
+  "GET /api/cards/c1/comments?beforeId=m2": {
+    items: [
+      {
+        id: "m1",
+        cardId: "c1",
+        userId: "u4",
+        text: "First note",
+        createdAt: "2026-02-01T09:00:00.000Z",
+      },
+    ],
+    included: {
+      users: [{ id: "u4", name: "Ada", username: "ada" }],
     },
   },
   "GET /api/cards/c1/comments?beforeId=m1": { items: [] },
@@ -254,11 +268,16 @@ const routes = {
 };
 
 describe("connectPlanka", () => {
-  it("validates an API key with one projects request sent in x-api-key", async () => {
+  it("prefers the API key to password login and validates it with one request", async () => {
     const { calls, fetch } = fakePlanka(routes);
 
     await connectPlanka(
-      { url: "planka.example.com/", apiKey: " key-1 " },
+      {
+        url: "planka.example.com/",
+        apiKey: " key-1 ",
+        username: "sam",
+        password: "pw",
+      },
       { fetch },
     );
 
@@ -283,22 +302,13 @@ describe("connectPlanka", () => {
       "POST /api/access-tokens",
       "GET /api/projects",
     ]);
+    expect(calls[0]?.headers.get("content-type")).toBe("application/json");
     expect(JSON.parse(calls[0]?.body ?? "{}")).toEqual({
       emailOrUsername: "sam",
       password: "pw",
     });
     expect(calls[1]?.headers.get("authorization")).toBe("Bearer jwt-1");
-  });
-
-  it("prefers the API key over a username and password", async () => {
-    const { calls, fetch } = fakePlanka(routes);
-
-    await connectPlanka(
-      { url: BASE, apiKey: "key-1", username: "sam", password: "pw" },
-      { fetch },
-    );
-
-    expect(calls.map((call) => call.path)).toEqual(["/api/projects"]);
+    expect(calls[1]?.headers.get("x-api-key")).toBeNull();
   });
 
   it("rejects missing credentials without any request", async () => {
@@ -335,33 +345,34 @@ describe("connectPlanka", () => {
 
 describe("listProjects", () => {
   it("lists one entry per board, qualified by board when a project has several", async () => {
-    const { fetch } = fakePlanka(routes);
+    const { fetch, calls } = fakePlanka(routes);
     const source = await connectPlanka({ url: BASE, apiKey: "k" }, { fetch });
 
-    expect(await source.listProjects()).toEqual([
+    const listed = await source.listProjects();
+    expect(listed).toEqual([
       { id: "b1", name: "Marketing - Content", detail: "Marketing" },
       { id: "b2", name: "Marketing - Campaigns", detail: "Marketing" },
       { id: "b3", name: "Ops", detail: "Ops" },
     ]);
+    const project = await source.readProject("b1", { includeComments: false });
+    expect(project.name).toBe(listed[0]?.name);
+    expect(calls.some((call) => call.path.includes("/comments"))).toBe(false);
+    expect(project.tasks[0]?.comments).toEqual([]);
   });
 });
 
 describe("readProject", () => {
-  async function read(includeComments = true) {
+  async function read() {
     const { calls, fetch } = fakePlanka(routes);
     const source = await connectPlanka({ url: BASE, apiKey: "k" }, { fetch });
     const progress: string[] = [];
     const project = await source.readProject("b1", {
-      includeComments,
+      includeComments: true,
+      signal: new AbortController().signal,
       onProgress: (message) => progress.push(message),
     });
     return { project, progress, calls };
   }
-
-  it("names the project like listProjects", async () => {
-    const { project } = await read();
-    expect(project.name).toBe("Marketing - Content");
-  });
 
   it("maps active and closed lists to ordered columns with closed as final", async () => {
     const { project } = await read();
@@ -390,41 +401,39 @@ describe("readProject", () => {
       dueDate: "2026-03-04T10:00:00.000Z",
       createdAt: "2026-01-02T08:00:00.000Z",
       labelKeys: ["lb2", "lb1"],
+      assignee: { name: "Sam" },
     });
     expect(first?.dueDateTimeZone).toBeUndefined();
     expect(project.tasks[1]).toMatchObject({
       description: "",
       dueDate: "2026-03-08T00:00:00.000Z",
       dueDateTimeZone: "UTC",
+      assignee: { name: "ana", email: "ana@example.com" },
     });
+    expect(project.tasks[2]?.assignee).toBeUndefined();
   });
 
   it("keeps only used labels with hex colors in label order", async () => {
     const { project } = await read();
 
     expect(project.labels).toEqual([
-      { key: "lb1", name: "Bug", color: "#e83855" },
+      { key: "lb1", name: "Bug", color: "#6b7280" },
       { key: "lb2", name: "sunny-grass", color: "#beca02" },
     ]);
   });
 
-  it("assigns the first card member and keeps the email when PLANKA shares it", async () => {
-    const { project } = await read();
-
-    expect(project.tasks[0]?.assignee).toEqual({ name: "Sam" });
-    expect(project.tasks[1]?.assignee).toEqual({
-      name: "ana",
-      email: "ana@example.com",
-    });
-    expect(project.tasks[2]?.assignee).toBeUndefined();
-  });
-
   it("reads comments oldest first with their authors and original dates", async () => {
-    const { project, calls } = await read();
+    const { project, calls, progress } = await read();
+    expect(
+      calls
+        .find((call) => call.path === "/api/boards/b1")
+        ?.headers.get("x-api-key"),
+    ).toBe("k");
+    expect(progress).toContain("Reading comments (1 of 1 cards)");
 
     expect(project.tasks[0]?.comments).toEqual([
       {
-        author: { name: "ana", email: "ana@example.com" },
+        author: { name: "Ada" },
         body: "First note",
         createdAt: "2026-02-01T09:00:00.000Z",
       },
@@ -433,47 +442,35 @@ describe("readProject", () => {
         body: "Second note",
         createdAt: "2026-02-02T09:00:00.000Z",
       },
+      {
+        author: { name: "ana", email: "ana@example.com" },
+        body: "Last note",
+        createdAt: "2026-02-03T09:00:00.000Z",
+      },
     ]);
     expect(project.tasks[1]?.comments).toEqual([]);
     expect(
       calls
         .filter((call) => call.path.includes("/comments"))
         .map((c) => c.path),
-    ).toEqual(["/api/cards/c1/comments", "/api/cards/c1/comments?beforeId=m1"]);
+    ).toEqual([
+      "/api/cards/c1/comments",
+      "/api/cards/c1/comments?beforeId=m2",
+      "/api/cards/c1/comments?beforeId=m1",
+    ]);
   });
 
-  it("skips comment requests when comments are not wanted", async () => {
-    const { project, calls } = await read(false);
-
-    expect(calls.some((call) => call.path.includes("/comments"))).toBe(false);
-    expect(project.tasks[0]?.comments).toEqual([]);
-  });
-
-  it("turns linked checklist items into subtask relations inside the board", async () => {
+  it("imports only local subtask relations and reports skipped content", async () => {
     const { project } = await read();
 
     expect(project.relations).toEqual([
       { sourceKey: "c2", targetKey: "c3", type: "subtask" },
     ]);
-  });
-
-  it("warns about attachments, extra members, hidden emails and outside links", async () => {
-    const { project } = await read();
-
     expect(project.warnings).toEqual([
       "2 attachments were not imported.",
       "1 card had more than one member. Kaneo keeps one assignee per task, so only the first member was assigned.",
       "PLANKA hid the assignee email on 1 card. Connect with a PLANKA admin account so assignees can be matched by email.",
       "1 checklist item linked to cards on other boards and was not imported.",
-    ]);
-  });
-
-  it("reports progress while reading", async () => {
-    const { progress } = await read();
-
-    expect(progress).toEqual([
-      "Reading board Marketing - Content",
-      "Reading comments (1 of 1 cards)",
     ]);
   });
 

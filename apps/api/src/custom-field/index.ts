@@ -85,7 +85,7 @@ const getCustomFieldValuesByTaskRoute = createRoute({
   summary: "Get task custom field values",
   description: "Get all custom field values for a task with their definitions.",
   middleware: [
-    workspaceAccess.fromTaskId("taskId"),
+    workspaceAccess.fromTask("taskId"),
     requireWorkspacePermission({ task: ["read"] }),
   ] as const,
   request: { params: taskIdParam },
@@ -191,7 +191,7 @@ const setCustomFieldValueRoute = createRoute({
   description:
     "Set a task's custom field value. Send an empty string to clear an optional field, or an empty JSON array string for a multiselect. Changes are recorded in activity and notify connected project clients. Saving an unchanged value does neither.",
   middleware: [
-    workspaceAccess.fromTaskId("taskId"),
+    workspaceAccess.fromTask("taskId"),
     requireWorkspacePermission({ task: ["update"] }),
   ] as const,
   request: {

@@ -3,7 +3,7 @@ import { parseTaskDate } from "./timeline.js";
 
 export function isScheduled(task: PluginTask): boolean {
   return (
-    parseTaskDate(task.startDate) !== null ||
+    parseTaskDate(task.startDay ?? task.startDate) !== null ||
     parseTaskDate(task.dueDay ?? task.dueDate) !== null
   );
 }

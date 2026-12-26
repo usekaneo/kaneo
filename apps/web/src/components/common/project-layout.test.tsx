@@ -118,24 +118,24 @@ afterEach(() => {
   useUserPreferencesStore.setState({ taskLayout: "board", viewMode: "board" });
 });
 
-function renderLayout() {
-  render(
+function projectView(activeView: ProjectRoute, tasksReturnTo?: TaskLayout) {
+  return (
     <ProjectLayout
       projectId="project-1"
       workspaceId="workspace-1"
-      activeView="board"
+      activeView={activeView}
+      tasksReturnTo={tasksReturnTo}
       toolbar={<button type="button">Toolbar action</button>}
-      summary={<span>5 tasks</span>}
     >
       <p>Board content</p>
-    </ProjectLayout>,
+    </ProjectLayout>
   );
 }
 
 describe("ProjectLayout access states", () => {
   it("replaces the board with a no-access state on 403", () => {
     project.current = { data: undefined, error: new HttpError(403, "denied") };
-    renderLayout();
+    render(projectView("board"));
 
     expect(
       screen.getByRole("heading", {
@@ -153,7 +153,7 @@ describe("ProjectLayout access states", () => {
 
   it("shows a not-found state on 404", () => {
     project.current = { data: undefined, error: new HttpError(404, "gone") };
-    renderLayout();
+    render(projectView("board"));
 
     expect(
       screen.getByRole("heading", {
@@ -162,52 +162,12 @@ describe("ProjectLayout access states", () => {
     ).toBeVisible();
   });
 
-  it("renders the project when it loads", () => {
-    project.current = { data: { name: "Alpha" }, error: null };
-    renderLayout();
-
-    expect(screen.getByText("Board content")).toBeVisible();
-    expect(screen.getByText("Toolbar action")).toBeVisible();
-    expect(screen.getByText("5 tasks")).toBeVisible();
-  });
-
-  it("marks tasks as current and links the backlog", () => {
-    project.current = { data: { name: "Alpha" }, error: null };
-    renderLayout();
-
-    expect(
-      screen
-        .getByRole("link", { name: "tasks:title" })
-        .getAttribute("aria-current"),
-    ).toBe("page");
-    const backlog = screen.getByRole("link", { name: "tasks:view.backlog" });
-    expect(backlog.getAttribute("aria-current")).toBeNull();
-    expect(backlog).toHaveAttribute("href", `${BACKLOG_PATH}?returnTo=board`);
-  });
-  it("treats an open plugin layout as a tasks layout", () => {
-    project.current = { data: { name: "Alpha" }, error: null };
-    plugin.views = [timeline];
-    render(
-      <ProjectLayout
-        projectId="project-1"
-        workspaceId="workspace-1"
-        activeView="plugin:gantt:timeline"
-      >
-        <p>Timeline content</p>
-      </ProjectLayout>,
-    );
-
-    const tasks = screen.getByRole("link", { name: "tasks:title" });
-    expect(tasks.getAttribute("aria-current")).toBe("page");
-    expect(tasks.getAttribute("href")).toBe(PLUGIN_PATH);
-  });
-
   it.each([
     {
       start: "board",
       saved: "plugin:gantt:timeline",
       expected: BOARD_PATH,
-      layout: "board",
+      layout: "list",
     },
     {
       start: "plugin:gantt:timeline",
@@ -220,28 +180,22 @@ describe("ProjectLayout access states", () => {
     ({ start, saved, expected, layout }) => {
       project.current = { data: { name: "Alpha" }, error: null };
       plugin.views = [timeline];
-      useUserPreferencesStore.setState({ taskLayout: saved });
-      const projectView = (
-        activeView: ProjectRoute,
-        tasksReturnTo?: TaskLayout,
-      ) => (
-        <ProjectLayout
-          projectId="project-1"
-          workspaceId="workspace-1"
-          activeView={activeView}
-          tasksReturnTo={tasksReturnTo}
-        >
-          <p>Project content</p>
-        </ProjectLayout>
-      );
+      useUserPreferencesStore.setState({ taskLayout: saved, viewMode: "list" });
       const { rerender } = render(projectView(start));
+      expect(screen.getByText("Board content")).toBeVisible();
+      expect(screen.getByText("Toolbar action")).toBeVisible();
 
+      const expectedHref = layout ? `${expected}?layout=${layout}` : expected;
+      const current = screen.getByRole("link", { name: "tasks:title" });
+      expect(current).toHaveAttribute("aria-current", "page");
+      expect(current).toHaveAttribute("href", expectedHref);
       const backlogLink = screen.getByRole("link", {
         name: "tasks:view.backlog",
       });
+      expect(backlogLink).not.toHaveAttribute("aria-current");
       expect(backlogLink).toHaveAttribute(
         "href",
-        `${BACKLOG_PATH}?${new URLSearchParams({ returnTo: start })}`,
+        `${BACKLOG_PATH}?${new URLSearchParams({ returnTo: layout ?? start })}`,
       );
       fireEvent.click(backlogLink);
       const backlog = router.navigate.mock.lastCall?.[0];
@@ -249,10 +203,7 @@ describe("ProjectLayout access states", () => {
       rerender(projectView("backlog", backlog?.search?.returnTo));
 
       const tasks = screen.getByRole("link", { name: "tasks:title" });
-      expect(tasks).toHaveAttribute(
-        "href",
-        layout ? `${expected}?layout=${layout}` : expected,
-      );
+      expect(tasks).toHaveAttribute("href", expectedHref);
       fireEvent.click(tasks);
       expect(router.navigate.mock.lastCall?.[0].to).toBe(expected);
       expect(router.navigate.mock.lastCall?.[0].search?.layout).toBe(layout);
@@ -261,29 +212,25 @@ describe("ProjectLayout access states", () => {
 
   it("sends the tasks tab to a remembered plugin layout while it is available", () => {
     project.current = { data: { name: "Alpha" }, error: null };
-    useUserPreferencesStore.setState({ taskLayout: "plugin:gantt:timeline" });
-    const renderBacklog = () =>
-      render(
-        <ProjectLayout
-          projectId="project-1"
-          workspaceId="workspace-1"
-          activeView="backlog"
-        >
-          <p>Backlog content</p>
-        </ProjectLayout>,
-      );
-
+    useUserPreferencesStore.setState({
+      taskLayout: "plugin:gantt:timeline",
+      viewMode: "list",
+    });
     plugin.views = [timeline];
-    renderBacklog();
+    const { rerender } = render(projectView("backlog"));
     expect(
       screen.getByRole("link", { name: "tasks:title" }).getAttribute("href"),
     ).toBe(PLUGIN_PATH);
 
-    cleanup();
-    plugin.views = [];
-    renderBacklog();
+    plugin.views = [{ ...timeline, pluginId: "other" }];
+    rerender(projectView("backlog"));
     expect(
       screen.getByRole("link", { name: "tasks:title" }).getAttribute("href"),
-    ).toBe(`${BOARD_PATH}?layout=board`);
+    ).toBe(`${BOARD_PATH}?layout=list`);
+
+    rerender(projectView("backlog", "calendar"));
+    expect(
+      screen.getByRole("link", { name: "tasks:title" }).getAttribute("href"),
+    ).toMatch(/\/calendar$/);
   });
 });

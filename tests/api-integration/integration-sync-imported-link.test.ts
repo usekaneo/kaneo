@@ -9,6 +9,7 @@ import { importGitlabIssues } from "../../apps/api/src/gitlab-integration/contro
 import { canSyncTask } from "../../apps/api/src/plugins/sync/eligibility";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -43,64 +44,52 @@ beforeEach(async () => {
 });
 
 it.each(["gitea", "gitlab"] as const)(
-  "%s manual refresh commits its final label eligibility before publishing",
+  "%s manual refresh publishes task and resource updates after committing label eligibility",
   async (provider) => {
     const { workspace } = await createWorkspaceMember();
     const { project } = await createProjectFixture({
       workspaceId: workspace.id,
     });
-    const [root] = await db
-      .insert(schema.labelTable)
-      .values({
-        workspaceId: workspace.id,
-        name: "export",
-        color: "#123456",
-      })
-      .returning();
-    const [integration] = await db
-      .insert(schema.integrationTable)
-      .values({
-        projectId: project.id,
-        type: provider,
-        isActive: true,
-        config: JSON.stringify({
-          repositoryOwner: "team",
-          repositoryName: "repo",
-          baseUrl: "https://git.example",
-          projectPath: "team/repo",
-          accessToken: "fake-test-token",
-          syncRules: {
-            outgoing: { mode: "labels", match: "any", labels: [root.id] },
-            incoming: { mode: "all" },
-          },
-        }),
-      })
-      .returning();
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        title: "Existing task",
-        number: 1,
-      })
-      .returning();
+    const root = await insertFixture(schema.labelTable, {
+      workspaceId: workspace.id,
+      name: "export",
+      color: "#123456",
+    });
+    const integration = await insertFixture(schema.integrationTable, {
+      projectId: project.id,
+      type: provider,
+      isActive: true,
+      config: JSON.stringify({
+        repositoryOwner: "team",
+        repositoryName: "repo",
+        baseUrl: "https://git.example",
+        projectPath: "team/repo",
+        accessToken: "fake-test-token",
+        syncRules: {
+          outgoing: { mode: "labels", match: "any", labels: [root.id] },
+          incoming: { mode: "all" },
+        },
+      }),
+    });
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "Existing task",
+      number: 1,
+    });
     await db.insert(schema.labelTable).values({
       workspaceId: workspace.id,
       taskId: task.id,
       name: root.name,
       color: root.color,
     });
-    const [link] = await db
-      .insert(schema.externalLinkTable)
-      .values({
-        taskId: task.id,
-        integrationId: integration.id,
-        resourceType: "issue",
-        externalId: "9",
-        metadata: "{}",
-        url: "https://git.example/team/repo/issues/9",
-      })
-      .returning();
+    const link = await insertFixture(schema.externalLinkTable, {
+      taskId: task.id,
+      integrationId: integration.id,
+      resourceType: "issue",
+      externalId: "9",
+      metadata: "{}",
+      url: "https://git.example/team/repo/issues/9",
+    });
     mocks.issues.mockResolvedValue([
       provider === "gitea"
         ? {
@@ -120,32 +109,43 @@ it.each(["gitea", "gitlab"] as const)(
             labels: ["other"],
           },
     ]);
-    const pausedAtPublish: boolean[] = [];
+    const snapshots: unknown[] = [];
     mocks.publish.mockImplementation(async () => {
       const stored = await db.query.externalLinkTable.findFirst({
         where: eq(schema.externalLinkTable.id, link.id),
+        with: { task: true },
       });
-      pausedAtPublish.push(
-        JSON.parse(stored!.metadata!).syncFilterPaused === true,
-      );
+      snapshots.push({
+        title: stored?.task?.title,
+        description: stored?.task?.description,
+        paused: JSON.parse(stored?.metadata ?? "{}").syncFilterPaused === true,
+      });
     });
     expect(
       await (provider === "gitea" ? importGiteaIssues : importGitlabIssues)(
         project.id,
       ),
-    ).toMatchObject({ updated: 1 });
-    expect(pausedAtPublish).toEqual(Array(3).fill(provider === "gitea"));
+    ).toMatchObject({ imported: 0, updated: 1 });
+    const events = ["task.updated", "task.labels_updated", "comment.updated"];
+    expect(mocks.publish.mock.calls).toEqual(
+      events.map((event) => [
+        event,
+        { projectId: project.id, taskId: task.id },
+      ]),
+    );
+    expect(snapshots).toEqual(
+      events.map(() => ({
+        title: "Updated issue",
+        description: "Body",
+        paused: provider === "gitea",
+      })),
+    );
     const labels = await db.query.labelTable.findMany({
       where: eq(schema.labelTable.taskId, task.id),
     });
     expect(labels.map((label) => label.name).includes("export")).toBe(
       provider === "gitlab",
     );
-    expect(
-      await db.query.taskTable.findFirst({
-        where: eq(schema.taskTable.id, task.id),
-      }),
-    ).toMatchObject({ title: "Updated issue" });
   },
 );
 
@@ -164,17 +164,19 @@ it.each(
     const { project } = await createProjectFixture({
       workspaceId: workspace.id,
     });
-    const [label] = await db
-      .insert(schema.labelTable)
-      .values({ workspaceId: workspace.id, name: "export", color: "red" })
-      .returning();
-    const [integration] = await db
-      .insert(schema.integrationTable)
-      .values({
-        projectId: project.id,
-        type: provider,
-        isActive: true,
-        config: JSON.stringify({
+    const label = await insertFixture(schema.labelTable, {
+      workspaceId: workspace.id,
+      name: "export",
+      color: "red",
+    });
+    // Import rechecks the saved config after fetching. Pretty-printed JSON
+    // and its parsed equivalent must still identify the same binding.
+    const integration = await insertFixture(schema.integrationTable, {
+      projectId: project.id,
+      type: provider,
+      isActive: true,
+      config: JSON.stringify(
+        {
           repositoryOwner: "team",
           repositoryName: "repo",
           repositoryId: 1,
@@ -191,9 +193,11 @@ it.each(
             outgoing: { mode: "labels", match: "any", labels: [label.id] },
             incoming: { mode: "all" },
           },
-        }),
-      })
-      .returning();
+        },
+        null,
+        2,
+      ),
+    });
     const labels = qualifying ? ["export"] : ["other"];
     const issue = {
       number: 9,
@@ -231,7 +235,7 @@ it.each(
         await (provider === "gitea" ? importGiteaIssues : importGitlabIssues)(
           project.id,
         ),
-      ).toMatchObject({ imported: 1 });
+      ).toMatchObject({ imported: 1, skipped: 0 });
     } else if (provider === "github")
       await handleIssueOpened(
         { action: "opened", installation: { id: 2 }, issue, repository },

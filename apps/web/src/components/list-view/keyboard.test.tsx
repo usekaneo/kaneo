@@ -52,13 +52,12 @@ vi.mock("./task-row", () => ({
     task,
     rowId,
   }: {
-    task: { id: string; status: string; position: number };
+    task: { id: string; position: number };
     rowId: string;
   }) => (
     <button
       type="button"
       data-task-id={task.id}
-      data-task-status={task.status}
       data-task-position={task.position}
       data-task-row-id={rowId}
       onFocus={() =>
@@ -153,8 +152,14 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-it("visits each rendered occurrence in order without looping", () => {
+it("visits both child rows but lists the task once for range selection", () => {
   mount();
+  expect(useBulkSelectionStore.getState().availableTaskIds).toEqual([
+    "parent",
+    "child",
+    "sibling",
+    "last",
+  ]);
   const visited: (string | null)[] = [];
   for (let index = 0; index < 6; index++) {
     press("j", "KeyJ");
@@ -209,29 +214,21 @@ it("reorders a repeated child within its own status group and retains its occurr
   act(() => row.focus());
   press("ArrowDown", "ArrowDown", true);
   await waitFor(() =>
-    expect(mocks.reorder).toHaveBeenCalledWith({
-      projectId: "keyboard-project",
-      tasks: [{ id: "child", position: 2 }],
-      expectedTasks: [
-        { id: "child", position: 0, status: "doing" },
-        { id: "last", position: 1, status: "doing" },
-      ],
-    }),
+    expect(mocks.reorder).toHaveBeenCalledWith(
+      expect.objectContaining({ tasks: [{ id: "child", position: 2 }] }),
+    ),
   );
   await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
   expect(row).toHaveFocus();
 });
 
-it("nests a hidden subtask under its parent without giving it its own row", () => {
-  mount({ hideSubtasks: true });
+it("moves a nested-only subtask optimistically and sends only reorder fields", async () => {
+  const { originalProject, queryClient } = mount({ hideSubtasks: true });
   const rows = [...document.querySelectorAll("[data-task-row-id]")].map((row) =>
     row.getAttribute("data-task-row-id"),
   );
   expect(rows).toEqual(["parent", "parent/child", "sibling", "last"]);
-});
 
-it("moves a nested-only subtask optimistically and sends only reorder fields", async () => {
-  const { originalProject, queryClient } = mount({ hideSubtasks: true });
   press("j", "KeyJ");
   press("j", "KeyJ");
   press("ArrowDown", "ArrowDown", true);

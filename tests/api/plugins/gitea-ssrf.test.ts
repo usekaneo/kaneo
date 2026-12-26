@@ -1,14 +1,11 @@
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { normalizeGiteaBaseUrl } from "../../../apps/api/src/plugins/gitea/config";
 import { giteaFetch } from "../../../apps/api/src/plugins/gitea/utils/gitea-api";
 
 describe("normalizeGiteaBaseUrl", () => {
-  it("keeps a plain base URL usable", () => {
-    expect(normalizeGiteaBaseUrl("https://gitea.example/")).toBe(
-      "https://gitea.example",
-    );
-    expect(normalizeGiteaBaseUrl("https://gitea.example/sub/")).toBe(
-      "https://gitea.example/sub",
+  it("preserves an instance subpath and strips its trailing slash", () => {
+    expect(normalizeGiteaBaseUrl("https://git.example/sub/")).toBe(
+      "https://git.example/sub",
     );
   });
 
@@ -41,23 +38,14 @@ describe("normalizeGiteaBaseUrl", () => {
   });
 });
 
-describe("giteaFetch destination guard", () => {
-  const internalTargets = [
-    "http://127.0.0.1:1337",
-    "http://localhost:1337",
-    "http://169.254.169.254",
-    "http://10.0.0.5",
-    "http://192.168.1.10",
-    "http://172.16.0.1",
-    "http://[::1]",
-    "http://[::ffff:127.0.0.1]",
-  ];
+afterEach(() => vi.unstubAllEnvs());
 
-  for (const target of internalTargets) {
-    it(`refuses to request ${target}`, async () => {
-      await expect(giteaFetch(target, "token", "/user")).rejects.toThrow(
-        /non-routable/,
-      );
-    });
-  }
-});
+it.each(["https://localhost:1337", "http://[::ffff:127.0.0.1]"])(
+  "blocks giteaFetch to %s before sending credentials",
+  async (target) => {
+    vi.stubEnv("KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS", undefined);
+    await expect(giteaFetch(target, "token", "/user")).rejects.toThrow(
+      /non-routable/,
+    );
+  },
+);

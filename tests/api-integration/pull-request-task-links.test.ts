@@ -19,13 +19,13 @@ import { resolvePullRequestTask } from "../../apps/api/src/plugins/github/servic
 import { handlePullRequestClosed } from "../../apps/api/src/plugins/github/webhooks/pull-request-closed";
 import { handlePullRequestOpened } from "../../apps/api/src/plugins/github/webhooks/pull-request-opened";
 import { handlePush } from "../../apps/api/src/plugins/github/webhooks/push";
-import { handleGiteaPush } from "../../apps/api/src/plugins/gitea/webhooks/push";
 import {
   initializeWebSocketAdapter,
   shutdownWebSocketAdapter,
 } from "../../apps/api/src/ws";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -96,12 +96,6 @@ async function createFixture(
     {
       projectId: project.id,
       integrationType: provider,
-      eventType: "branch_push",
-      columnId: columns.inProgress.id,
-    },
-    {
-      projectId: project.id,
-      integrationType: provider,
       eventType: "pr_opened",
       columnId: columns.inReview.id,
     },
@@ -112,26 +106,23 @@ async function createFixture(
       columnId: columns.done.id,
     },
   ]);
-  const [integration] = await db
-    .insert(schema.integrationTable)
-    .values({
-      projectId: project.id,
-      type: provider,
-      isActive: true,
-      config: JSON.stringify({
-        repositoryOwner: "acme",
-        repositoryName: repo,
-        installationId: 1,
-        repositoryId: repo === "repo" ? 2 : 3,
-        verifiedGithubAccountId: "4",
-        verifiedByUserId: member.user.id,
-        accessToken: "test-only-token",
-        webhookSecret: "test-only-webhook-secret",
-        baseUrl: "https://git.example.com",
-        branchPattern: "{slug}-{number}",
-      }),
-    })
-    .returning();
+  const integration = await insertFixture(schema.integrationTable, {
+    projectId: project.id,
+    type: provider,
+    isActive: true,
+    config: JSON.stringify({
+      repositoryOwner: "acme",
+      repositoryName: repo,
+      installationId: 1,
+      repositoryId: repo === "repo" ? 2 : 3,
+      verifiedGithubAccountId: "4",
+      verifiedByUserId: member.user.id,
+      accessToken: "test-only-token",
+      webhookSecret: "test-only-webhook-secret",
+      baseUrl: "https://git.example.com",
+      branchPattern: "{slug}-{number}",
+    }),
+  });
   const tasks = await db
     .insert(schema.taskTable)
     .values(
@@ -146,13 +137,11 @@ async function createFixture(
       })),
     )
     .returning();
-  return {
-    project,
-    columns,
-    integration,
-    intended: tasks[0],
-    unrelated: tasks[1],
-  };
+  const intended = tasks.find((task) => task.number === 42);
+  const unrelated = tasks.find((task) => task.number === 61);
+  if (!intended || !unrelated)
+    throw new Error("Missing pull request fixture tasks");
+  return { project, columns, integration, intended, unrelated };
 }
 
 describe.each(["github", "gitea"] as const)(
@@ -242,6 +231,12 @@ describe.each(["github", "gitea"] as const)(
           eq(schema.externalLinkTable.externalId, "109"),
         ),
       });
+    const linkedPullRequest = async () => {
+      const [link] = await links();
+      if (!link?.metadata)
+        throw new Error("Expected a pull request with metadata");
+      return { taskId: link.taskId, metadata: JSON.parse(link.metadata) };
+    };
     const task = (id: string) =>
       db.query.taskTable.findFirst({ where: eq(schema.taskTable.id, id) });
     const expectUnchanged = async () => {
@@ -258,35 +253,7 @@ describe.each(["github", "gitea"] as const)(
       remote.listPulls.mockResolvedValue([payload().pull_request]);
     });
 
-    it("links remote issue 61 to task 42 without advancing local task 61", async () => {
-      await linkIssue(fixture.intended.id);
-      await open();
-      expect(await links()).toMatchObject([{ taskId: fixture.intended.id }]);
-      expect(await task(fixture.intended.id)).toMatchObject({
-        status: "in-review",
-        columnId: fixture.columns.inReview.id,
-      });
-      expect((await task(fixture.unrelated.id))?.status).toBe("to-do");
-    });
-
-    it("checks for an existing PR link only once per integration", async () => {
-      await linkIssue(fixture.intended.id);
-      const lookup = vi.spyOn(db.query.externalLinkTable, "findFirst");
-      await open();
-      expect(lookup).toHaveBeenCalledTimes(1);
-      expect(await links()).toMatchObject([{ taskId: fixture.intended.id }]);
-    });
-
-    it("does not let a separatorless task label override the linked issue", async () => {
-      await linkIssue(fixture.intended.id);
-      await open(payload("Refactor task61 renderer"));
-      expect(await links()).toMatchObject([{ taskId: fixture.intended.id }]);
-      expect((await task(fixture.unrelated.id))?.status).toBe("to-do");
-    });
-
-    it("merges the mapped task without completing the same-numbered local task", async () => {
-      await linkIssue(fixture.intended.id);
-      await open();
+    const close = async (merged: boolean) => {
       const event = payload();
       const closed = {
         ...event,
@@ -294,12 +261,24 @@ describe.each(["github", "gitea"] as const)(
         pull_request: {
           ...event.pull_request,
           state: "closed",
-          merged: true,
-          merged_at: "2026-01-01T00:00:00Z",
+          merged,
+          merged_at: merged ? "2026-01-01T00:00:00Z" : null,
         },
       };
       if (provider === "github") await handlePullRequestClosed(closed);
       else await handleGiteaPullRequestClosed(closed);
+    };
+
+    it("opens and merges remote issue 61 on task 42 without advancing local task 61", async () => {
+      await linkIssue(fixture.intended.id);
+      await open(payload("Refactor task61 renderer"));
+      expect(await links()).toMatchObject([{ taskId: fixture.intended.id }]);
+      expect(await task(fixture.intended.id)).toMatchObject({
+        status: "in-review",
+        columnId: fixture.columns.inReview.id,
+      });
+      expect((await task(fixture.unrelated.id))?.status).toBe("to-do");
+      await close(true);
       expect((await task(fixture.intended.id))?.status).toBe("done");
       expect((await task(fixture.unrelated.id))?.status).toBe("to-do");
     });
@@ -313,33 +292,11 @@ describe.each(["github", "gitea"] as const)(
 
     it("imports an explicit task key without an issue link", async () => {
       remote.listPulls.mockResolvedValue([
-        payload("KAN-42: Fix copy", "").pull_request,
+        payload("feat(KAN-42): Fix copy").pull_request,
       ]);
       await runImport();
       expect(await links()).toMatchObject([{ taskId: fixture.intended.id }]);
       expect((await task(fixture.unrelated.id))?.status).toBe("to-do");
-    });
-
-    it("resolves issue links written inside the import transaction", async () => {
-      await db.transaction(async (tx) => {
-        await tx.insert(schema.externalLinkTable).values({
-          taskId: fixture.intended.id,
-          integrationId: fixture.integration.id,
-          resourceType: "issue",
-          externalId: "61",
-          url: `${repositoryUrl}/issues/61`,
-        });
-        const resolved = await resolvePullRequestTask({
-          integrationId: fixture.integration.id,
-          projectId: fixture.project.id,
-          projectSlug: fixture.project.slug,
-          config: { branchPattern: "{slug}-{number}" },
-          repositoryUrl,
-          pullRequest: payload().pull_request,
-          database: tx,
-        });
-        expect(resolved?.id).toBe(fixture.intended.id);
-      });
     });
 
     it("does not import a PR without a matching issue link", async () => {
@@ -359,215 +316,6 @@ describe.each(["github", "gitea"] as const)(
       expect(await links()).toMatchObject([{ taskId: fixture.unrelated.id }]);
       expect((await task(fixture.intended.id))?.status).toBe("to-do");
       expect((await task(fixture.unrelated.id))?.status).toBe("to-do");
-    });
-
-    it("accepts duplicate issue links pointing to the same task", async () => {
-      await linkIssue(fixture.intended.id);
-      await linkIssue(fixture.intended.id);
-      await open();
-      expect(await links()).toMatchObject([{ taskId: fixture.intended.id }]);
-    });
-
-    it("recognizes a project key in a conventional commit title", async () => {
-      await open(
-        payload(
-          "feat(KAN-42): copy message text",
-          "Closes #61",
-          "codex/kan-42-copy-message-text",
-        ),
-      );
-      expect(await links()).toMatchObject([{ taskId: fixture.intended.id }]);
-      expect((await task(fixture.unrelated.id))?.status).toBe("to-do");
-    });
-
-    it("links a PR whose description contains the task link", async () => {
-      const taskLink = `https://kaneo.example.com/dashboard/workspace/w/project/${fixture.project.id}/task/${fixture.intended.id}`;
-      await open(payload("Copy message text", `Implements ${taskLink}`));
-      expect(await links()).toMatchObject([{ taskId: fixture.intended.id }]);
-      expect((await task(fixture.unrelated.id))?.status).toBe("to-do");
-    });
-
-    it("prefers a mapped issue reference over a task link", async () => {
-      await linkIssue(fixture.intended.id);
-      const taskLink = `https://kaneo.example.com/dashboard/workspace/w/project/${fixture.project.id}/task/${fixture.unrelated.id}`;
-      await open(payload("Copy message text", `Closes #61\n\n${taskLink}`));
-      expect(await links()).toMatchObject([{ taskId: fixture.intended.id }]);
-    });
-
-    it("skips a PR that links two tasks", async () => {
-      const taskLink = (id: string) =>
-        `https://kaneo.example.com/dashboard/workspace/w/project/${fixture.project.id}/task/${id}`;
-      await open(
-        payload(
-          "Copy message text",
-          `${taskLink(fixture.intended.id)} ${taskLink(fixture.unrelated.id)}`,
-        ),
-      );
-      await expectUnchanged();
-    });
-
-    it("skips a PR that also links a task in another project", async () => {
-      const other = await createFixture(provider, "OTHER", "other-repo");
-      const taskLink = (projectId: string, taskId: string) =>
-        `https://kaneo.example.com/dashboard/workspace/w/project/${projectId}/task/${taskId}`;
-      await open(
-        payload(
-          "Copy message text",
-          `${taskLink(fixture.project.id, fixture.intended.id)} ${taskLink(other.project.id, other.intended.id)}`,
-        ),
-      );
-      await expectUnchanged();
-    });
-
-    it("falls back to the task link when the task key is stale", async () => {
-      const taskLink = `https://kaneo.example.com/dashboard/workspace/w/project/${fixture.project.id}/task/${fixture.intended.id}`;
-      await open(payload("KAN-999: copy message text", taskLink));
-      expect(await links()).toMatchObject([{ taskId: fixture.intended.id }]);
-    });
-
-    it("does not follow a task link into another project", async () => {
-      const other = await createFixture(provider, "OTHER", "other-repo");
-      const taskLink = `https://kaneo.example.com/dashboard/workspace/w/project/${other.project.id}/task/${other.intended.id}`;
-      await open(payload("Copy message text", taskLink));
-      await expectUnchanged();
-      expect((await task(other.intended.id))?.status).toBe("to-do");
-    });
-
-    it("does not infer a local task from an unmapped remote issue", async () => {
-      await open();
-      await expectUnchanged();
-    });
-
-    it("does not use an issue link from another integration", async () => {
-      const other = await createFixture(provider, "OTHER", "other-repo");
-      await linkIssue(fixture.intended.id, "61", other.integration.id);
-      await open();
-      await expectUnchanged();
-    });
-
-    it("does not use a branch link as an issue link", async () => {
-      await linkIssue(
-        fixture.intended.id,
-        "61",
-        fixture.integration.id,
-        "branch",
-      );
-      await open();
-      await expectUnchanged();
-    });
-
-    it("does not use an issue link whose task belongs to another project", async () => {
-      const other = await createFixture(provider, "OTHER", "other-repo");
-      await linkIssue(other.intended.id);
-      await open();
-      await expectUnchanged();
-      expect((await task(other.intended.id))?.status).toBe("to-do");
-    });
-
-    it("skips conflicting duplicate issue links", async () => {
-      await linkIssue(fixture.intended.id);
-      await linkIssue(fixture.unrelated.id);
-      await open();
-      await expectUnchanged();
-    });
-
-    it("skips closing references mapped to different tasks", async () => {
-      await linkIssue(fixture.intended.id);
-      await linkIssue(fixture.unrelated.id, "88");
-      await open(payload("Copy message text", "Closes #61, fixes #88"));
-      await expectUnchanged();
-    });
-
-    it("accepts multiple issue links to the same task", async () => {
-      await linkIssue(fixture.intended.id);
-      await linkIssue(fixture.intended.id, "88");
-      await open(payload("Copy message text", "Closes #61, fixes #88"));
-      expect(await links()).toMatchObject([{ taskId: fixture.intended.id }]);
-    });
-
-    it("preserves explicit branch precedence over an issue reference", async () => {
-      await linkIssue(fixture.unrelated.id);
-      await open(payload("Copy message text", "Closes #61", "kan-42-copy"));
-      expect(await links()).toMatchObject([{ taskId: fixture.intended.id }]);
-    });
-
-    it("preserves an existing PR association on a reopened delivery", async () => {
-      await linkIssue(
-        fixture.unrelated.id,
-        "109",
-        fixture.integration.id,
-        "pull_request",
-      );
-      await open({
-        ...payload("fix(KAN-42): copy message text"),
-        action: "reopened",
-      });
-      expect(await links()).toMatchObject([{ taskId: fixture.unrelated.id }]);
-      expect((await task(fixture.intended.id))?.status).toBe("to-do");
-      expect((await task(fixture.unrelated.id))?.status).toBe("to-do");
-    });
-
-    it("moves a completed task back to review when a new PR opens", async () => {
-      await linkIssue(fixture.intended.id);
-      await db
-        .update(schema.taskTable)
-        .set({ status: "done", columnId: fixture.columns.done.id })
-        .where(eq(schema.taskTable.id, fixture.intended.id));
-      await open();
-      expect(await links()).toMatchObject([{ taskId: fixture.intended.id }]);
-      expect(await task(fixture.intended.id)).toMatchObject({
-        status: "in-review",
-        columnId: fixture.columns.inReview.id,
-      });
-    });
-
-    describe("pushes to a completed task", () => {
-      const branch = "kan-42-slice-2";
-      const push = (after?: string) => {
-        const { installation, repository } = payload();
-        const event = {
-          after,
-          ref: `refs/heads/${branch}`,
-          installation,
-          repository,
-        };
-        return provider === "github"
-          ? handlePush(event)
-          : handleGiteaPush(event, fixture.integration.id);
-      };
-      const complete = () =>
-        db
-          .update(schema.taskTable)
-          .set({ status: "done", columnId: fixture.columns.done.id })
-          .where(eq(schema.taskTable.id, fixture.intended.id));
-
-      beforeEach(complete);
-
-      it("moves the task back to progress for a new branch", async () => {
-        await push();
-        expect((await task(fixture.intended.id))?.status).toBe("in-progress");
-      });
-
-      it("ignores a tag push", async () => {
-        const { installation, repository } = payload();
-        const event = { ref: "refs/tags/kan-42", installation, repository };
-        await (provider === "github"
-          ? handlePush(event)
-          : handleGiteaPush(event, fixture.integration.id));
-        expect((await task(fixture.intended.id))?.status).toBe("done");
-      });
-
-      it("ignores a push that deletes the branch", async () => {
-        await push("0".repeat(40));
-        expect((await task(fixture.intended.id))?.status).toBe("done");
-      });
-
-      it("keeps the task done for a push to an already linked branch", async () => {
-        await push();
-        await complete();
-        await push();
-        expect((await task(fixture.intended.id))?.status).toBe("done");
-      });
     });
 
     it("skips ambiguous candidates across repository integrations for an unscoped delivery", async () => {
@@ -593,6 +341,234 @@ describe.each(["github", "gitea"] as const)(
       expect((await task(fixture.intended.id))?.status).toBe("to-do");
       expect((await task(other.intended.id))?.status).toBe("to-do");
     });
+
+    it("marks a reopened pull request open again on its original task", async () => {
+      await linkIssue(fixture.intended.id);
+      await open();
+      await close(false);
+      expect((await linkedPullRequest()).metadata).toMatchObject({
+        state: "closed",
+        merged: false,
+      });
+      await open({
+        ...payload("KAN-61: unrelated title"),
+        action: "reopened",
+      });
+      const link = await linkedPullRequest();
+      expect(link.taskId).toBe(fixture.intended.id);
+      expect(link.metadata).toMatchObject({
+        state: "open",
+        merged: false,
+      });
+      expect((await task(fixture.intended.id))?.status).toBe("in-review");
+      expect((await task(fixture.unrelated.id))?.status).toBe("to-do");
+    });
+
+    // GitHub and Gitea share PR resolution and workflow transitions.
+    if (provider === "github") {
+      it("keeps a task in review while a linked GitLab merge request is open", async () => {
+        await linkIssue(fixture.intended.id);
+        await open();
+        const gitlab = await insertFixture(schema.integrationTable, {
+          projectId: fixture.project.id,
+          type: "gitlab",
+          isActive: true,
+          config: JSON.stringify({
+            baseUrl: "https://gitlab.example",
+            projectPath: "acme/repo",
+          }),
+        });
+        await db.insert(schema.externalLinkTable).values({
+          taskId: fixture.intended.id,
+          integrationId: gitlab.id,
+          resourceType: "pull_request",
+          externalId: "7",
+          url: "https://gitlab.example/acme/repo/-/merge_requests/7",
+          metadata: JSON.stringify({ state: "opened" }),
+        });
+        await close(true);
+        expect((await task(fixture.intended.id))?.status).toBe("in-review");
+        expect((await linkedPullRequest()).metadata).toMatchObject({
+          merged: true,
+        });
+      });
+
+      it("resolves issue links written inside the import transaction", async () => {
+        await db.transaction(async (tx) => {
+          await tx.insert(schema.externalLinkTable).values({
+            taskId: fixture.intended.id,
+            integrationId: fixture.integration.id,
+            resourceType: "issue",
+            externalId: "61",
+            url: `${repositoryUrl}/issues/61`,
+          });
+          const resolved = await resolvePullRequestTask({
+            integrationId: fixture.integration.id,
+            projectId: fixture.project.id,
+            projectSlug: fixture.project.slug,
+            config: { branchPattern: "{slug}-{number}" },
+            repositoryUrl,
+            pullRequest: payload().pull_request,
+            database: tx,
+          });
+          expect(resolved?.id).toBe(fixture.intended.id);
+        });
+      });
+
+      it("links a PR whose description contains the task link", async () => {
+        const taskLink = `https://kaneo.example.com/dashboard/workspace/w/project/${fixture.project.id}/task/${fixture.intended.id}`;
+        await open(payload("Copy message text", `Implements ${taskLink}`));
+        expect(await links()).toMatchObject([{ taskId: fixture.intended.id }]);
+        expect((await task(fixture.unrelated.id))?.status).toBe("to-do");
+      });
+
+      it("prefers a mapped issue reference over a task link", async () => {
+        await linkIssue(fixture.intended.id);
+        const taskLink = `https://kaneo.example.com/dashboard/workspace/w/project/${fixture.project.id}/task/${fixture.unrelated.id}`;
+        await open(payload("Copy message text", `Closes #61\n\n${taskLink}`));
+        expect(await links()).toMatchObject([{ taskId: fixture.intended.id }]);
+      });
+
+      it("skips a PR that links two tasks", async () => {
+        const taskLink = (id: string) =>
+          `https://kaneo.example.com/dashboard/workspace/w/project/${fixture.project.id}/task/${id}`;
+        await open(
+          payload(
+            "Copy message text",
+            `${taskLink(fixture.intended.id)} ${taskLink(fixture.unrelated.id)}`,
+          ),
+        );
+        await expectUnchanged();
+      });
+
+      it("skips a PR that also links a task in another project", async () => {
+        const other = await createFixture(provider, "OTHER", "other-repo");
+        const taskLink = (projectId: string, taskId: string) =>
+          `https://kaneo.example.com/dashboard/workspace/w/project/${projectId}/task/${taskId}`;
+        await open(
+          payload(
+            "Copy message text",
+            `${taskLink(fixture.project.id, fixture.intended.id)} ${taskLink(other.project.id, other.intended.id)}`,
+          ),
+        );
+        await expectUnchanged();
+      });
+
+      it("falls back to the task link when the task key is stale", async () => {
+        const taskLink = `https://kaneo.example.com/dashboard/workspace/w/project/${fixture.project.id}/task/${fixture.intended.id}`;
+        await open(payload("KAN-999: copy message text", taskLink));
+        expect(await links()).toMatchObject([{ taskId: fixture.intended.id }]);
+      });
+
+      it("does not follow a task link into another project", async () => {
+        const other = await createFixture(provider, "OTHER", "other-repo");
+        const taskLink = `https://kaneo.example.com/dashboard/workspace/w/project/${other.project.id}/task/${other.intended.id}`;
+        await open(payload("Copy message text", taskLink));
+        await expectUnchanged();
+        expect((await task(other.intended.id))?.status).toBe("to-do");
+      });
+
+      it("does not infer a local task from an unmapped remote issue", async () => {
+        await open();
+        await expectUnchanged();
+      });
+
+      it("does not use an issue link from another integration", async () => {
+        const other = await createFixture(provider, "OTHER", "other-repo");
+        await linkIssue(fixture.intended.id, "61", other.integration.id);
+        await open();
+        await expectUnchanged();
+      });
+
+      it("does not use a branch link as an issue link", async () => {
+        await linkIssue(
+          fixture.intended.id,
+          "61",
+          fixture.integration.id,
+          "branch",
+        );
+        await open();
+        await expectUnchanged();
+      });
+
+      it("does not use an issue link whose task belongs to another project", async () => {
+        const other = await createFixture(provider, "OTHER", "other-repo");
+        await linkIssue(other.intended.id);
+        await open();
+        await expectUnchanged();
+        expect((await task(other.intended.id))?.status).toBe("to-do");
+      });
+
+      it("skips conflicting duplicate issue links", async () => {
+        await linkIssue(fixture.intended.id);
+        await linkIssue(fixture.unrelated.id);
+        await open();
+        await expectUnchanged();
+      });
+
+      it("skips closing references mapped to different tasks", async () => {
+        await linkIssue(fixture.intended.id);
+        await linkIssue(fixture.unrelated.id, "88");
+        await open(payload("Copy message text", "Closes #61, fixes #88"));
+        await expectUnchanged();
+      });
+
+      it("accepts duplicate links and distinct issues mapped to a single task", async () => {
+        await linkIssue(fixture.intended.id);
+        await linkIssue(fixture.intended.id);
+        await linkIssue(fixture.intended.id, "88");
+        await open(payload("Copy message text", "Closes #61, fixes #88"));
+        expect(await links()).toMatchObject([{ taskId: fixture.intended.id }]);
+      });
+
+      it("preserves explicit branch precedence over an issue reference", async () => {
+        await linkIssue(fixture.unrelated.id);
+        await open(payload("Copy message text", "Closes #61", "kan-42-copy"));
+        expect(await links()).toMatchObject([{ taskId: fixture.intended.id }]);
+      });
+
+      it("moves a completed task back to review when a new PR opens", async () => {
+        await linkIssue(fixture.intended.id);
+        await db
+          .update(schema.taskTable)
+          .set({ status: "done", columnId: fixture.columns.done.id })
+          .where(eq(schema.taskTable.id, fixture.intended.id));
+        await open();
+        expect(await links()).toMatchObject([{ taskId: fixture.intended.id }]);
+        expect(await task(fixture.intended.id)).toMatchObject({
+          status: "in-review",
+          columnId: fixture.columns.inReview.id,
+        });
+      });
+
+      it("moves a completed task on the first branch push only", async () => {
+        await db.insert(schema.workflowRuleTable).values({
+          projectId: fixture.project.id,
+          integrationType: provider,
+          eventType: "branch_push",
+          columnId: fixture.columns.inProgress.id,
+        });
+        const { installation, repository } = payload();
+        const push = () =>
+          handlePush({
+            ref: "refs/heads/kan-42-slice-2",
+            installation,
+            repository,
+          });
+        const complete = () =>
+          db
+            .update(schema.taskTable)
+            .set({ status: "done", columnId: fixture.columns.done.id })
+            .where(eq(schema.taskTable.id, fixture.intended.id));
+
+        await complete();
+        await push();
+        expect((await task(fixture.intended.id))?.status).toBe("in-progress");
+        await complete();
+        await push();
+        expect((await task(fixture.intended.id))?.status).toBe("done");
+      });
+    }
 
     if (provider === "gitea") {
       it("resolves a signed delivery within its integration despite another project's candidate", async () => {

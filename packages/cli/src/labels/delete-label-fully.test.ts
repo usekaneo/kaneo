@@ -36,43 +36,46 @@ function scripted(replies: ReadonlyArray<Reply>) {
   return { layer, calls };
 }
 
-const run = (layer: Layer.Layer<KaneoApi>, advance: string) =>
+const run = (
+  layer: Layer.Layer<KaneoApi>,
+  advance: "30 seconds" | "5 minutes",
+) =>
   Effect.runPromise(
     Effect.gen(function* () {
       const fiber = yield* Effect.forkChild(
         Effect.result(deleteLabelFully("l_bug")),
       );
-      yield* TestClock.adjust(advance as "1 second");
+      yield* TestClock.adjust(advance);
       return yield* Fiber.join(fiber);
     }).pipe(Effect.provide(Layer.merge(layer, TestClock.layer()))),
   );
 
 describe("deleteLabelFully", () => {
-  it("repeats the DELETE after 202 until the server answers 200", async () => {
-    const api = scripted([{ status: 202 }, { status: 202 }, { status: 200 }]);
-    const result = await run(api.layer, "1 second");
-    expect(result).toEqual(Result.succeed({ id: "l_bug", name: "Bug" }));
-    expect(api.calls).toEqual([
-      { method: "DELETE", path: "/api/label/l_bug", at: 0 },
-      { method: "DELETE", path: "/api/label/l_bug", at: 0 },
-      { method: "DELETE", path: "/api/label/l_bug", at: 0 },
-    ]);
-  });
-
-  it("sleeps for Retry-After when the deletion lock is busy", async () => {
+  it("retries pending deletes immediately and honors busy delays until success", async () => {
     const api = scripted([
+      { status: 202 },
       { status: 202 },
       { status: 429, retryAfter: 20 },
       { status: 429, retryAfter: null },
+      { status: 429, retryAfter: 0 },
       { status: 200 },
     ]);
     const result = await run(api.layer, "30 seconds");
-    expect(Result.isSuccess(result)).toBe(true);
-    expect(api.calls.map((call) => call.at)).toEqual([0, 0, 20_000, 21_000]);
+    expect(result).toEqual(Result.succeed({ id: "l_bug", name: "Bug" }));
+    expect(api.calls[0]).toMatchObject({
+      method: "DELETE",
+      path: "/api/label/l_bug",
+    });
+    expect(api.calls.map((call) => call.at)).toEqual([
+      0, 0, 0, 20_000, 21_000, 22_000,
+    ]);
   });
 
-  it("gives up after about a minute of waiting", async () => {
-    const api = scripted([{ status: 429, retryAfter: 30 }]);
+  it("caps the last delay and gives up after one minute", async () => {
+    const api = scripted([
+      { status: 429, retryAfter: 30 },
+      { status: 429, retryAfter: 120 },
+    ]);
     const result = await run(api.layer, "5 minutes");
     expect(Result.isFailure(result) && result.failure._tag).toBe("RateLimited");
     expect(api.calls.map((call) => call.at)).toEqual([0, 30_000, 60_000]);

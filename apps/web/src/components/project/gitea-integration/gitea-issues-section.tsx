@@ -1,7 +1,8 @@
 import { ImportIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { ImportIssuesSection } from "@/components/project/code-hosting/import-issues-section";
-import useImportGiteaIssues from "@/hooks/mutations/gitea-integration/use-import-gitea-issues";
+import importGiteaIssues from "@/fetchers/gitea-integration/import-gitea-issues";
+import { useImportIssues } from "@/hooks/mutations/import/use-import-issues";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { toast } from "@/lib/toast";
 
@@ -19,8 +20,12 @@ export function GiteaIssuesSection({
   checking,
 }: GiteaIssuesSectionProps) {
   const { t } = useTranslation();
-  const { canCreateTasks, canUpdateTasks } = useWorkspacePermission();
-  const { mutateAsync: importIssues, isPending } = useImportGiteaIssues();
+  const { canCreateTasks, canUpdateTasks, workspace } =
+    useWorkspacePermission();
+  const { mutateAsync: importIssues, isPending } = useImportIssues(
+    importGiteaIssues,
+    workspace?.id,
+  );
   const hasImportPermission = canCreateTasks() && canUpdateTasks();
   const canImport = hasImportPermission && isConnected && verified;
 

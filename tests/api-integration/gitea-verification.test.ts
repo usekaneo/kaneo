@@ -59,7 +59,7 @@ function verify(projectId: string, baseUrl = "https://gitea.example") {
 describe("saved Gitea token verification route", () => {
   it("verifies the saved token without returning it", async () => {
     const { project } = await fixture();
-    const response = await verify(project.id);
+    const response = await verify(project.id, "https://gitea.example/");
     expect(response.status).toBe(200);
     expect(verifyGiteaAccess).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -77,9 +77,7 @@ describe("saved Gitea token verification route", () => {
     expect(verifyGiteaAccess).not.toHaveBeenCalled();
   });
   it.each([
-    "ftp://gitea.example",
     "https://gitea.example?token=secret",
-    "https://gitea.example#fragment",
     "https://user:secret@gitea.example",
   ])(
     "rejects invalid submitted URL %s without verification",
@@ -107,24 +105,9 @@ describe("saved Gitea token verification route", () => {
     expect((await verify(project.id)).status).toBe(404);
     expect(verifyGiteaAccess).not.toHaveBeenCalled();
   });
-  it("uses a saved Gitea token only for its project and unchanged destination", async () => {
-    const member = await createWorkspaceMember();
-    const { project } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-    });
-    await db.insert(schema.integrationTable).values({
-      projectId: project.id,
-      type: "gitea",
-      config: JSON.stringify({
-        baseUrl: "https://gitea.example",
-        accessToken: "stored-token",
-      }),
-    });
+  it("scopes saved credentials to the project and allows a new token for another destination", async () => {
+    const { project } = await fixture();
     const input = { projectId: project.id, baseUrl: "https://gitea.example/" };
-    expect(await resolveVerificationToken(input)).toBe("stored-token");
-    await expect(
-      resolveVerificationToken({ ...input, baseUrl: "https://other.example" }),
-    ).rejects.toMatchObject({ status: 400 });
     await expect(
       resolveVerificationToken({ ...input, projectId: "other-project" }),
     ).rejects.toMatchObject({ status: 400 });

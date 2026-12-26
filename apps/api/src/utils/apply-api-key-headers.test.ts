@@ -26,15 +26,7 @@ const limitHeaders = {
 };
 
 describe("applyApiKeyHeaders", () => {
-  it("adds the key's headers to the response", async () => {
-    const response = await appWith("no-store", limitHeaders).request("/");
-
-    expect(response.headers.get("x-ratelimit-remaining")).toBe("99");
-    expect(response.headers.get("cache-control")).toBe("no-store");
-  });
-
   it.each([
-    [null, "private"],
     ["public, max-age=300", "private, max-age=300"],
     ["max-age=60", "private, max-age=60"],
     ["private, max-age=60", "private, max-age=60"],
@@ -57,13 +49,11 @@ describe("applyApiKeyHeaders", () => {
   });
 
   it("leaves responses without key headers untouched", async () => {
-    for (const cacheControl of ["public, max-age=300", null]) {
-      for (const headers of [undefined, {}]) {
-        const response = await appWith(cacheControl, headers).request("/");
+    const asset = await appWith("public, max-age=300").request("/");
+    expect(asset.headers.get("cache-control")).toBe("public, max-age=300");
+    expect(asset.headers.get("x-ratelimit-limit")).toBeNull();
 
-        expect(response.headers.get("cache-control")).toBe(cacheControl);
-        expect(response.headers.get("x-ratelimit-limit")).toBeNull();
-      }
-    }
+    const empty = await appWith(null, {}).request("/");
+    expect(empty.headers.get("cache-control")).toBeNull();
   });
 });

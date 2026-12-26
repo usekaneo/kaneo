@@ -20,7 +20,7 @@ beforeEach(async () => {
 });
 
 describe("legacy ownership and archival migration", () => {
-  it("repairs the old comment-only schema, retains valid keys and invalidates orphaned credentials", async () => {
+  it("repairs legacy key ownership and preserves archived projects on repeat application", async () => {
     const { user, workspace } = await createWorkspaceMember();
     const { project } = await createProjectFixture({
       workspaceId: workspace.id,
@@ -44,6 +44,11 @@ describe("legacy ownership and archival migration", () => {
                ('contradictory', 'invalid-reference-hash', ${user.id}, 'deleted-user', now(), now())
       `);
       await tx.execute(sql.raw(repair));
+      const archivedAt = new Date("2026-01-01T12:00:00.000Z");
+      await tx
+        .update(schema.projectTable)
+        .set({ archivedAt })
+        .where(eq(schema.projectTable.id, project.id));
       await tx.execute(sql.raw(repair));
       const keys = await tx
         .select({
@@ -60,11 +65,10 @@ describe("legacy ownership and archival migration", () => {
       );
       expect(keys).toHaveLength(2);
       const [archived] = await tx
-        .update(schema.projectTable)
-        .set({ archivedAt: new Date("2026-09-19") })
-        .where(eq(schema.projectTable.id, project.id))
-        .returning();
-      expect(archived.archivedAt).toEqual(new Date("2026-09-19"));
+        .select({ archivedAt: schema.projectTable.archivedAt })
+        .from(schema.projectTable)
+        .where(eq(schema.projectTable.id, project.id));
+      expect(archived.archivedAt).toEqual(archivedAt);
       await tx.delete(schema.userTable).where(eq(schema.userTable.id, user.id));
       expect(await tx.select().from(schema.apikeyTable)).toHaveLength(0);
     });
@@ -80,22 +84,4 @@ describe("legacy ownership and archival migration", () => {
       ).rejects.toThrow();
     },
   );
-
-  it("preserves an already archived project on repeat application", async () => {
-    const { workspace } = await createWorkspaceMember();
-    const { project } = await createProjectFixture({
-      workspaceId: workspace.id,
-    });
-    const date = new Date("2026-01-01T12:00:00.000Z");
-    await db
-      .update(schema.projectTable)
-      .set({ archivedAt: date })
-      .where(eq(schema.projectTable.id, project.id));
-    await db.execute(sql.raw(repair));
-    expect(
-      await db.query.projectTable.findFirst({
-        where: eq(schema.projectTable.id, project.id),
-      }),
-    ).toHaveProperty("archivedAt", date);
-  });
 });

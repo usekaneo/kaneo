@@ -3,7 +3,7 @@ import { requireRecordList } from "@/fetchers/require-record-list";
 import type { InferRequestType } from "hono/client";
 import { HttpError } from "@/lib/http-error";
 
-export type GetProjectsRequest = InferRequestType<
+type GetProjectsRequest = InferRequestType<
   (typeof client)["project"]["$get"]
 >["query"];
 

@@ -139,19 +139,6 @@ export function isOutboundEcho(
   );
 }
 
-/** Provider timestamps can collide; historical values need current-provider confirmation. */
-export async function confirmedOutboundEcho(
-  stamp: SyncStamp | undefined,
-  value: string,
-  updatedAt: string | undefined,
-  readCurrent: () => Promise<string>,
-) {
-  if (isPendingOutboundEcho(stamp, value)) return true;
-  if (!isOutboundEcho(stamp, value, updatedAt)) return false;
-  if (stamp?.value === value) return true;
-  return (await readCurrent()) !== value;
-}
-
 export function inboundStamp(
   previous: SyncStamp | undefined,
   value: string,

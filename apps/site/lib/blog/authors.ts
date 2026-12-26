@@ -15,8 +15,4 @@ const all: BlogAuthor[] = [
   },
 ];
 
-export const authorList = all;
-
-export const authors: Record<string, BlogAuthor> = Object.fromEntries(
-  all.map((author) => [author.id, author]),
-);
+export const authors = new Map(all.map((author) => [author.id, author]));

@@ -53,7 +53,7 @@ const SUBSCRIPTION_EVENT_STATUS: Record<string, string> = {
   "subscription.paused": "paused",
 };
 
-export function buildSubscriptionUpdates(event: BillingWebhookEvent) {
+function buildSubscriptionUpdates(event: BillingWebhookEvent) {
   const object = event.data;
   const productId = object.product?.id;
   const mapped = productId ? planForProductId(productId) : null;

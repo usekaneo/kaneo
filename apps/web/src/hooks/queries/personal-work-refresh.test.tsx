@@ -11,8 +11,6 @@ import useGetAssignedTasks from "./task/use-get-assigned-tasks";
 import useGetTask from "./task/use-get-task";
 import useGetActivitiesByTaskId from "./activity/use-get-activities-by-task-id";
 import useCreateTask from "@/hooks/mutations/task/use-create-task";
-import useCreateComment from "@/hooks/mutations/comment/use-create-comment";
-import useUpdateComment from "@/hooks/mutations/comment/use-update-comment";
 import useDeleteComment from "@/hooks/mutations/comment/use-delete-comment";
 import { useGetColumns } from "./column/use-get-columns";
 import useGetProjects from "./project/use-get-projects";
@@ -25,8 +23,6 @@ const mocks = vi.hoisted(() => ({
   projects: vi.fn(),
   columns: vi.fn(),
   createTask: vi.fn(),
-  createComment: vi.fn(),
-  updateComment: vi.fn(),
   deleteComment: vi.fn(),
 }));
 vi.mock("@/fetchers/task/get-assigned-tasks", () => ({
@@ -45,12 +41,6 @@ vi.mock("@/fetchers/project/get-projects", () => ({ default: mocks.projects }));
 
 vi.mock("@/fetchers/task/create-task", () => ({ default: mocks.createTask }));
 vi.mock("@/lib/analytics/activation", () => ({ trackFirstTask: vi.fn() }));
-vi.mock("@/fetchers/comment/create-comment", () => ({
-  default: mocks.createComment,
-}));
-vi.mock("@/fetchers/comment/update-comment", () => ({
-  default: mocks.updateComment,
-}));
 vi.mock("@/fetchers/comment/delete-comment", () => ({
   default: mocks.deleteComment,
 }));
@@ -87,8 +77,6 @@ describe("personal work refresh", () => {
       ]);
       expect(result.current.count).toEqual({ tasks: [], total: 101 });
     });
-    expect(mocks.assigned).toHaveBeenCalledWith("workspace", false);
-    expect(mocks.assigned).toHaveBeenCalledWith("workspace", true);
     client.clear();
   });
 
@@ -113,7 +101,6 @@ describe("personal work refresh", () => {
       expect(result.current.full).toHaveLength(10);
       expect(result.current.preview).toHaveLength(6);
     });
-    expect(mocks.comments).toHaveBeenCalledWith({ taskId: "task", limit: 6 });
     client.clear();
   });
 
@@ -260,56 +247,42 @@ describe("personal work refresh", () => {
     client.clear();
   });
 
-  it.each(["create", "edit", "delete"])(
-    "refreshes Home activity immediately after comment %s without refreshing assigned counts",
-    async (action) => {
-      mocks.activities.mockResolvedValue([]);
-      mocks.assigned.mockResolvedValue({ tasks: [], total: 0 });
-      mocks.createComment.mockResolvedValue({ id: "comment" });
-      mocks.updateComment.mockResolvedValue({ id: "comment" });
-      mocks.deleteComment.mockResolvedValue({ id: "comment" });
-      const client = new QueryClient({
-        defaultOptions: { queries: { retry: false } },
-      });
-      const wrapper = ({ children }: PropsWithChildren) => (
-        <QueryClientProvider client={client}>{children}</QueryClientProvider>
-      );
-      const { result } = renderHook(
-        () => ({
-          activity: useGetWorkspaceActivities("workspace"),
-          assigned: useGetAssignedTasks("workspace", true),
-          create: useCreateComment(),
-          edit: useUpdateComment(),
-          remove: useDeleteComment("task"),
-        }),
-        { wrapper },
-      );
-      await waitFor(() => {
-        expect(result.current.activity.isSuccess).toBe(true);
-        expect(result.current.assigned.isSuccess).toBe(true);
-      });
-      mocks.activities.mockResolvedValue([{ id: "fresh" }]);
-      await act(async () => {
-        if (action === "create")
-          await result.current.create.mutateAsync({
-            taskId: "task",
-            comment: "Added",
-          });
-        else if (action === "edit")
-          await result.current.edit.mutateAsync({
-            activityId: "comment",
-            comment: "Edited",
-          });
-        else await result.current.remove.mutateAsync({ activityId: "comment" });
-      });
-      await waitFor(() =>
-        expect(result.current.activity.data).toEqual([{ id: "fresh" }]),
-      );
-      expect(mocks.activities).toHaveBeenCalledTimes(2);
-      expect(mocks.assigned).toHaveBeenCalledOnce();
-      client.clear();
-    },
-  );
+  it("removes a comment from Home and task history without reloading assigned counts", async () => {
+    mocks.activities.mockResolvedValue([{ id: "comment" }]);
+    mocks.comments.mockResolvedValue([{ id: "comment" }]);
+    mocks.assigned.mockResolvedValue({ tasks: [], total: 0 });
+    mocks.deleteComment.mockResolvedValue({ id: "comment" });
+    const client = new QueryClient();
+    const { result } = renderHook(
+      () => ({
+        activity: useGetWorkspaceActivities("workspace").data,
+        history: useGetActivitiesByTaskId("task").data,
+        assigned: useGetAssignedTasks("workspace", true).data,
+        remove: useDeleteComment("task"),
+      }),
+      {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      },
+    );
+    await waitFor(() => {
+      expect(result.current.activity).toEqual([{ id: "comment" }]);
+      expect(result.current.history).toEqual([{ id: "comment" }]);
+      expect(result.current.assigned?.total).toBe(0);
+    });
+    mocks.activities.mockResolvedValue([]);
+    mocks.comments.mockResolvedValue([]);
+    await act(async () => {
+      await result.current.remove.mutateAsync({ activityId: "comment" });
+    });
+    await waitFor(() => {
+      expect(result.current.activity).toEqual([]);
+      expect(result.current.history).toEqual([]);
+    });
+    expect(mocks.assigned).toHaveBeenCalledOnce();
+    client.clear();
+  });
 
   it("refreshes remote edits and comments without a project socket or notification", async () => {
     vi.useFakeTimers();

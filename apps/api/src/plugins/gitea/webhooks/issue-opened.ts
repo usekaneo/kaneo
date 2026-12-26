@@ -28,15 +28,12 @@ import {
 } from "../../github/utils/extract-priority";
 import { formatTaskDescriptionFromIssue } from "../../github/utils/format";
 import type { GiteaConfig } from "../config";
-import {
-  findAllIntegrationsByGiteaRepo,
-  repoOwnerLogin,
-} from "../services/integration-lookup";
+import { findAllIntegrationsByGiteaRepo } from "../services/integration-lookup";
 import { markKaneoComment } from "../utils/comment-origin";
 import { createGiteaClient } from "../utils/gitea-api";
 import { addLabelsToIssueGitea } from "../utils/labels";
-import { resolveTargetStatus } from "../utils/resolve-column";
-import { baseUrlFromRepositoryHtmlUrl } from "../utils/webhook-repo";
+import { resolveWorkflowColumnSlug } from "../../sync/resolve-workflow-column";
+import type { GiteaWebhookRepository } from "../utils/webhook-repo";
 
 type IssueOpenedPayload = {
   action: string;
@@ -49,11 +46,7 @@ type IssueOpenedPayload = {
     labels?: Array<string | { name?: string; color?: string }>;
     user: { login?: string; username?: string } | null;
   };
-  repository: {
-    owner: { login?: string; username?: string };
-    name: string;
-    html_url: string;
-  };
+  repository: GiteaWebhookRepository;
 };
 
 export async function handleGiteaIssueOpened(
@@ -63,16 +56,8 @@ export async function handleGiteaIssueOpened(
 ) {
   const { issue, repository } = payload;
 
-  const baseUrl = baseUrlFromRepositoryHtmlUrl(repository.html_url);
-  if (!baseUrl) {
-    return;
-  }
-
-  const owner = repoOwnerLogin(repository);
   const integrations = await findAllIntegrationsByGiteaRepo(
-    baseUrl,
-    owner,
-    repository.name,
+    repository,
     integrationId,
   );
 
@@ -83,16 +68,7 @@ export async function handleGiteaIssueOpened(
   for (const integration of integrations) {
     if (deferred && !matchesDeferredOpen(integration, deferred)) continue;
     if (!acceptsIssue(integration.config, issue.labels)) continue;
-    let config: GiteaConfig;
-    try {
-      config = JSON.parse(integration.config) as GiteaConfig;
-    } catch (error) {
-      console.error("Invalid Gitea config for integration", {
-        integrationId: integration.id,
-        error,
-      });
-      continue;
-    }
+    const config = JSON.parse(integration.config) as GiteaConfig;
     const projectId = integration.projectId;
     const closed = issue.state === "closed";
 
@@ -123,8 +99,9 @@ export async function handleGiteaIssueOpened(
         return null;
       if (await deferBusyIssueOpen(tx, integration, issue.number, issue.body))
         return null;
-      const resolvedStatus = await resolveTargetStatus(
+      const resolvedStatus = await resolveWorkflowColumnSlug(
         projectId,
+        "gitea",
         closed ? "issue_closed" : "issue_opened",
         closed ? "done" : status || "to-do",
         tx,
@@ -241,13 +218,7 @@ export async function handleGiteaIssueOpened(
       }
 
       if (labelsToAdd.length > 0) {
-        await addLabelsToIssueGitea(
-          config,
-          issue.number,
-          labelsToAdd,
-          true,
-          write,
-        );
+        await addLabelsToIssueGitea(config, issue.number, labelsToAdd, write);
       }
 
       if (config.commentTaskLinkOnGiteaIssue !== false) {

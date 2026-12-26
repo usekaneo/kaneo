@@ -13,7 +13,7 @@ export type PluginHostEnv = {
 
 export type PluginRoutesApp = Hono<PluginHostEnv>;
 
-export type PluginEventHandlers = Map<
+type PluginEventHandlers = Map<
   PluginEventName,
   Array<(event: PluginEvent) => void | Promise<void>>
 >;

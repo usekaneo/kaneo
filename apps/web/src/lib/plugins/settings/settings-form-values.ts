@@ -11,7 +11,7 @@ export type SecretFormValue =
 
 export type SettingFormValue = string | boolean | string[] | SecretFormValue;
 
-export type SettingsFormValues = Record<string, SettingFormValue>;
+type SettingsFormValues = Record<string, SettingFormValue>;
 
 export function isSecretFormValue(value: unknown): value is SecretFormValue {
   return typeof value === "object" && value !== null && "mode" in value;

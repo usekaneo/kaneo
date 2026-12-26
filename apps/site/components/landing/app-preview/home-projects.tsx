@@ -1,6 +1,6 @@
 import type { ProjectWithTasks } from "@/types/project";
 import messages from "../../../../../i18n/en-US.json";
-import { getCompletionPercentage } from "./assigned-tasks";
+import { projectProgress } from "./count-project-tasks";
 import { pluralMessage } from "./fill-message";
 import { getProjectIcon } from "./project-icon";
 import { SectionHeader } from "./section-header";
@@ -27,11 +27,7 @@ export function HomeProjects({
       <div className="grid grid-cols-3 gap-3">
         {projects.slice(0, 3).map((project) => {
           const ProjectIcon = getProjectIcon(project.icon);
-          const completion = getCompletionPercentage(project);
-          const totalTasks = project.columns.reduce(
-            (sum, column) => sum + column.tasks.length,
-            0,
-          );
+          const { completion, totalTasks } = projectProgress(project);
 
           return (
             <button

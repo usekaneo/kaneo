@@ -68,7 +68,7 @@ export function findRepoConfig(
   }
 }
 
-export function findRepoRoot(
+function findRepoRoot(
   cwd: string,
   exists: (path: string) => boolean = existsSync,
 ): string | undefined {
@@ -133,7 +133,7 @@ export function removeRepoLink(
   return Object.keys(rest).length > 0 ? rest : undefined;
 }
 
-export function serializeRepoConfig(value: RepoConfigObject): string {
+function serializeRepoConfig(value: RepoConfigObject): string {
   return `${JSON.stringify(value, null, 2)}\n`;
 }
 

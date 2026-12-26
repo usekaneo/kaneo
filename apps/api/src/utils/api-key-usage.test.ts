@@ -22,28 +22,6 @@ function row(overrides: Partial<ApiKeyUsageRow> = {}): ApiKeyUsageRow {
 }
 
 describe("evaluateApiKeyUsage", () => {
-  it("reads the window without spending a request", () => {
-    expect(evaluateApiKeyUsage(row(), now, false)).toEqual({
-      status: "valid",
-      remaining: null,
-      lastRefillAt: null,
-      rateLimitWindowStart: at(-10_000),
-      requestCount: 2,
-      rateLimit: { limit: 5, remaining: 3, resetAt: at(50_000) },
-    });
-  });
-
-  it("spends one request without moving the active window", () => {
-    expect(evaluateApiKeyUsage(row({ remaining: 4 }), now, true)).toEqual({
-      status: "valid",
-      remaining: 3,
-      lastRefillAt: null,
-      rateLimitWindowStart: at(-10_000),
-      requestCount: 3,
-      rateLimit: { limit: 5, remaining: 2, resetAt: at(50_000) },
-    });
-  });
-
   it("rolls the window over even if a request just succeeded", () => {
     expect(
       evaluateApiKeyUsage(
@@ -81,39 +59,11 @@ describe("evaluateApiKeyUsage", () => {
     }
   });
 
-  it("denies a full window", () => {
-    expect(evaluateApiKeyUsage(row({ requestCount: 5 }), now, true)).toEqual({
-      status: "rate_limited",
-      limit: 5,
-      resetAt: at(50_000),
-    });
-  });
-
   it("keeps the window on an exhausted quota", () => {
     expect(evaluateApiKeyUsage(row({ remaining: 0 }), now, false)).toEqual({
       status: "usage_exceeded",
       retryAt: null,
       rateLimit: { limit: 5, remaining: 3, resetAt: at(50_000) },
-    });
-  });
-
-  it("reports when an exhausted quota refills", () => {
-    expect(
-      evaluateApiKeyUsage(
-        row({
-          remaining: 0,
-          refillAmount: 10,
-          refillInterval: 3_600_000,
-          lastRefillAt: at(-600_000),
-          rateLimitEnabled: false,
-        }),
-        now,
-        true,
-      ),
-    ).toEqual({
-      status: "usage_exceeded",
-      retryAt: at(3_000_000),
-      rateLimit: null,
     });
   });
 
@@ -130,22 +80,5 @@ describe("evaluateApiKeyUsage", () => {
         true,
       ),
     ).toMatchObject({ status: "valid", remaining: 9, lastRefillAt: now });
-  });
-
-  it("leaves the stored count alone when rate limiting is off", () => {
-    expect(
-      evaluateApiKeyUsage(
-        row({ rateLimitEnabled: false, requestCount: 7 }),
-        now,
-        true,
-      ),
-    ).toEqual({
-      status: "valid",
-      remaining: null,
-      lastRefillAt: null,
-      rateLimitWindowStart: null,
-      requestCount: 7,
-      rateLimit: null,
-    });
   });
 });

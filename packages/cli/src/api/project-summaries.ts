@@ -19,7 +19,7 @@ export const ProjectSummary = Schema.Struct({
 });
 export type ProjectSummary = typeof ProjectSummary.Type;
 
-export const ProjectSummaryList = Schema.Array(ProjectSummary);
+const ProjectSummaryList = Schema.Array(ProjectSummary);
 
 export const listProjectSummaries = Effect.fnUntraced(function* (
   workspaceId: string,

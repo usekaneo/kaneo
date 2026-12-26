@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { SearchResult, TaskRelation } from "@/lib/api/types";
-import { linkCandidates, parentRelation, relationLink } from "./relation-link";
+import { linkCandidates, relationLink } from "./relation-link";
 
 const relations: TaskRelation[] = [
   {
@@ -27,16 +27,8 @@ function result(id: string, projectId = "p1"): SearchResult {
   return { id, type: "task", title: id, projectId };
 }
 
-describe("parentRelation", () => {
-  it("finds the link that names the task's parent", () => {
-    expect(parentRelation("t1", relations)?.id).toBe("r1");
-    expect(parentRelation("child", relations)?.id).toBe("r2");
-    expect(parentRelation("other", relations)).toBeUndefined();
-  });
-});
-
 describe("relationLink", () => {
-  it("links related and blocking tasks from this task", () => {
+  it("links a blocking task from this task", () => {
     expect(relationLink("blocks", "t1", "x", relations)).toEqual({
       sourceTaskId: "t1",
       targetTaskId: "x",
@@ -45,11 +37,11 @@ describe("relationLink", () => {
   });
 
   it("makes the picked task the parent and replaces the old parent", () => {
-    expect(relationLink("parent", "t1", "x", relations)).toEqual({
+    expect(relationLink("parent", "child", "x", relations)).toEqual({
       sourceTaskId: "x",
-      targetTaskId: "t1",
+      targetTaskId: "child",
       relationType: "subtask",
-      replaces: "r1",
+      replaces: "r2",
     });
     expect(relationLink("parent", "other", "x", relations).replaces).toBe(
       undefined,

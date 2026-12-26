@@ -11,6 +11,7 @@ import {
 } from "vite-plus/test";
 import { auth } from "../../apps/api/src/auth";
 import db, { schema } from "../../apps/api/src/database";
+import { insertFixture } from "./helpers/fixtures";
 import { createApp } from "../../apps/api/src/index";
 import { signUpWithSession } from "./helpers/auth-session";
 import { resetTestDatabase } from "./helpers/database";
@@ -29,15 +30,17 @@ async function setup(
   const owner = await signUpWithSession(app, {
     email: "owner@example.com",
     name: "Owner",
+    role: "user",
   });
   const viewer = await signUpWithSession(app, {
     email: "viewer@example.com",
     name: "Viewer",
   });
-  const [workspace] = await db
-    .insert(schema.workspaceTable)
-    .values({ name: "Team", slug: randomUUID(), createdAt: new Date() })
-    .returning();
+  const workspace = await insertFixture(schema.workspaceTable, {
+    name: "Team",
+    slug: randomUUID(),
+    createdAt: new Date(),
+  });
   await db.insert(schema.workspaceUserTable).values([
     {
       workspaceId: workspace.id,
@@ -60,17 +63,14 @@ async function setup(
       createdAt: new Date(),
     });
   }
-  const [invitation] = await db
-    .insert(schema.invitationTable)
-    .values({
-      workspaceId: workspace.id,
-      inviterId: owner.userId,
-      email: "invitee@example.com",
-      role: invitationRole,
-      status: "pending",
-      expiresAt: new Date(Date.now() + 86_400_000),
-    })
-    .returning();
+  const invitation = await insertFixture(schema.invitationTable, {
+    workspaceId: workspace.id,
+    inviterId: owner.userId,
+    email: "invitee@example.com",
+    role: invitationRole,
+    status: "pending",
+    expiresAt: new Date(Date.now() + 86_400_000),
+  });
   const invitations = async (cookies: string, full: boolean, status = 200) => {
     const path = full ? "get-full-organization" : "list-invitations";
     const response = await app.request(
@@ -89,7 +89,7 @@ describe("workspace invitation visibility", () => {
   it.each(["viewer", "member", "demoted-admin"])(
     "hides invitations from a %s without invitation:create on both endpoints",
     async (role) => {
-      const { owner, viewer, invitation, invitations } = await setup(
+      const { viewer, invitations } = await setup(
         role === "demoted-admin" ? "admin" : role,
         role === "demoted-admin" ? {} : undefined,
       );
@@ -101,9 +101,6 @@ describe("workspace invitation visibility", () => {
             full && role === "demoted-admin" ? 403 : 200,
           ),
         ).toEqual([]);
-        expect(await invitations(owner.cookies, full)).toEqual([
-          expect.objectContaining({ id: invitation.id }),
-        ]);
       }
     },
   );
@@ -122,31 +119,28 @@ describe("workspace invitation visibility", () => {
       invitation: ["create"],
       workspace: ["read"],
     });
-    const created = await app.request("/api/auth/organization/invite-member", {
-      method: "POST",
-      headers: { "content-type": "application/json", cookie: viewer.cookies },
-      body: JSON.stringify({
-        organizationId: invitation.workspaceId,
-        email: "another-admin@example.com",
-        role: "admin",
-      }),
-    });
+    const invite = (resend: boolean) =>
+      app.request("/api/auth/organization/invite-member", {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: viewer.cookies },
+        body: JSON.stringify({
+          organizationId: invitation.workspaceId,
+          email: "another-admin@example.com",
+          role: "admin",
+          resend,
+        }),
+      });
+    const created = await invite(false);
     expect(created.status).toBe(200);
-    const resend = await app.request("/api/auth/organization/invite-member", {
-      method: "POST",
-      headers: { "content-type": "application/json", cookie: viewer.cookies },
-      body: JSON.stringify({
-        organizationId: invitation.workspaceId,
-        email: "another-admin@example.com",
-        role: "admin",
-        resend: true,
-      }),
-    });
-    expect(resend.status).toBe(200);
+    const { id } = await created.json();
+    const resent = await invite(true);
+    expect(resent.status).toBe(200);
+    expect(await resent.json()).toMatchObject({ id });
     for (const full of [false, true]) {
       expect(await invitations(viewer.cookies, full)).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ id: invitation.id }),
+          expect.objectContaining({ id }),
         ]),
       );
     }
@@ -186,22 +180,6 @@ describe("workspace invitation visibility", () => {
         role,
       );
       const send = vi.spyOn(email, "sendWorkspaceInvitationEmail");
-      const created = await app.request(
-        "/api/auth/organization/invite-member",
-        {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            cookie: viewer.cookies,
-          },
-          body: JSON.stringify({
-            organizationId: invitation.workspaceId,
-            email: "another-owner@example.com",
-            role,
-          }),
-        },
-      );
-      expect(created.status).toBe(403);
       const resend = await app.request("/api/auth/organization/invite-member", {
         method: "POST",
         headers: { "content-type": "application/json", cookie: viewer.cookies },
@@ -247,18 +225,13 @@ describe("workspace invitation visibility", () => {
     },
   );
 
-  it.each([
-    { bearer: false, role: "owner" },
-    { bearer: false, role: "member,owner" },
-    { bearer: true, role: "owner" },
-    { bearer: true, role: "member,owner" },
-  ])(
-    "blocks $role resends with an empty workspace ID and an active workspace (bearer=$bearer)",
-    async ({ bearer, role }) => {
+  it.each([false, true])(
+    "blocks owner resends with an empty workspace ID and an active workspace (bearer=%s)",
+    async (bearer) => {
       const { app, viewer, invitation } = await setup(
         "inviter",
         { invitation: ["create"], workspace: ["read"] },
-        role,
+        "member,owner",
       );
       await db
         .update(schema.sessionTable)

@@ -64,7 +64,7 @@ export async function migrate(options: MigrateOptions): Promise<BoardReport[]> {
     dryRun,
     skipComments,
     projectIcon = "Layout",
-    onProgress = () => {},
+    onProgress,
   } = options;
 
   const takenKeys = new Set<string>();
@@ -146,7 +146,7 @@ async function migrateBoard(context: {
   takenKeys: Set<string>;
   membersByEmail: Map<string, string>;
   report: BoardReport;
-  onProgress: (message: string) => void;
+  onProgress?: (message: string) => void;
 }): Promise<void> {
   const {
     planka,
@@ -163,7 +163,7 @@ async function migrateBoard(context: {
     onProgress,
   } = context;
 
-  onProgress(`Reading board "${target.board.name}" from PLANKA`);
+  onProgress?.(`Reading board "${target.board.name}" from PLANKA`);
   const bundle = await planka.getBoard(target.board.id);
   const included = bundle.included;
 
@@ -227,7 +227,7 @@ async function migrateBoard(context: {
   takenKeys.add(projectKey);
   report.projectKey = projectKey;
 
-  onProgress(`Creating project "${projectName}" (${projectKey})`);
+  onProgress?.(`Creating project "${projectName}" (${projectKey})`);
   const project = await kaneo.createProject({
     name: projectName,
     workspaceId,
@@ -265,7 +265,7 @@ async function migrateBoard(context: {
   let taskIndex = 0;
   for (const card of cards) {
     taskIndex++;
-    onProgress(
+    onProgress?.(
       `Importing task ${taskIndex}/${cards.length} into "${projectName}"`,
     );
 

@@ -3,18 +3,14 @@ import { getInvitationEmailSubject } from "./get-invitation-email-subject";
 import { getInvitationRoleLabel } from "./get-workspace-invitation-email-copy";
 
 describe("workspace invitation email copy", () => {
-  it("writes the invitation in Danish for a Danish locale", () => {
-    expect(getInvitationEmailSubject("da-DK", "Mette", "Design", "Acme")).toBe(
-      "Mette har inviteret dig til Design på Acme",
-    );
-    expect(getInvitationRoleLabel("da-DK", "member")).toBe("Medlem");
-    expect(getInvitationRoleLabel("da_DK", "member")).toBe("Medlem");
+  it("interpolates the invitation into the Traditional Chinese subject", () => {
+    expect(
+      getInvitationEmailSubject("zh_TW", "Alice", "產品團隊", "Acme"),
+    ).toBe("Alice 邀請你加入 Acme 上的 產品團隊");
   });
 
   it("matches the whole language subtag", () => {
+    expect(getInvitationRoleLabel("da-DK", "member")).toBe("Medlem");
     expect(getInvitationRoleLabel("dav-KE", "member")).toBe("Member");
-    expect(getInvitationRoleLabel("zh_TW", "member")).toBe(
-      getInvitationRoleLabel("zh-TW", "member"),
-    );
   });
 });

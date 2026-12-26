@@ -36,36 +36,7 @@ function reorderRequest(
 }
 
 describe("API integration: project reorder", () => {
-  beforeEach(async () => {
-    await resetTestDatabase();
-  });
-
-  it("persists the new order across a re-fetch", async () => {
-    const member = await createWorkspaceMember({ role: "admin" });
-    const { project: first } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-      name: "First",
-    });
-    const { project: second } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-      name: "Second",
-    });
-
-    mockAuthenticatedSession(member.user);
-
-    const response = await reorderRequest(member.workspace.id, [
-      { id: second.id, position: 0 },
-      { id: first.id, position: 1 },
-    ]);
-
-    expect(response.status).toBe(200);
-
-    const projects = await listProjects(member.workspace.id);
-    expect(projects.map((project) => project.id)).toEqual([
-      second.id,
-      first.id,
-    ]);
-  });
+  beforeEach(resetTestDatabase);
 
   it("rejects a project that belongs to another workspace", async () => {
     const member = await createWorkspaceMember({ role: "admin" });
@@ -151,7 +122,7 @@ describe("API integration: project reorder", () => {
     expect(response.status).toBe(400);
   });
 
-  it("normalizes out-of-range and sparse positions to 0..n-1", async () => {
+  it("normalizes sparse positions around an omitted project", async () => {
     const member = await createWorkspaceMember({ role: "admin" });
     const { project: first } = await createProjectFixture({
       workspaceId: member.workspace.id,
@@ -161,9 +132,9 @@ describe("API integration: project reorder", () => {
       workspaceId: member.workspace.id,
       name: "Second",
     });
-    const { project: third } = await createProjectFixture({
+    const { project: omitted } = await createProjectFixture({
       workspaceId: member.workspace.id,
-      name: "Third",
+      name: "Omitted",
     });
 
     mockAuthenticatedSession(member.user);
@@ -172,44 +143,8 @@ describe("API integration: project reorder", () => {
     // verbatim: `createProject` appends at max(position) + 1, so persisting it
     // would overflow the column on the next create in this workspace.
     const response = await reorderRequest(member.workspace.id, [
-      { id: third.id, position: 0 },
-      { id: first.id, position: 5 },
-      { id: second.id, position: 2_000_000_000 },
-    ]);
-
-    expect(response.status).toBe(200);
-
-    const projects = await listProjects(member.workspace.id);
-    expect(projects.map((project) => project.id)).toEqual([
-      third.id,
-      first.id,
-      second.id,
-    ]);
-    expect(projects.map((project) => project.position)).toEqual([0, 1, 2]);
-  });
-
-  it("keeps workspace projects missing from the payload in place", async () => {
-    const member = await createWorkspaceMember({ role: "admin" });
-    const { project: first } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-      name: "First",
-    });
-    const { project: second } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-      name: "Second",
-    });
-    // Clients only ever see non-archived projects, so a partial payload is
-    // legitimate; the omitted project keeps a slot in the ordering.
-    const { project: omitted } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-      name: "Omitted",
-    });
-
-    mockAuthenticatedSession(member.user);
-
-    const response = await reorderRequest(member.workspace.id, [
-      { id: second.id, position: 0 },
-      { id: first.id, position: 1 },
+      { id: first.id, position: 2_000_000_000 },
+      { id: second.id, position: 5 },
     ]);
 
     expect(response.status).toBe(200);

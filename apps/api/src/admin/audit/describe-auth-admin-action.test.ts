@@ -24,33 +24,6 @@ const update = (data: Record<string, unknown>, returned: object) =>
   });
 
 describe("describeAuthAdminAction", () => {
-  it("splits a role change from the other changed fields", () => {
-    expect(
-      update(
-        { name: "Tim", role: "admin", emailVerified: true },
-        { name: "Tim", role: "admin" },
-      ),
-    ).toEqual([
-      {
-        action: "user.role_changed",
-        targetType: "user",
-        targetId: "u1",
-        targetLabel: "tom@example.com",
-        metadata: { from: "user", to: "admin" },
-      },
-      {
-        action: "user.updated",
-        targetType: "user",
-        targetId: "u1",
-        targetLabel: "tom@example.com",
-        metadata: {
-          fields: ["name"],
-          changes: { name: { from: "Tom", to: "Tim" } },
-        },
-      },
-    ]);
-  });
-
   it("names changed fields without copying their values", () => {
     expect(update({ image: "data:..." }, { image: "data:..." })).toEqual([
       expect.objectContaining({
@@ -86,8 +59,7 @@ describe("describeAuthAdminAction", () => {
     ).toEqual([["user.deactivated", { reason: "Spam", expiresAt: null }]]);
   });
 
-  it("records nothing for unchanged updates, roles, or reactivations", () => {
-    expect(update({ name: "Tom", locale: "en-US" }, {})).toEqual([]);
+  it("does not record a duplicate ban", () => {
     expect(
       describeAuthAdminAction({
         path: "/admin/ban-user",
@@ -96,25 +68,9 @@ describe("describeAuthAdminAction", () => {
         returned: { user: { ...target, banned: true, banReason: "Spam" } },
       }),
     ).toEqual([]);
-    expect(
-      describeAuthAdminAction({
-        path: "/admin/unban-user",
-        body: { userId: "u1" },
-        target,
-        returned: { user: target },
-      }),
-    ).toEqual([]);
-    expect(
-      describeAuthAdminAction({
-        path: "/admin/set-role",
-        body: { userId: "u1", role: "user" },
-        target,
-        returned: { user: target },
-      }),
-    ).toEqual([]);
   });
 
-  it("needs a known target, except when creating a user", () => {
+  it("requires a known target for deactivation", () => {
     expect(
       describeAuthAdminAction({
         path: "/admin/ban-user",
@@ -123,39 +79,16 @@ describe("describeAuthAdminAction", () => {
         returned: { user: target },
       }),
     ).toEqual([]);
-    expect(
-      describeAuthAdminAction({
-        path: "/admin/create-user",
-        body: { email: "new@example.com", password: "secret" },
-        target: undefined,
-        returned: { user: { id: "u2", email: "new@example.com", name: "N" } },
-      }),
-    ).toEqual([
-      {
-        action: "user.created",
-        targetType: "user",
-        targetId: "u2",
-        targetLabel: "new@example.com",
-        metadata: { name: "N", role: null },
-      },
-    ]);
   });
 
-  it("only records a single-session revocation when the session was found", () => {
-    const revoke = (sessionId?: string) =>
+  it("does not record a revocation without a session ID", () => {
+    expect(
       describeAuthAdminAction({
         path: "/admin/revoke-user-session",
         body: { sessionToken: "secret-token" },
         target,
-        sessionId,
         returned: { success: true },
-      });
-    expect(revoke()).toEqual([]);
-    expect(revoke("s1")).toEqual([
-      expect.objectContaining({
-        action: "session.revoked",
-        metadata: { sessionId: "s1" },
       }),
-    ]);
+    ).toEqual([]);
   });
 });

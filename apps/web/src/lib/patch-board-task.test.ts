@@ -36,15 +36,73 @@ function board() {
 }
 
 describe("bounded board cache updates", () => {
-  it("preserves metadata and the assignee when updating a single field", () => {
+  it.each(["todo", "planned", "archived"])(
+    "keeps equally positioned %s tasks in their original order on a title edit",
+    (status) => {
+      const current = board();
+      const original = { ...current.columns[0].tasks[0], status, position: 0 };
+      const tasks = [original, { ...original, id: "b" }];
+      current.columns[0].tasks = status === "todo" ? tasks : [];
+      if (status === "planned") current.plannedTasks = tasks;
+      if (status === "archived") current.archivedTasks = tasks;
+
+      const updated = patchBoardTask(current, "a", {
+        projectId: "p",
+        title: "edited",
+      })!;
+      const visible =
+        status === "planned"
+          ? updated.plannedTasks
+          : status === "archived"
+            ? updated.archivedTasks
+            : updated.columns[0].tasks;
+      expect(visible.map((task) => task.id)).toEqual(["a", "b"]);
+      expect(visible[0].title).toBe("edited");
+      expect(visible[1]).toBe(tasks[1]);
+      expect(updated.columns[1]).toBe(current.columns[1]);
+      expect(tasks[0].title).toBe("old");
+    },
+  );
+
+  it("invalidates earlier task changes on a board refresh without affecting other projects", () => {
     const client = new QueryClient();
-    client.setQueryData(["tasks", "p"], board());
-    updateBoardTaskCache(client, "p", "a", { title: "new" });
+    const before = markBoardCacheChanged(client, "p", "a");
+    const other = markBoardCacheChanged(client, "other", "a");
+    markBoardCacheChanged(client, "p", "b");
+    expect(getBoardCacheVersion(client, "p", "a")).toBe(before);
+    markBoardCacheChanged(client, "p");
+    expect(getBoardCacheVersion(client, "p", "a")).not.toBe(before);
+    expect(markBoardCacheChanged(client, "p", "a")).not.toBe(before);
+    expect(getBoardCacheVersion(client, "other", "a")).toBe(other);
+  });
+
+  it("ignores an edit to a removed card and sorts genuine position changes", () => {
+    const current = board();
+    const [first] = current.columns[0].tasks;
+    current.columns[0].tasks.push({ ...first, id: "b", position: 1 });
+    expect(
+      patchBoardTask(current, "gone", { projectId: "p", status: "todo" }),
+    ).toBe(current);
+    const sorted = patchBoardTask(current, "a", {
+      projectId: "p",
+      position: 2,
+    });
+    expect(sorted?.columns[0].tasks.map((task) => task.id)).toEqual(["b", "a"]);
+  });
+
+  it("restores a 64 KiB description without losing the assignee or metadata", () => {
+    const client = new QueryClient();
+    const current = board();
+    current.columns[0].tasks[0].descriptionDeferred = true;
+    client.setQueryData(["tasks", "p"], current);
+    const description = "x".repeat(64 * 1024);
+    updateBoardTaskCache(client, "p", "a", { description });
     expect(
       client.getQueryData<ProjectWithTasks>(["tasks", "p"])?.columns[0]
         .tasks[0],
     ).toMatchObject({
-      title: "new",
+      description,
+      descriptionDeferred: false,
       assigneeId: "u",
       labels: [{ id: "label" }],
       subtaskCounts: { completed: 1, total: 3 },
@@ -130,8 +188,7 @@ describe("bounded board cache updates", () => {
 it("rejects a late mutation response after a newer socket patch", () => {
   const client = new QueryClient();
   client.setQueryData(["tasks", "p"], board());
-  markBoardCacheChanged(client, "p", "a");
-  const version = getBoardCacheVersion(client, "p", "a");
+  const version = markBoardCacheChanged(client, "p", "a");
   const invalidate = vi.spyOn(client, "invalidateQueries");
   markBoardCacheChanged(client, "p", "a");
   client.setQueryData(

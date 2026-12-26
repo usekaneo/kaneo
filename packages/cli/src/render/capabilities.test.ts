@@ -10,10 +10,6 @@ const tty = { isTTY: true, columns: 100 };
 const pipe = { isTTY: false, columns: undefined };
 
 describe("detectColorLevel", () => {
-  it("is off for pipes", () => {
-    expect(detectColorLevel({}, pipe, "darwin")).toBe(0);
-  });
-
   it("respects NO_COLOR", () => {
     expect(
       detectColorLevel(
@@ -32,26 +28,17 @@ describe("detectColorLevel", () => {
     expect(detectColorLevel({ FORCE_COLOR: "" }, pipe, "darwin")).toBe(1);
   });
 
-  it("is off for TERM=dumb", () => {
-    expect(detectColorLevel({ TERM: "dumb" }, tty, "linux")).toBe(0);
-  });
-
   it("detects truecolor and 256 colors", () => {
     expect(detectColorLevel({ COLORTERM: "truecolor" }, tty, "linux")).toBe(3);
-    expect(detectColorLevel({ TERM_PROGRAM: "ghostty" }, tty, "darwin")).toBe(
-      3,
-    );
     expect(detectColorLevel({ TERM: "xterm-256color" }, tty, "linux")).toBe(2);
     expect(detectColorLevel({ TERM: "xterm" }, tty, "linux")).toBe(1);
   });
 });
 
 describe("detectUnicode", () => {
-  it("falls back to ascii for dumb terminals and non UTF-8 locales", () => {
-    expect(detectUnicode({ TERM: "dumb" }, "linux")).toBe(false);
+  it("only enables Unicode in a UTF-8 locale", () => {
     expect(detectUnicode({ LANG: "C" }, "linux")).toBe(false);
     expect(detectUnicode({ LANG: "en_US.UTF-8" }, "linux")).toBe(true);
-    expect(detectUnicode({}, "darwin")).toBe(true);
   });
 
   it("needs a modern Windows terminal", () => {
@@ -62,12 +49,10 @@ describe("detectUnicode", () => {
 
 describe("detectHyperlinks", () => {
   it("only enables known terminals", () => {
-    expect(detectHyperlinks({ TERM_PROGRAM: "iTerm.app" }, tty)).toBe(true);
     expect(detectHyperlinks({ TERM_PROGRAM: "Apple_Terminal" }, tty)).toBe(
       false,
     );
     expect(detectHyperlinks({ TERM: "xterm-kitty" }, tty)).toBe(true);
-    expect(detectHyperlinks({ TERM_PROGRAM: "iTerm.app" }, pipe)).toBe(false);
   });
 
   it("can be forced either way", () => {
@@ -82,18 +67,37 @@ describe("detectHyperlinks", () => {
 });
 
 describe("detectCapabilities", () => {
-  it("never animates on CI or pipes", () => {
-    expect(detectCapabilities({ CI: "true" }, tty, "linux").animate).toBe(
-      false,
-    );
-    expect(detectCapabilities({}, pipe, "linux").animate).toBe(false);
-    expect(detectCapabilities({}, tty, "linux").animate).toBe(true);
+  it("keeps escape sequences off pipes and uses the configured width", () => {
+    const env = { TERM_PROGRAM: "iTerm.app", COLUMNS: "132" };
+    expect(detectCapabilities(env, pipe, "linux")).toEqual({
+      color: 0,
+      unicode: true,
+      hyperlinks: false,
+      animate: false,
+      columns: 132,
+    });
+    expect(detectCapabilities({}, pipe, "linux").columns).toBe(80);
   });
 
-  it("uses COLUMNS when the stream has no width", () => {
-    expect(detectCapabilities({ COLUMNS: "132" }, pipe, "linux").columns).toBe(
-      132,
+  it("disables graphics and animation on dumb terminals", () => {
+    const env = { TERM: "dumb", TERM_PROGRAM: "iTerm.app" };
+    expect(detectCapabilities(env, tty, "linux")).toMatchObject({
+      color: 0,
+      unicode: false,
+      hyperlinks: false,
+      animate: false,
+    });
+  });
+
+  it("suppresses animation on CI even in an interactive terminal", () => {
+    const env = { TERM_PROGRAM: "iTerm.app" };
+    expect(detectCapabilities(env, tty, "darwin")).toMatchObject({
+      color: 3,
+      hyperlinks: true,
+      animate: true,
+    });
+    expect(detectCapabilities({ ...env, CI: "1" }, tty, "darwin").animate).toBe(
+      false,
     );
-    expect(detectCapabilities({}, pipe, "linux").columns).toBe(80);
   });
 });

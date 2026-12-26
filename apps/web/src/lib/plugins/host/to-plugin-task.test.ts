@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { flattenBoardTasks, toIsoDate, toPluginTask } from "./to-plugin-task";
+import { flattenBoardTasks, toPluginTask } from "./to-plugin-task";
 
 const task = {
   id: "t1",
@@ -16,18 +16,6 @@ const task = {
   position: 3,
   labels: [],
 };
-
-describe("toIsoDate", () => {
-  it("normalises strings and dates and rejects invalid values", () => {
-    expect(toIsoDate("2026-10-07")).toBe("2026-10-07T00:00:00.000Z");
-    expect(toIsoDate(new Date("2026-10-07T12:00:00Z"))).toBe(
-      "2026-10-07T12:00:00.000Z",
-    );
-    expect(toIsoDate("not a date")).toBeNull();
-    expect(toIsoDate("")).toBeNull();
-    expect(toIsoDate(null)).toBeNull();
-  });
-});
 
 describe("toPluginTask", () => {
   it("presents the start and due day in the same zone while preserving both instants", () => {
@@ -49,7 +37,12 @@ describe("toPluginTask", () => {
   });
 
   it("keeps only the stable plugin fields", () => {
-    expect(toPluginTask(task)).toEqual({
+    const projected = toPluginTask({
+      ...task,
+      startDate: "invalid",
+      dueDate: new Date(task.dueDate),
+    });
+    expect(projected).toEqual({
       id: "t1",
       projectId: "p1",
       number: 7,
@@ -81,12 +74,6 @@ describe("toPluginTask", () => {
       dueDate: "2026-04-06T00:00:00.000Z",
       dueDay: "2026-04-06",
     });
-  });
-
-  it("defaults a missing assignee name to null", () => {
-    expect(
-      toPluginTask({ ...task, assigneeId: null, assigneeName: null }),
-    ).toMatchObject({ assigneeId: null, assigneeName: null });
   });
 });
 

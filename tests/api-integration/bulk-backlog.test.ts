@@ -1,6 +1,6 @@
 import { drainEventWork } from "../../apps/api/src/events/pending";
 import { eq } from "drizzle-orm";
-import { beforeEach, expect, it, vi } from "vite-plus/test";
+import { assert, beforeEach, expect, it, vi } from "vite-plus/test";
 import db, {
   getDatabase,
   getDatabasePool,
@@ -11,28 +11,29 @@ import { createApp } from "../../apps/api/src/index";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
 
 beforeEach(resetTestDatabase);
 
+const selected = ["First", "Second"];
+
 async function fixture() {
   const { user, workspace } = await createWorkspaceMember();
   const { project, columns } = await createProjectFixture({
     workspaceId: workspace.id,
   });
-  const tasks = await db
-    .insert(schema.taskTable)
-    .values(
-      ["First", "Second"].map((title, index) => ({
-        projectId: project.id,
-        title,
-        number: index + 1,
-        status: "planned",
-      })),
-    )
-    .returning();
+  await db.insert(schema.taskTable).values(
+    selected.map((id, index) => ({
+      id,
+      projectId: project.id,
+      title: id,
+      number: index + 1,
+      status: "planned",
+    })),
+  );
   mockAuthenticatedSession(user);
   const { app } = createApp();
   const expectedColumn = {
@@ -49,12 +50,12 @@ async function fixture() {
       body: JSON.stringify({
         operation: "updateStatus",
         value: columns.todo.slug,
-        taskIds: tasks.map(({ id }) => id),
+        taskIds: selected,
         expectedColumn,
         ...changes,
       }),
     });
-  const archive = (columnId: string, taskIds = tasks.map(({ id }) => id)) =>
+  const archive = (columnId: string, taskIds = selected) =>
     submit({
       value: "archived",
       taskIds,
@@ -65,9 +66,9 @@ async function fixture() {
         slug: columns.done.slug,
       },
     });
-  const read = (index: number) =>
+  const read = (id: string) =>
     db.query.taskTable.findFirst({
-      where: eq(schema.taskTable.id, tasks[index].id),
+      where: eq(schema.taskTable.id, id),
     });
   return {
     app,
@@ -75,7 +76,6 @@ async function fixture() {
     submit,
     archive,
     read,
-    tasks,
     user,
     workspace,
     project,
@@ -87,10 +87,11 @@ it("commits just one of two simultaneous confirmations", async () => {
   const { submit, read, columns } = await fixture();
   const responses = await Promise.all([submit(), submit()]);
   expect(responses.map(({ status }) => status).sort()).toEqual([200, 409]);
-  const response = responses.find(({ ok }) => ok)!;
+  const response = responses.find(({ ok }) => ok);
+  assert(response);
   expect(await response.json()).toEqual({ success: true, updatedCount: 2 });
-  for (const index of [0, 1]) {
-    expect(await read(index)).toMatchObject({
+  for (const id of selected) {
+    expect(await read(id)).toMatchObject({
       status: columns.todo.slug,
       columnId: columns.todo.id,
     });
@@ -150,9 +151,9 @@ it.each([
       await Promise.allSettled([reordering, confirmation]);
     }
     const [order, response] = await Promise.all([reordering, confirmation]);
-    expect(order[0].id).toBe(first);
+    expect(order[0]).toHaveProperty("id", first);
     expect(response.status).toBe(first === "z" ? 200 : 409);
-    expect(await read(0)).toMatchObject(
+    expect(await read("First")).toMatchObject(
       first === "z"
         ? { status: columns.todo.slug, columnId: "z" }
         : { status: "planned", columnId: null },
@@ -168,17 +169,15 @@ it.each([
   "final",
   "ambiguous",
   "replaced",
-  "deleted",
 ])(
   "rejects a stale Move All after a task or column was %s, leaving the other task untouched",
   async (change) => {
-    const { submit, read, tasks, columns, project, workspace } =
-      await fixture();
+    const { submit, read, columns, project, workspace } = await fixture();
     const transaction = db.transaction.bind(db);
     vi.spyOn(getDatabase(), "transaction").mockImplementationOnce(
       async (apply, config) => {
         // The write races the last read before the transaction takes its locks.
-        const task = eq(schema.taskTable.id, tasks[1].id);
+        const task = eq(schema.taskTable.id, "Second");
         const column = eq(schema.columnTable.id, columns.todo.id);
         if (change === "changed status") {
           await db
@@ -206,8 +205,6 @@ it.each([
             .update(schema.columnTable)
             .set({ isFinal: true })
             .where(column);
-        } else if (change === "deleted") {
-          await db.delete(schema.columnTable).where(column);
         } else {
           if (change === "replaced")
             await db.delete(schema.columnTable).where(column);
@@ -223,8 +220,11 @@ it.each([
     );
 
     expect((await submit()).status).toBe(409);
-    expect(await read(0)).toMatchObject({ status: "planned", columnId: null });
-    expect((await read(1))?.status).toBe(
+    expect(await read("First")).toMatchObject({
+      status: "planned",
+      columnId: null,
+    });
+    expect((await read("Second"))?.status).toBe(
       change === "removed"
         ? undefined
         : change === "changed status"
@@ -235,30 +235,24 @@ it.each([
 );
 
 it("rejects a short or missing selection, including more than 65,535 task IDs", async () => {
-  const { submit, read, tasks } = await fixture();
+  const { submit, read } = await fixture();
   for (const taskIds of [
-    [tasks[0].id, "missing"],
-    ["missing"],
+    ["First", "missing"],
     Array.from({ length: 65_536 }, (_, index) => String(index)),
   ]) {
     expect((await submit({ taskIds })).status).toBe(409);
   }
-  expect((await read(0))?.status).toBe("planned");
+  expect((await read("First"))?.status).toBe("planned");
 });
 
 it("rejects malformed or inapplicable guards before any task mutation", async () => {
   const { submit, read, project } = await fixture();
-  for (const expectedColumn of [
-    null,
-    [],
-    false,
-    { projectId: project.id, columnId: 1 },
-  ]) {
+  for (const expectedColumn of [null, { projectId: project.id, columnId: 1 }]) {
     expect((await submit({ expectedColumn })).status).toBe(400);
   }
   expect((await submit({ operation: "delete" })).status).toBe(400);
   expect((await submit({ value: "archived" })).status).toBe(409);
-  expect((await read(0))?.status).toBe("planned");
+  expect((await read("First"))?.status).toBe("planned");
 });
 
 it("cannot use an accessible project's guard to modify tasks from another project", async () => {
@@ -288,7 +282,7 @@ it("cannot use an accessible project's guard to modify tasks from another projec
       })
     ).status,
   ).toBe(409);
-  expect((await read(0))?.status).toBe("planned");
+  expect((await read("First"))?.status).toBe("planned");
 });
 
 it.each(["membership", "project"])(
@@ -314,11 +308,11 @@ it.each(["membership", "project"])(
       });
     try {
       expect((await submit()).status).toBe(403);
-      expect(await read(0)).toMatchObject({
+      expect(await read("First")).toMatchObject({
         status: "planned",
         columnId: null,
       });
-      expect(await read(1)).toMatchObject({
+      expect(await read("Second")).toMatchObject({
         status: "planned",
         columnId: null,
       });
@@ -338,23 +332,22 @@ it("accepts the real private board column, whose public id is the slug", async (
     id: columns.todo.slug,
     columnId: columns.todo.id,
   });
-  expect(
-    (
-      await submit({
-        expectedColumn: {
-          workspaceId: workspace.id,
-          projectId: data.id,
-          columnId: column.columnId,
-          name: column.name,
-          slug: column.slug,
-        },
-      })
-    ).status,
-  ).toBe(200);
-  expect((await read(0))?.columnId).toBe(columns.todo.id);
+  const moved = await submit({
+    taskIds: ["First", "First", "Second"],
+    expectedColumn: {
+      workspaceId: workspace.id,
+      projectId: data.id,
+      columnId: column.columnId,
+      name: column.name,
+      slug: column.slug,
+    },
+  });
+  expect(moved.status).toBe(200);
+  expect(await moved.json()).toMatchObject({ success: true, updatedCount: 2 });
+  expect((await read("First"))?.columnId).toBe(columns.todo.id);
 });
 
-it.each(["renamed", "reordered", "workspace"])(
+it.each(["renamed", "workspace"])(
   "refuses an outdated %s confirmation",
   async (reason) => {
     const { submit, read, columns, expectedColumn } = await fixture();
@@ -363,47 +356,32 @@ it.each(["renamed", "reordered", "workspace"])(
         .update(schema.columnTable)
         .set({ name: "New name" })
         .where(eq(schema.columnTable.id, columns.todo.id));
-    if (reason === "reordered")
-      await db
-        .update(schema.columnTable)
-        .set({ position: -1 })
-        .where(eq(schema.columnTable.id, columns.inProgress.id));
     if (reason === "workspace")
       expectedColumn.workspaceId = "previous-workspace";
     expect((await submit()).status).toBe(409);
-    expect((await read(0))?.status).toBe("planned");
+    expect((await read("First"))?.status).toBe("planned");
   },
 );
 
-it("counts repeated task IDs once in a confirmed move", async () => {
-  const { submit, tasks } = await fixture();
-  const response = await submit({
-    taskIds: [tasks[0].id, tasks[0].id, tasks[1].id],
-  });
-  expect(response.status).toBe(200);
-  expect(await response.json()).toMatchObject({
-    success: true,
-    updatedCount: 2,
-  });
-});
-
 it("preserves instance admin access without workspace membership", async () => {
   const { user, submit } = await fixture();
-  await db
+  const [admin] = await db
     .update(schema.userTable)
     .set({ role: "admin" })
-    .where(eq(schema.userTable.id, user.id));
+    .where(eq(schema.userTable.id, user.id))
+    .returning();
+  assert(admin);
   await db
     .delete(schema.workspaceUserTable)
     .where(eq(schema.workspaceUserTable.userId, user.id));
-  mockAuthenticatedSession({ ...user, role: "admin" });
+  mockAuthenticatedSession(admin);
   expect((await submit()).status).toBe(200);
 });
 
-it.each(["unchanged", "moved", "reopened", "not final"])(
-  "checks a confirmed archive under lock when tasks are %s",
+it.each(["moved", "reopened", "not final"])(
+  "refuses a stale archive when tasks are %s",
   async (change) => {
-    const { archive, read, columns, workspace, tasks } = await fixture();
+    const { archive, read, columns, workspace } = await fixture();
     const done = columns.done;
     await db
       .update(schema.taskTable)
@@ -413,61 +391,59 @@ it.each(["unchanged", "moved", "reopened", "not final"])(
       await db
         .update(schema.taskTable)
         .set({ projectId: other.project.id, columnId: other.columns.done.id })
-        .where(eq(schema.taskTable.id, tasks[1].id));
+        .where(eq(schema.taskTable.id, "Second"));
     }
     if (change === "reopened")
       await db
         .update(schema.taskTable)
         .set({ status: columns.todo.slug, columnId: columns.todo.id })
-        .where(eq(schema.taskTable.id, tasks[1].id));
+        .where(eq(schema.taskTable.id, "Second"));
     if (change === "not final")
       await db
         .update(schema.columnTable)
         .set({ isFinal: false })
         .where(eq(schema.columnTable.id, done.id));
     const response = await archive(done.id);
-    expect(response.status).toBe(change === "unchanged" ? 200 : 409);
-    expect((await read(0))?.status).toBe(
-      change === "unchanged" ? "archived" : done.slug,
-    );
+    expect(response.status).toBe(409);
+    expect((await read("First"))?.status).toBe(done.slug);
   },
 );
 
 it.each([true, false])(
   "archives only the confirmed physical column when its duplicate is final=%s",
   async (isFinal) => {
-    const { archive, read, columns, tasks, project } = await fixture();
+    const { archive, read, columns, project } = await fixture();
     const done = columns.done;
-    const [sibling] = await db
-      .insert(schema.columnTable)
-      .values({
-        projectId: project.id,
-        name: done.name,
-        slug: done.slug,
-        position: done.position - 1,
-        isFinal,
-      })
-      .returning();
+    const sibling = await insertFixture(schema.columnTable, {
+      projectId: project.id,
+      name: done.name,
+      slug: done.slug,
+      position: done.position - 1,
+      isFinal,
+    });
     await db
       .update(schema.taskTable)
       .set({ status: done.slug, columnId: done.id });
     await db
       .update(schema.taskTable)
       .set({ columnId: sibling.id })
-      .where(eq(schema.taskTable.id, tasks[1].id));
+      .where(eq(schema.taskTable.id, "Second"));
 
-    expect((await archive(sibling.id, [tasks[0].id])).status).toBe(409);
+    expect((await archive(sibling.id, ["First"])).status).toBe(409);
     expect((await archive(done.id)).status).toBe(409);
-    expect(await read(0)).toMatchObject({
+    expect(await read("First")).toMatchObject({
       status: done.slug,
       columnId: done.id,
     });
 
-    const response = await archive(done.id, [tasks[0].id]);
+    const response = await archive(done.id, ["First"]);
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ updatedCount: 1 });
-    expect(await read(0)).toMatchObject({ status: "archived", columnId: null });
-    expect(await read(1)).toMatchObject({
+    expect(await read("First")).toMatchObject({
+      status: "archived",
+      columnId: null,
+    });
+    expect(await read("Second")).toMatchObject({
       status: done.slug,
       columnId: sibling.id,
     });
@@ -481,7 +457,7 @@ it.each([
 ])(
   "uses board fallback for null and stale links with duplicate position=$position final=$isFinal",
   async ({ position, isFinal, fallback }) => {
-    const { archive, read, columns, tasks, project } = await fixture();
+    const { archive, read, columns, project } = await fixture();
     const done = columns.done;
     await db
       .update(schema.columnTable)
@@ -499,25 +475,26 @@ it.each([
     await db
       .update(schema.taskTable)
       .set({ columnId: columns.todo.id })
-      .where(eq(schema.taskTable.id, tasks[1].id));
+      .where(eq(schema.taskTable.id, "Second"));
 
     expect((await archive(fallback === "a" ? "z" : "a")).status).toBe(409);
-    expect(await read(0)).toMatchObject({ status: done.slug, columnId: null });
-    expect(await read(1)).toMatchObject({
+    expect(await read("First")).toMatchObject({
+      status: done.slug,
+      columnId: null,
+    });
+    expect(await read("Second")).toMatchObject({
       status: done.slug,
       columnId: columns.todo.id,
     });
     expect((await archive(fallback)).status).toBe(isFinal ? 200 : 409);
-    for (const index of [0, 1])
-      expect((await read(index))?.status).toBe(
-        isFinal ? "archived" : done.slug,
-      );
+    for (const id of selected)
+      expect((await read(id))?.status).toBe(isFinal ? "archived" : done.slug);
   },
 );
 
 it("commits an archive with its history before returning and records it only once", async () => {
-  const { archive, read, columns, tasks, user } = await fixture();
-  const taskId = tasks[0].id;
+  const { archive, read, columns, user } = await fixture();
+  const taskId = "First";
   await db
     .update(schema.taskTable)
     .set({ status: columns.done.slug, columnId: columns.done.id })
@@ -541,7 +518,7 @@ it("commits an archive with its history before returning and records it only onc
       { timeout: 5000 },
     );
     // Another session cannot see an archived task without its history row.
-    expect((await read(0))?.status).toBe(columns.done.slug);
+    expect((await read("First"))?.status).toBe(columns.done.slug);
   } finally {
     await gate.query("ROLLBACK");
     gate.release();

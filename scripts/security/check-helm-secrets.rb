@@ -12,14 +12,22 @@ def verify(condition, message)
   raise message unless condition
 end
 
+def app_deployment(docs)
+  docs.find { |d| d['kind'] == 'Deployment' && !d['metadata']['name'].end_with?('-postgresql') }
+end
+
 def app_env(docs)
-  deployment = docs.find { |d| d['kind'] == 'Deployment' && !d['metadata']['name'].end_with?('-postgresql') }
-  deployment.fetch('spec').fetch('template').fetch('spec').fetch('containers').first.fetch('env')
+  app_deployment(docs).fetch('spec').fetch('template').fetch('spec').fetch('containers').first.fetch('env')
 end
 
 secret = 'test-auth-secret-at-least-32-characters'
 args = ['--set', "kaneo.env.authSecret=#{secret}", '--set', 'kaneo.env.clientUrl=https://kaneo.example.com']
 first = render(*args)
+db_args = ['--set-string', 'postgresql.auth.database=123,postgresql.auth.username=true,postgresql.auth.password=00123']
+database = render(*args, *db_args).find { |doc| doc['kind'] == 'Deployment' && doc['metadata']['name'].end_with?('-postgresql') }
+db_env = database.dig('spec', 'template', 'spec', 'containers', 0, 'env').to_h { |item| [item['name'], item['value']] }
+verify(db_env.values_at('POSTGRES_DB', 'POSTGRES_USER', 'POSTGRES_PASSWORD') == %w[123 true 00123],
+       'PostgreSQL environment values must preserve numeric and Boolean-looking strings')
 second = render(*args, '--is-upgrade')
 [first, second].each do |docs|
   env = app_env(docs).find { |e| e['name'] == 'AUTH_SECRET' }
@@ -32,15 +40,16 @@ second = render(*args, '--is-upgrade')
   end
 end
 
-external = render('--set', 'kaneo.env.clientUrl=https://kaneo.example.com', '--set', 'kaneo.env.existingSecret.enabled=true', '--set', 'kaneo.env.existingSecret.name=operator-secret')
+external_args = ['--set', 'kaneo.env.clientUrl=https://kaneo.example.com', '--set', 'kaneo.env.existingSecret.enabled=true']
+external = render(*external_args, '--set', 'kaneo.env.existingSecret.name=operator-secret')
 ref = app_env(external).find { |e| e['name'] == 'AUTH_SECRET' }.fetch('valueFrom').fetch('secretKeyRef')
 verify(ref == { 'name' => 'operator-secret', 'key' => 'auth-secret' }, 'Existing secret reference changed')
 verify(external.none? { |d| d['kind'] == 'Secret' && d['metadata']['name'].end_with?('-auth') }, 'Existing secret must not be overwritten')
-_, _, status = Open3.capture3('helm', 'template', 'security-test', 'charts/kaneo', '--set', 'kaneo.env.existingSecret.enabled=true')
-verify(!status.success?, 'Missing external secret name must reject the configuration')
+_, stderr, status = Open3.capture3('helm', 'template', 'security-test', 'charts/kaneo', *external_args)
+verify(!status.success? && stderr.include?('kaneo.env.existingSecret'), 'Missing external secret name must reject the configuration')
 
 secured = render(*args, '--set', 'podSecurityContext.runAsNonRoot=true', '--set', 'podSecurityContext.seccompProfile.type=RuntimeDefault')
-deployment = secured.find { |d| d['kind'] == 'Deployment' && !d['metadata']['name'].end_with?('-postgresql') }
+deployment = app_deployment(secured)
 context = deployment['spec']['template']['spec']['securityContext']
 verify(context['runAsNonRoot'] && context.dig('seccompProfile', 'type') == 'RuntimeDefault', 'Documented pod security settings are not applied')
 runtime_mount = deployment['spec']['template']['spec']['containers'].first.fetch('volumeMounts').find { |mount| mount['mountPath'] == '/var/lib/kaneo' }
@@ -67,7 +76,7 @@ extended = render(*args,
   '--set-json', "podLabels=#{JSON.generate(labels)}",
   '--set-json', "extraVolumes=#{JSON.generate([extra_volume])}",
   '--set-json', "kaneo.extraVolumeMounts=#{JSON.generate([extra_mount])}")
-deployment = extended.find { |item| item['kind'] == 'Deployment' && !item['metadata']['name'].end_with?('-postgresql') }
+deployment = app_deployment(extended)
 pod = deployment.fetch('spec').fetch('template')
 verify(pod.dig('metadata', 'labels', 'identity.example/enabled') == 'true', 'Additional Pod label was not rendered')
 verify(pod.dig('metadata', 'labels', 'app.kubernetes.io/component') == 'kaneo', 'Extra labels must not replace the component label')
@@ -81,3 +90,23 @@ without_labels = render(*args, '--set', 'podLabels=null').find do |item|
 end
 verify(without_labels.dig('spec', 'template', 'metadata', 'labels') == deployment.dig('spec', 'selector', 'matchLabels').merge('app.kubernetes.io/component' => 'kaneo'), 'Null podLabels must preserve chart labels')
 puts 'Helm Pod labels and additional volume checks passed'
+
+examples = File.read('charts/kaneo/README.md').scan(/^```yaml\n# values\.yaml\n(.*?)^```/m).flatten
+verify(!examples.empty?, 'Expected values.yaml examples in the chart README')
+examples.each_with_index do |example, index|
+  stdout, stderr, status = Open3.capture3('helm', 'template', 'kaneo', 'charts/kaneo', '-f', '-', stdin_data: example)
+  verify(status.success?, "README values.yaml example #{index + 1} failed: #{stderr}")
+  docs = YAML.load_stream(stdout).compact
+  origin = app_env(docs).find { |env| env['name'] == 'KANEO_CLIENT_URL' }.fetch('value')
+  docs.each do |doc|
+    case doc['kind']
+    when 'Ingress'
+      rule = doc.dig('spec', 'rules', 0)
+      verify(origin == "https://#{rule['host']}" && rule.dig('http', 'paths', 0, 'path') == '/',
+             'The example Ingress must expose the configured client origin')
+    when 'HTTPRoute'
+      verify(origin == "https://#{doc.dig('spec', 'hostnames', 0)}", 'The example HTTPRoute must match the client origin')
+    end
+  end
+end
+puts "Rendered #{examples.length} Helm README examples"

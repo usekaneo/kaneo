@@ -10,7 +10,7 @@ import { ProjectSearch } from "./project-search";
 import type { ProjectTaskView } from "./use-project-task-view";
 
 /** What the toolbar needs from a task view; workspace views provide the same. */
-export type ToolbarView = Pick<
+type ToolbarView = Pick<
   ProjectTaskView,
   "search" | "setSearch" | "subjects"
 > & {

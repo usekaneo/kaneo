@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { beforeEach, expect, it } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
 import { mockAuthenticatedSession } from "./helpers/auth";
@@ -8,172 +8,68 @@ import {
   createWorkspaceMember,
 } from "./helpers/fixtures";
 
-type ProjectListEntry = typeof schema.projectTable.$inferSelect & {
-  statistics: {
-    completionPercentage: number;
-    totalTasks: number;
-    dueDate: string | null;
-    dueDateTimeZone: string | null;
-  };
-  tasks?: unknown;
-};
+beforeEach(resetTestDatabase);
 
-async function seedTasks(
-  projectId: string,
-  tasks: {
-    title: string;
-    status: string;
-    dueDate?: Date;
-    dueDateTimeZone?: string;
-    number: number;
-  }[],
-) {
-  for (const task of tasks) {
-    await db.insert(schema.taskTable).values({
-      projectId,
-      title: task.title,
-      status: task.status,
-      dueDate: task.dueDate ?? null,
-      dueDateTimeZone: task.dueDateTimeZone,
-      number: task.number,
-    });
-  }
-}
-
-describe("API integration: project list payload", () => {
-  beforeEach(async () => {
-    await resetTestDatabase();
+it("returns isolated statistics for populated and empty projects without embedding tasks", async () => {
+  const { user, workspace } = await createWorkspaceMember();
+  const { project } = await createProjectFixture({ workspaceId: workspace.id });
+  const { project: completed } = await createProjectFixture({
+    workspaceId: workspace.id,
   });
-
-  it("does not embed task rows in the project list response", async () => {
-    const member = await createWorkspaceMember();
-    const { project } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-    });
-
-    await seedTasks(project.id, [
-      { title: "First", status: "to-do", number: 1 },
-      { title: "Second", status: "done", number: 2 },
-      { title: "Third", status: "archived", number: 3 },
-    ]);
-
-    mockAuthenticatedSession(member.user);
-    const { app } = createApp();
-
-    const response = await app.request(
-      `/api/project?workspaceId=${member.workspace.id}`,
-    );
-
-    expect(response.status).toBe(200);
-    const payload = (await response.json()) as ProjectListEntry[];
-    expect(payload).toHaveLength(1);
-
-    // The list endpoint is a summary view. Task rows must not ride along:
-    // the payload grows without bound as a project fills up.
-    expect(payload[0].tasks).toBeUndefined();
+  const { project: empty } = await createProjectFixture({
+    workspaceId: workspace.id,
   });
-
-  it("still reports accurate task statistics without embedding tasks", async () => {
-    const member = await createWorkspaceMember();
-    const { project } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-    });
-
-    const earliest = new Date("2026-01-10T00:00:00.000Z");
-    const later = new Date("2026-03-01T00:00:00.000Z");
-
-    await seedTasks(project.id, [
-      {
-        title: "Open",
-        status: "to-do",
-        dueDate: later,
-        dueDateTimeZone: "America/New_York",
-        number: 1,
-      },
-      {
-        title: "Closed",
-        status: "done",
-        dueDate: earliest,
-        dueDateTimeZone: "Asia/Bangkok",
-        number: 2,
-      },
-      { title: "Filed", status: "archived", number: 3 },
-      { title: "Doing", status: "in-progress", number: 4 },
-    ]);
-
-    mockAuthenticatedSession(member.user);
-    const { app } = createApp();
-
-    const response = await app.request(
-      `/api/project?workspaceId=${member.workspace.id}`,
-    );
-    const payload = (await response.json()) as ProjectListEntry[];
-
-    // done + archived count as completed: 2 of 4 => 50%
-    expect(payload[0].statistics).toMatchObject({
-      totalTasks: 4,
-      completionPercentage: 50,
+  const earliest = new Date("2026-01-10T00:00:00.000Z");
+  await db.insert(schema.taskTable).values([
+    {
+      projectId: project.id,
+      title: "Open",
+      status: "to-do",
+      dueDate: new Date("2026-03-01T00:00:00.000Z"),
+      dueDateTimeZone: "America/New_York",
+      number: 1,
+    },
+    {
+      projectId: project.id,
+      title: "Closed",
+      status: "done",
+      dueDate: earliest,
       dueDateTimeZone: "Asia/Bangkok",
-    });
-    expect(new Date(payload[0].statistics.dueDate as string)).toEqual(earliest);
+      number: 2,
+    },
+    { projectId: project.id, title: "Filed", status: "archived", number: 3 },
+    { projectId: project.id, title: "Doing", status: "in-progress", number: 4 },
+    { projectId: completed.id, title: "Finished", status: "done", number: 1 },
+  ]);
+
+  mockAuthenticatedSession(user);
+  const response = await createApp().app.request(
+    `/api/project?workspaceId=${workspace.id}`,
+  );
+  expect(response.status).toBe(200);
+  const projects = (await response.json()) as {
+    id: string;
+    statistics: unknown;
+  }[];
+  expect(projects).toHaveLength(3);
+  for (const entry of projects) expect(entry).not.toHaveProperty("tasks");
+  const statistics = new Map(
+    projects.map((entry) => [entry.id, entry.statistics]),
+  );
+  expect(statistics.get(project.id)).toMatchObject({
+    totalTasks: 4,
+    completionPercentage: 50,
+    dueDate: earliest.toISOString(),
+    dueDateTimeZone: "Asia/Bangkok",
   });
-
-  it("reports zeroed statistics for a project with no tasks", async () => {
-    const member = await createWorkspaceMember();
-    await createProjectFixture({ workspaceId: member.workspace.id });
-
-    mockAuthenticatedSession(member.user);
-    const { app } = createApp();
-
-    const response = await app.request(
-      `/api/project?workspaceId=${member.workspace.id}`,
-    );
-    const payload = (await response.json()) as ProjectListEntry[];
-
-    expect(payload[0].statistics).toMatchObject({
-      totalTasks: 0,
-      completionPercentage: 0,
-      dueDate: null,
-      dueDateTimeZone: null,
-    });
-    expect(payload[0].tasks).toBeUndefined();
+  expect(statistics.get(completed.id)).toMatchObject({
+    totalTasks: 1,
+    completionPercentage: 100,
   });
-
-  it("keeps statistics isolated per project", async () => {
-    const member = await createWorkspaceMember();
-    const { project: alpha } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-      name: "Alpha",
-      slug: "alpha",
-    });
-    const { project: beta } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-      name: "Beta",
-      slug: "beta",
-    });
-
-    await seedTasks(alpha.id, [
-      { title: "A1", status: "done", number: 1 },
-      { title: "A2", status: "to-do", number: 2 },
-    ]);
-    await seedTasks(beta.id, [{ title: "B1", status: "done", number: 1 }]);
-
-    mockAuthenticatedSession(member.user);
-    const { app } = createApp();
-
-    const response = await app.request(
-      `/api/project?workspaceId=${member.workspace.id}`,
-    );
-    const payload = (await response.json()) as ProjectListEntry[];
-
-    const byName = new Map(payload.map((p) => [p.name, p]));
-    expect(byName.get("Alpha")?.statistics).toMatchObject({
-      totalTasks: 2,
-      completionPercentage: 50,
-    });
-    expect(byName.get("Beta")?.statistics).toMatchObject({
-      totalTasks: 1,
-      completionPercentage: 100,
-    });
+  expect(statistics.get(empty.id)).toMatchObject({
+    totalTasks: 0,
+    completionPercentage: 0,
+    dueDate: null,
+    dueDateTimeZone: null,
   });
 });

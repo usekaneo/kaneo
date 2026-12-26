@@ -6,6 +6,7 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
@@ -16,18 +17,20 @@ import {
   createWorkspaceMember,
 } from "./helpers/fixtures";
 
-const CLOUD_ENV = {
-  KANEO_CLOUD: "true",
-  CREEM_API_KEY: "creem_test_dummy",
-  CREEM_WEBHOOK_SECRET: "whsec_dummy",
-};
-const saved: Record<string, string | undefined> = {};
-
-function createTask(
-  app: ReturnType<typeof createApp>["app"],
-  projectId: string,
+async function createTask(
+  values: Partial<typeof schema.workspaceBillingTable.$inferInsert>,
 ) {
-  return app.request(`/api/task/${projectId}`, {
+  const { user, workspace } = await createWorkspaceMember({ role: "owner" });
+  const { project } = await createProjectFixture({ workspaceId: workspace.id });
+  await db.insert(schema.workspaceBillingTable).values({
+    workspaceId: workspace.id,
+    foundingFree: false,
+    trialEndsAt: new Date(Date.now() - 60_000),
+    ...values,
+  });
+  mockAuthenticatedSession(user);
+  const { app } = createApp();
+  return app.request(`/api/task/${project.id}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -39,39 +42,16 @@ function createTask(
   });
 }
 
-async function setBilling(
-  workspaceId: string,
-  values: Partial<typeof schema.workspaceBillingTable.$inferInsert>,
-) {
-  await db
-    .insert(schema.workspaceBillingTable)
-    .values({ workspaceId, ...values })
-    .onConflictDoUpdate({
-      target: schema.workspaceBillingTable.workspaceId,
-      set: values,
-    });
-}
-
 describe("API integration: billing enforcement", () => {
   beforeAll(() => {
-    for (const [k, v] of Object.entries(CLOUD_ENV)) {
-      saved[k] = process.env[k];
-      process.env[k] = v;
-    }
+    vi.stubEnv("KANEO_CLOUD", "true");
+    vi.stubEnv("CREEM_API_KEY", "creem_test_dummy");
+    vi.stubEnv("CREEM_WEBHOOK_SECRET", "whsec_dummy");
   });
+  afterAll(() => vi.unstubAllEnvs());
+  beforeEach(resetTestDatabase);
 
-  afterAll(() => {
-    for (const k of Object.keys(CLOUD_ENV)) {
-      if (saved[k] === undefined) delete process.env[k];
-      else process.env[k] = saved[k];
-    }
-  });
-
-  beforeEach(async () => {
-    await resetTestDatabase();
-  });
-
-  it("allows workspace billing reads with a session and rejects API keys", async () => {
+  it("restricts billing reads to workspace members with a session", async () => {
     const member = await createWorkspaceMember({ role: "owner" });
     const key = `kaneo_test_${randomUUID()}`;
     await db.insert(schema.apikeyTable).values({
@@ -96,78 +76,35 @@ describe("API integration: billing enforcement", () => {
       ).status,
     ).toBe(403);
 
+    const outsider = await createWorkspaceMember();
+    mockAuthenticatedSession(outsider.user);
+    expect((await app.request(path)).status).toBe(404);
+
     mockAuthenticatedSession(member.user);
     expect((await app.request(path)).status).toBe(200);
   });
 
   it("blocks task creation with 402 when the trial has expired", async () => {
-    const member = await createWorkspaceMember({ role: "owner" });
-    const { project } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-    });
-    await setBilling(member.workspace.id, {
-      foundingFree: false,
-      trialEndsAt: new Date(Date.now() - 60_000),
-    });
-
-    mockAuthenticatedSession(member.user);
-    const { app } = createApp();
-
-    const response = await createTask(app, project.id);
-    expect(response.status).toBe(402);
+    expect((await createTask({})).status).toBe(402);
   });
 
   it("allows task creation during an active trial", async () => {
-    const member = await createWorkspaceMember({ role: "owner" });
-    const { project } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-    });
-    await setBilling(member.workspace.id, {
-      foundingFree: false,
+    const response = await createTask({
       trialEndsAt: new Date(Date.now() + 60_000),
     });
-
-    mockAuthenticatedSession(member.user);
-    const { app } = createApp();
-
-    const response = await createTask(app, project.id);
     expect(response.status).toBe(200);
   });
 
   it("allows task creation for founding-free workspaces", async () => {
-    const member = await createWorkspaceMember({ role: "owner" });
-    const { project } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-    });
-    await setBilling(member.workspace.id, {
-      foundingFree: true,
-      trialEndsAt: new Date(Date.now() - 60_000),
-    });
-
-    mockAuthenticatedSession(member.user);
-    const { app } = createApp();
-
-    const response = await createTask(app, project.id);
-    expect(response.status).toBe(200);
+    expect((await createTask({ foundingFree: true })).status).toBe(200);
   });
 
   it("allows task creation with an active subscription", async () => {
-    const member = await createWorkspaceMember({ role: "owner" });
-    const { project } = await createProjectFixture({
-      workspaceId: member.workspace.id,
-    });
-    await setBilling(member.workspace.id, {
-      foundingFree: false,
-      trialEndsAt: new Date(Date.now() - 60_000),
+    const response = await createTask({
       status: "active",
       plan: "personal",
-      creemSubscriptionId: `sub-${member.workspace.id}`,
+      creemSubscriptionId: "sub-active",
     });
-
-    mockAuthenticatedSession(member.user);
-    const { app } = createApp();
-
-    const response = await createTask(app, project.id);
     expect(response.status).toBe(200);
   });
 });

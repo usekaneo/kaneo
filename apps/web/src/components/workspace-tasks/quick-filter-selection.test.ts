@@ -17,11 +17,17 @@ const empty: BoardFilters = {
 };
 
 describe("assignee quick filter selection", () => {
-  it("toggles people on and off", () => {
-    const one = toggleQuickFilterAssignee(empty, "u1");
+  it("toggles people on and off without changing other exclusions", () => {
+    const one = toggleQuickFilterAssignee(
+      { ...empty, labels: ["l1"], negated: ["labels"] },
+      "u1",
+    );
     expect(one.assignee).toEqual(["u1"]);
     expect(quickFilterSelection(one)).toEqual(["u1"]);
-    expect(toggleQuickFilterAssignee(one, "u1").assignee).toBeNull();
+    expect(one.negated).toEqual(["labels"]);
+    const cleared = toggleQuickFilterAssignee(one, "u1");
+    expect(cleared.assignee).toBeNull();
+    expect(cleared.negated).toEqual(["labels"]);
   });
 
   it("shows nobody pressed under an is-not filter and starts over on click", () => {
@@ -30,13 +36,5 @@ describe("assignee quick filter selection", () => {
     const next = toggleQuickFilterAssignee(excluding, "u2");
     expect(next.assignee).toEqual(["u2"]);
     expect(next.negated).toBeNull();
-  });
-
-  it("keeps other negated subjects", () => {
-    const next = toggleQuickFilterAssignee(
-      { ...empty, labels: ["l1"], negated: ["labels"] },
-      "u1",
-    );
-    expect(next.negated).toEqual(["labels"]);
   });
 });

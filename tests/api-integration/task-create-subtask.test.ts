@@ -5,6 +5,7 @@ import { createApp } from "../../apps/api/src/index";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -25,15 +26,12 @@ async function setup(role = "member") {
   const { project } = await createProjectFixture({
     workspaceId: member.workspace.id,
   });
-  const [parent] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      title: "Parent",
-      status: "to-do",
-      number: 1,
-    })
-    .returning();
+  const parent = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "Parent",
+    status: "to-do",
+    number: 1,
+  });
   await db
     .update(schema.projectTable)
     .set({ lastTaskNumber: 1 })
@@ -116,13 +114,10 @@ describe("atomic subtask creation", () => {
   it("rolls back the task and number for a missing or other-project parent", async () => {
     const ctx = await setup();
     const other = await createProjectFixture({ workspaceId: ctx.workspace.id });
-    const [foreign] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: other.project.id,
-        title: "Other parent",
-      })
-      .returning();
+    const foreign = await insertFixture(schema.taskTable, {
+      projectId: other.project.id,
+      title: "Other parent",
+    });
     const before = await db.query.projectTable.findFirst({
       where: eq(schema.projectTable.id, ctx.project.id),
     });

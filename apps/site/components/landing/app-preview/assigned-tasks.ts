@@ -1,10 +1,11 @@
 import type { ProjectWithTasks } from "@/types/project";
-import type { TaskWithExtras } from "./mock-data";
+import type Task from "@/types/task";
 
-export type AssignedTask = TaskWithExtras & {
+export type AssignedTask = Task & {
   projectName: string;
   projectSlug: string;
   statusName: string;
+  isFinal: boolean;
 };
 
 const PRIORITY_RANK: Record<string, number> = {
@@ -26,6 +27,7 @@ export function indexTasks(projects: ProjectWithTasks[]) {
             projectName: project.name,
             projectSlug: project.slug,
             statusName: column.name,
+            isFinal: column.isFinal,
           },
         ]),
       ),
@@ -33,25 +35,12 @@ export function indexTasks(projects: ProjectWithTasks[]) {
   );
 }
 
-// Mirrors GET /task/assigned: open tasks only, soonest due first.
 export function getAssignedTasks(
-  projects: ProjectWithTasks[],
+  tasks: ReadonlyMap<string, AssignedTask>,
   userId: string,
 ): AssignedTask[] {
-  const finalStatuses = new Set(
-    projects.flatMap((project) =>
-      project.columns
-        .filter((column) => column.isFinal)
-        .map((column) => `${project.id}:${column.id}`),
-    ),
-  );
-
-  return [...indexTasks(projects).values()]
-    .filter(
-      (task) =>
-        task.userId === userId &&
-        !finalStatuses.has(`${task.projectId}:${task.status}`),
-    )
+  return [...tasks.values()]
+    .filter((task) => task.userId === userId && !task.isFinal)
     .sort((left, right) => {
       const leftDue = left.dueDate ? new Date(left.dueDate).getTime() : null;
       const rightDue = right.dueDate ? new Date(right.dueDate).getTime() : null;
@@ -65,13 +54,4 @@ export function getAssignedTasks(
         (PRIORITY_RANK[left.priority ?? ""] ?? 0)
       );
     });
-}
-
-export function getCompletionPercentage(project: ProjectWithTasks) {
-  const tasks = project.columns.flatMap((column) => column.tasks);
-  if (tasks.length === 0) return 0;
-  const done = project.columns
-    .filter((column) => column.isFinal)
-    .reduce((sum, column) => sum + column.tasks.length, 0);
-  return Math.round((done / tasks.length) * 100);
 }

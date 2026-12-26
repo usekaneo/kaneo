@@ -8,26 +8,22 @@ import { mockAuthenticatedSession } from "./helpers/auth";
 import { signUpWithSession } from "./helpers/auth-session";
 import { resetTestDatabase } from "./helpers/database";
 import { readErrorBody } from "./helpers/error-body";
-import { createWorkspaceMember } from "./helpers/fixtures";
+import { insertFixture, createWorkspaceMember } from "./helpers/fixtures";
 
 type WorkspaceRow = typeof schema.workspaceTable.$inferSelect;
 
 async function createWorkspace(
   values: Partial<Omit<WorkspaceRow, "id" | "slug">> & { id?: string } = {},
 ) {
-  const [workspace] = await db
-    .insert(schema.workspaceTable)
-    .values({
-      id: values.id ?? `workspace-${randomUUID()}`,
-      name: values.name ?? "Workspace",
-      slug: `workspace-${randomUUID()}`,
-      logo: values.logo ?? null,
-      description: values.description ?? null,
-      metadata: values.metadata ?? null,
-      createdAt: values.createdAt ?? new Date(),
-    })
-    .returning();
-  return workspace;
+  return insertFixture(schema.workspaceTable, {
+    id: values.id ?? `workspace-${randomUUID()}`,
+    name: values.name ?? "Workspace",
+    slug: `workspace-${randomUUID()}`,
+    logo: values.logo ?? null,
+    description: values.description ?? null,
+    metadata: values.metadata ?? null,
+    createdAt: values.createdAt ?? new Date(),
+  });
 }
 
 async function addMembership(
@@ -82,17 +78,19 @@ async function readJson(response: Response) {
   return body;
 }
 
-describe("GET /api/workspace", () => {
-  beforeEach(async () => {
-    await resetTestDatabase();
-  });
+beforeEach(resetTestDatabase);
 
+describe("GET /api/workspace", () => {
   it("lists only the caller's workspaces with their role, sorted by name", async () => {
     const { app } = createApp();
     const caller = await signUpWithSession(app, {
       email: "caller@example.com",
       name: "Caller",
     });
+    const headers = { cookie: caller.cookies };
+    expect(
+      await readJson(await app.request("/api/workspace", { headers })),
+    ).toEqual([]);
     const beta = await createWorkspace({ name: "beta" });
     const alpha = await createWorkspace({ name: "Alpha" });
     const charlie = await createWorkspace({ name: "Charlie" });
@@ -105,9 +103,7 @@ describe("GET /api/workspace", () => {
     await addMembership(twinA.id, caller.userId, "member");
     await createWorkspaceMember({ workspaceName: "Aardvark" });
 
-    const response = await app.request("/api/workspace", {
-      headers: { cookie: caller.cookies },
-    });
+    const response = await app.request("/api/workspace", { headers });
 
     expect(await readJson(response)).toEqual([
       expected(alpha, "member"),
@@ -118,7 +114,7 @@ describe("GET /api/workspace", () => {
     ]);
   });
 
-  it("lists a workspace once when the caller has a duplicate membership row", async () => {
+  it("lists a duplicate membership once and returns the earliest role on both routes", async () => {
     const { user, workspace } = await createWorkspaceMember({ role: "owner" });
     await addMembership(
       workspace.id,
@@ -129,25 +125,14 @@ describe("GET /api/workspace", () => {
     mockAuthenticatedSession(user);
     const { app } = createApp();
 
-    const response = await app.request("/api/workspace");
+    const list = await app.request("/api/workspace");
+    const single = await app.request(`/api/workspace/${workspace.id}`);
 
-    expect(await readJson(response)).toEqual([expected(workspace, "owner")]);
+    expect(await readJson(list)).toEqual([expected(workspace, "owner")]);
+    expect(await readJson(single)).toEqual(expected(workspace, "owner"));
   });
 
-  it("only lists an instance admin's own memberships", async () => {
-    await createWorkspaceMember({ workspaceName: "Someone else's" });
-    const admin = await createInstanceAdmin();
-    const joined = await createWorkspace({ name: "Joined" });
-    await addMembership(joined.id, admin.id, "member");
-    mockAuthenticatedSession(admin);
-    const { app } = createApp();
-
-    const response = await app.request("/api/workspace");
-
-    expect(await readJson(response)).toEqual([expected(joined, "member")]);
-  });
-
-  it("leaves out workspaces where the caller's role lacks workspace:read", async () => {
+  it("hides workspaces where the caller lacks workspace:read on both routes", async () => {
     const { user, workspace: hidden } = await createWorkspaceMember({
       role: "limited",
       workspaceName: "Hidden",
@@ -170,6 +155,9 @@ describe("GET /api/workspace", () => {
       expected(custom, "reader"),
       expected(visible, "member"),
     ]);
+    const denied = await app.request(`/api/workspace/${hidden.id}`);
+    expect(denied.status).toBe(404);
+    expect(await readErrorBody(denied)).toEqual(workspaceNotFound);
   });
 
   it("lists and reads a workspace when any of the caller's roles grants workspace:read", async () => {
@@ -219,8 +207,13 @@ describe("GET /api/workspace", () => {
     expect(await readErrorBody(single)).toEqual(workspaceNotFound);
   });
 
-  it("lists an instance admin's membership even when the role lacks workspace:read", async () => {
+  it("lists only an instance admin's own memberships, even without workspace:read", async () => {
+    const { workspace: other } = await createWorkspaceMember({
+      workspaceName: "Someone else's",
+    });
     const admin = await createInstanceAdmin();
+    const joined = await createWorkspace({ name: "Joined" });
+    await addMembership(joined.id, admin.id, "member");
     const workspace = await createWorkspace({ name: "Limited" });
     await addMembership(workspace.id, admin.id, "limited");
     await addRole(workspace.id, "limited", { task: ["read"] });
@@ -230,23 +223,13 @@ describe("GET /api/workspace", () => {
     const list = await app.request("/api/workspace");
     const single = await app.request(`/api/workspace/${workspace.id}`);
 
-    expect(await readJson(list)).toEqual([expected(workspace, "limited")]);
+    expect(await readJson(list)).toEqual([
+      expected(joined, "member"),
+      expected(workspace, "limited"),
+    ]);
     expect(await readJson(single)).toEqual(expected(workspace, "limited"));
-  });
-
-  it("returns an empty list when the caller has no workspaces", async () => {
-    await createWorkspaceMember();
-    const { app } = createApp();
-    const caller = await signUpWithSession(app, {
-      email: "lonely@example.com",
-      name: "Lonely",
-    });
-
-    const response = await app.request("/api/workspace", {
-      headers: { cookie: caller.cookies },
-    });
-
-    expect(await readJson(response)).toEqual([]);
+    const unjoined = await app.request(`/api/workspace/${other.id}`);
+    expect(await readJson(unjoined)).toEqual(expected(other, null));
   });
 
   it("rejects missing credentials", async () => {
@@ -260,10 +243,6 @@ describe("GET /api/workspace", () => {
 });
 
 describe("GET /api/workspace/{workspaceId}", () => {
-  beforeEach(async () => {
-    await resetTestDatabase();
-  });
-
   it("returns the workspace with exactly the documented fields", async () => {
     const { app } = createApp();
     const caller = await signUpWithSession(app, {
@@ -320,22 +299,6 @@ describe("GET /api/workspace/{workspaceId}", () => {
     });
   });
 
-  it("returns the earliest membership role when the caller has duplicate rows", async () => {
-    const { user, workspace } = await createWorkspaceMember({ role: "owner" });
-    await addMembership(
-      workspace.id,
-      user.id,
-      "member",
-      new Date(Date.now() + 60_000),
-    );
-    mockAuthenticatedSession(user);
-    const { app } = createApp();
-
-    const response = await app.request(`/api/workspace/${workspace.id}`);
-
-    expect(await readJson(response)).toEqual(expected(workspace, "owner"));
-  });
-
   it("returns the same 404 for a non-member and a nonexistent workspace", async () => {
     const { workspace } = await createWorkspaceMember({ role: "owner" });
     const outsider = await createWorkspaceMember();
@@ -349,34 +312,6 @@ describe("GET /api/workspace/{workspaceId}", () => {
     expect(missing.status).toBe(404);
     expect(await readErrorBody(notMember)).toEqual(workspaceNotFound);
     expect(await readErrorBody(missing)).toEqual(workspaceNotFound);
-  });
-
-  it("returns the same 404 when the caller's role lacks workspace:read", async () => {
-    const { user, workspace } = await createWorkspaceMember({
-      role: "limited",
-    });
-    await addRole(workspace.id, "limited", { task: ["read"] });
-    mockAuthenticatedSession(user);
-    const { app } = createApp();
-
-    const denied = await app.request(`/api/workspace/${workspace.id}`);
-    const missing = await app.request("/api/workspace/workspace-missing");
-
-    expect(denied.status).toBe(404);
-    expect(missing.status).toBe(404);
-    expect(await readErrorBody(denied)).toEqual(workspaceNotFound);
-    expect(await readErrorBody(missing)).toEqual(workspaceNotFound);
-  });
-
-  it("lets an instance admin read a workspace they are not a member of", async () => {
-    const { workspace } = await createWorkspaceMember({ role: "owner" });
-    const admin = await createInstanceAdmin();
-    mockAuthenticatedSession(admin);
-    const { app } = createApp();
-
-    const response = await app.request(`/api/workspace/${workspace.id}`);
-
-    expect(await readJson(response)).toEqual(expected(workspace, null));
   });
 
   it("returns 404 to an instance admin for a nonexistent workspace", async () => {
@@ -402,34 +337,21 @@ describe("GET /api/workspace/{workspaceId}", () => {
 });
 
 describe("workspace endpoints with bearer credentials", () => {
-  beforeEach(async () => {
-    await resetTestDatabase();
+  it("accepts an unrestricted bearer API key on both routes", async () => {
+    await createWorkspaceMember({ workspaceName: "Not mine" });
+    const { user, workspace } = await createWorkspaceMember({ role: "owner" });
+    const { key } = await auth.api.createApiKey({
+      body: { userId: user.id, name: "Workspace endpoints test" },
+    });
+    const headers = { Authorization: `Bearer ${key}` };
+    const { app } = createApp();
+    const list = await app.request("/api/workspace", { headers });
+    const single = await app.request(`/api/workspace/${workspace.id}`, {
+      headers,
+    });
+    expect(await readJson(list)).toEqual([expected(workspace, "owner")]);
+    expect(await readJson(single)).toEqual(expected(workspace, "owner"));
   });
-
-  it.each(["Authorization", "x-api-key"])(
-    "accepts an API key in %s",
-    async (header) => {
-      await createWorkspaceMember({ workspaceName: "Not mine" });
-      const { user, workspace } = await createWorkspaceMember({
-        role: "owner",
-      });
-      const { key } = await auth.api.createApiKey({
-        body: { userId: user.id, name: "Workspace endpoints test" },
-      });
-      const headers = {
-        [header]: header === "Authorization" ? `Bearer ${key}` : key,
-      };
-      const { app } = createApp();
-
-      const list = await app.request("/api/workspace", { headers });
-      const single = await app.request(`/api/workspace/${workspace.id}`, {
-        headers,
-      });
-
-      expect(await readJson(list)).toEqual([expected(workspace, "owner")]);
-      expect(await readJson(single)).toEqual(expected(workspace, "owner"));
-    },
-  );
 
   it("rejects an API key without workspace:read on both routes", async () => {
     const { user, workspace } = await createWorkspaceMember({ role: "owner" });

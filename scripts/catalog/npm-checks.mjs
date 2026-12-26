@@ -1,13 +1,11 @@
+import { isRecord } from "./is-record.mjs";
 import { isInsidePackage, readExport } from "./plugin-export.mjs";
 import { isValidRange } from "./semver-range.mjs";
 
 const INSTALL_SCRIPTS = ["preinstall", "install", "postinstall"];
 
-function isRecord(value) {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-export function readNpmView(stdout, fallbackError = "npm view failed") {
+export function readNpmView(stdout, commandError) {
+  const fallbackError = commandError ?? "npm view failed";
   let parsed;
   try {
     parsed = JSON.parse(stdout);
@@ -20,10 +18,10 @@ export function readNpmView(stdout, fallbackError = "npm view failed") {
     if (parsed.error.code === "E404") return { notFound: true };
     return { error: String(parsed.error.summary ?? fallbackError) };
   }
-  return { manifest: parsed };
+  return commandError ? { error: commandError } : { manifest: parsed };
 }
 
-export function hasProvenance(manifest) {
+function hasProvenance(manifest) {
   return (
     isRecord(manifest.dist) &&
     isRecord(manifest.dist.attestations) &&

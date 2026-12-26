@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Bell, CheckCheck, CircleAlert, Ellipsis } from "lucide-react-native";
 import { useState } from "react";
@@ -14,7 +14,8 @@ import { userMessage } from "@/lib/api/client";
 import { api } from "@/lib/api/endpoints";
 import type { Notification } from "@/lib/api/types";
 import { describeNotification, field, notificationActor } from "@/lib/describe";
-import { compareDays, parseDay, relativeShort, today } from "@/lib/format";
+import { parseDay, relativeShort, sameDay, today } from "@/lib/format";
+import { useNotifications } from "@/lib/hooks";
 import { qk, useAction } from "@/lib/query";
 import { inset, useColors } from "@/theme";
 
@@ -37,7 +38,7 @@ function NotificationRow({
     taskNumber && projectSlug
       ? `${projectSlug.toUpperCase()}-${taskNumber}`
       : null;
-  const urgent = n.type.includes("overdue") || n.type.includes("due");
+  const urgent = n.type.includes("due");
   return (
     <Touch
       onPress={onPress}
@@ -121,19 +122,17 @@ export function InboxTab({ workspaceId }: { workspaceId: string }) {
   const { run } = useAction();
   const [menu, setMenu] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
-  const query = useQuery({
-    queryKey: qk.notifications(workspaceId),
-    queryFn: () => api.notifications(workspaceId),
-  });
+  const query = useNotifications(workspaceId);
   const list = [...(query.data ?? [])].sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt),
   );
   const now = today();
-  const todays = list.filter((n) => {
-    const d = parseDay(n.createdAt);
-    return d && compareDays(d, now) === 0;
-  });
-  const earlier = list.filter((n) => !todays.includes(n));
+  const todays: Notification[] = [];
+  const earlier: Notification[] = [];
+  for (const n of list) {
+    if (sameDay(parseDay(n.createdAt), now)) todays.push(n);
+    else earlier.push(n);
+  }
 
   const open = (n: Notification) => {
     if (n.isRead !== true) {

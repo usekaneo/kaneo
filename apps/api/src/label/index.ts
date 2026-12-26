@@ -41,7 +41,7 @@ const getTaskLabelsRoute = createRoute({
   summary: "Get task labels",
   description: "Get all labels assigned to a specific task",
   middleware: [
-    workspaceAccess.fromTaskId(),
+    workspaceAccess.fromTask("taskId"),
     requireWorkspacePermission({ label: ["read"] }),
   ] as const,
   request: { params: taskIdParam },

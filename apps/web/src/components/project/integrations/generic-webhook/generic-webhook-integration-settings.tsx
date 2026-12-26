@@ -1,3 +1,7 @@
+import { useDeliveryActions } from "@/hooks/mutations/use-delivery-actions";
+import { useResetDeliveryForm } from "@/components/project/integrations/delivery-panel/use-reset-delivery-form";
+import { saveGenericWebhookIntegration } from "@/fetchers/generic-webhook-integration";
+import { IntegrationLoadError } from "@/components/project/integrations/panel/integration-load-error";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { UnplugIcon, PlugIcon } from "lucide-react";
 import React from "react";
@@ -9,11 +13,6 @@ import { DeliveryPanelSkeleton } from "@/components/project/integrations/deliver
 import { IntegrationPanel } from "@/components/project/integrations/panel/integration-panel";
 import { IntegrationPanelSection } from "@/components/project/integrations/panel/integration-panel-section";
 import { Form } from "@/components/ui/form";
-import {
-  useCreateGenericWebhookIntegration,
-  useDeleteGenericWebhookIntegration,
-  useUpdateGenericWebhookIntegration,
-} from "@/hooks/mutations/generic-webhook-integration/use-generic-webhook-integration";
 import useGetGenericWebhookIntegration from "@/hooks/queries/generic-webhook-integration/use-get-generic-webhook-integration";
 import { toast } from "@/lib/toast";
 import { buildGenericWebhookRequest } from "./build-generic-webhook-request";
@@ -39,15 +38,15 @@ export function GenericWebhookIntegrationSettings({
     [t],
   );
 
-  const { data: integration, isLoading } =
-    useGetGenericWebhookIntegration(projectId);
-  const { mutateAsync: createIntegration, isPending: isCreating } =
-    useCreateGenericWebhookIntegration();
-  const { mutateAsync: updateIntegration, isPending: isUpdating } =
-    useUpdateGenericWebhookIntegration();
-  const { mutateAsync: deleteIntegration, isPending: isDeleting } =
-    useDeleteGenericWebhookIntegration();
-
+  const {
+    data: integration,
+    isLoading,
+    error,
+    refetch,
+    isRefetching,
+  } = useGetGenericWebhookIntegration(projectId);
+  const { saveIntegration, deleteIntegration, isBusy, isDeleting } =
+    useDeliveryActions("webhook", projectId, saveGenericWebhookIntegration);
   const normalizedValues = React.useMemo(
     () => toGenericWebhookFormValues(integration),
     [integration],
@@ -57,14 +56,9 @@ export function GenericWebhookIntegrationSettings({
     resolver: standardSchemaResolver(schema),
     defaultValues: normalizedValues,
   });
-  const { reset } = form;
-
-  React.useEffect(() => {
-    reset(normalizedValues);
-  }, [normalizedValues, reset]);
+  useResetDeliveryForm(form, projectId, integration?.id, normalizedValues);
 
   const isConnected = Boolean(integration?.webhookConfigured);
-  const isBusy = isCreating || isUpdating || isDeleting;
 
   const onSubmit = async (values: GenericWebhookFormValues) => {
     const request = buildGenericWebhookRequest(values, isConnected);
@@ -79,12 +73,7 @@ export function GenericWebhookIntegrationSettings({
     }
 
     try {
-      if (request.kind === "create") {
-        await createIntegration({ projectId, data: request.data });
-      } else {
-        await updateIntegration({ projectId, json: request.json });
-      }
-
+      await saveIntegration(request);
       form.reset({ ...values, webhookUrl: "", secret: "" });
       toast.success(t("settings:genericWebhookIntegration.toast.saved"));
     } catch (error) {
@@ -98,7 +87,7 @@ export function GenericWebhookIntegrationSettings({
 
   const handleToggleActive = async (checked: boolean) => {
     try {
-      await updateIntegration({ projectId, json: { isActive: checked } });
+      await saveIntegration({ kind: "update", json: { isActive: checked } });
       toast.success(
         checked
           ? t("settings:genericWebhookIntegration.toast.enabled")
@@ -134,6 +123,15 @@ export function GenericWebhookIntegrationSettings({
 
   if (isLoading) {
     return <DeliveryPanelSkeleton />;
+  }
+
+  if (error && !integration) {
+    return (
+      <IntegrationLoadError
+        onRetry={() => void refetch()}
+        retrying={isRefetching}
+      />
+    );
   }
 
   return (

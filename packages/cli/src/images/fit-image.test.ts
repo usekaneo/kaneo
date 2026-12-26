@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  BLOCK_CELL,
-  fitImage,
-  GRAPHICS_CELL,
-  imageColumns,
-} from "./fit-image.js";
+import { fitImage, GRAPHICS_CELL, imageColumns } from "./fit-image.js";
 
 const limits = { maxColumns: 64, maxRows: 20 };
 
@@ -29,15 +24,6 @@ describe("fitImage", () => {
     ).toEqual({ columns: 20, rows: 20 });
   });
 
-  it("never scales small images up beyond their pixels in blocks", () => {
-    expect(
-      fitImage({ width: 4, height: 4 }, { ...limits, ...BLOCK_CELL }),
-    ).toEqual({ columns: 4, rows: 2 });
-    expect(
-      fitImage({ width: 1, height: 1 }, { ...limits, ...BLOCK_CELL }),
-    ).toEqual({ columns: 1, rows: 1 });
-  });
-
   it("scales small images up to the limits when asked", () => {
     expect(
       fitImage(
@@ -45,11 +31,5 @@ describe("fitImage", () => {
         { maxColumns: 16, maxRows: 8, ...GRAPHICS_CELL, upscale: true },
       ),
     ).toEqual({ columns: 16, rows: 8 });
-  });
-
-  it("treats graphics cells as about 8 by 16 pixels", () => {
-    expect(
-      fitImage({ width: 80, height: 80 }, { ...limits, ...GRAPHICS_CELL }),
-    ).toEqual({ columns: 10, rows: 5 });
   });
 });

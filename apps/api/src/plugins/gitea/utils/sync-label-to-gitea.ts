@@ -1,104 +1,15 @@
 import { dispatchIssueWrite } from "../../sync/dispatch-issue-write";
-import { canSyncTask } from "../../sync/eligibility";
-import { eq } from "drizzle-orm";
-import db from "../../../database";
-import { externalLinkTable } from "../../../database/schema";
+import { toHexColor } from "../../sync/label-colors";
+import { findLabelSyncIssue } from "../../sync/label-sync-issue";
 import type { GiteaConfig } from "../config";
 import { createGiteaClient } from "./gitea-api";
 
-const namedColorToHex: Record<string, string> = {
-  red: "EF4444",
-  orange: "F97316",
-  amber: "F59E0B",
-  yellow: "EAB308",
-  lime: "84CC16",
-  green: "22C55E",
-  emerald: "10B981",
-  teal: "14B8A6",
-  cyan: "0092B8",
-  sky: "00A6F4",
-  blue: "155DFC",
-  indigo: "6366F1",
-  violet: "8B5CF6",
-  purple: "A855F7",
-  fuchsia: "C800DE",
-  pink: "EC4899",
-  rose: "F43F5E",
-  gray: "6B7280",
-  slate: "64748B",
-  zinc: "71717A",
-  neutral: "737373",
-  stone: "78716C",
-};
-
-function toHexColor(color: string): string {
-  const lower = color.toLowerCase().replace(/^#/, "");
-  if (namedColorToHex[lower]) {
-    return namedColorToHex[lower];
-  }
-  if (/^[0-9a-f]{6}$/i.test(lower)) {
-    return lower;
-  }
-  if (/^[0-9a-f]{3}$/i.test(lower)) {
-    const [r, g, b] = lower.split("");
-    return `${r}${r}${g}${g}${b}${b}`;
-  }
-  return "6B7280";
-}
-
 async function getGiteaIssueContext(taskId: string) {
-  const externalLinks = await db.query.externalLinkTable.findMany({
-    where: eq(externalLinkTable.taskId, taskId),
-    with: {
-      integration: true,
-    },
-  });
-
-  const externalLink = externalLinks.find(
-    (link) =>
-      link.resourceType === "issue" && link.integration?.type === "gitea",
-  );
-
-  if (!externalLink) {
-    return null;
-  }
-
-  const integration = externalLink.integration;
-  if (!integration) {
-    return null;
-  }
-
-  if (!(await canSyncTask(taskId, integration.id))) return null;
-
-  let config: GiteaConfig;
-  try {
-    config = JSON.parse(integration.config) as GiteaConfig;
-  } catch {
-    return null;
-  }
-
-  if (!config.accessToken || !config.baseUrl) {
-    return null;
-  }
-
-  const client = createGiteaClient(config);
-  const issueNumber = Number.parseInt(externalLink.externalId, 10);
-  if (Number.isNaN(issueNumber)) {
-    console.warn("Invalid Gitea issue externalId for label sync", {
-      externalLinkId: externalLink.id,
-      externalId: externalLink.externalId,
-      taskId,
-    });
-    return null;
-  }
-
-  return {
-    externalLink,
-    expectedConfig: integration.config,
-    client,
-    config,
-    issueNumber,
-  };
+  const issue = await findLabelSyncIssue(taskId, "gitea");
+  if (!issue) return null;
+  const config = issue.config as GiteaConfig;
+  if (!config.accessToken || !config.baseUrl) return null;
+  return { ...issue, config, client: createGiteaClient(config) };
 }
 
 export async function syncLabelToGitea(
@@ -133,8 +44,10 @@ export async function syncLabelToGitea(
       );
       if (!created) return;
       label = created.value;
-    } catch (error) {
-      console.error(`Failed to create label "${labelName}" in Gitea:`, error);
+    } catch {
+      console.error("Failed to create a Gitea label", {
+        integrationId: ctx.externalLink.integrationId,
+      });
       return;
     }
   }
@@ -158,8 +71,10 @@ export async function syncLabelToGitea(
         [labelId],
       ),
     );
-  } catch (error) {
-    console.error(`Failed to add label "${labelName}" to Gitea issue:`, error);
+  } catch {
+    console.error("Failed to add a Gitea issue label", {
+      integrationId: ctx.externalLink.integrationId,
+    });
   }
 }
 
@@ -185,10 +100,9 @@ export async function removeLabelFromGitea(taskId: string, labelName: string) {
         label.id,
       ),
     );
-  } catch (error) {
-    console.error(
-      `Failed to remove label "${labelName}" from Gitea issue:`,
-      error,
-    );
+  } catch {
+    console.error("Failed to remove a Gitea issue label", {
+      integrationId: ctx.externalLink.integrationId,
+    });
   }
 }

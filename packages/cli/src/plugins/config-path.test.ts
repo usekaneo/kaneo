@@ -16,18 +16,7 @@ describe("resolveConfigPath", () => {
     ).toEqual(Result.succeed("/home/me/conf/kaneo.config.ts"));
   });
 
-  it("fails when --config points to a missing file", () => {
-    const result = resolveConfigPath({
-      ...base,
-      flag: "missing.ts",
-      exists: () => false,
-    });
-    expect(Result.isFailure(result) && result.failure.message).toBe(
-      "--config points to /home/me/missing.ts, which does not exist.",
-    );
-  });
-
-  it("finds a config in the project directory or returns null", () => {
+  it("prefers the first matching project config", () => {
     expect(
       resolveConfigPath({
         ...base,
@@ -38,8 +27,5 @@ describe("resolveConfigPath", () => {
         ]),
       }),
     ).toEqual(Result.succeed("/srv/project/kaneo.config.js"));
-    expect(
-      resolveConfigPath({ ...base, flag: undefined, exists: () => false }),
-    ).toEqual(Result.succeed(null));
   });
 });

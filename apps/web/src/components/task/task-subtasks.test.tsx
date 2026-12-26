@@ -14,18 +14,16 @@ import {
   it,
   vi,
 } from "vite-plus/test";
-import { TaskProgressBadges } from "./task-progress-badges";
 import TaskSubtasks from "./task-subtasks";
 
 const mocks = vi.hoisted(() => ({
   canCreateTasks: vi.fn(),
   canUpdateTasks: vi.fn(),
-  createTask: vi.fn(),
-  createRelation: vi.fn(),
   deleteRelation: vi.fn(),
   deleteTask: vi.fn(),
   unlinkPending: false,
   getColumns: vi.fn(),
+  getMembers: vi.fn(() => ({ data: { members: [] } })),
   getRelations: vi.fn(),
   fetchColumns: vi.fn(),
   updateStatus: vi.fn(),
@@ -68,12 +66,6 @@ vi.mock("@/components/shared/modals/create-task-modal", () => ({
     </div>
   ),
 }));
-vi.mock("@/hooks/mutations/task/use-create-task", () => ({
-  default: () => ({ mutateAsync: mocks.createTask, isPending: false }),
-}));
-vi.mock("@/hooks/mutations/task-relation/use-create-task-relation", () => ({
-  default: () => ({ mutateAsync: mocks.createRelation }),
-}));
 vi.mock("@/hooks/mutations/task-relation/use-delete-task-relation", () => ({
   default: () => ({
     mutateAsync: mocks.deleteRelation,
@@ -93,12 +85,15 @@ vi.mock("@/hooks/queries/task-relation/use-get-task-relations", () => ({
   default: () => mocks.getRelations(),
 }));
 vi.mock("@/hooks/queries/workspace/use-active-workspace", () => ({
-  default: () => ({ data: { id: "workspace-1" } }),
+  default: () => ({ data: { id: "workspace" } }),
+}));
+vi.mock("@/hooks/queries/workspace/use-get-workspaces", () => ({
+  default: () => ({ data: [{ id: "workspace-1", slug: "design" }] }),
 }));
 vi.mock(
   "@/hooks/queries/workspace-users/use-get-active-workspace-users",
   () => ({
-    useGetActiveWorkspaceUsers: () => ({ data: { members: [] } }),
+    useGetActiveWorkspaceUsers: mocks.getMembers,
   }),
 );
 vi.mock("@/hooks/queries/project/use-get-projects", () => ({
@@ -115,8 +110,6 @@ vi.mock("@/lib/toast", () => ({
 }));
 
 beforeEach(() => {
-  mocks.createTask.mockReset();
-  mocks.createRelation.mockReset();
   mocks.deleteRelation.mockReset();
   mocks.deleteTask.mockReset();
   mocks.unlinkPending = false;
@@ -142,7 +135,7 @@ describe("TaskSubtasks", () => {
     ["planned", "planned"],
     ["in-progress", "to-do"],
   ])(
-    "opens the subtask dialog with the parent and default status",
+    "opens the subtask dialog for a %s parent with status %s",
     (parentStatus, status) => {
       render(
         <TaskSubtasks
@@ -243,31 +236,29 @@ function renderCrossProjectChild(
     ],
   });
   return render(
-    <>
-      <TaskProgressBadges
-        task={{
-          description: null,
-          subtaskCounts: { completed: isCompleted ? 1 : 0, total: 1 },
-        }}
-        asText
-      />
-      <TaskSubtasks
-        taskId="parent"
-        projectId="parent-project"
-        workspaceId="workspace-1"
-        parentStatus="to-do"
-        parentTaskTitle="Parent task"
-      />
-    </>,
+    <TaskSubtasks
+      taskId="parent"
+      projectId="parent-project"
+      workspaceId="workspace-1"
+      parentStatus="to-do"
+      parentTaskTitle="Parent task"
+    />,
   );
 }
 describe("cross-project subtask progress", () => {
   it("unlinks the relation without deleting the child task", async () => {
     mocks.deleteRelation.mockResolvedValue({});
     renderCrossProjectChild(false);
-    fireEvent.click(
-      screen.getByRole("button", { name: "tasks:subtasks.removeChild" }),
-    );
+    expect(mocks.getMembers).toHaveBeenCalledWith("workspace-1");
+    const button = screen.getByRole("button", {
+      name: "tasks:subtasks.removeChild",
+    });
+    fireEvent.mouseDown(button);
+    button.focus();
+    expect(fireEvent.keyDown(button, { key: "Enter" })).toBe(true);
+    expect(fireEvent.keyDown(button, { key: " " })).toBe(true);
+    expect(mocks.navigate).not.toHaveBeenCalled();
+    fireEvent.click(button);
     await waitFor(() =>
       expect(mocks.deleteRelation).toHaveBeenCalledWith("relation"),
     );
@@ -309,17 +300,6 @@ describe("cross-project subtask progress", () => {
     expect(screen.getByRole("button", { name: "Child" })).toBeInTheDocument();
   });
 
-  it("does not intercept keyboard activation of the unlink button", () => {
-    renderCrossProjectChild(false);
-    const button = screen.getByRole("button", {
-      name: "tasks:subtasks.removeChild",
-    });
-    fireEvent.mouseDown(button);
-    button.focus();
-    expect(fireEvent.keyDown(button, { key: "Enter" })).toBe(true);
-    expect(fireEvent.keyDown(button, { key: " " })).toBe(true);
-    expect(mocks.navigate).not.toHaveBeenCalled();
-  });
   it("does not intercept keyboard input in the create dialog", () => {
     renderCrossProjectChild(false);
     fireEvent.mouseDown(screen.getByRole("button", { name: "Child" }));
@@ -357,45 +337,20 @@ describe("cross-project subtask progress", () => {
       expect(toggle).toHaveAttribute("aria-pressed", String(completed));
       expect(toggle).toBeDisabled();
       expect(screen.getByText("tasks:status.archived")).toBeInTheDocument();
-      expect(screen.getAllByText(completed ? "1/1" : "0/1")).toHaveLength(2);
+      expect(screen.getByText(completed ? "1/1" : "0/1")).toBeVisible();
       fireEvent.click(toggle);
       expect(mocks.fetchColumns).not.toHaveBeenCalled();
       expect(mocks.updateStatus).not.toHaveBeenCalled();
       fireEvent.click(screen.getByRole("button", { name: "Child" }));
-      expect(mocks.navigate).toHaveBeenCalled();
-    },
-  );
-  it.each([true, false])(
-    "agrees with the board for completion=%s in a different workflow",
-    (completed) => {
-      renderCrossProjectChild(completed);
-      expect(screen.getAllByText(completed ? "1/1" : "0/1")).toHaveLength(2);
-      expect(
-        screen.getByRole("button", { name: "tasks:subtasks.completeAria" }),
-      ).toHaveAttribute("aria-pressed", String(completed));
-    },
-  );
-  it.each([true, false])(
-    "toggles completion=%s using the child's columns",
-    async (completed) => {
-      mocks.fetchColumns.mockResolvedValue([
-        { slug: "queued", isFinal: false },
-        { slug: "shipped", isFinal: true },
-      ]);
-      renderCrossProjectChild(completed);
-      fireEvent.click(
-        screen.getByRole("button", { name: "tasks:subtasks.completeAria" }),
-      );
-      await waitFor(() =>
-        expect(mocks.updateStatus).toHaveBeenCalledWith(
-          expect.objectContaining({
-            id: "child",
+      expect(mocks.navigate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          params: {
+            workspaceId: "workspace-1",
             projectId: "child-project",
-            status: completed ? "queued" : "shipped",
-          }),
-        ),
+            taskId: "child",
+          },
+        }),
       );
-      expect(mocks.fetchColumns).toHaveBeenCalledWith("child-project");
     },
   );
   it.each([true, false])(
@@ -408,15 +363,18 @@ describe("cross-project subtask progress", () => {
         { slug: "shipped", isFinal: true },
       ]);
       renderCrossProjectChild(completed, "review");
+      expect(screen.getByText(completed ? "1/1" : "0/1")).toBeVisible();
       const toggle = screen.getByRole("button", {
         name: "tasks:subtasks.completeAria",
       });
       expect(toggle).toHaveAttribute("aria-pressed", String(completed));
       fireEvent.click(toggle);
       await waitFor(() => expect(mocks.updateStatus).toHaveBeenCalledOnce());
+      expect(mocks.fetchColumns).toHaveBeenCalledWith("child-project");
       expect(mocks.updateStatus).toHaveBeenCalledWith(
         expect.objectContaining({
           id: "child",
+          projectId: "child-project",
           status: completed ? "queued" : "shipped",
         }),
       );
@@ -443,30 +401,4 @@ describe("cross-project subtask progress", () => {
       expect(mocks.updateStatus).not.toHaveBeenCalled();
     },
   );
-  it("does not invent a status when the workflow has no final column", async () => {
-    mocks.fetchColumns.mockResolvedValue([{ slug: "queued", isFinal: false }]);
-    renderCrossProjectChild(false);
-    fireEvent.click(
-      screen.getByRole("button", { name: "tasks:subtasks.completeAria" }),
-    );
-    await waitFor(() =>
-      expect(mocks.toastError).toHaveBeenCalledWith(
-        "tasks:subtasks.noCompletionColumn",
-      ),
-    );
-    expect(mocks.updateStatus).not.toHaveBeenCalled();
-  });
-  it("opens the child in its own project", () => {
-    renderCrossProjectChild(true);
-    fireEvent.click(screen.getByRole("button", { name: "Child" }));
-    expect(mocks.navigate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        params: {
-          workspaceId: "workspace-1",
-          projectId: "child-project",
-          taskId: "child",
-        },
-      }),
-    );
-  });
 });

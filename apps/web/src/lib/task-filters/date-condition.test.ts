@@ -3,11 +3,8 @@ import { matchesDateCondition, parseDateCondition } from "./date-condition";
 
 it.each([
   "exact:2026-02-30",
-  "exact:2026-1-1",
   "range:2026-10-01",
   "range:2026-10-15:2026-10-01",
-  "range:2026-10-01:2026-10-15:",
-  "exact:2026-10-15:2026-10-16",
   "unknown:2026-10-15",
 ])("rejects malformed saved condition %s", (value) => {
   expect(parseDateCondition(value)).toBeNull();

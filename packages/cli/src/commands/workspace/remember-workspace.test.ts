@@ -5,7 +5,7 @@ import { rememberWorkspace } from "./remember-workspace.js";
 const signedIn: ConfigFile = {
   kind: "kaneo-cli",
   version: 1,
-  activeProfile: "default",
+  activeProfile: "work",
   profiles: {
     default: {
       apiUrl: "http://localhost:1337",
@@ -19,7 +19,7 @@ const signedIn: ConfigFile = {
 };
 
 describe("rememberWorkspace", () => {
-  it("replaces only the workspace and keeps every other profile field", () => {
+  it("updates only the workspace without switching active profiles", () => {
     const result = rememberWorkspace(
       signedIn,
       "default",
@@ -53,23 +53,6 @@ describe("rememberWorkspace", () => {
           default: { apiUrl: "http://localhost:1337", workspaceId: "ws_new" },
         },
       },
-    });
-  });
-
-  it("updates a named profile without switching the active one", () => {
-    const result = rememberWorkspace(
-      signedIn,
-      "work",
-      "https://cloud.kaneo.app",
-      "ws_cloud",
-    );
-    expect(result.kind === "saved" && result.config.activeProfile).toBe(
-      "default",
-    );
-    expect(result.kind === "saved" && result.config.profiles.work).toEqual({
-      apiUrl: "https://cloud.kaneo.app",
-      token: "other",
-      workspaceId: "ws_cloud",
     });
   });
 

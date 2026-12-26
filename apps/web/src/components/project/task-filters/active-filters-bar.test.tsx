@@ -6,6 +6,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
+import { operatorLabels } from "./operator-labels";
 import { ActiveFiltersBar } from "./active-filters-bar";
 import type { FilterSubject } from "./filter-subject";
 
@@ -24,7 +25,11 @@ const subject = (overrides: Partial<FilterSubject>): FilterSubject => ({
   label: "Priority",
   icon: null,
   kind: "core",
-  operators: { positive: "is any of", negative: "is none of" },
+  operators: operatorLabels(
+    "is",
+    overrides.selected?.length ?? 0,
+    (key) => key,
+  ),
   options: [
     { value: "high", label: "High" },
     { value: "low", label: "Low" },
@@ -38,17 +43,6 @@ const subject = (overrides: Partial<FilterSubject>): FilterSubject => ({
   ...overrides,
 });
 
-it("renders nothing without active filters", () => {
-  const { container } = render(
-    <ActiveFiltersBar
-      subjects={[subject({})]}
-      hasActiveFilters={false}
-      onClear={vi.fn()}
-    />,
-  );
-  expect(container.firstChild).toBeNull();
-});
-
 it("keeps Clear all visible when active filters have no visible chip", () => {
   const onClearAll = vi.fn();
   render(
@@ -59,9 +53,6 @@ it("keeps Clear all visible when active filters have no visible chip", () => {
     />,
   );
 
-  expect(
-    screen.getByRole("region", { name: "tasks:filterBar.label" }),
-  ).toBeVisible();
   expect(
     screen.queryByRole("button", {
       name: "tasks:filterBar.removeFilter:Priority",
@@ -74,90 +65,64 @@ it("keeps Clear all visible when active filters have no visible chip", () => {
   expect(onClearAll).toHaveBeenCalledOnce();
 });
 
-it("shows subject, operator and values, and clears them", () => {
-  const onClearSubject = vi.fn();
-  const onClearAll = vi.fn();
-  render(
+it("keeps an exclusion removable while custom field values load or fail", () => {
+  const filter = subject({
+    id: "customField:priority",
+    kind: "customField",
+    selected: ["high", "low"],
+    negated: true,
+  });
+  const props = {
+    subjects: [filter],
+    hasActiveFilters: true,
+    onClear: vi.fn(),
+  };
+  const retry = vi.fn();
+  const { rerender } = render(
     <ActiveFiltersBar
-      subjects={[
-        subject({ selected: ["high", "low"], onClear: onClearSubject }),
-      ]}
-      hasActiveFilters
-      onClear={onClearAll}
+      {...props}
+      customFieldValues={{
+        hasData: false,
+        isLoading: true,
+        isError: false,
+        retry,
+      }}
     />,
   );
+  expect(screen.getByRole("status")).toBeVisible();
+  expect(
+    screen.getByRole("button", {
+      name: "tasks:boardFilters.operators.isNoneOf",
+    }),
+  ).toBeVisible();
 
-  expect(screen.getByText("Priority")).toBeVisible();
-  expect(screen.getByRole("button", { name: "is any of" })).toBeVisible();
+  rerender(
+    <ActiveFiltersBar
+      {...props}
+      customFieldValues={{
+        hasData: false,
+        isLoading: false,
+        isError: true,
+        retry,
+      }}
+    />,
+  );
+  expect(screen.getByRole("alert")).toBeVisible();
+  fireEvent.click(
+    screen.getByRole("button", { name: "common:error.tryAgain" }),
+  );
+  expect(retry).toHaveBeenCalledOnce();
   expect(screen.getByRole("button", { name: "High, Low" })).toBeVisible();
-
   fireEvent.click(
     screen.getByRole("button", {
       name: "tasks:filterBar.removeFilter:Priority",
     }),
   );
-  expect(onClearSubject).toHaveBeenCalledOnce();
-  fireEvent.click(
-    screen.getByRole("button", { name: "common:actions.clearAll" }),
-  );
-  expect(onClearAll).toHaveBeenCalledOnce();
+  expect(filter.onClear).toHaveBeenCalledOnce();
+  expect(props.onClear).not.toHaveBeenCalled();
 });
 
-it("shows the negative operator for an excluded subject", () => {
-  render(
-    <ActiveFiltersBar
-      subjects={[subject({ selected: ["high"], negated: true })]}
-      hasActiveFilters
-      onClear={vi.fn()}
-    />,
-  );
-  expect(screen.getByRole("button", { name: "is none of" })).toBeVisible();
-});
-
-it("announces pending custom-field values without losing the selected filter", () => {
-  render(
-    <ActiveFiltersBar
-      subjects={[subject({ id: "customField:size", selected: ["high"] })]}
-      hasActiveFilters
-      onClear={vi.fn()}
-      customFieldValues={{
-        hasData: false,
-        isLoading: true,
-        isError: false,
-        retry: vi.fn(),
-      }}
-    />,
-  );
-  expect(screen.getByRole("status")).toHaveTextContent(
-    "tasks:filterBar.customFieldsLoading",
-  );
-  expect(screen.getByRole("button", { name: "High" })).toBeVisible();
-});
-
-it.each([false, true])(
-  "explains failed custom-field requests and retries with cached data=%s",
-  (hasData) => {
-    const retry = vi.fn();
-    render(
-      <ActiveFiltersBar
-        subjects={[subject({ selected: ["high"] })]}
-        hasActiveFilters
-        onClear={vi.fn()}
-        customFieldValues={{ hasData, isLoading: false, isError: true, retry }}
-      />,
-    );
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      hasData
-        ? "tasks:filterBar.customFieldsRefreshError"
-        : "tasks:filterBar.customFieldsUnavailable",
-    );
-    fireEvent.click(
-      screen.getByRole("button", { name: "common:error.tryAgain" }),
-    );
-    expect(retry).toHaveBeenCalledOnce();
-  },
-);
-it("closes the date filter popup after applying from an active chip", async () => {
+it("edits an exact date from an active chip and closes the popup", async () => {
   const onDateApply = vi.fn();
   render(
     <ActiveFiltersBar
@@ -175,11 +140,13 @@ it("closes the date filter popup after applying from an active chip", async () =
     />,
   );
   fireEvent.click(screen.getByRole("button", { name: "On Oct 15, 2026" }));
-  expect(await screen.findByRole("grid")).toBeVisible();
+  fireEvent.click(
+    await screen.findByRole("button", { name: /October 20th, 2026/ }),
+  );
   fireEvent.click(
     screen.getByRole("button", { name: "tasks:dateFilter.apply" }),
   );
-  expect(onDateApply).toHaveBeenCalledWith("exact:2026-10-15");
+  expect(onDateApply).toHaveBeenCalledWith("exact:2026-10-20");
   await waitFor(() =>
     expect(screen.queryByRole("grid")).not.toBeInTheDocument(),
   );

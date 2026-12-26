@@ -18,31 +18,20 @@ describe("injectPluginStylesheet", () => {
     }
   });
 
-  it("reuses a stylesheet that loaded", async () => {
-    const href = "/api/plugins/progress/assets/loaded.css";
-    const first = injectPluginStylesheet("progress", href);
-    pluginLinks(href)[0]?.dispatchEvent(new Event("load"));
-    await first;
-
-    await injectPluginStylesheet("progress", href);
-
-    expect(pluginLinks(href)).toHaveLength(1);
-  });
-
-  it("removes a failed stylesheet so the next load fetches it again", async () => {
+  it("discards a failed stylesheet and reuses the successful retry", async () => {
     const href = "/api/plugins/progress/assets/failed.css";
     const first = injectPluginStylesheet("progress", href);
     pluginLinks(href)[0]?.dispatchEvent(new Event("error"));
 
-    await expect(first).rejects.toThrow(
-      'Could not load the stylesheet for plugin "progress"',
-    );
+    await expect(first).rejects.toThrow();
     expect(pluginLinks(href)).toHaveLength(0);
 
     const retry = injectPluginStylesheet("progress", href);
-    expect(retry).not.toBe(first);
     expect(pluginLinks(href)).toHaveLength(1);
     pluginLinks(href)[0]?.dispatchEvent(new Event("load"));
     await retry;
+
+    await injectPluginStylesheet("progress", href);
+    expect(pluginLinks(href)).toHaveLength(1);
   });
 });

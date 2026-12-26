@@ -50,6 +50,7 @@ export function createRealtimeConnection(
     };
     current = { socket, dispose };
     socket.onopen = () => {
+      if (current?.socket !== socket) return;
       attempt = 0;
       // The server only accepts this exact text keepalive.
       keepAlive = setInterval(() => socket.send('{"type":"ping"}'), 30_000);

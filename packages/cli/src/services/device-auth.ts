@@ -13,7 +13,7 @@ import {
 } from "../errors/errors.js";
 import { sanitizeText } from "../render/sanitize.js";
 
-export const DEVICE_CLIENT_ID = "kaneo-cli";
+const DEVICE_CLIENT_ID = "kaneo-cli";
 
 export type DeviceAuthShape = {
   readonly requestCode: (

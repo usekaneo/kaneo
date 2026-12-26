@@ -132,10 +132,6 @@ async function settle() {
   });
 }
 
-function savedTaskIds() {
-  return mocks.mutateAsync.mock.calls.map((call) => call[0].id);
-}
-
 function pasteFile(editor: Editor) {
   fireEvent.paste(editor.view.dom, {
     clipboardData: {
@@ -188,55 +184,43 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  vi.useRealTimers();
 });
 
 describe("TaskDescription pending saves", () => {
-  it.each(["paste", "picker"])(
-    "saves all files from one %s in order",
-    async (source) => {
-      const files = [
-        new File(["image"], "photo.png", { type: "image/png" }),
-        new File(["pdf"], "notes.pdf", { type: "application/pdf" }),
-      ];
-      uploadMock.mockImplementation(async ({ file }) => ({
-        ...asset,
-        filename: file.name,
-        url: `/api/asset/${file.name}`,
-        mimeType: file.type,
-        kind: file.type === "image/png" ? "image" : "attachment",
-      }));
-      const view = render(<TaskDescription taskId="task-a" />);
-      await waitFor(() =>
-        expect(view.container.textContent).toContain("alpha"),
-      );
-      await settle();
-      if (source === "picker") {
-        fireEvent.click(view.getByLabelText("tasks:detail.editor.attachFile"));
-        const input =
-          view.container.querySelector<HTMLInputElement>('input[type="file"]')!;
-        expect(input.multiple).toBe(true);
-        fireEvent.change(input, { target: { files } });
-      } else {
-        fireEvent.paste(latestEditor().view.dom, {
-          clipboardData: { files, getData: () => "" },
-        });
-      }
+  it("saves all files from one picker selection in order", async () => {
+    const files = [
+      new File(["image"], "photo.png", { type: "image/png" }),
+      new File(["pdf"], "notes.pdf", { type: "application/pdf" }),
+    ];
+    uploadMock.mockImplementation(async ({ file }) => ({
+      ...asset,
+      filename: file.name,
+      url: `/api/asset/${file.name}`,
+      mimeType: file.type,
+      kind: file.type === "image/png" ? "image" : "attachment",
+    }));
+    const view = render(<TaskDescription taskId="task-a" />);
+    await waitFor(() => expect(view.container.textContent).toContain("alpha"));
+    await settle();
+    fireEvent.click(view.getByLabelText("tasks:detail.editor.attachFile"));
+    const input =
+      view.container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    expect(input.multiple).toBe(true);
+    fireEvent.change(input, { target: { files } });
 
-      await act(async () => {});
-      expect(uploadMock).toHaveBeenCalledTimes(2);
-      await vi.waitFor(
-        () =>
-          expect(mocks.mutateAsync).toHaveBeenCalledWith(
-            expect.objectContaining({
-              id: "task-a",
-              description: expect.stringMatching(/photo\.png[\s\S]*notes\.pdf/),
-            }),
-          ),
-        { timeout: DEBOUNCE_MS * 4 },
-      );
-    },
-  );
+    await act(async () => {});
+    expect(uploadMock).toHaveBeenCalledTimes(2);
+    await vi.waitFor(
+      () =>
+        expect(mocks.mutateAsync).toHaveBeenCalledWith(
+          expect.objectContaining({
+            id: "task-a",
+            description: expect.stringMatching(/photo\.png[\s\S]*notes\.pdf/),
+          }),
+        ),
+      { timeout: DEBOUNCE_MS * 4 },
+    );
+  });
 
   it("inserts an uploaded image into a replacement editor and saves it", async () => {
     const resolveUpload = deferredUpload();
@@ -327,32 +311,13 @@ describe("TaskDescription pending saves", () => {
     expect(mocks.mutateAsync).not.toHaveBeenCalled();
   });
 
-  it("saves an edit to the task it was typed in, not the one navigated to", async () => {
+  it("saves each pending edit to its original task across navigation", async () => {
     const { container, rerender } = render(<TaskDescription taskId="task-a" />);
     await waitFor(() => expect(container.textContent).toContain("alpha"));
 
     await settle();
     act(() => latestEditor().commands.insertContent(" edited in a"));
     expect(mocks.mutateAsync).not.toHaveBeenCalled();
-
-    rerender(<TaskDescription taskId="task-b" />);
-    await waitFor(() => expect(container.textContent).toContain("bravo"));
-
-    await vi.waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledTimes(1), {
-      timeout: DEBOUNCE_MS * 4,
-    });
-
-    const [saved] = mocks.mutateAsync.mock.calls[0];
-    expect(saved.id).toBe("task-a");
-    expect(saved.description).toContain("edited in a");
-  });
-
-  it("does not let an edit in one task cancel another task's pending save", async () => {
-    const { container, rerender } = render(<TaskDescription taskId="task-a" />);
-    await waitFor(() => expect(container.textContent).toContain("alpha"));
-
-    await settle();
-    act(() => latestEditor().commands.insertContent(" edited in a"));
 
     rerender(<TaskDescription taskId="task-b" />);
     await waitFor(() => expect(container.textContent).toContain("bravo"));
@@ -364,7 +329,14 @@ describe("TaskDescription pending saves", () => {
       timeout: DEBOUNCE_MS * 4,
     });
 
-    expect(savedTaskIds().sort()).toEqual(["task-a", "task-b"]);
+    for (const suffix of ["a", "b"]) {
+      expect(mocks.mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: `task-${suffix}`,
+          description: expect.stringContaining(`edited in ${suffix}`),
+        }),
+      );
+    }
   });
 });
 

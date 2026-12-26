@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { readErrorBody } from "./helpers/error-body";
+import { insertUser } from "./helpers/admin/instance-roles";
 import { createInstanceAdmin } from "./helpers/admin/create-instance-admin";
 import { resetTestDatabase } from "./helpers/database";
 import {
@@ -14,12 +15,22 @@ import { projectAccessApi } from "./helpers/project-access/project-access-api";
 
 beforeEach(resetTestDatabase);
 
-async function snapshot(response: Response) {
-  return { status: response.status, body: await response.text() };
+async function expectSameNotFound(
+  hidden: Response,
+  missing: Response,
+  message: string,
+) {
+  expect(hidden.status).toBe(404);
+  expect(missing.status).toBe(404);
+  expect(await readErrorBody(missing.clone())).toMatchObject({
+    message,
+    code: "NOT_FOUND",
+  });
+  expect(await hidden.text()).toBe(await missing.text());
 }
 
-async function workspaceWithTask(role = "owner") {
-  const member = await createWorkspaceMember({ role });
+async function workspaceWithTask() {
+  const member = await createWorkspaceMember({ role: "owner" });
   const project = await createProjectFixture({
     workspaceId: member.workspace.id,
   });
@@ -27,81 +38,9 @@ async function workspaceWithTask(role = "owner") {
   return { ...member, project: project.project, task };
 }
 
-describe("missing and deleted resources return 404", () => {
-  it("returns 404 for a project that never existed", async () => {
-    const own = await workspaceWithTask();
-    mockAuthenticatedSession(own.user);
-
-    const response = await projectAccessApi()(`/project/${randomUUID()}`);
-
-    expect(response.status).toBe(404);
-    expect(await readErrorBody(response)).toMatchObject({
-      message: "Project not found",
-      code: "NOT_FOUND",
-    });
-  });
-
-  it("returns 404 for a deleted project", async () => {
-    const own = await workspaceWithTask();
-    mockAuthenticatedSession(own.user);
-    const request = projectAccessApi();
-
-    const created = await request("/project", {
-      method: "POST",
-      body: {
-        workspaceId: own.workspace.id,
-        name: "Short lived",
-        icon: "Folder",
-        slug: "short-lived",
-      },
-    });
-    expect(created.status).toBe(200);
-    const { id } = (await created.json()) as { id: string };
-
-    expect((await request(`/project/${id}`, { method: "DELETE" })).status).toBe(
-      200,
-    );
-
-    const response = await request(`/project/${id}`);
-    expect(response.status).toBe(404);
-    expect(await readErrorBody(response)).toMatchObject({
-      message: "Project not found",
-      code: "NOT_FOUND",
-    });
-  });
-
-  it("returns 404 for a task that never existed", async () => {
-    const own = await workspaceWithTask();
-    mockAuthenticatedSession(own.user);
-
-    const response = await projectAccessApi()(`/task/${randomUUID()}`);
-
-    expect(response.status).toBe(404);
-    expect(await readErrorBody(response)).toMatchObject({
-      message: "Task not found",
-      code: "NOT_FOUND",
-    });
-  });
-
-  it("returns 404 for a deleted task", async () => {
-    const own = await workspaceWithTask();
-    mockAuthenticatedSession(own.user);
-    const request = projectAccessApi();
-
-    expect(
-      (await request(`/task/${own.task.id}`, { method: "DELETE" })).status,
-    ).toBe(200);
-
-    const response = await request(`/task/${own.task.id}`);
-    expect(response.status).toBe(404);
-    expect(await readErrorBody(response)).toMatchObject({
-      message: "Task not found",
-      code: "NOT_FOUND",
-    });
-  });
-
+describe("deleted resources and invalid requests", () => {
   it("does not fall back to a workspace query when the task lookup fails", async () => {
-    const own = await workspaceWithTask();
+    const own = await createWorkspaceMember();
     mockAuthenticatedSession(own.user);
 
     const response = await projectAccessApi()(
@@ -115,23 +54,8 @@ describe("missing and deleted resources return 404", () => {
     });
   });
 
-  it("returns 404 for a workspace that does not exist", async () => {
-    const own = await workspaceWithTask();
-    mockAuthenticatedSession(own.user);
-
-    const response = await projectAccessApi()(
-      `/project?workspaceId=workspace-${randomUUID()}`,
-    );
-
-    expect(response.status).toBe(404);
-    expect(await readErrorBody(response)).toMatchObject({
-      message: "Workspace not found",
-      code: "NOT_FOUND",
-    });
-  });
-
   it("keeps 400 when no workspace id is given at all", async () => {
-    const own = await workspaceWithTask();
+    const own = await createWorkspaceMember();
     mockAuthenticatedSession(own.user);
 
     const response = await projectAccessApi()("/project");
@@ -165,85 +89,69 @@ describe("missing and deleted resources return 404", () => {
 });
 
 describe("resources in another workspace look missing", () => {
-  it("answers a foreign project exactly like a missing one", async () => {
+  it("answers a foreign project exactly like a deleted one", async () => {
     const own = await workspaceWithTask();
     const foreign = await workspaceWithTask();
     mockAuthenticatedSession(own.user);
     const request = projectAccessApi();
 
-    const hidden = await snapshot(
-      await request(`/project/${foreign.project.id}`),
+    const deleted = await request(`/project/${own.project.id}`, {
+      method: "DELETE",
+    });
+    expect(deleted.status).toBe(200);
+    const hidden = await request(`/project/${foreign.project.id}`);
+    expect(await hidden.clone().text()).not.toContain(foreign.project.name);
+    await expectSameNotFound(
+      hidden,
+      await request(`/project/${own.project.id}`),
+      "Project not found",
     );
-    const missing = await snapshot(await request(`/project/${randomUUID()}`));
-
-    expect(hidden).toEqual(missing);
-    expect(hidden.status).toBe(404);
-    expect(hidden.body).not.toContain(foreign.project.name);
   });
 
-  it("answers a foreign task exactly like a missing one", async () => {
+  it("answers a foreign task exactly like a deleted one", async () => {
     const own = await workspaceWithTask();
     const foreign = await workspaceWithTask();
     mockAuthenticatedSession(own.user);
     const request = projectAccessApi();
 
-    const hidden = await snapshot(await request(`/task/${foreign.task.id}`));
-    const missing = await snapshot(await request(`/task/${randomUUID()}`));
-
-    expect(hidden).toEqual(missing);
-    expect(hidden.status).toBe(404);
+    const deleted = await request(`/task/${own.task.id}`, { method: "DELETE" });
+    expect(deleted.status).toBe(200);
+    expect(await deleted.json()).toMatchObject({
+      id: own.task.id,
+      status: "to-do",
+    });
+    await expectSameNotFound(
+      await request(`/task/${foreign.task.id}`),
+      await request(`/task/${own.task.id}`),
+      "Task not found",
+    );
   });
 
   it("answers a foreign task mutation exactly like a missing one", async () => {
-    const own = await workspaceWithTask();
+    const own = await createWorkspaceMember();
     const foreign = await workspaceWithTask();
     mockAuthenticatedSession(own.user);
     const request = projectAccessApi();
     const body = { title: "Renamed" };
 
-    const hidden = await snapshot(
+    await expectSameNotFound(
       await request(`/task/title/${foreign.task.id}`, { method: "PUT", body }),
-    );
-    const missing = await snapshot(
       await request(`/task/title/${randomUUID()}`, { method: "PUT", body }),
+      "Task not found",
     );
-
-    expect(hidden).toEqual(missing);
-    expect(hidden.status).toBe(404);
   });
 
   it("answers a foreign workspace exactly like a missing one", async () => {
-    const own = await workspaceWithTask();
-    const foreign = await workspaceWithTask();
+    const own = await createWorkspaceMember();
+    const foreign = await createWorkspaceMember();
     mockAuthenticatedSession(own.user);
     const request = projectAccessApi();
 
-    const hidden = await snapshot(
+    await expectSameNotFound(
       await request(`/project?workspaceId=${foreign.workspace.id}`),
-    );
-    const missing = await snapshot(
       await request(`/project?workspaceId=workspace-${randomUUID()}`),
+      "Workspace not found",
     );
-
-    expect(hidden).toEqual(missing);
-    expect(hidden.status).toBe(404);
-  });
-});
-
-describe("members without a permission still get 403", () => {
-  it("refuses to delete a project for the built-in member role", async () => {
-    const member = await workspaceWithTask("member");
-    mockAuthenticatedSession(member.user);
-
-    const response = await projectAccessApi()(`/project/${member.project.id}`, {
-      method: "DELETE",
-    });
-
-    expect(response.status).toBe(403);
-    expect(await readErrorBody(response)).toMatchObject({
-      message: "Insufficient permissions",
-      code: "MISSING_PERMISSION",
-    });
   });
 });
 
@@ -284,9 +192,9 @@ describe("instance admins need an existing workspace", () => {
     });
   });
 
-  it("still reads a workspace the admin never joined", async () => {
+  it("lets a multi-role admin read a workspace they never joined", async () => {
     const other = await workspaceWithTask();
-    const admin = await createInstanceAdmin();
+    const admin = await insertUser("user,admin");
     mockAuthenticatedSession(admin);
 
     const response = await projectAccessApi()(

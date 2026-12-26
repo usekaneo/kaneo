@@ -11,7 +11,7 @@ export type ImportRunProgress = {
   failedNames: string[];
 };
 
-export type ImportRunOutcome =
+type ImportRunOutcome =
   | "running"
   | "imported"
   | "warnings"

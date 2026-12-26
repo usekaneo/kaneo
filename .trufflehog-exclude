@@ -23,3 +23,7 @@
 
 # Historical mask-webhook-url test fixture uses placeholder userinfo at hooks.example.com.
 ^apps/api/src/integrations/mask-webhook-url[.]test[.]ts$
+
+# b218bbd5f used placeholder credentials at tg.example.com. The active
+# telegram-request.test.ts remains scanned under its new name.
+^apps/web/src/components/project/integrations/telegram/build-telegram-request[.]test[.]ts$

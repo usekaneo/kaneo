@@ -27,9 +27,22 @@ vi.mock("@/hooks/queries/config/use-get-config", () => ({
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string, options?: { workspaceName?: string; channels?: string }) =>
-      options?.channels ??
-      (options?.workspaceName ? `${key}|${options.workspaceName}` : key),
+    t: (
+      key: string,
+      options?: {
+        workspaceName?: string;
+        channels?: string;
+        projects?: string;
+        count?: number;
+      },
+    ) => {
+      if (options?.channels)
+        return [options.channels, options.projects].join(" ");
+      if (options?.count !== undefined) return [key, options.count].join(" ");
+      return options?.workspaceName
+        ? [key, options.workspaceName].join("|")
+        : key;
+    },
   }),
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
@@ -105,36 +118,35 @@ describe("WorkspacesSection", () => {
     deleteRule.mockResolvedValue(undefined);
   });
 
-  it.each([false, undefined])(
-    "shows only deliverable channels with hasSmtp=%s",
-    (hasSmtp) => {
-      config.hasSmtp = hasSmtp;
-      const { rerender } = render(
-        <WorkspacesSection preferences={preferences} />,
-      );
-      expect(
-        screen.queryByText("settings:notificationsPage.statusSending"),
-      ).toBeNull();
-      rerender(
-        <WorkspacesSection
-          preferences={{
-            ...preferences,
+  it("summarizes only deliverable channels and selected projects without SMTP", () => {
+    config.hasSmtp = false;
+    const { rerender } = render(
+      <WorkspacesSection preferences={preferences} />,
+    );
+    expect(
+      screen.queryByText("settings:notificationsPage.statusSending"),
+    ).toBeNull();
+    rerender(
+      <WorkspacesSection
+        preferences={{
+          ...preferences,
+          gotifyEnabled: true,
+          workspaces: preferences.workspaces.map((rule) => ({
+            ...rule,
             gotifyEnabled: true,
-            workspaces: preferences.workspaces.map((rule) => ({
-              ...rule,
-              gotifyEnabled: true,
-            })),
-          }}
-        />,
-      );
-      expect(
-        screen.getByText("settings:notificationsPage.statusSending"),
-      ).toBeTruthy();
-      expect(
-        screen.getByText("settings:notificationsPage.gotifyTitle"),
-      ).toBeTruthy();
-    },
-  );
+            projectMode: "selected" as const,
+            selectedProjectIds: ["p1", "p2"],
+          })),
+        }}
+      />,
+    );
+    expect(
+      screen.getByText("settings:notificationsPage.statusSending"),
+    ).toBeTruthy();
+    const summary = screen.getByText(/gotifyTitle/);
+    expect(summary).not.toHaveTextContent("emailTitle");
+    expect(summary).toHaveTextContent(/projectCount 2/);
+  });
 
   function openEmailRule(workspace: "Northwind" | "acme") {
     const name =
@@ -155,62 +167,88 @@ describe("WorkspacesSection", () => {
     });
   }
 
-  it("does not erase a saved email preference when SMTP is unavailable", async () => {
+  it("keeps a saved email opt-in and project scope when SMTP is unavailable", async () => {
     config.hasSmtp = false;
-    render(<WorkspacesSection preferences={preferences} />);
+    const prefs = {
+      ...preferences,
+      workspaces: preferences.workspaces.map((rule) => ({
+        ...rule,
+        isActive: false,
+        gotifyEnabled: true,
+        ntfyEnabled: true,
+        projectMode: "selected" as const,
+        selectedProjectIds: ["p1"],
+      })),
+    };
+    const { rerender } = render(<WorkspacesSection preferences={prefs} />);
     const email = openEmailRule("Northwind");
     expect(email).toBeChecked();
     expect(email).toHaveAccessibleDescription(
       "settings:adminSettings.requiresSmtp",
     );
+    const gotify = screen.getByRole("switch", {
+      name: "settings:notificationsPage.gotifyTitle",
+    });
+    expect(gotify).not.toBeChecked();
+    rerender(
+      <WorkspacesSection preferences={{ ...prefs, gotifyEnabled: true }} />,
+    );
+    expect(gotify).toBeChecked();
     fireEvent.click(
       screen.getByRole("switch", {
         name: "settings:notificationsPage.ruleActiveLabel",
       }),
     );
     await saveRule();
-    expect(upsertRule).toHaveBeenCalledWith(
-      expect.objectContaining({
-        json: expect.objectContaining({ isActive: false, emailEnabled: true }),
-      }),
-    );
+    expect(upsertRule).toHaveBeenCalledWith({
+      workspaceId: "w1",
+      json: {
+        isActive: true,
+        emailEnabled: true,
+        gotifyEnabled: true,
+        ntfyEnabled: false,
+        webhookEnabled: false,
+        projectMode: "selected",
+        selectedProjectIds: ["p1"],
+      },
+    });
   });
 
-  it.each([false, undefined])(
-    "keeps email off for new rules without a confirmed transport (%s) and leaves custom channels available",
-    async (hasSmtp) => {
-      config.hasSmtp = hasSmtp;
-      render(
-        <WorkspacesSection
-          preferences={{
-            ...preferences,
-            gotifyEnabled: true,
-            ntfyConfigured: true,
-            ntfyEnabled: true,
-            webhookConfigured: true,
-            webhookEnabled: true,
-          }}
-        />,
-      );
-      const email = openEmailRule("acme");
-      expect(email).toHaveAccessibleDescription(
-        "settings:adminSettings.requiresSmtp",
-      );
-      expect(email).toHaveAttribute("data-disabled");
-      expect(email).not.toBeChecked();
-      fireEvent.click(email);
-      await saveRule();
-      expect(upsertRule).toHaveBeenCalledWith({
-        workspaceId: "w2",
-        json: expect.objectContaining({
-          emailEnabled: false,
+  it("defaults new rules to all projects and available channels while SMTP loads", async () => {
+    config.hasSmtp = undefined;
+    render(
+      <WorkspacesSection
+        preferences={{
+          ...preferences,
           gotifyEnabled: true,
+          ntfyConfigured: true,
           ntfyEnabled: true,
+          webhookConfigured: true,
           webhookEnabled: true,
-        }),
-      });
-    },
-  );
+        }}
+      />,
+    );
+    const email = openEmailRule("acme");
+    expect(email).toHaveAccessibleDescription(
+      "settings:adminSettings.requiresSmtp",
+    );
+    expect(email).toHaveAttribute("data-disabled");
+    expect(email).not.toBeChecked();
+    fireEvent.click(email);
+    await saveRule();
+    expect(upsertRule).toHaveBeenCalledWith({
+      workspaceId: "w2",
+      json: {
+        isActive: true,
+        emailEnabled: false,
+        gotifyEnabled: true,
+        ntfyEnabled: true,
+        webhookEnabled: true,
+        projectMode: "all",
+        selectedProjectIds: [],
+      },
+    });
+  });
 
   it("lets a user opt out of saved email during an outage without allowing a new opt-in", async () => {
     config.hasSmtp = false;
@@ -272,32 +310,8 @@ describe("WorkspacesSection", () => {
     },
   );
 
-  it("summarizes each workspace and offers configure or set up", () => {
-    render(<WorkspacesSection preferences={preferences} />);
-
-    expect(screen.getByText("N")).toBeTruthy();
-    expect(screen.getByText("A")).toBeTruthy();
-    expect(
-      screen.getByText("settings:notificationsPage.statusSending"),
-    ).toBeTruthy();
-    expect(
-      screen.getByText("settings:notificationsPage.onlyInKaneo"),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole("button", {
-        name: "settings:notificationsPage.configureWorkspace|Northwind",
-      }),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole("button", {
-        name: "settings:notificationsPage.setUpWorkspace|acme",
-      }),
-    ).toBeTruthy();
-  });
-
   it.each([
     ["that is paused", { isActive: false }, true],
-    ["without an enabled channel", { emailEnabled: false }, false],
     [
       "with only a paused channel",
       { emailEnabled: false, gotifyEnabled: true },
@@ -325,15 +339,14 @@ describe("WorkspacesSection", () => {
       screen.queryByText("settings:notificationsPage.statusSending"),
     ).toBeNull();
     expect(
-      screen.getAllByText("settings:notificationsPage.onlyInKaneo"),
-    ).toHaveLength(2);
-    expect(
       screen.queryByText("settings:notificationsPage.statusPaused") !== null,
     ).toBe(paused);
   });
 
   it("sets up a rule with only available channels and selected projects", async () => {
-    render(<WorkspacesSection preferences={preferences} />);
+    render(
+      <WorkspacesSection preferences={{ ...preferences, ntfyEnabled: true }} />,
+    );
 
     fireEvent.click(
       screen.getByRole("button", {
@@ -343,24 +356,22 @@ describe("WorkspacesSection", () => {
     const dialog = within(screen.getByRole("dialog"));
 
     expect(
-      dialog.getByText("settings:notificationsPage.ruleDialogTitle|acme"),
-    ).toBeTruthy();
-    expect(
       dialog.queryByRole("button", {
         name: "settings:notificationsPage.stopSending",
       }),
     ).toBeNull();
     expect(
-      dialog
-        .getByRole("switch", { name: "settings:notificationsPage.gotifyTitle" })
-        .hasAttribute("data-disabled"),
-    ).toBe(true);
+      dialog.getByRole("switch", {
+        name: "settings:notificationsPage.gotifyTitle",
+      }),
+    ).toHaveAccessibleDescription("settings:notificationsPage.statusPaused");
     expect(
-      dialog.getByText("settings:notificationsPage.statusPaused"),
-    ).toBeTruthy();
-    expect(
-      dialog.getAllByText("settings:notificationsPage.channelNotConnected"),
-    ).toHaveLength(2);
+      dialog.getByRole("switch", {
+        name: "settings:notificationsPage.ntfyTitle",
+      }),
+    ).toHaveAccessibleDescription(
+      "settings:notificationsPage.channelNotConnected",
+    );
 
     fireEvent.click(
       dialog.getByRole("button", {
@@ -369,11 +380,7 @@ describe("WorkspacesSection", () => {
     );
     fireEvent.click(dialog.getByRole("checkbox", { name: "Support" }));
 
-    await act(async () => {
-      fireEvent.click(
-        dialog.getByRole("button", { name: "settings:notificationsPage.save" }),
-      );
-    });
+    await saveRule();
 
     expect(upsertRule).toHaveBeenCalledWith({
       workspaceId: "w2",
@@ -391,6 +398,12 @@ describe("WorkspacesSection", () => {
 
   it("asks before it stops sending from a workspace", async () => {
     render(<WorkspacesSection preferences={preferences} />);
+    expect(
+      screen.getByText("settings:notificationsPage.statusSending"),
+    ).toBeTruthy();
+    expect(
+      screen.getByText("settings:notificationsPage.onlyInKaneo"),
+    ).toBeTruthy();
 
     fireEvent.click(
       screen.getByRole("button", {

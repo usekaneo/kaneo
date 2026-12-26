@@ -74,39 +74,20 @@ describe("TaskStatusPopover", () => {
     expect(await screen.findByRole("option", { name: /Ready/ })).toBeVisible();
   });
 
-  it("shows loading feedback while status options are loading", async () => {
-    useGetColumns.mockReturnValue({
-      data: undefined,
-      isLoading: true,
-      isError: false,
-    });
-
-    render(
+  it("replaces the loading state with an error if the status query fails", async () => {
+    useGetColumns.mockReturnValue({ isLoading: true, isError: false });
+    const picker = () => (
       <TaskStatusPopover task={task}>
         <Button>Status</Button>
-      </TaskStatusPopover>,
+      </TaskStatusPopover>
     );
-
+    const { rerender } = render(picker());
     fireEvent.click(screen.getByRole("button", { name: "Status" }));
-
     expect(await screen.findByText("common:empty.loading")).toBeVisible();
-  });
 
-  it("shows error feedback when status options fail to load", async () => {
-    useGetColumns.mockReturnValue({
-      data: undefined,
-      isLoading: false,
-      isError: true,
-    });
-
-    render(
-      <TaskStatusPopover task={task}>
-        <Button>Status</Button>
-      </TaskStatusPopover>,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "Status" }));
-
+    useGetColumns.mockReturnValue({ isLoading: false, isError: true });
+    rerender(picker());
     expect(await screen.findByText("common:error.title")).toBeVisible();
+    expect(screen.queryByText("common:empty.loading")).toBeNull();
   });
 });

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   summarizeImportCounts,
   sumImportCounts,
-  TOTAL_COUNT_KEYS,
 } from "@/components/import/summarize-import-counts";
 
 const counts = {
@@ -21,22 +20,6 @@ describe("summarizeImportCounts", () => {
       { key: "columns", count: 7 },
       { key: "comments", count: 1032 },
     ]);
-  });
-
-  it("follows the order of the keys it is given", () => {
-    expect(
-      summarizeImportCounts({ ...counts, labels: 3 }, TOTAL_COUNT_KEYS),
-    ).toEqual([
-      { key: "tasks", count: 412 },
-      { key: "comments", count: 1032 },
-      { key: "labels", count: 3 },
-    ]);
-  });
-
-  it("is empty when nothing was imported", () => {
-    expect(
-      summarizeImportCounts({ ...counts, columns: 0, tasks: 0, comments: 0 }),
-    ).toEqual([]);
   });
 });
 

@@ -26,8 +26,6 @@ const all: BlogCategory[] = [
   },
 ];
 
-export const categoryList = all;
-
-export const categories: Record<string, BlogCategory> = Object.fromEntries(
+export const categories = new Map(
   all.map((category) => [category.slug, category]),
 );

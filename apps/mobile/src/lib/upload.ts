@@ -8,13 +8,10 @@ import { ApiError, resolveUrl } from "./api/client";
 import { api } from "./api/endpoints";
 import { sessionStore } from "./session";
 
-export async function pickImage(
-  options: { base64?: boolean; square?: boolean } = {},
-) {
+export async function pickImage(options: { square?: boolean } = {}) {
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ["images"],
     quality: 0.85,
-    base64: options.base64,
     allowsEditing: options.square,
     aspect: options.square ? [1, 1] : undefined,
   });

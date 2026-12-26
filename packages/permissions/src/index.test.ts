@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
-  ac,
   admin,
   builtInRoles,
   DEFAULT_ROLE_NAMES,
@@ -11,43 +10,20 @@ import {
   viewer,
 } from "./index";
 
-describe("@kaneo/permissions statement surface", () => {
-  it("exposes Kaneo's resource statements alongside better-auth defaults", () => {
-    expect(statement.project).toEqual([
-      "create",
-      "read",
-      "update",
-      "delete",
-      "share",
-    ]);
-    expect(statement.task).toEqual([
-      "create",
-      "read",
-      "update",
-      "delete",
-      "assign",
-    ]);
-    expect(statement.label).toEqual(["create", "read", "update", "delete"]);
-    expect(statement.workspace).toEqual([
-      "read",
-      "update",
-      "delete",
-      "manage_settings",
-    ]);
-    // The organization plugin's defaults must still be present so we can
-    // reuse them in member/admin/owner roles without breaking better-auth
-    // checks like organization:update.
+describe("built-in role privileges", () => {
+  it("grants the owner every Kaneo action alongside Better Auth defaults", () => {
+    const actions = {
+      project: ["create", "read", "update", "delete", "share"],
+      task: ["create", "read", "update", "delete", "assign"],
+      label: ["create", "read", "update", "delete"],
+      workspace: ["read", "update", "delete", "manage_settings"],
+    };
+    expect(statement).toMatchObject(actions);
     expect(statement.organization).toBeDefined();
     expect(statement.member).toBeDefined();
+    expect(owner.statements).toMatchObject(actions);
   });
 
-  it("returns the same `ac` instance for downstream consumers", () => {
-    expect(ac).toBeDefined();
-    expect(typeof ac.newRole).toBe("function");
-  });
-});
-
-describe("built-in role privileges", () => {
   it("viewer can read but cannot create or modify", () => {
     expect(viewer.statements.project).toEqual(["read"]);
     expect(viewer.statements.task).toEqual(["read"]);
@@ -55,12 +31,9 @@ describe("built-in role privileges", () => {
     expect(viewer.statements.workspace).toEqual(["read"]);
   });
 
-  it("member can create/read/update tasks but not delete or manage settings", () => {
-    expect(member.statements.task).toContain("create");
-    expect(member.statements.task).toContain("update");
-    expect(member.statements.task).not.toContain("delete");
-    expect(member.statements.project).toContain("create");
-    expect(member.statements.project).not.toContain("delete");
+  it("limits members to creating projects and creating or updating tasks", () => {
+    expect(member.statements.task).toEqual(["create", "read", "update"]);
+    expect(member.statements.project).toEqual(["create", "read"]);
     expect(member.statements.workspace).toEqual(["read"]);
   });
 
@@ -72,69 +45,21 @@ describe("built-in role privileges", () => {
     expect(admin.statements.workspace).toContain("manage_settings");
     expect(admin.statements.workspace).not.toContain("delete");
   });
-
-  it("owner has every Kaneo resource action including workspace:delete", () => {
-    expect(owner.statements.task).toEqual(
-      expect.arrayContaining(["create", "read", "update", "delete", "assign"]),
-    );
-    expect(owner.statements.project).toEqual(
-      expect.arrayContaining(["create", "read", "update", "delete", "share"]),
-    );
-    expect(owner.statements.workspace).toEqual(
-      expect.arrayContaining(["read", "update", "delete", "manage_settings"]),
-    );
-  });
-
-  it("groups all four roles under builtInRoles by name", () => {
-    expect(Object.keys(builtInRoles).sort()).toEqual([
-      "admin",
-      "member",
-      "owner",
-      "viewer",
-    ]);
-    expect(builtInRoles.viewer).toBe(viewer);
-    expect(builtInRoles.member).toBe(member);
-    expect(builtInRoles.admin).toBe(admin);
-    expect(builtInRoles.owner).toBe(owner);
-  });
 });
 
 describe("default-role seed payloads", () => {
-  it("names the seedable defaults but excludes owner (kept as static role)", () => {
+  it("seeds editable roles with independent copies of their built-in privileges", () => {
     expect(DEFAULT_ROLE_NAMES).toEqual(["viewer", "member", "admin"]);
-    expect(DEFAULT_ROLE_NAMES).not.toContain("owner");
-    expect(Object.keys(defaultRolePayloads).sort()).toEqual([
-      "admin",
-      "member",
-      "viewer",
-    ]);
-  });
-
-  it("emits JSON-serializable payloads that mirror each role's compiled statements", () => {
+    expect(new Set(Object.keys(defaultRolePayloads))).toEqual(
+      new Set(DEFAULT_ROLE_NAMES),
+    );
     for (const name of DEFAULT_ROLE_NAMES) {
-      const role = builtInRoles[name];
       const payload = defaultRolePayloads[name];
-
-      // Every resource the compiled role declares must appear in the payload
-      // with the same set of actions (order-insensitive). Otherwise a seeded
-      // workspace_role row would silently drift from the static role.
-      for (const [resource, actions] of Object.entries(role.statements)) {
-        expect(payload[resource]).toBeDefined();
-        expect([...payload[resource]].sort()).toEqual([...actions].sort());
+      const statements = builtInRoles[name].statements;
+      expect(JSON.parse(JSON.stringify(payload))).toEqual(statements);
+      for (const [resource, actions] of Object.entries(statements)) {
+        expect(payload[resource]).not.toBe(actions);
       }
-
-      // Round-trips through JSON without loss; the API stores these as text.
-      const roundTripped = JSON.parse(JSON.stringify(payload));
-      expect(roundTripped).toEqual(payload);
     }
-  });
-
-  it("returns a fresh mutable array per resource so callers can edit safely", () => {
-    const memberPayload = defaultRolePayloads.member;
-    memberPayload.task.push("__test_marker");
-    // Re-import-equivalent check: the in-memory payload is mutable but the
-    // role object's statements are decoupled (we only mutated the copy).
-    expect(memberPayload.task).toContain("__test_marker");
-    expect(member.statements.task).not.toContain("__test_marker");
   });
 });

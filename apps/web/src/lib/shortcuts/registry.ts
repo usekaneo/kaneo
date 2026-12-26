@@ -21,7 +21,7 @@ const CONTROL_KEYS = new Set(["enter", "space"]);
 const POPUP =
   "[role='dialog'], [role='alertdialog'], [role='menu'], [role='listbox']";
 
-export type ShortcutListing = {
+type ShortcutListing = {
   label: string;
   keys: readonly string[];
   category: ShortcutCategory;
@@ -29,7 +29,7 @@ export type ShortcutListing = {
 
 export type ListedShortcut = ShortcutListing & { id: string };
 
-export type ShortcutRegistration = {
+type ShortcutRegistration = {
   id?: string;
   bindings: Binding[];
   scope: ShortcutScope;
@@ -235,7 +235,5 @@ export function createShortcutRegistry(isMac: boolean, sequenceTimeout = 2000) {
     },
   };
 }
-
-export type ShortcutRegistry = ReturnType<typeof createShortcutRegistry>;
 
 export const shortcutRegistry = createShortcutRegistry(isMacPlatform());

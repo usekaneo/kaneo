@@ -32,11 +32,10 @@ export type ProjectRecordWithStatistics =
 
 const ProjectRecordList = Schema.Array(ProjectRecordWithStatistics);
 
-export const MovedProject = Schema.Struct({
+const MovedProject = Schema.Struct({
   ...ProjectRecord.fields,
   unassignedTaskCount: Schema.Number,
 });
-export type MovedProject = typeof MovedProject.Type;
 
 export type ProjectUpdateBody = {
   readonly name: string;

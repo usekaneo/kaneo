@@ -21,22 +21,12 @@ function useCancelInvitation() {
       return data;
     },
     onSuccess: (_, { workspaceId }) => {
-      // Invalidate all workspace-related queries
-      queryClient.invalidateQueries({
-        queryKey: ["workspace-invites", workspaceId],
-      });
-
       queryClient.invalidateQueries({
         queryKey: ["workspace", "full", workspaceId],
       });
 
       queryClient.invalidateQueries({
         queryKey: ["workspace-users", workspaceId],
-      });
-
-      // Also invalidate the broader workspace query
-      queryClient.invalidateQueries({
-        queryKey: ["workspace"],
       });
     },
   });

@@ -61,7 +61,7 @@ const getActivitiesRoute = createRoute({
   description:
     "Get a task's activity feed, newest first: comments alongside system events such as status and assignee changes. Set limit to request a bounded preview; omit it for the full feed.",
   middleware: [
-    workspaceAccess.fromTaskId(),
+    workspaceAccess.fromTask("taskId"),
     requireWorkspacePermission({ task: ["read"] }),
   ] as const,
   request: { params: taskIdParam, query: activitiesQuery },
@@ -81,7 +81,7 @@ const createActivityRoute = createRoute({
   description:
     "Record a system-generated event on a task. Most events are written by the server itself; this exists for importers and integrations.",
   middleware: [
-    workspaceAccess.fromTaskId(),
+    workspaceAccess.fromTask("taskId"),
     requireWorkspacePermission({ task: ["update"] }),
   ] as const,
   request: {
@@ -111,7 +111,7 @@ const createCommentRoute = createRoute({
   description:
     "Add a comment to a task. Equivalent to POST /comment/{taskId}, kept for the activity-feed client.",
   middleware: [
-    workspaceAccess.fromTaskId(),
+    workspaceAccess.fromTask("taskId"),
     requireWorkspacePermission({ task: ["update"] }),
   ] as const,
   request: {

@@ -41,9 +41,6 @@ async function seedWorkspace(request: APIRequestContext) {
     name: "Task test workspace",
     slug: `browser-${randomUUID()}`,
   });
-  await post(request, "auth/organization/set-active", {
-    organizationId: workspace.id,
-  });
   return workspace.id as string;
 }
 
@@ -70,7 +67,10 @@ async function createProject(page: Page) {
   await expect(
     page.getByTitle("Add task", { exact: true }).first(),
   ).toBeVisible();
-  return page.url();
+  const boardUrl = page.url();
+  const projectId = new URL(boardUrl).pathname.split("/").at(-2);
+  if (!projectId) throw new Error("Missing project ID in board URL");
+  return { boardUrl, projectId };
 }
 
 async function createTask(page: Page, title: string) {
@@ -161,8 +161,7 @@ test("the board and create shortcut work when custom fields return an object", a
   page,
 }) => {
   await createWorkspace(page);
-  const boardUrl = await createProject(page);
-  const projectId = new URL(boardUrl).pathname.split("/").at(-2);
+  const { projectId } = await createProject(page);
   const fields = `/api/custom-field/project/${projectId}`;
   await page.route(`**${fields}`, (route) => route.fulfill({ json: {} }));
   const brokenFields = page.waitForResponse(
@@ -201,14 +200,13 @@ for (const failure of ["before saving", "after saving"]) {
     page,
   }) => {
     await createWorkspace(page);
-    const boardUrl = await createProject(page);
+    const { boardUrl, projectId } = await createProject(page);
     await createTask(page, "Parent task");
     await page.getByText("Parent task", { exact: true }).click();
     await page.getByRole("button", { name: "Add Sub-tasks" }).click();
     const input = page.getByPlaceholder("Task title", { exact: true });
     const title = "Check release notes";
     await input.fill(title);
-    const projectId = new URL(boardUrl).pathname.split("/").at(-2);
     const create = new RegExp(`/api/task/${projectId}$`);
     await page.route(
       create,
@@ -268,7 +266,7 @@ test("create a project and task, then persist a task edit", async ({
   page,
 }) => {
   await createWorkspace(page);
-  const boardUrl = await createProject(page);
+  const { boardUrl } = await createProject(page);
   await createTask(page, "Plan the release");
   await editTask(page, "Plan the release", "Release plan approved");
   await page.reload();
@@ -291,7 +289,7 @@ test("another workspace member receives task edits in realtime", async ({
 }) => {
   test.setTimeout(120_000);
   const workspaceId = await createWorkspace(page);
-  const boardUrl = await createProject(page);
+  const { boardUrl, projectId } = await createProject(page);
   await createTask(page, "Collaborative task");
 
   const colleague = await browser.newContext({
@@ -318,9 +316,6 @@ test("another workspace member receives task edits in realtime", async ({
       organizationId: workspaceId,
     });
     const observer = await colleague.newPage();
-    const projectId = new URL(boardUrl).pathname
-      .split("/project/")[1]
-      .split("/")[0];
     const connectedSocket = await openConnectedBoard(
       observer,
       boardUrl,
@@ -579,6 +574,42 @@ test("task timer persists across reloads and stops from task details", async ({
     duration: stopped.duration,
   });
   await page.screenshot({ path: test.info().outputPath("timer-stopped.png") });
+});
+
+test("the dashboard remembers a new workspace even when its slug was taken", async ({
+  page,
+}) => {
+  await signUp(page.request);
+  const slug = `team-${randomUUID()}`;
+  const original = await post(page.request, "auth/organization/create", {
+    name: "Original workspace",
+    slug,
+  });
+  await page.goto(`/dashboard/workspace/${original.id}`);
+  await page
+    .getByRole("button", { name: "Original workspace", exact: true })
+    .click();
+  await page.getByRole("menuitem", { name: "Add workspace" }).click();
+  const dialog = page.getByRole("dialog");
+  const input = dialog.getByLabel("Workspace Name", { exact: true });
+  await expect(input).toBeFocused();
+  await input.fill(slug);
+  const [response] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/auth/organization/create" &&
+        response.ok(),
+    ),
+    dialog
+      .getByRole("button", { name: "Create Workspace", exact: true })
+      .click(),
+  ]);
+  const created = await response.json();
+  expect(created.slug).toMatch(new RegExp(`^${slug}-[a-f0-9]{12}$`));
+  const destination = new RegExp(`/workspace/${created.id}(/|$)`);
+  await expect(page).toHaveURL(destination);
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(destination);
 });
 
 test("workspace shortcuts follow the alphabetical switcher order", async ({

@@ -31,10 +31,10 @@ export async function writeFiles(
   }
 }
 
-export const SERVER_ENTRY =
+const SERVER_ENTRY =
   "export default { kind: 'kaneo-server', apiVersion: 1, settings: {}, setup() {} };\n";
 
-export const FACTORY_ENTRY =
+const FACTORY_ENTRY =
   "export default () => ({ kind: 'kaneo-plugin', apiVersion: 1, url: import.meta.url, options: undefined, schema: null });\n";
 
 export type PluginPackageOptions = {

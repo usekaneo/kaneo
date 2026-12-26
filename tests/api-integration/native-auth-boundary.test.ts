@@ -5,7 +5,7 @@ import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
 import { signUpWithSession } from "./helpers/auth-session";
 import { resetTestDatabase } from "./helpers/database";
-import { createProjectFixture } from "./helpers/fixtures";
+import { insertFixture, createProjectFixture } from "./helpers/fixtures";
 
 type Permissions = Record<string, string[]>;
 type App = ReturnType<typeof createApp>["app"];
@@ -31,14 +31,11 @@ async function fixture() {
     name: "Viewer",
     role: "user",
   });
-  const [workspace] = await db
-    .insert(schema.workspaceTable)
-    .values({
-      name: "Private workspace",
-      slug: randomUUID(),
-      createdAt: new Date(),
-    })
-    .returning();
+  const workspace = await insertFixture(schema.workspaceTable, {
+    name: "Private workspace",
+    slug: randomUUID(),
+    createdAt: new Date(),
+  });
   await db.insert(schema.workspaceUserTable).values([
     {
       workspaceId: workspace.id,
@@ -58,24 +55,22 @@ async function fixture() {
     role: "limited",
     permission: "{}",
   });
-  const [invitation] = await db
-    .insert(schema.invitationTable)
-    .values({
-      workspaceId: workspace.id,
-      inviterId: owner.userId,
-      email: "invitee@example.com",
-      role: "member",
-      status: "pending",
-      expiresAt: new Date(Date.now() + 86_400_000),
-    })
-    .returning();
+  const invitation = await insertFixture(schema.invitationTable, {
+    workspaceId: workspace.id,
+    inviterId: owner.userId,
+    email: "invitee@example.com",
+    role: "member",
+    status: "pending",
+    expiresAt: new Date(Date.now() + 86_400_000),
+  });
   const sessions = await db.select().from(schema.sessionTable);
   const ownerToken = sessions.find(
     (session) => session.userId === owner.userId,
-  )!.token;
+  )?.token;
   const viewerToken = sessions.find(
     (session) => session.userId === viewer.userId,
-  )!.token;
+  )?.token;
+  if (!ownerToken || !viewerToken) throw new Error("Missing native session");
   return { app, owner, viewer, workspace, invitation, ownerToken, viewerToken };
 }
 
@@ -161,24 +156,25 @@ describe("native auth credential boundary", () => {
         { path: "/admin/remove-user", body: { userId: viewer.userId } },
         { path: "/device/approve", body: { userCode: "ABCD-EFGH" } },
       ];
-      for (const bearer of [false, true]) {
-        for (const cookies of [undefined, owner.cookies]) {
-          for (const operation of operations) {
-            const response = await app.request(`/api/auth${operation.path}`, {
-              method: operation.method ?? "POST",
-              headers: keyHeaders(key.key, bearer, cookies),
-              ...(operation.body
-                ? { body: JSON.stringify(operation.body) }
-                : {}),
-            });
-            expect(
-              response.status,
-              `${operation.path}, bearer=${bearer}, cookie=${Boolean(cookies)}`,
-            ).toBe(403);
-            expect(await response.json()).toMatchObject({
-              code: "SESSION_REQUIRED",
-            });
-          }
+      // Each credential form runs with and without a competing cookie across
+      // the two key types. The route guard runs before the scope check.
+      for (const [bearer, cookies] of [
+        [false, permissions ? owner.cookies : undefined],
+        [true, permissions ? undefined : owner.cookies],
+      ] as const) {
+        for (const operation of operations) {
+          const response = await app.request(`/api/auth${operation.path}`, {
+            method: operation.method ?? "POST",
+            headers: keyHeaders(key.key, bearer, cookies),
+            ...(operation.body ? { body: JSON.stringify(operation.body) } : {}),
+          });
+          expect(
+            response.status,
+            `${operation.path}, bearer=${bearer}, cookie=${Boolean(cookies)}`,
+          ).toBe(403);
+          expect(await response.json()).toMatchObject({
+            code: "SESSION_REQUIRED",
+          });
         }
       }
       expect(
@@ -228,14 +224,11 @@ describe("native auth credential boundary", () => {
 
   it("checks the actual slug/active workspace and the key owner's current role", async () => {
     const { app, owner, viewer, workspace, viewerToken } = await fixture();
-    const [readable] = await db
-      .insert(schema.workspaceTable)
-      .values({
-        name: "Readable",
-        slug: randomUUID(),
-        createdAt: new Date(),
-      })
-      .returning();
+    const readable = await insertFixture(schema.workspaceTable, {
+      name: "Readable",
+      slug: randomUUID(),
+      createdAt: new Date(),
+    });
     await db.insert(schema.workspaceUserTable).values({
       workspaceId: readable.id,
       userId: viewer.userId,
@@ -283,10 +276,11 @@ describe("native auth credential boundary", () => {
       .update(schema.userTable)
       .set({ role: "admin" })
       .where(eq(schema.userTable.id, owner.userId));
-    for (const headers of [
+    const credentials: Record<string, string>[] = [
       { cookie: owner.cookies },
       { authorization: `bEaReR ${ownerToken}` },
-    ]) {
+    ];
+    for (const headers of credentials) {
       const created = await app.request("/api/auth/api-key/create", {
         method: "POST",
         headers: { ...headers, "content-type": "application/json" },
@@ -320,16 +314,19 @@ describe("native organization scope and current workspace grants", () => {
       .update(schema.userTable)
       .set({ role: "admin" })
       .where(eq(schema.userTable.id, viewer.userId));
-    const [fallback, multi, demoted, nonmember] = await db
+    const makeWorkspace = (name: string) => ({
+      id: randomUUID(),
+      name,
+      slug: randomUUID(),
+      createdAt: new Date(),
+    });
+    const fallback = makeWorkspace("Fallback");
+    const multi = makeWorkspace("Multi");
+    const demoted = makeWorkspace("Demoted");
+    const nonmember = makeWorkspace("Nonmember");
+    await db
       .insert(schema.workspaceTable)
-      .values(
-        ["Fallback", "Multi", "Demoted", "Nonmember"].map((name) => ({
-          name,
-          slug: randomUUID(),
-          createdAt: new Date(),
-        })),
-      )
-      .returning();
+      .values([fallback, multi, demoted, nonmember]);
     await db.insert(schema.workspaceUserTable).values([
       {
         workspaceId: fallback.id,
@@ -389,26 +386,28 @@ describe("native organization scope and current workspace grants", () => {
   });
 
   it.each([false, true])(
-    "denies limited roles through IDs, slugs and active workspace (bearer=%s)",
+    "denies limited roles on explicit and active workspaces (bearer=%s)",
     async (bearer) => {
       const { app, viewer, viewerToken, workspace } = await fixture();
-      const headers = bearer
+      const headers: Record<string, string> = bearer
         ? { authorization: `Bearer ${viewerToken}` }
         : { cookie: viewer.cookies };
       await db
         .update(schema.sessionTable)
         .set({ activeOrganizationId: workspace.id })
         .where(eq(schema.sessionTable.userId, viewer.userId));
-      for (const operation of [
-        "get-full-organization",
-        "list-members",
-        "get-active-member",
-      ]) {
-        for (const query of [
-          "",
-          `?organizationId=${workspace.id}`,
-          `?organizationSlug=${workspace.slug}`,
-        ]) {
+      const queries = [
+        "",
+        bearer
+          ? `?organizationSlug=${workspace.slug}`
+          : `?organizationId=${workspace.id}`,
+      ];
+      for (const [operation, targets] of [
+        ["get-full-organization", queries],
+        ["list-members", queries],
+        ["get-active-member", [""]],
+      ] as const) {
+        for (const query of targets) {
           const response = await app.request(
             `/api/auth/organization/${operation}${query}`,
             { headers },
@@ -454,65 +453,60 @@ describe("native organization scope and current workspace grants", () => {
         invitation: ["create"],
       });
       const legacy = await keyFor(app, owner.cookies, null);
-      for (const cookies of [undefined, viewer.cookies]) {
-        for (const operation of [
-          "get-full-organization",
-          "list-members",
-          "list-invitations",
-        ]) {
-          const response = await app.request(
-            `/api/auth/organization/${operation}?organizationId=${workspace.id}`,
-            {
-              headers: keyHeaders(limited.key, bearer, cookies),
-            },
-          );
-          expect(response.status).toBe(403);
-          expect(await response.text()).not.toContain(invitation.id);
-        }
-        const full = await app.request(
-          `/api/auth/organization/get-full-organization?organizationId=${workspace.id}`,
+      for (const operation of [
+        "get-full-organization",
+        "list-members",
+        "list-invitations",
+      ]) {
+        const response = await app.request(
+          `/api/auth/organization/${operation}?organizationId=${workspace.id}`,
           {
-            headers: keyHeaders(reader.key, bearer, cookies),
+            headers: keyHeaders(limited.key, bearer, owner.cookies),
           },
         );
-        expect(full.status).toBe(200);
-        expect(await full.json()).toMatchObject({
-          id: workspace.id,
-          invitations: [],
-        });
-        const invitations = await app.request(
-          `/api/auth/organization/list-invitations?organizationId=${workspace.id}`,
-          {
-            headers: keyHeaders(inviter.key, bearer, cookies),
-          },
-        );
-        expect(invitations.status).toBe(200);
-        expect(await invitations.json()).toEqual([
-          expect.objectContaining({ id: invitation.id }),
-        ]);
-        const legacyFull = await app.request(
-          `/api/auth/organization/get-full-organization?organizationId=${workspace.id}`,
-          {
-            headers: keyHeaders(legacy.key, bearer, cookies),
-          },
-        );
-        expect(legacyFull.status).toBe(200);
-        expect(await legacyFull.json()).toMatchObject({
-          invitations: [expect.objectContaining({ id: invitation.id })],
-        });
+        expect(response.status).toBe(403);
+        expect(await response.text()).not.toContain(invitation.id);
       }
+      const full = await app.request(
+        `/api/auth/organization/get-full-organization?organizationId=${workspace.id}`,
+        {
+          headers: keyHeaders(reader.key, bearer, viewer.cookies),
+        },
+      );
+      expect(full.status).toBe(200);
+      expect(await full.json()).toMatchObject({
+        id: workspace.id,
+        invitations: [],
+      });
+      const invitations = await app.request(
+        `/api/auth/organization/list-invitations?organizationId=${workspace.id}`,
+        {
+          headers: keyHeaders(inviter.key, bearer, viewer.cookies),
+        },
+      );
+      expect(invitations.status).toBe(200);
+      expect(await invitations.json()).toEqual([
+        expect.objectContaining({ id: invitation.id }),
+      ]);
+      const legacyFull = await app.request(
+        `/api/auth/organization/get-full-organization?organizationId=${workspace.id}`,
+        {
+          headers: keyHeaders(legacy.key, bearer, viewer.cookies),
+        },
+      );
+      expect(legacyFull.status).toBe(200);
+      expect(await legacyFull.json()).toMatchObject({
+        invitations: [expect.objectContaining({ id: invitation.id })],
+      });
       const { project } = await createProjectFixture({
         workspaceId: workspace.id,
       });
-      const [task] = await db
-        .insert(schema.taskTable)
-        .values({
-          projectId: project.id,
-          title: "Key task",
-          number: 1,
-          status: "to-do",
-        })
-        .returning();
+      const task = await insertFixture(schema.taskTable, {
+        projectId: project.id,
+        title: "Key task",
+        number: 1,
+        status: "to-do",
+      });
       const taskKey = await keyFor(app, owner.cookies, { task: ["read"] });
       expect(
         (

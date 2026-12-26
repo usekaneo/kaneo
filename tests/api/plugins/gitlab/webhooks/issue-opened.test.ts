@@ -1,97 +1,59 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { handleGitlabIssueOpened } from "../../../../../apps/api/src/plugins/gitlab/webhooks/issue-opened";
 
-const mocks = vi.hoisted(() => {
-  const insertedValues: Array<Record<string, unknown>> = [];
-
-  return {
-    insertedValues,
-    findAllIntegrationsByGitlabProject: vi.fn(),
-    findExternalLink: vi.fn(),
-    createExternalLink: vi.fn(),
-    claimTaskNumber: vi.fn(),
-    resolveTargetStatus: vi.fn(),
-    publishEvent: vi.fn(),
-    lockedIntegration: vi.fn(),
-    columnFindFirst: vi.fn(),
-    projectFindFirst: vi.fn(),
-    createGitlabClient: vi.fn(),
-    addLabelsToIssueGitlab: vi.fn(),
-    db: {
-      execute: async () => ({ rowCount: 0 }),
-      transaction: async (run: (tx: unknown) => Promise<unknown>) =>
-        run(mocks.db),
-      select: () => ({
-        from: () => ({ where: () => ({ for: mocks.lockedIntegration }) }),
-      }),
-      insert: () => ({
-        values: (values: Record<string, unknown>) => {
-          insertedValues.push(values);
-          return { returning: async () => [{ id: "task-1", number: 7 }] };
-        },
-      }),
-      query: {
-        columnTable: {
-          findFirst: (...args: unknown[]) => mocks.columnFindFirst(...args),
-        },
-        projectTable: {
-          findFirst: (...args: unknown[]) => mocks.projectFindFirst(...args),
-        },
-      },
-    },
-  };
-});
-
+const mocks = vi.hoisted(() => ({
+  values: vi.fn(() => ({
+    returning: async () => [{ id: "task-1", number: 7 }],
+  })),
+  findAllIntegrationsByGitlabProject: vi.fn(),
+  findExternalLink: vi.fn(),
+  createExternalLink: vi.fn().mockResolvedValue({ id: "link-1" }),
+  claimTaskNumber: vi.fn().mockResolvedValue(7),
+  publishEvent: vi.fn(),
+}));
+const tx = {
+  execute: async () => ({ rowCount: 0 }),
+  select: () => ({
+    from: () => ({ where: () => ({ for: async () => [integration] }) }),
+  }),
+  insert: () => ({ values: mocks.values }),
+  query: { columnTable: { findFirst: async () => null } },
+};
+vi.mock("../../../../../apps/api/src/database", () => ({
+  default: { transaction: (run: (db: unknown) => Promise<unknown>) => run(tx) },
+}));
 vi.mock("../../../../../apps/api/src/plugins/sync/eligibility", () => ({
-  canSyncTask: async () => true,
+  canSyncTask: async () => false,
 }));
-
-vi.mock("../../../../../apps/api/src/database", () => ({ default: mocks.db }));
-
 vi.mock("../../../../../apps/api/src/events", () => ({
-  publishEvent: (...args: unknown[]) => mocks.publishEvent(...args),
+  publishEvent: mocks.publishEvent,
 }));
-
 vi.mock(
   "../../../../../apps/api/src/task/controllers/claim-task-numbers",
   () => ({
-    claimTaskNumber: (...args: unknown[]) => mocks.claimTaskNumber(...args),
+    claimTaskNumber: mocks.claimTaskNumber,
   }),
 );
-
 vi.mock(
   "../../../../../apps/api/src/plugins/github/services/link-manager",
   () => ({
-    createExternalLink: (...args: unknown[]) =>
-      mocks.createExternalLink(...args),
-    findExternalLink: (...args: unknown[]) => mocks.findExternalLink(...args),
+    createExternalLink: mocks.createExternalLink,
+    findExternalLink: mocks.findExternalLink,
   }),
 );
-
 vi.mock(
   "../../../../../apps/api/src/plugins/gitlab/services/integration-lookup",
   () => ({
-    findAllIntegrationsByGitlabProject: (...args: unknown[]) =>
-      mocks.findAllIntegrationsByGitlabProject(...args),
+    findAllIntegrationsByGitlabProject:
+      mocks.findAllIntegrationsByGitlabProject,
   }),
 );
-
 vi.mock(
-  "../../../../../apps/api/src/plugins/gitlab/utils/resolve-column",
+  "../../../../../apps/api/src/plugins/sync/resolve-workflow-column",
   () => ({
-    resolveTargetStatus: (...args: unknown[]) =>
-      mocks.resolveTargetStatus(...args),
+    resolveWorkflowColumnSlug: async () => "to-do",
   }),
 );
-
-vi.mock("../../../../../apps/api/src/plugins/gitlab/utils/gitlab-api", () => ({
-  createGitlabClient: (...args: unknown[]) => mocks.createGitlabClient(...args),
-}));
-
-vi.mock("../../../../../apps/api/src/plugins/gitlab/utils/labels", () => ({
-  addLabelsToIssueGitlab: (...args: unknown[]) =>
-    mocks.addLabelsToIssueGitlab(...args),
-}));
 
 const integration = {
   id: "integration-1",
@@ -127,48 +89,34 @@ function issueOpenedPayload(labels: Array<{ title: string }>) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.lockedIntegration.mockResolvedValue([integration]);
-  mocks.insertedValues.length = 0;
   mocks.findAllIntegrationsByGitlabProject.mockResolvedValue([integration]);
   mocks.findExternalLink.mockResolvedValue(null);
-  mocks.claimTaskNumber.mockResolvedValue(7);
-  mocks.resolveTargetStatus.mockResolvedValue("to-do");
-  mocks.columnFindFirst.mockResolvedValue(null);
-  mocks.projectFindFirst.mockResolvedValue(null);
-  mocks.createExternalLink.mockResolvedValue({ id: "link-1" });
-  mocks.publishEvent.mockResolvedValue(undefined);
 });
 
 describe("handleGitlabIssueOpened", () => {
-  it("persists a valid default priority when the issue has no priority: label", async () => {
-    await handleGitlabIssueOpened(issueOpenedPayload([{ title: "type:bug" }]));
-
-    expect(mocks.insertedValues).toHaveLength(1);
-    expect(mocks.insertedValues[0].priority).toBe("low");
-  });
-
   it("reads the priority label out of the webhook's label titles", async () => {
     await handleGitlabIssueOpened(
       issueOpenedPayload([{ title: "type:bug" }, { title: "priority:high" }]),
     );
 
-    expect(mocks.insertedValues).toHaveLength(1);
-    expect(mocks.insertedValues[0].priority).toBe("high");
+    expect(mocks.values).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ priority: "high" }),
+    );
   });
 
   it("records the issue link before publishing task.created", async () => {
-    await handleGitlabIssueOpened(issueOpenedPayload([]));
-
-    const linkOrder = mocks.createExternalLink.mock.invocationCallOrder[0];
-    const eventOrder = mocks.publishEvent.mock.invocationCallOrder[0];
-    expect(linkOrder).toBeLessThan(eventOrder);
+    await handleGitlabIssueOpened(issueOpenedPayload([{ title: "type:bug" }]));
+    expect(mocks.values).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ priority: "low" }),
+    );
+    expect(mocks.createExternalLink).toHaveBeenCalledBefore(mocks.publishEvent);
     expect(mocks.createExternalLink).toHaveBeenCalledWith(
       expect.objectContaining({
         resourceType: "issue",
         externalId: "42",
         url: "https://gitlab.com/usekaneo/kaneo/-/issues/42",
       }),
-      mocks.db,
+      tx,
     );
   });
 
@@ -179,7 +127,7 @@ describe("handleGitlabIssueOpened", () => {
       object_attributes: { ...payload.object_attributes, confidential: true },
     });
 
-    expect(mocks.insertedValues).toHaveLength(0);
+    expect(mocks.values).not.toHaveBeenCalled();
     expect(mocks.findAllIntegrationsByGitlabProject).not.toHaveBeenCalled();
   });
 
@@ -191,7 +139,7 @@ describe("handleGitlabIssueOpened", () => {
 
     await handleGitlabIssueOpened(issueOpenedPayload([]));
 
-    expect(mocks.insertedValues).toHaveLength(0);
+    expect(mocks.values).not.toHaveBeenCalled();
     expect(mocks.claimTaskNumber).not.toHaveBeenCalled();
   });
 });

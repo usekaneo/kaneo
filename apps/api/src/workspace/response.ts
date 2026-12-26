@@ -22,7 +22,7 @@ export const workspaceSchema = z
 
 export const workspaceListSchema = z.array(workspaceSchema);
 
-export const workspaceMemberSchema = z
+const workspaceMemberSchema = z
   .object({
     id: z.string(),
     name: z.string(),

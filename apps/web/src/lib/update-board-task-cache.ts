@@ -5,6 +5,7 @@ import {
   getBoardCacheVersion,
   markBoardCacheChanged,
 } from "./board-cache-version";
+import { whenQuerySettles } from "./when-query-settles";
 import { patchBoardTask } from "./patch-board-task";
 import { syncWorkspaceBoardTask } from "./workspace-board/sync-workspace-board-task";
 
@@ -13,18 +14,24 @@ export function updateBoardTaskCache(
   projectId: string,
   taskId: string,
   fields: Partial<Task>,
-  expectedVersion?: string,
+  expectedVersion?: number,
 ) {
-  if (expectedVersion === undefined)
-    markBoardCacheChanged(queryClient, projectId, taskId);
-  syncWorkspaceBoardTask(queryClient, { id: taskId, projectId }, fields, {
-    refresh: false,
-  });
+  const task = { id: taskId, projectId };
   const version =
-    expectedVersion ?? getBoardCacheVersion(queryClient, projectId, taskId);
+    expectedVersion ?? markBoardCacheChanged(queryClient, projectId, taskId);
+  const isCurrent = () =>
+    getBoardCacheVersion(queryClient, projectId, taskId) === version;
+  if (isCurrent()) {
+    syncWorkspaceBoardTask(queryClient, task, fields, { refresh: false });
+  } else {
+    // A newer change may have edited a different field. Read just this task.
+    syncWorkspaceBoardTask(queryClient, task);
+  }
+
   const queryKey = ["tasks", projectId];
-  const apply = () => {
-    if (getBoardCacheVersion(queryClient, projectId, taskId) !== version) {
+  const query = queryClient.getQueryCache().find({ queryKey, exact: true });
+  whenQuerySettles(queryClient, query, () => {
+    if (!isCurrent()) {
       void queryClient.invalidateQueries({ queryKey });
       return;
     }
@@ -33,17 +40,5 @@ export function updateBoardTaskCache(
         ? (patchBoardTask(board, taskId, { ...fields, projectId }) ?? board)
         : board,
     );
-  };
-  if (queryClient.getQueryState(queryKey)?.fetchStatus === "fetching") {
-    const unsubscribe = queryClient
-      .getQueryCache()
-      .subscribe(({ query, type }) => {
-        if (query.queryKey[0] !== "tasks" || query.queryKey[1] !== projectId)
-          return;
-        if (type === "removed" || query.state.fetchStatus === "idle") {
-          unsubscribe();
-          if (type !== "removed") apply();
-        }
-      });
-  } else apply();
+  });
 }

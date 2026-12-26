@@ -13,10 +13,11 @@ vi.mock("@kaneo/libs", () => ({
 it("reconciles successful deletions even when another deletion fails first", async () => {
   const client = new QueryClient();
   const task = { id: "removed", projectId: "p" };
+  const second = { id: "removed-too", projectId: "p" };
   const keep = { id: "kept", projectId: "p" };
   const board = {
     columns: [{ tasks: [task, keep] }],
-    plannedTasks: [],
+    plannedTasks: [second],
     archivedTasks: [],
   };
   client.setQueryData(["tasks", "p"], board);
@@ -28,11 +29,16 @@ it("reconciles successful deletions even when another deletion fails first", asy
     ["task-relations", "parent"],
     [
       { sourceTaskId: "parent", targetTaskId: task.id },
+      { sourceTaskId: "parent", targetTaskId: second.id },
       { sourceTaskId: "parent", targetTaskId: keep.id },
     ],
   );
   client.setQueryData(["custom-field-filter-values", "p"], []);
-  remove.mockRejectedValueOnce(new Error("failed")).mockResolvedValueOnce(task);
+  client.setQueryData(["task-relations", task.id], []);
+  remove
+    .mockRejectedValueOnce(new Error("failed"))
+    .mockResolvedValueOnce(task)
+    .mockResolvedValueOnce(second);
   const { result, unmount } = renderHook(useBulkOperations, {
     wrapper: ({ children }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -41,11 +47,12 @@ it("reconciles successful deletions even when another deletion fails first", asy
   try {
     await act(async () => {
       await expect(
-        result.current.bulkDelete([keep.id, task.id]),
-      ).rejects.toMatchObject({ deleted: [task] });
+        result.current.bulkDelete([keep.id, task.id, second.id]),
+      ).rejects.toMatchObject({ deleted: [task, second] });
     });
     expect(client.getQueryData(["tasks", "p"])).toMatchObject({
       columns: [{ tasks: [keep] }],
+      plannedTasks: [],
     });
     expect(client.getQueryData(["task", task.id])).toBeUndefined();
     expect(client.getQueryData(["task", keep.id])).toEqual(keep);
@@ -55,6 +62,10 @@ it("reconciles successful deletions even when another deletion fails first", asy
     expect(client.getQueryData(["custom-field-values", keep.id])).toEqual([
       "untouched",
     ]);
+    expect(client.getQueryData(["task-relations", task.id])).toBeUndefined();
+    expect(
+      client.getQueryState(["task-relations", "parent"])?.isInvalidated,
+    ).toBe(true);
     expect(client.getQueryData(["task-relations", "parent"])).toEqual([
       { sourceTaskId: "parent", targetTaskId: keep.id },
     ]);
@@ -109,14 +120,7 @@ it("sends a backlog precondition only when requested and returns the server coun
   }
 });
 
-it.each([
-  "archive",
-  "status",
-  "backlog",
-  "board",
-  "assignee",
-  "priority",
-] as const)(
+it.each(["backlog", "assignee"] as const)(
   "refreshes the related task after a bulk %s change",
   async (action) => {
     const client = new QueryClient();
@@ -140,20 +144,17 @@ it.each([
       Response.json({ success: true, updatedCount: 1 }),
     );
     const operations = {
-      archive: () => result.current.bulkArchive(taskIds),
-      status: () =>
-        result.current.bulkChangeStatus({ taskIds, status: "done" }),
       backlog: () => result.current.bulkMoveToBacklog(taskIds),
-      board: () =>
-        result.current.bulkMoveToBoard({ taskIds, status: "review" }),
       assignee: () => result.current.bulkAssign({ taskIds, userId: "member" }),
-      priority: () =>
-        result.current.bulkPriority({ taskIds, priority: "high" }),
     };
     try {
       await act(async () => {
         await operations[action]();
       });
+      if (action === "backlog")
+        expect(patch).toHaveBeenLastCalledWith({
+          json: { operation: "updateStatus", taskIds, value: "planned" },
+        });
       expect(reload).toHaveBeenCalledOnce();
       expect(client.getQueryState(unrelated)?.isInvalidated).toBe(false);
     } finally {

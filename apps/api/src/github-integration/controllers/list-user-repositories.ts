@@ -7,8 +7,6 @@ import {
 } from "../repository-search";
 import { getGithubAccount } from "./verify-repository-owner";
 
-export type { RepositoryPage } from "../repository-search";
-
 const PAGE_SIZE = 20;
 const SEARCH_PAGE_SIZE = 100;
 const SEARCH_MAX_LIST_CALLS = 10;

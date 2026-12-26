@@ -7,10 +7,10 @@ import {
   getValueAtKey,
   loadLocales,
   PLURAL_CATEGORIES,
+  pluralBase,
+  pluralFallback,
   repoRoot,
 } from "./shared.mjs";
-
-const pluralForms = ["_zero", "_one", "_two", "_few", "_many", "_other"];
 
 if (process.argv.slice(2).includes("--fix")) {
   console.error(
@@ -41,23 +41,6 @@ const withoutWebReference = new Set(
   ),
 );
 
-function referenceFallback(key) {
-  for (const category of PLURAL_CATEGORIES) {
-    const suffix = `_${category}`;
-    if (!key.endsWith(suffix)) {
-      continue;
-    }
-    const base = key.slice(0, -suffix.length);
-    for (const candidate of [`${base}_other`, base, `${base}_one`]) {
-      const value = getValueAtKey(reference.data, candidate);
-      if (value !== undefined) {
-        return value;
-      }
-    }
-  }
-  return undefined;
-}
-
 // A value byte-identical to en-US has not been translated yet. Keys added by
 // `i18n:check --fix` land here, which is the only place they surface.
 const untranslated = new Map();
@@ -68,15 +51,14 @@ for (const locale of locales) {
 
   // Locale-specific plural forms (_few, _many, …) are absent from en-US, so
   // they are compared against the wording their family falls back to.
-  const candidates = new Set([...localeKeys, ...flattenLocale(locale.data)]);
-
-  const pending = [...candidates].filter((key) => {
+  const pending = [...flattenLocale(locale.data)].filter((key) => {
     const target = getValueAtKey(locale.data, key);
     if (typeof target !== "string") {
       return false;
     }
 
-    const source = getValueAtKey(reference.data, key) ?? referenceFallback(key);
+    const source =
+      getValueAtKey(reference.data, key) ?? pluralFallback(reference.data, key);
     return typeof source === "string" && source === target;
   });
 
@@ -138,7 +120,10 @@ async function collectSourceFiles(rootDir) {
         return collectSourceFiles(fullPath);
       }
 
-      if (!/\.(ts|tsx)$/u.test(entry.name)) {
+      if (
+        !/\.tsx?$/u.test(entry.name) ||
+        /\.(test|spec)\.tsx?$/u.test(entry.name)
+      ) {
         return [];
       }
 
@@ -202,7 +187,9 @@ function isRepresentedByLocaleKeys(key, localeKeys) {
     return true;
   }
 
-  return pluralForms.some((suffix) => localeKeys.has(`${key}${suffix}`));
+  return PLURAL_CATEGORIES.some((category) =>
+    localeKeys.has(`${key}_${category}`),
+  );
 }
 
 function isLocaleKeyUsed(key, staticKeys) {
@@ -210,6 +197,6 @@ function isLocaleKeyUsed(key, staticKeys) {
     return true;
   }
 
-  const baseKey = key.replace(/_(zero|one|two|few|many|other)$/u, "");
-  return baseKey !== key && staticKeys.has(baseKey);
+  const baseKey = pluralBase(key);
+  return baseKey !== null && staticKeys.has(baseKey);
 }

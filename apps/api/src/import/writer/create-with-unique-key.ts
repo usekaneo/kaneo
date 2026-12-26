@@ -6,7 +6,7 @@ import {
 } from "@kaneo/importers";
 import { HTTPException } from "hono/http-exception";
 
-export const MAX_PROJECT_KEY_ATTEMPTS = 5;
+const MAX_PROJECT_KEY_ATTEMPTS = 5;
 
 export type CreateWithUniqueKeyOptions = {
   preferredKey?: string;

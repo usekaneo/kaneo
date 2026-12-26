@@ -3,7 +3,7 @@ import { selectedDueDay, selectedStartDay } from "@/lib/display-due-date";
 
 type DateValue = string | Date | null | undefined;
 
-export type TaskSource = {
+type TaskSource = {
   id: string;
   projectId: string;
   number: number | null;

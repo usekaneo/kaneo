@@ -30,7 +30,7 @@ vi.stubGlobal(
 
 document.elementFromPoint = () => null;
 
-const emailOtp = vi.fn();
+const { emailOtp } = vi.hoisted(() => ({ emailOtp: vi.fn() }));
 const push = vi.fn();
 
 let locationState: unknown = null;
@@ -54,12 +54,7 @@ vi.mock("@/hooks/queries/config/use-get-config", () => ({
 
 vi.mock("@/lib/auth-client", () => ({
   authClient: {
-    signIn: {
-      emailOtp: (
-        body: { email: string; otp: string; name?: string },
-        fetchOptions?: { headers: Record<string, string> },
-      ) => emailOtp(body, fetchOptions),
-    },
+    signIn: { emailOtp },
     emailOtp: { sendVerificationOtp: vi.fn() },
   },
 }));
@@ -109,49 +104,41 @@ afterAll(() => {
 });
 
 describe("VerifyOtp", () => {
-  it("forwards the invitation so a first OTP sign-in can create the account", async () => {
+  it("keeps the name and returns an invited signup to its invitation", async () => {
     search = { email: "invitee@kaneo.test", invitationId: "invitation-1" };
-
-    submitCode();
-
-    await waitFor(() => expect(emailOtp).toHaveBeenCalledTimes(1));
-    expect(emailOtp).toHaveBeenCalledWith(
-      { email: "invitee@kaneo.test", otp: "123456" },
-      { headers: { "x-invitation-id": "invitation-1" } },
-    );
-  });
-
-  it("passes the name from the sign-up page so the new account keeps it", async () => {
     locationState = { signUpName: "New Person" };
 
     submitCode();
 
-    await waitFor(() => expect(emailOtp).toHaveBeenCalledTimes(1));
-    expect(emailOtp).toHaveBeenCalledWith(
-      { email: "invitee@kaneo.test", otp: "123456", name: "New Person" },
-      undefined,
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith("/invitation/accept/invitation-1"),
     );
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard"));
+    expect(emailOtp).toHaveBeenCalledExactlyOnceWith(
+      { email: "invitee@kaneo.test", otp: "123456", name: "New Person" },
+      { headers: { "x-invitation-id": "invitation-1" } },
+    );
   });
 
-  it("shows an expired code inline instead of signing in", async () => {
-    emailOtp.mockResolvedValue({ data: null, error: { code: "OTP_EXPIRED" } });
+  it("shows an expired code inline and signs in with a fresh one", async () => {
+    emailOtp.mockResolvedValueOnce({
+      data: null,
+      error: { code: "OTP_EXPIRED" },
+    });
 
     submitCode();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "auth:verifyOtp.expired",
     );
-    expect(push).not.toHaveBeenCalled();
-  });
-
-  it("sends no invitation header when the visitor arrived without one", async () => {
-    submitCode();
-
-    await waitFor(() => expect(emailOtp).toHaveBeenCalledTimes(1));
-    expect(emailOtp).toHaveBeenCalledWith(
+    expect(emailOtp).toHaveBeenCalledExactlyOnceWith(
       { email: "invitee@kaneo.test", otp: "123456" },
       undefined,
     );
+    expect(push).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "654321" },
+    });
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard"));
   });
 });

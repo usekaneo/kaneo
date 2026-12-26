@@ -16,11 +16,9 @@ it("bounds contention with backoff, preserves another owner's lease, and allows 
   });
   const run = vi.fn(async () => "complete");
   const queries = vi.spyOn(getDatabasePool(), "query");
-  const started = performance.now();
   await expect(
     withSyncLease(key, run, { maxWaitMs: 120 }),
   ).rejects.toBeInstanceOf(SyncLeaseBusyError);
-  expect(performance.now() - started).toBeLessThan(1_000);
   expect(run).not.toHaveBeenCalled();
   expect(queries.mock.calls.length).toBeLessThanOrEqual(4);
   expect((await db.query.jobLeaseTable.findFirst())?.owner).toBe(

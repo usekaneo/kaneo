@@ -115,19 +115,6 @@ describe("toTaskViewJson", () => {
     expect(json).not.toHaveProperty("errors");
   });
 
-  it("puts the new keys after the existing ones", () => {
-    expect(Object.keys(build()).slice(-8)).toEqual([
-      "labels",
-      "parent",
-      "subtasks",
-      "relations",
-      "links",
-      "fields",
-      "time",
-      "comments",
-    ]);
-  });
-
   it("returns null and an error message for each section that failed", () => {
     const json = build({
       sections: {

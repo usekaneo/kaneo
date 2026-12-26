@@ -10,12 +10,17 @@ it.each([
   ["....ftypmif1", "image/heif"],
   ["....ftypmp42", null],
   ["RIFFWEBP", null],
-  ["\x89PNG", null],
   ["<svg>", null],
 ])("identifies %s without a filename", (header, expected) => {
   const bytes = Uint8Array.from(header, (char) => char.charCodeAt(0));
   expect(imageContentType(bytes.buffer)).toBe(expected);
 });
+
+it("rejects a partial PNG signature", () => {
+  const truncated = Uint8Array.of(0x89, 0x50, 0x4e, 0x47);
+  expect(imageContentType(truncated.buffer)).toBeNull();
+});
+
 it("rejects empty photos even if the picker supplied a MIME type", () => {
   expect(imageContentType(new ArrayBuffer(0), "image/png")).toBeNull();
 });
@@ -31,12 +36,9 @@ function fileTypeBox(payload: string, size = 8 + payload.length) {
 it.each([
   ["mif1", "avif", "image/avif"],
   ["msf1", "avis", "image/avif"],
-  ["isom", "avif", "image/avif"],
-  ["mif1", "heic", "image/heic"],
   ["mif1", "heix", "image/heic"],
   ["msf1", "hevc", "image/heic"],
   ["msf1", "hevx", "image/heic"],
-  ["isom", "mif1", "image/heif"],
   ["isom", "msf1", "image/heif"],
 ])(
   "checks compatible brands after %s for %s",

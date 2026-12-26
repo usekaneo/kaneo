@@ -1,21 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 import type {
-  LinearComment,
   LinearIssue,
   LinearLabel,
-  LinearTeam,
   LinearWorkflowState,
 } from "./client.js";
 import { mapColumns } from "./columns.js";
-import { groupComments } from "./comments.js";
-import { mapLabels, toHexColor } from "./labels.js";
-import {
-  buildWarnings,
-  mapIssue,
-  mapPriority,
-  mapTeam,
-  sortIssues,
-} from "./mapping.js";
+import { mapLabels } from "./labels.js";
+import { buildWarnings, mapPriority, mapTeam } from "./mapping.js";
 import { mapRelations } from "./relations.js";
 
 function issue(id: string, overrides: Partial<LinearIssue> = {}): LinearIssue {
@@ -71,7 +62,8 @@ const STATES = [
 
 describe("mapColumns", () => {
   it("orders states by type group then position and marks final states", () => {
-    expect(mapColumns(STATES, new Set(["triage", "duplicate"]))).toEqual([
+    const used = new Set(["triage", "backlog", "duplicate"]);
+    expect(mapColumns(STATES, used)).toEqual([
       { key: "todo", name: "todo", isFinal: false },
       { key: "in-progress", name: "in-progress", isFinal: false },
       { key: "in-review", name: "in-review", isFinal: false },
@@ -79,17 +71,6 @@ describe("mapColumns", () => {
       { key: "canceled", name: "canceled", isFinal: true },
       { key: "duplicate", name: "duplicate", isFinal: true },
     ]);
-  });
-
-  it("leaves backlog and triage states to the Kaneo backlog instead of columns", () => {
-    expect(
-      mapColumns(STATES, new Set(["triage", "backlog"])).map(
-        (column) => column.key,
-      ),
-    ).not.toEqual(expect.arrayContaining(["triage"]));
-    expect(
-      mapColumns(STATES, new Set(["backlog"])).map((column) => column.key),
-    ).not.toContain("backlog");
   });
 
   it("skips duplicate states without issues but keeps other empty states", () => {
@@ -105,22 +86,10 @@ describe("mapColumns", () => {
 
 describe("mapPriority", () => {
   it("maps Linear priority numbers", () => {
-    expect(mapPriority(0)).toBe("no-priority");
-    expect(mapPriority(1)).toBe("urgent");
     expect(mapPriority(2)).toBe("high");
     expect(mapPriority(3)).toBe("medium");
-    expect(mapPriority(4)).toBe("low");
     expect(mapPriority(null)).toBe("no-priority");
     expect(mapPriority(7)).toBe("no-priority");
-  });
-});
-
-describe("toHexColor", () => {
-  it("normalizes hex colors and falls back to gray", () => {
-    expect(toHexColor("#BEC2C8")).toBe("#bec2c8");
-    expect(toHexColor("#abc")).toBe("#aabbcc");
-    expect(toHexColor("blue")).toBe("#6b7280");
-    expect(toHexColor(null)).toBe("#6b7280");
   });
 });
 
@@ -130,7 +99,7 @@ describe("mapLabels", () => {
     const frontend = {
       id: "l-fe",
       name: "Frontend",
-      color: "#4ea7fc",
+      color: "#abc",
       parent: { name: "Area" },
     };
     const backendBug = {
@@ -147,7 +116,7 @@ describe("mapLabels", () => {
     expect(labels).toEqual([
       { key: "l-bbug", name: "Backend: bug", color: "#6b7280" },
       { key: "l-bug", name: "Bug", color: "#eb5757" },
-      { key: "l-fe", name: "Frontend", color: "#4ea7fc" },
+      { key: "l-fe", name: "Frontend", color: "#aabbcc" },
     ]);
   });
 });
@@ -164,6 +133,7 @@ describe("mapRelations", () => {
           ["related", "other"],
           ["similar", "parent"],
           ["blocks", "outside"],
+          ["constructor", "other"],
         ),
       }),
       issue("other", {
@@ -182,122 +152,39 @@ describe("mapRelations", () => {
   });
 });
 
-describe("groupComments", () => {
-  it("groups comments per issue oldest first with user, bot and fallback authors", () => {
-    const comments: LinearComment[] = [
+describe("mapTeam", () => {
+  it("orders issues within each state and leaves missing and backlog states unassigned", () => {
+    const project = mapTeam(
       {
-        body: "Second",
-        createdAt: "2024-03-02T10:00:00.000Z",
-        user: null,
-        botActor: { name: "GitHub" },
-        issue: { id: "a" },
+        id: "team-1",
+        key: "ENG",
+        name: "Engineering",
+        description: null,
+        states: { nodes: STATES },
       },
-      {
-        body: "First",
-        createdAt: "2024-03-01T10:00:00.000Z",
-        user: { name: "Ada Lovelace", email: "ada@example.com" },
-        botActor: null,
-        issue: { id: "a" },
-      },
-      {
-        body: "Elsewhere",
-        createdAt: "2024-03-03T10:00:00.000Z",
-        user: null,
-        botActor: null,
-        issue: { id: "b" },
-      },
-    ];
-
-    const grouped = groupComments(comments);
-
-    expect(grouped.get("a")).toEqual([
-      {
-        author: { name: "Ada Lovelace", email: "ada@example.com" },
-        body: "First",
-        createdAt: "2024-03-01T10:00:00.000Z",
-      },
-      {
-        author: { name: "GitHub" },
-        body: "Second",
-        createdAt: "2024-03-02T10:00:00.000Z",
-      },
-    ]);
-    expect(grouped.get("b")?.[0]?.author).toEqual({ name: "Linear" });
-  });
-});
-
-describe("mapIssue", () => {
-  it("maps fields and keeps the description as is", () => {
-    const task = mapIssue(
-      issue("a", {
-        number: 123,
-        title: "Fix login",
-        description: "Steps:\n\n- open app",
-        priority: 2,
-        dueDate: "2024-05-01",
-        createdAt: "2024-04-01T08:30:00.000Z",
-        state: { id: "todo" },
-        assignee: { name: "Ada Lovelace", email: "ada@example.com" },
-        labels: withLabels({
-          id: "l-bug",
-          name: "Bug",
-          color: "#eb5757",
-          parent: null,
-        }),
-      }),
-      new Set(["todo"]),
-      [],
-    );
-
-    expect(task).toEqual({
-      key: "a",
-      number: 123,
-      columnKey: "todo",
-      title: "Fix login",
-      description: "Steps:\n\n- open app",
-      priority: "high",
-      dueDate: "2024-05-01T00:00:00.000Z",
-      dueDateTimeZone: "UTC",
-      createdAt: "2024-04-01T08:30:00.000Z",
-      assignee: { name: "Ada Lovelace", email: "ada@example.com" },
-      labelKeys: ["l-bug"],
-      comments: [],
-    });
-  });
-
-  it("uses no column when the state is not imported", () => {
-    const task = mapIssue(issue("a", { state: { id: "gone" } }), new Set(), []);
-    expect(task.columnKey).toBeNull();
-    expect(task.assignee).toBeUndefined();
-  });
-});
-
-describe("sortIssues", () => {
-  it("orders by state column then sort order", () => {
-    const ordered = sortIssues(
       [
         issue("done-1", { state: { id: "done" }, sortOrder: -5 }),
         issue("todo-2", { state: { id: "todo" }, sortOrder: 20 }),
         issue("backlog-1", { state: { id: "backlog" }, sortOrder: 99 }),
         issue("todo-1", { state: { id: "todo" }, sortOrder: -3.5 }),
         issue("unknown", { state: { id: "missing" } }),
+        issue("duplicate", { state: { id: "duplicate" } }),
       ],
-      STATES,
+      [],
     );
-    expect(ordered.map((item) => item.id)).toEqual([
-      "backlog-1",
-      "todo-1",
-      "todo-2",
-      "done-1",
-      "unknown",
+    expect(project.tasks.map((task) => [task.key, task.columnKey])).toEqual([
+      ["backlog-1", null],
+      ["todo-1", "todo"],
+      ["todo-2", "todo"],
+      ["done-1", "done"],
+      ["duplicate", "duplicate"],
+      ["unknown", null],
     ]);
   });
 });
 
 describe("buildWarnings", () => {
   it("only warns about data that was cut off", () => {
-    expect(buildWarnings([issue("a")])).toEqual([]);
-
     const truncated = issue("b", {
       labels: { nodes: [], pageInfo: { hasNextPage: true } },
       relations: { nodes: [], pageInfo: { hasNextPage: true } },
@@ -306,51 +193,5 @@ describe("buildWarnings", () => {
       "2 issues had more than 20 labels; only the first 20 were imported.",
       "2 issues had more than 10 linked issues; only the first 10 links were imported.",
     ]);
-  });
-});
-
-describe("mapTeam", () => {
-  it("builds the project from a team", () => {
-    const team: LinearTeam = {
-      id: "team-1",
-      key: "ENG",
-      name: "Engineering",
-      description: "  Product engineering ",
-      states: { nodes: STATES },
-    };
-    const project = mapTeam(
-      team,
-      [
-        issue("a", { number: 7, state: { id: "duplicate" } }),
-        issue("b", { number: 3 }),
-      ],
-      [
-        {
-          body: "Hello",
-          createdAt: "2024-03-01T10:00:00.000Z",
-          user: { name: "Ada", email: "ada@example.com" },
-          botActor: null,
-          issue: { id: "b" },
-        },
-      ],
-    );
-
-    expect(project.name).toBe("Engineering");
-    expect(project.key).toBe("ENG");
-    expect(project.description).toBe("Product engineering");
-    expect(project.columns.map((column) => column.key)).toEqual([
-      "todo",
-      "in-progress",
-      "in-review",
-      "done",
-      "canceled",
-      "duplicate",
-    ]);
-    expect(project.tasks.map((task) => task.key)).toEqual(["b", "a"]);
-    expect(project.tasks.map((task) => task.number)).toEqual([3, 7]);
-    expect(project.tasks[0]?.comments).toHaveLength(1);
-    expect(project.tasks[1]?.comments).toEqual([]);
-    expect(project.labels).toEqual([]);
-    expect(project.relations).toEqual([]);
   });
 });

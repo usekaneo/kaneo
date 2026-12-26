@@ -2,11 +2,12 @@ import { describe, expect, it } from "vite-plus/test";
 import type { FetchLike } from "../types.js";
 import {
   CLOUD_REJECTED_MESSAGE,
+  MISSING_CLOUD_TOKEN_MESSAGE,
   MISSING_EMAIL_MESSAGE,
+  MISSING_SERVER_TOKEN_MESSAGE,
   SERVER_REJECTED_MESSAGE,
 } from "./auth.js";
-import { connectJira } from "./index.js";
-import { NOT_JIRA_MESSAGE } from "./source.js";
+import { connectJira, NOT_JIRA_MESSAGE } from "./source.js";
 import { BOARD_UNAVAILABLE_WARNING } from "./warnings.js";
 
 const TOKEN = "jira-secret-token";
@@ -86,7 +87,7 @@ const STATUS_GROUPS = [
     id: "10001",
     name: "Task",
     subtask: false,
-    statuses: [STATUSES.backlog, STATUSES.todo, STATUSES.doing, STATUSES.done],
+    statuses: [STATUSES.backlog, STATUSES.todo, STATUSES.done],
   },
   {
     id: "10002",
@@ -138,6 +139,8 @@ const ISSUE_PAGE_1 = [
     "101",
     1,
     {
+      summary: "  Issue 1  ",
+      description: { type: "doc" },
       status: STATUSES.doing,
       priority: { name: "Highest" },
       assignee: {
@@ -145,7 +148,8 @@ const ISSUE_PAGE_1 = [
         displayName: "Ada Lovelace",
         emailAddress: "ada@example.com",
       },
-      labels: ["frontend"],
+      labels: [" frontend ", "", "frontend"],
+      created: "2024-01-01T12:00:00.000+0200",
       duedate: "2024-06-30",
       issuelinks: [
         {
@@ -168,6 +172,8 @@ const ISSUE_PAGE_1 = [
 const ISSUE_PAGE_2 = [
   issue("103", 3, {
     status: STATUSES.done,
+    labels: ["frontend", "api"],
+    assignee: { displayName: "Grace", emailAddress: null },
     parent: { id: "101", key: "ABC-1" },
     issuelinks: [
       {
@@ -213,14 +219,14 @@ function cloudRoutes(extra: Record<string, Handler | unknown> = {}) {
     "GET /rest/api/3/project/ABC": {
       id: "100",
       key: "ABC",
-      name: "Alpha",
-      description: "Core product",
+      name: " Alpha ",
+      description: " Core product ",
     },
     "GET /rest/api/3/project/ABC/statuses": STATUS_GROUPS,
     "GET /rest/agile/1.0/board": {
       values: [
         { id: 3, type: "scrum", location: { projectKey: "OPS" } },
-        { id: 7, type: "kanban", location: { projectKey: "ABC" } },
+        { id: 7, type: "kanban", location: { projectKey: "abc" } },
       ],
     },
     "GET /rest/agile/1.0/board/7/configuration": BOARD_CONFIG,
@@ -238,6 +244,7 @@ function cloudRoutes(extra: Record<string, Handler | unknown> = {}) {
               {
                 id: "c2",
                 author: { displayName: "Grace Hopper" },
+                body: { type: "doc" },
                 renderedBody: "<p>Second</p>",
                 created: "2024-02-02T10:00:00.000+0000",
               },
@@ -302,7 +309,7 @@ describe("connectJira", () => {
   it("signs in to Jira Cloud with Basic auth and REST API v3", async () => {
     const jira = fakeJira(cloudRoutes());
     await connectJira(
-      { url: CLOUD_URL, email: " ada@example.com ", apiToken: ` ${TOKEN} ` },
+      { url: CLOUD_URL, email: " zoë@example.com ", apiToken: ` ${TOKEN} ` },
       { fetch: jira.fetch },
     );
 
@@ -310,7 +317,7 @@ describe("connectJira", () => {
     const call = jira.calls[0];
     expect(call?.url.origin).toBe("https://acme.atlassian.net");
     expect(call?.headers.get("authorization")).toBe(
-      `Basic ${Buffer.from(`ada@example.com:${TOKEN}`).toString("base64")}`,
+      `Basic ${Buffer.from(`zoë@example.com:${TOKEN}`).toString("base64")}`,
     );
     expect(call?.url.href).not.toContain(TOKEN);
   });
@@ -318,7 +325,7 @@ describe("connectJira", () => {
   it("uses a bearer token and REST API v2 on Data Center", async () => {
     const jira = fakeJira(serverRoutes());
     await connectJira(
-      { url: SERVER_URL, apiToken: TOKEN },
+      { url: SERVER_URL, apiToken: ` ${TOKEN} ` },
       { fetch: jira.fetch },
     );
 
@@ -339,13 +346,20 @@ describe("connectJira", () => {
     );
   });
 
-  it("asks for the account email on Jira Cloud before calling Jira", async () => {
-    const jira = fakeJira(cloudRoutes());
-    await expect(
-      connectJira({ url: CLOUD_URL, apiToken: TOKEN }, { fetch: jira.fetch }),
-    ).rejects.toThrow(MISSING_EMAIL_MESSAGE);
-    expect(jira.calls).toHaveLength(0);
-  });
+  it.each([
+    [{ url: CLOUD_URL, apiToken: TOKEN, email: " " }, MISSING_EMAIL_MESSAGE],
+    [{ url: CLOUD_URL, apiToken: "" }, MISSING_CLOUD_TOKEN_MESSAGE],
+    [{ url: SERVER_URL, apiToken: " " }, MISSING_SERVER_TOKEN_MESSAGE],
+  ])(
+    "rejects incomplete credentials before sending a request (%#)",
+    async (input, message) => {
+      const jira = fakeJira({});
+      await expect(connectJira(input, { fetch: jira.fetch })).rejects.toThrow(
+        message,
+      );
+      expect(jira.calls).toHaveLength(0);
+    },
+  );
 
   it.each([
     [
@@ -364,14 +378,12 @@ describe("connectJira", () => {
     "explains rejected credentials for %s",
     async (url, email, route, message) => {
       const jira = fakeJira({ [route]: new Reply(401, { message: TOKEN }) });
-      const error = await connectJira(
-        { url, ...(email ? { email } : {}), apiToken: TOKEN },
-        { fetch: jira.fetch },
-      ).catch((caught: unknown) => caught as Error);
-
-      expect(error).toBeInstanceOf(Error);
-      expect((error as Error).message).toBe(message);
-      expect((error as Error).message).not.toContain(TOKEN);
+      await expect(
+        connectJira(
+          { url, ...(email ? { email } : {}), apiToken: TOKEN },
+          { fetch: jira.fetch },
+        ),
+      ).rejects.toMatchObject({ status: 401, message, body: null });
     },
   );
 
@@ -487,13 +499,8 @@ describe("readProject on Jira Cloud", () => {
     );
     expect(commentCalls[0]?.url.searchParams.get("maxResults")).toBe("100");
 
-    expect(progress).toEqual([
-      "Reading project and board",
-      "Reading issues",
-      "Reading issues (2 so far)",
-      "Reading issues (3 so far)",
-      "Reading comments (1 of 1)",
-    ]);
+    expect(progress).toContain("Reading issues (3 so far)");
+    expect(progress).toContain("Reading comments (1 of 1)");
 
     expect(project.name).toBe("Alpha");
     expect(project.key).toBe("ABC");
@@ -504,6 +511,11 @@ describe("readProject on Jira Cloud", () => {
       { key: "column-4", name: "Done", isFinal: true },
     ]);
     expect(project.labels).toEqual([
+      {
+        key: "api",
+        name: "api",
+        color: expect.stringMatching(/^#[0-9a-f]{6}$/),
+      },
       {
         key: "frontend",
         name: "frontend",
@@ -555,7 +567,8 @@ describe("readProject on Jira Cloud", () => {
         description: "",
         priority: "medium",
         createdAt: "2024-01-01T10:00:00.000Z",
-        labelKeys: [],
+        assignee: { name: "Grace" },
+        labelKeys: ["frontend", "api"],
         comments: [],
       },
     ]);
@@ -569,29 +582,12 @@ describe("readProject on Jira Cloud", () => {
     ]);
   });
 
-  it("leaves comments out of the search and skips the comment requests when not asked", async () => {
-    const jira = fakeJira(cloudRoutes());
-    const source = await connectJira(
-      { url: CLOUD_URL, email: "ada@example.com", apiToken: TOKEN },
-      { fetch: jira.fetch },
-    );
-    const project = await source.readProject("ABC", { includeComments: false });
-
-    const search = jira.calls.find((call) =>
-      call.url.pathname.endsWith("/search/jql"),
-    );
-    expect(search?.body?.fields).not.toContain("comment");
-    expect(jira.paths().some((path) => path.endsWith("/comment"))).toBe(false);
-    expect(project.tasks.every((task) => task.comments.length === 0)).toBe(
-      true,
-    );
-  });
-
   it.each([401, 403, 404])(
     "falls back to statuses when the board configuration answers %i",
     async (status) => {
       const jira = fakeJira(
         cloudRoutes({
+          "GET /rest/agile/1.0/board": { values: [{ id: 7 }, { id: 3 }] },
           "GET /rest/agile/1.0/board/7/configuration": new Reply(status),
         }),
       );
@@ -603,6 +599,9 @@ describe("readProject on Jira Cloud", () => {
         includeComments: false,
       });
 
+      expect(jira.paths()).toContain(
+        "GET /rest/agile/1.0/board/7/configuration",
+      );
       expect(project.columns).toEqual([
         { key: "2", name: "Selected for Development", isFinal: false },
         { key: "3", name: "In Progress", isFinal: false },
@@ -617,7 +616,7 @@ describe("readProject on Jira Cloud", () => {
     },
   );
 
-  it("uses statuses without a warning when the project has no board", async () => {
+  it("uses statuses without warning and skips disabled comments on a boardless project", async () => {
     const jira = fakeJira(
       cloudRoutes({ "GET /rest/agile/1.0/board": { values: [] } }),
     );
@@ -635,6 +634,14 @@ describe("readProject on Jira Cloud", () => {
     expect(project.warnings).not.toContain(BOARD_UNAVAILABLE_WARNING);
     expect(jira.paths().some((path) => path.endsWith("/configuration"))).toBe(
       false,
+    );
+    const search = jira.calls.find((call) =>
+      call.url.pathname.endsWith("/search/jql"),
+    );
+    expect(search?.body?.fields).not.toContain("comment");
+    expect(jira.paths().some((path) => path.endsWith("/comment"))).toBe(false);
+    expect(project.tasks.every((task) => task.comments.length === 0)).toBe(
+      true,
     );
   });
 
@@ -659,11 +666,7 @@ describe("readProject on Data Center", () => {
       { url: SERVER_URL, apiToken: TOKEN },
       { fetch: jira.fetch },
     );
-    const progress: string[] = [];
-    const project = await source.readProject("ABC", {
-      includeComments: true,
-      onProgress: (message) => progress.push(message),
-    });
+    const project = await source.readProject("ABC", { includeComments: true });
 
     const searches = jira.calls.filter((call) =>
       call.url.pathname.endsWith("/rest/api/2/search"),
@@ -679,7 +682,6 @@ describe("readProject on Data Center", () => {
       "comment",
     );
     expect(jira.paths().some((path) => path.endsWith("/comment"))).toBe(false);
-    expect(progress).toContain("Reading issues (3 so far)");
 
     expect(project.columns.map((column) => column.key)).toEqual([
       "2",
@@ -740,7 +742,7 @@ describe("readProject on Data Center", () => {
           errorMessages: [
             "The value 'ABC' does not exist for the field 'project'.",
           ],
-          errors: {},
+          errors: { jql: "Bad order" },
         }),
       }),
     );
@@ -751,7 +753,7 @@ describe("readProject on Data Center", () => {
     await expect(
       source.readProject("ABC", { includeComments: false }),
     ).rejects.toThrow(
-      "Jira: The value 'ABC' does not exist for the field 'project'.",
+      "Jira: The value 'ABC' does not exist for the field 'project'. Bad order",
     );
     expect(
       jira.paths().filter((path) => path.endsWith("/search")),

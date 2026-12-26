@@ -1211,7 +1211,9 @@
 			"configure": "配置",
 			"done": "完成",
 			"turnedOffByAdmin": "已被管理员关闭",
-			"tangledSectionSubtitle": "将 Tangled 分支关联到任务，并自动更新任务状态。"
+			"tangledSectionSubtitle": "将 Tangled 分支关联到任务，并自动更新任务状态。",
+			"loadError": "无法加载此集成。",
+			"retry": "重试"
 		},
 		"projectVisibility": {
 			"pageTitle": "项目可见性",
@@ -2490,7 +2492,6 @@
 			},
 			"optional": "可选",
 			"postWhen": "发布时机",
-			"retry": "重试",
 			"saveChanges": "保存更改",
 			"savedUrlPlaceholder": "已保存。粘贴新的 URL 即可替换。",
 			"webhookUrlLabel": "Webhook 地址"
@@ -2518,14 +2519,12 @@
 			"importTitle": "导入未关闭的 Issue",
 			"issuesSection": "Issue",
 			"lastImport": "上次导入：创建 {{imported}} 个，更新 {{updated}} 个，跳过 {{skipped}} 个。",
-			"loadError": "无法加载此集成。",
 			"pausedHint": "同步已暂停。重新连接即可恢复。",
 			"projectSection": "项目",
 			"reconnect": "重新连接",
 			"repositoryPathInvalid": "请按 owner/name 格式输入仓库。",
 			"repositoryPathLabel": "仓库",
 			"repositorySection": "仓库",
-			"retry": "重试",
 			"saveToken": "保存令牌",
 			"showSecret": "显示密钥",
 			"signInDescription": "请使用能读取该项目及其 Issue 的令牌。",
@@ -4011,6 +4010,8 @@
 		},
 		"pageTitle": "邀请",
 		"pendingInvitations": "待处理的邀请",
+		"accept": "接受",
+		"decline": "拒绝",
 		"acceptSubtitle": "接受邀请以加入工作区",
 		"noPendingTitle": "无待处理邀请",
 		"noPendingDescription": "你目前没有任何待处理的工作区邀请。",

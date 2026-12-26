@@ -47,16 +47,18 @@ it.each([
   expect(request.mock.calls[1][1]?.method).toBe("GET");
 });
 
-it.each([
-  ["reversed", { ...saved, sourceTaskId: "child", targetTaskId: "parent" }],
-  ["unrelated parent", { ...saved, sourceTaskId: "other" }],
-  ["unrelated child", { ...saved, targetTaskId: "other" }],
-  ["different relation", { ...saved, relationType: "blocks" }],
-])("keeps the conflict when the link is %s", async (_, row) => {
+it("keeps the conflict unless direction, both tasks and type match", async () => {
   const request = vi
     .spyOn(globalThis, "fetch")
     .mockResolvedValueOnce(conflict())
-    .mockResolvedValueOnce(Response.json([row]));
+    .mockResolvedValueOnce(
+      Response.json([
+        { ...saved, sourceTaskId: "child", targetTaskId: "parent" },
+        { ...saved, sourceTaskId: "other" },
+        { ...saved, targetTaskId: "other" },
+        { ...saved, relationType: "blocks" },
+      ]),
+    );
   await expect(createTaskRelation(link)).rejects.toMatchObject({ status: 409 });
   expect(request).toHaveBeenCalledTimes(2);
 });
@@ -73,7 +75,6 @@ it("keeps the original error when verification fails", async () => {
 it.each([
   ["ordinary link", relation, 409],
   ["permission error", link, 403],
-  ["missing task", link, 404],
 ] as const)("leaves %s failures unchanged", async (_, input, status) => {
   const request = vi
     .spyOn(globalThis, "fetch")

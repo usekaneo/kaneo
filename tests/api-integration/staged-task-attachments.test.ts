@@ -1,6 +1,6 @@
 import { createTaskImageUploadUrl } from "../../apps/api/src/storage/s3";
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { assert, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import createTask from "../../apps/api/src/task/controllers/create-task";
 import {
@@ -9,6 +9,7 @@ import {
 } from "../../apps/api/src/task/controllers/stage-task-asset";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -21,10 +22,6 @@ vi.mock("../../apps/api/src/storage/s3", () => ({
     uploadUrl: "https://example.test/upload",
     headers: {},
   })),
-  assertTaskImageKeyMatchesContext: vi.fn(
-    (key: string, context: { taskId: string }) =>
-      key.startsWith(`${context.taskId}/`),
-  ),
   verifyTaskAssetUpload: vi.fn(async () => ({
     size: 12,
     contentType: "image/png",
@@ -82,19 +79,16 @@ describe("staged task attachments", () => {
       workspaceId: workspace.id,
     });
     const outsider = await createWorkspaceMember();
-    const [asset] = await db
-      .insert(schema.assetTable)
-      .values({
-        workspaceId: workspace.id,
-        projectId: project.id,
-        objectKey: "other-owner",
-        filename: "x",
-        mimeType: "image/png",
-        size: 12,
-        surface: "draft",
-        createdBy: outsider.user.id,
-      })
-      .returning();
+    const asset = await insertFixture(schema.assetTable, {
+      workspaceId: workspace.id,
+      projectId: project.id,
+      objectKey: "other-owner",
+      filename: "x",
+      mimeType: "image/png",
+      size: 12,
+      surface: "draft",
+      createdBy: outsider.user.id,
+    });
     await expect(
       createTask({
         projectId: project.id,
@@ -113,12 +107,15 @@ describe("staged task attachments", () => {
     const { project } = await createProjectFixture({
       workspaceId: workspace.id,
     });
-    await stageTaskAssetUpload(project.id, user.id, {
+    const upload = await stageTaskAssetUpload(project.id, user.id, {
       filename: "image.png",
       contentType: "image/png",
       size: 12,
     });
-    const [asset] = await db.query.assetTable.findMany();
+    const asset = await db.query.assetTable.findFirst({
+      where: eq(schema.assetTable.objectKey, upload.key),
+    });
+    assert(asset);
     await expect(
       createTask({
         projectId: project.id,
@@ -190,36 +187,7 @@ it("leaves removed draft attachments private and eligible for expiry", async () 
     }),
   ).toMatchObject({ taskId: null, surface: "draft" });
 });
-it("finalizes the issued object after its project moves to another workspace", async () => {
-  const { user, workspace } = await createWorkspaceMember();
-  const { project } = await createProjectFixture({ workspaceId: workspace.id });
-  const destination = await createWorkspaceMember();
-  const input = { filename: "moved.png", contentType: "image/png", size: 12 };
-  const upload = await stageTaskAssetUpload(project.id, user.id, input);
-  await db
-    .update(schema.projectTable)
-    .set({ workspaceId: destination.workspace.id })
-    .where(eq(schema.projectTable.id, project.id));
-  await db
-    .update(schema.assetTable)
-    .set({ workspaceId: destination.workspace.id })
-    .where(eq(schema.assetTable.projectId, project.id));
-  const asset = await finalizeStagedTaskAsset(project.id, user.id, {
-    ...input,
-    key: upload.key,
-  });
-  expect(
-    await db.query.assetTable.findFirst({
-      where: eq(schema.assetTable.id, asset.id),
-    }),
-  ).toMatchObject({
-    workspaceId: destination.workspace.id,
-    surface: "draft",
-    objectKey: upload.key,
-  });
-});
-
-it("records and claims assets in the current workspace after a move during presigning", async () => {
+it("records, finalizes and claims the issued object after a move during presigning", async () => {
   const source = await createWorkspaceMember();
   const destination = await createWorkspaceMember();
   const { project } = await createProjectFixture({
@@ -244,6 +212,12 @@ it("records and claims assets in the current workspace after a move during presi
   const asset = await finalizeStagedTaskAsset(project.id, source.user.id, {
     ...input,
     key: upload.key,
+  });
+  expect(await db.query.assetTable.findFirst()).toMatchObject({
+    id: asset.id,
+    workspaceId: destination.workspace.id,
+    surface: "draft",
+    objectKey: upload.key,
   });
   await db
     .update(schema.assetTable)

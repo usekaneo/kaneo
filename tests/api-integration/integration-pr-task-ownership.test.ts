@@ -11,6 +11,7 @@ import { handleGitlabMergeRequestClosed } from "../../apps/api/src/plugins/gitla
 import moveTask from "../../apps/api/src/task/controllers/move-task";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -22,44 +23,39 @@ beforeEach(async () => {
   await resetTestDatabase();
   vi.mocked(publishEvent).mockReset();
 });
+// All three adapters parse their own events. GitHub and Gitea share the
+// open handler, GitLab opens separately, and all three share the close handler.
+const scenarios = [
+  "ordinary",
+  "same status",
+  "moved",
+  "returned",
+  "disabled",
+  "reconfigured",
+  "excluded",
+  "paused",
+];
 const cases = ["github", "gitea", "gitlab"].flatMap((provider) =>
-  ["opened", "merged"].flatMap((action) =>
-    ["ordinary", "moved", "returned"].map((race) => ({
+  ["opened", "merged", "closed"].flatMap((action) => {
+    const exerciseOwnership =
+      (action === "opened" && provider !== "gitea") ||
+      (action === "merged" && provider === "github");
+    return (exerciseOwnership ? scenarios : ["ordinary"]).map((scenario) => ({
       provider,
       action,
-      race,
-      sameStatus: false,
-      syncScope: "all",
-    })),
-  ),
-);
-cases.push(
-  ...["github", "gitea", "gitlab"].flatMap((provider) =>
-    ["opened", "merged", "closed"].map((action) => ({
-      provider,
-      action,
-      race: "ordinary",
-      sameStatus: action !== "closed",
-      syncScope: "all",
-    })),
-  ),
-);
-cases.push(
-  ...["github", "gitea", "gitlab"].flatMap((provider) =>
-    ["opened", "merged", "closed"].flatMap((action) =>
-      ["excluded", "paused"].map((syncScope) => ({
-        provider,
-        action,
-        race: "ordinary",
-        sameStatus: false,
-        syncScope,
-      })),
-    ),
-  ),
+      scenario,
+    }));
+  }),
 );
 it.each(cases)(
-  "$provider $action webhook respects task ownership ($race, $syncScope issue sync)",
-  async ({ provider, action, race, sameStatus, syncScope }) => {
+  "$provider $action webhook respects task ownership ($scenario)",
+  async ({ provider, action, scenario }) => {
+    const accepted = ![
+      "moved",
+      "returned",
+      "disabled",
+      "reconfigured",
+    ].includes(scenario);
     const { user, workspace } = await createWorkspaceMember();
     const { project, columns } = await createProjectFixture({
       workspaceId: workspace.id,
@@ -86,53 +82,48 @@ it.each(cases)(
       .update(schema.projectTable)
       .set({ lastTaskNumber: 1 })
       .where(eq(schema.projectTable.id, project.id));
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        number: 1,
-        title: "card",
-        status: sameStatus
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      number: 1,
+      title: "card",
+      status:
+        scenario === "same status"
           ? action === "opened"
             ? "in-progress"
             : "done"
           : "to-do",
-        position: 0,
-      })
-      .returning();
-    const [integration] = await db
-      .insert(schema.integrationTable)
-      .values({
-        projectId: project.id,
-        type: provider,
-        config: JSON.stringify({
-          baseUrl: "https://git.example",
-          accessToken: "test-only",
-          repositoryOwner: "owner",
-          repositoryName: "repo",
-          projectPath: "owner/repo",
-          installationId: 10,
-          repositoryId: 20,
-          verifiedGithubAccountId: "123",
-          verifiedByUserId: user.id,
-          branchPattern: "{slug}-{number}",
-          ...(syncScope === "excluded"
-            ? {
-                syncRules: {
-                  outgoing: {
-                    mode: "labels",
-                    match: "any",
-                    labels: ["missing"],
-                  },
-                  incoming: { mode: "all" },
+      position: 0,
+    });
+    const integration = await insertFixture(schema.integrationTable, {
+      projectId: project.id,
+      type: provider,
+      config: JSON.stringify({
+        baseUrl: "https://git.example",
+        accessToken: "test-only",
+        repositoryOwner: "owner",
+        repositoryName: "repo",
+        projectPath: "owner/repo",
+        installationId: 10,
+        repositoryId: 20,
+        verifiedGithubAccountId: "123",
+        verifiedByUserId: user.id,
+        branchPattern: "{slug}-{number}",
+        ...(scenario === "excluded"
+          ? {
+              syncRules: {
+                outgoing: {
+                  mode: "labels",
+                  match: "any",
+                  labels: ["missing"],
                 },
-              }
-            : {}),
-          statusTransitions: { onPROpen: "in-progress", onPRMerge: "done" },
-        }),
-      })
-      .returning();
-    if (syncScope === "paused")
+                incoming: { mode: "all" },
+              },
+            }
+          : {}),
+        statusTransitions: { onPROpen: "in-progress", onPRMerge: "done" },
+      }),
+    });
+    if (scenario === "paused")
       await db.insert(schema.externalLinkTable).values({
         taskId: task.id,
         integrationId: integration.id,
@@ -222,25 +213,35 @@ it.each(cases)(
       );
     });
     const transaction = getDatabase().transaction.bind(getDatabase());
-    const intercepted =
-      race === "ordinary"
-        ? undefined
-        : vi
-            .spyOn(getDatabase(), "transaction")
-            .mockImplementationOnce(async (apply, config) => {
+    const intercepted = accepted
+      ? undefined
+      : vi
+          .spyOn(getDatabase(), "transaction")
+          .mockImplementationOnce(async (apply, config) => {
+            if (scenario === "disabled" || scenario === "reconfigured") {
+              await db
+                .update(schema.integrationTable)
+                .set(
+                  scenario === "disabled"
+                    ? { isActive: false }
+                    : { config: "{}" },
+                )
+                .where(eq(schema.integrationTable.id, integration.id));
+              return transaction(apply, config);
+            }
+            await moveTask({
+              taskId: task.id,
+              destinationProjectId: destination.id,
+              currentUserId: user.id,
+            });
+            if (scenario === "returned")
               await moveTask({
                 taskId: task.id,
-                destinationProjectId: destination.id,
+                destinationProjectId: project.id,
                 currentUserId: user.id,
               });
-              if (race === "returned")
-                await moveTask({
-                  taskId: task.id,
-                  destinationProjectId: project.id,
-                  currentUserId: user.id,
-                });
-              return transaction(apply, config);
-            });
+            return transaction(apply, config);
+          });
     try {
       if (provider === "github")
         await (
@@ -264,7 +265,7 @@ it.each(cases)(
         where: eq(schema.taskTable.id, task.id),
       });
       expect(saved?.status).toBe(
-        race === "ordinary"
+        accepted
           ? action === "opened"
             ? "in-progress"
             : action === "merged"
@@ -273,7 +274,7 @@ it.each(cases)(
           : "to-do",
       );
       expect(saved?.projectId).toBe(
-        race === "moved" ? destination.id : project.id,
+        scenario === "moved" ? destination.id : project.id,
       );
       const links = await db.query.externalLinkTable.findMany({
         where: and(
@@ -281,13 +282,26 @@ it.each(cases)(
           eq(schema.externalLinkTable.resourceType, "pull_request"),
         ),
       });
-      expect(links).toHaveLength(race === "ordinary" ? 1 : 0);
+      if (
+        (scenario === "disabled" || scenario === "reconfigured") &&
+        action === "merged"
+      ) {
+        expect(links).toHaveLength(1);
+        const metadata = links[0]?.metadata;
+        if (!metadata)
+          throw new Error("Expected the existing pull request state");
+        expect(JSON.parse(metadata).state).toBe(
+          provider === "gitlab" ? "opened" : "open",
+        );
+      } else {
+        expect(links).toHaveLength(accepted ? 1 : 0);
+      }
       expect(
         vi
           .mocked(publishEvent)
           .mock.calls.filter(([type]) => type === "task.updated"),
       ).toEqual(
-        race === "ordinary"
+        accepted
           ? [["task.updated", { projectId: project.id, taskId: task.id }]]
           : [],
       );

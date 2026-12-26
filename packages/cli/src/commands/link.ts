@@ -1,6 +1,6 @@
 import { dirname } from "node:path";
 import { Effect, Option } from "effect";
-import { Command, Flag } from "effect/cli";
+import { Command } from "effect/cli";
 import { listProjects, listWorkspaces } from "../api/endpoints.js";
 import type { Project, Workspace } from "../api/schemas.js";
 import {
@@ -13,12 +13,13 @@ import { InvalidArgument, ProjectNotFound } from "../errors/errors.js";
 import { emit, note } from "../output/emit.js";
 import { Output } from "../output/output.js";
 import { withSpinner } from "../output/spinner.js";
+import { matchProject } from "../projects/match-project.js";
 import { pick } from "../prompts/pick.js";
 import type { Ui } from "../render/ui.js";
 import { CliEnvironment } from "../services/cli-environment.js";
-import { matchProject } from "../services/selection.js";
 import { Session } from "../services/session.js";
 import { ApiLayer } from "./api-layer.js";
+import { projectFlag } from "./project-flag.js";
 import { matchWorkspace } from "./workspace/match-workspace.js";
 
 type LinkResult = {
@@ -31,7 +32,7 @@ type LinkResult = {
   };
 };
 
-export function renderLink(ui: Ui, result: LinkResult): string[] {
+function renderLink(ui: Ui, result: LinkResult): string[] {
   const { theme, glyphs } = ui;
   return [
     `  ${theme.success(glyphs.tick)} Linked ${dirname(result.path)} to ${result.workspace.name} ${theme.muted(glyphs.separator)} ${theme.strong(result.project.key)}`,
@@ -101,7 +102,7 @@ const chooseProject = Effect.fn("link.project")(function* (
   );
 });
 
-export const runLink = Effect.fn("command.link")(function* (options: {
+const runLink = Effect.fn("command.link")(function* (options: {
   readonly project: Option.Option<string>;
 }) {
   const session = yield* Session;
@@ -163,13 +164,9 @@ export const runLink = Effect.fn("command.link")(function* (options: {
 export const linkCommand = Command.make(
   "link",
   {
-    project: Flag.String("project").pipe(
-      Flag.withAlias("p"),
-      Flag.withDescription("Project key or id, for example KAN"),
-      Flag.optional,
-    ),
+    project: projectFlag,
   },
-  (options) => runLink(options),
+  runLink,
 ).pipe(
   Command.withDescription(
     "Save the workspace (-w) and project (-p) for this repository in .kaneo.json",

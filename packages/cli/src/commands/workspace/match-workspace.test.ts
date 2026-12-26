@@ -27,13 +27,6 @@ describe("matchWorkspace", () => {
     });
   });
 
-  it("matches the slug without caring about case", () => {
-    expect(matchWorkspace(all, "ACME-studio")).toEqual({
-      kind: "found",
-      workspace: acme,
-    });
-  });
-
   it("matches the name without caring about case or outer spaces", () => {
     expect(matchWorkspace(all, "  side project ")).toEqual({
       kind: "found",
@@ -43,7 +36,7 @@ describe("matchWorkspace", () => {
 
   it("prefers a slug match over a name match", () => {
     const named = workspace("ws_named", "acme-two", "named");
-    expect(matchWorkspace([named, twin], "acme-two")).toEqual({
+    expect(matchWorkspace([named, twin], "ACME-two")).toEqual({
       kind: "found",
       workspace: twin,
     });

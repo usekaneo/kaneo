@@ -10,7 +10,7 @@ export function baseUrlFromProjectWebUrl(
     const path = url.pathname.replace(/^\/+|\/+$/g, "");
     const suffix = pathWithNamespace.replace(/^\/+|\/+$/g, "");
 
-    if (!suffix || !path.endsWith(suffix)) {
+    if (!suffix || (path !== suffix && !path.endsWith(`/${suffix}`))) {
       return "";
     }
 

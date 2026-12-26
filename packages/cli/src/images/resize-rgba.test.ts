@@ -2,25 +2,15 @@ import { describe, expect, it } from "vite-plus/test";
 import { resizeRgba } from "./resize-rgba.js";
 
 describe("resizeRgba", () => {
-  it("averages each block of source pixels", () => {
+  it("averages only visible colors and preserves their alpha coverage", () => {
     const image = {
       width: 2,
       height: 2,
       data: new Uint8Array([
-        0, 0, 0, 255, 100, 100, 100, 255, 200, 200, 200, 255, 100, 100, 100,
-        255,
+        0, 0, 0, 255, 200, 100, 80, 255, 0, 0, 255, 0, 0, 0, 255, 0,
       ]),
     };
-    expect([...resizeRgba(image, 1, 1).data]).toEqual([100, 100, 100, 255]);
-  });
-
-  it("ignores the color of transparent pixels", () => {
-    const image = {
-      width: 2,
-      height: 1,
-      data: new Uint8Array([255, 0, 0, 255, 0, 0, 255, 0]),
-    };
-    expect([...resizeRgba(image, 1, 1).data]).toEqual([255, 0, 0, 128]);
+    expect([...resizeRgba(image, 1, 1).data]).toEqual([100, 50, 40, 128]);
   });
 
   it("repeats pixels when it has to scale up", () => {

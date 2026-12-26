@@ -30,7 +30,7 @@ export const giteaIntegrationSchema = z
   })
   .openapi("GiteaIntegration");
 
-export const giteaRepositorySchema = z
+const giteaRepositorySchema = z
   .object({
     id: z.number(),
     name: z.string(),

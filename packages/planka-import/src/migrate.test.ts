@@ -1,5 +1,5 @@
 import type { BoardBundle, PlankaClient } from "@kaneo/importers/planka";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import type { KaneoClient } from "./kaneo.js";
 import { migrate } from "./migrate.js";
 
@@ -68,17 +68,25 @@ function fakePlanka(bundle: BoardBundle, comments: unknown[] = []) {
     async getBoard() {
       return bundle;
     },
-    async listComments() {
-      return {
-        comments,
-        users: [],
-      };
-    },
+    listComments: vi.fn(async () => ({ comments, users: [] })),
   } as unknown as PlankaClient;
 }
 
 const board = { id: "b1", projectId: "pr1", name: "Main", position: 0 };
 const project = { id: "pr1", name: "Marketing Website Redesign" };
+
+const card = {
+  id: "card1",
+  boardId: "b1",
+  listId: "l1",
+  name: "Write copy",
+  description: "Homepage",
+  position: 1,
+  dueDate: null,
+  isDueCompleted: null,
+  isClosed: null,
+  commentsTotal: 0,
+};
 
 function bundleWith(overrides: Partial<BoardBundle["included"]>): BoardBundle {
   return {
@@ -86,19 +94,19 @@ function bundleWith(overrides: Partial<BoardBundle["included"]>): BoardBundle {
     included: {
       lists: [
         {
-          id: "l1",
-          boardId: "b1",
-          name: "Backlog",
-          type: "active",
-          position: 1,
-          color: null,
-        },
-        {
           id: "l2",
           boardId: "b1",
           name: "Shipped",
           type: "closed",
           position: 2,
+          color: null,
+        },
+        {
+          id: "l1",
+          boardId: "b1",
+          name: "Backlog",
+          type: "active",
+          position: 1,
           color: null,
         },
         {
@@ -110,20 +118,7 @@ function bundleWith(overrides: Partial<BoardBundle["included"]>): BoardBundle {
           color: null,
         },
       ],
-      cards: [
-        {
-          id: "card1",
-          boardId: "b1",
-          listId: "l1",
-          name: "Write copy",
-          description: "Homepage",
-          position: 1,
-          dueDate: null,
-          isDueCompleted: null,
-          isClosed: null,
-          commentsTotal: 0,
-        },
-      ],
+      cards: [card],
       ...overrides,
     },
   };
@@ -134,8 +129,10 @@ const target = { project, board, boardCountInProject: 1 };
 describe("migrate (dry run)", () => {
   it("reports counts without calling Kaneo", async () => {
     const calls: Call[] = [];
+    const bundle = bundleWith({ cards: [{ ...card, commentsTotal: 4 }] });
+
     const [report] = await migrate({
-      planka: fakePlanka(bundleWith({})),
+      planka: fakePlanka(bundle),
       kaneo: fakeKaneo(calls),
       workspaceId: "ws_1",
       targets: [target],
@@ -147,38 +144,36 @@ describe("migrate (dry run)", () => {
     expect(report?.columns).toBe(2);
     expect(report?.tasks).toBe(1);
     expect(report?.skippedLists).toEqual(["Archive"]);
-  });
-
-  it("counts comments from the denormalized card total", async () => {
-    const bundle = bundleWith({});
-    const [firstCard] = bundle.included.cards ?? [];
-    if (firstCard) firstCard.commentsTotal = 4;
-
-    const [report] = await migrate({
-      planka: fakePlanka(bundle),
-      kaneo: fakeKaneo([]),
-      workspaceId: "ws_1",
-      targets: [target],
-      dryRun: true,
-      skipComments: false,
-    });
-
     expect(report?.comments).toBe(4);
   });
 });
 
 describe("migrate (write)", () => {
-  it("removes Kaneo's seeded columns before creating the PLANKA ones", async () => {
+  async function write(bundle: BoardBundle, comments: unknown[] = []) {
     const calls: Call[] = [];
-    await migrate({
-      planka: fakePlanka(bundleWith({})),
+    const planka = fakePlanka(bundle, comments);
+    const [report] = await migrate({
+      planka,
       kaneo: fakeKaneo(calls),
       workspaceId: "ws_1",
       targets: [target],
       dryRun: false,
       skipComments: false,
     });
+    expect(report?.failed).toBe(false);
+    return { calls, planka, report };
+  }
 
+  it("creates a project with an available key and replaces the seeded columns in order", async () => {
+    const { calls, report } = await write(bundleWith({}));
+
+    // The existing workspace project already owns MWR.
+    expect(report?.projectKey).toBe("MWR-2");
+    expect(
+      calls.find((call) => call.method === "createProject")?.args[0],
+    ).toMatchObject({
+      slug: "MWR-2",
+    });
     const sequence = calls.map((call) => call.method);
     const lastDelete = sequence.lastIndexOf("deleteColumn");
     const firstCreate = sequence.indexOf("createColumn");
@@ -195,44 +190,21 @@ describe("migrate (write)", () => {
     ]);
   });
 
-  it("avoids a project key that is already taken in the workspace", async () => {
-    const calls: Call[] = [];
-    const [report] = await migrate({
-      planka: fakePlanka(bundleWith({})),
-      kaneo: fakeKaneo(calls),
-      workspaceId: "ws_1",
-      targets: [target],
-      dryRun: false,
-      skipComments: false,
-    });
-
-    // "Marketing Website Redesign" -> MWR, which the fake workspace already has.
-    expect(report?.projectKey).toBe("MWR-2");
-  });
-
   it("attaches labels via createLabel so existing labels are never moved", async () => {
-    const calls: Call[] = [];
-    await migrate({
-      planka: fakePlanka(
-        bundleWith({
-          labels: [
-            {
-              id: "lab1",
-              boardId: "b1",
-              name: "Urgent",
-              color: "berry-red",
-              position: 1,
-            },
-          ],
-          cardLabels: [{ cardId: "card1", labelId: "lab1" }],
-        }),
-      ),
-      kaneo: fakeKaneo(calls),
-      workspaceId: "ws_1",
-      targets: [target],
-      dryRun: false,
-      skipComments: false,
-    });
+    const { calls } = await write(
+      bundleWith({
+        labels: [
+          {
+            id: "lab1",
+            boardId: "b1",
+            name: "Urgent",
+            color: "berry-red",
+            position: 1,
+          },
+        ],
+        cardLabels: [{ cardId: "card1", labelId: "lab1" }],
+      }),
+    );
 
     const labelCalls = calls
       .filter((call) => call.method === "createLabel")
@@ -245,27 +217,14 @@ describe("migrate (write)", () => {
   });
 
   it("resolves an assignee by email, case-insensitively", async () => {
-    const calls: Call[] = [];
-    const [report] = await migrate({
-      planka: fakePlanka(
-        bundleWith({
-          cardMemberships: [{ cardId: "card1", userId: "pu1" }],
-          users: [
-            {
-              id: "pu1",
-              email: "sam@example.com",
-              name: "Sam",
-              username: null,
-            },
-          ],
-        }),
-      ),
-      kaneo: fakeKaneo(calls),
-      workspaceId: "ws_1",
-      targets: [target],
-      dryRun: false,
-      skipComments: false,
-    });
+    const { calls, report } = await write(
+      bundleWith({
+        cardMemberships: [{ cardId: "card1", userId: "pu1" }],
+        users: [
+          { id: "pu1", email: "sam@example.com", name: "Sam", username: null },
+        ],
+      }),
+    );
 
     const task = calls.find((call) => call.method === "createTask")
       ?.args[0] as { userId?: string };
@@ -273,159 +232,78 @@ describe("migrate (write)", () => {
     expect(report?.assignees).toBe(1);
   });
 
-  it("leaves the task unassigned when the member is not in the workspace", async () => {
-    const calls: Call[] = [];
-    await migrate({
-      planka: fakePlanka(
-        bundleWith({
-          cardMemberships: [{ cardId: "card1", userId: "pu9" }],
-          users: [
-            {
-              id: "pu9",
-              email: "nobody@example.com",
-              name: "Nobody",
-              username: null,
-            },
-          ],
-        }),
-      ),
-      kaneo: fakeKaneo(calls),
-      workspaceId: "ws_1",
-      targets: [target],
-      dryRun: false,
-      skipComments: false,
-    });
-
-    const task = calls.find((call) => call.method === "createTask")
-      ?.args[0] as { userId?: string };
-    expect(task.userId).toBeUndefined();
-  });
-
-  it("skips cards that live in archive or trash lists", async () => {
-    const calls: Call[] = [];
-    const bundle = bundleWith({});
-    bundle.included.cards?.push({
-      id: "card2",
-      boardId: "b1",
-      listId: "l3",
-      name: "Old card",
-      description: null,
-      position: 1,
-      dueDate: null,
-      isDueCompleted: null,
-      isClosed: null,
-      commentsTotal: 0,
-    });
-
-    await migrate({
-      planka: fakePlanka(bundle),
-      kaneo: fakeKaneo(calls),
-      workspaceId: "ws_1",
-      targets: [target],
-      dryRun: false,
-      skipComments: false,
-    });
-
-    const titles = calls
+  it("writes local days and timestamps only for importable cards", async () => {
+    const { calls } = await write(
+      bundleWith({
+        cards: [
+          { ...card, dueDate: "2026-03-04" },
+          {
+            ...card,
+            id: "c2",
+            name: "Timed",
+            dueDate: "2026-03-04T10:00:00+02:00",
+          },
+          { ...card, id: "c3", name: "Invalid", dueDate: "not-a-date" },
+          { ...card, id: "c4", name: "Archived", listId: "l3" },
+        ],
+      }),
+    );
+    const tasks = calls
       .filter((call) => call.method === "createTask")
-      .map((call) => (call.args[0] as { title: string }).title);
-    expect(titles).toEqual(["Write copy"]);
+      .map((call) => call.args[0]);
+    expect(tasks).toMatchObject([
+      { title: "Write copy", description: "Homepage", dueDate: "2026-03-04" },
+      { title: "Timed", dueDate: "2026-03-04T08:00:00.000Z" },
+      { title: "Invalid" },
+    ]);
+    expect(tasks[2]).not.toHaveProperty("dueDate");
   });
 
-  it("does not fetch comments when the card reports none", async () => {
-    const calls: Call[] = [];
-    await migrate({
-      planka: fakePlanka(bundleWith({}), [
-        {
-          id: "cm1",
-          cardId: "card1",
-          userId: null,
-          text: "hi",
-          createdAt: null,
-        },
-      ]),
-      kaneo: fakeKaneo(calls),
-      workspaceId: "ws_1",
-      targets: [target],
-      dryRun: false,
-      skipComments: false,
-    });
-
-    expect(calls.some((call) => call.method === "createComment")).toBe(false);
-  });
-
-  it("isolates a failing board instead of aborting the whole run", async () => {
-    const failing = {
-      async getBoard() {
-        throw new Error("boom");
-      },
-      async listComments() {
-        return { comments: [], users: [] };
-      },
-    } as unknown as PlankaClient;
+  it("continues importing later boards after a failure", async () => {
+    const planka = fakePlanka(bundleWith({}));
+    vi.spyOn(planka, "getBoard").mockRejectedValueOnce(new Error("boom"));
 
     const reports = await migrate({
-      planka: failing,
+      planka,
       kaneo: fakeKaneo([]),
       workspaceId: "ws_1",
-      targets: [target],
+      targets: [{ ...target, board: { ...board, id: "gone" } }, target],
       dryRun: false,
       skipComments: false,
     });
 
-    expect(reports[0]?.failed).toBe(true);
-    expect(reports[0]?.error).toBe("boom");
+    expect(reports).toMatchObject([
+      { failed: true, error: "boom" },
+      { failed: false, tasks: 1, kaneoProjectId: "p_new" },
+    ]);
   });
 
-  it("warns when PLANKA hid the assignee email instead of failing silently", async () => {
-    const calls: Call[] = [];
-    const [report] = await migrate({
-      planka: fakePlanka(
+  it.each([
+    [null, "PLANKA admin account"],
+    ["outsider@example.com", "Invite those people"],
+  ])(
+    "leaves a card unassigned and explains an unmatched email (%j)",
+    async (email, warning) => {
+      const { calls, report } = await write(
         bundleWith({
           cardMemberships: [{ cardId: "card1", userId: "pu1" }],
-          users: [{ id: "pu1", email: null, name: "Hidden", username: null }],
+          users: [{ id: "pu1", email, name: "Sam", username: null }],
         }),
-      ),
-      kaneo: fakeKaneo(calls),
-      workspaceId: "ws_1",
-      targets: [target],
-      dryRun: false,
-      skipComments: false,
-    });
-
-    expect(report?.assignees).toBe(0);
-    expect(report?.warnings.join(" ")).toContain("PLANKA admin account");
-  });
-
-  it("warns when the assignee is not in the target workspace", async () => {
-    const calls: Call[] = [];
-    const [report] = await migrate({
-      planka: fakePlanka(
-        bundleWith({
-          cardMemberships: [{ cardId: "card1", userId: "pu9" }],
-          users: [
-            {
-              id: "pu9",
-              email: "outsider@example.com",
-              name: "Outsider",
-              username: null,
-            },
-          ],
-        }),
-      ),
-      kaneo: fakeKaneo(calls),
-      workspaceId: "ws_1",
-      targets: [target],
-      dryRun: false,
-      skipComments: false,
-    });
-
-    expect(report?.warnings.join(" ")).toContain("Invite those people");
-  });
+      );
+      const task = calls.find((call) => call.method === "createTask")?.args[0];
+      expect(task).toMatchObject({ title: "Write copy" });
+      expect(task).not.toHaveProperty("userId");
+      expect(report?.assignees).toBe(0);
+      expect(report?.warnings.join(" ")).toContain(warning);
+    },
+  );
 
   it("turns a linked checklist item into a task relation, not checkbox text", async () => {
-    const calls: Call[] = [];
     const bundle = bundleWith({
+      cards: [
+        card,
+        { ...card, id: "card2", name: "The dependency", position: 2 },
+      ],
       taskLists: [{ id: "tl1", cardId: "card1", name: "Depends on" }],
       tasks: [
         {
@@ -438,27 +316,7 @@ describe("migrate (write)", () => {
         },
       ],
     });
-    bundle.included.cards?.push({
-      id: "card2",
-      boardId: "b1",
-      listId: "l1",
-      name: "The dependency",
-      description: null,
-      position: 2,
-      dueDate: null,
-      isDueCompleted: null,
-      isClosed: null,
-      commentsTotal: 0,
-    });
-
-    const [report] = await migrate({
-      planka: fakePlanka(bundle),
-      kaneo: fakeKaneo(calls),
-      workspaceId: "ws_1",
-      targets: [target],
-      dryRun: false,
-      skipComments: false,
-    });
+    const { calls, report } = await write(bundle);
 
     const relations = calls
       .filter((call) => call.method === "createTaskRelation")
@@ -474,32 +332,38 @@ describe("migrate (write)", () => {
     expect(descriptions.join(" ")).not.toContain("Blocked by card 2");
   });
 
-  it("attributes imported comments to the original PLANKA author", async () => {
-    const calls: Call[] = [];
+  it("fetches only cards with comments and preserves authors and original dates", async () => {
     const bundle = bundleWith({
+      cards: [
+        { ...card, commentsTotal: 2 },
+        { ...card, id: "empty" },
+      ],
       users: [{ id: "pu1", email: null, name: "Sam", username: null }],
     });
-    const [firstCard] = bundle.included.cards ?? [];
-    if (firstCard) firstCard.commentsTotal = 1;
-
-    await migrate({
-      planka: fakePlanka(bundle, [
-        {
-          id: "cm1",
-          cardId: "card1",
-          userId: "pu1",
-          text: "Looks good",
-          createdAt: "2026-03-04T10:00:00.000Z",
-        },
-      ]),
-      kaneo: fakeKaneo(calls),
-      workspaceId: "ws_1",
-      targets: [target],
-      dryRun: false,
-      skipComments: false,
-    });
-
-    const comment = calls.find((call) => call.method === "createComment");
-    expect(comment?.args[2]).toBe("Sam");
+    const { calls, planka } = await write(bundle, [
+      {
+        id: "cm1",
+        cardId: "card1",
+        userId: "pu1",
+        text: "Looks good",
+        createdAt: "2026-03-04T10:00:00.000Z",
+      },
+      {
+        id: "cm2",
+        cardId: "card1",
+        userId: null,
+        text: "Orphaned",
+        createdAt: null,
+      },
+    ]);
+    expect(planka.listComments).toHaveBeenCalledExactlyOnceWith("card1");
+    expect(
+      calls
+        .filter((call) => call.method === "createComment")
+        .map((call) => call.args),
+    ).toEqual([
+      ["t_1", "Looks good\n\n_Originally posted on 2026-03-04._", "Sam"],
+      ["t_1", "Orphaned", "Unknown user"],
+    ]);
   });
 });

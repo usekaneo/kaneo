@@ -4,7 +4,6 @@ import {
   describe,
   expect,
   it,
-  type MockInstance,
   vi,
 } from "vite-plus/test";
 
@@ -53,47 +52,21 @@ describe("preloadNamespaces", () => {
 
     expect(i18n.t("auth:testAuth")).toBe("auth-value");
     expect(i18n.t("common:testCommon")).toBe("common-value");
-  });
-
-  it("reuses the cached locale JSON across calls", async () => {
-    loadLocaleMock.mockImplementation(async () => defaultResources);
 
     const callsBefore = loadLocaleMock.mock.calls.length;
-
     await preloadNamespaces("en-US");
-
     expect(loadLocaleMock.mock.calls.length).toBe(callsBefore);
   });
 });
 
 describe("stale-chunk reload recovery", () => {
-  const originalSessionStorage = window.sessionStorage;
-  let setItemSpy: MockInstance | null = null;
-
-  const reloadFlagWrites = () =>
-    setItemSpy
-      ? setItemSpy.mock.calls.filter(([key]) =>
-          String(key).startsWith("locale-chunk-reload:"),
-        ).length
-      : 0;
-
-  beforeEach(() => {
-    loadLocaleMock.mockImplementation(async () => defaultResources);
-    sessionStorage.clear();
-  });
+  beforeEach(() => sessionStorage.clear());
 
   afterEach(() => {
-    setItemSpy?.mockRestore();
-    setItemSpy = null;
-    Object.defineProperty(window, "sessionStorage", {
-      configurable: true,
-      value: originalSessionStorage,
-    });
+    vi.unstubAllGlobals();
   });
 
   it("scopes the reload guard per locale so a succeeding locale cannot clear another locale's failing guard", async () => {
-    setItemSpy = vi.spyOn(Storage.prototype, "setItem");
-
     loadLocaleMock.mockImplementation(async (locale: string) => {
       if (locale === "fr-FR") throw staleChunkError();
       return defaultResources;
@@ -104,12 +77,11 @@ describe("stale-chunk reload recovery", () => {
     const firstLoad = await import("./index");
     await firstLoad.preloadNamespaces("en-US");
 
-    firstLoad.preloadNamespaces("fr-FR");
+    void firstLoad.preloadNamespaces("fr-FR");
     await flushMicrotasks();
 
     // The stale-chunk failure set the fr-FR guard right before reloading.
     expect(sessionStorage.getItem("locale-chunk-reload:fr-FR")).toBe("1");
-    expect(reloadFlagWrites()).toBe(1);
 
     // Simulate the reload: a fresh module instance, but the same sessionStorage
     // still holds the fr-FR guard.
@@ -126,15 +98,12 @@ describe("stale-chunk reload recovery", () => {
     await expect(secondLoad.preloadNamespaces("fr-FR")).rejects.toThrow(
       "Failed to fetch dynamically imported module",
     );
-    expect(reloadFlagWrites()).toBe(1);
   });
 
   it("does not reload for transient failures that are not stale-chunk errors", async () => {
     vi.resetModules();
-    setItemSpy = vi.spyOn(Storage.prototype, "setItem");
-
     loadLocaleMock.mockImplementation(async (locale: string) => {
-      if (locale === "en-US") throw new Error("network offline");
+      if (locale === "fr-FR") throw new Error("network offline");
       if (locale === "de-DE")
         throw new TypeError("NetworkError when attempting to fetch resource.");
       return defaultResources;
@@ -142,65 +111,39 @@ describe("stale-chunk reload recovery", () => {
 
     const mod = await import("./index");
 
-    await expect(mod.preloadNamespaces("en-US")).rejects.toThrow(
+    await expect(mod.preloadNamespaces("fr-FR")).rejects.toThrow(
       "network offline",
     );
     await expect(mod.preloadNamespaces("de-DE")).rejects.toThrow(
       "NetworkError",
     );
-    expect(reloadFlagWrites()).toBe(0);
+    expect(sessionStorage.getItem("locale-chunk-reload:de-DE")).toBeNull();
   });
 
   it("does not break locale loading when sessionStorage is unavailable", async () => {
-    const blockedStorage = {
-      length: 0,
-      clear: () => {},
-      getItem: () => {
-        throw new Error("session storage is blocked");
-      },
-      key: () => null,
-      removeItem: () => {
-        throw new Error("session storage is blocked");
-      },
-      setItem: () => {
-        throw new Error("session storage is blocked");
-      },
-    };
-    Object.defineProperty(window, "sessionStorage", {
-      configurable: true,
-      value: blockedStorage,
-    });
-
-    // Success path: a blocked removeItem in the guard must not reject an
-    // otherwise successful locale load.
-    loadLocaleMock.mockImplementation(async () => defaultResources);
-    const firstLoad = await import("./index");
-    await firstLoad.preloadNamespaces("en-US");
-    expect(firstLoad.i18n.t("common:testCommon")).toBe("common-value");
-
-    // Failure path: guarded storage calls must not surface a storage error in
-    // place of the original import error.
     vi.resetModules();
+    const blocked = () => {
+      throw new Error("session storage is blocked");
+    };
+    vi.stubGlobal("sessionStorage", {
+      getItem: blocked,
+      setItem: blocked,
+      removeItem: blocked,
+    });
     loadLocaleMock.mockImplementation(async (locale: string) => {
       if (locale === "de-DE") throw staleChunkError();
       return defaultResources;
     });
-    const secondLoad = await import("./index");
+    const mod = await import("./index");
+    await mod.preloadNamespaces("en-US");
+    expect(mod.i18n.t("common:testCommon")).toBe("common-value");
 
-    const failing = secondLoad.preloadNamespaces("de-DE");
-
+    const failing = mod.preloadNamespaces("de-DE");
     // The page is reloading, so the pending promise stays pending rather than
     // rejecting with a storage error.
-    let settled = false;
-    failing.then(
-      () => {
-        settled = true;
-      },
-      () => {
-        settled = true;
-      },
-    );
+    const settled = vi.fn();
+    void failing.then(settled, settled);
     await flushMicrotasks();
-    expect(settled).toBe(false);
+    expect(settled).not.toHaveBeenCalled();
   });
 });

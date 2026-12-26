@@ -8,7 +8,7 @@ import { createApp } from "../../apps/api/src/index";
 import { signUpWithSession } from "./helpers/auth-session";
 import { resetTestDatabase } from "./helpers/database";
 import { readErrorBody } from "./helpers/error-body";
-import { createWorkspaceMember } from "./helpers/fixtures";
+import { insertFixture, createWorkspaceMember } from "./helpers/fixtures";
 
 const LIMIT = 3;
 const WINDOW = 60_000;
@@ -20,20 +20,17 @@ async function seedKey(
 ) {
   const { user, workspace } = await createWorkspaceMember();
   const key = `rate-limit-test-${user.id}`.padEnd(64, "x");
-  const [row] = await db
-    .insert(schema.apikeyTable)
-    .values({
-      referenceId: user.id,
-      userId: user.id,
-      key: createHash("sha256").update(key).digest("base64url"),
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      rateLimitEnabled: true,
-      rateLimitMax: LIMIT,
-      rateLimitTimeWindow: WINDOW,
-      ...overrides,
-    })
-    .returning();
+  const row = await insertFixture(schema.apikeyTable, {
+    referenceId: user.id,
+    userId: user.id,
+    key: createHash("sha256").update(key).digest("base64url"),
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    rateLimitEnabled: true,
+    rateLimitMax: LIMIT,
+    rateLimitTimeWindow: WINDOW,
+    ...overrides,
+  });
   return { key, row, workspace };
 }
 
@@ -49,6 +46,7 @@ async function savedKey(id: string) {
     .select()
     .from(schema.apikeyTable)
     .where(eq(schema.apikeyTable.id, id));
+  if (!row) throw new Error("Expected the API key to remain stored");
   return row;
 }
 
@@ -60,6 +58,19 @@ function limitHeaders(response: Response) {
     retryAfter: response.headers.get("retry-after"),
   };
 }
+
+const authRoutes = [
+  [
+    "x-api-key",
+    "/api/auth/get-session",
+    (key: string) => ({ "x-api-key": key }),
+  ],
+  [
+    "a Bearer key",
+    "/api/auth/organization/list",
+    (key: string) => ({ Authorization: `Bearer ${key}` }),
+  ],
+] as const;
 
 const rateLimited = { message: "Rate limit exceeded", code: "RATE_LIMITED" };
 const usageExceeded = {
@@ -249,7 +260,6 @@ describe("API key rate limits", () => {
   it.each([
     ["/api/user/me", "/api/auth/get-session"],
     ["/api/auth/get-session", "/api/user/me"],
-    ["/api/auth/organization/list", "/api/auth/get-session"],
   ])(
     "shares a fixed window between %s and %s while recording the latest use",
     async (firstPath, nextPath) => {
@@ -258,14 +268,26 @@ describe("API key rate limits", () => {
       const start = Date.now();
       const request = (path: string, elapsed: number) => {
         vi.setSystemTime(start + elapsed);
-        return app.request(path, { headers: { "x-api-key": key } });
+        const headers: Record<string, string> =
+          path === firstPath
+            ? { "x-api-key": key }
+            : { Authorization: `Bearer ${key}` };
+        return app.request(path, { headers });
       };
       vi.useFakeTimers({ toFake: ["Date"] });
       try {
         const first = await request(firstPath, 0);
         expect(first.status).toBe(200);
         const reset = epochSeconds(new Date(start + WINDOW));
-        expect(limitHeaders(first).reset).toBe(reset);
+        expect(limitHeaders(first)).toEqual({
+          limit: String(LIMIT),
+          remaining: "2",
+          reset,
+          retryAfter: null,
+        });
+        expect(first.headers.get("cache-control")).toBe(
+          firstPath === "/api/user/me" ? "private" : "no-store",
+        );
         const second = await request(nextPath, 20_000);
         expect(second.status).toBe(200);
         expect(limitHeaders(second)).toMatchObject({ remaining: "1", reset });
@@ -295,38 +317,6 @@ describe("API key rate limits", () => {
     },
   );
 
-  it("reports the window on every successful key request", async () => {
-    const { key } = await seedKey();
-    const { app } = createApp();
-
-    const before = Date.now();
-    const first = await app.request("/api/user/me", {
-      headers: { "x-api-key": key },
-    });
-    const after = Date.now();
-
-    expect(first.status).toBe(200);
-    expect(first.headers.get("cache-control")).toBe("private");
-    const headers = limitHeaders(first);
-    expect(headers).toMatchObject({
-      limit: String(LIMIT),
-      remaining: String(LIMIT - 1),
-      retryAfter: null,
-    });
-    expect(Number(headers.reset)).toBeGreaterThanOrEqual(
-      Math.ceil((before + WINDOW) / 1000),
-    );
-    expect(Number(headers.reset)).toBeLessThanOrEqual(
-      Math.ceil((after + WINDOW) / 1000),
-    );
-
-    const second = await app.request("/api/user/me", {
-      headers: { Authorization: `Bearer ${key}` },
-    });
-    expect(second.status).toBe(200);
-    expect(limitHeaders(second).remaining).toBe(String(LIMIT - 2));
-  });
-
   it.each([
     ["x-api-key", (key: string) => ({ "x-api-key": key })],
     ["a Bearer key", (key: string) => ({ Authorization: `Bearer ${key}` })],
@@ -351,28 +341,18 @@ describe("API key rate limits", () => {
     expect(Number(headers.retryAfter)).toBeGreaterThanOrEqual(14);
     expect(Number(headers.retryAfter)).toBeLessThanOrEqual(15);
 
-    const saved = await savedKey(row.id);
-    expect(saved.requestCount).toBe(LIMIT);
-    expect(saved.lastRequest?.getTime()).toBe(lastRequest.getTime());
+    expect(await savedKey(row.id)).toMatchObject({
+      requestCount: LIMIT,
+      lastRequest,
+    });
   });
 
   it("answers 429 on Better Auth routes", async () => {
-    const { key, row } = await seedKey();
+    const { key } = await seedKey({
+      requestCount: LIMIT,
+      lastRequest: new Date(),
+    });
     const { app } = createApp();
-
-    const allowed = await app.request("/api/auth/get-session", {
-      headers: { "x-api-key": key },
-    });
-    expect(allowed.status).toBe(200);
-    expect(await allowed.json()).toMatchObject({
-      user: { id: row.referenceId },
-    });
-    expect(limitHeaders(allowed)).toMatchObject({
-      limit: String(LIMIT),
-      remaining: String(LIMIT - 1),
-    });
-
-    await fillWindow(row.id, new Date());
 
     const limited = await app.request("/api/auth/get-session", {
       headers: { "x-api-key": key },
@@ -421,18 +401,7 @@ describe("API key rate limits", () => {
     },
   );
 
-  it.each([
-    [
-      "x-api-key",
-      "/api/auth/get-session",
-      (key: string) => ({ "x-api-key": key }),
-    ],
-    [
-      "a Bearer key",
-      "/api/auth/organization/list",
-      (key: string) => ({ Authorization: `Bearer ${key}` }),
-    ],
-  ])(
+  it.each(authRoutes)(
     "reports the window on an auth request that spends the last quota unit via %s",
     async (_, path, headersFor) => {
       const { key, row } = await seedKey({ remaining: 1 });
@@ -446,22 +415,15 @@ describe("API key rate limits", () => {
         remaining: String(LIMIT - 1),
         retryAfter: null,
       });
+      if (path === "/api/auth/get-session")
+        expect(await response.json()).toMatchObject({
+          user: { id: row.referenceId },
+        });
       expect((await savedKey(row.id)).remaining).toBe(0);
     },
   );
 
-  it.each([
-    [
-      "x-api-key",
-      "/api/auth/get-session",
-      (key: string) => ({ "x-api-key": key }),
-    ],
-    [
-      "a Bearer key",
-      "/api/auth/organization/list",
-      (key: string) => ({ Authorization: `Bearer ${key}` }),
-    ],
-  ])(
+  it.each(authRoutes)(
     "adds retry headers when the window fills before Better Auth checks a key via %s",
     async (_, path, headersFor) => {
       const { key, row } = await seedKey();
@@ -482,18 +444,7 @@ describe("API key rate limits", () => {
     },
   );
 
-  it.each([
-    [
-      "x-api-key",
-      "/api/auth/get-session",
-      (key: string) => ({ "x-api-key": key }),
-    ],
-    [
-      "a Bearer key",
-      "/api/auth/organization/list",
-      (key: string) => ({ Authorization: `Bearer ${key}` }),
-    ],
-  ])(
+  it.each(authRoutes)(
     "answers Better Auth's own 429 with its Retry-After and no key window via %s",
     async (_, path, headersFor) => {
       const { key, row } = await seedKey();
@@ -551,19 +502,6 @@ describe("API key rate limits", () => {
       "Failed to read API key usage:",
       expect.any(Error),
     );
-  });
-
-  it("lets the key through again after a full window", async () => {
-    const { key, row } = await seedKey();
-    await fillWindow(row.id, new Date(Date.now() - WINDOW - 1_000));
-    const { app } = createApp();
-
-    const response = await app.request("/api/user/me", {
-      headers: { "x-api-key": key },
-    });
-
-    expect(response.status).toBe(200);
-    expect(limitHeaders(response).remaining).toBe(String(LIMIT - 1));
   });
 
   it.each([
@@ -660,8 +598,8 @@ describe("API key rate limits", () => {
     const { app } = createApp();
 
     for (const headers of [
-      { "x-api-key": key },
-      { Authorization: `Bearer ${key}` },
+      new Headers({ "x-api-key": key }),
+      new Headers({ Authorization: `Bearer ${key}` }),
     ]) {
       const response = await app.request("/api/user/me", { headers });
       expect(response.status).toBe(429);

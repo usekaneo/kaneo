@@ -7,6 +7,7 @@ import unassignLabelFromTask from "../../apps/api/src/label/controllers/unassign
 import updateLabel from "../../apps/api/src/label/controllers/update-label";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createWorkspaceMember,
   createProjectFixture,
 } from "./helpers/fixtures";
@@ -21,19 +22,16 @@ it.each(["read", "edit", "assign", "detach", "delete"])(
     const { workspace: source } = await createWorkspaceMember();
     const { workspace: target, user } = await createWorkspaceMember();
     const { project } = await createProjectFixture({ workspaceId: target.id });
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({ projectId: project.id, title: "Moved task" })
-      .returning();
-    const [copy] = await db
-      .insert(schema.labelTable)
-      .values({
-        workspaceId: target.id,
-        taskId: task!.id,
-        name: "Original",
-        color: "#123456",
-      })
-      .returning();
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "Moved task",
+    });
+    const copy = await insertFixture(schema.labelTable, {
+      workspaceId: target.id,
+      taskId: task!.id,
+      name: "Original",
+      color: "#123456",
+    });
     const id = copy!.id;
     const actions: Record<string, () => Promise<unknown>> = {
       read: () => getLabel(id, source.id),
