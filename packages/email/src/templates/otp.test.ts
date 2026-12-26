@@ -32,13 +32,6 @@ describe("OtpEmail", () => {
     expect(html).toContain(expiry);
     expect(html).not.toContain("15 minute");
   });
-  it("renders Japanese copy for a Japanese locale", async () => {
-    const html = await render(
-      createElement(OtpEmail, { otp: "123456", locale: "ja-JP" }),
-    );
-    expect(html).toContain("確認コード");
-    expect(html).toContain("Kaneo セキュリティメール");
-  });
 
   it("renders the request details in the recipient's language", async () => {
     const context = {

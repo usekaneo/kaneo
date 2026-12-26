@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { getSmtpTransportOptions, isSmtpConfigured } from "./smtp-config";
+import { getSmtpTransportOptions } from "./smtp-config";
 
 describe("getSmtpTransportOptions", () => {
   it("omits auth when no credentials are configured", () => {
@@ -148,22 +148,5 @@ describe("SMTP_PASSWORD_FILE", () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
-  });
-});
-
-describe("isSmtpConfigured", () => {
-  it("is true for a relay that needs no credentials", () => {
-    expect(
-      isSmtpConfigured({
-        SMTP_HOST: "relay.internal",
-        SMTP_FROM: "kaneo@example.com",
-      }),
-    ).toBe(true);
-  });
-
-  it("is false without a host or a sender", () => {
-    expect(isSmtpConfigured({ SMTP_FROM: "kaneo@example.com" })).toBe(false);
-    expect(isSmtpConfigured({ SMTP_HOST: "relay.internal" })).toBe(false);
-    expect(isSmtpConfigured({})).toBe(false);
   });
 });

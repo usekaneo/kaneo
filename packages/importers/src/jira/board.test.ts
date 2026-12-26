@@ -14,8 +14,7 @@ describe("pickBoard", () => {
     ).toBe(2);
   });
 
-  it("falls back to the first board and handles no boards", () => {
+  it("falls back to the first board when none matches", () => {
     expect(pickBoard([{ id: 5 }, { id: 6 }], "ABC")?.id).toBe(5);
-    expect(pickBoard([], "ABC")).toBeUndefined();
   });
 });

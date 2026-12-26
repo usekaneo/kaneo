@@ -40,6 +40,13 @@ describe("Gantt timeline layout", () => {
     expect(countsTask?.(task({ startDate: "2026-09-01T00:00:00.000Z" }))).toBe(
       true,
     );
+    expect(countsTask?.(task({ startDay: "2026-09-01" }))).toBe(true);
+    expect(countsTask?.(task({ dueDay: "2026-09-01" }))).toBe(true);
+    expect(
+      countsTask?.(task({ startDate: "2026-09-01", dueDate: "2026-09-04" })),
+    ).toBe(true);
     expect(countsTask?.(task({}))).toBe(false);
+    expect(countsTask?.(task({ startDate: "not a date" }))).toBe(false);
+    expect(countsTask?.(task({ dueDate: "not a date" }))).toBe(false);
   });
 });

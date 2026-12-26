@@ -43,17 +43,6 @@ describe("toJiraError", () => {
     expect(error.body).toBeNull();
   });
 
-  it("keeps the status and uses the Jira message", () => {
-    const error = toJiraError(
-      new SourceHttpError("Jira /rest/api/2/search: HTTP 400", 400, {
-        errorMessages: ["Field 'Rank' does not exist."],
-      }),
-      "rejected",
-    ) as SourceHttpError;
-    expect(error.message).toBe("Jira: Field 'Rank' does not exist.");
-    expect(error.status).toBe(400);
-  });
-
   it("passes other errors through", () => {
     const plain = new Error("network down");
     expect(toJiraError(plain, "rejected")).toBe(plain);

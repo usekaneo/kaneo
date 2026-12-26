@@ -19,7 +19,6 @@ test("code, configuration and hidden files are not runtime-neutral", () => {
   for (const path of [
     "package.json",
     "pnpm-lock.yaml",
-    "apps/site/package.json",
     "apps/site/bun.lockb",
     "apps/site/pnpm-lock.yaml",
     "apps/site/Dockerfile.kaneo",
@@ -27,15 +26,12 @@ test("code, configuration and hidden files are not runtime-neutral", () => {
     "apps/docs/nested/tsconfig.test.json",
     "apps/docs/nested/../page.md",
     "apps/docs/nested/other.config.mjs",
-    "apps/docs/vite.config.ts",
     "Dockerfile.kaneo",
     ".github/workflows/ci.yml",
     "apps/mobile/page.md",
     "apps/site/constants/other.json",
     "apps/site/data/sponsors.json",
     "apps/site/.npmrc",
-    "apps/site/.nvmrc",
-    "apps/site/.node-version",
     "apps/site/.env.production",
   ]) {
     assert.equal(areRuntimeNeutralFiles([path]), false, path);

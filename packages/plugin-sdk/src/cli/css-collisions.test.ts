@@ -52,16 +52,14 @@ describe("describeHostCollisions", () => {
       ".block",
       ".grid",
     ];
-    expect(
-      describeHostCollisions("dist/web/index.css", selectors, "task-progress"),
-    ).toBe(
-      String.raw`dist/web/index.css defines class selectors that collide with Kaneo's own Tailwind classes: .hidden, .flex, .md\:flex, .p-2, .text-sm and 2 more. Plugin CSS loads into Kaneo's page, so these rules override Kaneo's layout. Set a Tailwind prefix with @import "tailwindcss/theme.css" layer(theme) prefix(taskprogress); and write classes as taskprogress:flex, or use namespaced class names such as .taskprogress-panel.`,
+    const message = describeHostCollisions(
+      "dist/web/index.css",
+      selectors,
+      "task-progress",
     );
-  });
-
-  it("does not add a count when every selector is shown", () => {
-    expect(
-      describeHostCollisions("dist/web/index.css", [".hidden"], "gantt"),
-    ).toContain("Tailwind classes: .hidden. Plugin CSS");
+    expect(message).toContain("dist/web/index.css");
+    expect(message).toContain(selectors.slice(0, 5).join(", "));
+    expect(message).toContain("and 2 more");
+    expect(message).toContain("prefix(taskprogress)");
   });
 });

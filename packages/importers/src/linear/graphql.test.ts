@@ -105,7 +105,6 @@ describe("createLinearGraphQL", () => {
             message: "Authentication required, not authenticated",
             extensions: {
               code: "AUTHENTICATION_ERROR",
-              type: "authentication error",
             },
           },
         ],

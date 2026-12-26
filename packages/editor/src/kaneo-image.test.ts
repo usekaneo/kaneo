@@ -44,17 +44,6 @@ describe("KaneoImage", () => {
     expect(markdown).not.toContain("<img");
   });
 
-  it("serializes a resized image as html so the width survives", () => {
-    const instance = createEditor();
-    setImage(instance, { alt: "Diagram", width: 640 });
-
-    const markdown = instance.getMarkdown();
-
-    expect(markdown).toContain("<img");
-    expect(markdown).toContain(`src="${SRC}"`);
-    expect(markdown).toContain('width="640"');
-  });
-
   it("restores the width when a resized image round-trips through markdown", () => {
     const instance = createEditor();
     setImage(instance, { alt: "Diagram", width: 640 });
@@ -110,14 +99,14 @@ describe("KaneoImage", () => {
     expect(instance.getJSON().content?.[0]?.attrs?.width).toBeNull();
   });
 
-  it.each(["9".repeat(400), "9007199254740993"])(
-    "ignores an overflowing or imprecise HTML width: %s",
-    (width) => {
-      const instance = createEditor();
-      instance.commands.setContent(`<img src="${SRC}" width="${width}">`);
-      expect(instance.getJSON().content?.[0]?.attrs?.width).toBeNull();
-    },
-  );
+  it.each([
+    ["overflowing", "9".repeat(400)],
+    ["imprecise", "9007199254740993"],
+  ])("ignores an %s HTML width", (_, width) => {
+    const instance = createEditor();
+    instance.commands.setContent(`<img src="${SRC}" width="${width}">`);
+    expect(instance.getJSON().content?.[0]?.attrs?.width).toBeNull();
+  });
 
   it.each([Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1])(
     "does not serialize an invalid numeric width: %s",

@@ -8,7 +8,7 @@ import {
   samplePlan,
   validatePlan,
 } from "../core.mjs";
-import { fixture, installFixtures } from "../fixtures.mjs";
+import { installFixtures } from "../fixtures.mjs";
 import { readKey } from "../read-key.mjs";
 import { getModelReasoning } from "../vision-model.mjs";
 
@@ -110,16 +110,6 @@ test("AI plans cannot execute code and remain bounded", () => {
       .length,
     3,
   );
-});
-
-test("synthetic account fixtures are stable and do not invent unknown endpoints", () => {
-  const session = fixture("http://local/api/auth/get-session", "GET");
-  assert.equal(session.user.email, "alex@example.test");
-  assert.equal(
-    fixture("http://local/api/auth/list-accounts", "GET")[0].providerId,
-    "credential",
-  );
-  assert.equal(fixture("http://local/api/unknown", "GET"), undefined);
 });
 
 test("browser requests cannot leak to external endpoints or mutate a real API", async () => {

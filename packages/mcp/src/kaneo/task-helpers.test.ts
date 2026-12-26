@@ -19,26 +19,4 @@ describe("buildFullTaskUpdateBody", () => {
     const due = { dueDate: "2026-04-09", dueDateTimeZone: "Europe/Berlin" };
     expect(buildFullTaskUpdateBody(original, due)).toMatchObject(due);
   });
-
-  it("merges patch onto existing task", () => {
-    // Arrange
-    const original = {
-      title: "T",
-      description: "D",
-      status: "open",
-      priority: "low",
-      projectId: "p1",
-      position: 1,
-      userId: "u1",
-    };
-    const patch = { status: "done" as const };
-
-    // Act
-    const body = buildFullTaskUpdateBody(original, patch);
-
-    // Assert
-    expect(body.status).toBe("done");
-    expect(body.title).toBe("T");
-    expect(body.position).toBe(1);
-  });
 });

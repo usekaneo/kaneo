@@ -3,12 +3,8 @@ import { trelloAuthorizeUrl } from "./authorize.js";
 
 describe("trelloAuthorizeUrl", () => {
   it("asks for a read-only, one day token for Kaneo", () => {
-    expect(trelloAuthorizeUrl(" abc123 ")).toBe(
-      "https://trello.com/1/authorize?expiration=1day&scope=read&response_type=token&name=Kaneo&key=abc123",
+    expect(trelloAuthorizeUrl(" a&b ")).toBe(
+      "https://trello.com/1/authorize?expiration=1day&scope=read&response_type=token&name=Kaneo&key=a%26b",
     );
-  });
-
-  it("encodes the key", () => {
-    expect(trelloAuthorizeUrl("a&b")).toContain("key=a%26b");
   });
 });

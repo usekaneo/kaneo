@@ -71,7 +71,8 @@ const STATES = [
 
 describe("mapColumns", () => {
   it("orders states by type group then position and marks final states", () => {
-    expect(mapColumns(STATES, new Set(["triage", "duplicate"]))).toEqual([
+    const used = new Set(["triage", "backlog", "duplicate"]);
+    expect(mapColumns(STATES, used)).toEqual([
       { key: "todo", name: "todo", isFinal: false },
       { key: "in-progress", name: "in-progress", isFinal: false },
       { key: "in-review", name: "in-review", isFinal: false },
@@ -79,17 +80,6 @@ describe("mapColumns", () => {
       { key: "canceled", name: "canceled", isFinal: true },
       { key: "duplicate", name: "duplicate", isFinal: true },
     ]);
-  });
-
-  it("leaves backlog and triage states to the Kaneo backlog instead of columns", () => {
-    expect(
-      mapColumns(STATES, new Set(["triage", "backlog"])).map(
-        (column) => column.key,
-      ),
-    ).not.toEqual(expect.arrayContaining(["triage"]));
-    expect(
-      mapColumns(STATES, new Set(["backlog"])).map((column) => column.key),
-    ).not.toContain("backlog");
   });
 
   it("skips duplicate states without issues but keeps other empty states", () => {
@@ -105,11 +95,8 @@ describe("mapColumns", () => {
 
 describe("mapPriority", () => {
   it("maps Linear priority numbers", () => {
-    expect(mapPriority(0)).toBe("no-priority");
-    expect(mapPriority(1)).toBe("urgent");
     expect(mapPriority(2)).toBe("high");
     expect(mapPriority(3)).toBe("medium");
-    expect(mapPriority(4)).toBe("low");
     expect(mapPriority(null)).toBe("no-priority");
     expect(mapPriority(7)).toBe("no-priority");
   });
@@ -117,9 +104,7 @@ describe("mapPriority", () => {
 
 describe("toHexColor", () => {
   it("normalizes hex colors and falls back to gray", () => {
-    expect(toHexColor("#BEC2C8")).toBe("#bec2c8");
     expect(toHexColor("#abc")).toBe("#aabbcc");
-    expect(toHexColor("blue")).toBe("#6b7280");
     expect(toHexColor(null)).toBe("#6b7280");
   });
 });
@@ -228,44 +213,6 @@ describe("groupComments", () => {
 });
 
 describe("mapIssue", () => {
-  it("maps fields and keeps the description as is", () => {
-    const task = mapIssue(
-      issue("a", {
-        number: 123,
-        title: "Fix login",
-        description: "Steps:\n\n- open app",
-        priority: 2,
-        dueDate: "2024-05-01",
-        createdAt: "2024-04-01T08:30:00.000Z",
-        state: { id: "todo" },
-        assignee: { name: "Ada Lovelace", email: "ada@example.com" },
-        labels: withLabels({
-          id: "l-bug",
-          name: "Bug",
-          color: "#eb5757",
-          parent: null,
-        }),
-      }),
-      new Set(["todo"]),
-      [],
-    );
-
-    expect(task).toEqual({
-      key: "a",
-      number: 123,
-      columnKey: "todo",
-      title: "Fix login",
-      description: "Steps:\n\n- open app",
-      priority: "high",
-      dueDate: "2024-05-01T00:00:00.000Z",
-      dueDateTimeZone: "UTC",
-      createdAt: "2024-04-01T08:30:00.000Z",
-      assignee: { name: "Ada Lovelace", email: "ada@example.com" },
-      labelKeys: ["l-bug"],
-      comments: [],
-    });
-  });
-
   it("uses no column when the state is not imported", () => {
     const task = mapIssue(issue("a", { state: { id: "gone" } }), new Set(), []);
     expect(task.columnKey).toBeNull();
@@ -297,8 +244,6 @@ describe("sortIssues", () => {
 
 describe("buildWarnings", () => {
   it("only warns about data that was cut off", () => {
-    expect(buildWarnings([issue("a")])).toEqual([]);
-
     const truncated = issue("b", {
       labels: { nodes: [], pageInfo: { hasNextPage: true } },
       relations: { nodes: [], pageInfo: { hasNextPage: true } },

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import type { FetchLike } from "../types.js";
 import { connectPlanka } from "./source.js";
 
@@ -8,7 +8,7 @@ type Call = { method: string; path: string; headers: Headers; body?: string };
 
 function fakePlanka(routes: Record<string, unknown>) {
   const calls: Call[] = [];
-  const fetch: FetchLike = vi.fn(async (url: string, init?: RequestInit) => {
+  const fetch: FetchLike = async (url, init) => {
     init?.signal?.throwIfAborted();
     const path = url.slice(BASE.length);
     const method = init?.method ?? "GET";
@@ -30,7 +30,7 @@ function fakePlanka(routes: Record<string, unknown>) {
       status: 200,
       headers: { "Content-Type": "application/json" },
     });
-  });
+  };
   return { calls, fetch };
 }
 
@@ -42,8 +42,8 @@ const projects = {
   included: {
     boards: [
       { id: "b2", projectId: "p1", name: "Campaigns", position: 2 },
-      { id: "b1", projectId: "p1", name: "Content", position: 1 },
       { id: "b3", projectId: "p2", name: "Main", position: 1 },
+      { id: "b1", projectId: "p1", name: "Content", position: 1 },
     ],
   },
 };
@@ -283,11 +283,13 @@ describe("connectPlanka", () => {
       "POST /api/access-tokens",
       "GET /api/projects",
     ]);
+    expect(calls[0]?.headers.get("content-type")).toBe("application/json");
     expect(JSON.parse(calls[0]?.body ?? "{}")).toEqual({
       emailOrUsername: "sam",
       password: "pw",
     });
     expect(calls[1]?.headers.get("authorization")).toBe("Bearer jwt-1");
+    expect(calls[1]?.headers.get("x-api-key")).toBeNull();
   });
 
   it("prefers the API key over a username and password", async () => {
@@ -338,11 +340,14 @@ describe("listProjects", () => {
     const { fetch } = fakePlanka(routes);
     const source = await connectPlanka({ url: BASE, apiKey: "k" }, { fetch });
 
-    expect(await source.listProjects()).toEqual([
+    const listed = await source.listProjects();
+    expect(listed).toEqual([
       { id: "b1", name: "Marketing - Content", detail: "Marketing" },
       { id: "b2", name: "Marketing - Campaigns", detail: "Marketing" },
       { id: "b3", name: "Ops", detail: "Ops" },
     ]);
+    const project = await source.readProject("b1", { includeComments: false });
+    expect(project.name).toBe(listed[0]?.name);
   });
 });
 
@@ -357,11 +362,6 @@ describe("readProject", () => {
     });
     return { project, progress, calls };
   }
-
-  it("names the project like listProjects", async () => {
-    const { project } = await read();
-    expect(project.name).toBe("Marketing - Content");
-  });
 
   it("maps active and closed lists to ordered columns with closed as final", async () => {
     const { project } = await read();

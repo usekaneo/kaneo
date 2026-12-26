@@ -41,7 +41,11 @@ const bundles: Translations = translations;
 const appLocales = Object.keys(appCatalogs);
 
 function readAppGantt(locale: string): Record<string, string> {
-  return appCatalogs[locale]?.tasks?.gantt ?? {};
+  const tasks = appCatalogs[locale]?.tasks;
+  return {
+    ...tasks?.gantt,
+    noMatches: tasks?.filterBar?.noMatches ?? "",
+  };
 }
 
 function expectSameShape(messages: Record<string, unknown> | undefined) {
@@ -58,15 +62,8 @@ describe("translations", () => {
     expect(appLocales).toContain("en-US");
   });
 
-  it.each(appLocales)(
+  it.each([...new Set([...appLocales, ...Object.keys(bundles)])])(
     "%s has every key with the same placeholders",
-    (locale) => {
-      expectSameShape(bundles[locale]);
-    },
-  );
-
-  it.each(Object.keys(bundles))(
-    "registered bundle %s has every key with the same placeholders",
     (locale) => {
       expectSameShape(bundles[locale]);
     },
@@ -82,16 +79,6 @@ describe("translations", () => {
         if (!(key in english) || text === englishGantt[key]) continue;
         expect(flat[key], key).not.toBe(english[key]);
       }
-    },
-  );
-
-  it.each(appLocales)(
-    "%s words an empty filtered timeline like Kaneo's filter bar",
-    (locale) => {
-      const flat = flatten(bundles[locale] ?? {});
-      expect(flat.noMatches).toBe(
-        appCatalogs[locale]?.tasks?.filterBar?.noMatches,
-      );
     },
   );
 });

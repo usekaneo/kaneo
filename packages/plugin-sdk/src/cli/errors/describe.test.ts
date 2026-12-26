@@ -24,16 +24,11 @@ describe("describeError", () => {
     }
   });
 
-  it("keeps the messages plugin authors already know", () => {
-    expect(describeError(samples[0] as Errors.PackageJsonMissing).message).toBe(
-      "No package.json in /work/plugin. Run kaneo-plugin build from the plugin's root folder.",
-    );
-    expect(describeError(samples[5] as Errors.ViteTooOld).message).toBe(
-      "kaneo-plugin build needs Vite 7 or newer, found 6.3.0",
-    );
-    expect(describeError(samples[7] as Errors.InvalidOutput).message).toBe(
-      "The build output is not a valid Kaneo plugin:\n  - a\n  - b",
-    );
+  it("reports all invalid build outputs", () => {
+    const error = new Errors.InvalidOutput({ problems: ["bad CSS", "bad JS"] });
+    const { message } = describeError(error);
+    expect(message).toContain("bad CSS");
+    expect(message).toContain("bad JS");
   });
 });
 
@@ -41,7 +36,7 @@ describe("toBuildError", () => {
   it("keeps build errors and wraps anything else", () => {
     const missing = new Errors.EntryMissing();
     expect(toBuildError(missing)).toBe(missing);
-    const wrapped = toBuildError(new Error("Unexpected token"));
+    const wrapped = toBuildError("Unexpected token");
     expect(wrapped._tag).toBe("BuildFailed");
     expect(describeError(wrapped).message).toBe("Unexpected token");
     expect(isBuildError({ _tag: "Other" })).toBe(false);

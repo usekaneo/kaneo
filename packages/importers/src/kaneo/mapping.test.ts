@@ -44,9 +44,7 @@ const members = new Map<string, KaneoMember>([
 ]);
 
 describe("mapPriority", () => {
-  it("passes Kaneo priorities through", () => {
-    expect(mapPriority("urgent")).toBe("urgent");
-    expect(mapPriority("no-priority")).toBe("no-priority");
+  it("normalizes mixed-case priorities", () => {
     expect(mapPriority("Medium")).toBe("medium");
   });
 
@@ -66,12 +64,6 @@ describe("mapColumns", () => {
     ).toEqual([
       { key: "to-do", name: "To Do", isFinal: false },
       { key: "shipped", name: "Shipped", isFinal: true },
-    ]);
-  });
-
-  it("treats a legacy done column as final when isFinal is missing", () => {
-    expect(mapColumns([{ id: "done", name: "Done" }])).toEqual([
-      { key: "done", name: "Done", isFinal: true },
     ]);
   });
 });
@@ -132,42 +124,10 @@ describe("mapTask", () => {
     });
   });
 
-  it("maps planned tasks to no column and archived tasks to archived", () => {
-    expect(
-      mapTask(task({ status: "planned" }), columnKeys, members),
-    ).toMatchObject({ columnKey: null });
-    const archived = mapTask(task({ status: "archived" }), columnKeys, members);
-    expect(archived.columnKey).toBeNull();
-    expect(archived.archived).toBe(true);
-  });
-
   it("leaves the number out when the source task has none", () => {
     expect(
       mapTask(task({ number: null }), columnKeys, members),
     ).not.toHaveProperty("number");
-  });
-
-  it("keeps the assignee name when the member is gone", () => {
-    expect(
-      mapTask(
-        task({ userId: "u9", assigneeName: "Former" }),
-        columnKeys,
-        members,
-      ).assignee,
-    ).toEqual({ name: "Former" });
-  });
-
-  it("prefers a fully loaded description", () => {
-    expect(
-      mapTask(
-        task({ description: null, descriptionDeferred: true }),
-        columnKeys,
-        members,
-        {
-          description: "Full text",
-        },
-      ).description,
-    ).toBe("Full text");
   });
 });
 

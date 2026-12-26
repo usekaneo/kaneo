@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { JiraIssue, JiraStatus } from "./api-types.js";
 import { mapJiraProject } from "./project.js";
-import { BOARD_UNAVAILABLE_WARNING } from "./warnings.js";
 
 const BACKLOG: JiraStatus = {
   id: "1",
@@ -38,8 +37,8 @@ function issue(
 
 const ISSUES = [
   issue("10", DONE, { attachment: [{}], parent: { id: "11" } }),
-  issue("11", DOING, { labels: ["ux"] }),
-  issue("12", BACKLOG),
+  issue("11", DOING, { labels: ["ux"], attachment: [{}, {}] }),
+  issue("12", BACKLOG, { attachment: [{}], parent: { id: "998" } }),
   issue("13", TODO, {
     attachment: [],
     issuelinks: [
@@ -113,34 +112,9 @@ describe("mapJiraProject", () => {
       { sourceKey: "13", targetKey: "11", type: "blocks" },
     ]);
     expect(result.warnings).toEqual([
-      "1 issue has attachments, which are not imported.",
-      "1 parent or issue link points to another project, so it was not imported.",
+      "3 issues have attachments, which are not imported.",
+      "2 parent or issue links point to other projects, so they were not imported.",
     ]);
-  });
-
-  it("falls back to status columns and warns when the board was not shared", () => {
-    const result = project({ boardColumns: null, boardUnavailable: true });
-
-    expect(result.columns).toEqual([
-      { key: "2", name: "To Do", isFinal: false },
-      { key: "3", name: "In Progress", isFinal: false },
-      { key: "4", name: "Done", isFinal: true },
-    ]);
-    expect(result.tasks.map((task) => task.columnKey)).toEqual([
-      null,
-      "2",
-      "3",
-      "3",
-      "4",
-    ]);
-    expect(result.warnings).toContain(BOARD_UNAVAILABLE_WARNING);
-  });
-
-  it("uses statuses quietly when the project has no board", () => {
-    const result = project({ boardColumns: null, issues: [] });
-    expect(result.columns.map((column) => column.key)).toEqual(["2", "3", "4"]);
-    expect(result.tasks).toEqual([]);
-    expect(result.warnings).toEqual([]);
   });
 
   it("uses statuses when the board has no usable columns", () => {
@@ -149,6 +123,8 @@ describe("mapJiraProject", () => {
       issues: [],
     });
     expect(result.columns.map((column) => column.key)).toEqual(["2", "3", "4"]);
+    expect(result.tasks).toEqual([]);
+    expect(result.warnings).toEqual([]);
   });
 
   it("falls back to the key when the project has no name", () => {

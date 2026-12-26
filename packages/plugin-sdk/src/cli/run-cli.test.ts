@@ -156,19 +156,12 @@ describe("kaneo-plugin", () => {
       ".hidden { display: none; }\n.styled-card { display: grid; }\n@media (min-width: 48rem) { .md\\:flex { display: flex; } }\n",
     );
 
-    const problem = String.raw`dist/web/index.css defines class selectors that collide with Kaneo's own Tailwind classes: .hidden, .md\:flex. Plugin CSS loads into Kaneo's page, so these rules override Kaneo's layout. Set a Tailwind prefix with @import "tailwindcss/theme.css" layer(theme) prefix(kaneopluginstyled); and write classes as kaneopluginstyled:flex, or use namespaced class names such as .kaneopluginstyled-panel.`;
-    const message = `The build output is not a valid Kaneo plugin:\n  - ${problem}`;
-
-    const json = await run(["build", "--json"], folder, true);
-    expect(json).toEqual({
-      code: 1,
-      stdout: `${JSON.stringify({ error: message })}\n`,
-      stderr: "",
-    });
-
-    const human = await run(["build", "--human"], folder);
-    expect(human.code).toBe(1);
-    expect(human.stdout).not.toContain("error");
-    expect(human.stderr).toContain(`\nerror: ${message}\n`);
+    const result = await run(["build", "--json"], folder, true);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toBe("");
+    const { error } = JSON.parse(result.stdout);
+    expect(error).toContain("dist/web/index.css");
+    expect(error).toContain(String.raw`.hidden, .md\:flex`);
+    expect(error).toContain("prefix(kaneopluginstyled)");
   }, 60_000);
 });

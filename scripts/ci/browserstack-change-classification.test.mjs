@@ -99,18 +99,20 @@ function neutralJobs(id, attempt) {
     { conclusion: "success", head_sha: sha("b") },
   );
 }
+const validComparison = {
+  status: "ahead",
+  ahead_by: 1,
+  behind_by: 0,
+  total_commits: 1,
+  base_commit: { sha: sha("a") },
+  merge_base_commit: { sha: sha("a") },
+  commits: [{ sha: sha("b") }],
+  files: [{ filename: "docs/page.md", status: "modified" }],
+};
+
 function fakeApi({
   runs = [run()],
-  compare = {
-    status: "ahead",
-    ahead_by: 1,
-    behind_by: 0,
-    total_commits: 1,
-    base_commit: { sha: sha("a") },
-    merge_base_commit: { sha: sha("a") },
-    commits: [{ sha: sha("b") }],
-    files: [{ filename: "docs/page.md", status: "modified" }],
-  },
+  compare = validComparison,
   jobsById = new Map([[10, jobs()]]),
   mutate = () => {},
 } = {}) {
@@ -134,11 +136,18 @@ function fakeApi({
   };
 }
 
-test("fresh successful full baseline + complete docs/site/sponsor diff skips", async () => {
-  assert.deepEqual(
-    await classifyBrowserStack({ ...base, request: fakeApi() }),
-    { skip: true, reason: "validated-neutral-changes", baselineSha: sha("a") },
-  );
+test("fresh validation allows a docs change for bare and main-ref workflow paths", async () => {
+  for (const path of [
+    ".github/workflows/browserstack.yml",
+    ".github/workflows/browserstack.yml@refs/heads/main",
+  ]) {
+    const request = fakeApi({ runs: [run({ path })] });
+    assert.deepEqual(await classifyBrowserStack({ ...base, request }), {
+      skip: true,
+      reason: "validated-neutral-changes",
+      baselineSha: sha("a"),
+    });
+  }
 });
 
 test("the current run cannot supply its own baseline as a string ID", async () => {
@@ -149,57 +158,20 @@ test("the current run cannot supply its own baseline as a string ID", async () =
   assert.equal((await classifyBrowserStack({ ...base, request })).skip, false);
 });
 
-test("runtime/config/lock/mixed/hidden changes and unsafe rename run full", async () => {
-  for (const filename of [
-    "apps/api/main.ts",
-    "package.json",
-    "pnpm-lock.yaml",
-    "apps/site/.npmrc",
-    "apps/site/constants/other.json",
-  ]) {
-    const compare = {
-      status: "ahead",
-      ahead_by: 1,
-      behind_by: 0,
-      total_commits: 1,
-      base_commit: { sha: sha("a") },
-      merge_base_commit: { sha: sha("a") },
-      commits: [{ sha: sha("b") }],
-      files: [{ filename, status: "modified" }],
-    };
-    assert.equal(
-      (await classifyBrowserStack({ ...base, request: fakeApi({ compare }) }))
-        .skip,
-      false,
-      filename,
-    );
-  }
+test("runtime changes, bare paths and unsafe renames require full validation", async () => {
   for (const file of [
+    { filename: "apps/api/main.ts", status: "modified" },
     "docs/a.md",
-    null,
-    { filename: "docs/a.md" },
-    { filename: "docs/a.md", status: "renamed" },
-    { filename: "docs/a.md", status: "renamed", previous_filename: "" },
     {
       filename: "docs/a.md",
-      previous_filename: "apps/api/a.md",
       status: "renamed",
+      previous_filename: "apps/api/a.md",
     },
-    { filename: "docs/a.md", status: "copied" },
   ]) {
-    const compare = {
-      status: "ahead",
-      ahead_by: 1,
-      behind_by: 0,
-      total_commits: 1,
-      base_commit: { sha: sha("a") },
-      merge_base_commit: { sha: sha("a") },
-      commits: [{ sha: sha("b") }],
-      files: [file],
-    };
+    const compare = { ...validComparison, files: [file] };
+    const request = fakeApi({ compare });
     assert.equal(
-      (await classifyBrowserStack({ ...base, request: fakeApi({ compare }) }))
-        .skip,
+      (await classifyBrowserStack({ ...base, request })).skip,
       false,
     );
   }
@@ -267,23 +239,6 @@ test("a cheap green run can lead to a fresh actual full baseline", async () => {
   assert.equal((await classifyBrowserStack({ ...base, request })).skip, true);
 });
 
-test("real bare workflow paths and exact main-ref paths both identify full proof", async () => {
-  for (const path of [
-    ".github/workflows/browserstack.yml",
-    ".github/workflows/browserstack.yml@refs/heads/main",
-  ])
-    assert.equal(
-      (
-        await classifyBrowserStack({
-          ...base,
-          request: fakeApi({ runs: [run({ path })] }),
-        })
-      ).skip,
-      true,
-      path,
-    );
-});
-
 test("cancelled scheduled and failed manual runs force a replacement full run", async () => {
   const path = ".github/workflows/browserstack.yml@refs/heads/main";
   for (const event of ["schedule", "workflow_dispatch"])
@@ -320,35 +275,6 @@ test("mismatched push ref and non-numeric run identity cannot authorize a skip",
   }
 });
 
-test("inconsistent ahead count and explicit truncation stay full", async () => {
-  const compare = {
-    status: "ahead",
-    ahead_by: 1,
-    behind_by: 0,
-    total_commits: 1,
-    base_commit: { sha: sha("a") },
-    merge_base_commit: { sha: sha("a") },
-    commits: [{ sha: sha("b") }],
-    files: [{ filename: "docs/a.md", status: "modified" }],
-  };
-  for (const change of [
-    { ahead_by: 2 },
-    { truncated: true },
-    { incomplete_results: true },
-  ]) {
-    const request = fakeApi({
-      runs: [
-        run({ path: ".github/workflows/browserstack.yml@refs/heads/main" }),
-      ],
-      compare: { ...compare, ...change },
-    });
-    assert.equal(
-      (await classifyBrowserStack({ ...base, request })).skip,
-      false,
-    );
-  }
-});
-
 test("a missing HTTP status cannot authorize a skip", async () => {
   const api = fakeApi({
     runs: [run({ path: ".github/workflows/browserstack.yml@refs/heads/main" })],
@@ -363,14 +289,9 @@ test("a missing HTTP status cannot authorize a skip", async () => {
 test("manual and scheduled full validations can supply the actual baseline", async () => {
   for (const event of ["workflow_dispatch", "schedule"]) {
     const comparison = {
-      status: "ahead",
-      ahead_by: 1,
-      behind_by: 0,
-      total_commits: 1,
+      ...validComparison,
       base_commit: { sha: sha("c") },
       merge_base_commit: { sha: sha("c") },
-      commits: [{ sha: sha("b") }],
-      files: [{ filename: "docs/a.md", status: "modified" }],
     };
     const request = fakeApi({
       runs: [run({ id: 11, event, head_sha: sha("c") }), run()],
@@ -628,34 +549,32 @@ test("CLI reports fallback reasons while keeping credentials and payloads privat
   }
 });
 
-test("comparison divergence, incorrect revision/count, 300 files and empty files run full", async () => {
-  const valid = {
-    status: "ahead",
-    ahead_by: 1,
-    behind_by: 0,
-    total_commits: 1,
-    base_commit: { sha: sha("a") },
-    merge_base_commit: { sha: sha("a") },
-    commits: [{ sha: sha("b") }],
-    files: [{ filename: "docs/a.md", status: "modified" }],
-  };
+test("divergent, incomplete and inconsistent comparisons require full validation", async () => {
   const cases = [
-    { ...valid, status: "diverged", behind_by: 1 },
-    { ...valid, base_commit: { sha: sha("c") } },
-    { ...valid, merge_base_commit: { sha: sha("c") } },
-    { ...valid, total_commits: 251 },
-    { ...valid, total_commits: 2 },
-    { ...valid, commits: [{ sha: sha("c") }] },
+    { ...validComparison, ahead_by: 2 },
+    { ...validComparison, truncated: true },
+    { ...validComparison, incomplete_results: true },
+    { ...validComparison, status: "diverged", behind_by: 1 },
+    { ...validComparison, base_commit: { sha: sha("c") } },
+    { ...validComparison, merge_base_commit: { sha: sha("c") } },
     {
-      ...valid,
+      ...validComparison,
+      total_commits: 251,
+      ahead_by: 251,
+      commits: Array.from({ length: 251 }, () => ({ sha: sha("b") })),
+    },
+    { ...validComparison, total_commits: 2, ahead_by: 2 },
+    { ...validComparison, commits: [{ sha: sha("c") }] },
+    {
+      ...validComparison,
       files: Array.from({ length: 300 }, () => ({
         filename: "docs/a.md",
         status: "modified",
       })),
     },
-    { ...valid, files: [] },
+    { ...validComparison, files: [] },
     {
-      ...valid,
+      ...validComparison,
       files: [
         {
           filename: "docs/a.md",

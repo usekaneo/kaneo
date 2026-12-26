@@ -126,13 +126,8 @@ describe("resolveColumnKey", () => {
     CATEGORIES,
   );
 
-  it("uses the mapped column or the backlog", () => {
-    expect(resolveColumnKey(plan, "2", CATEGORIES)).toBe("column-2");
-    expect(resolveColumnKey(plan, "1", CATEGORIES)).toBeNull();
-    expect(resolveColumnKey(plan, undefined, CATEGORIES)).toBeNull();
-  });
-
   it("places statuses missing from the board by category", () => {
+    expect(resolveColumnKey(plan, undefined, CATEGORIES)).toBeNull();
     expect(resolveColumnKey(plan, "7", CATEGORIES)).toBe("column-3");
     expect(resolveColumnKey(plan, "4", CATEGORIES)).toBeNull();
     expect(resolveColumnKey(plan, "unknown", CATEGORIES)).toBeNull();

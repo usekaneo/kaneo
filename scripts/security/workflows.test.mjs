@@ -104,7 +104,7 @@ for (const version of [
     assert.notEqual(result.status, 0);
   });
 }
-test("image and chart version must match checked-out source", () => {
+test("release version must match the checked-out package manifest", () => {
   const version = JSON.parse(
     readFileSync(path.join(root, "package.json")),
   ).version;

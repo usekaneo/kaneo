@@ -134,8 +134,12 @@ const target = { project, board, boardCountInProject: 1 };
 describe("migrate (dry run)", () => {
   it("reports counts without calling Kaneo", async () => {
     const calls: Call[] = [];
+    const bundle = bundleWith({});
+    const [firstCard] = bundle.included.cards ?? [];
+    if (firstCard) firstCard.commentsTotal = 4;
+
     const [report] = await migrate({
-      planka: fakePlanka(bundleWith({})),
+      planka: fakePlanka(bundle),
       kaneo: fakeKaneo(calls),
       workspaceId: "ws_1",
       targets: [target],
@@ -147,22 +151,6 @@ describe("migrate (dry run)", () => {
     expect(report?.columns).toBe(2);
     expect(report?.tasks).toBe(1);
     expect(report?.skippedLists).toEqual(["Archive"]);
-  });
-
-  it("counts comments from the denormalized card total", async () => {
-    const bundle = bundleWith({});
-    const [firstCard] = bundle.included.cards ?? [];
-    if (firstCard) firstCard.commentsTotal = 4;
-
-    const [report] = await migrate({
-      planka: fakePlanka(bundle),
-      kaneo: fakeKaneo([]),
-      workspaceId: "ws_1",
-      targets: [target],
-      dryRun: true,
-      skipComments: false,
-    });
-
     expect(report?.comments).toBe(4);
   });
 });
@@ -273,34 +261,6 @@ describe("migrate (write)", () => {
     expect(report?.assignees).toBe(1);
   });
 
-  it("leaves the task unassigned when the member is not in the workspace", async () => {
-    const calls: Call[] = [];
-    await migrate({
-      planka: fakePlanka(
-        bundleWith({
-          cardMemberships: [{ cardId: "card1", userId: "pu9" }],
-          users: [
-            {
-              id: "pu9",
-              email: "nobody@example.com",
-              name: "Nobody",
-              username: null,
-            },
-          ],
-        }),
-      ),
-      kaneo: fakeKaneo(calls),
-      workspaceId: "ws_1",
-      targets: [target],
-      dryRun: false,
-      skipComments: false,
-    });
-
-    const task = calls.find((call) => call.method === "createTask")
-      ?.args[0] as { userId?: string };
-    expect(task.userId).toBeUndefined();
-  });
-
   it("skips cards that live in archive or trash lists", async () => {
     const calls: Call[] = [];
     const bundle = bundleWith({});
@@ -397,7 +357,7 @@ describe("migrate (write)", () => {
     expect(report?.warnings.join(" ")).toContain("PLANKA admin account");
   });
 
-  it("warns when the assignee is not in the target workspace", async () => {
+  it("leaves nonmembers unassigned and warns about them", async () => {
     const calls: Call[] = [];
     const [report] = await migrate({
       planka: fakePlanka(
@@ -420,6 +380,9 @@ describe("migrate (write)", () => {
       skipComments: false,
     });
 
+    const task = calls.find((call) => call.method === "createTask")
+      ?.args[0] as { userId?: string };
+    expect(task.userId).toBeUndefined();
     expect(report?.warnings.join(" ")).toContain("Invite those people");
   });
 
@@ -500,6 +463,10 @@ describe("migrate (write)", () => {
     });
 
     const comment = calls.find((call) => call.method === "createComment");
-    expect(comment?.args[2]).toBe("Sam");
+    expect(comment?.args).toEqual([
+      "t_1",
+      "Looks good\n\n_Originally posted on 2026-03-04._",
+      "Sam",
+    ]);
   });
 });

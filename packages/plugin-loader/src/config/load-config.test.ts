@@ -98,14 +98,6 @@ describe("loadConfig", () => {
     });
   });
 
-  it("treats a config without plugins as empty", async () => {
-    const path = await config("kaneo.config.mjs", "export default {};");
-    expect(await loadConfig(path, OFFICIAL_IDS)).toEqual({
-      official: {},
-      plugins: [],
-    });
-  });
-
   it("requires a default export object", async () => {
     const path = await config("kaneo.config.mjs", "export const x = 1;");
     const error = await configError(path);

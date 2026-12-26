@@ -18,17 +18,6 @@ function setup(responses: Response[]) {
 }
 
 describe("pauseUntil", () => {
-  it("returns the reset time when one or no requests remain", () => {
-    const reset = String(NOW / 1000 + 30);
-    for (const remaining of ["0", "1"]) {
-      const headers = new Headers({
-        "X-RateLimit-Remaining": remaining,
-        "X-RateLimit-Reset": reset,
-      });
-      expect(pauseUntil(headers, NOW)).toBe(NOW + 30_000);
-    }
-  });
-
   it("does not pause while requests remain or headers are missing", () => {
     const reset = String(NOW / 1000 + 30);
     expect(

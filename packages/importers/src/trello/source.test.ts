@@ -52,7 +52,7 @@ const boardContent: TrelloBoard = {
   cards: [
     {
       id: "c2",
-      idShort: 2,
+      idShort: 14,
       name: "Second",
       idList: "l-done",
       pos: 1,
@@ -222,10 +222,11 @@ describe("listProjects", () => {
         },
         {
           id: "b1",
-          name: "Errands",
+          name: "errands",
           url: "https://trello.com/b/1",
           idOrganization: null,
         },
+        { id: "b3", name: "Guest", idOrganization: "o-guest" },
       ],
       "/1/members/me/organizations": () => [{ id: "o1", displayName: "Acme" }],
     });
@@ -235,7 +236,8 @@ describe("listProjects", () => {
     );
 
     expect(await source.listProjects()).toEqual([
-      { id: "b1", name: "Errands", detail: "Personal" },
+      { id: "b1", name: "errands", detail: "Personal" },
+      { id: "b3", name: "Guest" },
       { id: "b2", name: "Website", detail: "Acme" },
     ]);
     const boardsCall = trello.calls.find(
@@ -303,7 +305,7 @@ describe("readProject", () => {
         },
         {
           key: "c2",
-          number: 2,
+          number: 14,
           columnKey: "l-done",
           title: "Second",
           description: "",
@@ -428,18 +430,6 @@ describe("readProject", () => {
       )
     ).readProject("b1", { includeComments: false });
     expect(project).toEqual(reference);
-  });
-
-  it("skips comment requests when comments are not wanted", async () => {
-    const trello = fakeTrello(boardRoutes());
-    const source = await connectTrello(
-      { apiKey: API_KEY, token: TOKEN },
-      { fetch: trello.fetch },
-    );
-
-    await source.readProject("b1", { includeComments: false });
-
-    expect(trello.paths()).not.toContain("/1/boards/b1/actions");
   });
 
   it("stops when the read is aborted", async () => {

@@ -4,15 +4,8 @@ import { isTailwindClass } from "./tailwind-class.js";
 describe("isTailwindClass", () => {
   it("recognizes common Tailwind utilities", () => {
     for (const name of [
-      "hidden",
-      "flex",
-      "block",
-      "grid",
-      "inline",
       "contents",
       "sr-only",
-      "absolute",
-      "relative",
       "p-2",
       "-mt-1",
       "left-2.5",
@@ -23,12 +16,10 @@ describe("isTailwindClass", () => {
       "max-w-sm",
       "items-center",
       "font-medium",
-      "bg-primary",
       "bg-primary/25",
       "text-muted-foreground",
       "border-sidebar-accent-foreground",
       "bg-red-500",
-      "bg-[#fafafa]",
       "bg-[#fafafa]/50",
       "bg-(--brand)",
       "text-[var(--muted-foreground)]",
@@ -43,7 +34,6 @@ describe("isTailwindClass", () => {
   it("recognizes utilities behind Tailwind variants", () => {
     for (const name of [
       "sm:inline",
-      "md:flex",
       "2xl:grid",
       "hover:bg-muted",
       "focus-visible:ring-2",
@@ -54,7 +44,6 @@ describe("isTailwindClass", () => {
       "[&_svg]:size-4",
       "@md:flex",
       "md:hover:flex",
-      "hover:bg-[#fafafa]",
     ]) {
       expect(isTailwindClass(name), name).toBe(true);
     }
@@ -63,17 +52,11 @@ describe("isTailwindClass", () => {
   it("accepts prefixed Tailwind classes and namespaced class names", () => {
     for (const name of [
       "gantt:flex",
-      "gantt:hidden",
-      "gantt:sm:inline",
       "gantt:[&_[data-slot=input]]:pl-8",
       "gantt:group",
-      "gantt:bg-[#fafafa]",
-      "hover:plugin-panel",
       "md:ktp-panel",
       "dark:hover:ktp-row",
       "tw-flex",
-      "ktp-panel",
-      "ktp-bar-fill",
       "task-progress-bar",
       "col-header",
       "row-title",

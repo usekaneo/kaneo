@@ -20,17 +20,14 @@ function fakeWatcher() {
 }
 
 describe("followWatcher", () => {
-  it("reports a finished rebuild", () => {
-    const { send, updates } = fakeWatcher();
-    send("START", "BUNDLE_START", "BUNDLE_END", "END");
-    expect(updates).toEqual([{ target: "node", error: null }]);
-  });
-
   it("reports a failed rebuild once, without a success after it", () => {
     const { send, updates } = fakeWatcher();
     send(
       "START",
-      { code: "ERROR", error: new Error("Unexpected token") },
+      {
+        code: "ERROR",
+        error: new Error("\u001b[31mUnexpected token\u001b[0m"),
+      },
       "END",
     );
     send("START", "BUNDLE_END", "END");

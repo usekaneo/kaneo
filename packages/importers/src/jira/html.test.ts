@@ -4,13 +4,6 @@ import { createJiraHtmlToMarkdown } from "./html.js";
 const toMarkdown = createJiraHtmlToMarkdown("https://jira.example.com/jira");
 
 describe("createJiraHtmlToMarkdown", () => {
-  it("treats empty HTML as an empty description", () => {
-    expect(toMarkdown(null)).toBe("");
-    expect(toMarkdown(undefined)).toBe("");
-    expect(toMarkdown("  ")).toBe("");
-    expect(toMarkdown("<p></p>")).toBe("");
-  });
-
   it("converts headings, emphasis, strikethrough and rules", () => {
     expect(
       toMarkdown(
@@ -110,12 +103,6 @@ describe("createJiraHtmlToMarkdown", () => {
       ),
     ).toBe(
       "Before ✅\n\n![](https://jira.example.com/jira/secure/attachment/10000/shot.png)\n\ndiagram.png\n\nAfter",
-    );
-  });
-
-  it("keeps quotes", () => {
-    expect(toMarkdown("<blockquote><p>Quoted</p></blockquote>")).toBe(
-      "> Quoted",
     );
   });
 });

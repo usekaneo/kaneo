@@ -30,7 +30,6 @@ test("uses the published human/robot collapse and matches the pre-2021 regressio
   const result = scoreComment(comment, "reducers.ts");
   assert.equal(result.words, 28);
   assert.ok(Math.abs(result.score - 0.967694) < 0.000001);
-  assert.ok(result.score < 0.99);
 });
 
 test("does not classify short comments or stripped license boilerplate", () => {

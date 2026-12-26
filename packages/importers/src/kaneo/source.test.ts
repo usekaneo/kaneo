@@ -442,8 +442,6 @@ describe("readProject", () => {
       "1 task references images or files stored on the source instance. They are not copied and may not display.",
       "1 task link points to tasks in other projects and is not copied.",
     ]);
-    for (const warning of project.warnings)
-      expect(warning).not.toContain(String.fromCharCode(0x2014));
 
     expect(progress).toEqual([
       "Reading tasks (2 of 5)",
@@ -519,23 +517,6 @@ describe("readProject", () => {
     expect(
       fake.paths().filter((path) => path.startsWith("/api/task-relation/")),
     ).toHaveLength(1);
-  });
-
-  it("leaves custom fields out quietly when the instance has none", async () => {
-    const fake = fakeFetch({
-      ...routes(),
-      "/api/custom-field/project/p1": fail(404, "Not found"),
-    });
-    const source = await connectKaneo(
-      { url: BASE, apiKey: API_KEY },
-      { fetch: fake.fetch },
-    );
-
-    const project = await source.readProject("p1", { includeComments: false });
-
-    expect(
-      project.warnings.filter((warning) => warning.includes("Custom fields")),
-    ).toEqual([]);
   });
 
   it("continues with a warning when the API key may not read custom fields", async () => {

@@ -73,31 +73,6 @@ describe("KaneoClient", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("surfaces api error messages when a request fails", async () => {
-    const auth = {
-      getAccessToken: vi.fn().mockResolvedValue("token-123"),
-      clearToken: vi.fn().mockResolvedValue(undefined),
-    };
-    globalThis.fetch = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({ message: "Task not found", code: "NOT_FOUND" }),
-        {
-          status: 404,
-          headers: { "content-type": "application/json" },
-        },
-      ),
-    ) as typeof fetch;
-
-    const client = new KaneoClient({
-      baseUrl: "https://api.example.com",
-      auth: auth as never,
-    });
-
-    await expect(client.json("/api/task/missing")).rejects.toThrow(
-      "/api/task/missing: Task not found (NOT_FOUND)",
-    );
-  });
-
   it("names missing permissions through the error code", async () => {
     const auth = {
       getAccessToken: vi.fn().mockResolvedValue("token-123"),

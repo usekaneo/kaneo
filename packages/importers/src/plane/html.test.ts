@@ -9,7 +9,6 @@ describe("createHtmlToMarkdown", () => {
   it("treats empty editor HTML as an empty description", () => {
     expect(toMarkdown(null)).toBe("");
     expect(toMarkdown("")).toBe("");
-    expect(toMarkdown("<p></p>")).toBe("");
     expect(toMarkdown('<p class="editor-paragraph-block"></p>')).toBe("");
     expect(toMarkdown("<p><br></p>")).toBe("");
   });

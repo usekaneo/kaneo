@@ -59,6 +59,12 @@ test("accepts a valid catalog", async () => {
     stdout: "catalog/index.json is valid (1 plugin listed)\n",
     stderr: "",
   });
+  const result = await check(["--json"], index);
+  assert.deepEqual(JSON.parse(result.stdout), {
+    ok: true,
+    plugins: 1,
+    problems: [],
+  });
 });
 
 test("lists problems on stderr and exits with 1", async () => {
@@ -95,19 +101,32 @@ test("reports an unreadable index", async () => {
 });
 
 test("checks every listed package on npm", async () => {
-  const second = { ...entry, package: "kaneo-plugin-missing" };
-  const index = await indexFile("remote.json", { plugins: [entry, second] });
-  const result = await check(["--remote"], index, {
-    "kaneo-plugin-example": { manifest: published },
+  const missing = { ...entry, package: "kaneo-plugin-missing" };
+  const unavailable = { ...entry, package: "kaneo-plugin-unavailable" };
+  const unverified = { ...entry, package: "kaneo-plugin-unverified" };
+  const index = await indexFile("remote.json", {
+    plugins: [entry, missing, unavailable, unverified],
   });
+  const views = {
+    "kaneo-plugin-example": { manifest: published },
+    "kaneo-plugin-unavailable": { error: "ETIMEDOUT" },
+    "kaneo-plugin-unverified": {
+      manifest: { ...published, name: unverified.package, dist: undefined },
+    },
+  };
+  const result = await check(["--remote"], index, views);
   assert.equal(result.code, 1);
   assert.equal(
     result.stdout,
     [
-      "catalog/index.json is valid (2 plugins listed)",
+      "catalog/index.json is valid (4 plugins listed)",
       "kaneo-plugin-example@1.0.0: OK",
       "kaneo-plugin-missing:",
       "  error: not found on npm",
+      "kaneo-plugin-unavailable:",
+      "  error: npm view failed: ETIMEDOUT",
+      "kaneo-plugin-unverified@1.0.0:",
+      "  warning: was published without npm provenance",
       "",
     ].join("\n"),
   );
@@ -116,16 +135,19 @@ test("checks every listed package on npm", async () => {
     "\nA listed package does not meet the requirements in catalog/README.md.\n",
   );
 
-  const json = await check(["--remote", "--json"], index, {
-    "kaneo-plugin-example": { manifest: published },
-  });
+  const json = await check(["--remote", "--json"], index, views);
   assert.equal(json.code, 1);
   const report = JSON.parse(json.stdout);
   assert.equal(report.ok, false);
   assert.deepEqual(
-    report.packages.map((result) => result.package),
-    ["kaneo-plugin-example", "kaneo-plugin-missing"],
+    report.packages.map((pkg) => pkg.package),
+    [entry.package, missing.package, unavailable.package, unverified.package],
   );
+  assert.equal(report.packages[1].version, null);
+  assert.deepEqual(report.packages[1].errors, ["not found on npm"]);
+  assert.deepEqual(report.packages[3].warnings, [
+    "was published without npm provenance",
+  ]);
 });
 
 test("rejects unknown flags", async () => {

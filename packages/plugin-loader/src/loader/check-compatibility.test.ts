@@ -8,10 +8,7 @@ const plugin = (engines: string | null) => ({
 });
 
 describe("checkCompatibility", () => {
-  it("accepts versions inside the range, including prereleases", () => {
-    expect(checkCompatibility(plugin(">=2.29 <3"), "2.29.3")).toEqual({
-      status: "ok",
-    });
+  it("accepts prereleases inside the range", () => {
     expect(checkCompatibility(plugin(">=2.29 <3"), "2.30.0-rc.1")).toEqual({
       status: "ok",
     });

@@ -38,17 +38,15 @@ describe("GanttToolbar", () => {
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByRole("searchbox")).toBeNull();
     expect(
-      screen.getByRole("heading", { level: 1, name: "title" }).className,
-    ).toBe("gantt:sr-only");
+      screen.getByRole("heading", { level: 1, name: "title" }),
+    ).toBeTruthy();
   });
 
-  it("keeps the jump-to-today button labeled when its text is hidden on phones", () => {
+  it("gives the jump-to-today button an accessible label and handles clicks", () => {
     const { onJumpToToday } = renderToolbar(true);
 
     const button = screen.getByRole("button", { name: "jumpToToday" });
-    expect(button.querySelector("span")?.className).toBe(
-      "gantt:hidden gantt:sm:inline",
-    );
+    expect(button.getAttribute("aria-label")).toBe("jumpToToday");
     fireEvent.click(button);
     expect(onJumpToToday).toHaveBeenCalledTimes(1);
   });

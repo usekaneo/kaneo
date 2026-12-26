@@ -2,16 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { normalizeKaneoUrl } from "./url.js";
 
 describe("normalizeKaneoUrl", () => {
-  it("keeps a plain instance URL", () => {
-    expect(normalizeKaneoUrl("https://cloud.kaneo.app")).toBe(
-      "https://cloud.kaneo.app",
-    );
-  });
-
-  it("strips a trailing /api and slashes", () => {
-    expect(normalizeKaneoUrl("https://cloud.kaneo.app/api/")).toBe(
-      "https://cloud.kaneo.app",
-    );
+  it("strips /api while keeping the instance subpath", () => {
     expect(normalizeKaneoUrl("https://example.com/kaneo/api")).toBe(
       "https://example.com/kaneo",
     );

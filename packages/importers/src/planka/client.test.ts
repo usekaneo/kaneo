@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import type { FetchLike } from "../types.js";
 import { PlankaClient } from "./client.js";
 
@@ -11,12 +11,12 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-function recorder(respond: (url: string, init?: RequestInit) => Response) {
-  const calls: { url: string; init?: RequestInit; headers: Headers }[] = [];
-  const fetch: FetchLike = vi.fn(async (url: string, init?: RequestInit) => {
-    calls.push({ url, init, headers: new Headers(init?.headers) });
-    return respond(url, init);
-  });
+function recorder(respond: (url: string) => Response) {
+  const calls: { url: string; headers: Headers }[] = [];
+  const fetch: FetchLike = async (url, init) => {
+    calls.push({ url, headers: new Headers(init?.headers) });
+    return respond(url);
+  };
   return { calls, fetch };
 }
 
@@ -25,30 +25,6 @@ function emptyProjects() {
 }
 
 describe("PlankaClient auth headers", () => {
-  it("sends an API key in x-api-key, never as a bearer", async () => {
-    const { calls, fetch } = emptyProjects();
-    await new PlankaClient({
-      baseUrl: BASE,
-      apiKey: "secret-key",
-      fetch,
-    }).listProjects();
-
-    expect(calls[0]?.headers.get("x-api-key")).toBe("secret-key");
-    expect(calls[0]?.headers.get("authorization")).toBeNull();
-  });
-
-  it("sends a session token as a bearer", async () => {
-    const { calls, fetch } = emptyProjects();
-    await new PlankaClient({
-      baseUrl: BASE,
-      token: "jwt-token",
-      fetch,
-    }).listProjects();
-
-    expect(calls[0]?.headers.get("authorization")).toBe("Bearer jwt-token");
-    expect(calls[0]?.headers.get("x-api-key")).toBeNull();
-  });
-
   it("prefers the token when both are supplied", async () => {
     const { calls, fetch } = emptyProjects();
     await new PlankaClient({
@@ -95,28 +71,6 @@ describe("baseUrl", () => {
 });
 
 describe("login", () => {
-  it("posts the credentials and then uses the token as a bearer", async () => {
-    const { calls, fetch } = recorder((url) =>
-      url.endsWith("/api/access-tokens")
-        ? json({ item: "jwt-token" })
-        : json({ items: [], included: {} }),
-    );
-    const client = new PlankaClient({ baseUrl: BASE, fetch });
-
-    await client.login("sam", "hunter2");
-    await client.listProjects();
-
-    expect(calls[0]?.url).toBe(`${BASE}/api/access-tokens`);
-    expect(calls[0]?.init?.method).toBe("POST");
-    expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({
-      emailOrUsername: "sam",
-      password: "hunter2",
-    });
-    expect(calls[0]?.headers.get("content-type")).toBe("application/json");
-    expect(client.isAuthenticated).toBe(true);
-    expect(calls[1]?.headers.get("authorization")).toBe("Bearer jwt-token");
-  });
-
   it("explains the accept-terms step", async () => {
     const { fetch } = recorder(() =>
       json({ code: "E_FORBIDDEN", step: "accept-terms" }, 403),

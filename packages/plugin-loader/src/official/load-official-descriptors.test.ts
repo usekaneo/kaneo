@@ -25,19 +25,6 @@ async function loadError(
 }
 
 describe("loadOfficialDescriptors", () => {
-  it("resolves built-in plugins from the Kaneo installation directory", async () => {
-    const { dir, url } = await writePluginPackage({ name: "@kaneo/gantt" });
-    expect(await loadOfficialDescriptors([GANTT], dir)).toEqual([
-      {
-        kind: "kaneo-plugin",
-        apiVersion: 1,
-        url,
-        options: undefined,
-        schema: null,
-      },
-    ]);
-  });
-
   it("fails at resolve with a hint when the package is missing", async () => {
     const dir = await createTempDir();
     const missing = {

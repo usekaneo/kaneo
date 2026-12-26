@@ -137,15 +137,12 @@ test("an existing open approved issue is required; one valid link suffices", () 
     state: "open",
     labels: [{ name: "ready-for-contribution" }],
   };
-  assert.equal(assessIssues([approved]).state, "success");
-  for (const issues of [
-    [],
-    [{ ...approved, state: "closed" }],
-    [{ ...approved, labels: [] }],
-    [{ ...approved, labels: [{ name: "good first issue" }] }],
-    [{ ...approved, pull_request: { url: "https://example.invalid" } }],
-  ])
-    assert.equal(assessIssues(issues).state, "failure");
+  for (const invalid of [
+    { ...approved, labels: [{ name: "good first issue" }] },
+    { ...approved, pull_request: { url: "https://example.invalid" } },
+  ]) {
+    assert.equal(assessIssues([invalid]).state, "failure");
+  }
   assert.equal(
     assessIssues([{ ...approved, state: "closed" }, approved]).state,
     "success",

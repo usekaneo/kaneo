@@ -64,18 +64,21 @@ describe("checkPlugins", () => {
       engines: ">=2.31 <3",
     });
     const broken = await writePluginPackage({
-      name: "kaneo-plugin-broken",
+      name: "@kaneo/gantt",
+      kaneo: { id: "gantt" },
       files: { "dist/server.js": "throw new Error('cannot load');\n" },
     });
     const fine = await writePluginPackage({ name: "kaneo-plugin-fine" });
 
+    const official = descriptor(broken.url);
     const results = await checkPlugins(
-      [incompatible.url, broken.url, fine.url].map((url) => descriptor(url)),
-      options,
+      [descriptor(incompatible.url), official, descriptor(fine.url)],
+      { ...options, official: new Set([official]) },
     );
 
     expect(results.map((result) => result.ok)).toEqual([false, false, true]);
     const [old, failed] = results;
+    expect(old).toMatchObject({ ok: false, official: false });
     expect(old?.ok === false && old.error.format()).toBe(
       [
         'Plugin "kaneo-plugin-old" failed at compatibility:',
@@ -85,33 +88,13 @@ describe("checkPlugins", () => {
     );
     expect(failed).toMatchObject({
       ok: false,
-      official: false,
-      error: { stage: "import", plugin: "kaneo-plugin-broken" },
-    });
-  });
-
-  it("reports a server plugin with a malformed settings schema", async () => {
-    const plugin = await writePluginPackage({
-      name: "kaneo-plugin-modes",
-      files: {
-        "dist/server.js":
-          "export default { kind: 'kaneo-server', apiVersion: 1, settings: { mode: { type: 'select', label: 'Mode' } }, setup() {} };\n",
+      official: true,
+      error: {
+        stage: "import",
+        plugin: "@kaneo/gantt",
+        hint: expect.stringContaining("official: { gantt: false }"),
       },
     });
-
-    const [result] = await checkPlugins([descriptor(plugin.url)], options);
-
-    expect(result).toMatchObject({
-      ok: false,
-      error: { stage: "import", plugin: "kaneo-plugin-modes" },
-    });
-    expect(result?.ok === false && result.error.format()).toBe(
-      [
-        'Plugin "kaneo-plugin-modes" failed at import:',
-        'The plugin\'s settings schema is invalid. Setting "mode" is a select without options.',
-        "Report this to the plugin's author.",
-      ].join("\n"),
-    );
   });
 
   it("reports an id that a built-in plugin already uses", async () => {

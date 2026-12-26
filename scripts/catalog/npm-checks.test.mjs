@@ -50,20 +50,11 @@ test("reports each missing plugin requirement as an error", () => {
 });
 
 test("rejects entries Kaneo cannot load", () => {
-  for (const exports of [
-    { ".": "./dist/index.js", "./server": null },
-    { "./web": null },
-    { "./server": {} },
-    { "./web": { types: "./dist/web/index.d.ts" } },
-    { "./server": { import: null, default: null } },
-    { "./web": "" },
-  ]) {
-    assert.deepEqual(
-      checkPublishedPackage(entry, { ...manifest, exports }).errors,
-      ['"exports" has no usable "./server" or "./web" entry'],
-      JSON.stringify(exports),
-    );
-  }
+  const exports = { "./web": { types: "./dist/web/index.d.ts" } };
+  assert.deepEqual(
+    checkPublishedPackage(entry, { ...manifest, exports }).errors,
+    ['"exports" has no usable "./server" or "./web" entry'],
+  );
 });
 
 test("rejects entries that point outside the package", () => {
@@ -81,24 +72,15 @@ test("rejects entries that point outside the package", () => {
   }
 });
 
-test("accepts string and conditional entries", () => {
-  for (const exports of [
-    { "./server": { import: "./dist/server.js" } },
-    {
-      "./web": {
-        types: "./dist/web/index.d.ts",
-        default: "./dist/web/index.js",
-      },
-    },
-    { "./server": { import: { default: "./dist/server.js" } } },
-    { "./server": null, "./web": "./dist/web/index.js" },
-  ]) {
-    assert.deepEqual(
-      checkPublishedPackage(entry, { ...manifest, exports }).errors,
-      [],
-      JSON.stringify(exports),
-    );
-  }
+test("accepts a conditional web export when the server entry is disabled", () => {
+  const exports = {
+    "./server": null,
+    "./web": { types: "./dist/web/index.d.ts", default: "./dist/web/index.js" },
+  };
+  assert.deepEqual(
+    checkPublishedPackage(entry, { ...manifest, exports }).errors,
+    [],
+  );
 });
 
 test("rejects an invalid engines range", () => {

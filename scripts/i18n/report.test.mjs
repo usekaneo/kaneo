@@ -106,26 +106,7 @@ test("check --fix adds missing keys and still fails for remaining extra keys", a
   assert.equal(JSON.parse(await readFile(file, "utf8")).web.welcome, "Welcome");
 });
 
-test("reports keys without a detected web reference as advisory", async (t) => {
-  const root = await createFixture(t, webSource);
-  const result = runReport(root);
-
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stderr, "");
-  assert.equal(
-    result.stdout,
-    "Keys with no detected web reference (review only):\n" +
-      "  - invitations:email.subject\n" +
-      "  - mobile:home.title\n" +
-      "  - site:hero.title\n" +
-      "Untranslated (still identical to en-US):\n" +
-      "  pl-PL: 1\n" +
-      "    - web:welcome\n",
-  );
-  await assertCatalogsUnchanged(root);
-});
-
-test("test fixtures do not count as calls in the shipped app", async (t) => {
+test("unused keys are advisory and ignore test fixtures", async (t) => {
   const root = await createFixture(t, webSource);
   for (const name of ["example.test.ts", "example.spec.tsx"]) {
     await writeFile(
@@ -134,9 +115,19 @@ test("test fixtures do not count as calls in the shipped app", async (t) => {
     );
   }
   const result = runReport(root);
-  assert.equal(result.status, 0, result.stdout);
-  assert.match(result.stdout, /mobile:home.title/u);
-  assert.doesNotMatch(result.stdout, /fakeKey|testKey/u);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stderr, "");
+  for (const key of [
+    "invitations:email.subject",
+    "mobile:home.title",
+    "site:hero.title",
+  ]) {
+    assert.ok(result.stdout.includes(key), key);
+  }
+  assert.match(result.stdout, /pl-PL: 1\s+- web:welcome/u);
+  assert.equal(result.stdout.match(/web:welcome/gu)?.length, 1);
+  assert.doesNotMatch(result.stdout, /fakeKey|testKey|web:taskCount/u);
+  await assertCatalogsUnchanged(root);
 });
 
 for (const { name, source, diagnostic } of [

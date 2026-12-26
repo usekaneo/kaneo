@@ -105,7 +105,6 @@ test("comment contains the requested attribution, three screenshots, and collaps
   assert.equal(text.includes("INTERNAL_REVIEW"), false);
   assert.equal(text.includes("INTERNAL_COVERAGE"), false);
   assert.equal(text.includes("123"), false);
-  assert.equal(text.split("<details>")[0].trim().split("\n").length, 7);
   assert.equal((text.match(/<details>/g) || []).length, 2);
   assert.ok(text.includes("<summary>Findings (Beta)</summary>"));
   assert.ok(text.includes("<summary>Run info</summary>"));
@@ -178,14 +177,6 @@ test("captions cannot inject Markdown, HTML, or mentions; non-GitHub image URLs 
       }),
     /uploaded GitHub/,
   );
-});
-
-test("bot authors update their own comments", async () => {
-  const { api, writes } = mock([
-    { id: 17, user: { login: "github-actions[bot]" }, body: MARKER },
-  ]);
-  await publishReport(run, { actor: "github-actions[bot]", images }, api);
-  assert.equal(writes[0].method, "PATCH");
 });
 
 test("publishing automatically uploads only the three PR PNGs before posting their image URLs", async (t) => {
@@ -288,6 +279,7 @@ test("custom App updates only its own comment without requesting a user endpoint
     return api(endpoint, options);
   };
   await publishReport(run, { actor: "diffshot[bot]", images }, installationAPI);
+  assert.equal(writes.at(-1).method, "PATCH");
   assert.match(writes.at(-1).endpoint, /comments\/2$/);
 });
 

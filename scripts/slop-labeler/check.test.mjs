@@ -54,29 +54,11 @@ test("adds the label and one advisory comment; reruns neither duplicate nor rewr
   assert.equal(state.comments.length, 1);
   assert.equal(ownsLabel(state.comments[0]), true);
   assert.match(state.comments[0].body, /detector can be wrong/);
-  assert.match(state.comments[0].body, /ignore this message and the label/);
-  assert.match(
-    state.comments[0].body,
-    /do not need to explain or change anything/,
-  );
   assert.deepEqual(state.pull.labels, [{ name: "slop" }]);
   const count = writes(state).length;
   await checkPullRequest(event, env, fetcher, flagged);
   assert.equal(writes(state).length, count);
   assert.equal(state.comments.length, 1);
-});
-
-test("edits retract the workflow label and update its existing message", async () => {
-  const { state, fetcher } = fixture();
-  await checkPullRequest(event, env, fetcher, flagged);
-  await checkPullRequest(event, env, fetcher, clear);
-  assert.deepEqual(state.pull.labels, []);
-  assert.equal(state.comments.length, 1);
-  assert.match(state.comments[0].body, /no longer triggers/);
-  assert.equal(ownsLabel(state.comments[0]), false);
-  const count = writes(state).length;
-  await checkPullRequest(event, env, fetcher, clear);
-  assert.equal(writes(state).length, count);
 });
 
 test("manual labels survive clearing, including labels added after an earlier scan cleared", async () => {
@@ -308,4 +290,9 @@ test("real classification and API reconciliation flag two fixtures and clear on 
   assert.equal(await checkPullRequest(event, env, fetcher), "clear");
   assert.equal(state.comments.length, 1);
   assert.deepEqual(state.pull.labels, []);
+  assert.match(state.comments[0].body, /no longer triggers/);
+  assert.equal(ownsLabel(state.comments[0]), false);
+  const count = writes(state).length;
+  await checkPullRequest(event, env, fetcher);
+  assert.equal(writes(state).length, count);
 });

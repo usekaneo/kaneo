@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { authorizeRequest } from "../request-policy.mjs";
+import { DEFAULT_MODEL } from "../vision-model.mjs";
 
 const event = {
   repository: { full_name: "usekaneo/kaneo" },
@@ -36,12 +37,17 @@ function mock({
 }
 
 test("new exact command authorizes write, maintain, and admin users using live permissions", async () => {
-  for (const permission of ["write", "maintain", "admin"]) {
-    const { api, calls } = mock({ permission });
-    const result = await authorizeRequest("issue_comment", event, api);
+  for (const [permission, body] of [
+    ["write", "/peekareq"],
+    ["maintain", "/peekareq"],
+    ["admin", " \n/peekareq\n "],
+  ]) {
+    const { api, calls } = mock({ permission, body });
+    const payload = { ...event, comment: { ...event.comment, body } };
+    const result = await authorizeRequest("issue_comment", payload, api);
     assert.equal(result.allowed, true);
     assert.equal(result.pr, 1719);
-    assert.equal(result.model, "qwen/qwen3.8-flash");
+    assert.equal(result.model, DEFAULT_MODEL);
     assert.equal(
       calls[1],
       "repos/usekaneo/kaneo/collaborators/maintainer/permission",
@@ -133,16 +139,6 @@ test("quoted commands, prefixes, extra arguments, and shell syntax do not start 
     );
     assert.equal(calls.length, 0);
   }
-});
-
-test("surrounding whitespace is allowed", async () => {
-  const payload = structuredClone(event);
-  payload.comment.body = " \n/peekareq\n ";
-  const { api } = mock({ body: payload.comment.body });
-  assert.equal(
-    (await authorizeRequest("issue_comment", payload, api)).allowed,
-    true,
-  );
 });
 
 test("bot comments, comment edits, ordinary issues, and other repositories are ignored", async () => {

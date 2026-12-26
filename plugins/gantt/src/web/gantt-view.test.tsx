@@ -218,6 +218,9 @@ describe("Gantt jump-to-today", () => {
 
     render(view());
 
+    expect(
+      screen.getByTestId("gantt-scroll-container").style.scrollPaddingLeft,
+    ).toBe("20rem");
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
     expect(scrollIntoView).toHaveBeenLastCalledWith(
       expect.objectContaining({ behavior: "auto", inline: "center" }),
@@ -308,22 +311,6 @@ describe("Gantt jump-to-today", () => {
     expect(scrollIntoView).toHaveBeenLastCalledWith(
       expect.objectContaining({ behavior: "auto", inline: "center" }),
     );
-  });
-
-  it("insets scroll-alignment by the task rail's width so a scrollIntoView center lands in the visible timeline", () => {
-    mockProjectWithTask(
-      makeTask({
-        id: "current-task",
-        title: "Ongoing work",
-        startDate: "2026-08-28",
-        dueDate: "2026-09-02",
-      }),
-    );
-
-    render(view());
-
-    const container = screen.getByTestId("gantt-scroll-container");
-    expect(container.style.scrollPaddingLeft).toBe("20rem");
   });
 });
 

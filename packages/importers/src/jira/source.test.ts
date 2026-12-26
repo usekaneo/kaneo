@@ -317,7 +317,7 @@ describe("connectJira", () => {
   it("uses a bearer token and REST API v2 on Data Center", async () => {
     const jira = fakeJira(serverRoutes());
     await connectJira(
-      { url: SERVER_URL, apiToken: TOKEN },
+      { url: SERVER_URL, apiToken: ` ${TOKEN} ` },
       { fetch: jira.fetch },
     );
 

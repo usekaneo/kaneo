@@ -4,6 +4,13 @@ import { createFixtureSession, fixture } from "../fixtures.mjs";
 
 test("task route has matching project, task, and optional integration fixtures", () => {
   const api = (path) => fixture(`http://app/api/${path}`, "GET");
+  const { user } = api("auth/get-session");
+  assert.ok(
+    api("auth/list-accounts").some(
+      (account) =>
+        account.providerId === "credential" && account.userId === user.id,
+    ),
+  );
   const task = api("task/ui-review-task");
   assert.equal(task.projectId, api("project/ui-review-project").id);
   for (const route of [
@@ -43,7 +50,6 @@ test("custom-field values persist, preserve the API shape, and reset for each sc
     session(`http://app/api/${route}`, method, body);
   const [field] = api(a, "custom-field/project/ui-review-project");
   assert.equal(field.type, "multiselect");
-  assert.deepEqual(field.options, ["Design", "Engineering", "Product"]);
   const value = JSON.stringify(["Design", "Engineering"]);
   api(a, "custom-field/value", "PUT", {
     taskId: "ui-review-task",

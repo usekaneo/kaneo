@@ -132,10 +132,11 @@ describe("GanttTaskBar", () => {
 
     expect(screen.queryByRole("button", { name: "resizeStart" })).toBeNull();
     expect(screen.queryByRole("button", { name: "resizeDue" })).toBeNull();
-    const inside = screen
+    const title = screen
       .getByRole("button", { name: "taskAriaLabel" })
       .querySelector("span");
-    expect(inside?.className).toContain("gantt:sr-only");
+    expect(title?.textContent).toBe("Short task");
+    expect(title?.classList.contains("gantt:sr-only")).toBe(true);
     const beside = container.querySelector<HTMLElement>(
       'span[aria-hidden="true"]',
     );
@@ -150,10 +151,11 @@ describe("GanttTaskBar", () => {
     );
 
     expect(container.querySelector('span[aria-hidden="true"]')).toBeNull();
-    const inside = screen
+    const title = screen
       .getByRole("button", { name: "taskAriaLabel" })
       .querySelector("span");
-    expect(inside?.className).not.toContain("gantt:sr-only");
+    expect(title?.textContent).toBe("Short task");
+    expect(title?.classList.contains("gantt:sr-only")).toBe(false);
   });
 
   it("keeps resize handles and the inline title on wide phone bars and on desktop", () => {

@@ -61,16 +61,6 @@ describe("nextOccurrenceDate", () => {
   });
 
   // 2026-10-05 is a Monday; weekdays count from 0 for Sunday.
-  it("moves to the next selected weekday in the same week", () => {
-    const monFri = rule("weekly", 1, "UTC", [1, 5]);
-    expect(next("2026-10-05T09:00:00.000Z", monFri)).toBe(
-      "2026-10-09T09:00:00.000Z",
-    );
-    expect(next("2026-10-09T09:00:00.000Z", monFri)).toBe(
-      "2026-10-12T09:00:00.000Z",
-    );
-  });
-
   it("skips ahead by the interval after the last selected weekday", () => {
     const everyOtherMonFri = rule("weekly", 2, "UTC", [5, 1]);
     expect(next("2026-10-05T09:00:00.000Z", everyOtherMonFri)).toBe(

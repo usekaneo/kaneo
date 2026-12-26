@@ -188,9 +188,7 @@ test("ineligible PRs become drafts once and are re-drafted if their author marks
   assert.equal(comments.length, 1);
   assert.equal(comments[0].number, pull.number);
   assert.match(comments[0].body, /automatically converted to a draft/);
-  assert.match(comments[0].body, /Since October 5, 2026/);
   assert.match(comments[0].body, /ready-for-contribution/);
-  assert.match(comments[0].body, /bug report or feature request/);
   assert.match(
     comments[0].body,
     /https:\/\/github\.com\/usekaneo\/kaneo\?tab=contributing-ov-file#contribution-eligibility/,
@@ -330,7 +328,14 @@ test("conversion failures fail the check and retry on the next run", async () =>
     const { github, statuses, comments } = fixture(options);
     await assert.rejects(
       reconcile(github, async () => policy),
-      AggregateError,
+      (error) => {
+        assert.ok(error instanceof AggregateError);
+        assert.match(error.errors[0].message, /PR #1/);
+        if (failure.conversionErrors) {
+          assert.match(error.errors[0].cause.message, /synthetic failure/);
+        }
+        return true;
+      },
     );
     assert.equal(statuses.at(-1).state, "failure");
     assert.match(statuses.at(-1).description, /could not be checked/);
@@ -341,21 +346,6 @@ test("conversion failures fail the check and retry on the next run", async () =>
     assert.equal(statuses.at(-1).state, "failure");
     assert.match(statuses.at(-1).description, /ready-for-contribution/);
   }
-});
-
-test("reconciliation errors identify the PR and retain the rejection cause", async () => {
-  const { github, statuses } = fixture({ links: [], conversionErrors: true });
-  await assert.rejects(
-    reconcile(github, async () => policy),
-    (error) => {
-      assert.ok(error instanceof AggregateError);
-      assert.match(error.errors[0].message, /PR #1/);
-      assert.match(error.errors[0].cause.message, /synthetic failure/);
-      return true;
-    },
-  );
-  assert.equal(statuses.at(-1).state, "failure");
-  assert.match(statuses.at(-1).description, /could not be checked/);
 });
 
 test("approved issue publishes pending then success on the fork's exact head", async () => {

@@ -46,23 +46,6 @@ describe("email instance name", () => {
     );
   });
 
-  it("inserts replacement tokens in an instance name literally", async () => {
-    setBrandNameResolver(async () => "Acme $&");
-    await sendMagicLinkEmail(
-      "member@example.test",
-      (name) => `Login for ${name}`,
-      {
-        magicLink: "https://example.test/sign-in",
-      },
-    );
-    expect(smtp.sendMail).toHaveBeenCalledWith(
-      expect.objectContaining({
-        subject: "Login for Acme $&",
-        html: expect.stringContaining("Acme $&amp;"),
-      }),
-    );
-  });
-
   it("resolves the password reset subject to a string using one name per send", async () => {
     const resolveName = vi
       .fn()
@@ -85,7 +68,11 @@ describe("email instance name", () => {
         html: expect.stringContaining("Acme $&amp;"),
       }),
     );
-    expect(smtp.sendMail.mock.calls[0]?.[0].html).toContain("Upgrade Kaneo");
+    const html = smtp.sendMail.mock.calls[0]?.[0].html;
+    expect(html).toContain("Upgrade Kaneo");
+    expect(html).toContain('lang="de"');
+    expect(html).toContain("Passwort zurücksetzen");
+    expect(html).toContain('href="https://example.test/reset"');
   });
 
   it("uses the same name in the body and subject across concurrent sends", async () => {

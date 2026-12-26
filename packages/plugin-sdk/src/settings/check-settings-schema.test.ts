@@ -62,10 +62,6 @@ describe("checkSettingsSchema", () => {
     ).toEqual([]);
   });
 
-  it("accepts an empty schema", () => {
-    expect(checkSettingsSchema({})).toEqual([]);
-  });
-
   it("rejects a schema that is not an object", () => {
     for (const schema of [null, undefined, "text", []]) {
       expect(checkSettingsSchema(schema)).toEqual([

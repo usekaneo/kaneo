@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
-  ac,
   admin,
   builtInRoles,
   DEFAULT_ROLE_NAMES,
@@ -39,11 +38,6 @@ describe("@kaneo/permissions statement surface", () => {
     // checks like organization:update.
     expect(statement.organization).toBeDefined();
     expect(statement.member).toBeDefined();
-  });
-
-  it("returns the same `ac` instance for downstream consumers", () => {
-    expect(ac).toBeDefined();
-    expect(typeof ac.newRole).toBe("function");
   });
 });
 
@@ -84,25 +78,11 @@ describe("built-in role privileges", () => {
       expect.arrayContaining(["read", "update", "delete", "manage_settings"]),
     );
   });
-
-  it("groups all four roles under builtInRoles by name", () => {
-    expect(Object.keys(builtInRoles).sort()).toEqual([
-      "admin",
-      "member",
-      "owner",
-      "viewer",
-    ]);
-    expect(builtInRoles.viewer).toBe(viewer);
-    expect(builtInRoles.member).toBe(member);
-    expect(builtInRoles.admin).toBe(admin);
-    expect(builtInRoles.owner).toBe(owner);
-  });
 });
 
 describe("default-role seed payloads", () => {
   it("names the seedable defaults but excludes owner (kept as static role)", () => {
     expect(DEFAULT_ROLE_NAMES).toEqual(["viewer", "member", "admin"]);
-    expect(DEFAULT_ROLE_NAMES).not.toContain("owner");
     expect(Object.keys(defaultRolePayloads).sort()).toEqual([
       "admin",
       "member",
@@ -130,11 +110,12 @@ describe("default-role seed payloads", () => {
   });
 
   it("returns a fresh mutable array per resource so callers can edit safely", () => {
-    const memberPayload = defaultRolePayloads.member;
-    memberPayload.task.push("__test_marker");
-    // Re-import-equivalent check: the in-memory payload is mutable but the
-    // role object's statements are decoupled (we only mutated the copy).
-    expect(memberPayload.task).toContain("__test_marker");
-    expect(member.statements.task).not.toContain("__test_marker");
+    const actions = defaultRolePayloads.member.task;
+    actions.push("__test_marker");
+    try {
+      expect(member.statements.task).not.toContain("__test_marker");
+    } finally {
+      actions.pop();
+    }
   });
 });

@@ -407,11 +407,16 @@ describe("readProject", () => {
   it("falls back to /issues/ on older self-hosted builds and reads comments", async () => {
     const plane = fakePlane(
       baseRoutes({
-        [`${PROJECT}/issues/`]: page([
-          workItem("w1"),
-          workItem("w2", { sort_order: 2000 }),
-          workItem("w3", { sort_order: 3000 }),
-        ]),
+        [`${PROJECT}/issues/`]: (url: URL) =>
+          url.searchParams.get("cursor")
+            ? page([
+                workItem("w2", { sort_order: 2000 }),
+                workItem("w3", { sort_order: 3000 }),
+              ])
+            : page(
+                [workItem("w1"), workItem("w2", { sort_order: 2000 })],
+                "next",
+              ),
         [`${PROJECT}/issues/w1/comments/`]: (url: URL) =>
           url.searchParams.get("cursor")
             ? page([
@@ -501,7 +506,7 @@ describe("readProject", () => {
                 id: "u-jane",
                 display_name: "jane",
                 first_name: "Jane",
-                last_name: "Doe",
+                last_name: "",
               },
             ],
           }),
@@ -518,7 +523,7 @@ describe("readProject", () => {
       call.url.pathname.endsWith("/work-items/"),
     );
     expect(itemCall?.url.searchParams.get("expand")).toBe("assignees");
-    expect(result.tasks[0]?.assignee).toEqual({ name: "Jane Doe" });
+    expect(result.tasks[0]?.assignee).toEqual({ name: "Jane" });
     expect(result.warnings).toContain(
       "Plane did not share the project member list with this token, so some assignee emails may be missing.",
     );

@@ -18,38 +18,24 @@ function createServerMock() {
 
   return {
     server: {
-      registerTool: vi.fn(
-        (
-          name: string,
-          config: RegisteredTool["config"],
-          handler: RegisteredTool["handler"],
-        ) => {
-          tools.set(name, { name, config, handler });
-        },
-      ),
+      registerTool(
+        name: string,
+        config: RegisteredTool["config"],
+        handler: RegisteredTool["handler"],
+      ) {
+        tools.set(name, { name, config, handler });
+      },
     },
     tools,
   };
 }
 
 describe("registerTools", () => {
-  it("registers the MCP tools", () => {
+  it("sets the read-only hint only on tools that read data", () => {
     const { server, tools } = createServerMock();
     const client = { json: vi.fn() };
 
     registerTools(server as never, { client: client as never });
-
-    expect(server.registerTool).toHaveBeenCalled();
-    expect(server.registerTool).toHaveBeenCalledWith(
-      "whoami",
-      expect.any(Object),
-      expect.any(Function),
-    );
-    expect(server.registerTool).toHaveBeenCalledWith(
-      "update_task",
-      expect.any(Object),
-      expect.any(Function),
-    );
 
     const readOnlyTools = [
       "whoami",
@@ -282,6 +268,7 @@ describe("registerTools", () => {
         .mockResolvedValueOnce({
           title: "Draft spec",
           description: "Write docs",
+          userId: "assignee-1",
           dueDate: "2026-04-05T17:00:00Z",
           dueDateTimeZone: "Asia/Bangkok",
           status: "open",
@@ -311,6 +298,7 @@ describe("registerTools", () => {
       expect.objectContaining({
         title: "Draft spec",
         description: "Write docs",
+        userId: "assignee-1",
         dueDate: "2026-04-05T17:00:00Z",
         dueDateTimeZone: "Asia/Bangkok",
         status: "done",
@@ -443,8 +431,9 @@ describe("registerTools", () => {
 
   it.each([
     [["Frontend", "API"], '["Frontend","API"]'],
-    [5, "5"],
-    [true, "true"],
+    [[], ""],
+    [3.5, "3.5"],
+    [false, "false"],
     ["2026-10-17", "2026-10-17"],
     [null, ""],
   ])("sets custom field value %j as %j", async (value, encoded) => {

@@ -12,20 +12,15 @@ const toMarkdown = createJiraHtmlToMarkdown("https://acme.atlassian.net");
 
 describe("mapPriority", () => {
   it.each([
-    ["Highest", "urgent"],
     ["Blocker", "urgent"],
     ["critical", "urgent"],
-    ["High", "high"],
     ["Major", "high"],
-    ["Medium", "medium"],
-    ["Low", "low"],
     ["Minor", "low"],
     ["Lowest", "low"],
     [" Trivial ", "low"],
     ["P1", "no-priority"],
     ["constructor", "no-priority"],
     [null, "no-priority"],
-    [undefined, "no-priority"],
   ])("maps %j to %s", (name, expected) => {
     expect(mapPriority(name)).toBe(expected);
   });
@@ -33,12 +28,10 @@ describe("mapPriority", () => {
 
 describe("issueNumber", () => {
   it.each([
-    ["ABC-123", 123],
     ["MY_PROJ-7", 7],
+    [null, undefined],
     ["A1-0", undefined],
     ["ABC", undefined],
-    ["", undefined],
-    [null, undefined],
     ["ABC-99999999999999999999", undefined],
   ])("reads the number of %j", (key, expected) => {
     expect(issueNumber(key)).toBe(expected);

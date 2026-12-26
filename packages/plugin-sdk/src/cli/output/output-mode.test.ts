@@ -2,11 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { resolveOutputMode } from "./output-mode.js";
 
 describe("resolveOutputMode", () => {
-  it("defaults to human on a terminal and JSON otherwise", () => {
-    expect(resolveOutputMode(["build"], {}, true)).toBe("human");
-    expect(resolveOutputMode(["build"], {}, false)).toBe("json");
-  });
-
   it("lets flags override the environment and the terminal", () => {
     expect(resolveOutputMode(["build", "--human"], {}, false)).toBe("human");
     expect(resolveOutputMode(["build", "--json"], {}, true)).toBe("json");

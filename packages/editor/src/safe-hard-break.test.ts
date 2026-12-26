@@ -3,16 +3,9 @@ import StarterKit from "@tiptap/starter-kit";
 import { describe, expect, it } from "vite-plus/test";
 import { SafeHardBreak } from "./safe-hard-break";
 
-function buildEditor(options: {
-  editable: boolean;
-  content?: object;
-  useSafe?: boolean;
-}) {
-  const extensions = options.useSafe
-    ? StarterKit.configure({ hardBreak: false })
-    : StarterKit;
+function buildEditor(options: { editable: boolean; content?: object }) {
   return new Editor({
-    extensions: options.useSafe ? [extensions, SafeHardBreak] : [extensions],
+    extensions: [StarterKit.configure({ hardBreak: false }), SafeHardBreak],
     content: options.content ?? {
       type: "doc",
       content: [{ type: "paragraph" }],
@@ -35,7 +28,7 @@ function fireShiftEnter(editor: Editor): boolean {
 
 describe("SafeHardBreak (Fixes KANEO-WEB-6)", () => {
   it("treats Shift+Enter as a no-op in a readOnly editor and does not throw", () => {
-    const editor = buildEditor({ editable: false, useSafe: true });
+    const editor = buildEditor({ editable: false });
     const before = editor.getJSON();
 
     expect(() => {
@@ -53,7 +46,6 @@ describe("SafeHardBreak (Fixes KANEO-WEB-6)", () => {
   it("inserts a hardBreak on Shift+Enter in an editable editor", () => {
     const editor = buildEditor({
       editable: true,
-      useSafe: true,
       content: {
         type: "doc",
         content: [
@@ -78,21 +70,6 @@ describe("SafeHardBreak (Fixes KANEO-WEB-6)", () => {
     );
     expect(containsHardBreak).toBe(true);
     expect(containsHello).toBe(true);
-    editor.destroy();
-  });
-
-  it("documents the upstream readOnly keymap behavior that SafeHardBreak replaces", () => {
-    // Upstream HardBreak's keymap runs regardless of `editor.isEditable` and
-    // builds a `tr.replaceSelectionWith` transaction. In real comment-editor
-    // and task-description editors this transaction can throw
-    // `TransformError: Invalid content for node paragraph`
-    // (KANEO-WEB-6). SafeHardBreak replaces the keymap so the throw never
-    // occurs. In this isolated schema the upstream path happens to succeed,
-    // so we instead assert that the readOnly document stays unchanged.
-    const editor = buildEditor({ editable: false, useSafe: false });
-    const before = editor.getJSON();
-    fireShiftEnter(editor);
-    expect(editor.getJSON()).toEqual(before);
     editor.destroy();
   });
 });

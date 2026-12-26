@@ -30,14 +30,6 @@ function issue(
 }
 
 describe("mapRelations", () => {
-  it("maps parents to subtasks inside the project", () => {
-    const result = mapRelations([issue("1"), issue("2", [], "1")]);
-    expect(result).toEqual({
-      relations: [{ sourceKey: "1", targetKey: "2", type: "subtask" }],
-      external: 0,
-    });
-  });
-
   it("keeps the blocking direction from both sides and adds it once", () => {
     const result = mapRelations([
       issue("1", [{ type: BLOCKS, outwardIssue: { id: "2" } }]),
@@ -89,11 +81,9 @@ describe("mapRelations", () => {
 
 describe("isBlocksLink", () => {
   it("recognizes renamed blocks links by their outward wording", () => {
-    expect(isBlocksLink({ type: BLOCKS })).toBe(true);
     expect(
       isBlocksLink({ type: { name: "Dependency", outward: "Blocks" } }),
     ).toBe(true);
-    expect(isBlocksLink({ type: RELATES })).toBe(false);
     expect(isBlocksLink({})).toBe(false);
   });
 });

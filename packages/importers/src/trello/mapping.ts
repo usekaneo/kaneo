@@ -92,7 +92,7 @@ export function mapLabel(label: TrelloLabel): ImportedLabel {
   };
 }
 
-export function cardCreatedAt(cardId: string): string | undefined {
+function cardCreatedAt(cardId: string): string | undefined {
   if (!TRELLO_ID.test(cardId)) return undefined;
   const seconds = Number.parseInt(cardId.slice(0, 8), 16);
   return seconds > 0 ? new Date(seconds * 1000).toISOString() : undefined;

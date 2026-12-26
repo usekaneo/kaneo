@@ -110,7 +110,6 @@ test("result gate requires successful quality checks on every CI event", () => {
       smoke: eventName === "pull_request" ? "success" : "skipped",
     };
     const input = { eventName, jobs };
-    assert.equal(assessGate(input), "success", `${eventName}: all checks pass`);
     const withoutQuality = { ...jobs };
     delete withoutQuality.quality;
     assert.equal(

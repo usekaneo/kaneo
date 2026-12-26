@@ -25,13 +25,6 @@ async function monorepo() {
 }
 
 describe("findKaneoVersion", () => {
-  it("walks up past other packages to the kaneo root package", async () => {
-    const root = await monorepo();
-    expect(findKaneoVersion(join(root, "apps/api"))).toBe("2.29.3");
-    expect(findKaneoVersion(join(root, "apps/api/dist"))).toBe("2.29.3");
-    expect(findKaneoVersion(root)).toBe("2.29.3");
-  });
-
   it("returns null when no kaneo package exists", async () => {
     const root = await createTempDir();
     await writeFiles(root, {

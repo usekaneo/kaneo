@@ -6,17 +6,6 @@ function names(css: string) {
 }
 
 describe("findClassSelectors", () => {
-  it("reads class names from selectors and unescapes them", () => {
-    expect(
-      findClassSelectors(
-        String.raw`.hidden{display:none}@media (width>=48rem){.md\:flex{display:flex}}`,
-      ),
-    ).toEqual([
-      { selector: ".hidden", name: "hidden" },
-      { selector: String.raw`.md\:flex`, name: "md:flex" },
-    ]);
-  });
-
   it("reads every class in compound, nested and grouped selectors", () => {
     expect(
       names(

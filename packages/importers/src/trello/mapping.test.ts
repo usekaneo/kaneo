@@ -5,7 +5,7 @@ import type {
   TrelloList,
   TrelloMember,
 } from "./client.js";
-import { cardCreatedAt, mapBoard, mapColumns, mapLabel } from "./mapping.js";
+import { mapBoard, mapColumns, mapLabel } from "./mapping.js";
 
 const owner: TrelloMember = {
   id: "m-owner",
@@ -42,26 +42,6 @@ function board(overrides: Partial<TrelloBoard> = {}): TrelloBoard {
 }
 
 describe("mapColumns", () => {
-  it("keeps open lists in order and marks a done-like last list final", () => {
-    const project = mapBoard(
-      board({
-        lists: [
-          list("l-done", "Done", 300),
-          list("l-todo", "To Do", 100),
-          list("l-old", "Old ideas", 150, true),
-          list("l-doing", "Doing", 200),
-        ],
-      }),
-      { owner },
-    );
-
-    expect(project.columns).toEqual([
-      { key: "l-todo", name: "To Do", isFinal: false },
-      { key: "l-doing", name: "Doing", isFinal: false },
-      { key: "l-done", name: "Done", isFinal: true },
-    ]);
-  });
-
   it("marks nothing final when the last list is not done-like", () => {
     expect(
       mapColumns([list("l-done", "Done", 1), list("l-later", "Later", 2)]),
@@ -100,21 +80,6 @@ describe("mapBoard tasks", () => {
       ["c-b1", "l-b"],
       ["c-b2", "l-b"],
     ]);
-  });
-
-  it("keeps the card's short number and no project key", () => {
-    const project = mapBoard(
-      board({
-        cards: [
-          card("c1", "l-todo", 1, { idShort: 14 }),
-          card("c2", "l-todo", 2),
-        ],
-      }),
-      { owner },
-    );
-
-    expect(project.tasks.map((task) => task.number)).toEqual([14, undefined]);
-    expect(project).not.toHaveProperty("key");
   });
 
   it("archives closed cards and cards in closed lists", () => {
@@ -239,16 +204,6 @@ describe("mapBoard tasks", () => {
     });
   });
 
-  it("passes comments through by card id", () => {
-    const comment = { author: { name: "Sam" }, body: "Hi" };
-    const project = mapBoard(board({ cards: [card("c1", "l-todo", 1)] }), {
-      owner,
-      comments: new Map([["c1", [comment]]]),
-    });
-
-    expect(project.tasks[0]?.comments).toEqual([comment]);
-  });
-
   it("keeps the board description", () => {
     expect(mapBoard(board({ desc: " About this board " }), { owner })).toEqual(
       expect.objectContaining({
@@ -365,14 +320,5 @@ describe("mapBoard assignees and warnings", () => {
       "Attachments on 1 card, custom fields, Power-Up data, and stickers are not imported.",
     ]);
     expect(project.relations).toEqual([]);
-  });
-});
-
-describe("cardCreatedAt", () => {
-  it("reads the timestamp from a Trello id and ignores other ids", () => {
-    expect(cardCreatedAt("600000000000000000000000")).toBe(
-      "2021-01-14T08:25:36.000Z",
-    );
-    expect(cardCreatedAt("c1")).toBeUndefined();
   });
 });

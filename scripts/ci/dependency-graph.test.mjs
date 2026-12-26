@@ -279,45 +279,7 @@ test("one stable snapshot contains two distinct manifests at the same commit", (
   );
 });
 
-test("actual root and e2e locks cover every main-document package with valid payloads", async () => {
-  const actual = Object.fromEntries(
-    await Promise.all(
-      lockPaths.map(async (path) => [path, await readFile(path, "utf8")]),
-    ),
-  );
-  const snapshot = buildSnapshot(actual, context);
-  assertPayload(snapshot);
-  for (const path of lockPaths) {
-    const documents = parseAllDocuments(actual[path]).map((document) =>
-      document.toJS(),
-    );
-    const lock = documents.find((document) => document.settings);
-    assert.ok(lock);
-    const expected = [
-      ...new Set(
-        Object.keys(lock.packages).map((key) => packageIdentity(key).purl),
-      ),
-    ].sort();
-    assert.deepEqual(
-      Object.keys(snapshot.manifests[path].resolved).sort(),
-      expected,
-    );
-  }
-  for (const name of ["qs", "node-forge", "deepmerge"]) {
-    assert.ok(
-      Object.keys(snapshot.manifests[lockPaths[0]].resolved).some((key) =>
-        key.startsWith(`pkg:npm/${name}@`),
-      ),
-    );
-  }
-  assert.ok(
-    Object.keys(snapshot.manifests[lockPaths[1]].resolved).some((key) =>
-      key.startsWith("pkg:npm/browserstack-node-sdk@"),
-    ),
-  );
-});
-
-test("CLI dry-run builds the real payload without networking or file writes", async (t) => {
+test("CLI dry-run covers every package from both lockfiles without networking", async () => {
   // Node's test runner also uses stdout for its binary protocol. Capture a
   // separate CLI process instead of intercepting that protocol in this worker.
   const code = `
@@ -336,11 +298,35 @@ test("CLI dry-run builds the real payload without networking or file writes", as
       maxBuffer: 16 * 1024 * 1024,
     },
   );
-  assertPayload(JSON.parse(output));
+  const snapshot = JSON.parse(output);
+  const actual = Object.fromEntries(
+    await Promise.all(
+      lockPaths.map(async (path) => [path, await readFile(path, "utf8")]),
+    ),
+  );
+  assertPayload(snapshot);
+  for (const path of lockPaths) {
+    const documents = parseAllDocuments(actual[path]).map((document) =>
+      document.toJS(),
+    );
+    const lock = documents.find((document) => document.settings);
+    assert.ok(lock);
+    const expected = [
+      ...new Set(
+        Object.keys(lock.packages).map((key) => packageIdentity(key).purl),
+      ),
+    ].sort();
+    assert.deepEqual(
+      Object.keys(snapshot.manifests[path].resolved).sort(),
+      expected,
+    );
+  }
+});
+
+test("submission rejects untrusted branches and pull requests before networking", async (t) => {
   const network = t.mock.method(globalThis, "fetch", () => {
     throw new Error("Unexpected network access");
   });
-  assert.equal(network.mock.callCount(), 0);
   await assert.rejects(
     main(["--submit"], {
       GITHUB_SHA: context.sha,

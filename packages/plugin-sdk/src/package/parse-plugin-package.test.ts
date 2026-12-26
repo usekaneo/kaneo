@@ -5,9 +5,6 @@ import { derivePluginId } from "./plugin-id.js";
 describe("derivePluginId", () => {
   it("turns scoped package names into url-safe ids", () => {
     expect(derivePluginId("@acme/kaneo-reports")).toBe("acme-kaneo-reports");
-    expect(derivePluginId("kaneo-plugin-progress")).toBe(
-      "kaneo-plugin-progress",
-    );
     expect(derivePluginId("@Org/My.Plugin")).toBe("org-my-plugin");
   });
 });

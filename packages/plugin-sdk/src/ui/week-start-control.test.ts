@@ -8,7 +8,7 @@ afterEach(() => {
   delete host[PLUGIN_HOST_GLOBAL];
 });
 
-it("renders Kaneo's week start control", () => {
+it("delegates to the host's week start control", () => {
   const HostWeekStartControl = () => null;
   host[PLUGIN_HOST_GLOBAL] = { ui: { WeekStartControl: HostWeekStartControl } };
 

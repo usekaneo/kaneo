@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { FetchLike } from "../types.js";
 import type { LinearComment, LinearIssue } from "./client.js";
-import { INVALID_API_KEY_MESSAGE } from "./graphql.js";
 import { connectLinear } from "./source.js";
 
 const API_KEY = "lin_api_secret";
@@ -119,6 +118,7 @@ const ISSUES_PAGE_1 = [
   issue("i-1", {
     number: 1,
     title: "Ship importer",
+    description: "Steps:\n\n- open app",
     priority: 1,
     state: { id: "doing" },
     sortOrder: 2,
@@ -219,25 +219,6 @@ describe("connectLinear", () => {
     expect(api.calls).toHaveLength(0);
   });
 
-  it("explains an invalid API key", async () => {
-    const fetch: FetchLike = async () =>
-      new Response(
-        JSON.stringify({
-          errors: [
-            {
-              message: "Authentication required, not authenticated",
-              extensions: { code: "AUTHENTICATION_ERROR" },
-            },
-          ],
-        }),
-        { status: 400, headers: { "Content-Type": "application/json" } },
-      );
-
-    await expect(connectLinear({ apiKey: API_KEY }, { fetch })).rejects.toThrow(
-      INVALID_API_KEY_MESSAGE,
-    );
-  });
-
   it("lists teams across pages with their key and issue count", async () => {
     const api = linearApi();
     const source = await connectLinear(
@@ -297,7 +278,7 @@ describe("connectLinear", () => {
         number: 1,
         columnKey: "doing",
         title: "Ship importer",
-        description: "",
+        description: "Steps:\n\n- open app",
         priority: "urgent",
         createdAt: "2024-01-01T00:00:00.000Z",
         assignee: { name: "Ada Lovelace", email: "ada@example.com" },

@@ -34,7 +34,7 @@ const FINAL_STATE_GROUPS = new Set(["completed", "cancelled"]);
 
 const FALLBACK_LABEL_COLOR = "#6b7280";
 
-export const MEMBERS_WARNING =
+const MEMBERS_WARNING =
   "Plane did not share the project member list with this token, so some assignee emails may be missing.";
 
 const PRIORITIES: Record<string, ImportedPriority> = {

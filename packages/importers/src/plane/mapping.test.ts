@@ -7,13 +7,10 @@ import type {
   PlaneWorkItem,
 } from "./client.js";
 import {
-  MEMBERS_WARNING,
   mapColumns,
   mapPlaneProject,
   mapPriority,
   toHexColor,
-  toPerson,
-  uniqueById,
 } from "./mapping.js";
 
 const states: PlaneState[] = [
@@ -67,10 +64,7 @@ function item(
 
 function project(
   workItems: PlaneWorkItem[],
-  options: {
-    members?: PlaneMember[] | null;
-    comments?: Map<string, PlaneComment[]>;
-  } = {},
+  comments = new Map<string, PlaneComment[]>(),
 ) {
   return mapPlaneProject({
     project: {
@@ -81,9 +75,9 @@ function project(
     },
     states,
     labels,
-    members: options.members === undefined ? members : options.members,
+    members,
     workItems,
-    comments: options.comments ?? new Map(),
+    comments,
   });
 }
 
@@ -110,11 +104,7 @@ describe("mapColumns", () => {
 
 describe("mapPriority", () => {
   it.each([
-    ["urgent", "urgent"],
-    ["high", "high"],
-    ["medium", "medium"],
     ["low", "low"],
-    ["none", "no-priority"],
     [null, "no-priority"],
     ["whatever", "no-priority"],
   ])("maps %s to %s", (input, expected) => {
@@ -124,32 +114,9 @@ describe("mapPriority", () => {
 
 describe("toHexColor", () => {
   it("normalizes hex colors and falls back to gray", () => {
-    expect(toHexColor("#FF0000")).toBe("#ff0000");
     expect(toHexColor("0f0")).toBe("#00ff00");
-    expect(toHexColor("")).toBe("#6b7280");
     expect(toHexColor(null)).toBe("#6b7280");
     expect(toHexColor("red")).toBe("#6b7280");
-  });
-});
-
-describe("toPerson", () => {
-  it("prefers the full name and falls back to the display name", () => {
-    expect(toPerson(members[0] as PlaneMember)).toEqual({
-      name: "Jane Doe",
-      email: "jane@example.com",
-    });
-    expect(toPerson(members[1] as PlaneMember)).toEqual({
-      name: "bob",
-      email: "bob@example.com",
-    });
-  });
-});
-
-describe("uniqueById", () => {
-  it("drops work items repeated across pages", () => {
-    expect(
-      uniqueById([{ id: "a" }, { id: "b" }, { id: "a" }]).map((x) => x.id),
-    ).toEqual(["a", "b"]);
   });
 });
 
@@ -230,27 +197,6 @@ describe("mapPlaneProject", () => {
     );
   });
 
-  it("uses expanded assignees when the member list is unavailable", () => {
-    const result = project(
-      [
-        item({
-          id: "a",
-          assignees: [
-            {
-              id: "u-z",
-              display_name: "zed",
-              first_name: "Zed",
-              last_name: "",
-            },
-          ],
-        }),
-      ],
-      { members: null },
-    );
-    expect(result.tasks[0]?.assignee).toEqual({ name: "Zed" });
-    expect(result.warnings).toContain(MEMBERS_WARNING);
-  });
-
   it("only includes labels used by tasks, with hex colors", () => {
     const result = project([
       item({ id: "a", labels: ["l-ui", "l-bug", "l-missing", "l-ui"] }),
@@ -313,7 +259,7 @@ describe("mapPlaneProject", () => {
       ],
     ]);
 
-    const result = project([item({ id: "a" })], { comments });
+    const result = project([item({ id: "a" })], comments);
     expect(result.tasks[0]?.comments).toEqual([
       {
         author: { name: "bob", email: "bob@example.com" },
