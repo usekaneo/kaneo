@@ -1,6 +1,6 @@
 import { responseTimestamp, z } from "../openapi";
 
-export const externalLinkSchema = z
+const externalLinkSchema = z
   .object({
     id: z.string(),
     taskId: z.string(),

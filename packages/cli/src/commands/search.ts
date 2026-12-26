@@ -22,7 +22,7 @@ const MAX_LIMIT = 50;
 const needsWorkspaceSlug = (type: SearchType) =>
   type === "all" || type === "comments" || type === "activities";
 
-export const runSearch = Effect.fn("command.search")(function* (options: {
+const runSearch = Effect.fn("command.search")(function* (options: {
   readonly query: ReadonlyArray<string>;
   readonly type: SearchType;
   readonly limit: number;
@@ -118,7 +118,7 @@ export const search = Command.make(
       Flag.optional,
     ),
   },
-  (options) => runSearch(options),
+  runSearch,
 ).pipe(
   Command.withDescription("Search tasks, projects and comments"),
   Command.provide(ApiLayer),

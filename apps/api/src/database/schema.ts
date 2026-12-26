@@ -8,6 +8,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -18,6 +19,7 @@ import type { AuditWebhookPayload } from "../admin/webhooks/audit-webhook-payloa
 import type { GitHubImportState } from "../github-integration/import-state";
 import type { ImportRunProject } from "../import/import-run-project";
 import type { TaskRecurrence } from "../task/recurrence/schema";
+import type { TangledOutcome } from "../plugins/tangled/outcome-types";
 
 // Timestamp columns without a time zone hold UTC (Drizzle reads and writes
 // them as UTC). A bare now() default would be cast through the session time
@@ -492,7 +494,10 @@ export const workspaceRoleTable = pgTable(
       .notNull(),
   },
   (table) => [
-    index("workspace_role_workspaceId_idx").on(table.workspaceId),
+    uniqueIndex("workspace_role_workspace_id_role_uidx").on(
+      table.workspaceId,
+      table.role,
+    ),
     index("workspace_role_role_idx").on(table.role),
   ],
 );
@@ -704,6 +709,10 @@ export const taskTable = pgTable(
     title: text("title").notNull(),
     description: text("description"),
     status: text("status").notNull().default("to-do"),
+    statusRevision: integer("status_revision").notNull().default(0),
+    completedBeforeArchive: boolean("completed_before_archive")
+      .notNull()
+      .default(false),
     columnId: text("column_id").references(() => columnTable.id, {
       onDelete: "set null",
       onUpdate: "cascade",
@@ -711,6 +720,7 @@ export const taskTable = pgTable(
     priority: text("priority").default("low").notNull(),
     startDate: timestamp("start_date", { mode: "date" }),
     dueDate: timestamp("due_date", { mode: "date" }),
+    dueDateTimeZone: text("due_date_time_zone"),
     recurrence: jsonb("recurrence").$type<TaskRecurrence>(),
     createdAt: timestamp("created_at", { mode: "date" })
       .default(utcNow)
@@ -959,6 +969,8 @@ export const labelTable = pgTable(
       .$onUpdate(() => new Date())
       .notNull(),
     deletionStartedAt: timestamp("deletion_started_at", { mode: "date" }),
+    // Task-only labels from providers have no workspace definition.
+    workspaceLabelId: text("workspace_label_id"),
     taskId: text("task_id").references(() => taskTable.id, {
       onDelete: "cascade",
       onUpdate: "cascade",
@@ -969,6 +981,13 @@ export const labelTable = pgTable(
     }),
   },
   (table) => [
+    foreignKey({
+      columns: [table.workspaceLabelId],
+      foreignColumns: [table.id],
+    }).onDelete("set null"),
+    index("label_workspace_label_id_idx")
+      .on(table.workspaceLabelId, table.createdAt, table.id)
+      .where(sql`${table.workspaceLabelId} is not null`),
     index("label_task_id_idx").on(table.taskId),
     index("label_workspace_id_idx").on(table.workspaceId),
     index("label_workspace_cascade_idx")
@@ -1257,6 +1276,73 @@ export const integrationTable = pgTable(
   ],
 );
 
+export const taskDescriptionNotificationTable = pgTable(
+  "task_description_notification",
+  {
+    id: text("id")
+      .$defaultFn(() => createId())
+      .primaryKey(),
+    taskId: text("task_id")
+      .notNull()
+      .references(() => taskTable.id, { onDelete: "cascade" }),
+    integrationId: text("integration_id")
+      .notNull()
+      .references(() => integrationTable.id, { onDelete: "cascade" }),
+    userId: text("user_id").references(() => userTable.id, {
+      onDelete: "set null",
+    }),
+    oldDescription: text("old_description"),
+    baselineHash: text("baseline_hash").notNull(),
+    descriptionHash: text("description_hash").notNull(),
+    destinationHash: text("destination_hash").notNull(),
+    dueAt: timestamp("due_at").notNull(),
+    attempts: integer("attempts").default(0).notNull(),
+  },
+  (table) => [
+    unique("task_description_notification_target").on(
+      table.taskId,
+      table.integrationId,
+    ),
+    index("task_description_notification_due_idx").on(table.dueAt),
+  ],
+);
+
+export const tangledTaskOwnershipTable = pgTable("tangled_task_ownership", {
+  taskId: text("task_id")
+    .primaryKey()
+    .references(() => taskTable.id, {
+      onDelete: "cascade",
+      onUpdate: "cascade",
+    }),
+  integrationId: text("integration_id")
+    .notNull()
+    .references(() => integrationTable.id, {
+      onDelete: "cascade",
+      onUpdate: "cascade",
+    }),
+  statusRevision: integer("status_revision").notNull(),
+});
+
+export const tangledIntegrationStateTable = pgTable(
+  "tangled_integration_state",
+  {
+    integrationId: text("integration_id")
+      .primaryKey()
+      .references(() => integrationTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    eventType: text("event_type").$type<TangledOutcome["eventType"]>(),
+    outcome: text("outcome").$type<TangledOutcome["outcome"]>(),
+    code: text("code").$type<TangledOutcome["code"]>(),
+    ref: text("ref"),
+    checkedAt: timestamp("checked_at", { mode: "date" }),
+    lastScanAt: timestamp("last_scan_at", { mode: "date" }),
+    scanOffset: integer("scan_offset").default(0).notNull(),
+    staleLinkCursor: text("stale_link_cursor"),
+  },
+);
+
 export const githubImportTable = pgTable("github_import", {
   integrationId: text("integration_id")
     .primaryKey()
@@ -1308,6 +1394,33 @@ export const importRunTable = pgTable(
     index("import_run_workspace_created_idx").on(
       table.workspaceId,
       table.createdAt,
+    ),
+  ],
+);
+
+// Keep detached identities out of task responses. The task's current project
+// determines its workspace, including after a project transfer.
+export const detachedGithubIssueTable = pgTable(
+  "detached_github_issue",
+  {
+    taskId: text("task_id")
+      .notNull()
+      .references(() => taskTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    repositoryId: text("repository_id").notNull(),
+    issueNumber: text("issue_number").notNull(),
+    createdFrom: text("created_from"),
+    paused: boolean("paused").notNull().default(false),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.taskId, table.repositoryId, table.issueNumber],
+    }),
+    index("detached_github_issue_repository_idx").on(
+      table.repositoryId,
+      table.issueNumber,
     ),
   ],
 );
@@ -1446,6 +1559,9 @@ export const apikeyTable = pgTable(
     requestCount: integer("request_count").default(0),
     remaining: integer("remaining"),
     lastRequest: timestamp("last_request", { mode: "date" }),
+    rateLimitWindowStart: timestamp("rate_limit_window_start", {
+      mode: "date",
+    }),
     expiresAt: timestamp("expires_at", { mode: "date" }),
     createdAt: timestamp("created_at", { mode: "date" }).notNull(),
     updatedAt: timestamp("updated_at", { mode: "date" }).notNull(),

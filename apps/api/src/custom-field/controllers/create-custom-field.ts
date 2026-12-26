@@ -6,7 +6,9 @@ import {
   projectTable,
 } from "../../database/schema";
 import { assertValidDefinition } from "../assert-valid-definition";
+import { isChoiceType, normalizeOptions } from "../choice-options";
 import { insertMissingValues } from "../fill-default-values";
+import { normalizeDefault } from "../normalize-default";
 
 async function createCustomField(
   projectId: string,
@@ -29,10 +31,15 @@ async function createCustomField(
     throw new HTTPException(404, { message: "Project not found" });
   }
 
-  assertValidDefinition({ name, type, required, defaultValue, options });
-
-  const storedDefaultValue =
-    type === "date" ? defaultValue?.trim() : defaultValue;
+  const storedDefaultValue = normalizeDefault(type, defaultValue);
+  const choices = isChoiceType(type) ? normalizeOptions(options ?? []) : null;
+  assertValidDefinition({
+    name,
+    type,
+    required,
+    defaultValue: storedDefaultValue,
+    options: choices,
+  });
 
   const [maxPositionResult] = await db
     .select({ maxPosition: max(customFieldDefinitionTable.position) })
@@ -44,11 +51,11 @@ async function createCustomField(
       .insert(customFieldDefinitionTable)
       .values({
         projectId,
-        name,
+        name: name.trim(),
         type,
         required,
-        defaultValue: storedDefaultValue ?? null,
-        options: options ?? null,
+        defaultValue: storedDefaultValue,
+        options: choices,
         position: (maxPositionResult?.maxPosition ?? 0) + 1,
       })
       .returning();
@@ -59,7 +66,7 @@ async function createCustomField(
       });
     }
 
-    if (storedDefaultValue != null && storedDefaultValue.trim() !== "") {
+    if (storedDefaultValue !== null) {
       await insertMissingValues(tx, {
         projectId,
         fieldId: created.id,

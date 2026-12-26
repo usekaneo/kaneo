@@ -93,6 +93,12 @@ export type PluginTask = {
   assigneeName: string | null;
   startDate: string | null;
   dueDate: string | null;
+  /** Calendar start (YYYY-MM-DD) in the same zone as the selected due day. */
+  startDay?: string;
+  /** Calendar day selected in the picker (YYYY-MM-DD), when known. */
+  dueDay?: string;
+  /** IANA time zone that determines the range's calendar days. */
+  dueDateTimeZone?: string;
 };
 
 export type ProjectViewState = {
@@ -125,6 +131,8 @@ export type TaskChanges = Partial<{
   assigneeId: string | null;
   startDate: string | null;
   dueDate: string | null;
+  /** IANA time zone for a due date selected on a calendar. */
+  dueDateTimeZone: string;
 }>;
 
 export type ToastApi = {

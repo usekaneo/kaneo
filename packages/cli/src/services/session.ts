@@ -11,14 +11,19 @@ import {
   DEFAULT_PROFILE,
   emptyConfig,
   type Profile,
+  storedProfile,
 } from "../config/format.js";
-import { findRepoConfig, type RepoConfig } from "../config/repo-config.js";
+import {
+  findRepoConfig,
+  repoConfigAt,
+  type RepoConfig,
+} from "../config/repo-config.js";
 import type { ConfigUnreadable } from "../errors/errors.js";
 import { normalizeBaseUrl } from "@kaneo/mcp/normalize-base-url";
 import type { Environment } from "../render/capabilities.js";
 import { CliEnvironment } from "./cli-environment.js";
 
-export const DEFAULT_API_URL = "https://cloud.kaneo.app";
+const DEFAULT_API_URL = "https://cloud.kaneo.app";
 
 export type TokenSource = "flag" | "env" | "profile";
 
@@ -34,7 +39,7 @@ export type WorkspaceRef = {
   readonly source: WorkspaceSource;
 };
 
-export type ProjectRef = {
+type ProjectRef = {
   readonly ref: string;
   readonly source: string;
 };
@@ -81,7 +86,7 @@ export function resolveSession(inputs: SessionInputs): SessionShape {
     Option.orElse(flags.profile, () => nonEmpty(env.KANEO_PROFILE)),
     () => config.activeProfile || DEFAULT_PROFILE,
   );
-  const profile = config.profiles[profileName];
+  const profile = storedProfile(config, profileName);
   const apiUrl = normalizeBaseUrl(
     Option.getOrElse(
       Option.orElse(flags.apiUrl, () => nonEmpty(env.KANEO_API_URL)),
@@ -167,7 +172,9 @@ export const SessionLive = Layer.effect(
       config: loaded._tag === "Success" ? loaded.success : emptyConfig,
       configProblem:
         loaded._tag === "Failure" ? Option.some(loaded.failure) : Option.none(),
-      repo: findRepoConfig(environment.cwd),
+      repo: environment.repoConfigPath
+        ? repoConfigAt(environment.repoConfigPath)
+        : findRepoConfig(environment.cwd),
     });
   }),
 );

@@ -1,5 +1,11 @@
 import { normalizeGiteaBaseUrl } from "../config";
 
+export type GiteaWebhookRepository = {
+  owner: { login?: string; username?: string };
+  name: string;
+  html_url: string;
+};
+
 export function baseUrlFromRepositoryHtmlUrl(htmlUrl: string): string {
   try {
     const u = new URL(htmlUrl);

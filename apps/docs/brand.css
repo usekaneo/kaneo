@@ -1,13 +1,13 @@
 :root {
-  --kaneo-ink: #0e1c44;
-  --kaneo-line: #e3e8f2;
-  --kaneo-panel: #f1f6fd;
+  --kaneo-ink: #141414;
+  --kaneo-line: #e5e5e3;
+  --kaneo-panel: #f3f3f2;
 }
 
 html.dark {
-  --kaneo-ink: #eef4ff;
-  --kaneo-line: #263554;
-  --kaneo-panel: #131f3b;
+  --kaneo-ink: #f5f5f5;
+  --kaneo-line: #2e2e2e;
+  --kaneo-panel: #1b1b1b;
 }
 
 #header {

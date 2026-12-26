@@ -11,26 +11,16 @@ describe("custom OAuth sign-in profile", () => {
     expect(takeCustomOAuthProfile()).toBeUndefined();
   });
 
-  it("hands the profile over once within a callback", async () => {
-    const taken = await runCustomOAuthCallback(async () => {
-      await Promise.resolve();
-      rememberCustomOAuthProfile({ sub: "sub-1" });
-      await Promise.resolve();
-      return [takeCustomOAuthProfile(), takeCustomOAuthProfile()];
-    });
-    expect(taken).toEqual([{ sub: "sub-1" }, undefined]);
-  });
-
-  it("keeps concurrent callbacks apart", async () => {
+  it("hands each concurrent callback its own profile exactly once", async () => {
     const signIn = (sub: string) =>
       runCustomOAuthCallback(async () => {
         rememberCustomOAuthProfile({ sub });
-        await new Promise((resolve) => setTimeout(resolve, 5));
-        return takeCustomOAuthProfile();
+        await Promise.resolve();
+        return [takeCustomOAuthProfile(), takeCustomOAuthProfile()];
       });
     await expect(Promise.all([signIn("a"), signIn("b")])).resolves.toEqual([
-      { sub: "a" },
-      { sub: "b" },
+      [{ sub: "a" }, undefined],
+      [{ sub: "b" }, undefined],
     ]);
   });
 });

@@ -1,13 +1,17 @@
 import type { EventChecklistItem } from "@/components/project/integrations/event-checklist/event-checklist-item";
 
-export type ChatEvents = {
-  taskCreated: boolean;
-  taskStatusChanged: boolean;
-  taskPriorityChanged: boolean;
-  taskTitleChanged: boolean;
-  taskDescriptionChanged: boolean;
-  taskCommentCreated: boolean;
-};
+import { z } from "zod/v4";
+
+export const chatEventsSchema = z.object({
+  taskCreated: z.boolean(),
+  taskStatusChanged: z.boolean(),
+  taskPriorityChanged: z.boolean(),
+  taskTitleChanged: z.boolean(),
+  taskDescriptionChanged: z.boolean(),
+  taskCommentCreated: z.boolean(),
+});
+
+type ChatEvents = z.infer<typeof chatEventsSchema>;
 
 export const CHAT_EVENT_ITEMS: EventChecklistItem<keyof ChatEvents>[] = [
   {

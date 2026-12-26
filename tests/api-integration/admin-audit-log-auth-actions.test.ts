@@ -14,7 +14,7 @@ import { auth } from "../../apps/api/src/auth";
 import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
 import { readAuditLog } from "./helpers/admin/read-audit-log";
-import { signUpWithSession } from "./helpers/auth-session";
+import { adminWithTarget } from "./helpers/admin/admin-users-api";
 import { resetTestDatabase } from "./helpers/database";
 
 type App = ReturnType<typeof createApp>["app"];
@@ -45,17 +45,7 @@ async function expectOk(response: Response) {
 
 beforeEach(async () => {
   await resetTestDatabase();
-  ({ app } = createApp());
-  admin = await signUpWithSession(app, {
-    email: "admin@example.com",
-    name: "Ada Admin",
-    role: "admin",
-  });
-  target = await signUpWithSession(app, {
-    email: "target@example.com",
-    name: "Tom Target",
-    role: "user",
-  });
+  ({ app, admin, target } = await adminWithTarget());
 });
 
 afterEach(() => vi.unstubAllEnvs());
@@ -93,7 +83,7 @@ describe("audit of better-auth admin endpoints", () => {
         },
       },
     });
-    expect(rows[0].createdAt.getTime()).toBeGreaterThan(Date.now() - 60_000);
+    expect(rows[0]?.createdAt.getTime()).toBeGreaterThan(Date.now() - 60_000);
   });
 
   it("records nothing when an update changes nothing", async () => {
@@ -134,11 +124,12 @@ describe("audit of better-auth admin endpoints", () => {
     );
 
     const [row] = await readAuditLog();
-    const expiresAt = (row.metadata as { expiresAt: string }).expiresAt;
+    const expiresAt = row?.metadata?.expiresAt;
+    if (typeof expiresAt !== "string") throw new Error("Missing ban expiry");
     expect(Date.parse(expiresAt)).toBeGreaterThan(Date.now() + 3_000_000);
   });
 
-  it("records administrators who authenticate with a bearer token", async () => {
+  it("preserves the bearer-authenticated actor snapshot after deletion", async () => {
     const token = decodeURIComponent(
       admin.cookies.match(/session_token=([^;]+)/)?.[1] ?? "",
     );
@@ -159,6 +150,16 @@ describe("audit of better-auth admin endpoints", () => {
       actorUserId: admin.userId,
       targetId: target.userId,
     });
+    await db
+      .delete(schema.userTable)
+      .where(eq(schema.userTable.id, admin.userId));
+    expect(await readAuditLog()).toMatchObject([
+      {
+        actorUserId: null,
+        actorName: "Ada Admin",
+        actorEmail: "admin@example.com",
+      },
+    ]);
   });
 
   it("keeps the label of a deleted user", async () => {
@@ -195,14 +196,10 @@ describe("audit of better-auth admin endpoints", () => {
       .select()
       .from(schema.sessionTable)
       .where(eq(schema.sessionTable.userId, target.userId));
+    if (!session) throw new Error("Missing target session");
     await expectOk(
       await asAdmin("revoke-user-session", { sessionToken: session.token }),
     );
-    await signUpWithSession(app, {
-      email: "again@example.com",
-      name: "Again",
-      role: "user",
-    });
     await expectOk(
       await asAdmin("revoke-user-sessions", { userId: target.userId }),
     );
@@ -281,22 +278,6 @@ describe("audit of better-auth admin endpoints", () => {
     expect(await readAuditLog()).toEqual([]);
   });
 
-  it("keeps the actor snapshot after the administrator is deleted", async () => {
-    await expectOk(
-      await asAdmin("set-role", { userId: target.userId, role: "admin" }),
-    );
-    await db
-      .delete(schema.userTable)
-      .where(eq(schema.userTable.id, admin.userId));
-
-    const [row] = await readAuditLog();
-    expect(row).toMatchObject({
-      actorUserId: null,
-      actorName: "Ada Admin",
-      actorEmail: "admin@example.com",
-    });
-  });
-
   it("records the client address resolved from the transport", async () => {
     vi.stubEnv("TRUSTED_PROXIES", "127.0.0.0/8");
     ({ app } = createApp());
@@ -325,7 +306,6 @@ describe("audit of better-auth admin endpoints", () => {
       );
     }
 
-    const [row] = await readAuditLog();
-    expect(row.ipAddress).toBe("203.0.113.9");
+    expect(await readAuditLog()).toMatchObject([{ ipAddress: "203.0.113.9" }]);
   });
 });

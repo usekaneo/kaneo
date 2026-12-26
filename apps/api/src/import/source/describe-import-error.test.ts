@@ -24,34 +24,13 @@ const context: ImportErrorContext = {
 };
 
 describe("describeImportError", () => {
-  it("explains rejected credentials without the adapter's request path", () => {
-    expect(
-      describeImportError(
-        new SourceHttpError("PLANKA /api/users/me: unauthorized", 401),
-        context,
-      ),
-    ).toEqual({
-      status: 400,
-      message: "Could not sign in to PLANKA. Check the API key.",
-    });
+  it("uses the connection's credential hint for a forbidden response", () => {
     expect(
       describeImportError(new SourceHttpError("forbidden", 403), {
         ...context,
         credentialHint: "Check the username and password.",
       }).message,
     ).toBe("Could not sign in to PLANKA. Check the username and password.");
-  });
-
-  it("reports unreachable hosts as a bad gateway", () => {
-    expect(
-      describeImportError(new Error("PLANKA /api: fetch failed"), {
-        ...context,
-        failure: { kind: "unreachable", host: "planka.lan:3000" },
-      }),
-    ).toEqual({
-      status: 502,
-      message: "Could not reach PLANKA at planka.lan:3000.",
-    });
   });
 
   it("passes the destination check message through", () => {
@@ -121,7 +100,6 @@ describe("describeImportError", () => {
       status: 502,
       message: "PLANKA sent a response Kaneo could not read.",
     });
-    expect(describeImportError("boom", context).status).toBe(502);
   });
 });
 

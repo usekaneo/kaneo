@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import type { ComponentType, ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { toast } from "@/lib/toast";
 
 const m = vi.hoisted(() => {
   const device = Object.assign(vi.fn(), { approve: vi.fn(), deny: vi.fn() });
@@ -51,14 +52,28 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it("shows the normalized code and confirms the approval in place", async () => {
+it("lets the user retry a failed approval with the normalized code", async () => {
+  m.device.approve.mockResolvedValueOnce({
+    data: null,
+    error: { error_description: "Invalid user code" },
+  });
   render(<Page />);
   expect(screen.getByText("WDJB-MJHT")).toBeInTheDocument();
-  fireEvent.click(
-    screen.getByRole("button", { name: "auth:device.approve.approve" }),
-  );
+  const approve = screen.getByRole("button", {
+    name: "auth:device.approve.approve",
+  });
+  fireEvent.click(approve);
   await waitFor(() =>
-    expect(m.device.approve).toHaveBeenCalledWith({ userCode: "WDJBMJHT" }),
+    expect(toast.error).toHaveBeenCalledWith("Invalid user code"),
+  );
+  expect(approve).toBeEnabled();
+  expect(screen.queryByText("auth:device.approved.description")).toBeNull();
+
+  fireEvent.click(approve);
+  await waitFor(() =>
+    expect(m.device.approve).toHaveBeenNthCalledWith(2, {
+      userCode: "WDJBMJHT",
+    }),
   );
   expect(m.device).toHaveBeenCalledWith({ query: { user_code: "WDJBMJHT" } });
   expect(
@@ -75,21 +90,8 @@ it("confirms a denied request without connecting anything", async () => {
   expect(
     await screen.findByText("auth:device.denied.description"),
   ).toHaveAttribute("role", "status");
+  expect(m.device.deny).toHaveBeenCalledWith({ userCode: "WDJBMJHT" });
   expect(m.device.approve).not.toHaveBeenCalled();
-});
-
-it("keeps the request open when the server rejects the decision", async () => {
-  m.device.approve.mockResolvedValue({
-    data: null,
-    error: { error_description: "Invalid user code" },
-  });
-  render(<Page />);
-  const approve = screen.getByRole("button", {
-    name: "auth:device.approve.approve",
-  });
-  fireEvent.click(approve);
-  await waitFor(() => expect(approve).not.toBeDisabled());
-  expect(screen.queryByText("auth:device.approved.description")).toBeNull();
 });
 
 it("sends signed-out visitors to sign in and back to this request", () => {

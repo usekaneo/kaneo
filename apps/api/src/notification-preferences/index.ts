@@ -50,6 +50,7 @@ const updatePreferencesRoute = createRoute({
   responses: {
     200: preferencesResponse("The updated preferences"),
     400: errorResponse("Invalid request"),
+    409: errorResponse("A notification channel changed during validation"),
   },
 });
 

@@ -66,15 +66,6 @@ function roleStatements(
   );
 }
 
-export function roleAllows(
-  role: string,
-  storedPermission: string | null | undefined,
-  permissions: PermissionMap,
-) {
-  const statements = roleStatements(role, storedPermission);
-  return Boolean(statements && satisfies(statements, permissions));
-}
-
 export type StoredRolePermission = {
   role: string;
   permission: string | null;

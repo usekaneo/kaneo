@@ -8,7 +8,7 @@ export type FitOptions = {
   readonly upscale?: boolean;
 };
 
-export const MAX_IMAGE_COLUMNS = 64;
+const MAX_IMAGE_COLUMNS = 64;
 export const MAX_IMAGE_ROWS = 20;
 
 export const BLOCK_CELL = { pixelsPerColumn: 1, pixelsPerRow: 2 } as const;

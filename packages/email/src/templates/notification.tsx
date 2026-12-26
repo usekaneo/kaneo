@@ -1,5 +1,4 @@
 import { Text } from "react-email";
-import React from "react";
 import { BoardColumn, type BoardColumnIcon } from "../components/board-column";
 import { EmailButton } from "../components/email-button";
 import { EmailFooter } from "../components/email-footer";
@@ -15,8 +14,6 @@ import {
 } from "../components/task-card";
 import { colors } from "../components/tokens";
 import { emailHtmlLang, resolveEmailLocale } from "./resolve-locale";
-
-void React;
 
 export type NotificationEmailTask = Omit<
   TaskCardProps,
@@ -54,6 +51,20 @@ const messages = {
       high: "High priority",
       medium: "Medium priority",
       low: "Low priority",
+    },
+  },
+  da: {
+    preview: "Du har en ny notifikation fra Kaneo",
+    subtitle: "En notifikation matchede dine leveringsindstillinger.",
+    footer: "Notifikation fra Kaneo",
+    actionLabel: "Åbn i Kaneo",
+    openTask: "Åbn opgave",
+    manage: "Administrér notifikationer",
+    priority: {
+      urgent: "Haster",
+      high: "Høj prioritet",
+      medium: "Mellem prioritet",
+      low: "Lav prioritet",
     },
   },
   de: {

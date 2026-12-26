@@ -153,7 +153,11 @@
 					"orchid": "オーキッド",
 					"sky": "スカイ"
 				},
-				"statusLoadError": "Project statuses couldn’t be loaded."
+				"statusLoadError": "Project statuses couldn’t be loaded.",
+				"statusChangedError": "選択したステータスは利用できないか、変更されています。もう一度ステータスを選択してください。",
+				"retryChangeTitle": "サブタスクの新しい試行を開始しますか？",
+				"retryChangeDescription": "前のサブタスクは既に作成されたか、まだ処理中の可能性があります。新しい試行では重複が作成される場合があります。先にボードを確認してください。",
+				"retryChangeConfirm": "??????"
 			}
 		},
 		"plugins": {
@@ -649,7 +653,7 @@
 			"webhookSecretHintOptional": "シークレットを設定すると、Kaneo はリクエスト本文に署名します。",
 			"connectWebhook": "Webhook を接続",
 			"eventPreferencesTitle": "通知を受け取るイベント",
-			"eventPreferencesDescription": "自分のコメント、メンション、ステータス変更では通知されません。",
+			"eventPreferencesDescription": "自分で行ったタスクの割り当て、コメント、メンション、ステータス変更については通知されません。",
 			"eventTaskAssignments": "割り当て",
 			"eventComments": "コメントとメンション",
 			"eventCommentsHint": "自分のタスクへの新しいコメントと、あなたへの @メンション。",
@@ -684,7 +688,7 @@
 			"toastRuleRemovedGeneric": "ワークスペースの通知ルールを削除しました",
 			"channelNotConnected": "未接続",
 			"channelOff": "オフ",
-			"channelsDescription": "通知は常に Kaneo に表示されます。チャンネルを接続すると、ほかの場所でも受け取れます。",
+			"channelsDescription": "Kaneo の外で通知を受け取るには、チャンネルを接続し、以下でワークスペースを設定してください。",
 			"channelsTitle": "チャンネル",
 			"configure": "設定",
 			"configureChannel": "{{channel}} を設定",
@@ -725,7 +729,7 @@
 			"stopSending": "送信を停止",
 			"stopSendingDescription": "このワークスペースからの通知は Kaneo 内にのみ表示されます。",
 			"stopSendingTitle": "{{workspaceName}} からの送信を停止しますか？",
-			"workspacesDescription": "チャンネルを使用できるワークスペースとプロジェクトを選択します。",
+			"workspacesDescription": "Kaneo の外で通知を受け取るには、ワークスペースごとにチャンネルを選択し、ルールを保存してください。",
 			"workspacesTitle": "ワークスペース"
 		},
 		"preferencesPage": {
@@ -1060,7 +1064,9 @@
 			"validation": {
 				"nameRequired": "ロール名は必須です",
 				"nameExists": "この名前のロールは既に存在します",
-				"permissionRequired": "権限を1つ以上選択してください"
+				"permissionRequired": "権限を1つ以上選択してください",
+				"nameTooLong": "Role name must be 64 characters or fewer",
+				"noCommas": "Role name may not contain commas"
 			},
 			"toast": {
 				"created": "ロールを作成しました",
@@ -1195,7 +1201,10 @@
 			"connect": "接続",
 			"configure": "設定",
 			"done": "完了",
-			"turnedOffByAdmin": "Turned off by an administrator"
+			"turnedOffByAdmin": "Turned off by an administrator",
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status.",
+			"loadError": "この連携を読み込めませんでした。",
+			"retry": "再試行"
 		},
 		"projectVisibility": {
 			"pageTitle": "プロジェクトの公開設定",
@@ -1485,7 +1494,8 @@
 				"pr_opened": "プルリクエストのオープン",
 				"pr_merged": "プルリクエストのマージ",
 				"issue_opened": "Issue のオープン",
-				"issue_closed": "Issue のクローズ"
+				"issue_closed": "Issue のクローズ",
+				"issue_reopened": "Issue の再オープン"
 			},
 			"connectMore": "<link>連携</link>で {{providers}} を接続すると、こちらも自動化できます。",
 			"dontMove": "移動しない",
@@ -1873,7 +1883,8 @@
 			"revokeConfirm": "フィードを無効化",
 			"revokeConfirmDescription": "このリンクを使用しているカレンダーアプリは更新を受け取れなくなります。この操作は取り消せません。",
 			"revokeConfirmTitle": "このフィードを無効にしますか？",
-			"revoking": "無効化しています…"
+			"revoking": "無効化しています…",
+			"projectLabel": "{{name}}（このプロジェクトのみ）"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {
@@ -2439,7 +2450,6 @@
 			},
 			"optional": "任意",
 			"postWhen": "投稿するタイミング",
-			"retry": "再試行",
 			"saveChanges": "変更を保存",
 			"savedUrlPlaceholder": "保存済みです。置き換えるには新しい URL を貼り付けてください。",
 			"webhookUrlLabel": "Webhook URL"
@@ -2467,14 +2477,12 @@
 			"importTitle": "オープンな Issue をインポート",
 			"issuesSection": "Issue",
 			"lastImport": "前回のインポート: 作成 {{imported}} 件、更新 {{updated}} 件、スキップ {{skipped}} 件。",
-			"loadError": "この連携を読み込めませんでした。",
 			"pausedHint": "同期は一時停止中です。再開するには再接続してください。",
 			"projectSection": "プロジェクト",
 			"reconnect": "再接続",
 			"repositoryPathInvalid": "リポジトリは owner/name の形式で入力してください。",
 			"repositoryPathLabel": "リポジトリ",
 			"repositorySection": "リポジトリ",
-			"retry": "再試行",
 			"saveToken": "トークンを保存",
 			"showSecret": "シークレットを表示",
 			"signInDescription": "プロジェクトとその Issue を読み取れるトークンを使用してください。",
@@ -2787,7 +2795,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "SMTP が必要です",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -2837,6 +2845,43 @@
 			"title": "Webhooks",
 			"url": "URL",
 			"save": "Save"
+		},
+		"tangledIntegration": {
+			"active": "Enable this connection",
+			"baseUrl": "Tangled read API origin",
+			"branchPattern": "Branch naming pattern",
+			"connect": "Connect Tangled",
+			"disconnectDescription": "This removes the connection and its managed links. Manual links and tasks remain.",
+			"disconnectTitle": "Disconnect Tangled?",
+			"instructions": "Choose a spindle in Tangled, then create a signed webhook using the URL below. The Kaneo API must be publicly reachable without redirects. Pull request events are not linked automatically.",
+			"loadError": "Could not load the Tangled connection.",
+			"outcomeEmpty": "No Tangled deliveries have been processed yet.",
+			"outcomeError": "Could not load the latest delivery result.",
+			"outcomeLoading": "Loading the latest delivery result…",
+			"outcomes": {
+				"branchConflict": "The branch is linked to a different task. Review the existing link.",
+				"branchLinked": "A branch was linked to a task.",
+				"branchUnchanged": "The branch link is up to date.",
+				"branchUnmatched": "The branch name does not match this project's pattern.",
+				"prUnsupported": "Pull request events cannot be linked automatically yet.",
+				"repositoryChanged": "The repository identity changed. Verify and update the connection.",
+				"tagIgnored": "Tag updates are not linked to tasks.",
+				"taskNotFound": "No task matches the branch name.",
+				"upstreamFailed": "Could not read the current branch from Tangled. Check the read API and retry.",
+				"branchMissing": "The branch no longer exists. Scheduled reconciliation removes its link."
+			},
+			"removed": "Tangled connection removed",
+			"removeError": "Could not disconnect Tangled. Try again.",
+			"repositoryDid": "Repository DID",
+			"repositoryId": "Webhook repository identity (owner DID/name)",
+			"repositoryUrl": "Repository URL",
+			"retry": "Retry",
+			"saved": "Tangled connection saved",
+			"saveError": "Could not save the Tangled connection. Check the repository identity and read API, then retry.",
+			"secret": "Webhook secret",
+			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
+			"webhookUrl": "Webhook URL",
+			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
 		}
 	},
 	"navigation": {
@@ -2871,7 +2916,8 @@
 			"home": "Home",
 			"inbox": "Inbox",
 			"invitePeople": "Invite people",
-			"myTasks": "My tasks"
+			"myTasks": "My tasks",
+			"tasks": "Tasks"
 		},
 		"projectList": {
 			"viewProject": "プロジェクトを表示",
@@ -3029,7 +3075,8 @@
 				"editorNumberedList": "番号付きリスト",
 				"editorCodeBlock": "コードブロック",
 				"editorUndo": "元に戻す",
-				"editorRedo": "やり直す"
+				"editorRedo": "やり直す",
+				"goToWorkspaceTasks": "Go to workspace tasks"
 			},
 			"title": "キーボードショートカット",
 			"searchPlaceholder": "操作またはキーで検索",
@@ -3079,7 +3126,8 @@
 			},
 			"due_date_reminder": {
 				"title": "タスクの期限が近づいています",
-				"content": "「{{taskTitle}}」の期限まであと {{leadTime}} です"
+				"content": "「{{taskTitle}}」の期限まであと {{leadTime}} です",
+				"contentSoon": "「{{taskTitle}}」の期限が近づいています"
 			},
 			"task_overdue": {
 				"title": "タスクの期限が過ぎています",
@@ -3123,6 +3171,10 @@
 		"clearedDueDate": "が期限をクリアしました",
 		"setDueDate": "が期限を {{date}} に設定しました",
 		"changedDueDate": "が期限を {{from}} から {{to}} に変更しました",
+		"setCustomField": "が「{{field}}」を「{{to}}」に設定しました",
+		"changedCustomField": "が「{{field}}」を「{{from}}」から「{{to}}」に変更しました",
+		"clearedCustomField": "が「{{field}}」をクリアしました（以前の値は「{{from}}」）",
+		"updatedCustomField": "がカスタムフィールドを更新しました",
 		"changedTitle": "がタイトルを「{{from}}」から「{{to}}」に変更しました",
 		"moved": "がタスクを「{{from}}」から「{{to}}」に移動しました",
 		"created": "がこのタスクを作成しました",
@@ -3224,7 +3276,11 @@
 			},
 			"importedFrom": "Imported from {{source}}",
 			"importedBy": "Imported by {{name}}",
-			"commentedOnForge": "{{forge}} でコメント"
+			"commentedOnForge": "{{forge}} でコメント",
+			"deleted": "コメントを削除しました",
+			"deleteDescription": "このコメントは完全に削除されます。",
+			"deleteTitle": "コメントを削除しますか？",
+			"failedToDelete": "コメントの削除に失敗しました"
 		},
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},
@@ -3392,6 +3448,10 @@
 				"saving": "Saving…",
 				"saveFailed": "Changes could not be saved",
 				"retrySave": "Retry"
+			},
+			"description": {
+				"collapse": "折りたたむ",
+				"showMore": "もっと見る"
 			}
 		},
 		"entity": {
@@ -3430,7 +3490,20 @@
 			"deleteAction": "タスクを削除",
 			"completeAria": "サブタスクを完了にする",
 			"progress": "サブタスク {{total}} 件中 {{completed}} 件完了",
-			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask."
+			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask.",
+			"removeChild": "サブタスク {{title}} の関連付けを解除",
+			"removeParent": "親タスク {{title}} の関連付けを解除",
+			"unlink": "関連付けを解除",
+			"unlinkError": "タスクの関連付けを解除できませんでした",
+			"addExisting": "既存のサブタスクを関連付け",
+			"chooseParent": "親タスクを関連付け",
+			"create": "サブタスクを作成",
+			"linkError": "タスクを関連付けられませんでした",
+			"loading": "タスクを読み込み中...",
+			"searchError": "タスクを読み込めませんでした",
+			"searchPlaceholder": "タスクを検索...",
+			"searchPrompt": "入力してタスクを検索",
+			"parentIndicator": "{{title}} のサブタスク"
 		},
 		"properties": {
 			"title": "プロパティ",
@@ -3528,10 +3601,7 @@
 		"backlog": {
 			"pageTitle": "{{name}} のバックログ",
 			"noTasksToMove": "移動できる計画中のタスクはありません",
-			"moveAllConfirm": "計画中の {{count}} 件のタスクをすべて To Do に移動しますか？",
-			"moveAllSuccess": "{{count}} 件のタスクを To Do に移動しました",
 			"plan": "計画",
-			"moveAllTooltip": "計画中のタスクをすべて To Do に移動",
 			"moveAll": "すべて移動",
 			"addTask": "タスクを追加",
 			"sections": {
@@ -3543,7 +3613,12 @@
 				"dueThisWeek": "今週が期限",
 				"dueNextWeek": "来週が期限",
 				"noDueDate": "期限なし"
-			}
+			},
+			"moveAllToColumnConfirm": "計画中のタスク {{count}} 件をすべて「{{column}}」に移動しますか？",
+			"moveAllToColumnSuccess": "タスク {{count}} 件を「{{column}}」に移動しました",
+			"moveAllToBoardTooltip": "計画中のタスクをすべてボードに移動",
+			"noOpenColumn": "タスクを移動する前に、他の列と重複しないステータスを持つオープンな列をボードに追加してください。",
+			"moveAllChanged": "バックログまたは移動先が変更されました。バックログを確認して、もう一度お試しください。"
 		},
 		"sort": {
 			"direction": "順序",
@@ -3565,7 +3640,8 @@
 				"priority": "優先度",
 				"assignee": "担当者",
 				"dueDate": "期限",
-				"labels": "ラベル"
+				"labels": "ラベル",
+				"project": "Project"
 			},
 			"operators": {
 				"isAnyOf": "次のいずれか",
@@ -3578,9 +3654,14 @@
 			},
 			"allCustomFieldValues": "All values",
 			"noCustomFieldValues": "No custom field values",
-			"noValuesUsedYet": "No values used yet"
+			"noValuesUsedYet": "No values used yet",
+			"moreMembers_other": "{{count}} more people",
+			"quickFilterLabel": "Filter by assignee",
+			"unassigned": "Unassigned"
 		},
 		"calendar": {
+			"wrapTaskTitles": "Wrap task titles",
+			"showAllTasks": "Show all tasks per day",
 			"pageTitle": "{{name}} / カレンダー",
 			"title": "カレンダー",
 			"previousMonth": "前月",
@@ -3857,6 +3938,8 @@
 		},
 		"pageTitle": "招待",
 		"pendingInvitations": "保留中の招待",
+		"accept": "承諾",
+		"decline": "辞退",
 		"acceptSubtitle": "招待を承諾してワークスペースに参加",
 		"noPendingTitle": "保留中の招待はありません",
 		"noPendingDescription": "現在、保留中のワークスペース招待はありません。",
@@ -3992,6 +4075,19 @@
 			"manage": "Manage workspaces",
 			"otherWorkspaces": "Go to workspaces",
 			"title": "Workspace archived"
+		},
+		"tasks": {
+			"empty": "No open tasks",
+			"emptyDescription": "Tasks from every project you can see in this workspace show up here.",
+			"emptyFiltered": "No tasks match the current filters.",
+			"loadError": "Tasks couldn't be loaded.",
+			"moveFailed": "The task could not be moved.",
+			"moveNotAvailable": "{{project}} has no \"{{column}}\" column. Open the task to change its status.",
+			"pageTitle": "Tasks",
+			"retry": "Retry",
+			"showCompleted": "Show completed tasks",
+			"allWorkspaces": "All workspaces",
+			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
 		}
 	},
 	"team": {
@@ -4325,132 +4421,6 @@
 			"composeLinkDescription": "The maintained compose.yml with persistent storage and health checks.",
 			"startLink": "Start and verify the services",
 			"startLinkDescription": "Start the stack, inspect its status, and check that the application is available."
-		},
-		"homepage": {
-			"agent": {
-				"automate": {
-					"description": "Write rules in plain language that run on a schedule or when something happens, like a pull request merging.",
-					"title": "Automate"
-				},
-				"code": {
-					"description": "Hand a task to the agent. It works in your repository’s GitHub Actions and opens a pull request.",
-					"title": "Code"
-				},
-				"description": "Kaneo’s agent plans work, rebalances the week and drafts updates. Every change waits for your review, and you can undo it anytime.",
-				"imageAlt": "The Kaneo agent panel next to a board, proposing to reassign one task and move another task’s due date, waiting for review.",
-				"models": {
-					"description": "Off by default when you self-host. Turn it on with your own OpenRouter key and choose which models your team can use.",
-					"title": "Your models, your key"
-				},
-				"plan": {
-					"description": "Turn meeting notes, images or a PDF into tasks with subtasks and dates. Mention any task or project with @.",
-					"title": "Plan"
-				},
-				"title": "Ask for the change. Review it. Apply it."
-			},
-			"boardAlt": "A Kaneo project board with To Do, In Progress, In Review and Done columns.",
-			"closingTitle": "Get your team back to the work.",
-			"docs": "Docs",
-			"faq": {
-				"agentsAnswer": "Yes. Kaneo provides an MCP server through the @kaneo/mcp package and an HTTP endpoint. Compatible clients can read and update tasks with an API key, subject to workspace permissions.",
-				"hostingAnswer": "Yes. Kaneo is MIT licensed and free to self-host, with single sign-on included. Run it alongside PostgreSQL with Docker Compose, or deploy with the official Helm chart. You manage infrastructure, updates, and backups.",
-				"hostingQuestion": "Is Kaneo free to self-host?",
-				"planningAnswer": "Yes. Gantt and calendar views sit alongside boards, lists, and backlog planning. Use start and due dates to plan work on a timeline.",
-				"ssoAnswer": "Yes. The free self-hosted build supports Google, GitHub, Discord, and custom OAuth/OIDC providers, without a separate paid edition."
-			},
-			"features": {
-				"dependencies": {
-					"description": "Connect blockers, follow dependencies, and keep related work close.",
-					"title": "See what’s holding things up."
-				},
-				"description": "Boards, backlog, Gantt and calendar views, custom fields and time tracking. Only what a team actually uses.",
-				"example": {
-					"blocks": "blocks",
-					"copyReview": "Review the copy",
-					"description": "Update the copy and check the layout before the next release.",
-					"done": "Done",
-					"high": "High",
-					"inProgress": "In Progress",
-					"merged": "Merged",
-					"mobileReview": "Check the mobile layout",
-					"progress": "1 of 2 subtasks complete",
-					"publish": "Publish the new homepage",
-					"pullRequest": "Update homepage copy",
-					"review": "In Review",
-					"todo": "To Do"
-				},
-				"subtasks": {
-					"description": "Break work into subtasks, assign each one, and track progress without losing the original brief.",
-					"title": "Big tasks. Clear next steps."
-				},
-				"sync": {
-					"description": "Issues and labels sync both ways. Linked pull requests move tasks through review to done as your code is opened and merged.",
-					"title": "From pull request to done."
-				},
-				"timeline": {
-					"description": "Gantt and calendar views use the same tasks as your board. Set start and due dates to see the plan over time.",
-					"title": "Plan on a board, a list or a timeline."
-				},
-				"title": "Every detail stays with the work."
-			},
-			"footer": {
-				"cloud": "Kaneo Cloud",
-				"contributing": "Contributing",
-				"features": "Features",
-				"legal": "Legal",
-				"license": "License",
-				"press": "Press",
-				"privacy": "Privacy",
-				"sponsor": "Sponsor",
-				"support": "Support",
-				"tagline": "Open-source project management that doesn’t become the project.",
-				"terms": "Terms"
-			},
-			"founderQuote": "I believe the best tools are invisible. They should amplify your team’s natural workflow, not force you to adapt to theirs.",
-			"founderRole": "Creator of Kaneo",
-			"getStarted": "Get started",
-			"hosting": {
-				"commandNote": "then open http://localhost:5173",
-				"description": "Deploy with Docker Compose or the official Helm chart and keep your workspace on infrastructure you control. Single sign-on is included for free.",
-				"guide": "Read the installation guide",
-				"sourceDescription": "Read the source, report an issue, or contribute a change. Kaneo is MIT licensed and developed in the open on GitHub.",
-				"sourceLink": "View the source",
-				"sourceTitle": "The code is open, too.",
-				"title": "Run it on your own server."
-			},
-			"integrations": {
-				"description": "Sync issues with your repository and post updates where your team already talks.",
-				"discord": "Send task activity to a Discord channel.",
-				"gitea": "Connect your Gitea server for issue sync and workflow automation.",
-				"github": "Sync issues and comments, link pull requests, and automate task status.",
-				"gitlab": "Connect GitLab.com or your own instance to sync issues and track merge requests.",
-				"mattermost": "Connect an incoming webhook on your Mattermost instance.",
-				"notifications": "Team notifications",
-				"repositories": "Repositories",
-				"slack": "Post task updates to a channel through an incoming webhook.",
-				"telegram": "Send updates through a bot to a chat, group, channel, or topic.",
-				"title": "Connect the tools your team already uses."
-			},
-			"lead": "Kaneo 3 brings a cleaner interface and an agent that works alongside your team. Open source, and free to self-host.",
-			"primaryNavigation": "Main navigation",
-			"selfHost": "Self-host Kaneo",
-			"signIn": "Sign in",
-			"worksWith": "Works with",
-			"notFound": "Page not found"
-		},
-		"interior": {
-			"blogLead": "Reviews, comparisons, and practical advice from the team that builds Kaneo.",
-			"blogTitle": "Kaneo blog",
-			"communityLead": "Open-source tools built and maintained by the Kaneo community.",
-			"communityTitle": "Community projects",
-			"comparisonsLead": "Compare Kaneo with other project management tools by price, license, hosting, and features.",
-			"comparisonsNavigation": "Comparison groups",
-			"comparisonsTitle": "How Kaneo compares",
-			"guidesLead": "Find a tool, plan a project, set up a workflow, or run your own project tracker.",
-			"guidesNavigation": "Guide topics",
-			"guidesTitle": "Project management guides",
-			"pricingLead": "Try Kaneo Cloud free for 14 days. No credit card required.",
-			"pricingTitle": "Kaneo pricing"
 		}
 	},
 	"mobile": {
@@ -4629,6 +4599,8 @@
 			"signInRejected": "サーバーがサインインを拒否しました。",
 			"tooManyRequests": "リクエストが多すぎます。しばらくお待ちください。",
 			"unreachable": "サーバーに接続できません。接続状況とサーバーアドレスを確認してください。",
+			"httpsRequired": "安全にログインするには、HTTPS アドレスで接続してください。",
+			"unsupportedImage": "この画像形式には対応していません。別の画像を選択してください。",
 			"uploadFailed": "アップロードに失敗しました（{{status}}）"
 		},
 		"home": {
@@ -4884,6 +4856,10 @@
 				"created": "がタスクを作成しました",
 				"descriptionChanged": "が説明を更新しました",
 				"dueDateRemoved": "が期限を削除しました",
+				"customFieldSet": "が「{{field}}」を「{{to}}」に設定しました",
+				"customFieldChanged": "が「{{field}}」を「{{from}}」から「{{to}}」に変更しました",
+				"customFieldCleared": "が「{{field}}」をクリアしました（以前の値は「{{from}}」）",
+				"customFieldUpdated": "がカスタムフィールドを更新しました",
 				"dueDateSet": "が期限を {{date}} に設定しました",
 				"priorityChanged": "が優先度を {{from}} から {{to}} に変更しました",
 				"renamed": "が名前を「{{title}}」に変更しました",
@@ -5058,7 +5034,7 @@
 			"selfHosted": "セルフホスト",
 			"sendTo": "{{email}} に送信",
 			"serverAddress": "サーバーアドレス",
-			"serverAddressHint": "Kaneo にアクセスするアドレスです。TLS のないサーバーには http:// を使用してください。API が別のホストで動作している場合は、API のアドレスを入力してください。",
+			"serverAddressHint": "Kaneo の HTTPS アドレスを入力してください。API が別のホストにある場合は、API の HTTPS アドレスを入力してください。",
 			"signIn": "サインイン",
 			"signUp": {
 				"name": "名前",

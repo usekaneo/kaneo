@@ -71,7 +71,6 @@ export async function handleTaskStatusChanged(
             repositoryName,
             issueNumber,
             add,
-            true,
             write,
           );
       },

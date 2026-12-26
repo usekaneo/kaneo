@@ -50,6 +50,7 @@ export function NotifyMeSection({ preferences }: NotifyMeSectionProps) {
         <DueDateReminderRow
           enabled={state.dueDateReminderEnabled}
           leadTime={state.leadTime}
+          leadTimeReset={state.leadTimeReset}
           onEnabledChange={(checked) =>
             setSwitch("dueDateReminderEnabled", checked)
           }

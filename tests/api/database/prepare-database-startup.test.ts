@@ -1,28 +1,37 @@
-import { describe, expect, it, vi } from "vite-plus/test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
 import { prepareDatabaseStartup } from "../../../apps/api/src/database/prepare-database-startup";
 
+const safeDetails = {
+  source: "DATABASE_URL",
+  host: "postgres",
+  port: 5432,
+  database: "kaneo",
+  username: "kaneo",
+  poolMax: 10,
+};
+
 describe("prepare-database-startup", () => {
+  beforeEach(() => {
+    vi.stubEnv(
+      "DATABASE_URL",
+      "postgresql://kaneo:password@postgres:5432/kaneo",
+    );
+    vi.stubEnv("DATABASE_POOL_MAX", "10");
+  });
+
+  afterEach(() => vi.unstubAllEnvs());
+
   it("waits for database readiness before running startup migrations", async () => {
     const events: string[] = [];
 
     await prepareDatabaseStartup({
-      resolveConfig: () => ({
-        connectionString: "postgresql://kaneo:password@postgres:5432/kaneo",
-        source: "POSTGRES_ENV",
-        host: "postgres",
-        port: 5432,
-        database: "kaneo",
-        username: "kaneo",
-        poolMax: 10,
-        logConfig: {
-          source: "POSTGRES_ENV",
-          host: "postgres",
-          port: 5432,
-          database: "kaneo",
-          username: "kaneo",
-          poolMax: 10,
-        },
-      }),
       waitForDatabase: async () => {
         events.push("wait");
       },
@@ -37,50 +46,26 @@ describe("prepare-database-startup", () => {
     expect(events).toEqual(["log", "wait", "migrate"]);
   });
 
-  it("surfaces safe database details and skips migrations when readiness fails", async () => {
+  it("logs safe connection details and skips migrations if readiness fails", async () => {
     const waitError = new Error("getaddrinfo EAI_AGAIN postgres");
     const runStartupMigrations = vi.fn();
     const logError = vi.fn();
 
     await expect(
       prepareDatabaseStartup({
-        resolveConfig: () => ({
-          connectionString: "postgresql://kaneo:password@postgres:5432/kaneo",
-          source: "POSTGRES_ENV",
-          host: "postgres",
-          port: 5432,
-          database: "kaneo",
-          username: "kaneo",
-          poolMax: 10,
-          logConfig: {
-            source: "POSTGRES_ENV",
-            host: "postgres",
-            port: 5432,
-            database: "kaneo",
-            username: "kaneo",
-            poolMax: 10,
-          },
-        }),
         waitForDatabase: async () => {
           throw waitError;
         },
         runStartupMigrations,
+        logInfo: vi.fn(),
         logError,
       }),
-    ).rejects.toThrow(
-      "Database startup failed for postgres:5432/kaneo (source: POSTGRES_ENV). If you are running outside Docker Compose, use localhost or set DATABASE_URL explicitly.",
-    );
+    ).rejects.toThrow(/startup failed for postgres:5432\/kaneo/);
 
     expect(runStartupMigrations).not.toHaveBeenCalled();
     expect(logError).toHaveBeenCalledWith(
-      "❌ Database readiness check failed",
-      expect.objectContaining({
-        source: "POSTGRES_ENV",
-        host: "postgres",
-        port: 5432,
-        database: "kaneo",
-        username: "kaneo",
-      }),
+      expect.stringMatching(/readiness/i),
+      safeDetails,
       waitError,
     );
   });
@@ -91,97 +76,33 @@ describe("prepare-database-startup", () => {
 
     await expect(
       prepareDatabaseStartup({
-        resolveConfig: () => ({
-          connectionString: "postgresql://kaneo:password@postgres:5432/kaneo",
-          source: "POSTGRES_ENV",
-          host: "postgres",
-          port: 5432,
-          database: "kaneo",
-          username: "kaneo",
-          poolMax: 10,
-          logConfig: {
-            source: "POSTGRES_ENV",
-            host: "postgres",
-            port: 5432,
-            database: "kaneo",
-            username: "kaneo",
-            poolMax: 10,
-          },
-        }),
         waitForDatabase: async () => undefined,
         runStartupMigrations: async () => {
           throw migrationError;
         },
+        logInfo: vi.fn(),
         logError,
       }),
-    ).rejects.toThrow(
-      "Database migrations failed for postgres:5432/kaneo (source: POSTGRES_ENV).",
-    );
+    ).rejects.toThrow(/migrations failed for postgres:5432\/kaneo/);
 
     expect(logError).toHaveBeenCalledWith(
-      "❌ Database migrations failed",
-      expect.objectContaining({
-        source: "POSTGRES_ENV",
-        host: "postgres",
-        port: 5432,
-        database: "kaneo",
-        username: "kaneo",
-      }),
+      expect.stringMatching(/migrations/i),
+      safeDetails,
       migrationError,
     );
   });
 
-  it("logs config resolution failures through the startup wrapper", async () => {
-    const configError = new Error(
-      "POSTGRES_PASSWORD must be set when deriving DATABASE_URL from POSTGRES_* variables",
-    );
-    const logError = vi.fn();
+  it("rejects an invalid DATABASE_POOL_MAX before waiting for the database", async () => {
+    vi.stubEnv("DATABASE_POOL_MAX", "not-a-number");
+    const waitForDatabase = vi.fn();
 
     await expect(
       prepareDatabaseStartup({
-        resolveConfig: () => {
-          throw configError;
-        },
-        waitForDatabase: async () => undefined,
-        runStartupMigrations: async () => undefined,
-        logError,
+        waitForDatabase,
+        runStartupMigrations: vi.fn(),
+        logError: vi.fn(),
       }),
-    ).rejects.toThrow("Database configuration failed during startup.");
-
-    expect(logError).toHaveBeenCalledWith(
-      "❌ Database configuration failed",
-      configError,
-    );
-  });
-
-  it("rejects an invalid DATABASE_POOL_MAX before waiting for the database", async () => {
-    const original = {
-      DATABASE_URL: process.env.DATABASE_URL,
-      DATABASE_POOL_MAX: process.env.DATABASE_POOL_MAX,
-    };
-    process.env.DATABASE_URL =
-      "postgresql://kaneo:password@postgres:5432/kaneo";
-    process.env.DATABASE_POOL_MAX = "not-a-number";
-    const waitForDatabase = vi.fn(async () => undefined);
-
-    try {
-      await expect(
-        prepareDatabaseStartup({
-          waitForDatabase,
-          runStartupMigrations: async () => undefined,
-          logError: () => undefined,
-        }),
-      ).rejects.toThrow("Database configuration failed during startup.");
-
-      expect(waitForDatabase).not.toHaveBeenCalled();
-    } finally {
-      for (const [key, value] of Object.entries(original)) {
-        if (value === undefined) {
-          delete process.env[key];
-        } else {
-          process.env[key] = value;
-        }
-      }
-    }
+    ).rejects.toThrow(/configuration failed/);
+    expect(waitForDatabase).not.toHaveBeenCalled();
   });
 });

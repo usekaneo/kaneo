@@ -1,8 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# The standard GitHub latest release excludes prereleases and package-only releases.
-tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+ref=${GITHUB_REF:-}
+branch=${GITHUB_BASE_REF:-${ref#refs/heads/}}
+if [[ "$branch" =~ ^maintenance/([0-9]+\.[0-9]+)$ ]]; then
+  line=${BASH_REMATCH[1]}
+  tag=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+    --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' |
+    awk -F. -v line="v$line" '$1 "." $2 == line && NF == 3 && $3 ~ /^(0|[1-9][0-9]*)$/' |
+    sort -V | tail -n 1)
+  if [[ -z "$tag" ]]; then
+    echo "Expected a published stable release in the $line release line" >&2
+    exit 1
+  fi
+else
+  # The latest GitHub release excludes prereleases and package-only releases.
+  tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+fi
 version=${tag#v}
 node scripts/security/validate-release-version.mjs "$version" --new-version
 if [[ "$tag" != "v$version" ]]; then
@@ -32,6 +46,9 @@ mkdir -p .cache/ci-results
 printf 'Upgrade baseline: %s\n' "$KANEO_UPGRADE_IMAGE" | tee .cache/ci-results/upgrade-baseline.txt
 compose=(docker compose --env-file /dev/null -p kaneo-ci -f scripts/ci/compose.yml --profile upgrade)
 "${compose[@]}" up -d --wait --wait-timeout 120 upgrade
+curl --fail --silent --show-error --max-time 15 --request PUT --data-binary '' \
+  --aws-sigv4 aws:amz:us-east-1:s3 --user local-test-access:local-test-secret-only \
+  "$KANEO_CI_MINIO_ORIGIN/kaneo-ci-test"
 node scripts/ci/upgrade.mjs seed "$KANEO_CI_UPGRADE_ORIGIN" .cache/ci-results/upgrade-state.json
 "${compose[@]}" stop upgrade
 export KANEO_UPGRADE_IMAGE=kaneo:ci

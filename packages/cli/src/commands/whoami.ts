@@ -6,6 +6,7 @@ import { type Avatar, loadAvatar } from "../images/avatar.js";
 import { placeAvatar } from "../images/avatar-layout.js";
 import { emit } from "../output/emit.js";
 import { withSpinner } from "../output/spinner.js";
+import { displayHost } from "../render/links.js";
 import type { Ui } from "../render/ui.js";
 import { type SessionShape, Session } from "../services/session.js";
 import { ApiLayer } from "./api-layer.js";
@@ -25,11 +26,7 @@ function authLabel(session: SessionShape): WhoamiResult["auth"] {
   return "login";
 }
 
-function host(url: string): string {
-  return new URL(url).host;
-}
-
-export function renderWhoami(
+function renderWhoami(
   ui: Ui,
   result: WhoamiResult,
   avatar: Avatar | null = null,
@@ -42,7 +39,7 @@ export function renderWhoami(
         ? "--token"
         : `login (${result.profile})`;
   const rows: Array<[string, string]> = [
-    ["Server", host(result.apiUrl)],
+    ["Server", displayHost(result.apiUrl)],
     ["Auth", auth],
     [
       "Workspace",
@@ -66,7 +63,7 @@ export function renderWhoami(
   return placeAvatar(lines, avatar, ui.caps.columns);
 }
 
-export const runWhoami = Effect.fn("command.whoami")(function* () {
+const runWhoami = Effect.fn("command.whoami")(function* () {
   const session = yield* Session;
   const user = yield* withSpinner("Checking your account")(getCurrentUser());
   const [workspace, avatar] = yield* Effect.all(
@@ -92,7 +89,7 @@ export const runWhoami = Effect.fn("command.whoami")(function* () {
   );
 });
 
-export const whoami = Command.make("whoami", {}, () => runWhoami()).pipe(
+export const whoami = Command.make("whoami", {}, runWhoami).pipe(
   Command.withDescription("Show the account and server you are using"),
   Command.provide(ApiLayer),
 );

@@ -4,7 +4,6 @@ import { pendingRunProject } from "../import-run-project";
 
 const mocks = vi.hoisted(() => ({
   set: vi.fn(),
-  where: vi.fn(async () => undefined),
 }));
 
 vi.mock("../../database", () => ({
@@ -12,7 +11,7 @@ vi.mock("../../database", () => ({
     update: () => ({
       set: (values: unknown) => {
         mocks.set(values);
-        return { where: mocks.where };
+        return { where: async () => undefined };
       },
     }),
   },
@@ -47,16 +46,22 @@ describe("stopActiveImports", () => {
   it("refuses new imports even when nothing is running", async () => {
     await stopper.stopActiveImports(10);
 
-    expect(() => registry.reserveImportSlot()).toThrow(HTTPException);
+    expect(() => registry.reserveImportSlot()).toThrow(
+      expect.objectContaining({ status: 503 }),
+    );
     expect(mocks.set).not.toHaveBeenCalled();
   });
 
   it("waits for a start request that is still connecting, then stops its job", async () => {
     const slot = reserve();
+    const abandoned = reserve();
     const stopping = stopper.stopActiveImports(1_000);
     expect(() => registry.reserveImportSlot()).toThrow(HTTPException);
 
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    registry.releaseImportSlot(abandoned);
+    await abandoned.settled;
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(registry.activeImportSlots()).toEqual([slot]);
     expect(slot.controller.signal.aborted).toBe(false);
 
     registry.trackImportJob(
@@ -65,6 +70,7 @@ describe("stopActiveImports", () => {
       untilAborted(slot.controller.signal),
       () => [],
     );
+    await slot.settled;
     await stopping;
 
     expect(slot.controller.signal.aborted).toBe(true);

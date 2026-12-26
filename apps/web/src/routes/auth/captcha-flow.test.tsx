@@ -39,7 +39,9 @@ vi.mock("@tanstack/react-router", () => ({
   useSearch: () => ({}),
   useNavigate: () => m.navigate,
   useRouter: () => ({ history: { push: vi.fn() } }),
-  Link: ({ children }: { children: ReactNode }) => <a href="/">{children}</a>,
+  Link: ({ children, to }: { children: ReactNode; to: string }) => (
+    <a href={to}>{children}</a>
+  ),
 }));
 vi.mock("@/hooks/queries/config/use-get-config", () => ({
   default: () => ({ data: m.config, isLoading: false }),
@@ -104,37 +106,47 @@ describe("sign-up route", () => {
   });
 });
 
-describe.each([
-  ["sign-in", signin],
-  ["sign-up", signup],
-] as const)("%s CAPTCHA submission", (_name, route) => {
-  it.each([
-    ["auth:signUp.continueAsGuest", "anonymous"],
-    ["auth:providers.github", "social"],
-    ["auth:providers.sso", "social"],
-  ] as const)(
-    "sends the token and requires a fresh one after %s fails",
-    async (label, method) => {
-      const Page = route.options.component as ComponentType;
-      render(<Page />);
-      expect(m.social).not.toHaveBeenCalled(); // Auto-login cannot bypass CAPTCHA.
-      const button = screen.getByRole("button", { name: label });
-      expect(button).toBeDisabled();
-      fireEvent.click(screen.getByRole("button", { name: "Solve CAPTCHA" }));
-      fireEvent.click(button);
-      await waitFor(() => expect(m[method]).toHaveBeenCalledTimes(1));
-      expect(m[method].mock.calls[0]?.[1]).toEqual({
-        headers: { "x-turnstile-token": "fresh-token" },
-      });
-      await waitFor(() => expect(button).toBeDisabled());
-      expect(
-        screen.getByRole("button", { name: "Solve CAPTCHA" }),
-      ).toBeInTheDocument();
-    },
-  );
-});
+it.each([
+  ["auth:providers.sso", signin, "social", "custom"],
+  ["auth:providers.github", signup, "social", "github"],
+  ["auth:signUp.continueAsGuest", signup, "anonymous", null],
+] as const)(
+  "requires a fresh CAPTCHA after %s fails",
+  async (label, route, method, provider) => {
+    const Page = route.options.component as ComponentType;
+    render(<Page />);
+    expect(m.social).not.toHaveBeenCalled();
+    const button = screen.getByRole("button", { name: label });
+    expect(button).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Solve CAPTCHA" }));
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(m[method]).toHaveBeenCalledExactlyOnceWith(
+        provider ? expect.objectContaining({ provider }) : {},
+        { headers: { "x-turnstile-token": "fresh-token" } },
+      ),
+    );
+    await waitFor(() => expect(button).toBeDisabled());
+    fireEvent.click(screen.getByRole("button", { name: "Solve CAPTCHA" }));
+    expect(button).toBeEnabled();
+  },
+);
 
 describe("sign-in password form", () => {
+  it("offers a password reset link only with SMTP", () => {
+    const Page = signin.options.component as ComponentType;
+    const { rerender } = render(<Page />);
+    const link = { name: "auth:passwordReset.forgotPassword" };
+    expect(screen.queryByRole("link", link)).toBeNull();
+
+    m.config = { ...m.config, hasSmtp: true, disableEmailOtpSignIn: true };
+    rerender(<Page />);
+    expect(screen.getByRole("link", link)).toHaveAttribute(
+      "href",
+      "/auth/forgot-password",
+    );
+  });
+
   it("sends the CAPTCHA token with a password sign-in", async () => {
     const Page = signin.options.component as ComponentType;
     render(<Page />);
@@ -150,10 +162,11 @@ describe("sign-in password form", () => {
     expect(submit).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Solve CAPTCHA" }));
     fireEvent.click(submit);
-    await waitFor(() => expect(m.email).toHaveBeenCalledTimes(1));
-    expect(m.email).toHaveBeenCalledWith(
-      { email: "person@example.com", password: "long-test-password" },
-      { headers: { "x-turnstile-token": "fresh-token" } },
+    await waitFor(() =>
+      expect(m.email).toHaveBeenCalledExactlyOnceWith(
+        { email: "person@example.com", password: "long-test-password" },
+        { headers: { "x-turnstile-token": "fresh-token" } },
+      ),
     );
   });
 });

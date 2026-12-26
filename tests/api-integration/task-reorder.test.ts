@@ -1,69 +1,116 @@
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { assert, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import db, { getDatabase, schema } from "../../apps/api/src/database";
 import reorderTasks from "../../apps/api/src/task/controllers/reorder-tasks";
+import { reorderTasksBody } from "../../apps/api/src/task/schema";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
-const publish = vi.hoisted(() => vi.fn(async () => undefined));
+const publish = vi.hoisted(() =>
+  vi.fn<typeof import("../../apps/api/src/events").publishEvent>(
+    async () => undefined,
+  ),
+);
 vi.mock("../../apps/api/src/events", () => ({ publishEvent: publish }));
 beforeEach(async () => {
   await resetTestDatabase();
   vi.clearAllMocks();
 });
 describe("atomic card reordering", () => {
-  it("preserves fields edited since the board snapshot", async () => {
-    const { user, workspace } = await createWorkspaceMember();
-    const { project } = await createProjectFixture({
-      workspaceId: workspace.id,
-    });
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        title: "Another person's new title",
-        description: "latest text",
-        priority: "urgent",
-        status: "to-do",
-        position: 3,
-      })
-      .returning();
-    const result = await reorderTasks(
-      project.id,
-      [{ id: task.id, position: 1, status: "in-progress" }],
-      user.id,
-    );
-    expect(result).toEqual([
-      { id: task.id, position: 1, status: "in-progress" },
-    ]);
-    expect(
-      await db.query.taskTable.findFirst({
-        where: eq(schema.taskTable.id, task.id),
-      }),
-    ).toMatchObject({
-      title: task.title,
-      description: task.description,
-      priority: task.priority,
-      position: 1,
-      status: "in-progress",
-    });
-    expect(
-      publish.mock.calls.filter(([event]) => event === "tasks.reordered"),
-    ).toHaveLength(1);
-  });
+  it.each(["in-progress", "planned"])(
+    "rejects an ambiguous %s destination without moving any cards",
+    async (slug) => {
+      const { user, workspace } = await createWorkspaceMember();
+      const { project, columns } = await createProjectFixture({
+        workspaceId: workspace.id,
+      });
+      const projectId = project.id;
+      const legacy = await insertFixture(schema.columnTable, {
+        projectId,
+        name: "Legacy",
+        slug,
+        position: 99,
+      });
+      const [first, second] = await db
+        .insert(schema.taskTable)
+        .values([
+          {
+            projectId,
+            number: 1,
+            title: "First",
+            status: columns.todo.slug,
+            columnId: columns.todo.id,
+            position: 1,
+          },
+          {
+            projectId,
+            number: 2,
+            title: "Second",
+            status: slug,
+            columnId: legacy.id,
+            position: 3,
+          },
+        ])
+        .returning();
+      assert(first && second);
+      await expect(
+        reorderTasks(
+          projectId,
+          [
+            { id: second.id, position: 2 },
+            { id: first.id, position: 4, status: slug },
+          ],
+          user.id,
+        ),
+      ).rejects.toMatchObject({ status: 409 });
+      expect(
+        await db.query.taskTable.findMany({
+          orderBy: (t, { asc }) => asc(t.number),
+        }),
+      ).toEqual([first, second]);
+      expect(publish).not.toHaveBeenCalled();
+
+      // Other destinations and position-only writes need no slug disambiguation.
+      await reorderTasks(
+        projectId,
+        [
+          { id: second.id, position: 2 },
+          { id: first.id, position: 4, status: columns.done.slug },
+        ],
+        user.id,
+      );
+      expect(
+        await db.query.taskTable.findFirst({
+          where: eq(schema.taskTable.id, second.id),
+        }),
+      ).toMatchObject({ status: slug, columnId: legacy.id, position: 2 });
+    },
+  );
+
   it("rejects a card in another project without changing any positions", async () => {
     const { user, workspace } = await createWorkspaceMember();
     const a = await createProjectFixture({ workspaceId: workspace.id });
     const b = await createProjectFixture({ workspaceId: workspace.id });
-    const tasks = await db
-      .insert(schema.taskTable)
-      .values([
-        { projectId: a.project.id, title: "a", status: "to-do", position: 3 },
-        { projectId: b.project.id, title: "b", status: "to-do", position: 4 },
-      ])
-      .returning();
+    const tasks = [
+      {
+        id: "local",
+        projectId: a.project.id,
+        title: "a",
+        status: "to-do",
+        position: 3,
+      },
+      {
+        id: "foreign",
+        projectId: b.project.id,
+        title: "b",
+        status: "to-do",
+        position: 4,
+      },
+    ];
+    await db.insert(schema.taskTable).values(tasks);
     await expect(
       reorderTasks(
         a.project.id,
@@ -72,12 +119,10 @@ describe("atomic card reordering", () => {
       ),
     ).rejects.toThrow("Tasks must belong");
     expect(
-      (
-        await db.query.taskTable.findFirst({
-          where: eq(schema.taskTable.id, tasks[0].id),
-        })
-      )?.position,
-    ).toBe(3);
+      await db.query.taskTable.findMany({
+        orderBy: (table, { asc }) => asc(table.title),
+      }),
+    ).toMatchObject(tasks);
     expect(publish).not.toHaveBeenCalled();
   });
 });
@@ -85,18 +130,15 @@ describe("atomic card reordering", () => {
 it("atomically reorders more than 1,000 supported cards", async () => {
   const { user, workspace } = await createWorkspaceMember();
   const { project } = await createProjectFixture({ workspaceId: workspace.id });
-  const tasks = await db
-    .insert(schema.taskTable)
-    .values(
-      Array.from({ length: 1001 }, (_, i) => ({
-        projectId: project.id,
-        title: `card-${i}`,
-        number: i + 1,
-        position: i,
-        status: "to-do",
-      })),
-    )
-    .returning({ id: schema.taskTable.id });
+  const tasks = Array.from({ length: 1001 }, (_, i) => ({
+    id: "task-" + i,
+    projectId: project.id,
+    title: `card-${i}`,
+    number: i + 1,
+    position: i,
+    status: "to-do",
+  }));
+  await db.insert(schema.taskTable).values(tasks);
   const result = await reorderTasks(
     project.id,
     tasks.map((task, i) => ({ id: task.id, position: 1000 - i })),
@@ -106,13 +148,13 @@ it("atomically reorders more than 1,000 supported cards", async () => {
   expect(
     (
       await db.query.taskTable.findFirst({
-        where: eq(schema.taskTable.id, tasks[0].id),
+        where: eq(schema.taskTable.id, "task-0"),
       })
     )?.position,
   ).toBe(1000);
 });
 
-it("rejects a second drag from a stale column snapshot without duplicating positions", async () => {
+it("preserves newer content but rejects a second drag from a stale position snapshot", async () => {
   const { user, workspace } = await createWorkspaceMember();
   const { project } = await createProjectFixture({ workspaceId: workspace.id });
   const tasks = await db
@@ -127,12 +169,23 @@ it("rejects a second drag from a stale column snapshot without duplicating posit
       })),
     )
     .returning();
+  const [first, second] = tasks;
+  assert(first && second);
   const expected = tasks.map((task) => ({
     id: task.id,
     position: task.position,
     status: task.status,
   }));
-  await reorderTasks(
+  const edited = {
+    title: "Another person's new title",
+    description: "Latest text",
+    priority: "urgent",
+  };
+  await db
+    .update(schema.taskTable)
+    .set(edited)
+    .where(eq(schema.taskTable.id, first.id));
+  const result = await reorderTasks(
     project.id,
     tasks.map((task, index) => ({
       id: task.id,
@@ -141,11 +194,24 @@ it("rejects a second drag from a stale column snapshot without duplicating posit
     user.id,
     expected,
   );
+  expect(result).toContainEqual({
+    id: first.id,
+    position: 3,
+    status: "to-do",
+  });
+  expect(
+    await db.query.taskTable.findFirst({
+      where: eq(schema.taskTable.id, first.id),
+    }),
+  ).toMatchObject({ ...edited, position: 3, status: "to-do" });
+  expect(
+    publish.mock.calls.filter(([event]) => event === "tasks.reordered"),
+  ).toHaveLength(1);
   publish.mockClear();
   await expect(
     reorderTasks(
       project.id,
-      [{ id: tasks[1].id, position: 3 }],
+      [{ id: second.id, position: 3 }],
       user.id,
       expected,
     ),
@@ -163,16 +229,13 @@ it("rejects a legacy full update superseded by an atomic reorder", async () => {
     await import("../../apps/api/src/task/controllers/update-task");
   const { user, workspace } = await createWorkspaceMember();
   const { project } = await createProjectFixture({ workspaceId: workspace.id });
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      title: "card",
-      status: "to-do",
-      position: 0,
-      priority: "low",
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "card",
+    status: "to-do",
+    position: 0,
+    priority: "low",
+  });
   const transaction = getDatabase().transaction.bind(getDatabase());
   const intercepted = vi
     .spyOn(getDatabase(), "transaction")
@@ -182,19 +245,15 @@ it("rejects a legacy full update superseded by an atomic reorder", async () => {
     });
   try {
     await expect(
-      updateTask(
-        task.id,
-        task.title,
-        task.status,
-        undefined,
-        undefined,
-        project.id,
-        undefined,
-        task.priority,
-        1,
-        undefined,
-        user.id,
-      ),
+      updateTask({
+        id: task.id,
+        title: task.title,
+        status: task.status,
+        projectId: project.id,
+        priority: task.priority,
+        position: 1,
+        currentUserId: user.id,
+      }),
     ).rejects.toMatchObject({ status: 409 });
     expect(
       (
@@ -207,3 +266,38 @@ it("rejects a legacy full update superseded by an atomic reorder", async () => {
     intercepted.mockRestore();
   }
 });
+
+it.each([-1, 2_147_483_647])(
+  "accepts a stored position of %i as a reorder precondition only",
+  async (position) => {
+    const { user, workspace } = await createWorkspaceMember();
+    const { project } = await createProjectFixture({
+      workspaceId: workspace.id,
+    });
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "Legacy",
+      status: "planned",
+      position,
+    });
+    const request = reorderTasksBody.parse({
+      projectId: project.id,
+      expectedTasks: [{ id: task.id, position, status: "planned" }],
+      tasks: [{ id: task.id, position: 0 }],
+    });
+    expect(
+      reorderTasksBody.safeParse({
+        ...request,
+        tasks: [{ id: task.id, position }],
+      }).success,
+    ).toBe(false);
+    await expect(
+      reorderTasks(
+        request.projectId,
+        request.tasks,
+        user.id,
+        request.expectedTasks,
+      ),
+    ).resolves.toEqual([{ id: task.id, position: 0, status: "planned" }]);
+  },
+);

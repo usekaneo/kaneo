@@ -2,12 +2,19 @@ export type PluginContext = {
   integrationId: string;
   projectId: string;
   config: Record<string, unknown>;
+  restoreOnly?: boolean;
+  expectedIssueReceipt?: {
+    name: string;
+    owner: string;
+    initialization?: { linkId: string; type: string };
+  };
 };
 
 export type TaskCreatedEvent = {
   taskId: string;
   projectId: string;
   userId: string;
+  currentUserId?: string | null;
   title: string;
   description: string | null;
   priority: string | null;
@@ -85,6 +92,8 @@ export type TaskDueDateChangedEvent = {
   title: string;
   oldDueDate: Date | null;
   newDueDate: Date | null;
+  oldDueDateTimeZone?: string | null;
+  newDueDateTimeZone?: string | null;
 };
 
 export type TaskAssigneeChangedEvent = {
@@ -117,32 +126,12 @@ export type TaskEvent =
   | TaskAssigneeChangedEvent
   | TaskUnassignedEvent;
 
-export type ExternalMetadata = {
-  type: "issue" | "pull_request" | "branch";
-  id: string;
-  externalId: string;
-  title: string | null;
-  url: string;
-  status: string;
-  metadata: Record<string, unknown>;
-};
-
-export type TaskEventHandler<T extends TaskEvent = TaskEvent> = (
+export type TaskEventHandler<T extends TaskEvent> = (
   event: T,
   context: PluginContext,
 ) => Promise<void>;
 
-export type WebhookHandler = (
-  payload: unknown,
-  headers: Record<string, string>,
-) => Promise<void>;
-
-export type MetadataProvider = (
-  taskId: string,
-  context: PluginContext,
-) => Promise<ExternalMetadata[]>;
-
-export type ConfigValidator = (
+type ConfigValidator = (
   config: unknown,
 ) => Promise<{ valid: boolean; errors?: string[] }>;
 
@@ -162,7 +151,5 @@ export type IntegrationPlugin = {
   onTaskAssigneeChanged?: TaskEventHandler<TaskAssigneeChangedEvent>;
   onTaskUnassigned?: TaskEventHandler<TaskUnassignedEvent>;
 
-  handleWebhook?: WebhookHandler;
-  getTaskMetadata?: MetadataProvider;
   validateConfig: ConfigValidator;
 };

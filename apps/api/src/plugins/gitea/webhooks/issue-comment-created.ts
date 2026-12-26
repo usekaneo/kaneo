@@ -1,12 +1,13 @@
+import {
+  assertAssetsAvailable,
+  extractAssetIds,
+} from "../../../storage/cleanup-assets";
 import { withIntegrationLink } from "../../github/services/with-integration-link";
 import { activityTable } from "../../../database/schema";
 import { findExternalLink } from "../../github/services/link-manager";
-import {
-  findAllIntegrationsByGiteaRepo,
-  repoOwnerLogin,
-} from "../services/integration-lookup";
+import { findAllIntegrationsByGiteaRepo } from "../services/integration-lookup";
 import { isKaneoComment } from "../utils/comment-origin";
-import { baseUrlFromRepositoryHtmlUrl } from "../utils/webhook-repo";
+import type { GiteaWebhookRepository } from "../utils/webhook-repo";
 
 type IssueCommentCreatedPayload = {
   action: string;
@@ -24,11 +25,7 @@ type IssueCommentCreatedPayload = {
     } | null;
     created_at: string;
   };
-  repository: {
-    owner: { login?: string; username?: string };
-    name: string;
-    html_url: string;
-  };
+  repository: GiteaWebhookRepository;
 };
 
 export async function handleGiteaIssueCommentCreated(
@@ -46,14 +43,8 @@ export async function handleGiteaIssueCommentCreated(
     return;
   }
 
-  const baseUrl = baseUrlFromRepositoryHtmlUrl(repository.html_url);
-  if (!baseUrl) return;
-
-  const owner = repoOwnerLogin(repository);
   const integrations = await findAllIntegrationsByGiteaRepo(
-    baseUrl,
-    owner,
-    repository.name,
+    repository,
     integrationId,
   );
 
@@ -72,6 +63,9 @@ export async function handleGiteaIssueCommentCreated(
       existingLink,
       integration,
       async (db, _afterCommit, existingLink) => {
+        await assertAssetsAvailable(db, existingLink.taskId, [
+          ...extractAssetIds(comment.body),
+        ]);
         await db
           .insert(activityTable)
           .values({

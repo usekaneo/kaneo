@@ -1,6 +1,6 @@
 export type ImportUnit = "team" | "board" | "project";
 
-export type ImportUnitCopy = {
+type ImportUnitCopy = {
   step: string;
   section: string;
   pick: string;

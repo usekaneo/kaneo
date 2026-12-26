@@ -13,7 +13,7 @@ export type ResolveAuditSession = (
 ) => Promise<{ user: { id: string } } | null>;
 
 /** better-auth admin endpoints that change something worth auditing. */
-export const AUDITED_AUTH_ADMIN_PATHS = new Set([
+const AUDITED_AUTH_ADMIN_PATHS = new Set([
   "/admin/create-user",
   "/admin/update-user",
   "/admin/set-role",
@@ -26,7 +26,7 @@ export const AUDITED_AUTH_ADMIN_PATHS = new Set([
   "/admin/revoke-user-sessions",
 ]);
 
-export type AuthAdminAuditCapture = {
+type AuthAdminAuditCapture = {
   request: AdminAuditRequest;
   target?: AuditUserSnapshot;
   sessionId?: string;

@@ -1,4 +1,4 @@
-import { CodeHostingLoadError } from "@/components/project/code-hosting/code-hosting-load-error";
+import { IntegrationLoadError } from "@/components/project/integrations/panel/integration-load-error";
 import { CodeHostingPanelSkeleton } from "@/components/project/code-hosting/code-hosting-panel-skeleton";
 import { GiteaConnectedPanel } from "@/components/project/gitea-integration/gitea-connected-panel";
 import { GiteaSetupPanel } from "@/components/project/gitea-integration/gitea-setup-panel";
@@ -21,7 +21,10 @@ export function GiteaIntegrationSettings({
   if (isLoading) return <CodeHostingPanelSkeleton />;
   if (error && !integration)
     return (
-      <CodeHostingLoadError error={error} onRetry={() => void refetch()} />
+      <IntegrationLoadError
+        message={error.message}
+        onRetry={() => void refetch()}
+      />
     );
   if (!integration) return <GiteaSetupPanel projectId={projectId} />;
 

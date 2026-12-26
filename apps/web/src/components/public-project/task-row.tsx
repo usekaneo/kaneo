@@ -2,6 +2,8 @@ import { Calendar, CalendarClock, CalendarX } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { TaskProgressBadges } from "@/components/task/task-progress-badges";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { displayDueDate } from "@/lib/display-due-date";
+import { useLocalDay } from "@/hooks/use-local-day";
 import {
   dueDateStatusColors,
   getDueDateStatus,
@@ -33,7 +35,13 @@ export function PublicTaskRow({
   isCompleted,
   onTaskClick,
 }: PublicTaskRowProps) {
-  const taskIsCompleted = isCompleted ?? isTaskCompleted(task.status);
+  const dueDate = displayDueDate(task);
+  const today = useLocalDay(task.dueDateTimeZone);
+  const dueStatus = getDueDateStatus(
+    dueDate,
+    isCompleted ?? isTaskCompleted(task.status),
+    today,
+  );
   const { t } = useTranslation();
   const labels = task.labels || [];
   const externalLinks = task.externalLinks || [];
@@ -79,21 +87,14 @@ export function PublicTaskRow({
           </div>
         )}
 
-        {task.dueDate && (
+        {dueDate && dueStatus !== "no-due-date" && (
           <div
-            className={`flex items-center gap-1 text-[10px] px-2 py-1 rounded ${dueDateStatusColors[getDueDateStatus(task.dueDate, taskIsCompleted)]}`}
+            className={`flex items-center gap-1 text-[10px] px-2 py-1 rounded ${dueDateStatusColors[dueStatus]}`}
           >
-            {getDueDateStatus(task.dueDate, taskIsCompleted) === "overdue" && (
-              <CalendarX className="w-3 h-3" />
-            )}
-            {getDueDateStatus(task.dueDate, taskIsCompleted) === "due-soon" && (
-              <CalendarClock className="w-3 h-3" />
-            )}
-            {(getDueDateStatus(task.dueDate, taskIsCompleted) ===
-              "far-future" ||
-              getDueDateStatus(task.dueDate, taskIsCompleted) ===
-                "no-due-date") && <Calendar className="w-3 h-3" />}
-            <span>{formatDateShort(task.dueDate)}</span>
+            {dueStatus === "overdue" && <CalendarX className="w-3 h-3" />}
+            {dueStatus === "due-soon" && <CalendarClock className="w-3 h-3" />}
+            {dueStatus === "far-future" && <Calendar className="w-3 h-3" />}
+            <span>{formatDateShort(dueDate)}</span>
           </div>
         )}
 

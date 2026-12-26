@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { boardColumnKeys } from "@/lib/board-column-keys";
 import { getColumnIcon } from "@/lib/column";
 import type { ProjectWithTasks } from "@/types/project";
 import type Task from "@/types/task";
@@ -9,14 +11,16 @@ type PublicListViewProps = {
 };
 
 export function PublicListView({ project, onTaskClick }: PublicListViewProps) {
+  const { t } = useTranslation();
   const columns = project.columns ?? [];
+  const keys = boardColumnKeys(columns);
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto">
       <div className="p-6 space-y-8 max-w-5xl mx-auto">
-        {columns.map((column) => {
+        {columns.map((column, index) => {
           return (
-            <div key={column.id} className="space-y-4">
+            <div key={keys[index]} className="space-y-4">
               <div className="flex items-center gap-3 px-2">
                 <span className="flex [&_svg]:!h-5 [&_svg]:!w-5">
                   {getColumnIcon(column.id, column.isFinal, column.icon)}
@@ -45,7 +49,7 @@ export function PublicListView({ project, onTaskClick }: PublicListViewProps) {
                     <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center mx-auto mb-2">
                       {getColumnIcon(column.id, column.isFinal, column.icon)}
                     </div>
-                    No tasks in {column.name.toLowerCase()}
+                    {t("tasks:listView.noTasks")}
                   </div>
                 )}
               </div>

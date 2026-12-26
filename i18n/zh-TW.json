@@ -153,7 +153,11 @@
 					"orchid": "蘭花紫",
 					"sky": "天空藍"
 				},
-				"statusLoadError": "無法載入專案狀態。"
+				"statusLoadError": "無法載入專案狀態。",
+				"statusChangedError": "所選的狀態無法使用或已變更。請重新選擇狀態。",
+				"retryChangeTitle": "開始新的子任務建立嘗試？",
+				"retryChangeDescription": "先前的子任務可能已建立或仍在處理中。新的嘗試可能產生重複任務，請先檢查看板。",
+				"retryChangeConfirm": "????"
 			}
 		},
 		"plugins": {
@@ -648,7 +652,7 @@
 			"webhookSecretHintOptional": "設定密鑰後，Kaneo 會為請求內容簽章。",
 			"connectWebhook": "連接 Webhook",
 			"eventPreferencesTitle": "通知我以下事項",
-			"eventPreferencesDescription": "你自己的留言、提及與狀態變更不會通知你。",
+			"eventPreferencesDescription": "你不會收到自己指派任務、發表留言、提及他人或變更狀態所觸發的通知。",
 			"eventTaskAssignments": "指派",
 			"eventComments": "留言與提及",
 			"eventCommentsHint": "你的任務有新留言，或有人 @提及你時。",
@@ -683,7 +687,7 @@
 			"toastRuleRemovedGeneric": "工作區通知規則已移除",
 			"channelNotConnected": "未連接",
 			"channelOff": "關閉",
-			"channelsDescription": "通知一律會顯示在 Kaneo 中。連接管道後，也能在其他地方收到通知。",
+			"channelsDescription": "若要在 Kaneo 以外的地方接收通知，請連接一個管道，並在下方設定工作區。",
 			"channelsTitle": "管道",
 			"configure": "設定",
 			"configureChannel": "設定 {{channel}}",
@@ -724,7 +728,7 @@
 			"stopSending": "停止傳送",
 			"stopSendingDescription": "此工作區的通知將只會顯示在 Kaneo 中。",
 			"stopSendingTitle": "要停止從 {{workspaceName}} 傳送通知嗎？",
-			"workspacesDescription": "選擇哪些工作區與專案可以使用你的管道。",
+			"workspacesDescription": "若要在 Kaneo 以外的地方接收通知，請為每個工作區選擇管道並儲存一條規則。",
 			"workspacesTitle": "工作區"
 		},
 		"preferencesPage": {
@@ -1059,7 +1063,9 @@
 			"validation": {
 				"nameRequired": "請輸入角色名稱",
 				"nameExists": "已有同名的角色",
-				"permissionRequired": "至少需要選擇一項權限"
+				"permissionRequired": "至少需要選擇一項權限",
+				"nameTooLong": "Role name must be 64 characters or fewer",
+				"noCommas": "Role name may not contain commas"
 			},
 			"toast": {
 				"created": "角色已建立",
@@ -1194,7 +1200,10 @@
 			"connect": "連接",
 			"configure": "設定",
 			"done": "完成",
-			"turnedOffByAdmin": "Turned off by an administrator"
+			"turnedOffByAdmin": "Turned off by an administrator",
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status.",
+			"loadError": "無法載入此整合。",
+			"retry": "重試"
 		},
 		"projectVisibility": {
 			"pageTitle": "專案可見度",
@@ -1502,7 +1511,8 @@
 				"pr_opened": "PR 已開啟",
 				"pr_merged": "PR 已合併",
 				"issue_opened": "Issue 已開啟",
-				"issue_closed": "Issue 已關閉"
+				"issue_closed": "Issue 已關閉",
+				"issue_reopened": "Issue 已重新開啟"
 			},
 			"connectMore": "在<link>整合</link>中連接 {{providers}}，也能為它們設定自動化。",
 			"dontMove": "不移動",
@@ -1872,7 +1882,8 @@
 			"revokeConfirm": "撤銷訂閱源",
 			"revokeConfirmDescription": "使用此連結的行事曆應用程式將不再收到更新，且無法復原。",
 			"revokeConfirmTitle": "要撤銷此訂閱源嗎？",
-			"revoking": "撤銷中…"
+			"revoking": "撤銷中…",
+			"projectLabel": "{{name}}（僅限此專案）"
 		},
 		"invitationEmailFailed": "邀請已儲存，但電子郵件寄送失敗。請檢查 SMTP 設定後重新寄送邀請。",
 		"billing": {
@@ -2439,7 +2450,6 @@
 			},
 			"optional": "選填",
 			"postWhen": "發佈時機",
-			"retry": "重試",
 			"saveChanges": "儲存變更",
 			"savedUrlPlaceholder": "已儲存。貼上新的 URL 即可取代。",
 			"webhookUrlLabel": "Webhook URL"
@@ -2467,14 +2477,12 @@
 			"importTitle": "匯入未關閉的 Issue",
 			"issuesSection": "Issue",
 			"lastImport": "上次匯入：建立 {{imported}} 個、更新 {{updated}} 個、略過 {{skipped}} 個。",
-			"loadError": "無法載入此整合。",
 			"pausedHint": "同步已暫停。重新連線即可繼續。",
 			"projectSection": "專案",
 			"reconnect": "重新連線",
 			"repositoryPathInvalid": "請以 owner/name 格式輸入 Repo。",
 			"repositoryPathLabel": "Repo",
 			"repositorySection": "Repo",
-			"retry": "重試",
 			"saveToken": "儲存 Token",
 			"showSecret": "顯示密鑰",
 			"signInDescription": "請使用可讀取該專案及其 Issue 的 Token。",
@@ -2787,7 +2795,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "需要 SMTP",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -2837,6 +2845,43 @@
 			"title": "Webhooks",
 			"url": "URL",
 			"save": "Save"
+		},
+		"tangledIntegration": {
+			"active": "Enable this connection",
+			"baseUrl": "Tangled read API origin",
+			"branchPattern": "Branch naming pattern",
+			"connect": "Connect Tangled",
+			"disconnectDescription": "This removes the connection and its managed links. Manual links and tasks remain.",
+			"disconnectTitle": "Disconnect Tangled?",
+			"instructions": "Choose a spindle in Tangled, then create a signed webhook using the URL below. The Kaneo API must be publicly reachable without redirects. Pull request events are not linked automatically.",
+			"loadError": "Could not load the Tangled connection.",
+			"outcomeEmpty": "No Tangled deliveries have been processed yet.",
+			"outcomeError": "Could not load the latest delivery result.",
+			"outcomeLoading": "Loading the latest delivery result…",
+			"outcomes": {
+				"branchConflict": "The branch is linked to a different task. Review the existing link.",
+				"branchLinked": "A branch was linked to a task.",
+				"branchUnchanged": "The branch link is up to date.",
+				"branchUnmatched": "The branch name does not match this project's pattern.",
+				"prUnsupported": "Pull request events cannot be linked automatically yet.",
+				"repositoryChanged": "The repository identity changed. Verify and update the connection.",
+				"tagIgnored": "Tag updates are not linked to tasks.",
+				"taskNotFound": "No task matches the branch name.",
+				"upstreamFailed": "Could not read the current branch from Tangled. Check the read API and retry.",
+				"branchMissing": "The branch no longer exists. Scheduled reconciliation removes its link."
+			},
+			"removed": "Tangled connection removed",
+			"removeError": "Could not disconnect Tangled. Try again.",
+			"repositoryDid": "Repository DID",
+			"repositoryId": "Webhook repository identity (owner DID/name)",
+			"repositoryUrl": "Repository URL",
+			"retry": "Retry",
+			"saved": "Tangled connection saved",
+			"saveError": "Could not save the Tangled connection. Check the repository identity and read API, then retry.",
+			"secret": "Webhook secret",
+			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
+			"webhookUrl": "Webhook URL",
+			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
 		}
 	},
 	"navigation": {
@@ -2871,7 +2916,8 @@
 			"home": "首頁",
 			"inbox": "收件匣",
 			"myTasks": "我的任務",
-			"invitePeople": "邀請成員"
+			"invitePeople": "邀請成員",
+			"tasks": "Tasks"
 		},
 		"projectList": {
 			"viewProject": "檢視專案",
@@ -3029,7 +3075,8 @@
 				"editorNumberedList": "編號清單",
 				"editorCodeBlock": "程式碼區塊",
 				"editorUndo": "復原",
-				"editorRedo": "重做"
+				"editorRedo": "重做",
+				"goToWorkspaceTasks": "Go to workspace tasks"
 			},
 			"title": "鍵盤快速鍵",
 			"searchPlaceholder": "依動作或按鍵搜尋",
@@ -3079,7 +3126,8 @@
 			},
 			"due_date_reminder": {
 				"title": "任務即將到期",
-				"content": "{{taskTitle}} 將在 {{leadTime}}後到期"
+				"content": "{{taskTitle}} 將在 {{leadTime}}後到期",
+				"contentSoon": "{{taskTitle}} 即將到期"
 			},
 			"task_overdue": {
 				"title": "任務已逾期",
@@ -3123,6 +3171,10 @@
 		"clearedDueDate": "清除了截止日期",
 		"setDueDate": "將截止日期設為 {{date}}",
 		"changedDueDate": "將截止日期從 {{from}} 改為 {{to}}",
+		"setCustomField": "將「{{field}}」設為「{{to}}」",
+		"changedCustomField": "將「{{field}}」從「{{from}}」改為「{{to}}」",
+		"clearedCustomField": "清除了「{{field}}」的值（原為「{{from}}」）",
+		"updatedCustomField": "更新了自訂欄位",
 		"changedTitle": "將標題從「{{from}}」改為「{{to}}」",
 		"moved": "將任務從「{{from}}」移動到「{{to}}」",
 		"created": "建立了此任務",
@@ -3224,7 +3276,11 @@
 			},
 			"importedFrom": "匯入自 {{source}}",
 			"importedBy": "由 {{name}} 匯入",
-			"commentedOnForge": "在 {{forge}} 上留言"
+			"commentedOnForge": "在 {{forge}} 上留言",
+			"deleted": "留言已刪除",
+			"deleteDescription": "這則留言將永久刪除。",
+			"deleteTitle": "要刪除留言嗎？",
+			"failedToDelete": "刪除留言失敗"
 		},
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},
@@ -3392,6 +3448,10 @@
 				"saving": "儲存中…",
 				"saveFailed": "無法儲存變更",
 				"retrySave": "重試"
+			},
+			"description": {
+				"collapse": "收合",
+				"showMore": "顯示更多"
 			}
 		},
 		"entity": {
@@ -3430,7 +3490,20 @@
 			"deleteAction": "刪除任務",
 			"completeAria": "將子任務標記為完成",
 			"progress": "已完成 {{completed}}/{{total}} 個子任務",
-			"noCompletionColumn": "此專案沒有對應的欄可用來完成或重新開啟這個子任務。"
+			"noCompletionColumn": "此專案沒有對應的欄可用來完成或重新開啟這個子任務。",
+			"removeChild": "取消連結子任務 {{title}}",
+			"removeParent": "取消連結父任務 {{title}}",
+			"unlink": "取消連結",
+			"unlinkError": "無法取消連結任務",
+			"addExisting": "連結現有子任務",
+			"chooseParent": "連結父任務",
+			"create": "建立子任務",
+			"linkError": "無法連結任務",
+			"loading": "正在載入任務...",
+			"searchError": "無法載入任務",
+			"searchPlaceholder": "搜尋任務...",
+			"searchPrompt": "輸入內容以搜尋任務",
+			"parentIndicator": "{{title}} 的子任務"
 		},
 		"properties": {
 			"title": "屬性",
@@ -3528,10 +3601,7 @@
 		"backlog": {
 			"pageTitle": "{{name}} 的待辦事項",
 			"noTasksToMove": "沒有可移動的已規劃任務",
-			"moveAllConfirm": "要將全部 {{count}} 個已規劃任務移至待辦嗎？",
-			"moveAllSuccess": "已將 {{count}} 個任務移至待辦",
 			"plan": "規劃",
-			"moveAllTooltip": "將所有已規劃任務移至待辦",
 			"moveAll": "全部移動",
 			"addTask": "新增任務",
 			"sections": {
@@ -3543,7 +3613,12 @@
 				"dueThisWeek": "本週到期",
 				"dueNextWeek": "下週到期",
 				"noDueDate": "無截止日期"
-			}
+			},
+			"moveAllToColumnConfirm": "要將全部 {{count}} 個已規劃任務移至「{{column}}」嗎？",
+			"moveAllToColumnSuccess": "已將 {{count}} 個任務移至「{{column}}」",
+			"moveAllToBoardTooltip": "將所有已規劃任務移至看板",
+			"noOpenColumn": "移動任務前，請在看板上新增一個狀態與其他欄不同的開放欄位。",
+			"moveAllChanged": "待辦事項清單或目標欄位已變更。請檢查待辦事項清單後再試一次。"
 		},
 		"sort": {
 			"direction": "方向",
@@ -3565,7 +3640,8 @@
 				"priority": "優先順序",
 				"assignee": "負責人",
 				"dueDate": "截止日期",
-				"labels": "標籤"
+				"labels": "標籤",
+				"project": "Project"
 			},
 			"operators": {
 				"isAnyOf": "為以下任一",
@@ -3578,9 +3654,14 @@
 			},
 			"allCustomFieldValues": "所有值",
 			"noCustomFieldValues": "沒有自訂欄位值",
-			"noValuesUsedYet": "尚未使用任何值"
+			"noValuesUsedYet": "尚未使用任何值",
+			"moreMembers_other": "{{count}} more people",
+			"quickFilterLabel": "Filter by assignee",
+			"unassigned": "Unassigned"
 		},
 		"calendar": {
+			"wrapTaskTitles": "Wrap task titles",
+			"showAllTasks": "Show all tasks per day",
 			"pageTitle": "{{name}} - 行事曆",
 			"title": "行事曆",
 			"previousMonth": "上個月",
@@ -3857,6 +3938,8 @@
 		},
 		"pageTitle": "邀請",
 		"pendingInvitations": "待處理的邀請",
+		"accept": "接受",
+		"decline": "拒絕",
 		"acceptSubtitle": "接受邀請以加入工作區",
 		"noPendingTitle": "沒有待處理的邀請",
 		"noPendingDescription": "你目前沒有待處理的工作區邀請。",
@@ -3992,6 +4075,19 @@
 			"manage": "Manage workspaces",
 			"otherWorkspaces": "Go to workspaces",
 			"title": "Workspace archived"
+		},
+		"tasks": {
+			"empty": "No open tasks",
+			"emptyDescription": "Tasks from every project you can see in this workspace show up here.",
+			"emptyFiltered": "No tasks match the current filters.",
+			"loadError": "Tasks couldn't be loaded.",
+			"moveFailed": "The task could not be moved.",
+			"moveNotAvailable": "{{project}} has no \"{{column}}\" column. Open the task to change its status.",
+			"pageTitle": "Tasks",
+			"retry": "Retry",
+			"showCompleted": "Show completed tasks",
+			"allWorkspaces": "All workspaces",
+			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
 		}
 	},
 	"team": {
@@ -4325,132 +4421,6 @@
 			"composeLinkDescription": "維護中的 compose.yml，包含持久化儲存與健康檢查。",
 			"startLink": "啟動並驗證服務",
 			"startLinkDescription": "啟動整個堆疊、檢視狀態，並確認應用程式可用。"
-		},
-		"homepage": {
-			"agent": {
-				"automate": {
-					"description": "Write rules in plain language that run on a schedule or when something happens, like a pull request merging.",
-					"title": "Automate"
-				},
-				"code": {
-					"description": "Hand a task to the agent. It works in your repository’s GitHub Actions and opens a pull request.",
-					"title": "Code"
-				},
-				"description": "Kaneo’s agent plans work, rebalances the week and drafts updates. Every change waits for your review, and you can undo it anytime.",
-				"imageAlt": "The Kaneo agent panel next to a board, proposing to reassign one task and move another task’s due date, waiting for review.",
-				"models": {
-					"description": "Off by default when you self-host. Turn it on with your own OpenRouter key and choose which models your team can use.",
-					"title": "Your models, your key"
-				},
-				"plan": {
-					"description": "Turn meeting notes, images or a PDF into tasks with subtasks and dates. Mention any task or project with @.",
-					"title": "Plan"
-				},
-				"title": "Ask for the change. Review it. Apply it."
-			},
-			"boardAlt": "A Kaneo project board with To Do, In Progress, In Review and Done columns.",
-			"closingTitle": "Get your team back to the work.",
-			"docs": "Docs",
-			"faq": {
-				"agentsAnswer": "Yes. Kaneo provides an MCP server through the @kaneo/mcp package and an HTTP endpoint. Compatible clients can read and update tasks with an API key, subject to workspace permissions.",
-				"hostingAnswer": "Yes. Kaneo is MIT licensed and free to self-host, with single sign-on included. Run it alongside PostgreSQL with Docker Compose, or deploy with the official Helm chart. You manage infrastructure, updates, and backups.",
-				"hostingQuestion": "Is Kaneo free to self-host?",
-				"planningAnswer": "Yes. Gantt and calendar views sit alongside boards, lists, and backlog planning. Use start and due dates to plan work on a timeline.",
-				"ssoAnswer": "Yes. The free self-hosted build supports Google, GitHub, Discord, and custom OAuth/OIDC providers, without a separate paid edition."
-			},
-			"features": {
-				"dependencies": {
-					"description": "Connect blockers, follow dependencies, and keep related work close.",
-					"title": "See what’s holding things up."
-				},
-				"description": "Boards, backlog, Gantt and calendar views, custom fields and time tracking. Only what a team actually uses.",
-				"example": {
-					"blocks": "blocks",
-					"copyReview": "Review the copy",
-					"description": "Update the copy and check the layout before the next release.",
-					"done": "Done",
-					"high": "High",
-					"inProgress": "In Progress",
-					"merged": "Merged",
-					"mobileReview": "Check the mobile layout",
-					"progress": "1 of 2 subtasks complete",
-					"publish": "Publish the new homepage",
-					"pullRequest": "Update homepage copy",
-					"review": "In Review",
-					"todo": "To Do"
-				},
-				"subtasks": {
-					"description": "Break work into subtasks, assign each one, and track progress without losing the original brief.",
-					"title": "Big tasks. Clear next steps."
-				},
-				"sync": {
-					"description": "Issues and labels sync both ways. Linked pull requests move tasks through review to done as your code is opened and merged.",
-					"title": "From pull request to done."
-				},
-				"timeline": {
-					"description": "Gantt and calendar views use the same tasks as your board. Set start and due dates to see the plan over time.",
-					"title": "Plan on a board, a list or a timeline."
-				},
-				"title": "Every detail stays with the work."
-			},
-			"footer": {
-				"cloud": "Kaneo Cloud",
-				"contributing": "Contributing",
-				"features": "Features",
-				"legal": "Legal",
-				"license": "License",
-				"press": "Press",
-				"privacy": "Privacy",
-				"sponsor": "Sponsor",
-				"support": "Support",
-				"tagline": "Open-source project management that doesn’t become the project.",
-				"terms": "Terms"
-			},
-			"founderQuote": "I believe the best tools are invisible. They should amplify your team’s natural workflow, not force you to adapt to theirs.",
-			"founderRole": "Creator of Kaneo",
-			"getStarted": "Get started",
-			"hosting": {
-				"commandNote": "then open http://localhost:5173",
-				"description": "Deploy with Docker Compose or the official Helm chart and keep your workspace on infrastructure you control. Single sign-on is included for free.",
-				"guide": "Read the installation guide",
-				"sourceDescription": "Read the source, report an issue, or contribute a change. Kaneo is MIT licensed and developed in the open on GitHub.",
-				"sourceLink": "View the source",
-				"sourceTitle": "The code is open, too.",
-				"title": "Run it on your own server."
-			},
-			"integrations": {
-				"description": "Sync issues with your repository and post updates where your team already talks.",
-				"discord": "Send task activity to a Discord channel.",
-				"gitea": "Connect your Gitea server for issue sync and workflow automation.",
-				"github": "Sync issues and comments, link pull requests, and automate task status.",
-				"gitlab": "Connect GitLab.com or your own instance to sync issues and track merge requests.",
-				"mattermost": "Connect an incoming webhook on your Mattermost instance.",
-				"notifications": "Team notifications",
-				"repositories": "Repositories",
-				"slack": "Post task updates to a channel through an incoming webhook.",
-				"telegram": "Send updates through a bot to a chat, group, channel, or topic.",
-				"title": "Connect the tools your team already uses."
-			},
-			"lead": "Kaneo 3 brings a cleaner interface and an agent that works alongside your team. Open source, and free to self-host.",
-			"primaryNavigation": "Main navigation",
-			"selfHost": "Self-host Kaneo",
-			"signIn": "Sign in",
-			"worksWith": "Works with",
-			"notFound": "Page not found"
-		},
-		"interior": {
-			"blogLead": "Reviews, comparisons, and practical advice from the team that builds Kaneo.",
-			"blogTitle": "Kaneo blog",
-			"communityLead": "Open-source tools built and maintained by the Kaneo community.",
-			"communityTitle": "Community projects",
-			"comparisonsLead": "Compare Kaneo with other project management tools by price, license, hosting, and features.",
-			"comparisonsNavigation": "Comparison groups",
-			"comparisonsTitle": "How Kaneo compares",
-			"guidesLead": "Find a tool, plan a project, set up a workflow, or run your own project tracker.",
-			"guidesNavigation": "Guide topics",
-			"guidesTitle": "Project management guides",
-			"pricingLead": "Try Kaneo Cloud free for 14 days. No credit card required.",
-			"pricingTitle": "Kaneo pricing"
 		}
 	},
 	"mobile": {
@@ -4629,6 +4599,8 @@
 			"signInRejected": "伺服器拒絕登入。",
 			"tooManyRequests": "請求過多，請稍候。",
 			"unreachable": "無法連線至伺服器。請檢查網路連線和伺服器位址。",
+			"httpsRequired": "請使用 HTTPS 位址安全登入。",
+			"unsupportedImage": "不支援此圖片格式。請選擇其他圖片。",
 			"uploadFailed": "上傳失敗（{{status}}）"
 		},
 		"home": {
@@ -4884,6 +4856,10 @@
 				"created": "建立了任務",
 				"descriptionChanged": "更新了說明",
 				"dueDateRemoved": "移除了截止日期",
+				"customFieldSet": "將「{{field}}」設為「{{to}}」",
+				"customFieldChanged": "將「{{field}}」從「{{from}}」改為「{{to}}」",
+				"customFieldCleared": "清除了「{{field}}」的值（原為「{{from}}」）",
+				"customFieldUpdated": "更新了自訂欄位",
 				"dueDateSet": "將截止日期設為 {{date}}",
 				"priorityChanged": "將優先順序從 {{from}} 改為 {{to}}",
 				"renamed": "將名稱改為「{{title}}」",
@@ -5058,7 +5034,7 @@
 			"selfHosted": "自行架設",
 			"sendTo": "寄送至 {{email}}",
 			"serverAddress": "伺服器位址",
-			"serverAddressHint": "開啟 Kaneo 時使用的位址。未啟用 TLS 的伺服器請使用 http://。如果 API 在其他主機上執行，請輸入 API 位址。",
+			"serverAddressHint": "請輸入 Kaneo 的 HTTPS 位址。如果 API 在其他主機上執行，請輸入 API 的 HTTPS 位址。",
 			"signIn": "登入",
 			"signUp": {
 				"name": "姓名",

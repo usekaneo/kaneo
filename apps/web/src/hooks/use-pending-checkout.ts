@@ -22,19 +22,19 @@ export function usePendingCheckout() {
 
   useEffect(() => {
     if (handled.current) return;
-    if (!readCheckoutIntent()) return;
+    const intent = readCheckoutIntent();
+    if (!intent) return;
 
     // Wait until everything needed to decide has loaded.
     if (!config || !workspace?.id || !billing || isCheckingPermissions) return;
 
     handled.current = true;
 
-    const intent = readCheckoutIntent();
     clearCheckoutIntent();
 
     const alreadyBilled =
       billing.foundingFree || Boolean(billing.plan && billing.status);
-    if (!intent || !config.billingEnabled || alreadyBilled || !isAdmin) {
+    if (!config.billingEnabled || alreadyBilled || !isAdmin) {
       return;
     }
 

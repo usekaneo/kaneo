@@ -1,15 +1,16 @@
 @import "tailwindcss";
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
+@import "@fontsource-variable/mona-sans/wdth.css";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --color-brand-navy: var(--brand-navy);
-  --color-brand-body: var(--brand-body);
-  --color-brand-tint: var(--brand-tint);
-  --color-brand-line: var(--brand-line);
-  --animate-skeleton: skeleton 2s -1s infinite linear;
+  --color-brand: var(--brand);
+  --color-ink: var(--ink);
+  --color-ink-panel: var(--ink-panel);
+  --color-fog: var(--fog);
+  --font-display: var(--font-display);
   --font-sans: var(--font-sans);
   --font-heading: var(--font-heading);
   --font-mono: var(--font-mono);
@@ -58,18 +59,16 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  @keyframes skeleton {
-    to {
-      background-position: -200% 0;
-    }
-  }
 }
 
 :root {
-  --brand-navy: #0e1c44;
-  --brand-body: #4b5672;
-  --brand-tint: #f1f6fd;
-  --brand-line: #e3e8f2;
+  /* Marketing brand. The neutral tokens below match the app, so product previews stay true to it. */
+  --brand: #8cc4ff;
+  --ink: #141414;
+  --ink-panel: #141414;
+  --fog: #f3f3f2;
+  --font-display:
+    "Mona Sans Variable", "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --font-sans:
     "Geist Variable",
     ui-sans-serif,
@@ -87,26 +86,26 @@
     "Courier New",
     monospace;
   --radius: 0.625rem;
-  --accent: #e8effb;
-  --accent-foreground: var(--brand-navy);
+  --accent: --alpha(var(--color-black) / 4%);
+  --accent-foreground: var(--color-neutral-800);
   --background: var(--color-white);
-  --border: var(--brand-line);
+  --border: --alpha(var(--color-black) / 8%);
   --card: var(--color-white);
-  --card-foreground: var(--brand-navy);
+  --card-foreground: var(--color-neutral-800);
   --destructive: var(--color-red-500);
   --destructive-foreground: var(--color-red-700);
-  --foreground: var(--brand-navy);
+  --foreground: var(--color-neutral-800);
   --info: var(--color-blue-500);
   --info-foreground: var(--color-blue-700);
   --input: --alpha(var(--color-black) / 10%);
-  --muted: var(--brand-tint);
-  --muted-foreground: var(--brand-body);
+  --muted: --alpha(var(--color-black) / 4%);
+  --muted-foreground: color-mix(in srgb, var(--color-neutral-500) 90%, var(--color-black));
   --popover: var(--color-white);
-  --popover-foreground: var(--brand-navy);
-  --primary: var(--brand-navy);
+  --popover-foreground: var(--color-neutral-800);
+  --primary: var(--color-neutral-800);
   --primary-foreground: var(--color-neutral-50);
-  --ring: #5874ae;
-  --secondary: var(--brand-tint);
+  --ring: var(--color-neutral-400);
+  --secondary: --alpha(var(--color-black) / 4%);
   --secondary-foreground: var(--color-neutral-800);
   --success: var(--color-emerald-500);
   --success-foreground: var(--color-emerald-700);
@@ -117,7 +116,7 @@
   --chart-3: var(--color-cyan-900);
   --chart-4: var(--color-amber-400);
   --chart-5: var(--color-amber-500);
-  --sidebar: var(--brand-tint);
+  --sidebar: var(--color-neutral-50);
   --sidebar-foreground: color-mix(
     in srgb,
     var(--color-neutral-800) 64%,
@@ -135,24 +134,30 @@
 }
 
 .dark {
+  --ink-panel: #212121;
+  --fog: #1b1b1b;
   --accent: --alpha(var(--color-white) / 4%);
   --accent-foreground: var(--color-neutral-100);
-  --background: #0b1327;
+  --background: color-mix(
+    in srgb,
+    var(--color-neutral-950) 96%,
+    var(--color-white)
+  );
   --border: --alpha(var(--color-white) / 6%);
   --card: color-mix(in srgb, var(--background) 98%, var(--color-white));
   --card-foreground: var(--color-neutral-100);
   --destructive: color-mix(in srgb, var(--color-red-500) 90%, var(--color-white));
   --destructive-foreground: var(--color-red-400);
-  --foreground: #eef4ff;
+  --foreground: var(--color-neutral-100);
   --info: var(--color-blue-500);
   --info-foreground: var(--color-blue-400);
   --input: --alpha(var(--color-white) / 8%);
   --muted: --alpha(var(--color-white) / 4%);
-  --muted-foreground: #b5c3df;
+  --muted-foreground: color-mix(in srgb, var(--color-neutral-500) 90%, var(--color-white));
   --popover: color-mix(in srgb, var(--background) 98%, var(--color-white));
   --popover-foreground: var(--color-neutral-100);
-  --primary: #e0ebff;
-  --primary-foreground: var(--brand-navy);
+  --primary: var(--color-neutral-100);
+  --primary-foreground: var(--color-neutral-800);
   --ring: var(--color-neutral-500);
   --secondary: --alpha(var(--color-white) / 4%);
   --secondary-foreground: var(--color-neutral-100);
@@ -165,7 +170,11 @@
   --chart-3: var(--color-amber-500);
   --chart-4: var(--color-purple-500);
   --chart-5: var(--color-rose-500);
-  --sidebar: #131f3b;
+  --sidebar: color-mix(
+    in srgb,
+    var(--color-neutral-950) 97%,
+    var(--color-white)
+  );
   --sidebar-foreground: color-mix(
     in srgb,
     var(--color-neutral-100) 64%,
@@ -182,6 +191,60 @@
   --code-highlight: --alpha(var(--color-white) / 4%);
 }
 
+@utility wrap {
+  width: min(100% - 2.5rem, 82.5rem);
+  margin-inline: auto;
+  @media (width >= 48rem) {
+    width: min(100% - 5rem, 82.5rem);
+  }
+}
+
+@utility display {
+  font-family: var(--font-display);
+  font-stretch: 112%;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+  line-height: 0.98;
+  text-wrap: balance;
+}
+
+@utility display-xl {
+  font-size: clamp(2.5rem, 6.1vw, 5.5rem);
+}
+
+@utility display-lg {
+  font-size: clamp(2.125rem, 4.5vw, 4rem);
+}
+
+@utility display-md {
+  font-size: clamp(1.5rem, 2.3vw, 2.125rem);
+  letter-spacing: -0.03em;
+  line-height: 1.06;
+}
+
+@utility display-sm {
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+/* A bar from the Kaneo mark: a column whose top and bottom edges rise to the right. */
+@utility mark-bar {
+  position: relative;
+  isolation: isolate;
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    /* Runs past the hero's clipped edge, so the bars never show a bottom. */
+    inset: 0 0 -10rem;
+    border-radius: var(--bar-radius, 1rem);
+    background: var(--bar-color, var(--ink));
+    transform: skewY(-11.4deg);
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -196,6 +259,10 @@
   h5,
   h6 {
     @apply font-heading font-semibold tracking-tight;
+  }
+  ::selection {
+    background: var(--brand);
+    color: var(--ink);
   }
 }
 
@@ -347,15 +414,22 @@
   }
 
   .blog-prose h2 {
-    @apply mt-14 scroll-mt-24 text-balance font-medium text-2xl text-foreground leading-tight md:text-3xl;
+    @apply mt-16 scroll-mt-10 text-foreground;
+    font-family: var(--font-display);
+    font-size: clamp(1.625rem, 2.4vw, 2.125rem);
+    font-stretch: 112%;
+    font-weight: 750;
+    letter-spacing: -0.03em;
+    line-height: 1.08;
+    text-wrap: balance;
   }
 
   .blog-prose h3 {
-    @apply mt-10 scroll-mt-24 text-balance font-medium text-foreground text-lg leading-snug md:text-xl;
+    @apply mt-10 scroll-mt-10 text-balance font-semibold text-foreground text-xl leading-snug;
   }
 
   .blog-prose h4 {
-    @apply mt-8 scroll-mt-24 font-medium text-base text-foreground;
+    @apply mt-8 scroll-mt-10 font-semibold text-base text-foreground;
   }
 
   .blog-prose h2 + p,
@@ -365,7 +439,7 @@
   }
 
   .blog-prose a {
-    @apply text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-current;
+    @apply text-foreground underline decoration-2 decoration-brand underline-offset-4 transition-colors hover:decoration-current;
   }
 
   .blog-prose strong {
@@ -395,7 +469,7 @@
   }
 
   .blog-prose blockquote {
-    @apply mt-6 border-border border-l-2 pl-5 text-foreground/65;
+    @apply mt-8 rounded-2xl bg-fog p-6 text-foreground/80;
   }
 
   .blog-prose blockquote p {
@@ -446,5 +520,32 @@
 
   .blog-prose figcaption {
     @apply mt-3 text-center text-foreground/50 text-sm;
+  }
+}
+
+@keyframes bar-rise {
+  from {
+    translate: 0 60%;
+  }
+}
+
+@keyframes plug-in {
+  from {
+    translate: 60px 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-bar {
+    animation: bar-rise 900ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  /* The wedge slides into the notch as the mark scrolls into view. */
+  @supports (animation-timeline: view()) {
+    .plug-in .mark-slot {
+      animation: plug-in linear both;
+      animation-timeline: view();
+      animation-range: cover 25% cover 48%;
+    }
   }
 }

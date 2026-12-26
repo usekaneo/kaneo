@@ -26,14 +26,14 @@ describe("verifySmtpConnection", () => {
         verifySmtpConnection(1000, plaintextEnv(relay.port)),
       ).resolves.toEqual({ status: "ok" });
       expect(
-        relay.commands.some((line) => /^(MAIL|RCPT|DATA)/.test(line)),
+        relay.commands.some((line) => /^(AUTH|MAIL|RCPT|DATA)/.test(line)),
       ).toBe(false);
     } finally {
       await relay.close();
     }
   });
 
-  it("gives up on a server that never answers within the timeout", async () => {
+  it("bounds a stalled connection and returns only a safe error category", async () => {
     const sockets = new Set<Socket>();
     const silent = createServer((socket) => sockets.add(socket));
     silent.listen(0, "127.0.0.1");
@@ -42,28 +42,19 @@ describe("verifySmtpConnection", () => {
     if (!address || typeof address === "string") throw new Error("No port");
     const started = Date.now();
     try {
-      const result = await verifySmtpConnection(
-        200,
-        plaintextEnv(address.port),
-      );
-      expect(result).toMatchObject({ status: "failed" });
+      const result = await verifySmtpConnection(200, {
+        ...plaintextEnv(address.port),
+        SMTP_PASSWORD: "super-secret-password",
+        SMTP_USER: "someone",
+      });
+      expect(result).toEqual({
+        status: "failed",
+        code: expect.stringMatching(/^E[A-Z]+$/),
+      });
       expect(Date.now() - started).toBeLessThan(2000);
     } finally {
       for (const socket of sockets) socket.destroy();
       silent.close();
     }
-  });
-
-  it("only reports the error category, never the server's message", async () => {
-    const result = await verifySmtpConnection(500, {
-      ...plaintextEnv(1),
-      SMTP_PASSWORD: "super-secret-password",
-      SMTP_USER: "someone",
-    });
-    expect(result).toMatchObject({ status: "failed" });
-    expect(JSON.stringify(result)).not.toContain("super-secret-password");
-    expect(Object.keys(result).sort()).toEqual(
-      expect.arrayContaining(["code", "status"]),
-    );
   });
 });

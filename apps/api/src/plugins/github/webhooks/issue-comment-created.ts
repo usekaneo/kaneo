@@ -1,3 +1,8 @@
+import type { GitHubWebhookSender } from "../utils/webhook-actor";
+import {
+  assertAssetsAvailable,
+  extractAssetIds,
+} from "../../../storage/cleanup-assets";
 import { withIntegrationLink } from "../services/with-integration-link";
 import { activityTable } from "../../../database/schema";
 import { findExternalLink } from "../services/link-manager";
@@ -12,10 +17,7 @@ type IssueCommentCreatedPayload = {
     id: number;
     body: string;
     html_url: string;
-    user: {
-      login: string;
-      avatar_url: string;
-    } | null;
+    user: GitHubWebhookSender;
     created_at: string;
   };
   installation?: { id: number };
@@ -57,6 +59,9 @@ export async function handleIssueCommentCreated(
       existingLink,
       integration,
       async (db, _afterCommit, existingLink) => {
+        await assertAssetsAvailable(db, existingLink.taskId, [
+          ...extractAssetIds(comment.body),
+        ]);
         await db
           .insert(activityTable)
           .values({

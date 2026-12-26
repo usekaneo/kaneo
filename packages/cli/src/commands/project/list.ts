@@ -9,25 +9,25 @@ import { resolveWorkspaceId } from "../../services/selection.js";
 import { Session } from "../../services/session.js";
 import { ApiLayer } from "../api-layer.js";
 
-export const runProjectList = Effect.fn("command.project.list")(
-  function* (options: { readonly archived: boolean }) {
-    const session = yield* Session;
-    const workspaceId = yield* resolveWorkspaceId();
-    const projects = yield* withSpinner("Loading projects")(
-      listProjectSummaries(workspaceId, { includeArchived: options.archived }),
-    );
-    const json = projects.map((project) =>
-      toProjectJson(project, session.webUrl),
-    );
-    yield* emit(json, (ui) =>
-      renderProjectList(ui, {
-        projects: json,
-        includeArchived: options.archived,
-        now: new Date(),
-      }),
-    );
-  },
-);
+const runProjectList = Effect.fn("command.project.list")(function* (options: {
+  readonly archived: boolean;
+}) {
+  const session = yield* Session;
+  const workspaceId = yield* resolveWorkspaceId();
+  const projects = yield* withSpinner("Loading projects")(
+    listProjectSummaries(workspaceId, { includeArchived: options.archived }),
+  );
+  const json = projects.map((project) =>
+    toProjectJson(project, session.webUrl),
+  );
+  yield* emit(json, (ui) =>
+    renderProjectList(ui, {
+      projects: json,
+      includeArchived: options.archived,
+      now: new Date(),
+    }),
+  );
+});
 
 export const projectList = Command.make(
   "list",
@@ -37,7 +37,7 @@ export const projectList = Command.make(
       Flag.withDefault(false),
     ),
   },
-  (options) => runProjectList(options),
+  runProjectList,
 ).pipe(
   Command.withDescription("List the projects in your workspace"),
   Command.provide(ApiLayer),

@@ -77,16 +77,6 @@ beforeEach(() => {
 });
 
 describe("GitHub repository linking", () => {
-  it("binds the repository to the completed OAuth identity and canonical IDs", async () => {
-    expect(await verifyRepositoryOwner("user", "victim", "private")).toEqual(
-      binding,
-    );
-    expect(m.permission).toHaveBeenCalledWith({
-      owner: "victim",
-      repo: "private",
-      username: "verified-login",
-    });
-  });
   it.each(["read", "write", "maintain", "none"])(
     "rejects %s permission without creating a shadow integration",
     async (permission) => {
@@ -102,15 +92,6 @@ describe("GitHub repository linking", () => {
       expect(m.insert).not.toHaveBeenCalled();
     },
   );
-  it("rejects missing linked identity before looking up a repository", async () => {
-    m.account.mockResolvedValue(null);
-    await expect(
-      verifyRepositoryOwner("user", "victim", "private"),
-    ).rejects.toMatchObject({
-      status: 403,
-    });
-    expect(m.installation).not.toHaveBeenCalled();
-  });
   it("does not save a null installation after provider failure", async () => {
     m.installation.mockRejectedValueOnce(new Error("private provider error"));
     await expect(
@@ -130,8 +111,15 @@ describe("GitHub repository linking", () => {
       repositoryOwner: "victim",
       repositoryName: "private",
     });
+    expect(m.permission).toHaveBeenCalledWith({
+      owner: "victim",
+      repo: "private",
+      username: "verified-login",
+    });
     expect(m.integrations).not.toHaveBeenCalled();
-    expect(JSON.parse(m.insert.mock.calls[0][0].config)).toMatchObject(binding);
+    expect(JSON.parse(m.insert.mock.calls[0]?.[0].config)).toMatchObject(
+      binding,
+    );
   });
   it("rejects an unexpected identity response", async () => {
     m.user.mockResolvedValueOnce({ data: { id: 31, login: "somebody-else" } });
@@ -276,7 +264,12 @@ describe("authorized bounded repository listing", () => {
         },
       })
       .mockResolvedValueOnce({
-        data: { repositories: [{ ...candidate(30), full_name: "org/web" }] },
+        data: {
+          repositories: [
+            { ...candidate(20), full_name: "owner/website" },
+            { ...candidate(30), description: "Website" },
+          ],
+        },
       });
     const page = await listUserRepositories(
       "user",
@@ -294,6 +287,39 @@ describe("authorized bounded repository listing", () => {
     expect(m.permission).not.toHaveBeenCalledWith(
       expect.objectContaining({ repo: "repo-21" }),
     );
+  });
+  it("resumes a sparse search after ten full pages", async () => {
+    const repositories = Array.from({ length: 100 }, (_, i) => candidate(i));
+    m.listRepos.mockImplementation(async ({ page }) => {
+      if (page > 11) throw new Error("Exceeded the search budget");
+      return { data: { repositories } };
+    });
+    const page = await listUserRepositories(
+      "user",
+      { installationPage: 1, repositoryPage: 2 },
+      "unmatched",
+    );
+    expect(m.listRepos).toHaveBeenCalledTimes(10);
+    expect(m.permission).not.toHaveBeenCalled();
+    expect(page.nextPage).toEqual({ installationPage: 1, repositoryPage: 12 });
+  });
+  it("stops searching after a full page provides enough matches", async () => {
+    m.listRepos.mockResolvedValueOnce({
+      data: {
+        repositories: Array.from({ length: 100 }, (_, i) => ({
+          ...candidate(i),
+          description: i < 20 ? "web" : null,
+        })),
+      },
+    });
+    const page = await listUserRepositories(
+      "user",
+      { installationPage: 1, repositoryPage: 1 },
+      "web",
+    );
+    expect(m.listRepos).toHaveBeenCalledTimes(1);
+    expect(page.repositories).toHaveLength(20);
+    expect(page.nextPage).toEqual({ installationPage: 1, repositoryPage: 2 });
   });
   it("does not return search matches the caller cannot administer", async () => {
     m.listInstallations

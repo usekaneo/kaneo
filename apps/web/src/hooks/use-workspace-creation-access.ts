@@ -7,7 +7,7 @@ import { hasInstanceAdminRole } from "@/lib/instance-admin";
 // "stale" is a refresh that failed: the cached role is all there is.
 type RoleStatus = "pending" | "fresh" | "stale";
 
-export type WorkspaceCreationAccess = {
+type WorkspaceCreationAccess = {
   /** A confirmed non-admin under a confirmed `DISABLE_WORKSPACE_CREATION`. */
   isCreationRestricted: boolean;
   /** Both answers have settled, one way or another. */

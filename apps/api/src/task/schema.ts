@@ -1,5 +1,7 @@
 import { pagingNumber, z } from "../openapi";
+import { parseValidDate } from "../utils/parse-valid-date";
 import { MAX_TASK_POSITION } from "./controllers/next-task-position";
+import { isTimeZone } from "./is-time-zone";
 import { taskRecurrenceSchema } from "./recurrence/schema";
 import { TICKET_ID_PATTERN } from "./ticket-id";
 import { VALID_PRIORITIES } from "./validate-task-fields";
@@ -40,6 +42,23 @@ export const assignedTasksQuery = z.object({
 
 const priority = z.enum(VALID_PRIORITIES);
 
+const dueDateFilterTimeZone = z
+  .string()
+  .max(100)
+  .refine(isTimeZone, { message: "Unknown time zone" })
+  .optional()
+  .openapi({
+    description:
+      "IANA viewer time zone. When set, filters and sorting compare calendar due dates at midnight in this zone. Timestamps without a recorded zone keep their exact instant.",
+  });
+
+const validDateFilter = z
+  .string()
+  .refine(
+    (value) => value.trim() !== "" && parseValidDate(value) !== null,
+    "Expected a valid date string",
+  );
+
 // Required object of optional filters: a RouteParameter cannot itself be optional.
 export const listTasksQuery = z.object({
   status: z.string().optional(),
@@ -53,11 +72,29 @@ export const listTasksQuery = z.object({
     .enum(["createdAt", "priority", "dueDate", "position", "title", "number"])
     .optional(),
   sortOrder: z.enum(["asc", "desc"]).optional(),
-  dueBefore: z.string().optional(),
-  dueAfter: z.string().optional(),
+  dueBefore: validDateFilter.optional(),
+  dueAfter: validDateFilter.optional(),
+  dueDateFilterTimeZone,
 });
 
+export const expectedColumnSchema = z.object({
+  workspaceId: z.string().min(1),
+  name: z.string(),
+  slug: z.string().min(1),
+  projectId: z.string().min(1),
+  columnId: z.string().min(1),
+});
+
+const dueDateZoneName = z.string().max(100).openapi({
+  description:
+    "IANA time zone for the selected due day. Send with dueDate (value for bulk edits). The day expires at the next local midnight. A same-day selection before the start time uses the start time. Without a zone, YYYY-MM-DD uses UTC and timestamps retain their instant and 24-hour duration.",
+});
+const dueDateTimeZone = dueDateZoneName
+  .refine(isTimeZone, { message: "Unknown time zone" })
+  .optional();
+
 export const bulkUpdateBody = z.object({
+  dueDateTimeZone,
   taskIds: z.array(z.string()).min(1),
   operation: z.enum([
     "updateStatus",
@@ -72,24 +109,44 @@ export const bulkUpdateBody = z.object({
     description:
       "The new value for the chosen operation. Unused by `delete`; null clears an assignee or due date.",
   }),
+  expectedColumn: expectedColumnSchema.optional().openapi({
+    description:
+      "For updateStatus, require planned tasks and the first open column with a unique status slug, or archive tasks from the confirmed final column. Return 409 on a stale selection or workflow. Repeated IDs count once.",
+  }),
 });
 
-export const createTaskBody = z.object({
-  title: z.string(),
-  description: z.string(),
-  startDate: z.string().optional(),
-  dueDate: z.string().optional(),
-  priority,
-  status: z.string().openapi({ description: "The target column's slug." }),
-  userId: z.string().optional().openapi({ description: "Assignee, if any." }),
-  recurrence: taskRecurrenceSchema
-    .optional()
-    .openapi({ description: "Omit to create a task that does not repeat." }),
-  draftAssetIds: z.array(z.string()).max(100).optional(),
-  customFields: z
-    .array(z.object({ fieldId: z.string(), value: z.string() }))
-    .optional(),
-});
+export const createTaskBody = z
+  .object({
+    title: z.string(),
+    description: z.string(),
+    startDate: z.string().optional(),
+    dueDate: z.string().optional(),
+    dueDateTimeZone: dueDateTimeZone.nullable(),
+    priority,
+    status: z.string().openapi({ description: "The target column's slug." }),
+    userId: z.string().optional().openapi({ description: "Assignee, if any." }),
+    recurrence: taskRecurrenceSchema
+      .optional()
+      .openapi({ description: "Omit to create a task that does not repeat." }),
+    draftAssetIds: z.array(z.string()).max(100).optional(),
+    parentTaskId: z.string().min(1).optional().openapi({
+      description: "Create a subtask of this task in the same project.",
+    }),
+    creationId: z
+      .string()
+      .regex(/^[a-f0-9]{32}$/)
+      .optional()
+      .openapi({
+        description:
+          "Client-generated 128-bit hexadecimal task ID for safely retrying subtask creation. Requires parentTaskId; reusing an existing ID returns 409.",
+      }),
+    customFields: z
+      .array(z.object({ fieldId: z.string(), value: z.string() }))
+      .optional(),
+  })
+  .refine((body) => !body.creationId || !!body.parentTaskId, {
+    message: "creationId requires parentTaskId",
+  });
 
 export const updateTaskBody = z.object({
   title: z.string(),
@@ -99,6 +156,7 @@ export const updateTaskBody = z.object({
   }),
   startDate: z.string().optional(),
   dueDate: z.string().optional(),
+  dueDateTimeZone: dueDateTimeZone.nullable(),
   priority,
   status: z.string(),
   projectId: z.string(),
@@ -112,6 +170,7 @@ export const patchTaskBody = updateTaskBody
     description: z.string().nullable(),
     startDate: z.string().nullable(),
     dueDate: z.string().nullable(),
+    dueDateTimeZone,
     userId: z.string().nullable(),
   })
   .partial()
@@ -139,6 +198,8 @@ export const importTasksBody = z.object({
       priority: z.string().optional(),
       startDate: z.string().nullable().optional(),
       dueDate: z.string().nullable().optional(),
+      // Check unknown zones per row, just like invalid dates.
+      dueDateTimeZone: dueDateZoneName.nullable().optional(),
       userId: z.string().nullable().optional().openapi({
         description:
           "Assignable user's ID or email address. Emails match case-insensitively. Null, empty, or omitted leaves the task unassigned.",
@@ -152,7 +213,10 @@ export const updatePriorityBody = z.object({ priority });
 export const updateAssigneeBody = z.object({
   userId: z.string().nullable().openapi({ description: "Null unassigns." }),
 });
-export const updateDueDateBody = z.object({ dueDate: z.string().optional() });
+export const updateDueDateBody = z.object({
+  dueDate: z.string().optional(),
+  dueDateTimeZone,
+});
 export const updateRecurrenceBody = z.object({
   recurrence: z
     .union([taskRecurrenceSchema, z.null()])
@@ -203,19 +267,41 @@ export const finalizeStagedImageUploadBody = finalizeImageUploadBody.extend({
   surface: z.literal("description"),
 });
 
+const MAX_REORDER_TASKS = 10_000;
+
 export const reorderTasksBody = z.object({
   projectId: z.string(),
   expectedTasks: z
-    .array(
-      z.object({
-        id: z.string(),
-        position: z.number().int().min(0).max(MAX_TASK_POSITION).nullable(),
-        status: z.string(),
+    .union([
+      z
+        .array(
+          z.object({
+            id: z.string(),
+            // A snapshot can include positions saved before the write limit existed.
+            position: z
+              .number()
+              .int()
+              .min(-2_147_483_648)
+              .max(2_147_483_647)
+              .nullable(),
+            status: z.string(),
+          }),
+        )
+        .max(MAX_REORDER_TASKS),
+      z.strictObject({
+        statuses: z.array(z.string().min(1).max(1024)).min(1).max(2),
+        count: z.number().int().min(1).max(2_147_483_647),
+        sha256: z
+          .string()
+          .regex(/^[0-9a-f]{64}$/)
+          .describe(
+            "SHA-256 of the UTF-8 snapshot. JSON-stringify each [id, position, status] tuple without spaces, sort the strings by UTF-16 code unit and join with a single newline, without a trailing newline.",
+          ),
       }),
-    )
+    ])
     .optional()
     .describe(
-      "Previous complete contents of the affected columns; stale snapshots return 409",
+      "Complete previous contents of affected columns or their digest for a large move. Stale snapshots return 409.",
     ),
   tasks: z
     .array(
@@ -225,5 +311,59 @@ export const reorderTasksBody = z.object({
         status: z.string().optional(),
       }),
     )
-    .min(1),
+    .min(1)
+    .max(MAX_REORDER_TASKS),
+});
+
+// Comma-separated ids in a query string; duplicates and blanks are dropped.
+const idList = z
+  .string()
+  .max(4096)
+  .transform((value) => [
+    ...new Set(
+      value
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean),
+    ),
+  ])
+  .pipe(z.array(z.string().min(1).max(128)).max(100))
+  .openapi({ type: "string" });
+
+export const UNASSIGNED_FILTER = "unassigned";
+
+export const WORKSPACE_BOARD_SCOPES = ["workspace", "all"] as const;
+
+export const workspaceBoardQuery = z.object({
+  workspaceId: z.string().min(1),
+  scope: z.enum(WORKSPACE_BOARD_SCOPES).optional().openapi({
+    description:
+      "workspace (default): only workspaceId. all: every active workspace the caller is a member of and may read projects and tasks in.",
+  }),
+  projectIds: idList.optional().openapi({
+    description:
+      "Comma-separated project ids. Omit for every accessible project.",
+  }),
+  assigneeIds: idList.optional().openapi({
+    description: `Comma-separated user ids. Use "${UNASSIGNED_FILTER}" for tasks without an assignee.`,
+  }),
+  status: idList.optional().openapi({
+    description: "Comma-separated column slugs.",
+  }),
+  priority: idList.optional().openapi({
+    description: "Comma-separated priorities.",
+  }),
+  labelIds: idList.optional().openapi({
+    description:
+      "Comma-separated label ids; a task matches when it carries a label from a workspace on the board with the same name and color as any of them.",
+  }),
+  dueBefore: z.string().optional(),
+  dueAfter: z.string().optional(),
+  dueDateFilterTimeZone,
+  includeCompleted: z.enum(["true", "false"]).optional().openapi({
+    description:
+      "Include tasks sitting in a final column. Archived and planned tasks are never returned.",
+  }),
+  page: pagingNumber(1, 1_000_000).optional(),
+  limit: pagingNumber(1, 100).optional(),
 });

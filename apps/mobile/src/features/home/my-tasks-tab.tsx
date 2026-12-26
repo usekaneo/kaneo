@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -9,11 +8,13 @@ import { EmptyState, ErrorState, Loading, Scroll } from "@/components/screen";
 import { Txt } from "@/components/text";
 import { Segmented } from "@/components/ui";
 import { userMessage } from "@/lib/api/client";
-import { api } from "@/lib/api/endpoints";
 import type { AssignedTask } from "@/lib/api/types";
+import { displayDueDate } from "@/lib/display-due-date";
 import { addDays, compareDays, parseDay, ticketId, today } from "@/lib/format";
-import { qk } from "@/lib/query";
+import { useAssignedTasks } from "@/lib/hooks";
 import { inset, useColors } from "@/theme";
+
+import { tasksByDueDate } from "./tasks-by-due-date";
 
 type Grouping = "due" | "project" | "status";
 
@@ -33,16 +34,19 @@ function group(
   by: Grouping,
 ): [string, AssignedTask[]][] {
   const map = new Map<string, AssignedTask[]>();
-  const add = (key: string, t: AssignedTask) =>
-    map.set(key, [...(map.get(key) ?? []), t]);
+  const add = (key: string, task: AssignedTask) => {
+    const bucket = map.get(key);
+    if (bucket) bucket.push(task);
+    else map.set(key, [task]);
+  };
   if (by === "project") tasks.forEach((t) => add(t.projectName, t));
   else if (by === "status")
     tasks.forEach((t) => add(t.statusName ?? t.status, t));
   else {
-    const now = today();
-    const weekEnd = addDays(now, 7);
     tasks.forEach((t) => {
-      const day = parseDay(t.dueDate);
+      const now = today(t.dueDateTimeZone);
+      const weekEnd = addDays(now, 7);
+      const day = parseDay(displayDueDate(t));
       if (!day) add("none", t);
       else if (compareDays(day, now) < 0) add("overdue", t);
       else if (compareDays(day, now) === 0) add("today", t);
@@ -51,9 +55,7 @@ function group(
     });
     return DUE_ORDER.filter((k) => map.has(k)).map((k) => [
       k,
-      [...map.get(k)!].sort((a, b) =>
-        (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"),
-      ),
+      tasksByDueDate(map.get(k)!),
     ]);
   }
   return [...map.entries()];
@@ -63,10 +65,7 @@ export function MyTasksTab({ workspaceId }: { workspaceId: string }) {
   const { t } = useTranslation(["mobile"]);
   const c = useColors();
   const [by, setBy] = useState<Grouping>("due");
-  const query = useQuery({
-    queryKey: qk.assigned(workspaceId),
-    queryFn: () => api.assignedTasks(workspaceId),
-  });
+  const query = useAssignedTasks(workspaceId);
   const tasks = query.data?.tasks ?? [];
   const dueLabel = (bucket: DueBucket) => {
     switch (bucket) {
@@ -154,7 +153,8 @@ export function MyTasksTab({ workspaceId }: { workspaceId: string }) {
                   ticket={ticketId(task.projectSlug, task.number)}
                   project={by === "project" ? null : task.projectName}
                   labels={task.labels}
-                  dueDate={task.dueDate}
+                  dueDate={displayDueDate(task)}
+                  dueDateTimeZone={task.dueDateTimeZone}
                   status={task.status}
                   statusIcon={task.statusIcon}
                   priority={task.priority}

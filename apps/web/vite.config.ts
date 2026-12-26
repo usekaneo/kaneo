@@ -1,12 +1,12 @@
 import path from "node:path";
-import babel from "@rolldown/plugin-babel";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
-import react, { reactCompilerPreset } from "@vitejs/plugin-react";
+import react from "@vitejs/plugin-react";
 import { defineConfig, lazyPlugins } from "vite-plus";
 import packageJson from "../../package.json";
 import { pluginRuntime } from "./vite-plugins/plugin-runtime";
+import { reactCompiler } from "./vite-plugins/react-compiler";
 
 const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN;
 const sentryOrg = process.env.SENTRY_ORG;
@@ -19,7 +19,7 @@ export default defineConfig({
       compile: {
         command: "vp build",
         dependsOn: [
-          { task: "build", from: ["dependencies", "devDependencies"] },
+          { task: "compile", from: ["dependencies", "devDependencies"] },
         ],
         cache: false,
       },
@@ -27,7 +27,7 @@ export default defineConfig({
         command:
           "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
         dependsOn: [
-          { task: "build", from: ["dependencies", "devDependencies"] },
+          { task: "compile", from: ["dependencies", "devDependencies"] },
         ],
         // Typechecks read sources across the workspace and `auto` can't trace
         // tsc 7, so a cached result can be stale; always run them (like cli).
@@ -36,7 +36,7 @@ export default defineConfig({
       "test:run": {
         command: "vp test run --config vitest.config.ts",
         dependsOn: [
-          { task: "build", from: ["dependencies", "devDependencies"] },
+          { task: "compile", from: ["dependencies", "devDependencies"] },
         ],
         cache: false,
       },
@@ -54,7 +54,7 @@ export default defineConfig({
     }),
     tailwindcss(),
     react(),
-    babel({ presets: [reactCompilerPreset()] }),
+    reactCompiler(),
     pluginRuntime(),
     // Hidden when Sentry env vars are absent so local dev does not depend on it.
     ...(uploadSourceMaps

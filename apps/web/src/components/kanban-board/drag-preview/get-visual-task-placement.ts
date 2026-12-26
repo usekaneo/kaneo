@@ -1,4 +1,5 @@
 import type { ProjectWithTasks } from "@/types/project";
+import { columnKey } from "../column-key";
 import { findTaskColumn } from "./find-task-column";
 
 export function getVisualTaskPlacement(
@@ -15,5 +16,5 @@ export function getVisualTaskPlacement(
   const previousTask = column.tasks[index - 1];
   if (previousTask) return { overId: previousTask.id, insertAfterTarget: true };
 
-  return { overId: column.id, insertAfterTarget: undefined };
+  return { overId: columnKey(column), insertAfterTarget: undefined };
 }

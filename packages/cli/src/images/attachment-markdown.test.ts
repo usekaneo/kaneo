@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
-  altTextFor,
   appendToDescription,
   commentWithFiles,
-  fileMarkdown,
   type UploadedFile,
 } from "./attachment-markdown.js";
 
@@ -23,47 +21,32 @@ const spec: UploadedFile = {
   kind: "attachment",
 };
 
-describe("fileMarkdown", () => {
-  it("writes images the way the editor does", () => {
-    expect(fileMarkdown(shot)).toBe(
-      "![login page v2](http://localhost:1337/api/asset/a1)",
-    );
-    expect(
-      fileMarkdown({ ...shot, name: "[draft].png", url: "http://h/a b" }),
-    ).toBe("![\\[draft\\]](<http://h/a b>)");
-  });
-
-  it("writes other files as attachment tags", () => {
-    expect(fileMarkdown(spec)).toBe(
-      '<kaneo-attachment url="http://localhost:1337/api/asset/p1" filename="spec &quot;final&quot;.pdf" mime-type="application/pdf" size="2048" />',
-    );
-  });
-});
-
-describe("altTextFor", () => {
-  it("turns a file name into readable alt text", () => {
-    expect(altTextFor("Screen_Shot-2026.png")).toBe("Screen Shot 2026");
-  });
-});
+const markdown = "![login page v2](http://localhost:1337/api/asset/a1)";
 
 describe("appendToDescription", () => {
-  it("adds the files after the existing text", () => {
+  it("appends editor Markdown and escaped attachment tags in order", () => {
     expect(appendToDescription("Steps:\n\n1. Log in\n\n", [shot, spec])).toBe(
-      `Steps:\n\n1. Log in\n\n${fileMarkdown(shot)}\n\n${fileMarkdown(spec)}`,
+      [
+        "Steps:\n\n1. Log in",
+        markdown,
+        '<kaneo-attachment url="http://localhost:1337/api/asset/p1" filename="spec &quot;final&quot;.pdf" mime-type="application/pdf" size="2048" />',
+      ].join("\n\n"),
     );
   });
 
-  it("uses the files alone for an empty description", () => {
-    expect(appendToDescription(null, [shot])).toBe(fileMarkdown(shot));
-    expect(appendToDescription("  \n", [shot])).toBe(fileMarkdown(shot));
+  it("escapes image names and destinations in an empty description", () => {
+    const draft = { ...shot, name: "[draft].png", url: "http://h/a b" };
+    expect(appendToDescription(null, [draft])).toBe(
+      "![\\[draft\\]](<http://h/a b>)",
+    );
   });
 });
 
 describe("commentWithFiles", () => {
   it("puts the message first", () => {
     expect(commentWithFiles(" Broken here ", [shot])).toBe(
-      `Broken here\n\n${fileMarkdown(shot)}`,
+      `Broken here\n\n${markdown}`,
     );
-    expect(commentWithFiles("", [shot])).toBe(fileMarkdown(shot));
+    expect(commentWithFiles("", [shot])).toBe(markdown);
   });
 });

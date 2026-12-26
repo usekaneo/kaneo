@@ -43,7 +43,7 @@ export function getBrowserLocale(): string | null {
 }
 
 // Components subscribe to the default namespace only, so any other namespace
-// they reference through `t("ns:key")` must be preloaded after init and on
+// they reference must be preloaded after init and on
 // every locale change. The lazy backend already returns the whole locale JSON,
 // so cache it once per locale to avoid a fresh dynamic import per namespace.
 const localeResources = new Map<AppLocale, Promise<Record<string, unknown>>>();

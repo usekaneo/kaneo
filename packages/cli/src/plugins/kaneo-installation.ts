@@ -11,7 +11,6 @@ export type Installation = KaneoInstallation & {
 
 export function findInstallation(
   searchDirs: ReadonlyArray<string | null>,
-  exists: (path: string) => boolean = existsSync,
 ): Installation | null {
   for (const dir of searchDirs) {
     const found = dir ? findKaneoInstallation(dir) : null;
@@ -19,7 +18,7 @@ export function findInstallation(
     const apiDir = join(found.root, "apps", "api");
     return {
       ...found,
-      officialBaseDir: exists(join(apiDir, "package.json")) ? apiDir : null,
+      officialBaseDir: existsSync(join(apiDir, "package.json")) ? apiDir : null,
     };
   }
   return null;

@@ -2,8 +2,9 @@ import type { BoardTask } from "../api/schemas.js";
 import { taskUrl } from "../render/links.js";
 import { ticketId } from "../render/task-format.js";
 import type { LoadedBoard } from "./load-board.js";
+import { type DueDate, dueDateFields } from "./due-date.js";
 
-export type TaskJson = {
+export type TaskJson = DueDate & {
   readonly id: string;
   readonly ticketId: string | null;
   readonly number: number | null;
@@ -15,7 +16,6 @@ export type TaskJson = {
     readonly id: string;
     readonly name: string | null;
   } | null;
-  readonly dueDate: string | null;
   readonly startDate: string | null;
   readonly createdAt: string;
   readonly projectId: string;
@@ -42,7 +42,7 @@ export function toTaskJson(
     assignee: task.assigneeId
       ? { id: task.assigneeId, name: task.assigneeName }
       : null,
-    dueDate: task.dueDate,
+    ...dueDateFields(task),
     startDate: task.startDate,
     createdAt: task.createdAt,
     projectId: task.projectId,

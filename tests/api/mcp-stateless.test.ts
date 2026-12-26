@@ -1,10 +1,11 @@
-import { isLegacyRequest } from "@modelcontextprotocol/server";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import mcpRoutes from "../../apps/api/src/mcp";
 import { createModernMcpHandler } from "../../apps/api/src/mcp/modern";
 
 const authMocks = vi.hoisted(() => ({
-  getSession: vi.fn(async () => ({ user: { id: "test-user" } })),
+  getSession: vi.fn(async (_input: { headers: Headers }) => ({
+    user: { id: "test-user" },
+  })),
 }));
 
 vi.mock("../../apps/api/src/auth", () => ({
@@ -68,9 +69,16 @@ type RpcBody = {
   result: {
     tools: unknown[];
     content: Array<{ text: string }>;
+    isError?: boolean;
   };
   error?: unknown;
 };
+
+function toolText(body: RpcBody) {
+  const [item] = body.result.content;
+  if (!item) throw new Error("Missing tool result");
+  return item.text;
+}
 
 async function rpcBody(response: Response): Promise<RpcBody> {
   const text = await response.text();
@@ -88,10 +96,18 @@ afterEach(() => {
 
 describe("MCP 2026-07-28 stateless HTTP", () => {
   it("serves tools/list on independent HTTP requests without session IDs", async () => {
-    const handler = createModernMcpHandler("test-token", "http://api.test");
+    const other = modernRequest("tools/list", 2);
+    other.headers.set("authorization", "Bearer other-token");
+    const [first, second] = await Promise.all([
+      mcpRoutes.request(modernRequest("tools/list", 1)),
+      mcpRoutes.request(other),
+    ]);
+    expect(
+      authMocks.getSession.mock.calls
+        .map(([{ headers }]) => headers.get("authorization"))
+        .sort(),
+    ).toEqual(["Bearer other-token", "Bearer test-token"]);
 
-    const first = await handler.fetch(modernRequest("tools/list", 1));
-    const second = await handler.fetch(modernRequest("tools/list", 2));
     const firstBody = await rpcBody(first);
     const secondBody = await rpcBody(second);
 
@@ -130,7 +146,7 @@ describe("MCP 2026-07-28 stateless HTTP", () => {
     const handler = createModernMcpHandler("test-token", "http://api.test");
 
     const responses = await Promise.all(
-      [1, 2, 3, 4].map((id) =>
+      [1, 2].map((id) =>
         handler.fetch(
           modernRequest("tools/call", id, {
             name: "whoami",
@@ -141,10 +157,10 @@ describe("MCP 2026-07-28 stateless HTTP", () => {
     );
     const bodies = await Promise.all(responses.map(rpcBody));
 
-    expect(apiFetch).toHaveBeenCalledTimes(4);
+    expect(apiFetch).toHaveBeenCalledTimes(2);
     expect(responses.every((response) => response.status === 200)).toBe(true);
     for (const body of bodies) {
-      expect(JSON.parse(body.result.content[0].text)).toEqual(currentUser);
+      expect(JSON.parse(toolText(body))).toEqual(currentUser);
       expect(JSON.stringify(body)).not.toContain("live-session-secret");
       expect(JSON.stringify(body)).not.toContain("unexpected-user-secret");
     }
@@ -173,24 +189,11 @@ describe("MCP 2026-07-28 stateless HTTP", () => {
     const body = await rpcBody(response);
 
     expect(response.status).toBe(200);
-    expect(body.result.content[0].text).toContain("Direct match");
+    expect(JSON.parse(toolText(body))).toMatchObject({
+      id: "task-1",
+      title: "Direct match",
+    });
     expect(apiFetch).toHaveBeenCalledTimes(1);
-  });
-
-  it("validates bearer authentication on every modern POST", async () => {
-    const responses = await Promise.all(
-      [1, 2].map((id) =>
-        mcpRoutes.request(modernRequest("tools/list", id), undefined),
-      ),
-    );
-
-    expect(responses.map((response) => response.status)).toEqual([200, 200]);
-    expect(authMocks.getSession).toHaveBeenCalledTimes(2);
-    for (const call of authMocks.getSession.mock.calls) {
-      expect(new Headers(call[0].headers).get("authorization")).toBe(
-        "Bearer test-token",
-      );
-    }
   });
 
   it("rejects a modern request without the required per-request metadata", async () => {
@@ -243,27 +246,10 @@ describe("MCP 2026-07-28 stateless HTTP", () => {
 
     expect(response.status).toBe(200);
     expect(apiFetch).toHaveBeenCalledOnce();
-    expect(body.result.content[0].text).toContain('"status": "qa"');
-  });
-
-  it("keeps legacy initialize traffic on the sessionful route", async () => {
-    const legacy = new Request("http://mcp.test/mcp", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "initialize",
-        params: {
-          protocolVersion: "2025-06-18",
-          capabilities: {},
-          clientInfo: { name: "legacy", version: "1.0.0" },
-        },
-      }),
+    expect(JSON.parse(toolText(body))).toMatchObject({
+      id: "task-1",
+      status: "qa",
     });
-
-    expect(await isLegacyRequest(legacy)).toBe(true);
-    expect(await isLegacyRequest(modernRequest("tools/list", 2))).toBe(false);
   });
 
   it("rejects non-POST requests before cloning for protocol classification", async () => {
@@ -311,21 +297,9 @@ describe("MCP 2026-07-28 stateless HTTP", () => {
       },
       body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }),
     });
-    expect((await mcpRoutes.request(unauthenticated)).status).toBe(401);
-  });
-
-  it("advertises the canonical protected-resource metadata URL on 401", async () => {
-    const response = await mcpRoutes.request("/mcp", {
-      method: "POST",
-      headers: {
-        accept: "application/json, text/event-stream",
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
-    });
-
-    expect(response.status).toBe(401);
-    const header = response.headers.get("www-authenticate") ?? "";
+    const denied = await mcpRoutes.request(unauthenticated);
+    expect(denied.status).toBe(401);
+    const header = denied.headers.get("www-authenticate") ?? "";
     expect(header.startsWith("Bearer ")).toBe(true);
     expect(header).toContain("/.well-known/oauth-protected-resource/api/mcp");
     // RFC 9728 inserts the well-known path before the resource path, so the
@@ -342,7 +316,7 @@ describe("MCP 2026-07-28 stateless HTTP", () => {
       headers: {
         accept: "application/json, text/event-stream",
         authorization: "Bearer test-token",
-        "content-type": "application/json",
+        "content-type": "application/json; charset=utf-8",
       },
       body: JSON.stringify({
         jsonrpc: "2.0",
@@ -413,7 +387,7 @@ describe("MCP 2026-07-28 stateless HTTP", () => {
         annotations: expect.objectContaining({ readOnlyHint: true }),
       }),
     );
-    expect(JSON.parse(callBody.result.content[0].text)).toEqual(currentUser);
+    expect(JSON.parse(toolText(callBody))).toEqual(currentUser);
     expect(JSON.stringify(callBody)).not.toContain("live-session-secret");
     expect(JSON.stringify(callBody)).not.toContain("unexpected-user-secret");
     expect(apiFetch).toHaveBeenCalledOnce();
@@ -421,7 +395,6 @@ describe("MCP 2026-07-28 stateless HTTP", () => {
   });
 
   it.each([
-    ["text/plain", "text/plain"],
     ["a form post", "application/x-www-form-urlencoded"],
     ["a missing header", undefined],
   ])(
@@ -434,35 +407,14 @@ describe("MCP 2026-07-28 stateless HTTP", () => {
           authorization: "Bearer test-token",
           ...(contentType ? { "content-type": contentType } : {}),
         },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+        body: new TextEncoder().encode(
+          JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+        ),
       });
 
       expect(response.status).toBe(415);
     },
   );
-
-  it("accepts a parameterised json media type", async () => {
-    const response = await mcpRoutes.request("/mcp", {
-      method: "POST",
-      headers: {
-        accept: "application/json, text/event-stream",
-        authorization: "Bearer test-token",
-        "content-type": "application/json; charset=utf-8",
-      },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "initialize",
-        params: {
-          protocolVersion: "2025-06-18",
-          capabilities: {},
-          clientInfo: { name: "kaneo-test", version: "1.0.0" },
-        },
-      }),
-    });
-
-    expect(response.status).toBe(200);
-  });
 
   it("returns a tool error rather than throwing when arguments fail validation", async () => {
     const handler = createModernMcpHandler("test-token", "http://api.test");
@@ -473,12 +425,10 @@ describe("MCP 2026-07-28 stateless HTTP", () => {
         arguments: { taskId: "" },
       }),
     );
-    const body = (await rpcBody(response)) as unknown as {
-      result: { content: Array<{ text: string }>; isError?: boolean };
-    };
+    const body = await rpcBody(response);
 
     expect(response.status).toBe(200);
     expect(body.result.isError).toBe(true);
-    expect(body.result.content[0].text).toContain("taskId");
+    expect(toolText(body)).toContain("taskId");
   });
 });

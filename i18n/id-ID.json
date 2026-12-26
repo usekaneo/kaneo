@@ -153,7 +153,11 @@
 					"orchid": "Ungu Anggrek",
 					"sky": "Biru Langit"
 				},
-				"statusLoadError": "Project statuses couldn’t be loaded."
+				"statusLoadError": "Project statuses couldn’t be loaded.",
+				"statusChangedError": "Status yang dipilih tidak tersedia atau telah berubah. Pilih kembali status.",
+				"retryChangeTitle": "Mulai percobaan subtugas baru?",
+				"retryChangeDescription": "Subtugas sebelumnya mungkin sudah dibuat atau masih diproses. Percobaan baru dapat membuat duplikat. Periksa papan terlebih dahulu.",
+				"retryChangeConfirm": "Lanjutkan mengedit"
 			}
 		},
 		"plugins": {
@@ -673,7 +677,7 @@
 			"toastRuleSavedGeneric": "Aturan notifikasi ruang kerja disimpan",
 			"toastRuleRemovedGeneric": "Aturan notifikasi ruang kerja dihapus",
 			"eventPreferencesTitle": "Beri tahu saya tentang",
-			"eventPreferencesDescription": "Komentar, sebutan, dan perubahan status yang Anda buat sendiri tidak akan memicu notifikasi untuk Anda.",
+			"eventPreferencesDescription": "Anda tidak akan menerima notifikasi untuk penugasan, komentar, sebutan, atau perubahan status yang Anda buat sendiri.",
 			"eventTaskAssignments": "Penugasan",
 			"eventComments": "Komentar dan sebutan",
 			"eventCommentsHint": "Komentar baru di tugas Anda, dan siapa pun yang menyebut Anda dengan @mention.",
@@ -684,7 +688,7 @@
 			"saveEventPreferences": "Simpan jenis notifikasi",
 			"channelNotConnected": "Tidak terhubung",
 			"channelOff": "Nonaktif",
-			"channelsDescription": "Notifikasi selalu muncul di Kaneo. Hubungkan kanal untuk menerimanya juga di tempat lain.",
+			"channelsDescription": "Untuk menerima notifikasi di luar Kaneo, hubungkan satu kanal dan atur ruang kerja Anda di bawah ini.",
 			"channelsTitle": "Kanal",
 			"configure": "Atur",
 			"configureChannel": "Atur {{channel}}",
@@ -725,7 +729,7 @@
 			"stopSending": "Berhenti mengirim",
 			"stopSendingDescription": "Notifikasi dari ruang kerja ini hanya akan muncul di Kaneo.",
 			"stopSendingTitle": "Berhenti mengirim dari {{workspaceName}}?",
-			"workspacesDescription": "Pilih ruang kerja dan proyek mana yang dapat menggunakan kanal Anda.",
+			"workspacesDescription": "Untuk menerima notifikasi di luar Kaneo, pilih kanal dan simpan satu aturan untuk setiap ruang kerja.",
 			"workspacesTitle": "Ruang kerja"
 		},
 		"preferencesPage": {
@@ -951,7 +955,10 @@
 			"connect": "Hubungkan",
 			"configure": "Konfigurasi",
 			"done": "Selesai",
-			"turnedOffByAdmin": "Turned off by an administrator"
+			"turnedOffByAdmin": "Turned off by an administrator",
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status.",
+			"loadError": "Tidak dapat memuat integrasi ini.",
+			"retry": "Coba lagi"
 		},
 		"projectVisibility": {
 			"pageTitle": "Visibilitas Proyek",
@@ -1241,7 +1248,8 @@
 				"pr_opened": "Pull request dibuka",
 				"pr_merged": "Pull request digabungkan",
 				"issue_opened": "Issue dibuka",
-				"issue_closed": "Issue ditutup"
+				"issue_closed": "Issue ditutup",
+				"issue_reopened": "Issue dibuka kembali"
 			},
 			"connectMore": "Hubungkan {{providers}} di <link>Integrasi</link> untuk mengotomatiskannya juga.",
 			"dontMove": "Jangan pindahkan",
@@ -1457,7 +1465,9 @@
 			"validation": {
 				"nameRequired": "Nama wajib diisi",
 				"nameExists": "Peran dengan nama tersebut sudah ada",
-				"permissionRequired": "Pilih setidaknya satu izin"
+				"permissionRequired": "Pilih setidaknya satu izin",
+				"nameTooLong": "Role name must be 64 characters or fewer",
+				"noCommas": "Role name may not contain commas"
 			},
 			"toast": {
 				"created": "Peran dibuat",
@@ -1873,7 +1883,8 @@
 			"revokeConfirm": "Cabut feed",
 			"revokeConfirmDescription": "Aplikasi kalender yang menggunakan tautan ini tidak akan menerima pembaruan lagi. Tindakan ini tidak dapat dibatalkan.",
 			"revokeConfirmTitle": "Cabut feed ini?",
-			"revoking": "Mencabut…"
+			"revoking": "Mencabut…",
+			"projectLabel": "{{name}} (hanya proyek ini)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {
@@ -2439,7 +2450,6 @@
 			},
 			"optional": "Opsional",
 			"postWhen": "Kirim pesan saat",
-			"retry": "Coba lagi",
 			"saveChanges": "Simpan perubahan",
 			"savedUrlPlaceholder": "Tersimpan. Tempel URL baru untuk menggantinya.",
 			"webhookUrlLabel": "URL webhook"
@@ -2467,14 +2477,12 @@
 			"importTitle": "Impor issue terbuka",
 			"issuesSection": "Issue",
 			"lastImport": "Impor terakhir: {{imported}} dibuat, {{updated}} diperbarui, {{skipped}} dilewati.",
-			"loadError": "Tidak dapat memuat integrasi ini.",
 			"pausedHint": "Sinkronisasi dijeda. Hubungkan kembali untuk melanjutkan.",
 			"projectSection": "Proyek",
 			"reconnect": "Hubungkan kembali",
 			"repositoryPathInvalid": "Masukkan repositori dalam format owner/name.",
 			"repositoryPathLabel": "Repositori",
 			"repositorySection": "Repositori",
-			"retry": "Coba lagi",
 			"saveToken": "Simpan token",
 			"showSecret": "Tampilkan rahasia",
 			"signInDescription": "Gunakan token yang dapat membaca proyek beserta issue-nya.",
@@ -2787,7 +2795,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "Memerlukan SMTP",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -2837,6 +2845,43 @@
 			"title": "Webhooks",
 			"url": "URL",
 			"save": "Save"
+		},
+		"tangledIntegration": {
+			"active": "Enable this connection",
+			"baseUrl": "Tangled read API origin",
+			"branchPattern": "Branch naming pattern",
+			"connect": "Connect Tangled",
+			"disconnectDescription": "This removes the connection and its managed links. Manual links and tasks remain.",
+			"disconnectTitle": "Disconnect Tangled?",
+			"instructions": "Choose a spindle in Tangled, then create a signed webhook using the URL below. The Kaneo API must be publicly reachable without redirects. Pull request events are not linked automatically.",
+			"loadError": "Could not load the Tangled connection.",
+			"outcomeEmpty": "No Tangled deliveries have been processed yet.",
+			"outcomeError": "Could not load the latest delivery result.",
+			"outcomeLoading": "Loading the latest delivery result…",
+			"outcomes": {
+				"branchConflict": "The branch is linked to a different task. Review the existing link.",
+				"branchLinked": "A branch was linked to a task.",
+				"branchUnchanged": "The branch link is up to date.",
+				"branchUnmatched": "The branch name does not match this project's pattern.",
+				"prUnsupported": "Pull request events cannot be linked automatically yet.",
+				"repositoryChanged": "The repository identity changed. Verify and update the connection.",
+				"tagIgnored": "Tag updates are not linked to tasks.",
+				"taskNotFound": "No task matches the branch name.",
+				"upstreamFailed": "Could not read the current branch from Tangled. Check the read API and retry.",
+				"branchMissing": "The branch no longer exists. Scheduled reconciliation removes its link."
+			},
+			"removed": "Tangled connection removed",
+			"removeError": "Could not disconnect Tangled. Try again.",
+			"repositoryDid": "Repository DID",
+			"repositoryId": "Webhook repository identity (owner DID/name)",
+			"repositoryUrl": "Repository URL",
+			"retry": "Retry",
+			"saved": "Tangled connection saved",
+			"saveError": "Could not save the Tangled connection. Check the repository identity and read API, then retry.",
+			"secret": "Webhook secret",
+			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
+			"webhookUrl": "Webhook URL",
+			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
 		}
 	},
 	"navigation": {
@@ -2871,7 +2916,8 @@
 			"home": "Home",
 			"inbox": "Inbox",
 			"invitePeople": "Invite people",
-			"myTasks": "My tasks"
+			"myTasks": "My tasks",
+			"tasks": "Tasks"
 		},
 		"projectList": {
 			"viewProject": "Lihat Proyek",
@@ -3029,7 +3075,8 @@
 				"editorNumberedList": "Daftar bernomor",
 				"editorCodeBlock": "Blok kode",
 				"editorUndo": "Urungkan",
-				"editorRedo": "Ulangi"
+				"editorRedo": "Ulangi",
+				"goToWorkspaceTasks": "Go to workspace tasks"
 			},
 			"title": "Pintasan Keyboard",
 			"searchPlaceholder": "Cari berdasarkan aksi atau tombol",
@@ -3079,7 +3126,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Tenggat tugas segera tiba",
-				"content": "{{taskTitle}} jatuh tempo dalam {{leadTime}}"
+				"content": "{{taskTitle}} jatuh tempo dalam {{leadTime}}",
+				"contentSoon": "Tenggat {{taskTitle}} sudah dekat"
 			},
 			"task_overdue": {
 				"title": "Tugas terlambat",
@@ -3123,6 +3171,10 @@
 		"clearedDueDate": "menghapus tenggat",
 		"setDueDate": "mengatur tenggat ke {{date}}",
 		"changedDueDate": "mengubah tenggat dari {{from}} menjadi {{to}}",
+		"setCustomField": "menetapkan “{{field}}” menjadi “{{to}}”",
+		"changedCustomField": "mengubah “{{field}}” dari “{{from}}” menjadi “{{to}}”",
+		"clearedCustomField": "mengosongkan “{{field}}” (sebelumnya “{{from}}”)",
+		"updatedCustomField": "memperbarui bidang kustom",
 		"changedTitle": "mengubah judul dari \"{{from}}\" menjadi \"{{to}}\"",
 		"moved": "memindahkan tugas dari \"{{from}}\" ke \"{{to}}\"",
 		"created": "membuat tugas ini",
@@ -3224,7 +3276,11 @@
 			},
 			"importedFrom": "Imported from {{source}}",
 			"importedBy": "Imported by {{name}}",
-			"commentedOnForge": "berkomentar di {{forge}}"
+			"commentedOnForge": "berkomentar di {{forge}}",
+			"deleted": "Komentar dihapus",
+			"deleteDescription": "Komentar ini akan dihapus secara permanen.",
+			"deleteTitle": "Hapus komentar?",
+			"failedToDelete": "Gagal menghapus komentar"
 		},
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},
@@ -3392,6 +3448,10 @@
 				"saving": "Saving…",
 				"saveFailed": "Changes could not be saved",
 				"retrySave": "Retry"
+			},
+			"description": {
+				"collapse": "Ciutkan",
+				"showMore": "Tampilkan lebih banyak"
 			}
 		},
 		"entity": {
@@ -3430,7 +3490,20 @@
 			"deleteAction": "Hapus Tugas",
 			"completeAria": "Tandai subtugas selesai",
 			"progress": "{{completed}} dari {{total}} subtugas selesai",
-			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask."
+			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask.",
+			"removeChild": "Hapus tautan subtugas {{title}}",
+			"removeParent": "Hapus tautan tugas induk {{title}}",
+			"unlink": "Hapus tautan",
+			"unlinkError": "Gagal menghapus tautan tugas",
+			"addExisting": "Tautkan subtugas yang ada",
+			"chooseParent": "Tautkan tugas induk",
+			"create": "Buat subtugas",
+			"linkError": "Gagal menautkan tugas",
+			"loading": "Memuat tugas...",
+			"searchError": "Gagal memuat tugas",
+			"searchPlaceholder": "Cari tugas...",
+			"searchPrompt": "Ketik untuk mencari tugas",
+			"parentIndicator": "Subtugas dari {{title}}"
 		},
 		"properties": {
 			"title": "Properti",
@@ -3528,10 +3601,7 @@
 		"backlog": {
 			"pageTitle": "Backlog {{name}}",
 			"noTasksToMove": "Tidak ada tugas terencana untuk dipindahkan",
-			"moveAllConfirm": "Pindahkan semua {{count}} tugas terencana ke Perlu Dikerjakan?",
-			"moveAllSuccess": "Memindahkan {{count}} tugas ke Perlu Dikerjakan",
 			"plan": "Rencanakan",
-			"moveAllTooltip": "Pindahkan Semua yang Direncanakan ke Perlu Dikerjakan",
 			"moveAll": "Pindahkan Semua",
 			"addTask": "Tambah tugas",
 			"sections": {
@@ -3543,7 +3613,12 @@
 				"dueThisWeek": "Tenggat minggu ini",
 				"dueNextWeek": "Tenggat minggu depan",
 				"noDueDate": "Tanpa tenggat"
-			}
+			},
+			"moveAllToColumnConfirm": "Pindahkan semua {{count}} tugas yang direncanakan ke “{{column}}”?",
+			"moveAllToColumnSuccess": "{{count}} tugas dipindahkan ke “{{column}}”",
+			"moveAllToBoardTooltip": "Pindahkan semua tugas yang direncanakan ke papan",
+			"noOpenColumn": "Sebelum memindahkan tugas, tambahkan kolom terbuka dengan status unik ke papan.",
+			"moveAllChanged": "Backlog atau kolom tujuan telah berubah. Periksa kembali backlog dan coba lagi."
 		},
 		"sort": {
 			"direction": "Arah",
@@ -3565,7 +3640,8 @@
 				"priority": "Prioritas",
 				"assignee": "Penanggung jawab",
 				"dueDate": "Tenggat",
-				"labels": "Label"
+				"labels": "Label",
+				"project": "Project"
 			},
 			"operators": {
 				"isAnyOf": "adalah salah satu dari",
@@ -3578,7 +3654,10 @@
 			},
 			"allCustomFieldValues": "All values",
 			"noCustomFieldValues": "No custom field values",
-			"noValuesUsedYet": "No values used yet"
+			"noValuesUsedYet": "No values used yet",
+			"moreMembers_other": "{{count}} more people",
+			"quickFilterLabel": "Filter by assignee",
+			"unassigned": "Unassigned"
 		},
 		"gantt": {
 			"searchPlaceholder": "Cari tiket terjadwal...",
@@ -3716,6 +3795,8 @@
 			}
 		},
 		"calendar": {
+			"wrapTaskTitles": "Wrap task titles",
+			"showAllTasks": "Show all tasks per day",
 			"dayTasksAriaLabel": "Tampilkan semua tugas untuk {{date}}",
 			"moreTasks": "+{{count}} lainnya",
 			"nextMonth": "Bulan berikutnya",
@@ -3857,6 +3938,8 @@
 		},
 		"pageTitle": "Undangan",
 		"pendingInvitations": "Undangan Tertunda",
+		"accept": "Terima",
+		"decline": "Tolak",
 		"acceptSubtitle": "Terima undangan untuk bergabung ke ruang kerja",
 		"noPendingTitle": "Tidak ada undangan tertunda",
 		"noPendingDescription": "Saat ini Anda tidak memiliki undangan ruang kerja yang tertunda.",
@@ -3992,6 +4075,19 @@
 			"manage": "Manage workspaces",
 			"otherWorkspaces": "Go to workspaces",
 			"title": "Workspace archived"
+		},
+		"tasks": {
+			"empty": "No open tasks",
+			"emptyDescription": "Tasks from every project you can see in this workspace show up here.",
+			"emptyFiltered": "No tasks match the current filters.",
+			"loadError": "Tasks couldn't be loaded.",
+			"moveFailed": "The task could not be moved.",
+			"moveNotAvailable": "{{project}} has no \"{{column}}\" column. Open the task to change its status.",
+			"pageTitle": "Tasks",
+			"retry": "Retry",
+			"showCompleted": "Show completed tasks",
+			"allWorkspaces": "All workspaces",
+			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
 		}
 	},
 	"team": {
@@ -4325,132 +4421,6 @@
 			"composeLinkDescription": "The maintained compose.yml with persistent storage and health checks.",
 			"startLink": "Start and verify the services",
 			"startLinkDescription": "Start the stack, inspect its status, and check that the application is available."
-		},
-		"homepage": {
-			"agent": {
-				"automate": {
-					"description": "Write rules in plain language that run on a schedule or when something happens, like a pull request merging.",
-					"title": "Automate"
-				},
-				"code": {
-					"description": "Hand a task to the agent. It works in your repository’s GitHub Actions and opens a pull request.",
-					"title": "Code"
-				},
-				"description": "Kaneo’s agent plans work, rebalances the week and drafts updates. Every change waits for your review, and you can undo it anytime.",
-				"imageAlt": "The Kaneo agent panel next to a board, proposing to reassign one task and move another task’s due date, waiting for review.",
-				"models": {
-					"description": "Off by default when you self-host. Turn it on with your own OpenRouter key and choose which models your team can use.",
-					"title": "Your models, your key"
-				},
-				"plan": {
-					"description": "Turn meeting notes, images or a PDF into tasks with subtasks and dates. Mention any task or project with @.",
-					"title": "Plan"
-				},
-				"title": "Ask for the change. Review it. Apply it."
-			},
-			"boardAlt": "A Kaneo project board with To Do, In Progress, In Review and Done columns.",
-			"closingTitle": "Get your team back to the work.",
-			"docs": "Docs",
-			"faq": {
-				"agentsAnswer": "Yes. Kaneo provides an MCP server through the @kaneo/mcp package and an HTTP endpoint. Compatible clients can read and update tasks with an API key, subject to workspace permissions.",
-				"hostingAnswer": "Yes. Kaneo is MIT licensed and free to self-host, with single sign-on included. Run it alongside PostgreSQL with Docker Compose, or deploy with the official Helm chart. You manage infrastructure, updates, and backups.",
-				"hostingQuestion": "Is Kaneo free to self-host?",
-				"planningAnswer": "Yes. Gantt and calendar views sit alongside boards, lists, and backlog planning. Use start and due dates to plan work on a timeline.",
-				"ssoAnswer": "Yes. The free self-hosted build supports Google, GitHub, Discord, and custom OAuth/OIDC providers, without a separate paid edition."
-			},
-			"features": {
-				"dependencies": {
-					"description": "Connect blockers, follow dependencies, and keep related work close.",
-					"title": "See what’s holding things up."
-				},
-				"description": "Boards, backlog, Gantt and calendar views, custom fields and time tracking. Only what a team actually uses.",
-				"example": {
-					"blocks": "blocks",
-					"copyReview": "Review the copy",
-					"description": "Update the copy and check the layout before the next release.",
-					"done": "Done",
-					"high": "High",
-					"inProgress": "In Progress",
-					"merged": "Merged",
-					"mobileReview": "Check the mobile layout",
-					"progress": "1 of 2 subtasks complete",
-					"publish": "Publish the new homepage",
-					"pullRequest": "Update homepage copy",
-					"review": "In Review",
-					"todo": "To Do"
-				},
-				"subtasks": {
-					"description": "Break work into subtasks, assign each one, and track progress without losing the original brief.",
-					"title": "Big tasks. Clear next steps."
-				},
-				"sync": {
-					"description": "Issues and labels sync both ways. Linked pull requests move tasks through review to done as your code is opened and merged.",
-					"title": "From pull request to done."
-				},
-				"timeline": {
-					"description": "Gantt and calendar views use the same tasks as your board. Set start and due dates to see the plan over time.",
-					"title": "Plan on a board, a list or a timeline."
-				},
-				"title": "Every detail stays with the work."
-			},
-			"footer": {
-				"cloud": "Kaneo Cloud",
-				"contributing": "Contributing",
-				"features": "Features",
-				"legal": "Legal",
-				"license": "License",
-				"press": "Press",
-				"privacy": "Privacy",
-				"sponsor": "Sponsor",
-				"support": "Support",
-				"tagline": "Open-source project management that doesn’t become the project.",
-				"terms": "Terms"
-			},
-			"founderQuote": "I believe the best tools are invisible. They should amplify your team’s natural workflow, not force you to adapt to theirs.",
-			"founderRole": "Creator of Kaneo",
-			"getStarted": "Get started",
-			"hosting": {
-				"commandNote": "then open http://localhost:5173",
-				"description": "Deploy with Docker Compose or the official Helm chart and keep your workspace on infrastructure you control. Single sign-on is included for free.",
-				"guide": "Read the installation guide",
-				"sourceDescription": "Read the source, report an issue, or contribute a change. Kaneo is MIT licensed and developed in the open on GitHub.",
-				"sourceLink": "View the source",
-				"sourceTitle": "The code is open, too.",
-				"title": "Run it on your own server."
-			},
-			"integrations": {
-				"description": "Sync issues with your repository and post updates where your team already talks.",
-				"discord": "Send task activity to a Discord channel.",
-				"gitea": "Connect your Gitea server for issue sync and workflow automation.",
-				"github": "Sync issues and comments, link pull requests, and automate task status.",
-				"gitlab": "Connect GitLab.com or your own instance to sync issues and track merge requests.",
-				"mattermost": "Connect an incoming webhook on your Mattermost instance.",
-				"notifications": "Team notifications",
-				"repositories": "Repositories",
-				"slack": "Post task updates to a channel through an incoming webhook.",
-				"telegram": "Send updates through a bot to a chat, group, channel, or topic.",
-				"title": "Connect the tools your team already uses."
-			},
-			"lead": "Kaneo 3 brings a cleaner interface and an agent that works alongside your team. Open source, and free to self-host.",
-			"primaryNavigation": "Main navigation",
-			"selfHost": "Self-host Kaneo",
-			"signIn": "Sign in",
-			"worksWith": "Works with",
-			"notFound": "Page not found"
-		},
-		"interior": {
-			"blogLead": "Reviews, comparisons, and practical advice from the team that builds Kaneo.",
-			"blogTitle": "Kaneo blog",
-			"communityLead": "Open-source tools built and maintained by the Kaneo community.",
-			"communityTitle": "Community projects",
-			"comparisonsLead": "Compare Kaneo with other project management tools by price, license, hosting, and features.",
-			"comparisonsNavigation": "Comparison groups",
-			"comparisonsTitle": "How Kaneo compares",
-			"guidesLead": "Find a tool, plan a project, set up a workflow, or run your own project tracker.",
-			"guidesNavigation": "Guide topics",
-			"guidesTitle": "Project management guides",
-			"pricingLead": "Try Kaneo Cloud free for 14 days. No credit card required.",
-			"pricingTitle": "Kaneo pricing"
 		}
 	},
 	"mobile": {
@@ -4465,6 +4435,7 @@
 		"errors": {
 			"notSignedIn": "Belum masuk",
 			"unreachable": "Tidak dapat menjangkau server. Periksa koneksi dan alamat server Anda.",
+			"httpsRequired": "Gunakan alamat HTTPS untuk masuk dengan aman.",
 			"sessionExpired": "Sesi Anda telah berakhir. Silakan masuk lagi.",
 			"forbidden": "Anda tidak memiliki izin untuk melakukannya.",
 			"notFound": "Tidak ditemukan.",
@@ -4477,6 +4448,7 @@
 			"deviceFailed": "Gagal masuk dengan perangkat (HTTP {{status}}).",
 			"apiKeyRejected": "API key tersebut ditolak.",
 			"signInRejected": "Server tidak menerima permintaan masuk.",
+			"unsupportedImage": "Format gambar ini tidak didukung. Pilih gambar lain.",
 			"uploadFailed": "Unggahan gagal ({{status}})"
 		},
 		"signIn": {
@@ -4486,7 +4458,7 @@
 			"captcha": "Server ini memerlukan pemeriksaan browser untuk langkah ini. Gunakan “Lanjutkan di browser”.",
 			"invalidClient": "Server ini tidak mengizinkan masuk dengan perangkat. Minta admin menambahkan “kaneo-cli” ke DEVICE_AUTH_CLIENT_IDS, atau masuk dengan kata sandi atau API key.",
 			"serverAddress": "Alamat server",
-			"serverAddressHint": "Alamat yang Anda gunakan untuk membuka Kaneo. Gunakan http:// untuk server tanpa TLS. Jika API berjalan di host lain, masukkan alamat API.",
+			"serverAddressHint": "Masukkan alamat HTTPS Kaneo. Jika API berjalan di server lain, gunakan alamat HTTPS API tersebut.",
 			"connect": "Hubungkan",
 			"recent": "Terbaru",
 			"change": "Ubah",
@@ -4968,6 +4940,10 @@
 				"unassigned": "menghapus penanggung jawab",
 				"dueDateSet": "menetapkan tenggat ke {{date}}",
 				"dueDateRemoved": "menghapus tenggat",
+				"customFieldSet": "menetapkan “{{field}}” menjadi “{{to}}”",
+				"customFieldChanged": "mengubah “{{field}}” dari “{{from}}” menjadi “{{to}}”",
+				"customFieldCleared": "mengosongkan “{{field}}” (sebelumnya “{{from}}”)",
+				"customFieldUpdated": "memperbarui bidang kustom",
 				"renamed": "mengganti nama menjadi “{{title}}”",
 				"titleChanged": "mengubah judul",
 				"descriptionChanged": "memperbarui deskripsi",

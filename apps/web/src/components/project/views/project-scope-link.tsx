@@ -6,6 +6,7 @@ import { useProjectViewHref } from "./use-project-view-href";
 
 type ProjectScopeLinkProps = {
   view: ProjectView;
+  currentView: ProjectView;
   workspaceId: string;
   projectId: string;
   active: boolean;
@@ -15,13 +16,14 @@ type ProjectScopeLinkProps = {
 
 export function ProjectScopeLink({
   view,
+  currentView,
   workspaceId,
   projectId,
   active,
   onSelect,
   children,
 }: ProjectScopeLinkProps) {
-  const href = useProjectViewHref(view, workspaceId, projectId);
+  const href = useProjectViewHref(view, workspaceId, projectId, currentView);
 
   return (
     <a

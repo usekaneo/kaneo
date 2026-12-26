@@ -1,7 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 import { Fragment } from "react";
 import { InstallCommand } from "@/components/landing/install-command";
-import { formatBlogDateShort } from "@/lib/blog/format";
+import { formatDate } from "@/lib/format-date";
 import type { CatalogPlugin } from "@/lib/plugins";
 
 const linkClass =
@@ -9,18 +9,16 @@ const linkClass =
 
 export function PluginCard({ plugin }: { plugin: CatalogPlugin }) {
   return (
-    <article className="flex flex-col rounded-3xl border bg-sidebar p-6">
+    <article className="flex flex-col rounded-3xl bg-fog p-7">
       <div className="flex flex-wrap items-center gap-2 text-muted-foreground text-xs">
         <span>Kaneo {plugin.kaneo}</span>
         <span aria-hidden="true">·</span>
         <time dateTime={plugin.addedAt}>
-          Listed {formatBlogDateShort(plugin.addedAt)}
+          Listed {formatDate(plugin.addedAt, "short")}
         </time>
       </div>
 
-      <h3 className="mt-4 break-words font-medium text-lg leading-snug">
-        {plugin.package}
-      </h3>
+      <h3 className="display display-sm mt-4 break-words">{plugin.package}</h3>
       <p className="mt-3 text-muted-foreground text-sm leading-relaxed">
         {plugin.description}
       </p>

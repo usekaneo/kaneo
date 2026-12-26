@@ -1,15 +1,14 @@
 import { SitePage } from "@/components/landing/site-page";
-import { formatBlogDate } from "@/lib/blog/format";
+import { formatDate } from "@/lib/format-date";
 import type { BlogPost } from "@/lib/blog/types";
 import { blogCategoryPath, blogPath } from "@/lib/blog/types";
 import { BlogByline } from "./blog-byline";
 import { BlogCta } from "./blog-cta";
 import { BlogPostCard } from "./blog-post-card";
 import { BlogToc } from "./blog-toc";
-import { FadeIn } from "./fade-in";
 import { breadcrumbJsonLd, JsonLd } from "./json-ld";
 import { PageIntro } from "./page-intro";
-import { SectionSeparator } from "./section-separator";
+import { PageSection } from "./page-section";
 
 const SITE = "https://kaneo.app";
 
@@ -78,105 +77,79 @@ export function BlogPostPage({
           },
         }}
       />
-      <section className="px-6 pt-14 pb-10 md:pt-16 md:pb-16 ">
-        <div className="mx-auto w-full max-w-[1200px]">
-          <PageIntro
-            align="start"
-            eyebrow={
-              <div className="flex flex-wrap items-center gap-2">
-                <a
-                  className="hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4"
-                  href="/blog"
-                >
-                  Blog
-                </a>
-                <span aria-hidden="true">/</span>
-                <a
-                  className="hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4"
-                  href={blogCategoryPath(post.category.slug)}
-                >
-                  {post.category.name}
-                </a>
-              </div>
-            }
-            title={post.title}
-            description={post.description}
-          >
-            <FadeIn delay={180}>
-              <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-3">
-                <BlogByline author={post.author} />
-                <span
-                  aria-hidden="true"
-                  className="h-4 w-px bg-border max-sm:hidden"
-                />
-                <p className="text-foreground/50 text-sm">
-                  <time dateTime={post.date}>{formatBlogDate(post.date)}</time>
-                  {" · "}
-                  {post.readingTimeMinutes} min read
-                </p>
-              </div>
-            </FadeIn>
-          </PageIntro>
-        </div>
-      </section>
-
-      <SectionSeparator>
-        <section className="px-6 py-12 md:py-16">
-          <div className="mx-auto w-full max-w-[1200px] lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-12">
-            <article className="mx-auto w-full max-w-3xl lg:mx-0">
-              <div
-                className="blog-prose"
-                // eslint-disable-next-line react/no-danger -- post bodies are trusted markdown files in this repository, rendered to HTML at build time.
-                dangerouslySetInnerHTML={{ __html: opening }}
-              />
-
-              {remainder ? (
-                <>
-                  <div className="mt-12">
-                    <BlogCta />
-                  </div>
-                  <div
-                    className="blog-prose mt-12"
-                    // eslint-disable-next-line react/no-danger -- post bodies are trusted markdown files in this repository, rendered to HTML at build time.
-                    dangerouslySetInnerHTML={{ __html: remainder }}
-                  />
-                </>
-              ) : null}
-
-              <div className="mt-14 lg:hidden">
-                <BlogCta compact />
-              </div>
-
-              {post.updatedOn ? (
-                <p className="mt-8 text-foreground/50 text-xs">
-                  Last updated {formatBlogDate(post.updatedOn)}.
-                </p>
-              ) : null}
-            </article>
-
-            <aside className="max-lg:hidden">
-              <div className="sticky top-24 space-y-8">
-                <BlogCta compact />
-                <BlogToc entries={post.toc} />
-              </div>
-            </aside>
+      <div className="wrap pt-12 md:pt-20">
+        <PageIntro
+          description={post.description}
+          eyebrow={
+            <div className="flex flex-wrap items-center gap-2">
+              <a className="hover:underline" href="/blog">
+                Blog
+              </a>
+              <span aria-hidden="true">/</span>
+              <a
+                className="hover:underline"
+                href={blogCategoryPath(post.category.slug)}
+              >
+                {post.category.name}
+              </a>
+            </div>
+          }
+          title={post.title}
+        >
+          <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
+            <BlogByline author={post.author} />
+            <p className="text-muted-foreground text-sm">
+              <time dateTime={post.date}>{formatDate(post.date)}</time>
+              {" · "}
+              {post.readingTimeMinutes} min read
+            </p>
           </div>
-        </section>
-      </SectionSeparator>
+        </PageIntro>
+      </div>
+
+      <div className="wrap mt-12 border-foreground border-t-2 pt-10 pb-16 md:mt-16 md:pt-16 md:pb-24 lg:grid lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-20">
+        <article className="w-full max-w-3xl">
+          <div
+            className="blog-prose"
+            // eslint-disable-next-line react/no-danger -- post bodies are trusted markdown files in this repository, rendered to HTML at build time.
+            dangerouslySetInnerHTML={{ __html: opening }}
+          />
+
+          {remainder ? (
+            <>
+              <div className="mt-14">
+                <BlogCta />
+              </div>
+              <div
+                className="blog-prose mt-14"
+                // eslint-disable-next-line react/no-danger -- post bodies are trusted markdown files in this repository, rendered to HTML at build time.
+                dangerouslySetInnerHTML={{ __html: remainder }}
+              />
+            </>
+          ) : null}
+
+          {post.updatedOn ? (
+            <p className="mt-10 text-muted-foreground text-sm">
+              Last updated {formatDate(post.updatedOn)}.
+            </p>
+          ) : null}
+        </article>
+
+        <aside className="max-lg:hidden">
+          <div className="sticky top-8 max-h-[calc(100dvh-4rem)] overflow-y-auto">
+            <BlogToc entries={post.toc} />
+          </div>
+        </aside>
+      </div>
 
       {related.length > 0 ? (
-        <SectionSeparator>
-          <section className="px-6 py-12 md:py-16">
-            <div className="mx-auto w-full max-w-[1200px]">
-              <h2 className="text-2xl font-medium md:text-3xl">Keep reading</h2>
-              <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {related.map((item) => (
-                  <BlogPostCard key={item.slug} post={item} />
-                ))}
-              </div>
-            </div>
-          </section>
-        </SectionSeparator>
+        <PageSection title="Keep reading" tone="fog">
+          <div className="grid gap-3 md:grid-cols-3">
+            {related.map((item) => (
+              <BlogPostCard key={item.slug} post={item} />
+            ))}
+          </div>
+        </PageSection>
       ) : null}
     </SitePage>
   );

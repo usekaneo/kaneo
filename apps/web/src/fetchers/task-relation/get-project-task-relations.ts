@@ -1,4 +1,5 @@
 import { client } from "@kaneo/libs";
+import { requireRecordList } from "@/fetchers/require-record-list";
 
 async function getProjectTaskRelations(projectId: string) {
   const response = await client["task-relation"].project[":projectId"].$get({
@@ -10,7 +11,7 @@ async function getProjectTaskRelations(projectId: string) {
     throw new Error(error);
   }
 
-  return response.json();
+  return requireRecordList(await response.json());
 }
 
 export default getProjectTaskRelations;

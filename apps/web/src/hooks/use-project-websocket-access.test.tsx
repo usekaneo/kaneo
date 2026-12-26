@@ -1,3 +1,5 @@
+import { windowId } from "@kaneo/libs";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import {
   afterEach,
@@ -9,34 +11,20 @@ import {
 } from "vite-plus/test";
 import { useProjectWebSocket } from "./use-project-websocket";
 
-const { client, auth, navigate, cached, evictProjectCache } = vi.hoisted(
-  () => ({
-    cached: { queries: [] as { queryKey: unknown[] }[] },
-    evictProjectCache: vi.fn(),
-    client: {
-      getQueryCache: () => ({
-        subscribe: () => () => {},
-        findAll: () => cached.queries,
-      }),
-      getQueryState: vi.fn(),
-      getQueryData: vi.fn(),
-      setQueryData: vi.fn(),
-      setQueriesData: vi.fn(),
-      getQueriesData: vi.fn().mockReturnValue([]),
-      invalidateQueries: vi.fn(),
-      cancelQueries: vi.fn(),
-      clear: vi.fn(),
-    },
-    navigate: vi.fn(),
-    auth: {
-      userId: "user-a" as string | null,
-      sessionId: "session-a",
-      getSession: vi.fn().mockResolvedValue({ data: null }),
-    },
-  }),
-);
+const board = ["tasks", "project-a"];
+const other = ["tasks", "other"];
+const client = new QueryClient({
+  defaultOptions: { queries: { gcTime: Infinity, retry: false } },
+});
+const { auth, navigate } = vi.hoisted(() => ({
+  navigate: vi.fn(),
+  auth: {
+    userId: "user-a" as string | null,
+    sessionId: "session-a",
+    getSession: vi.fn().mockResolvedValue({ data: null }),
+  },
+}));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate }));
-vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => client }));
 vi.mock("@/lib/auth-client", () => ({
   authClient: {
     getSession: auth.getSession,
@@ -47,8 +35,6 @@ vi.mock("@/lib/auth-client", () => ({
     }),
   },
 }));
-vi.mock("@kaneo/libs", () => ({ windowId: "local-test" }));
-vi.mock("@/lib/evict-project-cache", () => ({ evictProjectCache }));
 
 class TestSocket {
   static OPEN = 1;
@@ -71,7 +57,16 @@ class TestSocket {
   }
 }
 
-describe("project WebSocket access", () => {
+function connect() {
+  return renderHook((id?: string) => useProjectWebSocket(id ?? "project-a"), {
+    initialProps: "project-a",
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+}
+
+describe("project WebSocket access and lifecycle", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.stubGlobal("WebSocket", TestSocket);
@@ -79,18 +74,20 @@ describe("project WebSocket access", () => {
     TestSocket.instances = [];
     auth.userId = "user-a";
     auth.sessionId = "session-a";
-    cached.queries = [];
+    client.setQueryData(board, { id: "project-a" });
+    client.setQueryData(other, { id: "other" });
     vi.clearAllMocks();
   });
   afterEach(() => {
     cleanup();
+    client.clear();
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });
 
   it("clears private data and stops reconnecting after access revocation", () => {
-    renderHook(() => useProjectWebSocket("project-a"));
+    connect();
     act(() => {
       TestSocket.instances[0].open();
       TestSocket.instances[0].onclose?.({
@@ -99,15 +96,17 @@ describe("project WebSocket access", () => {
       });
       vi.advanceTimersByTime(60_000);
     });
-    expect(client.cancelQueries).toHaveBeenCalledOnce();
-    expect(client.clear).toHaveBeenCalledOnce();
+    expect(client.getQueryData(board)).toBeUndefined();
+    expect(client.getQueryData(other)).toBeUndefined();
     expect(navigate).toHaveBeenCalledWith({ to: "/dashboard" });
     expect(TestSocket.instances).toHaveLength(1);
     expect(vi.getTimerCount()).toBe(0);
   });
 
   it("keeps the archived workspace route and refreshes its state without reconnecting", () => {
-    renderHook(() => useProjectWebSocket("project-a"));
+    const status = ["workspace-status", "workspace-a"];
+    client.setQueryData(status, { archived: false });
+    connect();
     act(() => {
       TestSocket.instances[0].open();
       TestSocket.instances[0].onclose?.({
@@ -116,22 +115,19 @@ describe("project WebSocket access", () => {
       });
       vi.advanceTimersByTime(60_000);
     });
-    expect(evictProjectCache).toHaveBeenCalledWith(client, "project-a");
-    expect(client.invalidateQueries).toHaveBeenCalledWith({
-      queryKey: ["workspace-status"],
-    });
+    expect(client.getQueryData(board)).toBeUndefined();
+    expect(client.getQueryState(status)?.isInvalidated).toBe(true);
     expect(navigate).not.toHaveBeenCalled();
-    expect(client.clear).not.toHaveBeenCalled();
+    expect(client.getQueryData(other)).toEqual({ id: "other" });
     expect(TestSocket.instances).toHaveLength(1);
     expect(vi.getTimerCount()).toBe(0);
   });
 
   it("evicts only the revoked project and returns to its workspace dashboard", async () => {
-    cached.queries = [
-      { queryKey: ["projects", "workspace-a"] },
-      { queryKey: ["projects", "workspace-a", "project-a"] },
-    ];
-    renderHook(() => useProjectWebSocket("project-a"));
+    const projects = ["projects", "workspace-a"];
+    client.setQueryData(projects, []);
+    client.setQueryData([...projects, "project-a"], { id: "project-a" });
+    connect();
     act(() => {
       TestSocket.instances[0].open();
       TestSocket.instances[0].onclose?.({
@@ -144,20 +140,17 @@ describe("project WebSocket access", () => {
       to: "/dashboard/workspace/$workspaceId",
       params: { workspaceId: "workspace-a" },
     });
-    await act(async () => {
-      await Promise.resolve();
-    });
-    expect(evictProjectCache).toHaveBeenCalledWith(client, "project-a");
-    expect(client.invalidateQueries).toHaveBeenCalledWith({
-      queryKey: ["projects"],
-    });
-    expect(client.clear).not.toHaveBeenCalled();
+    await Promise.resolve();
+    expect(client.getQueryData(board)).toBeUndefined();
+    expect(client.getQueryData([...projects, "project-a"])).toBeUndefined();
+    expect(client.getQueryState(projects)?.isInvalidated).toBe(true);
+    expect(client.getQueryData(other)).toEqual({ id: "other" });
     expect(TestSocket.instances).toHaveLength(1);
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("falls back to the dashboard when the project's workspace is unknown", () => {
-    renderHook(() => useProjectWebSocket("project-a"));
+  it("falls back to the dashboard when the project's workspace is unknown", async () => {
+    connect();
     act(() => {
       TestSocket.instances[0].onclose?.({
         code: 1008,
@@ -165,6 +158,9 @@ describe("project WebSocket access", () => {
       });
     });
     expect(navigate).toHaveBeenCalledWith({ to: "/dashboard" });
+    await Promise.resolve();
+    expect(client.getQueryData(board)).toBeUndefined();
+    expect(client.getQueryData(other)).toEqual({ id: "other" });
   });
 
   it.each([
@@ -178,7 +174,7 @@ describe("project WebSocket access", () => {
     "stops reconnecting after the provider ends the session and the cookie holds %s",
     async (_, result) => {
       auth.getSession.mockResolvedValueOnce(result);
-      renderHook(() => useProjectWebSocket("project-a"));
+      connect();
       act(() => TestSocket.instances[0].open());
       await act(async () =>
         TestSocket.instances[0].onclose?.({
@@ -189,7 +185,7 @@ describe("project WebSocket access", () => {
       act(() => vi.advanceTimersByTime(60_000));
       expect(TestSocket.instances).toHaveLength(1);
       expect(vi.getTimerCount()).toBe(0);
-      expect(client.clear).not.toHaveBeenCalled();
+      expect(client.getQueryData(other)).toEqual({ id: "other" });
       expect(navigate).not.toHaveBeenCalled();
     },
   );
@@ -211,7 +207,7 @@ describe("project WebSocket access", () => {
     "keeps reconnecting after the provider ends the session when the session check %s",
     async (_, failCheck) => {
       failCheck();
-      renderHook(() => useProjectWebSocket("project-a"));
+      connect();
       act(() => TestSocket.instances[0].open());
       await act(async () =>
         TestSocket.instances[0].onclose?.({
@@ -221,13 +217,17 @@ describe("project WebSocket access", () => {
       );
       act(() => vi.advanceTimersByTime(1000));
       expect(TestSocket.instances).toHaveLength(2);
-      expect(client.clear).not.toHaveBeenCalled();
+      expect(client.getQueryData(other)).toEqual({ id: "other" });
       expect(navigate).not.toHaveBeenCalled();
     },
   );
 
   it("reconnects when the session changes but not on a plain rerender", () => {
-    const { rerender } = renderHook(() => useProjectWebSocket("project-a"));
+    vi.stubEnv("VITE_API_URL", "https://example.com/api");
+    const { rerender } = connect();
+    expect(TestSocket.instances[0].url).toBe(
+      `wss://example.com/api/ws/project-a?windowId=${windowId}`,
+    );
     rerender();
     expect(TestSocket.instances).toHaveLength(1);
     auth.sessionId = "session-b";
@@ -240,7 +240,7 @@ describe("project WebSocket access", () => {
     auth.getSession.mockResolvedValueOnce({
       data: { session: { id: "session-b" }, user: { id: "user-a" } },
     });
-    renderHook(() => useProjectWebSocket("project-a"));
+    connect();
     act(() => TestSocket.instances[0].open());
     await act(async () =>
       TestSocket.instances[0].onclose?.({
@@ -249,12 +249,27 @@ describe("project WebSocket access", () => {
       }),
     );
     expect(TestSocket.instances).toHaveLength(2);
-    expect(client.clear).not.toHaveBeenCalled();
+    expect(client.getQueryData(other)).toEqual({ id: "other" });
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it("reconnects after a project move without clearing authorized data", () => {
-    renderHook(() => useProjectWebSocket("project-a"));
+  it("refreshes moved project data and reconnects without clearing access", () => {
+    const affected = [
+      ["projects", "workspace-a"],
+      ["project", "project-a"],
+      board,
+      ["task", "task-a"],
+      ["task-relations", "task-a"],
+      ["external-links", "task-a"],
+    ];
+    for (const key of affected) client.setQueryData(key, {});
+    connect();
+    TestSocket.instances[0].onmessage?.({
+      data: JSON.stringify({ type: "PROJECT_MOVED", projectId: "project-a" }),
+    });
+    for (const key of affected)
+      expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(other)?.isInvalidated).toBe(false);
     act(() => {
       TestSocket.instances[0].onclose?.({
         code: 1008,
@@ -262,8 +277,76 @@ describe("project WebSocket access", () => {
       });
       vi.advanceTimersByTime(1000);
     });
-    expect(client.clear).not.toHaveBeenCalled();
+    expect(client.getQueryData(other)).toEqual({ id: "other" });
     expect(navigate).not.toHaveBeenCalled();
     expect(TestSocket.instances).toHaveLength(2);
+  });
+
+  it("ignores the old socket after switching projects and keeps pinging the new one", () => {
+    const oldTask = ["task", "old-task"];
+    client.setQueryData(oldTask, { projectId: "project-a" });
+    vi.stubEnv("VITE_API_URL", "http://localhost:1337///");
+    const { rerender, unmount } = connect();
+    const old = TestSocket.instances[0];
+    old.open();
+    rerender("a b/c?d");
+    const current = TestSocket.instances[1];
+    expect(current.url).toBe(
+      `ws://localhost:1337/api/ws/a%20b%2Fc%3Fd?windowId=${windowId}`,
+    );
+    current.open();
+    old.onclose?.();
+    old.onopen?.();
+    old.onmessage?.({
+      data: JSON.stringify({
+        type: "COMMENT_UPDATED",
+        projectId: "project-a",
+        taskId: "old-task",
+      }),
+    });
+    vi.advanceTimersByTime(30_000);
+    expect(TestSocket.instances).toHaveLength(2);
+    expect(old.close).toHaveBeenCalledOnce();
+    expect(old.send).not.toHaveBeenCalled();
+    expect(current.send).toHaveBeenCalledWith('{"type":"ping"}');
+    expect(client.getQueryState(oldTask)?.isInvalidated).toBe(false);
+    unmount();
+    current.onclose?.();
+    expect(current.close).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("cancels a scheduled reconnect on logout and connects on login", () => {
+    const { rerender, unmount } = connect();
+    TestSocket.instances[0].onclose?.();
+    expect(vi.getTimerCount()).toBe(1);
+    auth.userId = null;
+    rerender();
+    vi.advanceTimersByTime(60_000);
+    expect(TestSocket.instances).toHaveLength(1);
+    auth.userId = "user-b";
+    rerender();
+    expect(TestSocket.instances).toHaveLength(2);
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("limits retries when each new connection drops before its first ping", () => {
+    const { unmount } = connect();
+    for (let retry = 0; retry < 5; retry++) {
+      const current = TestSocket.instances.at(-1)!;
+      current.open();
+      current.onclose?.();
+      vi.advanceTimersByTime(1000 * 2 ** retry - 1);
+      expect(TestSocket.instances).toHaveLength(retry + 1);
+      vi.advanceTimersByTime(1);
+      expect(TestSocket.instances).toHaveLength(retry + 2);
+    }
+    TestSocket.instances.at(-1)?.onclose?.();
+    vi.advanceTimersByTime(60_000);
+    expect(TestSocket.instances).toHaveLength(6);
+    expect(client.getQueryState(board)?.isInvalidated).toBe(true);
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

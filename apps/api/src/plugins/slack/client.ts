@@ -1,12 +1,12 @@
 import * as Sentry from "@sentry/node";
 import { sendOutboundRequest } from "../../utils/outbound-request";
 
-export type SlackTextObject = {
+type SlackTextObject = {
   type: "mrkdwn" | "plain_text";
   text: string;
 };
 
-export type SlackBlock =
+type SlackBlock =
   | {
       type: "section";
       text: SlackTextObject;

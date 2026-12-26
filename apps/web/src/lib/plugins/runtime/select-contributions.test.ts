@@ -5,7 +5,6 @@ import type { InstalledPlugin } from "@/types/plugin";
 import { normalizeWebDefinition } from "./normalize-web-definition";
 import {
   findContribution,
-  isActivePlugin,
   selectContributions,
   toRuntimePlugins,
 } from "./select-contributions";
@@ -40,34 +39,20 @@ function definition(config: Partial<WebPluginDefinition>): WebPluginDefinition {
 
 const progress = definition({
   projectViews: [{ id: "progress", title: "Progress", component: View }],
-  taskPanels: [{ id: "panel", title: "Panel", component: View }],
-  commands: [{ id: "recalc", title: "Recalculate", run: () => {} }],
 });
 
 const reports = definition({
-  pages: [{ id: "reports", title: "Reports", component: View }],
   projectViews: [{ id: "chart", title: "Chart", component: View }],
-});
-
-describe("isActivePlugin", () => {
-  it("requires a web entry and enablement in the workspace", () => {
-    expect(isActivePlugin(installed("a"))).toBe(true);
-    expect(isActivePlugin(installed("b", { web: null }))).toBe(false);
-    expect(isActivePlugin(installed("c", { workspace: null }))).toBe(false);
-    expect(
-      isActivePlugin(
-        installed("d", {
-          workspace: { enabled: false, settings: {}, configuredSecrets: [] },
-        }),
-      ),
-    ).toBe(false);
-  });
 });
 
 describe("toRuntimePlugins", () => {
   it("scopes enabled plugins to the workspace and defaults to loading", () => {
     const runtime = toRuntimePlugins(
-      [installed("progress"), installed("server-only", { web: null })],
+      [
+        installed("progress"),
+        installed("server-only", { web: null }),
+        installed("unconfigured", { workspace: null }),
+      ],
       "ws-1",
       {},
     );
@@ -109,10 +94,6 @@ describe("selectContributions", () => {
         ({ scope, item }) => `${scope.id}:${item.id}`,
       ),
     ).toEqual(["progress:progress", "reports:chart"]);
-    expect(
-      selectContributions(plugins, "pages").map(({ item }) => item.id),
-    ).toEqual(["reports"]);
-    expect(selectContributions(plugins, "commands")).toHaveLength(1);
   });
 
   it("looks up a single contribution with its load state", () => {
@@ -145,7 +126,14 @@ describe("normalizeWebDefinition", () => {
     const normalized = normalizeWebDefinition(
       definition({
         projectViews: [
-          { id: "a", title: "A", component: View },
+          {
+            id: "a",
+            title: "A",
+            component: View,
+            scope: "backlog",
+            display: "nope",
+            countsTask: 3,
+          },
           { id: "a", title: "Duplicate", component: View },
           { id: "", title: "No id", component: View },
           { id: "b", title: "No component" },
@@ -160,7 +148,9 @@ describe("normalizeWebDefinition", () => {
       }),
     );
 
-    expect(normalized.projectViews?.map((view) => view.title)).toEqual(["A"]);
+    expect(normalized.projectViews).toMatchObject([
+      { title: "A", scope: "board", display: undefined, countsTask: undefined },
+    ]);
     expect(normalized.commands?.map((command) => command.id)).toEqual(["run"]);
     expect(normalized.taskPanels).toEqual([]);
     expect(normalized.pages).toEqual([]);

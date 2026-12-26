@@ -15,6 +15,7 @@ import type {
   TimeEntry,
 } from "@/lib/api/types";
 import { i18n } from "@/lib/i18n";
+import { inPositionOrder } from "@/lib/in-position-order";
 import { qk } from "@/lib/query";
 
 export type TaskDetail = {
@@ -51,9 +52,7 @@ export function useTaskDetail(taskId: string) {
         task,
         description,
         project,
-        columns: [...columns].sort(
-          (a, b) => (a.position ?? 0) - (b.position ?? 0),
-        ),
+        columns: inPositionOrder(columns),
         labels,
       };
     },
@@ -83,9 +82,7 @@ export function useTaskExtras(taskId: string, projectId?: string) {
         ),
         relations,
         links,
-        fields: [...fields].sort(
-          (a, b) => (a.position ?? 0) - (b.position ?? 0),
-        ),
+        fields: inPositionOrder(fields),
         fieldValues,
       };
     },
@@ -99,8 +96,8 @@ export function entrySeconds(entry: TimeEntry, now: number): number {
   return Math.max(0, Math.round((end - start) / 1000));
 }
 
-export function statusName(status: string, columns: Column[]): string {
+export function statusName(status: string, column?: Column): string {
   if (status === "planned") return i18n.t("mobile:taskDetail.status.planned");
   if (status === "archived") return i18n.t("mobile:taskDetail.status.archived");
-  return columns.find((c) => c.slug === status)?.name ?? status;
+  return column?.name ?? status;
 }

@@ -60,7 +60,7 @@ export const pluginPurge = Command.make(
       Flag.withDefault(false),
     ),
   },
-  (options) => runPluginPurge(options),
+  runPluginPurge,
 ).pipe(
   Command.withDescription(
     "Delete the data and settings a removed plugin stored, in every workspace",

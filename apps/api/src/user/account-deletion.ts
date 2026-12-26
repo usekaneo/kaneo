@@ -1,5 +1,3 @@
-import { isOwnerRole } from "../project-access/is-owner-role";
-
 export type WorkspaceMembershipSummary = {
   workspaceId: string;
   workspaceName: string;
@@ -13,10 +11,6 @@ export type AccountDeletionPlan = {
   workspaceIdsToDelete: string[];
   workspaceIdsToLeave: string[];
 };
-
-export function hasOwnerRole(role: string) {
-  return isOwnerRole(role);
-}
 
 export function planAccountDeletion(
   memberships: WorkspaceMembershipSummary[],

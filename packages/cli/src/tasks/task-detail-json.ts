@@ -1,7 +1,8 @@
 import type { TaskRecurrence } from "../api/schemas.js";
+import { type DueDate, dueDateFields } from "./due-date.js";
 import type { ResolvedTask } from "./resolve-task.js";
 
-export type TaskDetailJson = {
+export type TaskDetailJson = DueDate & {
   readonly id: string;
   readonly ticketId: string | null;
   readonly number: number | null;
@@ -14,7 +15,6 @@ export type TaskDetailJson = {
     readonly id: string;
     readonly name: string | null;
   } | null;
-  readonly dueDate: string | null;
   readonly startDate: string | null;
   readonly recurrence: TaskRecurrence | null;
   readonly createdAt: string;
@@ -42,7 +42,7 @@ export function toTaskDetailJson(resolved: ResolvedTask): TaskDetailJson {
     assignee: task.assigneeId
       ? { id: task.assigneeId, name: task.assigneeName }
       : null,
-    dueDate: task.dueDate,
+    ...dueDateFields(task),
     startDate: task.startDate,
     recurrence: task.recurrence ?? null,
     createdAt: task.createdAt,

@@ -160,6 +160,57 @@ secrets:
 
 Keep the other keys of each service as they are. For [custom OAuth](/core/social-providers/custom-oauth), mount the client secret the same way and set `CUSTOM_OAUTH_CLIENT_SECRET_FILE`. SMTP, S3, GitHub, Turnstile, billing, and notification secrets work the same way. A direct value in `.env` takes precedence over its `_FILE` variable, so leave the direct variable unset. See the [environment variable reference](/core/installation/environment-variables#authentication) for the full list, how files are read, and what happens when one is missing.
 
+## Use Neon as your Postgres
+
+[Neon](https://neon.com) is a managed PostgreSQL service. You can use it instead of the `postgres` container, so the database no longer lives on your server. Neon sponsors Kaneo.
+
+These steps are for a new installation. Kaneo creates its tables in the Neon database the first time it starts.
+
+1. Create a project in the [Neon Console](https://console.neon.tech), in a region close to your server.
+2. Click **Connect**, turn **Connection pooling** off, and copy the connection string. The hostname should not contain `-pooler`.
+3. In `.env`, remove the `POSTGRES_*` lines and add the connection string:
+
+```env
+DATABASE_URL=postgresql://user:password@ep-example-123456.eu-central-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require
+```
+
+4. In `compose.yml`, remove the `postgres` service, the `depends_on` block of the `kaneo` service, and the `postgres_data` volume. This is the whole file:
+
+```yaml
+services:
+  kaneo:
+    image: ghcr.io/usekaneo/kaneo:${KANEO_IMAGE_TAG:-2.28.3}
+    ports:
+      - "127.0.0.1:5173:5173"
+    env_file:
+      - .env
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-Y", "off", "--quiet", "--spider", "http://127.0.0.1:5173/api/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+```
+
+5. Start Kaneo and check that it connected:
+
+```bash
+docker compose up -d
+docker compose logs --tail=100 kaneo
+curl --fail http://localhost:5173/api/health
+```
+
+The log should include `Database migrated successfully!`.
+
+<Warning>
+  Use the direct connection string, not the pooled one. Kaneo runs migrations when it starts, and Neon recommends a [direct connection](https://neon.com/docs/connect/connection-pooling) for those. Older releases, including 2.28.3, also use session-level advisory locks, which pooled connections do not support. Kaneo already keeps its own connection pool; set its size with [`DATABASE_POOL_MAX`](/core/installation/environment-variables#database).
+</Warning>
+
+Kaneo's background jobs query the database at least every five minutes, so do not count on Neon's [scale to zero](https://neon.com/docs/introduction/scale-to-zero) to pause it. Plan for compute that runs all month. At the smallest size (0.25 CU) that is about 183 CU-hours, which is more than the 100 CU-hours per project in Neon's Free plan. Check the current [Neon plans](https://neon.com/docs/introduction/plans) before you invite your team.
+
+To move an existing Kaneo database, stop Kaneo, make a [backup](/core/operations/backups), and follow Neon's [migration guide](https://neon.com/docs/import/migrate-from-postgres). The `docker compose exec postgres` commands in the Kaneo guides do not apply once your database is on Neon.
+
 ## Optional features
 
 - [Silo](/core/installation/silo) stores images and attachments.

@@ -15,7 +15,7 @@ import { promoteInitialAdministrator } from "../../apps/api/src/utils/instance-b
 import { assertUserRegistrationAllowed } from "../../apps/api/src/utils/registration-policy";
 import { drainSignInEmails } from "../../apps/api/src/utils/sign-in-email-tasks";
 import { resetTestDatabase } from "./helpers/database";
-import { createWorkspaceMember } from "./helpers/fixtures";
+import { insertFixture, createWorkspaceMember } from "./helpers/fixtures";
 
 const headers = {
   "content-type": "application/json",
@@ -47,24 +47,18 @@ function signup(email: string, extraHeaders?: Record<string, string>) {
 }
 async function invitation(email: string) {
   const inviter = await createWorkspaceMember({ role: "owner" });
-  const [row] = await db
-    .insert(schema.invitationTable)
-    .values({
-      email,
-      workspaceId: inviter.workspace.id,
-      inviterId: inviter.user.id,
-      role: "member",
-      status: "pending",
-      expiresAt: new Date(Date.now() + 60_000),
-    })
-    .returning();
-  return row;
+  return insertFixture(schema.invitationTable, {
+    email,
+    workspaceId: inviter.workspace.id,
+    inviterId: inviter.user.id,
+    role: "member",
+    status: "pending",
+    expiresAt: new Date(Date.now() + 60_000),
+  });
 }
 
 describe("auth registration and bootstrap boundaries", () => {
-  beforeEach(async () => {
-    await resetTestDatabase();
-  });
+  beforeEach(resetTestDatabase);
   afterEach(() => vi.unstubAllEnvs());
 
   it("rejects anonymous bootstrap and ignores historical anonymous rows", async () => {
@@ -307,57 +301,17 @@ describe("auth registration and bootstrap boundaries", () => {
     expect(await db.select().from(schema.userTable)).toHaveLength(1);
   });
 
-  it("only emails sign-in OTPs and magic links to existing or invited addresses when registration is disabled", async () => {
-    const member = await createWorkspaceMember();
-    const invite = await invitation("invitee@example.com");
-    vi.stubEnv("DISABLE_REGISTRATION", "true");
-    const sendOtp = vi
-      .spyOn(email, "sendOtpEmail")
-      .mockResolvedValue(undefined);
-    const sendMagicLink = vi
-      .spyOn(email, "sendMagicLinkEmail")
-      .mockResolvedValue(undefined);
-
-    for (const address of [
-      member.user.email,
-      invite.email,
-      "stranger@example.com",
-    ]) {
-      expect(
-        (
-          await post("/email-otp/send-verification-otp", {
-            email: address,
-            type: "sign-in",
-          })
-        ).status,
-      ).toBe(200);
-      expect(
-        (await post("/sign-in/magic-link", { email: address })).status,
-      ).toBe(200);
-    }
-
-    const expectedRecipients = [invite.email, member.user.email].sort();
-    const recipients = (mock: {
-      mock: { calls: [to: string, subject: string, data: unknown][] };
-    }) => mock.mock.calls.map((call) => call[0]).sort();
-    expect(recipients(sendOtp)).toEqual(expectedRecipients);
-    expect(recipients(sendMagicLink)).toEqual(expectedRecipients);
-  });
-
   it.each([
     ["/email-otp/send-verification-otp", "sendOtpEmail"],
     ["/sign-in/magic-link", "sendMagicLinkEmail"],
   ] as const)(
-    "returns from %s without waiting for SMTP",
+    "only emails existing or invited accounts at %s without waiting for SMTP",
     async (path, method) => {
       const member = await createWorkspaceMember();
       const invite = await invitation("timing-invitee@example.com");
       vi.stubEnv("DISABLE_REGISTRATION", "true");
-      let releaseDelivery!: () => void;
-      const blockedDelivery = new Promise<void>((resolve) => {
-        releaseDelivery = resolve;
-      });
-      const send = vi.spyOn(email, method).mockReturnValue(blockedDelivery);
+      const delivery = Promise.withResolvers<void>();
+      const send = vi.spyOn(email, method).mockReturnValue(delivery.promise);
       const responses: { status: number; body: unknown }[] = [];
       const requests: Promise<Response>[] = [];
 
@@ -369,7 +323,9 @@ describe("auth registration and bootstrap boundaries", () => {
         ]) {
           const request = post(
             path,
-            { email: address, type: "sign-in" },
+            method === "sendOtpEmail"
+              ? { email: address, type: "sign-in" }
+              : { email: address },
             {},
             false,
           );
@@ -383,17 +339,17 @@ describe("auth registration and bootstrap boundaries", () => {
         }
         // The SMTP promise stays unresolved until all three HTTP responses arrive.
         await vi.waitFor(() => expect(responses).toHaveLength(3));
-        expect(responses[0].status).toBe(200);
+        expect(responses[0]).toMatchObject({ status: 200 });
         expect(responses).toEqual([responses[0], responses[0], responses[0]]);
         await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
-        expect(send.mock.calls.map(([address]) => address).sort()).toEqual(
-          [member.user.email, invite.email].sort(),
-        );
       } finally {
-        releaseDelivery();
+        delivery.resolve();
         await Promise.all(requests);
         await drainSignInEmails();
       }
+      expect(send.mock.calls.map(([address]) => address).sort()).toEqual(
+        [member.user.email, invite.email].sort(),
+      );
     },
   );
 
@@ -411,22 +367,22 @@ describe("auth registration and bootstrap boundaries", () => {
     ).toBe(200);
     const rows = await db.select().from(schema.verificationTable);
     expect(rows).toHaveLength(1);
-    expect(rows[0].expiresAt.getTime()).toBeGreaterThanOrEqual(
-      before + 300_000,
-    );
-    expect(rows[0].expiresAt.getTime()).toBeLessThanOrEqual(
-      Date.now() + 300_000,
-    );
-    const data = send.mock.lastCall?.[2] as { otp: string };
+    const [verification] = rows;
+    if (!verification) throw new Error("Missing OTP verification");
+    const expiresAt = verification.expiresAt.getTime();
+    expect(expiresAt).toBeGreaterThanOrEqual(before + 300_000);
+    expect(expiresAt).toBeLessThanOrEqual(Date.now() + 300_000);
+    const otp = send.mock.lastCall?.[2].otp;
+    if (!otp) throw new Error("Missing emailed OTP");
     await db
       .update(schema.verificationTable)
       .set({ expiresAt: new Date(Date.now() - 1000) })
-      .where(eq(schema.verificationTable.id, rows[0].id));
+      .where(eq(schema.verificationTable.id, verification.id));
     expect(
       (
         await post("/sign-in/email-otp", {
           email: member.user.email,
-          otp: data.otp,
+          otp,
         })
       ).status,
     ).toBe(400);
@@ -464,7 +420,7 @@ describe("auth registration and bootstrap boundaries", () => {
       expect(user).toMatchObject({ name: "New Person", emailVerified: true });
     });
 
-    it("refuses to send a code that would create an account for a disposable address", async () => {
+    it("sends a code to a disposable address only for an existing account", async () => {
       await createWorkspaceMember();
       const send = vi.spyOn(email, "sendOtpEmail").mockResolvedValue(undefined);
       const sendMagicLink = vi
@@ -488,16 +444,12 @@ describe("auth registration and bootstrap boundaries", () => {
       expect(send).not.toHaveBeenCalled();
       expect(sendMagicLink).not.toHaveBeenCalled();
       expect(await db.select().from(schema.verificationTable)).toHaveLength(0);
-    });
 
-    it("still sends codes to an existing account on a disposable address", async () => {
-      await createWorkspaceMember();
       await db.insert(schema.userTable).values({
         id: "existing-disposable",
         email: "kept@mailinator.com",
         name: "Kept",
       });
-      const send = vi.spyOn(email, "sendOtpEmail").mockResolvedValue(undefined);
       expect(
         (
           await post("/email-otp/send-verification-otp", {
@@ -507,6 +459,7 @@ describe("auth registration and bootstrap boundaries", () => {
         ).status,
       ).toBe(200);
       expect(send).toHaveBeenCalledTimes(1);
+      expect(send.mock.lastCall?.[0]).toBe("kept@mailinator.com");
     });
 
     it("rejects disposable addresses at account creation on every path", async () => {

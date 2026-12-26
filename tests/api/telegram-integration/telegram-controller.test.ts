@@ -18,51 +18,31 @@ afterEach(() => {
 });
 
 describe("Telegram server URL patch", () => {
-  it("keeps the saved server when the patch omits it", () => {
-    expect(
-      buildNextTelegramConfigFromPatch({ chatId: "other" }, current).serverUrl,
-    ).toBe("https://tg.example.com");
-  });
-
-  it("goes back to the official server on null", () => {
-    expect(
-      buildNextTelegramConfigFromPatch({ serverUrl: null }, current).serverUrl,
-    ).toBeUndefined();
-  });
-});
-
-describe("assertTelegramServerChange", () => {
-  it("asks for the bot token when the server changes", () => {
+  it("allows unrelated edits to keep using the saved server and token", () => {
+    const next = buildNextTelegramConfigFromPatch({ chatId: "other" }, current);
+    expect(next.serverUrl).toBe(current.serverUrl);
     expect(() =>
-      assertTelegramServerChange(
-        { ...current, serverUrl: "https://evil.example.com" },
-        current,
-        false,
-      ),
-    ).toThrow("Enter the bot token again");
-    expect(() =>
-      assertTelegramServerChange(
-        { ...current, serverUrl: undefined },
-        current,
-        false,
-      ),
-    ).toThrow("Enter the bot token again");
-  });
-
-  it("allows a server change together with the token", () => {
-    expect(() =>
-      assertTelegramServerChange(
-        { ...current, serverUrl: "https://tg2.example.com" },
-        current,
-        true,
-      ),
+      assertTelegramServerChange(next, current, false),
     ).not.toThrow();
   });
 
-  it("lets other fields change without the token", () => {
-    expect(() =>
-      assertTelegramServerChange({ ...current, chatId: "2" }, current, false),
-    ).not.toThrow();
+  it("requires the token again when resetting to the official server", () => {
+    const next = buildNextTelegramConfigFromPatch({ serverUrl: null }, current);
+    expect(next.serverUrl).toBeUndefined();
+    expect(() => assertTelegramServerChange(next, current, false)).toThrow(
+      "Enter the bot token again",
+    );
+  });
+
+  it("allows a different server only with a fresh token", () => {
+    const next = buildNextTelegramConfigFromPatch(
+      { serverUrl: "https://tg2.example.com" },
+      current,
+    );
+    expect(() => assertTelegramServerChange(next, current, false)).toThrow(
+      "Enter the bot token again",
+    );
+    expect(() => assertTelegramServerChange(next, current, true)).not.toThrow();
   });
 
   it("refuses plain http unless private destinations are allowed", () => {

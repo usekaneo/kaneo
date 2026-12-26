@@ -2,7 +2,7 @@ import { client } from "@kaneo/libs";
 import type { InferRequestType } from "hono";
 import { HttpError } from "@/lib/http-error";
 
-export type ImportGithubIssuesRequest = InferRequestType<
+type ImportGithubIssuesRequest = InferRequestType<
   (typeof client)["github-integration"]["import-issues"]["$post"]
 >["json"];
 

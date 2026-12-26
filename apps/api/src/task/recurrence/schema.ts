@@ -1,4 +1,5 @@
 import { z } from "../../openapi";
+import { isTimeZone } from "../is-time-zone";
 
 const RECURRENCE_FREQUENCIES = [
   "daily",
@@ -6,17 +7,6 @@ const RECURRENCE_FREQUENCIES = [
   "monthly",
   "yearly",
 ] as const;
-
-// Intl.supportedValuesOf lists canonical zones only; browsers may report
-// aliases such as Etc/UTC, which are just as usable.
-function isTimeZone(value: string) {
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: value });
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 export const taskRecurrenceSchema = z
   .object({
@@ -41,7 +31,7 @@ export const taskRecurrenceSchema = z
       .refine(isTimeZone, { message: "Unknown time zone" })
       .openapi({
         description:
-          "IANA time zone used to keep the next due date on the same local day and time.",
+          "IANA fallback time zone for tasks without a recorded due day zone. Otherwise the next date follows the selected due date's zone.",
       }),
   })
   .refine((rule) => !rule.weekdays || rule.frequency === "weekly", {

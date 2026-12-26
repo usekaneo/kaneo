@@ -1,4 +1,5 @@
-import { and, eq, inArray, or } from "drizzle-orm";
+import { maskValue } from "../integrations/mask-value";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../database";
 import {
@@ -8,116 +9,29 @@ import {
   userNotificationWorkspaceRuleTable,
   workspaceUserTable,
 } from "../database/schema";
-import { assertPublicWebhookDestination } from "../plugins/generic-webhook/config";
 import { findInaccessibleProjectIds } from "../project-access/find-inaccessible-project-ids";
 import { projectAccessCondition } from "../project-access/project-access-condition";
 import { findHiddenRuleProjectIds } from "./find-hidden-rule-project-ids";
 import { decryptSecret, encryptSecret } from "./secrets";
+import { validateChannels } from "./validate-channels";
+import type { z } from "zod";
+import type { notificationPreferenceSchema } from "./response";
+import type {
+  UpdateNotificationPreferenceInput,
+  UpsertWorkspaceRuleInput,
+} from "./schema";
 
-export type NotificationPreferenceProjectMode = "all" | "selected";
+type NotificationPreferenceResponse = z.infer<
+  typeof notificationPreferenceSchema
+>;
 
-export type NotificationPreferenceResponse = {
-  emailAddress: string | null;
-  emailEnabled: boolean;
-  ntfyEnabled: boolean;
-  ntfyConfigured: boolean;
-  ntfyServerUrl: string | null;
-  ntfyTopic: string | null;
-  ntfyTokenConfigured: boolean;
-  maskedNtfyToken: string | null;
-  gotifyEnabled: boolean;
-  gotifyConfigured: boolean;
-  gotifyServerUrl: string | null;
-  gotifyTokenConfigured: boolean;
-  maskedGotifyToken: string | null;
-  webhookEnabled: boolean;
-  webhookConfigured: boolean;
-  webhookUrl: string | null;
-  webhookSecretConfigured: boolean;
-  maskedWebhookSecret: string | null;
-  taskAssignmentEnabled: boolean;
-  taskCommentEnabled: boolean;
-  taskStatusChangeEnabled: boolean;
-  dueDateReminderEnabled: boolean;
-  dueDateReminderLeadTimeMinutes: number;
-  workspaces: Array<{
-    id: string;
-    workspaceId: string;
-    workspaceName: string;
-    isActive: boolean;
-    emailEnabled: boolean;
-    ntfyEnabled: boolean;
-    gotifyEnabled: boolean;
-    webhookEnabled: boolean;
-    projectMode: NotificationPreferenceProjectMode;
-    selectedProjectIds: string[];
-    createdAt: Date;
-    updatedAt: Date;
-  }>;
-  createdAt: Date | null;
-  updatedAt: Date | null;
-};
-
-export type UpdateNotificationPreferenceInput = {
-  emailEnabled?: boolean;
-  ntfyEnabled?: boolean;
-  ntfyServerUrl?: string | null;
-  ntfyTopic?: string | null;
-  ntfyToken?: string | null;
-  gotifyEnabled?: boolean;
-  gotifyServerUrl?: string | null;
-  gotifyToken?: string | null;
-  webhookEnabled?: boolean;
-  webhookUrl?: string | null;
-  webhookSecret?: string | null;
-  taskAssignmentEnabled?: boolean;
-  taskCommentEnabled?: boolean;
-  taskStatusChangeEnabled?: boolean;
-  dueDateReminderEnabled?: boolean;
-  dueDateReminderLeadTimeMinutes?: number;
-};
-
-export type UpsertWorkspaceRuleInput = {
-  isActive: boolean;
-  emailEnabled: boolean;
-  ntfyEnabled: boolean;
-  gotifyEnabled: boolean;
-  webhookEnabled: boolean;
-  projectMode: NotificationPreferenceProjectMode;
-  selectedProjectIds?: string[];
-};
-
-type WorkspaceRuleChannelState = {
-  emailEnabled: boolean;
-  ntfyEnabled: boolean;
-  gotifyEnabled: boolean;
-  webhookEnabled: boolean;
-};
-
-function normalizeOptionalString(value: string | null | undefined) {
-  if (typeof value !== "string") {
-    return value === null ? null : undefined;
-  }
-
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : null;
-}
-
-function maskValue(value: string | undefined | null): string | null {
-  if (!value) return null;
-  return value.length > 8 ? `${value.slice(0, 4)}…${value.slice(-4)}` : "••••";
-}
-
-function normalizeSecretInput(
-  inputValue: string | null | undefined,
-  existingValue: string | null | undefined,
-) {
-  if (inputValue === undefined) {
-    return normalizeOptionalString(existingValue ?? undefined);
-  }
-
-  return normalizeOptionalString(inputValue);
-}
+const channelFields = [
+  ["emailEnabled"],
+  ["ntfyEnabled", "ntfyServerUrl", "ntfyTopic", "ntfyToken"],
+  ["gotifyEnabled", "gotifyServerUrl", "gotifyToken"],
+  ["webhookEnabled", "webhookUrl", "webhookSecret"],
+] as const;
+const channelKeys = channelFields.map(([enabled]) => enabled);
 
 async function assertWorkspaceMembership(userId: string, workspaceId: string) {
   const [membership] = await db
@@ -138,7 +52,7 @@ async function assertWorkspaceMembership(userId: string, workspaceId: string) {
   }
 }
 
-export async function validateProjectSelection(
+async function validateProjectSelection(
   userId: string,
   workspaceId: string,
   selectedProjectIds: string[],
@@ -258,262 +172,93 @@ export async function updateNotificationPreferences(
   emailAddress: string | null,
   input: UpdateNotificationPreferenceInput,
 ): Promise<NotificationPreferenceResponse> {
-  const existing = await db.query.userNotificationPreferenceTable.findFirst({
-    where: eq(userNotificationPreferenceTable.userId, userId),
-  });
-
-  const decryptedExisting = existing
-    ? {
-        ...existing,
-        ntfyToken: decryptSecret(existing.ntfyToken),
-        gotifyToken: decryptSecret(existing.gotifyToken),
-        webhookSecret: decryptSecret(existing.webhookSecret),
-      }
-    : null;
-
-  const ntfyServerUrl = normalizeOptionalString(
-    input.ntfyServerUrl ?? decryptedExisting?.ntfyServerUrl,
-  );
-  const ntfyTopic = normalizeOptionalString(
-    input.ntfyTopic ?? decryptedExisting?.ntfyTopic,
-  );
-  const ntfyToken = normalizeSecretInput(
-    input.ntfyToken,
-    decryptedExisting?.ntfyToken,
-  );
-  const gotifyServerUrl = normalizeOptionalString(
-    input.gotifyServerUrl ?? decryptedExisting?.gotifyServerUrl,
-  );
-  const gotifyToken = normalizeSecretInput(
-    input.gotifyToken,
-    decryptedExisting?.gotifyToken,
-  );
-  const webhookUrl = normalizeOptionalString(
-    input.webhookUrl ?? decryptedExisting?.webhookUrl,
-  );
-  const webhookSecret = normalizeSecretInput(
-    input.webhookSecret,
-    decryptedExisting?.webhookSecret,
-  );
-
-  const emailEnabled =
-    input.emailEnabled ?? decryptedExisting?.emailEnabled ?? false;
-  const ntfyEnabled =
-    input.ntfyEnabled ?? decryptedExisting?.ntfyEnabled ?? false;
-  const gotifyEnabled =
-    input.gotifyEnabled ?? decryptedExisting?.gotifyEnabled ?? false;
-  const webhookEnabled =
-    input.webhookEnabled ?? decryptedExisting?.webhookEnabled ?? false;
-
-  const enabledRuleCascade: WorkspaceRuleChannelState = {
-    emailEnabled: false,
-    ntfyEnabled: false,
-    gotifyEnabled: false,
-    webhookEnabled: false,
-  };
-
-  const shouldValidateNtfy =
-    ntfyEnabled ||
-    input.ntfyServerUrl !== undefined ||
-    input.ntfyTopic !== undefined ||
-    input.ntfyToken !== undefined;
-
-  const shouldValidateGotify =
-    gotifyEnabled ||
-    input.gotifyServerUrl !== undefined ||
-    input.gotifyToken !== undefined;
-
-  const shouldValidateWebhook =
-    webhookEnabled ||
-    input.webhookUrl !== undefined ||
-    input.webhookSecret !== undefined;
-
-  if (emailEnabled && !emailAddress) {
-    throw new HTTPException(400, {
-      message: "Email notifications require an account email address",
-    });
+  const patch = { ...input };
+  for (const key of [
+    "ntfyServerUrl",
+    "ntfyTopic",
+    "ntfyToken",
+    "gotifyServerUrl",
+    "gotifyToken",
+    "webhookUrl",
+    "webhookSecret",
+  ] as const) {
+    const value = input[key];
+    if (typeof value === "string") patch[key] = value.trim() || null;
   }
 
-  if (shouldValidateNtfy) {
-    if (!ntfyServerUrl || !ntfyTopic) {
-      throw new HTTPException(400, {
-        message: "ntfy requires a server URL and topic",
-      });
-    }
-
-    try {
-      new URL(ntfyServerUrl);
-      await assertPublicWebhookDestination(ntfyServerUrl);
-    } catch (error) {
-      throw new HTTPException(400, {
-        message:
-          error instanceof Error ? error.message : "Invalid ntfy server URL",
-      });
-    }
-  }
-
-  if (shouldValidateGotify) {
-    if (!gotifyServerUrl || !gotifyToken) {
-      throw new HTTPException(400, {
-        message: "Gotify requires a server URL and app token",
-      });
-    }
-
-    try {
-      new URL(gotifyServerUrl);
-      await assertPublicWebhookDestination(gotifyServerUrl);
-    } catch (error) {
-      throw new HTTPException(400, {
-        message:
-          error instanceof Error ? error.message : "Invalid Gotify server URL",
-      });
-    }
-  }
-
-  if (shouldValidateWebhook) {
-    if (!webhookUrl) {
-      throw new HTTPException(400, {
-        message: "Webhook notifications require an endpoint URL",
-      });
-    }
-
-    try {
-      new URL(webhookUrl);
-      await assertPublicWebhookDestination(webhookUrl);
-    } catch (error) {
-      throw new HTTPException(400, {
-        message: error instanceof Error ? error.message : "Invalid webhook URL",
-      });
-    }
-  }
-
-  const data = {
-    userId,
-    emailEnabled,
-    ntfyEnabled,
-    ntfyServerUrl,
-    ntfyTopic,
-    ntfyToken:
-      input.ntfyToken === undefined
-        ? (existing?.ntfyToken ?? null)
-        : (encryptSecret(ntfyToken) ?? null),
-    gotifyEnabled,
-    gotifyServerUrl,
-    gotifyToken:
-      input.gotifyToken === undefined
-        ? (existing?.gotifyToken ?? null)
-        : (encryptSecret(gotifyToken) ?? null),
-    webhookEnabled,
-    webhookUrl,
-    webhookSecret:
-      input.webhookSecret === undefined
-        ? (existing?.webhookSecret ?? null)
-        : (encryptSecret(webhookSecret) ?? null),
-    taskAssignmentEnabled:
-      input.taskAssignmentEnabled ?? existing?.taskAssignmentEnabled ?? true,
-    taskCommentEnabled:
-      input.taskCommentEnabled ?? existing?.taskCommentEnabled ?? true,
-    taskStatusChangeEnabled:
-      input.taskStatusChangeEnabled ??
-      existing?.taskStatusChangeEnabled ??
-      true,
-    dueDateReminderEnabled:
-      input.dueDateReminderEnabled ?? existing?.dueDateReminderEnabled ?? true,
-    dueDateReminderLeadTimeMinutes:
-      input.dueDateReminderLeadTimeMinutes ??
-      existing?.dueDateReminderLeadTimeMinutes ??
-      1440,
-  };
-
-  if (existing) {
-    await db
-      .update(userNotificationPreferenceTable)
-      .set({
-        ...data,
-        updatedAt: new Date(),
+  const touched = channelFields.filter((fields) =>
+    fields.some((key) => patch[key] !== undefined),
+  );
+  const existing = touched.length
+    ? await db.query.userNotificationPreferenceTable.findFirst({
+        where: eq(userNotificationPreferenceTable.userId, userId),
       })
-      .where(eq(userNotificationPreferenceTable.userId, userId));
-  } else {
-    await db.insert(userNotificationPreferenceTable).values(data);
+    : undefined;
+  await validateChannels(patch, existing, emailAddress);
+
+  // Destination validation can wait for DNS. Only guard the channels it read,
+  // so a simultaneous reminder edit or a first insert can still succeed.
+  const unchanged = and(
+    ...touched.flatMap(([enabled, ...settings]) => [
+      eq(
+        userNotificationPreferenceTable[enabled],
+        existing?.[enabled] ?? false,
+      ),
+      ...settings.map(
+        (key) =>
+          sql`${userNotificationPreferenceTable[key]} is not distinct from ${existing?.[key] ?? null}`,
+      ),
+    ]),
+  );
+
+  const cascade: Partial<Record<(typeof channelKeys)[number], boolean>> = {};
+  for (const [key] of touched) {
+    if (patch[key] === false || (patch[key] && !existing?.[key])) {
+      cascade[key] = patch[key];
+    }
   }
 
-  const ruleCascade: {
-    emailEnabled?: boolean;
-    ntfyEnabled?: boolean;
-    gotifyEnabled?: boolean;
-    webhookEnabled?: boolean;
-  } = {};
+  const changes = {
+    ...patch,
+    ntfyToken: encryptSecret(patch.ntfyToken),
+    gotifyToken: encryptSecret(patch.gotifyToken),
+    webhookSecret: encryptSecret(patch.webhookSecret),
+  };
 
-  const hadEmailEnabled = decryptedExisting?.emailEnabled ?? false;
-  const hadNtfyEnabled = decryptedExisting?.ntfyEnabled ?? false;
-  const hadGotifyEnabled = decryptedExisting?.gotifyEnabled ?? false;
-  const hadWebhookEnabled = decryptedExisting?.webhookEnabled ?? false;
+  await db.transaction(async (tx) => {
+    const [saved] = await tx
+      .insert(userNotificationPreferenceTable)
+      .values({ ...changes, userId })
+      .onConflictDoUpdate({
+        target: userNotificationPreferenceTable.userId,
+        set: { ...changes, updatedAt: new Date() },
+        setWhere: unchanged,
+      })
+      .returning({ id: userNotificationPreferenceTable.id });
 
-  if (!emailEnabled) {
-    ruleCascade.emailEnabled = false;
-  }
+    if (!saved) {
+      throw new HTTPException(409, {
+        message:
+          "Notification channel changed. Reload your settings and try again.",
+      });
+    }
 
-  if (!ntfyEnabled || !ntfyServerUrl || !ntfyTopic) {
-    ruleCascade.ntfyEnabled = false;
-  }
-
-  if (!gotifyEnabled || !gotifyServerUrl || !data.gotifyToken) {
-    ruleCascade.gotifyEnabled = false;
-  }
-
-  if (!webhookEnabled || !webhookUrl) {
-    ruleCascade.webhookEnabled = false;
-  }
-
-  if (emailEnabled && !hadEmailEnabled && emailAddress) {
-    enabledRuleCascade.emailEnabled = true;
-  }
-
-  if (ntfyEnabled && !hadNtfyEnabled && ntfyServerUrl && ntfyTopic) {
-    enabledRuleCascade.ntfyEnabled = true;
-  }
-
-  if (
-    gotifyEnabled &&
-    !hadGotifyEnabled &&
-    gotifyServerUrl &&
-    data.gotifyToken
-  ) {
-    enabledRuleCascade.gotifyEnabled = true;
-  }
-
-  if (webhookEnabled && !hadWebhookEnabled && webhookUrl) {
-    enabledRuleCascade.webhookEnabled = true;
-  }
-
-  const ruleEnableCascade = Object.fromEntries(
-    Object.entries(enabledRuleCascade).filter(([, value]) => value),
-  ) as Partial<WorkspaceRuleChannelState>;
-
-  if (
-    Object.keys(ruleCascade).length > 0 ||
-    Object.keys(ruleEnableCascade).length > 0
-  ) {
-    await db
+    if (Object.keys(cascade).length === 0) return;
+    await tx
       .update(userNotificationWorkspaceRuleTable)
-      .set({
-        ...ruleEnableCascade,
-        ...ruleCascade,
-        updatedAt: new Date(),
-      })
+      .set(cascade)
       .where(
         and(
           eq(userNotificationWorkspaceRuleTable.userId, userId),
           eq(userNotificationWorkspaceRuleTable.isActive, true),
           or(
-            eq(userNotificationWorkspaceRuleTable.emailEnabled, true),
-            eq(userNotificationWorkspaceRuleTable.ntfyEnabled, true),
-            eq(userNotificationWorkspaceRuleTable.gotifyEnabled, true),
-            eq(userNotificationWorkspaceRuleTable.webhookEnabled, true),
+            ...channelKeys.map((key) =>
+              eq(userNotificationWorkspaceRuleTable[key], true),
+            ),
           ),
         ),
       );
-  }
+  });
 
   return getNotificationPreferences(userId, emailAddress);
 }
@@ -530,7 +275,8 @@ export async function upsertWorkspaceRule(
     input.projectMode === "selected"
       ? await findHiddenRuleProjectIds(userId, workspaceId)
       : [];
-  const visibleProjectIds = (input.selectedProjectIds ?? []).filter(
+  const { selectedProjectIds = [], ...settings } = input;
+  const visibleProjectIds = selectedProjectIds.filter(
     (projectId) => !hiddenProjectIds.includes(projectId),
   );
   if (input.projectMode === "selected") {
@@ -583,74 +329,41 @@ export async function upsertWorkspaceRule(
     });
   }
 
-  const existing = await db.query.userNotificationWorkspaceRuleTable.findFirst({
-    where: and(
-      eq(userNotificationWorkspaceRuleTable.userId, userId),
-      eq(userNotificationWorkspaceRuleTable.workspaceId, workspaceId),
-    ),
-  });
-
-  let ruleId = existing?.id;
-
-  if (existing) {
-    await db
-      .update(userNotificationWorkspaceRuleTable)
-      .set({
-        isActive: input.isActive,
-        emailEnabled: input.emailEnabled,
-        ntfyEnabled: input.ntfyEnabled,
-        gotifyEnabled: input.gotifyEnabled,
-        webhookEnabled: input.webhookEnabled,
-        projectMode: input.projectMode,
-        updatedAt: new Date(),
-      })
-      .where(eq(userNotificationWorkspaceRuleTable.id, existing.id));
-  } else {
-    const [createdRule] = await db
+  await db.transaction(async (tx) => {
+    const [rule] = await tx
       .insert(userNotificationWorkspaceRuleTable)
-      .values({
-        userId,
-        workspaceId,
-        isActive: input.isActive,
-        emailEnabled: input.emailEnabled,
-        ntfyEnabled: input.ntfyEnabled,
-        gotifyEnabled: input.gotifyEnabled,
-        webhookEnabled: input.webhookEnabled,
-        projectMode: input.projectMode,
+      .values({ ...settings, userId, workspaceId })
+      .onConflictDoUpdate({
+        target: [
+          userNotificationWorkspaceRuleTable.userId,
+          userNotificationWorkspaceRuleTable.workspaceId,
+        ],
+        set: settings,
       })
       .returning({ id: userNotificationWorkspaceRuleTable.id });
-    ruleId = createdRule?.id;
-  }
 
-  if (!ruleId) {
-    throw new HTTPException(500, {
-      message: "Failed to save notification workspace rule",
-    });
-  }
+    if (!rule) {
+      throw new HTTPException(500, {
+        message: "Failed to save notification workspace rule",
+      });
+    }
 
-  const workspaceRuleId = ruleId;
-
-  await db
-    .delete(userNotificationWorkspaceProjectTable)
-    .where(
-      eq(
-        userNotificationWorkspaceProjectTable.workspaceRuleId,
-        workspaceRuleId,
-      ),
-    );
-
-  if (input.projectMode === "selected") {
-    await db.insert(userNotificationWorkspaceProjectTable).values(
-      [...new Set([...visibleProjectIds, ...hiddenProjectIds])].map(
-        (projectId) => ({
+    await tx
+      .delete(userNotificationWorkspaceProjectTable)
+      .where(
+        eq(userNotificationWorkspaceProjectTable.workspaceRuleId, rule.id),
+      );
+    if (input.projectMode === "selected") {
+      const projectIds = new Set([...visibleProjectIds, ...hiddenProjectIds]);
+      await tx.insert(userNotificationWorkspaceProjectTable).values(
+        Array.from(projectIds, (projectId) => ({
           workspaceId,
-          workspaceRuleId,
+          workspaceRuleId: rule.id,
           projectId,
-        }),
-      ),
-    );
-  }
-
+        })),
+      );
+    }
+  });
   return getNotificationPreferences(userId, emailAddress);
 }
 
@@ -661,22 +374,20 @@ export async function deleteWorkspaceRule(
 ): Promise<NotificationPreferenceResponse> {
   await assertWorkspaceMembership(userId, workspaceId);
 
-  const existing = await db.query.userNotificationWorkspaceRuleTable.findFirst({
-    where: and(
-      eq(userNotificationWorkspaceRuleTable.userId, userId),
-      eq(userNotificationWorkspaceRuleTable.workspaceId, workspaceId),
-    ),
-  });
-
-  if (!existing) {
+  const [deleted] = await db
+    .delete(userNotificationWorkspaceRuleTable)
+    .where(
+      and(
+        eq(userNotificationWorkspaceRuleTable.userId, userId),
+        eq(userNotificationWorkspaceRuleTable.workspaceId, workspaceId),
+      ),
+    )
+    .returning({ id: userNotificationWorkspaceRuleTable.id });
+  if (!deleted) {
     throw new HTTPException(404, {
       message: "Workspace notification rule not found",
     });
   }
-
-  await db
-    .delete(userNotificationWorkspaceRuleTable)
-    .where(eq(userNotificationWorkspaceRuleTable.id, existing.id));
 
   return getNotificationPreferences(userId, emailAddress);
 }

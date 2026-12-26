@@ -1,6 +1,7 @@
 import { i18n } from "@/lib/i18n";
 import type { BoardData, BoardTask } from "@/lib/api/types";
-import { isOverdue } from "@/lib/format";
+import { displayDueDate } from "@/lib/display-due-date";
+import { isOverdue, ticketId, today } from "@/lib/format";
 import { STATUS_ARCHIVED, STATUS_PLANNED } from "@/lib/style";
 
 export const UNASSIGNED = "__unassigned__";
@@ -30,13 +31,20 @@ export function filterCount(f: BoardFilters) {
   );
 }
 
-export function matches(f: BoardFilters, task: BoardTask): boolean {
+export function matches(
+  f: BoardFilters,
+  task: BoardTask,
+  projectSlug: string,
+  isFinal = false,
+): boolean {
   const q = f.query.trim();
   if (q) {
     const inTitle = task.title.toLowerCase().includes(q.toLowerCase());
     const inNumber =
-      String(task.number ?? "") ===
-      q.replace(/^#/, "").replace(/^[A-Za-z]+-/, "");
+      task.number != null &&
+      (q === String(task.number) ||
+        q === `#${task.number}` ||
+        q.toUpperCase() === ticketId(projectSlug, task.number));
     if (!inTitle && !inNumber) return false;
   }
   if (f.assignees.length) {
@@ -53,7 +61,11 @@ export function matches(f: BoardFilters, task: BoardTask): boolean {
     !(task.labels ?? []).some((l) => f.labels.includes(l.name))
   )
     return false;
-  if (f.overdueOnly && !isOverdue(task.dueDate)) return false;
+  if (
+    f.overdueOnly &&
+    (isFinal || !isOverdue(displayDueDate(task), today(task.dueDateTimeZone)))
+  )
+    return false;
   return true;
 }
 
@@ -80,7 +92,7 @@ export function lanes(
       status: STATUS_PLANNED,
       name: i18n.t("mobile:board.planned"),
       isFinal: false,
-      tasks: data.plannedTasks.filter((t) => matches(f, t)),
+      tasks: data.plannedTasks.filter((t) => matches(f, t, data.slug)),
       total: data.plannedTasks.length,
     });
   cols.forEach((col) => {
@@ -90,7 +102,7 @@ export function lanes(
       name: col.name,
       icon: col.icon,
       isFinal: !!col.isFinal,
-      tasks: tasks.filter((t) => matches(f, t)),
+      tasks: tasks.filter((t) => matches(f, t, data.slug, !!col.isFinal)),
       total: tasks.length,
     });
   });
@@ -98,8 +110,8 @@ export function lanes(
     out.push({
       status: STATUS_ARCHIVED,
       name: i18n.t("mobile:board.archived"),
-      isFinal: false,
-      tasks: data.archivedTasks.filter((t) => matches(f, t)),
+      isFinal: true,
+      tasks: data.archivedTasks.filter((t) => matches(f, t, data.slug, true)),
       total: data.archivedTasks.length,
     });
   return out;

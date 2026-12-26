@@ -7,7 +7,7 @@ const fieldBase = {
   description: z.string().optional(),
 };
 
-export const pluginSettingFieldSchema = z
+const pluginSettingFieldSchema = z
   .discriminatedUnion("type", [
     z.object({
       ...fieldBase,
@@ -65,7 +65,7 @@ export const workspacePluginStateSchema = z
   })
   .openapi("WorkspacePluginState");
 
-export const pluginSchema = z
+const pluginSchema = z
   .object({
     id: z.string(),
     name: z.string(),

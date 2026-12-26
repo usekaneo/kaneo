@@ -53,7 +53,7 @@ export function GitlabProjectResults({
         }
         action={
           <Button type="button" variant="outline" size="sm" onClick={onRetry}>
-            {t("settings:codeHosting.retry")}
+            {t("settings:projectIntegrations.retry")}
           </Button>
         }
       />

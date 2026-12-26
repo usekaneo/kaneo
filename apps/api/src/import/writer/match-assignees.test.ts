@@ -12,16 +12,12 @@ const members = [
 ];
 
 describe("createAssigneeMatcher", () => {
-  it("matches emails case-insensitively", () => {
+  it("prefers a normalized email over a conflicting name", () => {
     const matcher = createAssigneeMatcher(members);
-    expect(matcher.match({ email: " ana@example.COM ", name: "A" })).toBe(
+    expect(matcher.match({ email: " ana@example.COM ", name: "Bo" })).toBe(
       "u-ana",
     );
     expect(matcher.warning()).toBeNull();
-  });
-
-  it("trusts a given email over the name", () => {
-    const matcher = createAssigneeMatcher(members);
     expect(
       matcher.match({ email: "ana@elsewhere.com", name: "Ana Lima" }),
     ).toBe(null);
@@ -54,12 +50,6 @@ describe("createAssigneeMatcher", () => {
 });
 
 describe("unmatchedAssigneeWarning", () => {
-  it("uses the singular for one task", () => {
-    expect(unmatchedAssigneeWarning(1, ["Ana"])).toBe(
-      "1 task was assigned to someone who is not a member of this workspace (Ana). Invite them, then assign the task.",
-    );
-  });
-
   it("lists at most five names", () => {
     expect(
       unmatchedAssigneeWarning(7, ["A", "B", "C", "D", "E", "F", "G"]),

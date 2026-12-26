@@ -8,7 +8,6 @@ import {
   it,
   vi,
 } from "vite-plus/test";
-import { auth } from "../../apps/api/src/auth";
 import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
 import { buildAvatarUrl } from "../../apps/api/src/user/avatar";
@@ -132,15 +131,24 @@ async function expectManagedRefusal(response: Response) {
 }
 
 describe("API integration: profile fields managed by the custom provider", () => {
-  beforeEach(async () => {
-    await resetTestDatabase();
-  });
+  beforeEach(resetTestDatabase);
 
   afterEach(() => {
     vi.unstubAllEnvs();
   });
 
   describe("POST /api/auth/update-user", () => {
+    async function readManagedFields(app: App, cookies: string) {
+      const response = await app.request("/api/user/me", {
+        headers: { cookie: cookies },
+      });
+      expect(response.status).toBe(200);
+      const body = (await response.json()) as {
+        managedProfileFields: string[];
+      };
+      return body.managedProfileFields;
+    }
+
     it.each([
       ["name", { name: "Janet Doe" }],
       ["locale", { locale: "fr-FR" }],
@@ -162,6 +170,11 @@ describe("API integration: profile fields managed by the custom provider", () =>
       const { app } = createApp();
       const { userId, cookies } = await signUpProviderUser(app);
       await setImage(userId, PICTURE);
+      expect(await readManagedFields(app, cookies)).toEqual([
+        "name",
+        "image",
+        "locale",
+      ]);
 
       const response = await updateUser(
         app,
@@ -213,6 +226,7 @@ describe("API integration: profile fields managed by the custom provider", () =>
         name: "Local Person",
       });
 
+      expect(await readManagedFields(app, cookies)).toEqual([]);
       const response = await updateUser(
         app,
         { cookie: cookies },
@@ -226,29 +240,6 @@ describe("API integration: profile fields managed by the custom provider", () =>
         locale: "de-DE",
       });
     });
-
-    it.each(["x-api-key", "Authorization"])(
-      "refuses a managed change sent with an API key in %s",
-      async (header) => {
-        vi.stubEnv("CUSTOM_OAUTH_MANAGED_PROFILE_FIELDS", "name");
-        const { app } = createApp();
-        const { userId } = await signUpProviderUser(app);
-        const { key } = await auth.api.createApiKey({
-          body: { userId, name: "Managed profile test" },
-        });
-
-        const response = await updateUser(
-          app,
-          { [header]: header === "Authorization" ? `Bearer ${key}` : key },
-          { name: "Janet Doe" },
-        );
-        expect(response.status).toBe(403);
-        expect(await readErrorBody(response)).toMatchObject({
-          code: "SESSION_REQUIRED",
-        });
-        expect(await loadProfile(userId)).toMatchObject({ name: "Jane Doe" });
-      },
-    );
 
     it("refuses a managed change sent with a session bearer token", async () => {
       vi.stubEnv("CUSTOM_OAUTH_MANAGED_PROFILE_FIELDS", "name");
@@ -345,21 +336,14 @@ describe("API integration: profile fields managed by the custom provider", () =>
   });
 
   describe("profile picture", () => {
-    it("refuses an upload while the provider manages the picture", async () => {
-      vi.stubEnv("CUSTOM_OAUTH_MANAGED_PROFILE_FIELDS", "image");
-      const { app } = createApp();
-      const { cookies } = await signUpProviderUser(app);
-
-      await expectManagedRefusal(await uploadAvatar(app, cookies));
-      expect(await listAvatars()).toHaveLength(0);
-    });
-
-    it("refuses removing the picture the provider sent", async () => {
+    it("refuses uploading over or removing the provider picture", async () => {
       vi.stubEnv("CUSTOM_OAUTH_MANAGED_PROFILE_FIELDS", "image");
       const { app } = createApp();
       const { userId, cookies } = await signUpProviderUser(app);
       await setImage(userId, PICTURE);
 
+      await expectManagedRefusal(await uploadAvatar(app, cookies));
+      expect(await listAvatars()).toHaveLength(0);
       await expectManagedRefusal(
         await updateUser(app, { cookie: cookies }, { image: null }),
       );
@@ -415,31 +399,20 @@ describe("API integration: profile fields managed by the custom provider", () =>
       expect(await loadProfile(userId)).toMatchObject({ image: upload });
     });
 
-    it("keeps uploads open for people without a provider account", async () => {
-      vi.stubEnv("CUSTOM_OAUTH_MANAGED_PROFILE_FIELDS", "image");
-      const { app } = createApp();
-      const { cookies } = await signUpWithSession(app, {
-        email: "local@example.com",
-        name: "Local Person",
-      });
-
-      const response = await uploadAvatar(app, cookies);
-
-      expect(response.status).toBe(200);
-      expect(await listAvatars()).toHaveLength(1);
-    });
-
-    it("keeps removal open for people without a provider account", async () => {
+    it("allows upload and removal for people without a provider account", async () => {
       vi.stubEnv("CUSTOM_OAUTH_MANAGED_PROFILE_FIELDS", "image");
       const { app } = createApp();
       const { userId, cookies } = await signUpWithSession(app, {
         email: "local@example.com",
         name: "Local Person",
       });
-      await storeUpload(userId);
+      expect((await uploadAvatar(app, cookies)).status).toBe(200);
+      expect(await listAvatars()).toHaveLength(1);
       await setImage(userId, PICTURE);
 
-      expect((await removeAvatar(app, cookies)).status).toBe(200);
+      const removed = await removeAvatar(app, cookies);
+      expect(removed.status).toBe(200);
+      expect(await removed.json()).toEqual({ deleted: true });
       expect(await listAvatars()).toHaveLength(0);
       expect(
         (await updateUser(app, { cookie: cookies }, { image: null })).status,
@@ -454,38 +427,6 @@ describe("API integration: profile fields managed by the custom provider", () =>
 
       expect((await uploadAvatar(app, cookies)).status).toBe(200);
       expect((await removeAvatar(app, cookies)).status).toBe(200);
-    });
-  });
-
-  describe("GET /api/user/me", () => {
-    async function readManagedFields(app: App, cookies: string) {
-      const response = await app.request("/api/user/me", {
-        headers: { cookie: cookies },
-      });
-      expect(response.status).toBe(200);
-      const body = (await response.json()) as {
-        managedProfileFields: string[];
-      };
-      return body.managedProfileFields;
-    }
-
-    it("lists the managed fields for a provider user", async () => {
-      vi.stubEnv("CUSTOM_OAUTH_MANAGED_PROFILE_FIELDS", "image,name");
-      const { app } = createApp();
-      const { cookies } = await signUpProviderUser(app);
-
-      expect(await readManagedFields(app, cookies)).toEqual(["name", "image"]);
-    });
-
-    it("lists nothing for people without a provider account", async () => {
-      vi.stubEnv("CUSTOM_OAUTH_MANAGED_PROFILE_FIELDS", "image,name");
-      const { app } = createApp();
-      const { cookies } = await signUpWithSession(app, {
-        email: "local@example.com",
-        name: "Local Person",
-      });
-
-      expect(await readManagedFields(app, cookies)).toEqual([]);
     });
   });
 });

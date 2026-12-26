@@ -48,7 +48,7 @@ function filters({ search, status, role, emailVerified }: ListUsersInput) {
   );
 }
 
-export async function listUsers(input: ListUsersInput) {
+export default async function listUsers(input: ListUsersInput) {
   const where = filters(input);
   const { page, limit } = input;
 
@@ -68,5 +68,3 @@ export async function listUsers(input: ListUsersInput) {
     total: totalRow?.value ?? 0,
   };
 }
-
-export default listUsers;

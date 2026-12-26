@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { useDeleteTask } from "@/hooks/mutations/task/use-delete-task";
-import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
+import useWorkspaceById from "@/hooks/queries/workspace/use-workspace-by-id";
 import { useGetActiveWorkspaceUsers } from "@/hooks/queries/workspace-users/use-get-active-workspace-users";
 import { useTaskHoverPrefetch } from "@/hooks/use-task-hover-prefetch";
 import { cn } from "@/lib/cn";
@@ -25,7 +25,7 @@ import { isOwnDomEvent } from "@/lib/is-own-dom-event";
 import { isTaskCompleted } from "@/lib/due-date-status";
 import { toast } from "@/lib/toast";
 import useBulkSelectionStore from "@/store/bulk-selection";
-import useProjectStore from "@/store/project";
+import { useCachedProject } from "@/hooks/queries/task/use-cached-project";
 import type Task from "@/types/task";
 import TaskCardContextMenuContent from "../kanban-board/task-card-context-menu/task-card-context-menu-content";
 import { ContextMenu, ContextMenuTrigger } from "../ui/context-menu";
@@ -33,6 +33,7 @@ import { TaskRowBody } from "./task-row-body";
 import { EASE_OUT_CSS } from "@/lib/motion";
 
 type TaskRowProps = {
+  disableDragDrop?: boolean;
   task: Task;
   projectSlug: string;
   // A subtask keeps its own top-level row and is repeated, indented, under
@@ -61,6 +62,7 @@ type TaskRowProps = {
 };
 
 function TaskRow({
+  disableDragDrop = false,
   task,
   projectSlug,
   depth = 0,
@@ -87,13 +89,17 @@ function TaskRow({
     isDragging,
   } = useSortable({
     id: rowId ?? task.id,
-    disabled: isNestedRepeat,
+    disabled: isNestedRepeat || disableDragDrop,
     transition: { duration: 200, easing: EASE_OUT_CSS },
   });
 
-  const { project } = useProjectStore();
-  const taskIsCompleted = isTaskCompleted(task.status, project?.columns);
-  const { data: workspace } = useActiveWorkspace();
+  const project = useCachedProject();
+  const taskIsCompleted = isTaskCompleted(
+    task.status,
+    project?.columns,
+    task.columnId,
+  );
+  const workspace = useWorkspaceById(task.workspaceId);
   const [isDeleteTaskModalOpen, setIsDeleteTaskModalOpen] = useState<
     boolean | null
   >(null);
@@ -183,7 +189,7 @@ function TaskRow({
     }
     // Space activates the non-sortable repeat. Top-level rows leave Space to
     // the view's peekTask shortcut; this view has no keyboard drag sensor.
-    if (isNestedRepeat && e.key === " ") {
+    if ((isNestedRepeat || disableDragDrop) && e.key === " ") {
       e.preventDefault();
       setSelectionAnchor(task.id);
       openTask();
@@ -205,12 +211,12 @@ function TaskRow({
     <div
       ref={setNodeRef}
       style={style}
-      data-kaneo-sortable={isNestedRepeat ? undefined : true}
+      data-kaneo-sortable={isNestedRepeat || disableDragDrop ? undefined : true}
       className={cn(
         // The indent and the toggle sit beside the draggable region rather
         // than inside it: dnd-kit gives its activator role="button", and a
         // button nested in one is an ambiguous control for assistive tech.
-        "group/row flex items-stretch border-b border-border/50 transition-colors duration-150",
+        "group/row flex items-stretch border-b border-border/50 transition-colors duration-150 select-none",
         (isDragging || isTaskDragging) && "opacity-50",
         isTaskSelected &&
           "bg-accent/60 shadow-sm ring-1 ring-inset ring-ring/30",
@@ -282,7 +288,7 @@ function TaskRow({
             // button semantics but takes none of dnd-kit's attributes: those
             // carry aria-disabled for a disabled sortable, which would tell
             // assistive technology the row cannot be used.
-            {...(isNestedRepeat
+            {...(isNestedRepeat || disableDragDrop
               ? { role: "button" as const, tabIndex: 0 }
               : { ...attributes, ...listeners })}
             {...hoverPrefetch}
@@ -314,7 +320,7 @@ function TaskRow({
           <TaskCardContextMenuContent
             task={task}
             taskCardContext={{
-              projectId: project.id,
+              projectId: task.projectId,
               worskpaceId: workspace.id,
               workspaceSlug: workspace.slug,
             }}

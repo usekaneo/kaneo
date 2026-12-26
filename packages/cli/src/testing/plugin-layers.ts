@@ -21,7 +21,7 @@ export function testEnvironment(
   });
 }
 
-export type NpmCall =
+type NpmCall =
   | { readonly kind: "releases"; readonly cwd: string; readonly name: string }
   | {
       readonly kind: "install";

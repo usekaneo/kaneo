@@ -15,7 +15,6 @@ import {
   createTempDir,
   removeTempDirs,
   writeFiles,
-  writeInstallation,
 } from "../../testing/plugin-project.js";
 import { captureOutput } from "../../testing/test-layers.js";
 import { runPluginAdd } from "./add.js";
@@ -32,7 +31,6 @@ type Setup = {
   readonly projectDir: string;
   readonly yes?: boolean;
   readonly kaneoVersion?: string;
-  readonly cliDir?: string | null;
   readonly catalog?: CatalogLookup;
   readonly install?: NpmInstallResult;
   readonly mode?: "json" | "human";
@@ -50,7 +48,7 @@ function run(setup: Setup) {
         kaneoVersion: Option.fromUndefinedOr(
           "kaneoVersion" in setup ? setup.kaneoVersion : "2.29.3",
         ),
-        cliDir: setup.cliDir ?? null,
+        cliDir: null,
       }).pipe(
         Effect.provide(
           Layer.mergeAll(
@@ -92,9 +90,17 @@ describe("kaneo plugin add", () => {
       private: true,
       type: "module",
     });
-    expect(
-      await readFile(join(projectDir, "kaneo.config.mjs"), "utf8"),
-    ).toContain("plugins: [timeReport()],");
+    expect(await readFile(join(projectDir, "kaneo.config.mjs"), "utf8")).toBe(
+      [
+        'import { defineConfig } from "@kaneo/config";',
+        `import timeReport from "${PACKAGE}";`,
+        "",
+        "export default defineConfig({",
+        "  plugins: [timeReport()],",
+        "});",
+        "",
+      ].join("\n"),
+    );
     expect(JSON.parse(output.stdout.join(""))).toEqual({
       packageName: PACKAGE,
       version: "1.1.0",
@@ -114,11 +120,15 @@ describe("kaneo plugin add", () => {
     expect(output.stderr).toEqual([]);
   });
 
-  it("updates an existing project and skips @kaneo/config when it is a dependency", async () => {
+  it("updates the project using its installed config version without reinstalling it", async () => {
     const projectDir = await createTempDir();
     await writeFiles(projectDir, {
       "package.json": JSON.stringify({
-        dependencies: { "@kaneo/config": "2.29.3" },
+        dependencies: { "@kaneo/config": "^2.29.0" },
+      }),
+      "node_modules/@kaneo/config/package.json": JSON.stringify({
+        name: "@kaneo/config",
+        version: "2.30.0",
       }),
       "kaneo.config.js": [
         'import { defineConfig } from "@kaneo/config";',
@@ -126,9 +136,16 @@ describe("kaneo plugin add", () => {
         "",
       ].join("\n"),
     });
-    const { npm, result } = run({ projectDir });
+    const { npm, output, result } = run({
+      projectDir,
+      kaneoVersion: undefined,
+    });
 
     expect(Result.isSuccess(await result)).toBe(true);
+    expect(JSON.parse(output.stdout.join(""))).toMatchObject({
+      kaneoVersion: "2.30.0",
+      kaneoVersionSource: "config-package",
+    });
     expect(npm.calls.at(-1)).toMatchObject({ specs: [`${PACKAGE}@1.1.0`] });
     expect(await readFile(join(projectDir, "kaneo.config.js"), "utf8")).toBe(
       [
@@ -142,16 +159,18 @@ describe("kaneo plugin add", () => {
 
   it("requires --yes for an unlisted package outside a terminal", async () => {
     const projectDir = await createTempDir();
-    const { npm, result } = run({
+    const { npm, output, result } = run({
       projectDir,
+      mode: "human",
       catalog: { status: "unlisted" },
     });
 
     const outcome = await result;
     expect(Result.isFailure(outcome) && outcome.failure).toMatchObject({
       _tag: "InvalidArgument",
-      message: `Adding ${PACKAGE}, which is not in the Kaneo plugin catalog, needs confirmation. Pass --yes to confirm.`,
+      message: expect.stringContaining("--yes"),
     });
+    expect(output.stderr.join("")).toContain("full access to Kaneo");
     expect(npm.calls.map((call) => call.kind)).toEqual(["releases"]);
     await expect(readFile(join(projectDir, "package.json"))).rejects.toThrow();
   });
@@ -214,45 +233,11 @@ describe("kaneo plugin add", () => {
       source,
     );
     expect(output.stdout.join("")).toContain(
+      "Could not update kaneo.config.ts safely: defineConfig() is not called with an object literal.",
+    );
+    expect(output.stdout.join("")).toContain(
       `      import timeReport from "${PACKAGE}";`,
     );
-  });
-
-  it("picks the version of the Kaneo installation the CLI runs in", async () => {
-    const root = await writeInstallation("2.31.0");
-    const projectDir = await createTempDir();
-    const { output, result } = run({
-      projectDir,
-      kaneoVersion: undefined,
-      cliDir: join(root, "packages/cli/dist"),
-    });
-
-    expect(Result.isSuccess(await result)).toBe(true);
-    expect(JSON.parse(output.stdout.join(""))).toMatchObject({
-      kaneoVersion: "2.31.0",
-      kaneoVersionSource: "installation",
-      installed: [`${PACKAGE}@1.1.0`, "@kaneo/config@2.31.0"],
-    });
-  });
-
-  it("falls back to the project's @kaneo/config version", async () => {
-    const projectDir = await createTempDir();
-    await writeFiles(projectDir, {
-      "package.json": JSON.stringify({
-        dependencies: { "@kaneo/config": "2.30.0" },
-      }),
-      "node_modules/@kaneo/config/package.json": JSON.stringify({
-        name: "@kaneo/config",
-        version: "2.30.0",
-      }),
-    });
-    const { output, result } = run({ projectDir, kaneoVersion: undefined });
-
-    expect(Result.isSuccess(await result)).toBe(true);
-    expect(JSON.parse(output.stdout.join(""))).toMatchObject({
-      kaneoVersion: "2.30.0",
-      kaneoVersionSource: "config-package",
-    });
   });
 
   it("needs to know the Kaneo version", async () => {

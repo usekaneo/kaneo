@@ -13,9 +13,7 @@ import { isPluginEnabled } from "../data/workspace-plugins";
 import type { EnablementPlugin } from "../enablement/resolve-enabled";
 import { toPermissionMap } from "./permission-map";
 
-export function requirePluginEnabled(
-  plugin: EnablementPlugin,
-): MiddlewareHandler {
+function requirePluginEnabled(plugin: EnablementPlugin): MiddlewareHandler {
   return async (c, next) => {
     if (!(await isPluginEnabled(plugin, c.get("workspaceId")))) {
       return c.json(

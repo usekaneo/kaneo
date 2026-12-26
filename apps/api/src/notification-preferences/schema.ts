@@ -1,4 +1,5 @@
 import { z } from "../openapi";
+import { MAX_REMINDER_LEAD_MINUTES } from "../scheduler/reminder-timing";
 
 export const workspaceIdParam = z.object({ workspaceId: z.string() });
 
@@ -23,7 +24,7 @@ export const updatePreferencesBody = z.object({
     .number()
     .int()
     .min(5)
-    .max(43_200)
+    .max(MAX_REMINDER_LEAD_MINUTES)
     .optional()
     .openapi({ description: "Between 5 minutes and 30 days." }),
 });
@@ -39,3 +40,8 @@ export const upsertWorkspaceRuleBody = z.object({
     description: "Required in practice when projectMode is `selected`.",
   }),
 });
+
+export type UpdateNotificationPreferenceInput = z.infer<
+  typeof updatePreferencesBody
+>;
+export type UpsertWorkspaceRuleInput = z.infer<typeof upsertWorkspaceRuleBody>;

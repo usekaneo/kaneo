@@ -5,6 +5,7 @@ import { InvalidArgument } from "../../errors/errors.js";
 import { emit } from "../../output/emit.js";
 import { withSpinner } from "../../output/spinner.js";
 import { resolveTask } from "../../tasks/resolve-task.js";
+import { taskLabel } from "../../tasks/task-ref.js";
 import { formatDuration } from "../../time/duration.js";
 import { entrySeconds } from "../../time/entry-seconds.js";
 import {
@@ -16,7 +17,7 @@ import { stopTimer } from "../../time/stop-timer.js";
 import { toTimeEntryJson } from "../../time/time-entry-json.js";
 import { ApiLayer } from "../api-layer.js";
 
-export const runTimeStop = Effect.fn("command.time.stop")(function* (options: {
+const runTimeStop = Effect.fn("command.time.stop")(function* (options: {
   readonly task: Option.Option<string>;
 }) {
   const user = yield* withSpinner("Checking your account")(getCurrentUser());
@@ -40,7 +41,7 @@ export const runTimeStop = Effect.fn("command.time.stop")(function* (options: {
     });
   }
   const timer = running.value;
-  const label = timer.task.ticketId ?? timer.task.id.slice(0, 8);
+  const label = taskLabel(timer.task);
   const now = new Date();
   const stopped = yield* withSpinner(`Stopping ${label}`)(
     stopTimer(timer, now),
@@ -72,7 +73,7 @@ export const timeStop = Command.make(
       Argument.optional,
     ),
   },
-  (options) => runTimeStop(options),
+  runTimeStop,
 ).pipe(
   Command.withDescription("Stop your running timer"),
   Command.provide(ApiLayer),

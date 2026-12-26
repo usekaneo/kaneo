@@ -9,7 +9,8 @@ const relatedTaskSchema = z
     title: z.string(),
     status: z.string(),
     isCompleted: z.boolean().openapi({
-      description: "Whether the task is in a final column of its own project.",
+      description:
+        "Whether the task is in a final column of its own project. An archived subtask target retains its completion state from before archiving.",
     }),
     priority: z.string().nullable(),
     number: z.number().nullable(),
@@ -31,7 +32,7 @@ export const taskRelationSchema = z
 
 // Always present in practice: relations whose endpoints are not both visible in
 // the workspace are dropped. Nullable only because the lookup is a map read.
-export const taskRelationWithTasksSchema = taskRelationSchema
+const taskRelationWithTasksSchema = taskRelationSchema
   .extend({
     sourceTask: relatedTaskSchema.nullable(),
     targetTask: relatedTaskSchema.nullable(),

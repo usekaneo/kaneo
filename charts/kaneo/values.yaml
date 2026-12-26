@@ -11,6 +11,8 @@ autoscaling:
   # targetMemoryUtilizationPercentage: 80
 # Pod configuration
 podAnnotations: {}
+podLabels: {}
+extraVolumes: []
 podSecurityContext: {}
 nodeSelector: {}
 tolerations: []
@@ -39,7 +41,6 @@ postgresql:
     # Use existing secret for database credentials (optional)
     existingSecret: ""
     secretKeys:
-      adminPasswordKey: postgres-password
       userPasswordKey: password
   # Persistence for PostgreSQL data
   persistence:
@@ -137,6 +138,7 @@ kaneo:
   #         name: oauth-secret
   #         key: client-id
   extraEnvFrom: []
+  extraVolumeMounts: []
   # extraEnvFrom:
   #   - secretRef:
   #       name: oauth-secret

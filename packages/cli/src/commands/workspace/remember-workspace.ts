@@ -1,5 +1,9 @@
 import { normalizeBaseUrl } from "@kaneo/mcp/normalize-base-url";
-import { type ConfigFile, withProfile } from "../../config/format.js";
+import {
+  type ConfigFile,
+  storedProfile,
+  withProfile,
+} from "../../config/format.js";
 
 export type RememberedWorkspace =
   | { readonly kind: "saved"; readonly config: ConfigFile }
@@ -11,7 +15,7 @@ export function rememberWorkspace(
   apiUrl: string,
   workspaceId: string,
 ): RememberedWorkspace {
-  const stored = config.profiles[profileName];
+  const stored = storedProfile(config, profileName);
   if (stored && normalizeBaseUrl(stored.apiUrl) !== normalizeBaseUrl(apiUrl)) {
     return { kind: "other-server", profileApiUrl: stored.apiUrl };
   }

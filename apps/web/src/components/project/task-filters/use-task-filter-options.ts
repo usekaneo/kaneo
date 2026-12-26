@@ -5,13 +5,26 @@ import useGetCustomFieldsByProject from "@/hooks/queries/custom-field/use-get-cu
 import useGetLabelsByWorkspace from "@/hooks/queries/label/use-get-labels-by-workspace";
 import { useGetActiveWorkspaceUsers } from "@/hooks/queries/workspace-users/use-get-active-workspace-users";
 
-export type TaskFilterOptions = ReturnType<typeof useTaskFilterOptions>;
+export type TaskFilterOptions = Omit<
+  ReturnType<typeof useTaskFilterOptions>,
+  "filterValuesForMigration"
+>;
 
-export function useTaskFilterOptions(projectId: string, workspaceId: string) {
+/** Without a project (cross-project boards) only members and labels load. */
+export function useTaskFilterOptions(
+  projectId: string | undefined,
+  workspaceId: string,
+) {
   const { data: users } = useGetActiveWorkspaceUsers(workspaceId);
   const { data: labels = [] } = useGetLabelsByWorkspace(workspaceId);
-  const { data: rawCustomFields = [] } = useGetCustomFieldsByProject(projectId);
-  const { data: filterValues = [] } = useGetCustomFieldFilterValues(projectId);
+  const { data: rawCustomFields = [] } = useGetCustomFieldsByProject(
+    projectId ?? "",
+  );
+  const {
+    data: filterValues = [],
+    isFetching,
+    isSuccess,
+  } = useGetCustomFieldFilterValues(projectId ?? "");
 
   const customFields = useMemo<CustomFieldDefinition[]>(
     () =>
@@ -36,5 +49,8 @@ export function useTaskFilterOptions(projectId: string, workspaceId: string) {
     labels,
     customFields,
     usedCustomFieldValues,
+    // A failed lookup cannot disambiguate a saved literal from a combination.
+    filterValuesForMigration:
+      isSuccess && !isFetching ? usedCustomFieldValues : null,
   };
 }

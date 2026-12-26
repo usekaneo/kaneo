@@ -2,17 +2,23 @@ import { Calendar, CircleAlert, History, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
 import useGetWorkspaceUsers from "@/hooks/queries/workspace-users/use-get-workspace-users";
-import { formatDateMedium, formatRelativeTime } from "@/lib/format";
+import { formatRelativeTime } from "@/lib/format";
 import { getInitials } from "@/lib/get-initials";
-import { getPriorityLabel, getStatusLabel } from "@/lib/i18n/domain";
+import {
+  getPriorityLabel,
+  getStatusLabel,
+  toDisplayCase,
+} from "@/lib/i18n/domain";
+import { isRecord } from "@/lib/value-guards";
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
 import {
   HoverCard,
   HoverCardContent,
   HoverCardTrigger,
 } from "../ui/preview-card";
-import { TimelineContent, TimelineItem } from "../ui/timeline";
 import CommentCard from "./comment-card";
+import { describeCustomFieldChange } from "./describe-custom-field-change";
+import { formatActivityDateText } from "./format-activity-date-text";
 import { isCommentActivity } from "./utils";
 
 type ActivityItem = {
@@ -28,16 +34,6 @@ type ActivityItem = {
   externalSource?: string | null;
   externalUrl?: string | null;
 };
-
-function getEventDataRecord(
-  eventData: unknown,
-): Record<string, unknown> | null {
-  if (!eventData || typeof eventData !== "object" || Array.isArray(eventData)) {
-    return null;
-  }
-
-  return eventData as Record<string, unknown>;
-}
 
 type WorkspaceUser = {
   user?: {
@@ -63,29 +59,6 @@ function getActivityTypeIcon(type: string) {
     default:
       return <History className={iconClass} />;
   }
-}
-
-function formatActivityDateText(value: string) {
-  const parsed = new Date(value);
-  if (!Number.isNaN(parsed.getTime())) {
-    return formatDateMedium(parsed);
-  }
-
-  const slashMatch = value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (!slashMatch) return value;
-  const [, month, day, year] = slashMatch;
-  const fromSlashDate = new Date(`${year}-${month}-${day}T00:00:00`);
-  if (Number.isNaN(fromSlashDate.getTime())) return value;
-  return formatDateMedium(fromSlashDate);
-}
-
-function toDisplayCase(value: string) {
-  return value
-    .replace(/[-_]/g, " ")
-    .split(" ")
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
-    .join(" ");
 }
 
 function findUserByName(users: WorkspaceUser[] | undefined, name: string) {
@@ -171,7 +144,15 @@ function renderActivityContent({
   t: (key: string, options?: Record<string, unknown>) => string;
 }) {
   const content = activity.content || "";
-  const eventData = getEventDataRecord(activity.eventData);
+  const eventData = isRecord(activity.eventData) ? activity.eventData : null;
+
+  if (activity.type === "custom_field_changed") {
+    return (
+      <span className="wrap-break-word text-muted-foreground">
+        {describeCustomFieldChange(eventData, content, t)}
+      </span>
+    );
+  }
 
   if (activity.type === "priority_changed") {
     if (eventData) {
@@ -232,10 +213,16 @@ function renderActivityContent({
   if (activity.type === "due_date_changed") {
     if (eventData) {
       const oldDueDate = eventData.oldDueDate
-        ? formatActivityDateText(String(eventData.oldDueDate))
+        ? formatActivityDateText(
+            eventData.oldDueDate,
+            eventData.oldDueDateTimeZone,
+          )
         : null;
       const newDueDate = eventData.newDueDate
-        ? formatActivityDateText(String(eventData.newDueDate))
+        ? formatActivityDateText(
+            eventData.newDueDate,
+            eventData.newDueDateTimeZone,
+          )
         : null;
 
       return (
@@ -410,18 +397,10 @@ function renderActivityContent({
   );
 }
 
-function Activity({
-  activity,
-  step,
-}: {
-  activity: ActivityItem;
-  step: number;
-}) {
+function Activity({ activity }: { activity: ActivityItem }) {
   const { t } = useTranslation();
   const { data: workspace } = useActiveWorkspace();
-  const { data: workspaceUsers } = useGetWorkspaceUsers({
-    workspaceId: workspace?.id,
-  });
+  const { data: workspaceUsers } = useGetWorkspaceUsers(workspace?.id);
 
   const user = activity.userId
     ? workspaceUsers?.find(
@@ -430,7 +409,7 @@ function Activity({
     : null;
 
   const isExternalComment = Boolean(activity.externalSource);
-  const actorName = user?.user?.name || t("common:people.someone");
+  const memberName = user?.user?.name;
 
   if (isCommentActivity(activity)) {
     const commentUser = isExternalComment
@@ -448,8 +427,14 @@ function Activity({
         };
 
     return (
-      <TimelineItem className="m-0! flex-row items-start py-1!" step={step}>
-        <TimelineContent className="min-w-0 flex-1">
+      <div
+        data-slot="timeline-item"
+        className="relative flex flex-1 items-start gap-0.5 py-1"
+      >
+        <div
+          data-slot="timeline-content"
+          className="min-w-0 flex-1 text-muted-foreground text-sm"
+        >
           <CommentCard
             commentId={activity.id}
             taskId={activity.taskId}
@@ -458,23 +443,29 @@ function Activity({
             createdAt={activity.createdAt}
             importedBy={
               activity.userId && activity.externalSource !== "github"
-                ? actorName
+                ? memberName || t("common:people.someone")
                 : undefined
             }
             externalSource={activity.externalSource}
             externalUrl={activity.externalUrl}
           />
-        </TimelineContent>
-      </TimelineItem>
+        </div>
+      </div>
     );
   }
 
   const isCreated = ["create", "created", "task"].includes(activity.type);
+  const actorName =
+    memberName ||
+    (!activity.userId &&
+      activity.externalSource &&
+      activity.externalUserName) ||
+    t("common:people.someone");
 
   return (
-    <TimelineItem
-      className="m-0! min-h-7 flex-row items-start gap-2.5 py-1! pl-2"
-      step={step}
+    <div
+      data-slot="timeline-item"
+      className="relative flex min-h-7 flex-1 items-start gap-2.5 py-1 pl-2"
     >
       <span className="flex h-5 w-4.5 shrink-0 items-center justify-center text-muted-foreground">
         {isCreated ? (
@@ -483,7 +474,10 @@ function Activity({
           getActivityTypeIcon(activity.type)
         )}
       </span>
-      <TimelineContent className="min-w-0 flex-1 text-[13px] text-foreground leading-5">
+      <div
+        data-slot="timeline-content"
+        className="min-w-0 flex-1 text-[13px] text-foreground leading-5"
+      >
         <UserHoverName user={user || null} fallbackName={actorName} />{" "}
         {renderActivityContent({
           activity,
@@ -493,8 +487,8 @@ function Activity({
         <span className="whitespace-nowrap text-muted-foreground/60 text-xs">
           · {formatRelativeTime(activity.createdAt)}
         </span>
-      </TimelineContent>
-    </TimelineItem>
+      </div>
+    </div>
   );
 }
 

@@ -33,6 +33,7 @@ import moveTask from "../../apps/api/src/task/controllers/move-task";
 import { createNextOccurrence } from "../../apps/api/src/task/recurrence/create-next-occurrence";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -71,19 +72,16 @@ describe("API integration: recurrence during a project move", () => {
         timeZone: "UTC",
       } as const;
       const assetId = "recurringsourceattachment";
-      const [task] = await db
-        .insert(schema.taskTable)
-        .values({
-          projectId: source.project.id,
-          columnId: source.columns.done.id,
-          status: "done",
-          title: "Weekly report",
-          number: 1,
-          recurrence: rule,
-          dueDate: undated ? null : new Date("2026-03-10T00:00:00Z"),
-          description: `<img src="/api/asset/${assetId}" />`,
-        })
-        .returning();
+      const task = await insertFixture(schema.taskTable, {
+        projectId: source.project.id,
+        columnId: source.columns.done.id,
+        status: "done",
+        title: "Weekly report",
+        number: 1,
+        recurrence: rule,
+        dueDate: undated ? null : new Date("2026-03-10T00:00:00Z"),
+        description: `<img src="/api/asset/${assetId}" />`,
+      });
       await db
         .update(schema.projectTable)
         .set({ lastTaskNumber: 1 })

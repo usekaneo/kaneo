@@ -1,42 +1,19 @@
-import { describe, expect, it } from "vite-plus/test";
-import type { InstalledPlugin } from "@/types/plugin";
+import { defineWeb } from "@kaneo/plugin-sdk/web";
+import { expect, it } from "vite-plus/test";
+import { loadedPluginsFixture } from "./loaded-plugins-fixture";
 import { pluginsForWorkspace } from "./plugins-for-workspace";
-import { type RuntimePlugin, toRuntimePlugins } from "./select-contributions";
 
-function installed(id: string): InstalledPlugin {
-  return {
-    id,
-    name: id,
-    packageName: id,
-    version: "1.0.0",
-    description: null,
-    official: false,
-    settings: {},
-    web: { entry: `/plugins/${id}/assets/index.js?v=1.0.0`, styles: null },
-    workspace: { enabled: true, settings: {}, configuredSecrets: [] },
-  };
-}
+const plugin = { id: "gantt", definition: defineWeb({}) };
+const local = loadedPluginsFixture("ws-b", [plugin]);
 
-const gantt = toRuntimePlugins([installed("gantt")], "ws-b", {});
+it("excludes stale runtime plugins even when the record belongs to the route", () => {
+  const stale = loadedPluginsFixture("ws-a", [plugin]);
+  expect(pluginsForWorkspace([...stale, ...local], "ws-b", "ws-b")).toEqual(
+    local,
+  );
+});
 
-function ids(plugins: readonly RuntimePlugin[]): string[] {
-  return plugins.map((runtime) => runtime.plugin.id);
-}
-
-describe("pluginsForWorkspace", () => {
-  it("keeps the workspace's plugins for a record it owns", () => {
-    expect(ids(pluginsForWorkspace(gantt, "ws-b", "ws-b"))).toEqual(["gantt"]);
-  });
-
-  it("drops every plugin for a record owned by another workspace", () => {
-    expect(pluginsForWorkspace(gantt, "ws-b", "ws-a")).toEqual([]);
-  });
-
-  it("drops every plugin while the owner is unknown", () => {
-    expect(pluginsForWorkspace(gantt, "ws-b", undefined)).toEqual([]);
-  });
-
-  it("drops plugins scoped to a different workspace than the route", () => {
-    expect(pluginsForWorkspace(gantt, "ws-a", "ws-a")).toEqual([]);
-  });
+it("withholds plugins until the record owner matches the route", () => {
+  expect(pluginsForWorkspace(local, "ws-b", undefined)).toEqual([]);
+  expect(pluginsForWorkspace(local, "ws-b", "ws-a")).toEqual([]);
 });

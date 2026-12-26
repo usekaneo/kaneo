@@ -27,12 +27,14 @@ import { UserAvatarField } from "./user-avatar-field";
 type EditUserDialogProps = {
   user: AdminUser | null;
   currentUserId: string | undefined;
+  canChangeEmail: boolean;
   onClose: () => void;
 };
 
 export function EditUserDialog({
   user,
   currentUserId,
+  canChangeEmail,
   onClose,
 }: EditUserDialogProps) {
   const { t } = useTranslation();
@@ -114,6 +116,7 @@ export function EditUserDialog({
                   id="admin-user-email"
                   name="email"
                   type="email"
+                  readOnly={!canChangeEmail}
                   required
                   value={values.email}
                   onChange={(event) =>

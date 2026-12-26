@@ -64,7 +64,6 @@ describe("server-side auth CAPTCHA enforcement", () => {
   beforeEach(async () => {
     await resetTestDatabase();
     vi.spyOn(email, "isSmtpConfigured").mockReturnValue(true);
-    await createWorkspaceMember();
     vi.stubEnv("TURNSTILE_SECRET_KEY", "test-only-secret");
   });
   afterEach(() => {
@@ -72,26 +71,24 @@ describe("server-side auth CAPTCHA enforcement", () => {
     vi.unstubAllGlobals();
   });
 
-  it.each(endpoints)("rejects token-free calls to %s", async (path, body) => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
-    expect((await post(path, body)).status).toBe(403);
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(await db.select().from(schema.userTable)).toHaveLength(1);
-    expect(await db.select().from(schema.verificationTable)).toHaveLength(0);
-  });
-
   it.each(endpoints)(
-    "verifies before any account/mail/provider action at %s",
+    "rejects missing and invalid tokens before any account/mail/provider action at %s",
     async (path, body) => {
+      await createWorkspaceMember();
       const fetchMock = vi.fn(
         async () => new Response(JSON.stringify({ success: false })),
       );
       vi.stubGlobal("fetch", fetchMock);
+      expect((await post(path, body)).status).toBe(403);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(await db.select().from(schema.userTable)).toHaveLength(1);
+      expect(await db.select().from(schema.verificationTable)).toHaveLength(0);
+
       expect((await post(path, body, "invalid-token")).status).toBe(403);
       expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      expect(fetchMock).toHaveBeenCalledWith(
         "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+        expect.objectContaining({ method: "POST" }),
       );
       expect(await db.select().from(schema.userTable)).toHaveLength(1);
       expect(await db.select().from(schema.verificationTable)).toHaveLength(0);
@@ -99,6 +96,7 @@ describe("server-side auth CAPTCHA enforcement", () => {
   );
 
   it("permits one verified guest request and rejects a replay response", async () => {
+    await createWorkspaceMember();
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(
@@ -129,12 +127,12 @@ describe("server-side auth CAPTCHA enforcement", () => {
   });
 
   it("does not exempt password bootstrap from configured CAPTCHA", async () => {
-    await resetTestDatabase();
-    expect((await post("/sign-up/email", endpoints[0][1])).status).toBe(403);
+    expect((await post("/sign-up/email", endpoints[1][1])).status).toBe(403);
     expect(await db.select().from(schema.userTable)).toHaveLength(0);
   });
 
   it("does not redeem a second token at an OAuth callback", async () => {
+    await createWorkspaceMember();
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     const response = await createApp().app.request(

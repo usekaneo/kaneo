@@ -48,7 +48,7 @@ export function mapRelations(issues: JiraIssue[]): RelationsResult {
   return { relations, external: external.size };
 }
 
-export function isBlocksLink(link: JiraIssueLink): boolean {
+function isBlocksLink(link: JiraIssueLink): boolean {
   const name = link.type?.name?.trim().toLowerCase();
   const outward = link.type?.outward?.trim().toLowerCase();
   return name === "blocks" || outward === "blocks";

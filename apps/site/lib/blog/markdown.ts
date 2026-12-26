@@ -32,7 +32,13 @@ function escapeAttribute(value: string) {
 }
 
 function isExternal(href: string) {
-  return /^https?:\/\//.test(href) && !href.startsWith("https://kaneo.app");
+  const origin = "https://kaneo.app";
+  const url = URL.parse(href, origin);
+  return (
+    url &&
+    (url.protocol === "https:" || url.protocol === "http:") &&
+    url.origin !== origin
+  );
 }
 
 /**
@@ -44,7 +50,7 @@ export function renderMarkdown(markdown: string): {
   toc: TocEntry[];
 } {
   const toc: TocEntry[] = [];
-  const seen = new Map<string, number>();
+  const seen = new Set<string>();
   const instance = new Marked({ gfm: true, breaks: false });
 
   instance.use({
@@ -53,9 +59,10 @@ export function renderMarkdown(markdown: string): {
         const inline = this.parser.parseInline(token.tokens);
         const text = stripTags(inline);
         const base = slugify(text);
-        const count = seen.get(base) ?? 0;
-        seen.set(base, count + 1);
-        const id = count === 0 ? base : `${base}-${count + 1}`;
+        let id = base;
+        let suffix = 2;
+        while (seen.has(id)) id = `${base}-${suffix++}`;
+        seen.add(id);
 
         if (token.depth === 2 || token.depth === 3) {
           toc.push({ id, text, depth: token.depth });

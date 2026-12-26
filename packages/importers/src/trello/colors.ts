@@ -1,4 +1,4 @@
-export const TRELLO_LABEL_COLORS: Readonly<Record<string, string>> = {
+const TRELLO_LABEL_COLORS: Readonly<Record<string, string>> = {
   green: "#4bce97",
   yellow: "#f5cd47",
   orange: "#fea362",

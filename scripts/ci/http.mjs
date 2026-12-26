@@ -14,15 +14,18 @@ export function localOrigin(value) {
   assert.equal(url.pathname, "/");
   return url.origin;
 }
-export async function ready(origin) {
-  localOrigin(origin);
+export async function ready(value) {
+  const origin = localOrigin(value);
   for (let attempt = 0; attempt < 90; attempt++) {
     try {
       const response = await fetch(`${origin}/api/health`, {
+        redirect: "error",
         signal: AbortSignal.timeout(2000),
       });
       if (response.ok && (await response.json()).status === "ok") return;
-    } catch {}
+    } catch {
+      // The gateway can accept connections before the API is ready.
+    }
     await setTimeout(1000);
   }
   throw new Error(`API did not become healthy at ${origin}`);
@@ -59,10 +62,11 @@ export class Client {
   }
   async json(path, method = "GET", body = undefined) {
     const response = await this.response(path, { method, body });
-    assert.ok(
-      response.ok,
-      `${method} ${path}: ${response.status} ${await response.clone().text()}`,
-    );
+    if (!response.ok) {
+      assert.fail(
+        `${method} ${path}: ${response.status} ${await response.text()}`,
+      );
+    }
     return response.json();
   }
   async signup(label) {

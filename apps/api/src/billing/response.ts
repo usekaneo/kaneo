@@ -1,6 +1,6 @@
 import { nullableResponseTimestamp, z } from "../openapi";
 
-export const billingEntitlementSchema = z
+const billingEntitlementSchema = z
   .object({
     active: z.boolean().openapi({
       description: "Whether the workspace currently has paid-tier access.",

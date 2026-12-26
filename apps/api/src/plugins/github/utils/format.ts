@@ -1,7 +1,3 @@
-export function formatIssueTitle(taskTitle: string): string {
-  return taskTitle;
-}
-
 export function formatIssueBody(
   taskDescription: string | null,
   taskId: string,
@@ -16,10 +12,6 @@ export function formatIssueBody(
 
 ---
 <sub>Task: ${taskId}</sub>`;
-}
-
-export function formatSyncComment(taskId: string): string {
-  return `Task: ${taskId}`;
 }
 
 export function getLabelsForIssue(

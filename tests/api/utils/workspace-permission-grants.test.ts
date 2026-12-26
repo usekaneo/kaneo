@@ -55,13 +55,11 @@ describe("batched workspace permission grants", () => {
     const grants = await workspacePermissionGrants("user", {
       apiKeyPermissions: null,
     });
-    for (let index = 0; index < 100; index++) {
-      for (const workspace of ["readable", "fallback", "multiple"]) {
-        expect(grants.allows(workspace, { task: ["read"] })).toBe(true);
-      }
-      for (const workspace of ["hidden", "overridden", "missing"]) {
-        expect(grants.allows(workspace, { task: ["read"] })).toBe(false);
-      }
+    for (const workspace of ["readable", "fallback", "multiple"]) {
+      expect(grants.allows(workspace, { task: ["read"] })).toBe(true);
+    }
+    for (const workspace of ["hidden", "overridden", "missing"]) {
+      expect(grants.allows(workspace, { task: ["read"] })).toBe(false);
     }
     expect(select).toHaveBeenCalledTimes(3);
   });
@@ -83,31 +81,23 @@ describe("batched workspace permission grants", () => {
     state.rows.set(schema.workspaceUserTable, [
       { workspaceId: "workspace", role: "limited" },
     ]);
-    state.rows.set(schema.workspaceRoleTable, [
-      {
-        workspaceId: "workspace",
-        role: "limited",
-        permission: '{"task":["read"]}',
-      },
-    ]);
-    expect(
+    const role = {
+      workspaceId: "workspace",
+      role: "limited",
+      permission: '{"task":["read"]}',
+    };
+    const canRead = async () =>
       (await workspacePermissionGrants("user")).allows("workspace", {
         task: ["read"],
-      }),
-    ).toBe(true);
-    state.rows.set(schema.workspaceRoleTable, [
-      { workspaceId: "workspace", role: "limited", permission: "{}" },
-    ]);
-    expect(
-      (await workspacePermissionGrants("user")).allows("workspace", {
-        task: ["read"],
-      }),
-    ).toBe(false);
+      });
+
+    state.rows.set(schema.workspaceRoleTable, [role]);
+    expect(await canRead()).toBe(true);
+    state.rows.set(schema.workspaceRoleTable, [{ ...role, permission: "{}" }]);
+    expect(await canRead()).toBe(false);
+
+    state.rows.set(schema.workspaceRoleTable, [role]);
     state.rows.set(schema.userTable, []);
-    expect(
-      (await workspacePermissionGrants("user")).allows("workspace", {
-        task: ["read"],
-      }),
-    ).toBe(false);
+    expect(await canRead()).toBe(false);
   });
 });

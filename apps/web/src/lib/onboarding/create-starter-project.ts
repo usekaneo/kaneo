@@ -1,24 +1,28 @@
 import createProject from "@/fetchers/project/create-project";
 import importTasks, { type TaskToImport } from "@/fetchers/task/import-tasks";
-import generateProjectSlug from "@/lib/generate-project-id";
-
-export const FALLBACK_PROJECT_SLUG = "PRJ";
 
 export async function createStarterProject({
   workspaceId,
   name,
+  slug,
   tasks,
 }: {
   workspaceId: string;
   name: string;
+  slug: string;
   tasks: TaskToImport[];
 }) {
-  const project = await createProject({
+  const { id } = await createProject({
     name,
-    slug: generateProjectSlug(name) || FALLBACK_PROJECT_SLUG,
+    slug,
     workspaceId,
     icon: "Layout",
   });
-  await importTasks(project.id, tasks).catch(() => undefined);
-  return project.id;
+  // The project already exists even if the import response never arrives.
+  try {
+    const { results } = await importTasks(id, tasks);
+    return { id, results };
+  } catch {
+    return { id, results: null };
+  }
 }

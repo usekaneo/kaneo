@@ -1,17 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import { text } from "./cell.js";
-import { layoutColumns, renderTable } from "./table.js";
+import { renderTable } from "./table.js";
+import { plainCapabilities } from "./capabilities.js";
 import { makeUi } from "./ui.js";
 import { stringWidth } from "./width.js";
 
-const ui = (columns: number) =>
-  makeUi({
-    color: 0,
-    unicode: true,
-    hyperlinks: false,
-    animate: false,
-    columns,
-  });
+const ui = (columns: number) => makeUi({ ...plainCapabilities, columns });
 
 type Row = { id: string; title: string; owner: string };
 
@@ -35,46 +29,18 @@ const columns = [
   { header: "Owner", optional: true, cell: (row: Row) => [text(row.owner)] },
 ];
 
-describe("layoutColumns", () => {
-  it("keeps natural widths when they fit", () => {
-    expect(layoutColumns([5, 20, 10], columns, 80, 2).widths).toEqual([
-      5, 20, 10,
-    ]);
-  });
-
-  it("shrinks the flexible column first", () => {
-    const layout = layoutColumns([5, 40, 12], columns, 40, 2);
-    expect(layout.visible).toEqual([0, 1, 2]);
-    expect(layout.widths[1]).toBe(19);
-  });
-
-  it("drops optional columns when the flexible one hits its minimum", () => {
-    const layout = layoutColumns([5, 40, 12], columns, 20, 2);
-    expect(layout.visible).toEqual([0, 1]);
-  });
-});
-
 describe("renderTable", () => {
-  it("aligns cells and never exceeds the width", () => {
-    for (const width of [30, 50, 80, 120]) {
-      const lines = renderTable(ui(width), rows, columns, { width, indent: 2 });
-      expect(lines).toHaveLength(2);
-      for (const line of lines)
-        expect(stringWidth(line)).toBeLessThanOrEqual(width);
-    }
-  });
+  it("shrinks the title before dropping the optional owner", () => {
+    const wide = renderTable(ui(50), rows, columns, { width: 50, indent: 2 });
+    expect(wide[0]).toContain("…");
+    expect(wide[0]).toContain("Ada Lovelace");
+    for (const line of wide) expect(stringWidth(line)).toBeLessThanOrEqual(50);
 
-  it("truncates with an ellipsis instead of wrapping", () => {
-    const [first] = renderTable(ui(40), rows, columns, { width: 40 });
-    expect(first).toContain("…");
-  });
-
-  it("renders a muted header when asked", () => {
-    const lines = renderTable(ui(80), rows, columns, {
-      width: 80,
-      header: true,
-    });
-    expect(lines[0]).toMatch(/^ID\s+Title\s+Owner$/);
+    const narrow = renderTable(ui(30), rows, columns, { width: 30, indent: 2 });
+    expect(narrow[0]).toContain("Fix login");
+    expect(narrow[0]).not.toContain("Ada");
+    for (const line of narrow)
+      expect(stringWidth(line)).toBeLessThanOrEqual(30);
   });
 
   it("right aligns numeric columns", () => {

@@ -1,6 +1,7 @@
 import { SitePage } from "@/components/landing/site-page";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { PageIntro } from "@/components/landing/page-intro";
 import { BlogIndex } from "@/components/landing/blog-index";
 import { breadcrumbJsonLd, JsonLd } from "@/components/landing/json-ld";
 import {
@@ -23,7 +24,7 @@ export async function generateMetadata({
   params: Promise<Params>;
 }): Promise<Metadata> {
   const { category: slug } = await params;
-  const category = categories[slug];
+  const category = categories.get(slug);
   if (!category) return {};
 
   return withSocialMetadata({
@@ -35,13 +36,25 @@ export async function generateMetadata({
 
 export default async function Page({ params }: { params: Promise<Params> }) {
   const { category: slug } = await params;
-  const category = categories[slug];
+  const category = categories.get(slug);
   if (!category) notFound();
 
   const posts = getPostsByCategory(category.slug);
 
   return (
-    <SitePage>
+    <SitePage
+      header={
+        <PageIntro
+          description={category.description}
+          eyebrow={
+            <a href="/blog" className="hover:underline">
+              Blog
+            </a>
+          }
+          title={category.name}
+        />
+      }
+    >
       <JsonLd
         data={breadcrumbJsonLd([
           { name: "Kaneo", path: "/" },
@@ -52,10 +65,7 @@ export default async function Page({ params }: { params: Promise<Params> }) {
       <BlogIndex
         activeSlug={category.slug}
         categories={getUsedCategories()}
-        description={category.description}
-        eyebrow="Blog"
         posts={posts}
-        title={category.name}
       />
     </SitePage>
   );

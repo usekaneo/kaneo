@@ -10,7 +10,7 @@ export const adminUserApiKeyParam = z.object({ userId: id, apiKeyId: id });
 
 const isoTimestamp = z.string().openapi({ format: "date-time" });
 
-export const adminApiKeySchema = z
+const adminApiKeySchema = z
   .object({
     id: z.string(),
     name: z.string().nullable(),

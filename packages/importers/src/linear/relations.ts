@@ -1,12 +1,12 @@
 import type { ImportedRelation, ImportedRelationType } from "../types.js";
 import type { LinearIssue } from "./client.js";
 
-const RELATION_TYPES: Record<string, ImportedRelationType> = {
-  blocks: "blocks",
-  related: "related",
-  similar: "related",
-  duplicate: "related",
-};
+const RELATION_TYPES = new Map<string, ImportedRelationType>([
+  ["blocks", "blocks"],
+  ["related", "related"],
+  ["similar", "related"],
+  ["duplicate", "related"],
+]);
 
 export function mapRelations(issues: LinearIssue[]): ImportedRelation[] {
   const issueIds = new Set(issues.map((issue) => issue.id));
@@ -33,7 +33,7 @@ export function mapRelations(issues: LinearIssue[]): ImportedRelation[] {
   for (const issue of issues) {
     if (issue.parent) add(issue.parent.id, issue.id, "subtask");
     for (const relation of issue.relations.nodes) {
-      const type = RELATION_TYPES[relation.type];
+      const type = RELATION_TYPES.get(relation.type);
       if (type && relation.relatedIssue) {
         add(issue.id, relation.relatedIssue.id, type);
       }

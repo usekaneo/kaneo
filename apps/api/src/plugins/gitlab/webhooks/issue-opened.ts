@@ -2,6 +2,11 @@ import { acceptsIssue } from "../../sync/rules";
 import { importIssueLabels } from "../../sync/issue-labels";
 import { canSyncTask } from "../../sync/eligibility";
 import { createIssueWrite } from "../../sync/dispatch-issue-write";
+import {
+  deferBusyIssueOpen,
+  type DeferredOpen,
+  matchesDeferredOpen,
+} from "../../sync/wait-for-issue-creation";
 import { and, eq } from "drizzle-orm";
 import db from "../../../database";
 import {
@@ -25,16 +30,15 @@ import type { GitlabConfig } from "../config";
 import { findAllIntegrationsByGitlabProject } from "../services/integration-lookup";
 import { createGitlabClient } from "../utils/gitlab-api";
 import { taskDescriptionFromIssue } from "../utils/issue-description";
-import { addLabelsToIssueGitlab } from "../utils/labels";
+import { updateIssueLabelsGitlab } from "../utils/labels";
 import type {
   GitlabWebhookLabel,
   GitlabWebhookProject,
   GitlabWebhookUser,
 } from "../utils/payload";
 import { labelTitles } from "../utils/payload";
-import { resolveTargetStatus } from "../utils/resolve-column";
+import { resolveWorkflowColumnSlug } from "../../sync/resolve-workflow-column";
 import { withSyncedNoteId } from "../utils/synced-notes";
-import { baseUrlFromProjectWebUrl } from "../utils/webhook-project";
 
 type IssueOpenedPayload = {
   user?: GitlabWebhookUser | null;
@@ -54,6 +58,7 @@ type IssueOpenedPayload = {
 export async function handleGitlabIssueOpened(
   payload: IssueOpenedPayload,
   integrationId?: string,
+  deferred?: DeferredOpen,
 ) {
   const issue = payload.object_attributes;
   const { project } = payload;
@@ -63,17 +68,8 @@ export async function handleGitlabIssueOpened(
     return;
   }
 
-  const baseUrl = baseUrlFromProjectWebUrl(
-    project.web_url,
-    project.path_with_namespace,
-  );
-  if (!baseUrl) {
-    return;
-  }
-
   const integrations = await findAllIntegrationsByGitlabProject(
-    baseUrl,
-    project.path_with_namespace,
+    project,
     integrationId,
   );
 
@@ -85,17 +81,9 @@ export async function handleGitlabIssueOpened(
   const author = payload.user?.username ?? payload.user?.name;
 
   for (const integration of integrations) {
+    if (deferred && !matchesDeferredOpen(integration, deferred)) continue;
     if (!acceptsIssue(integration.config, payload.labels)) continue;
-    let config: GitlabConfig;
-    try {
-      config = JSON.parse(integration.config) as GitlabConfig;
-    } catch (error) {
-      console.error("Invalid GitLab config for integration", {
-        integrationId: integration.id,
-        error,
-      });
-      continue;
-    }
+    const config = JSON.parse(integration.config) as GitlabConfig;
     const projectId = integration.projectId;
     const closed = issue.state === "closed";
 
@@ -110,6 +98,7 @@ export async function handleGitlabIssueOpened(
         .for("update");
       if (
         !current?.isActive ||
+        current.projectId !== integration.projectId ||
         current.config !== integration.config ||
         !acceptsIssue(current.config, payload.labels)
       )
@@ -118,8 +107,13 @@ export async function handleGitlabIssueOpened(
         await findExternalLink(integration.id, "issue", String(issue.iid), tx)
       )
         return null;
-      const resolvedStatus = await resolveTargetStatus(
+      if (
+        await deferBusyIssueOpen(tx, integration, issue.iid, issue.description)
+      )
+        return null;
+      const resolvedStatus = await resolveWorkflowColumnSlug(
         projectId,
+        "gitlab",
         closed ? "issue_closed" : "issue_opened",
         closed ? "done" : status || "to-do",
         tx,
@@ -237,11 +231,10 @@ export async function handleGitlabIssueOpened(
       }
 
       if (labelsToAdd.length > 0) {
-        await addLabelsToIssueGitlab(
+        await updateIssueLabelsGitlab(
           config,
           issue.iid,
-          labelsToAdd,
-          true,
+          { add: labelsToAdd },
           write,
         );
       }

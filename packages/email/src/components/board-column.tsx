@@ -1,10 +1,8 @@
 import { Text } from "react-email";
-import React from "react";
+import type { ReactNode } from "react";
 import { Section } from "./section";
 import { ThemedImg } from "./themed-img";
 import { colors, shadow } from "./tokens";
-
-void React;
 
 export type BoardColumnIcon =
   | "circle"
@@ -18,7 +16,7 @@ type BoardColumnProps = {
   name: string;
   icon?: BoardColumnIcon;
   count?: number;
-  children: React.ReactNode;
+  children: ReactNode;
 };
 
 export function BoardColumn({

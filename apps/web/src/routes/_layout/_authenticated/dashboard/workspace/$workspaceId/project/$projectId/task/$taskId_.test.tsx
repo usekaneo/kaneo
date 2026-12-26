@@ -33,6 +33,9 @@ const m = vi.hoisted(() => {
   });
   return {
     taskId: "parent",
+    navigate: vi.fn(),
+    isFetching: false,
+    isError: false,
     tasks: {
       parent: task({
         id: "parent",
@@ -53,23 +56,14 @@ const m = vi.hoisted(() => {
         status: "to-do",
         priority: "low",
       }),
-      sibling: task({
-        id: "sibling",
-        number: 3,
-        title: "Sibling",
-        status: "to-do",
-        priority: "high",
-      }),
     } as Record<string, Record<string, unknown>>,
     labels: {
       parent: [{ id: "l1", name: "parent-label", color: "#ff0000" }],
       subtask: [{ id: "l2", name: "subtask-label", color: "#00ff00" }],
-      sibling: [],
     } as Record<string, { id: string; name: string; color: string }[]>,
     customFieldValues: {
       parent: [{ fieldId: "billable", value: "false" }],
       subtask: [{ fieldId: "billable", value: "false" }],
-      sibling: [{ fieldId: "billable", value: "false" }],
     } as Record<string, { fieldId: string; value: string }[]>,
     updateTitle: vi.fn(),
     setCustomFieldValue: vi.fn(),
@@ -85,7 +79,7 @@ vi.mock("@tanstack/react-router", () => ({
       taskId: m.taskId,
     }),
   }),
-  useNavigate: () => vi.fn(),
+  useNavigate: () => m.navigate,
   Link: ({ children }: { children: ReactNode }) => <a href="/">{children}</a>,
 }));
 vi.mock("react-i18next", () => ({
@@ -103,7 +97,8 @@ vi.mock("@/hooks/queries/task/use-get-task", () => ({
   default: (taskId: string) => ({
     data: m.tasks[taskId],
     isLoading: false,
-    isError: false,
+    isFetching: m.isFetching,
+    isError: m.isError,
   }),
 }));
 vi.mock("@/hooks/queries/project/use-get-project", () => ({
@@ -278,13 +273,9 @@ const rail = () => screen.getByRole("complementary");
 const billable = () =>
   within(rail()).getByRole("checkbox", { name: "Billable" });
 
-const switches = [
-  ["a subtask", "its parent", "subtask", "parent"],
-  ["a parent", "its subtask", "parent", "subtask"],
-  ["a subtask", "its sibling", "subtask", "sibling"],
-] as const;
-
 beforeEach(() => {
+  m.isFetching = false;
+  m.isError = false;
   m.updateTitle.mockResolvedValue(undefined);
   m.setCustomFieldValue.mockReturnValue(new Promise(() => {}));
 });
@@ -294,6 +285,45 @@ afterEach(() => {
   vi.clearAllMocks();
   vi.useRealTimers();
 });
+
+it.each(["allowed", "denied"])(
+  "follows an old issue link only after access is confirmed (%s)",
+  async (access) => {
+    m.taskId = "moved";
+    m.tasks.moved = {
+      ...m.tasks.parent,
+      id: "moved",
+      projectId: "destination",
+      workspaceId: "current",
+    };
+    m.isFetching = true;
+    const client = new QueryClient();
+    const page = () => (
+      <QueryClientProvider client={client}>
+        <TaskPage />
+      </QueryClientProvider>
+    );
+    const view = render(page());
+    expect(m.navigate).not.toHaveBeenCalled();
+    m.isError = access === "denied";
+    m.isFetching = false;
+    await act(async () => {
+      view.rerender(page());
+    });
+    if (m.isError) expect(m.navigate).not.toHaveBeenCalled();
+    else
+      expect(m.navigate).toHaveBeenCalledWith({
+        to: "/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId",
+        params: {
+          workspaceId: "current",
+          projectId: "destination",
+          taskId: "moved",
+        },
+        replace: true,
+      });
+    expect(screen.queryByDisplayValue("Parent task")).toBeNull();
+  },
+);
 
 describe("task page switching tasks in place (#2149)", () => {
   it("shows the parent's properties after coming back from a subtask", async () => {
@@ -311,57 +341,45 @@ describe("task page switching tasks in place (#2149)", () => {
     expect(screen.getByDisplayValue("Parent task")).toBeInTheDocument();
   });
 
-  it.each(switches)(
-    "does not show an unsaved custom field value from %s on %s",
-    async (_from, _to, fromId, toId) => {
-      const page = await openTask(fromId);
-      fireEvent.click(billable());
-      expect(billable()).toHaveAttribute("aria-checked", "true");
+  it("clears an unsaved custom field when switching tasks", async () => {
+    const page = await openTask("subtask");
+    fireEvent.click(billable());
+    expect(billable()).toHaveAttribute("aria-checked", "true");
 
-      page.navigateTo(toId);
+    page.navigateTo("parent");
 
-      expect(billable()).toHaveAttribute("aria-checked", "false");
-    },
-  );
+    expect(billable()).toHaveAttribute("aria-checked", "false");
+  });
 
-  it.each(switches)(
-    "saves a title typed in %s to that task after moving to %s",
-    async (_from, _to, fromId, toId) => {
-      const page = await openTask(fromId);
-      vi.useFakeTimers();
-      fireEvent.change(
-        screen.getByDisplayValue(String(m.tasks[fromId].title)),
-        {
-          target: { value: "Edited title" },
-        },
-      );
+  it("saves a pending title to the original task after switching", async () => {
+    const page = await openTask("parent");
+    vi.useFakeTimers();
+    fireEvent.change(screen.getByDisplayValue("Parent task"), {
+      target: { value: "Edited  task\n  title\r\nhere" },
+    });
 
-      page.navigateTo(toId);
-      await act(async () => {
-        vi.advanceTimersByTime(800);
-      });
+    page.navigateTo("subtask");
+    await act(async () => {
+      vi.advanceTimersByTime(800);
+    });
 
-      expect(m.updateTitle).toHaveBeenCalledTimes(1);
-      expect(m.updateTitle).toHaveBeenCalledWith(
-        expect.objectContaining({ id: fromId, title: "Edited title" }),
-      );
-      expect(
-        screen.getByDisplayValue(String(m.tasks[toId].title)),
-      ).toBeInTheDocument();
-    },
-  );
+    expect(m.updateTitle).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        id: "parent",
+        title: "Edited  task title here",
+      }),
+    );
+    expect(screen.getByDisplayValue("Subtask")).toBeInTheDocument();
+  });
 
-  it.each(switches)(
-    "does not carry a comment draft from %s to %s",
-    async (_from, _to, fromId, toId) => {
-      const page = await openTask(fromId);
-      fireEvent.change(screen.getByRole("textbox", { name: "Comment" }), {
-        target: { value: "Draft comment" },
-      });
+  it("does not carry a comment draft to another task", async () => {
+    const page = await openTask("subtask");
+    fireEvent.change(screen.getByRole("textbox", { name: "Comment" }), {
+      target: { value: "Draft comment" },
+    });
 
-      page.navigateTo(toId);
+    page.navigateTo("parent");
 
-      expect(screen.getByRole("textbox", { name: "Comment" })).toHaveValue("");
-    },
-  );
+    expect(screen.getByRole("textbox", { name: "Comment" })).toHaveValue("");
+  });
 });

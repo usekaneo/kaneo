@@ -39,65 +39,38 @@ const renderPanel = () =>
     </ShortcutTestWrapper>,
   );
 
-const hasRow = (label: string) =>
-  screen
-    .queryAllByRole("listitem")
-    .some((row) => row.textContent?.startsWith(label));
-
-const search = () =>
-  screen.getByLabelText("navigation:shortcuts.searchPlaceholder");
-
 describe("ShortcutsPanel", () => {
-  it("opens with ? and lists the catalog by section", async () => {
+  it("opens with ?, filters by key name, then clears and closes with Escape", async () => {
     renderPanel();
     fireEvent.keyDown(document.body, {
       key: "?",
       code: "Slash",
       shiftKey: true,
     });
-    expect(
-      await screen.findByText("navigation:shortcuts.categories.navigation"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("navigation:shortcuts.items.goToInbox"),
-    ).toBeInTheDocument();
-  });
-
-  it("filters by label and by key name", async () => {
-    useShortcutsPanelStore.setState({ open: true });
-    renderPanel();
-    fireEvent.change(
-      await screen.findByLabelText("navigation:shortcuts.searchPlaceholder"),
-      {
-        target: { value: "inbox" },
-      },
-    );
-    expect(hasRow("navigation:shortcuts.items.goToInbox")).toBe(true);
-    expect(hasRow("navigation:shortcuts.items.createTask")).toBe(false);
-
-    fireEvent.change(search(), { target: { value: "ctrl" } });
-    expect(hasRow("navigation:shortcuts.items.openCommandMenu")).toBe(true);
-    expect(hasRow("navigation:shortcuts.items.createTask")).toBe(false);
-  });
-
-  it("clears the search on the first Escape and closes on the second", async () => {
-    useShortcutsPanelStore.setState({ open: true });
-    renderPanel();
     const input = await screen.findByLabelText(
       "navigation:shortcuts.searchPlaceholder",
     );
-    fireEvent.change(input, { target: { value: "inbox" } });
+    fireEvent.change(input, { target: { value: " Backspace " } });
+    expect(
+      screen.getByText("navigation:shortcuts.items.deleteTask"),
+    ).toBeVisible();
+    expect(
+      screen.queryByText("navigation:shortcuts.items.createTask"),
+    ).toBeNull();
+
     fireEvent.keyDown(input, { key: "Escape" });
     await act(async () => {});
-    expect(search()).toHaveValue("");
-    expect(useShortcutsPanelStore.getState().open).toBe(true);
+    expect(input).toHaveValue("");
+    expect(
+      screen.getByText("navigation:shortcuts.items.createTask"),
+    ).toBeVisible();
 
-    fireEvent.keyDown(search(), { key: "Escape" });
+    fireEvent.keyDown(input, { key: "Escape" });
     await act(async () => {});
     expect(useShortcutsPanelStore.getState().open).toBe(false);
   });
 
-  it("lists plugin layout shortcuts while they are active", async () => {
+  it("finds active plugin shortcuts by label and sequence key", async () => {
     const unregister = shortcutRegistry.register({
       id: "plugin:gantt:timeline",
       bindings: [parseBinding("v g")],
@@ -108,13 +81,24 @@ describe("ShortcutsPanel", () => {
     useShortcutsPanelStore.setState({ open: true });
     renderPanel();
 
-    expect(await screen.findByText("Timeline")).toBeInTheDocument();
-    fireEvent.change(search(), { target: { value: "timeline" } });
-    expect(hasRow("Timeline")).toBe(true);
-    expect(hasRow("navigation:shortcuts.items.goToInbox")).toBe(false);
+    const input = await screen.findByLabelText(
+      "navigation:shortcuts.searchPlaceholder",
+    );
+    fireEvent.change(input, { target: { value: "timeline" } });
+    expect(screen.getByText("Timeline")).toBeInTheDocument();
+    expect(
+      screen.queryByText("navigation:shortcuts.items.goToInbox"),
+    ).toBeNull();
 
+    fireEvent.change(input, { target: { value: "⌫" } });
+    expect(
+      screen.getByText("navigation:shortcuts.items.deleteTask"),
+    ).toBeVisible();
+    expect(screen.queryByText("Timeline")).toBeNull();
+
+    fireEvent.change(input, { target: { value: "g" } });
+    expect(screen.getByText("Timeline")).toBeInTheDocument();
     act(() => unregister());
-    fireEvent.change(search(), { target: { value: "" } });
-    expect(hasRow("Timeline")).toBe(false);
+    expect(screen.queryByText("Timeline")).toBeNull();
   });
 });

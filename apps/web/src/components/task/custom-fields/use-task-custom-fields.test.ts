@@ -8,15 +8,17 @@ const field = {
   id: "customer",
   projectId: "project-1",
   name: "Customer",
-  type: "text",
+  type: "text" as const,
   required: false,
   defaultValue: null,
   options: null,
+  hiddenOptions: [],
   position: 0,
   createdAt: "",
   updatedAt: "",
 };
 const stored = [{ fieldId: "customer", value: "Acme" }];
+const valuesQuery = { data: stored, isSuccess: true, fetchStatus: "fetching" };
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -29,7 +31,7 @@ vi.mock(
 );
 vi.mock(
   "@/hooks/queries/custom-field/use-get-custom-field-values-by-task",
-  () => ({ default: () => ({ data: stored }) }),
+  () => ({ default: () => valuesQuery }),
 );
 vi.mock("@/hooks/mutations/custom-field/use-set-custom-field-value", () => ({
   default: () => ({ mutateAsync }),
@@ -42,31 +44,66 @@ vi.mock("@/lib/toast", () => ({
 }));
 
 afterEach(() => {
-  vi.clearAllMocks();
+  valuesQuery.data = stored;
+  valuesQuery.fetchStatus = "fetching";
+  vi.resetAllMocks();
 });
 
 describe("useTaskCustomFields", () => {
-  it("shows the new value while saving", async () => {
+  it("keeps the newer edit when a previous save fails", async () => {
+    let reject!: (error: Error) => void;
+    mutateAsync
+      .mockReturnValueOnce(
+        new Promise((_, fail) => {
+          reject = fail;
+        }),
+      )
+      .mockResolvedValueOnce({});
+    const { result } = renderHook(() =>
+      useTaskCustomFields("task-1", "project-1"),
+    );
+    let first!: Promise<void>;
+    act(() => {
+      first = result.current.save(field, "First");
+    });
+    await act(async () => {
+      await result.current.save(field, "Latest");
+      reject(new Error("First save failed"));
+      await first;
+    });
+    expect(result.current.values.customer).toBe("Latest");
+  });
+
+  it("protects a pending draft but accepts remote changes after save", async () => {
     let finish: () => void = () => {};
     mutateAsync.mockReturnValue(
       new Promise<void>((resolve) => {
         finish = resolve;
       }),
     );
-    const { result } = renderHook(() =>
+    const { result, rerender } = renderHook(() =>
       useTaskCustomFields("task-1", "project-1"),
     );
     act(() => {
-      void result.current.save(result.current.fields[0], "Globex");
+      void result.current.save(result.current.fields[0], "  Globex  ");
     });
     expect(result.current.values.customer).toBe("Globex");
     expect(mutateAsync).toHaveBeenCalledWith({
-      taskId: "task-1",
       fieldId: "customer",
       value: "Globex",
-      projectId: "project-1",
     });
+    valuesQuery.data = [{ fieldId: "customer", value: "Other tab" }];
+    valuesQuery.fetchStatus = "idle";
+    rerender();
+    expect(result.current.values.customer).toBe("Globex");
+
+    valuesQuery.fetchStatus = "fetching";
     await act(async () => finish());
+    expect(result.current.values.customer).toBe("Globex");
+    valuesQuery.data = [{ fieldId: "customer", value: "Later edit" }];
+    valuesQuery.fetchStatus = "idle";
+    rerender();
+    expect(result.current.values.customer).toBe("Later edit");
   });
 
   it("rolls back and reports when the save fails", async () => {

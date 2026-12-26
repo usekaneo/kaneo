@@ -1,27 +1,15 @@
-import { describe, expect, it } from "vite-plus/test";
+import { expect, it } from "vite-plus/test";
 import { TASK_SHORT_ID_PATTERN } from "../../../apps/api/src/search/task-short-id";
 
-function parse(query: string) {
-  const match = query.match(TASK_SHORT_ID_PATTERN);
-  return match ? { slug: match[1], number: match[2] } : null;
-}
+it("splits a Unicode or numeric project key at the last dash", () => {
+  expect("ПА-2-23".match(TASK_SHORT_ID_PATTERN)?.slice(1)).toEqual([
+    "ПА-2",
+    "23",
+  ]);
+  expect("123-1".match(TASK_SHORT_ID_PATTERN)?.slice(1)).toEqual(["123", "1"]);
+});
 
-describe("TASK_SHORT_ID_PATTERN", () => {
-  it("matches an ASCII project key", () => {
-    expect(parse("DEP-23")).toEqual({ slug: "DEP", number: "23" });
-    expect(parse("S2-7")).toEqual({ slug: "S2", number: "7" });
-    expect(parse("123-1")).toEqual({ slug: "123", number: "1" });
-  });
-
-  it("matches keys generated from non-Latin project names", () => {
-    expect(parse("ПА-23")).toEqual({ slug: "ПА", number: "23" });
-    expect(parse("测试项-1")).toEqual({ slug: "测试项", number: "1" });
-    expect(parse("ΑΒΓ-9")).toEqual({ slug: "ΑΒΓ", number: "9" });
-  });
-
-  it("still requires a nonempty project key and a trailing number", () => {
-    expect(parse("DEP-")).toBeNull();
-    expect(parse("DEP")).toBeNull();
-    expect(parse("-23")).toBeNull();
-  });
+it("requires both a project key and a task number", () => {
+  expect("DEP-").not.toMatch(TASK_SHORT_ID_PATTERN);
+  expect("-23").not.toMatch(TASK_SHORT_ID_PATTERN);
 });

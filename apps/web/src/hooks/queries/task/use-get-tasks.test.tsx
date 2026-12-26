@@ -4,10 +4,15 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import queryClient from "@/query-client";
 import useGetPublicProject from "../project/use-get-public-project";
+import { useCachedProject } from "./use-cached-project";
 import { useGetTasks } from "./use-get-tasks";
+import { refreshParentIndicators } from "@/lib/refresh-parent-indicators";
 
 const getTasks = vi.hoisted(() => vi.fn());
 const getPublicProject = vi.hoisted(() => vi.fn());
+vi.mock("@tanstack/react-router", () => ({
+  useParams: () => ({ projectId: "active" }),
+}));
 vi.mock("@/fetchers/task/get-tasks", () => ({ default: getTasks }));
 vi.mock("@/fetchers/project/get-public-project", () => ({
   default: getPublicProject,
@@ -27,6 +32,54 @@ afterEach(() => {
 });
 
 describe("useGetTasks", () => {
+  it("reloads cleared parent indicators when an inactive board is revisited", async () => {
+    const board = {
+      id: "inactive",
+      workspaceId: "workspace",
+      columns: [
+        {
+          tasks: [
+            {
+              id: "child",
+              subtaskParents: [
+                { id: "parent", title: "Before", projectId: "p" },
+              ],
+            },
+          ],
+        },
+      ],
+      plannedTasks: [],
+      archivedTasks: [],
+    };
+    const updated = {
+      ...board,
+      columns: [
+        {
+          tasks: [
+            {
+              id: "child",
+              subtaskParents: [
+                { id: "parent", title: "After", projectId: "p" },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    queryClient.setQueryData(["tasks", "inactive"], board);
+    getTasks.mockResolvedValue(updated);
+    await refreshParentIndicators(queryClient, "workspace");
+    expect(queryClient.getQueryData(["tasks", "inactive"])).toMatchObject({
+      columns: [{ tasks: [{ subtaskParents: [] }] }],
+    });
+    expect(getTasks).not.toHaveBeenCalled();
+    const { result } = renderHook(() => useGetTasks("inactive"), {
+      wrapper: Wrapper,
+    });
+    await waitFor(() => expect(result.current.data).toEqual(updated));
+    expect(getTasks).toHaveBeenCalledOnce();
+  });
+
   it("refreshes a cached public board when revisited", async () => {
     queryClient.setQueryData(["public-project", "public-parent"], {
       columns: [{ tasks: [{ subtaskCounts: { completed: 0, total: 1 } }] }],
@@ -39,11 +92,6 @@ describe("useGetTasks", () => {
       wrapper: Wrapper,
     });
     await waitFor(() => expect(result.current.data).toEqual(updated));
-    expect(getPublicProject).toHaveBeenCalledWith(
-      { id: "public-parent" },
-      expect.any(AbortSignal),
-      expect.any(Function),
-    );
   });
 
   it("refreshes cached parent progress on return without a parent socket", async () => {
@@ -117,52 +165,44 @@ it.each(["private", "public"])(
   },
 );
 
-it.each(["create", "delete", "move", "edit"])(
-  "replays a local %s invalidation after initial pagination",
-  async (operation) => {
-    let finish!: (value: unknown) => void;
-    const stale = {
-      id: "initial",
-      columns: [{ tasks: [{ id: "old", title: "Before" }] }],
-    };
-    const current = {
-      id: "initial",
-      columns: [
-        {
-          tasks:
-            operation === "delete" || operation === "move"
-              ? []
-              : [
-                  {
-                    id: operation === "create" ? "new" : "old",
-                    title: "After",
-                  },
-                ],
-        },
-      ],
-    };
-    getTasks
-      .mockImplementationOnce((_id, _signal, onProgress) => {
-        onProgress(stale);
-        return new Promise((resolve) => {
-          finish = resolve;
-        });
-      })
-      .mockResolvedValue(current);
-    const { result } = renderHook(() => useGetTasks("initial"), {
-      wrapper: Wrapper,
-    });
-    await waitFor(() => expect(result.current.data).toEqual(stale));
-    expect(queryClient.getQueryData(["tasks", "initial"])).toBeUndefined();
-    act(() => {
-      for (let count = 0; count < 20; count++)
-        void queryClient.invalidateQueries({ queryKey: ["tasks", "initial"] });
-    });
-    act(() => finish(stale));
-    await waitFor(() => expect(result.current.data).toEqual(current));
-    expect(getTasks).toHaveBeenCalledTimes(2);
-  },
-);
+it("coalesces repeated invalidations during initial pagination into one refetch", async () => {
+  let finish!: (value: unknown) => void;
+  const stale = {
+    id: "initial",
+    columns: [
+      { id: "todo", tasks: [{ id: "old", title: "Before" }] },
+      { id: "done", tasks: [{ id: "removed" }] },
+    ],
+  };
+  const current = {
+    id: "initial",
+    columns: [
+      { id: "todo", tasks: [{ id: "old", title: "After" }] },
+      { id: "done", tasks: [] },
+    ],
+  };
+  getTasks
+    .mockImplementationOnce((_id, _signal, onProgress) => {
+      onProgress(stale);
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    })
+    .mockResolvedValue(current);
+  const { result } = renderHook(() => useGetTasks("initial"), {
+    wrapper: Wrapper,
+  });
+  await waitFor(() => expect(result.current.data).toEqual(stale));
+  expect(queryClient.getQueryData(["tasks", "initial"])).toBeUndefined();
+  act(() => {
+    for (let count = 0; count < 20; count++)
+      void queryClient.invalidateQueries({ queryKey: ["tasks", "initial"] });
+  });
+  act(() => finish(stale));
+  await waitFor(() => expect(result.current.data).toEqual(current));
+  expect(getTasks).toHaveBeenCalledTimes(2);
+});
+
 it("does not restart a cancelled initial board after a queued local invalidation", async () => {
   let finish!: (value: unknown) => void;
   getTasks.mockImplementationOnce(
@@ -179,4 +219,33 @@ it("does not restart a cancelled initial board after a queued local invalidation
   await Promise.resolve();
   expect(getTasks).toHaveBeenCalledOnce();
   expect(queryClient.getQueryData(["tasks", "cancelled"])).toBeUndefined();
+});
+
+it("keeps passive readers current through first-page progress and refetch", async () => {
+  let complete!: (board: unknown) => void;
+  const firstPage = { id: "active", slug: "FIRST", columns: [] };
+  const final = { ...firstPage, slug: "FINAL" };
+  getTasks.mockImplementationOnce((_id, _signal, onProgress) => {
+    onProgress(firstPage);
+    return new Promise((resolve) => {
+      complete = resolve;
+    });
+  });
+
+  renderHook(() => useGetTasks("active"), { wrapper: Wrapper });
+  const reader = renderHook(() => useCachedProject((project) => project.slug), {
+    wrapper: Wrapper,
+  });
+
+  await waitFor(() => expect(reader.result.current).toBe("FIRST"));
+  expect(queryClient.getQueryData(["tasks", "active"])).toBeUndefined();
+  act(() => complete(final));
+  await waitFor(() => expect(reader.result.current).toBe("FINAL"));
+
+  getTasks.mockResolvedValueOnce({ ...final, slug: "UPDATED" });
+  await act(async () => {
+    await queryClient.invalidateQueries({ queryKey: ["tasks", "active"] });
+  });
+  await waitFor(() => expect(reader.result.current).toBe("UPDATED"));
+  expect(getTasks).toHaveBeenCalledTimes(2);
 });

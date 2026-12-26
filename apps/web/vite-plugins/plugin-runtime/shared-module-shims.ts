@@ -1,4 +1,4 @@
-export const PLUGIN_RUNTIME_DIRECTORY = "plugin-runtime";
+const PLUGIN_RUNTIME_DIRECTORY = "plugin-runtime";
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 
@@ -59,11 +59,11 @@ export type SharedModuleShim = {
   source: string;
 };
 
-export function sharedModuleFileName(specifier: string): string {
+function sharedModuleFileName(specifier: string): string {
   return `${specifier.replace(/^@/, "").replace(/[^A-Za-z0-9]+/g, "-")}.js`;
 }
 
-export function exportableNames(keys: Iterable<string>): string[] {
+function exportableNames(keys: Iterable<string>): string[] {
   return [...new Set(keys)]
     .filter(
       (key) =>

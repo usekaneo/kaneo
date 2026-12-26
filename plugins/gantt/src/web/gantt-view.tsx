@@ -56,25 +56,25 @@ export function GanttView({ projectId }: ProjectViewProps) {
   }, [isMobile]);
 
   const columns = project?.columns;
-  const parsedTasks = useMemo(
+  const allScheduledTasks = useMemo(
     () => scheduleTasks(allTasks, columns ?? []),
     [allTasks, columns],
   );
 
-  const scheduledTasks = useMemo(
-    () => scheduleTasks(tasks, columns ?? []),
-    [tasks, columns],
-  );
+  const scheduledTasks = useMemo(() => {
+    const visibleIds = new Set(tasks.map((task) => task.id));
+    return allScheduledTasks.filter((task) => visibleIds.has(task.id));
+  }, [tasks, allScheduledTasks]);
 
   const timeline = useMemo(
     () =>
       buildGanttTimeline(
-        parsedTasks,
+        allScheduledTasks,
         weekStartsOn,
         dayColumnWidthRem,
         requestedStart,
       ),
-    [parsedTasks, weekStartsOn, dayColumnWidthRem, requestedStart],
+    [allScheduledTasks, weekStartsOn, dayColumnWidthRem, requestedStart],
   );
 
   const todayInRange = useMemo(
@@ -116,7 +116,7 @@ export function GanttView({ projectId }: ProjectViewProps) {
         onToggleTaskRail={() => setIsTaskRailOpen((current) => !current)}
       />
 
-      {!timeline || parsedTasks.length === 0 ? (
+      {!timeline ? (
         <GanttMessage title={t("noTasks")} description={t("noTasksSubtitle")} />
       ) : scheduledTasks.length === 0 ? (
         <GanttMessage title={t("noTasksFound")} description={t("noMatches")} />

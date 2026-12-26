@@ -1,22 +1,17 @@
 import type { IntegrationPlugin } from "../types";
-import { validateTelegramConfig } from "./config";
-import {
-  handleTaskCommentCreated,
-  handleTaskCreated,
-  handleTaskDescriptionChanged,
-  handleTaskPriorityChanged,
-  handleTaskStatusChanged,
-  handleTaskTitleChanged,
-} from "./events";
+import { notificationHandlers } from "../notifications/handlers";
+import { normalizeTelegramConfig, validateTelegramConfig } from "./config";
+import { sendTelegramMessage } from "./message";
 
-export const telegramPlugin: IntegrationPlugin = {
+export const telegramPlugin = {
   type: "telegram",
   name: "Telegram",
-  onTaskCreated: handleTaskCreated,
-  onTaskStatusChanged: handleTaskStatusChanged,
-  onTaskPriorityChanged: handleTaskPriorityChanged,
-  onTaskTitleChanged: handleTaskTitleChanged,
-  onTaskDescriptionChanged: handleTaskDescriptionChanged,
-  onTaskCommentCreated: handleTaskCommentCreated,
+  ...notificationHandlers(
+    (config) =>
+      validateTelegramConfig(config).valid
+        ? normalizeTelegramConfig(config)
+        : null,
+    sendTelegramMessage,
+  ),
   validateConfig: async (config) => validateTelegramConfig(config),
-};
+} satisfies IntegrationPlugin;

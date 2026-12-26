@@ -6,7 +6,7 @@ import { boundedTaskRead } from "./bounded-read";
 
 export const BOARD_DESCRIPTION_MAX_BYTES = 64 * 1024;
 export const DESCRIPTION_CHUNK_CHARACTERS = 32 * 1024;
-export const DESCRIPTION_MATCH_PAGE_SIZE = 100;
+const DESCRIPTION_MATCH_PAGE_SIZE = 100;
 export const projectDescriptionDeferred = sql<boolean>`coalesce(octet_length(${projectTable.description}) > ${BOARD_DESCRIPTION_MAX_BYTES}, false)`;
 export const boardProjectDescription = sql<
   string | null

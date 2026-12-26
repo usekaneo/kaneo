@@ -69,7 +69,6 @@ export async function handleTaskPriorityChanged(
             repositoryName,
             issueNumber,
             add,
-            true,
             write,
           );
       },

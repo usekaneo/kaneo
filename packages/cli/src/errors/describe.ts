@@ -1,3 +1,4 @@
+import { displayHost } from "../render/links.js";
 import type { AppError } from "./errors.js";
 
 export type Failure = {
@@ -5,24 +6,16 @@ export type Failure = {
   readonly hint: string | null;
 };
 
-function host(apiUrl: string): string {
-  try {
-    return new URL(apiUrl).host;
-  } catch {
-    return apiUrl;
-  }
-}
-
 export function describeError(error: AppError): Failure {
   switch (error._tag) {
     case "NotSignedIn":
       return {
-        message: `You are not signed in to ${host(error.apiUrl)}.`,
+        message: `You are not signed in to ${displayHost(error.apiUrl)}.`,
         hint: "Run kaneo login, or set KANEO_API_KEY.",
       };
     case "SessionExpired":
       return {
-        message: `Your session for ${host(error.apiUrl)} has expired.`,
+        message: `Your session for ${displayHost(error.apiUrl)} has expired.`,
         hint: "Run kaneo login to sign in again.",
       };
     case "CredentialsRejected":
@@ -69,7 +62,7 @@ export function describeError(error: AppError): Failure {
       };
     case "ServerUnreachable":
       return {
-        message: `Could not reach ${host(error.apiUrl)} (${error.reason}).`,
+        message: `Could not reach ${displayHost(error.apiUrl)} (${error.reason}).`,
         hint: "Check your connection, or pass --api-url to use another server.",
       };
     case "UnexpectedResponse":
@@ -90,13 +83,13 @@ export function describeError(error: AppError): Failure {
     case "ProjectNotFound":
       return {
         message: error.source
-          ? `No project matches "${error.query}" (from ${error.source}) in this workspace.`
-          : `No project matches "${error.query}" in this workspace.`,
-        hint: "Run kaneo project list to see the project keys.",
+          ? `No unique project matches "${error.query}" (from ${error.source}) in this workspace.`
+          : `No unique project matches "${error.query}" in this workspace.`,
+        hint: "Run kaneo project list and use the project key or id.",
       };
     case "DeviceClientRejected":
       return {
-        message: `${host(error.apiUrl)} does not allow browser sign-in from the Kaneo CLI (client ID ${error.clientId}).`,
+        message: `${displayHost(error.apiUrl)} does not allow browser sign-in from the Kaneo CLI (client ID ${error.clientId}).`,
         hint: `Ask the server admin to add ${error.clientId} to DEVICE_AUTH_CLIENT_IDS, or use an API key with KANEO_API_KEY.`,
       };
     case "DeviceLoginDenied":

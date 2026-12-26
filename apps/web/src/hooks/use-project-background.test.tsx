@@ -12,7 +12,8 @@ import { useProjectBackground } from "./use-project-background";
 const preferences = vi.hoisted(() => ({ showProjectBackgrounds: true }));
 
 vi.mock("@/store/user-preferences", () => ({
-  useUserPreferencesStore: () => preferences,
+  useUserPreferencesStore: (select: (state: typeof preferences) => boolean) =>
+    select(preferences),
 }));
 
 describe("useProjectBackground", () => {
@@ -25,8 +26,8 @@ describe("useProjectBackground", () => {
     vi.unstubAllEnvs();
   });
 
-  it("returns a versioned API URL for board backgrounds", () => {
-    const { result } = renderHook(() =>
+  it("uses the versioned API URL until backgrounds are hidden", () => {
+    const { result, rerender } = renderHook(() =>
       useProjectBackground({
         projectId: "project-1",
         backgroundVersion: "version with spaces",
@@ -37,30 +38,20 @@ describe("useProjectBackground", () => {
     expect(result.current).toBe(
       "https://api.example.test/api/project/project-1/background?v=version%20with%20spaces",
     );
+    preferences.showProjectBackgrounds = false;
+    rerender();
+    expect(result.current).toBeNull();
   });
 
   it.each([
-    { projectId: undefined, backgroundVersion: "v1", viewMode: "board" },
     { projectId: "project-1", backgroundVersion: null, viewMode: "board" },
     { projectId: "project-1", backgroundVersion: "v1", viewMode: "list" },
-  ] as const)("returns null when the background is not applicable", (props) => {
-    const { result } = renderHook(() => useProjectBackground(props));
+  ] as const)(
+    "omits the $viewMode background for project $projectId at version $backgroundVersion",
+    (props) => {
+      const { result } = renderHook(() => useProjectBackground(props));
 
-    expect(result.current).toBeNull();
-  });
-
-  it("reacts to the background visibility preference", () => {
-    const { result, rerender } = renderHook(() =>
-      useProjectBackground({
-        projectId: "project-1",
-        backgroundVersion: "v1",
-        viewMode: "board",
-      }),
-    );
-
-    preferences.showProjectBackgrounds = false;
-    rerender();
-
-    expect(result.current).toBeNull();
-  });
+      expect(result.current).toBeNull();
+    },
+  );
 });

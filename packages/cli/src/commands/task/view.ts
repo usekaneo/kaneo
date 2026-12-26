@@ -27,7 +27,7 @@ const checkCount = (value: Option.Option<number>, flag: string) =>
       )
     : Effect.void;
 
-export const runTaskView = Effect.fn("command.task.view")(function* (options: {
+const runTaskView = Effect.fn("command.task.view")(function* (options: {
   readonly task: string;
   readonly comments: Option.Option<number>;
   readonly images: Option.Option<number>;
@@ -114,7 +114,7 @@ export const taskView = Command.make(
       Flag.withDefault(false),
     ),
   },
-  (options) => runTaskView(options),
+  runTaskView,
 ).pipe(
   Command.withDescription(
     "Show a task with its details, description, subtasks, links, fields and recent comments",

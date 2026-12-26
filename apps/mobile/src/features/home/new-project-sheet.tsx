@@ -7,7 +7,7 @@ import { Txt } from "@/components/text";
 import { Button, TextField } from "@/components/ui";
 import { api } from "@/lib/api/endpoints";
 import type { Project } from "@/lib/api/types";
-import { suggestProjectKey } from "@/lib/format";
+import { normalizeProjectKey, suggestProjectKey } from "@/lib/format";
 import { useAction } from "@/lib/query";
 
 export function NewProjectSheet({
@@ -66,14 +66,7 @@ function NewProjectForm({
         label={t("mobile:projectNew.key")}
         aside={t("mobile:projectNew.usedInTaskIDs")}
         value={effectiveKey}
-        onChangeText={(v) =>
-          setKey(
-            v
-              .toUpperCase()
-              .replace(/[^A-Z0-9]/g, "")
-              .slice(0, 5),
-          )
-        }
+        onChangeText={(v) => setKey(normalizeProjectKey(v))}
         autoCapitalize="characters"
         autoCorrect={false}
         mono

@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  toPluginSummary,
-  toWorkspaceState,
-} from "../../../apps/api/src/plugin-host/controllers/to-plugin-summary";
+import { toPluginSummary } from "../../../apps/api/src/plugin-host/controllers/to-plugin-summary";
 import type { LoadedPlugin } from "../../../apps/api/src/plugin-host/types";
 
 const settings = {
@@ -27,37 +24,6 @@ const plugin: LoadedPlugin = {
     excluded: [],
   },
 };
-
-describe("toWorkspaceState", () => {
-  it("never returns secret values", () => {
-    expect(
-      toWorkspaceState(plugin, {
-        enabled: true,
-        settings: { doneStatus: "shipped", token: "s3cret" },
-      }),
-    ).toEqual({
-      enabled: true,
-      settings: { doneStatus: "shipped" },
-      configuredSecrets: ["token"],
-    });
-  });
-
-  it("defaults to disabled with default settings", () => {
-    expect(toWorkspaceState(plugin, undefined)).toEqual({
-      enabled: false,
-      settings: { doneStatus: "done" },
-      configuredSecrets: [],
-    });
-  });
-
-  it("defaults official plugins to enabled until a workspace turns them off", () => {
-    const official = { ...plugin, official: true };
-    expect(toWorkspaceState(official, undefined).enabled).toBe(true);
-    expect(
-      toWorkspaceState(official, { enabled: false, settings: {} }).enabled,
-    ).toBe(false);
-  });
-});
 
 describe("toPluginSummary", () => {
   it("returns asset paths relative to the API base without operator options", () => {

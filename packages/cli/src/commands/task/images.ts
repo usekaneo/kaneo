@@ -15,45 +15,41 @@ import { Session } from "../../services/session.js";
 import { resolveTask } from "../../tasks/resolve-task.js";
 import { ApiLayer } from "../api-layer.js";
 
-export const runTaskImages = Effect.fn("command.task.images")(
-  function* (options: {
-    readonly task: string;
-    readonly max: Option.Option<number>;
-  }) {
-    if (Option.isSome(options.max) && options.max.value < 1) {
-      return yield* new InvalidArgument({
-        message: "--max must be 1 or more.",
-        hint: "For example: --max 3",
-      });
-    }
-    const session = yield* Session;
-    const output = yield* Output;
-    const resolved = yield* withSpinner(`Loading ${options.task.trim()}`)(
-      resolveTask(options.task),
-    );
-    const found = extractImages(resolved.task.description ?? "").map(
-      (image) => ({
-        url: absoluteImageUrl(image.url, session.apiUrl),
-        alt: image.alt,
-      }),
-    );
-    const images =
-      output.mode === "json" && Option.isSome(options.max)
-        ? found.slice(0, options.max.value)
-        : found;
-    yield* emit(images, (ui) =>
-      renderImagesHeading(ui, {
-        label: resolved.ticketId ?? resolved.task.id.slice(0, 8),
-        title: resolved.task.title,
-        url: resolved.url,
-        count: images.length,
-      }),
-    );
-    yield* renderImages(images, {
-      max: Option.getOrElse(options.max, () => DEFAULT_MAX_IMAGES),
+const runTaskImages = Effect.fn("command.task.images")(function* (options: {
+  readonly task: string;
+  readonly max: Option.Option<number>;
+}) {
+  if (Option.isSome(options.max) && options.max.value < 1) {
+    return yield* new InvalidArgument({
+      message: "--max must be 1 or more.",
+      hint: "For example: --max 3",
     });
-  },
-);
+  }
+  const session = yield* Session;
+  const output = yield* Output;
+  const resolved = yield* withSpinner(`Loading ${options.task.trim()}`)(
+    resolveTask(options.task),
+  );
+  const found = extractImages(resolved.task.description ?? "").map((image) => ({
+    url: absoluteImageUrl(image.url, session.apiUrl),
+    alt: image.alt,
+  }));
+  const images =
+    output.mode === "json" && Option.isSome(options.max)
+      ? found.slice(0, options.max.value)
+      : found;
+  yield* emit(images, (ui) =>
+    renderImagesHeading(ui, {
+      label: resolved.ticketId ?? resolved.task.id.slice(0, 8),
+      title: resolved.task.title,
+      url: resolved.url,
+      count: images.length,
+    }),
+  );
+  yield* renderImages(images, {
+    max: Option.getOrElse(options.max, () => DEFAULT_MAX_IMAGES),
+  });
+});
 
 export const taskImages = Command.make(
   "images",
@@ -68,7 +64,7 @@ export const taskImages = Command.make(
       Flag.optional,
     ),
   },
-  (options) => runTaskImages(options),
+  runTaskImages,
 ).pipe(
   Command.withDescription(
     "Show the images in a task description inline, or list their links",

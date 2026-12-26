@@ -14,11 +14,10 @@ export type Plugin = typeof Plugin.Type;
 
 const PluginList = Schema.Struct({ plugins: Schema.Array(Plugin) });
 
-export const PluginDataPurge = Schema.Struct({
+const PluginDataPurge = Schema.Struct({
   storage: Schema.Number,
   workspaces: Schema.Number,
 });
-export type PluginDataPurge = typeof PluginDataPurge.Type;
 
 export const listPlugins = Effect.fnUntraced(function* (workspaceId: string) {
   const api = yield* KaneoApi;

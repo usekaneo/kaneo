@@ -1,63 +1,55 @@
-import Image from "next/image";
-import { landing } from "@/lib/landing";
-import {
-  notificationIntegrations,
-  repositoryIntegrations,
-} from "./integrations";
-import { SectionHeading } from "./section-heading";
-import styles from "./homepage.module.css";
-
-const { integrations } = landing.homepage;
-const groups = [
-  {
-    label: integrations.repositories,
-    entries: repositoryIntegrations,
-    className: styles.repositories,
-  },
-  {
-    label: integrations.notifications,
-    entries: notificationIntegrations,
-    className: styles.notifications,
-  },
-];
+import { IntegrationLink } from "./integration-link";
 
 export function HomepageIntegrations() {
   return (
     <section
-      id="integrations"
       aria-labelledby="integrations-heading"
-      className={`${styles.wrap} ${styles.section}`}
+      className="wrap py-20 md:py-32"
+      id="integrations"
     >
-      <SectionHeading
-        id="integrations-heading"
-        title={integrations.title}
-        description={integrations.description}
-      />
-      {groups.map(({ label, entries, className }) => (
-        <div key={label}>
-          <h3 className={styles.groupLabel} data-homepage-reveal>
-            {label}
-          </h3>
-          <ul className={`${styles.integrationGrid} ${className}`}>
-            {entries.map(({ id, name }) => (
-              <li key={id} data-homepage-reveal>
-                <div className={styles.integrationIcon}>
-                  <Image
-                    src={`/images/homepage/${id}.svg`}
-                    alt=""
-                    width={24}
-                    height={24}
-                  />
-                </div>
-                <div>
-                  <strong>{name}</strong>
-                  <span>{integrations[id]}</span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+      <h2 className="sr-only" id="integrations-heading">
+        Integrations
+      </h2>
+      <p className="display text-[clamp(1.625rem,3.7vw,3.375rem)] text-foreground/45 leading-[1.22]">
+        Kaneo syncs issues with{" "}
+        <IntegrationLink
+          icon="github"
+          name="GitHub"
+          path="github/setup"
+          after=","
+        />{" "}
+        <IntegrationLink icon="gitlab" name="GitLab" path="gitlab/setup" /> and{" "}
+        <IntegrationLink
+          icon="gitea"
+          name="Gitea"
+          path="gitea/setup"
+          after="."
+        />{" "}
+        It links branches from{" "}
+        <IntegrationLink name="Tangled" path="tangled/setup" after="." /> It can
+        post updates to{" "}
+        <IntegrationLink icon="slack" name="Slack" path="slack" after="," />{" "}
+        <IntegrationLink
+          icon="discord"
+          name="Discord"
+          path="discord"
+          after=","
+        />{" "}
+        <IntegrationLink
+          icon="mattermost"
+          name="Mattermost"
+          path="mattermost"
+        />{" "}
+        or{" "}
+        <IntegrationLink
+          icon="telegram"
+          name="Telegram"
+          path="telegram"
+          after="."
+        />{" "}
+        For anything else, there are{" "}
+        <IntegrationLink name="webhooks" path="outgoing-webhooks" after="." />
+      </p>
     </section>
   );
 }

@@ -1,10 +1,14 @@
 import { and, eq } from "drizzle-orm";
 import db from "../../database";
-import { externalLinkTable, taskTable } from "../../database/schema";
+import {
+  externalLinkTable,
+  jobLeaseTable,
+  taskTable,
+} from "../../database/schema";
 import type { PluginContext, TaskCreatedEvent } from "../types";
 import { canSyncTask } from "./eligibility";
-import { isIssueInitializationPending } from "./initialize-task-issue";
-import { withSyncLease } from "./lease";
+import { canInitializeIssue } from "./initialize-task-issue";
+import { issueCreationKey, withSyncLease } from "./lease";
 
 export async function withTaskSyncCreation(
   event: TaskCreatedEvent,
@@ -12,7 +16,7 @@ export async function withTaskSyncCreation(
   create: (current: TaskCreatedEvent) => Promise<void>,
 ) {
   await withSyncLease(
-    `sync-create:${context.integrationId}:${event.taskId}`,
+    issueCreationKey(context.integrationId, event.taskId),
     () => createWithLease(event, context, create),
   );
 }
@@ -21,12 +25,31 @@ async function createWithLease(
   context: PluginContext,
   create: (current: TaskCreatedEvent) => Promise<void>,
 ) {
+  if (context.expectedIssueReceipt) {
+    const { name, owner } = context.expectedIssueReceipt;
+    const receipt = await db.query.jobLeaseTable.findFirst({
+      where: and(eq(jobLeaseTable.name, name), eq(jobLeaseTable.owner, owner)),
+      columns: { name: true },
+    });
+    if (!receipt) return;
+    const linked = await db.query.externalLinkTable.findFirst({
+      where: and(
+        eq(externalLinkTable.taskId, event.taskId),
+        eq(externalLinkTable.integrationId, context.integrationId),
+        eq(externalLinkTable.resourceType, "issue"),
+      ),
+      columns: { id: true },
+    });
+    if (linked?.id !== context.expectedIssueReceipt.initialization?.linkId)
+      return;
+  }
   if (
     !(await canSyncTask(
       event.taskId,
       context.integrationId,
       undefined,
       JSON.stringify(context.config),
+      "restore-reservation",
     ))
   )
     return;
@@ -37,7 +60,7 @@ async function createWithLease(
       eq(externalLinkTable.resourceType, "issue"),
     ),
   });
-  if (link && !isIssueInitializationPending(link)) return;
+  if (!canInitializeIssue(link, context)) return;
   const task = await db.query.taskTable.findFirst({
     where: and(
       eq(taskTable.id, event.taskId),

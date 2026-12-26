@@ -11,13 +11,11 @@ export const windowId = Math.random().toString(36).substring(2, 11);
 
 export const client = hc<AppType>(apiUrl, {
   fetch: (input: RequestInfo | URL, init?: RequestInit) => {
+    const headers = new Headers(init?.headers);
+    headers.set("X-Kaneo-Window-Id", windowId);
     return fetch(input, {
       ...init,
-      headers: {
-        ...init?.headers,
-        "Content-Type": "application/json",
-        "X-Kaneo-Window-Id": windowId,
-      },
+      headers,
       credentials: "include",
     }).catch((error) => {
       if (error instanceof TypeError && error.message.includes("fetch")) {

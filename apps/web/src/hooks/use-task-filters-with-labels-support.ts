@@ -18,6 +18,7 @@ import useGetLabelsByWorkspace from "./queries/label/use-get-labels-by-workspace
 import { useStoredState } from "./use-stored-state";
 
 const DEFAULT_FILTERS: BoardFilters = {
+  multiselectVersion: 2,
   status: null,
   priority: null,
   assignee: null,
@@ -25,12 +26,13 @@ const DEFAULT_FILTERS: BoardFilters = {
   startDate: null,
   labels: null,
   customFields: null,
+  project: null,
   negated: null,
 };
 
 const NO_IGNORED_FILTERS: ReadonlyArray<keyof BoardFilters> = [];
 
-const FILTER_KEYS: Array<keyof BoardFilters> = [
+const FILTER_KEYS: Array<Exclude<keyof BoardFilters, "multiselectVersion">> = [
   "status",
   "priority",
   "assignee",
@@ -38,6 +40,7 @@ const FILTER_KEYS: Array<keyof BoardFilters> = [
   "startDate",
   "labels",
   "customFields",
+  "project",
   "negated",
 ];
 
@@ -75,6 +78,8 @@ function normalizeFilters(raw: unknown): BoardFilters {
     }
   }
 
+  if (normalized.customFields && candidate.multiselectVersion !== 2)
+    delete normalized.multiselectVersion;
   return normalized;
 }
 
@@ -84,6 +89,11 @@ export function useTaskFiltersWithLabelsSupport(
   textQuery?: string,
   descriptionMatches?: ReadonlySet<string>,
   ignore: ReadonlyArray<keyof BoardFilters> = NO_IGNORED_FILTERS,
+  /**
+   * Cross-project views have no project to take labels from; they pass the
+   * labels of every workspace they cover.
+   */
+  crossProjectLabels?: readonly FilterLabel[],
 ) {
   const [includeSubtasksOverride, setIncludeSubtasks] = useStoredState<
     boolean | null
@@ -100,9 +110,10 @@ export function useTaskFiltersWithLabelsSupport(
     normalizeFilters,
     DEFAULT_FILTERS,
   );
-  const { data: workspaceLabels } = useGetLabelsByWorkspace(
+  const { data: projectLabels } = useGetLabelsByWorkspace(
     project?.workspaceId ?? "",
   );
+  const workspaceLabels = crossProjectLabels ?? projectLabels;
   const labels = useMemo(() => {
     if (!filters.labels?.length) return [];
     const byId = new Map<string, FilterLabel>(
@@ -140,7 +151,7 @@ export function useTaskFiltersWithLabelsSupport(
   );
   const { getValuesForTask, hasData } = customFieldValues;
 
-  const createFilterMatcher = useCallback(() => {
+  const createMatcher = useCallback(() => {
     const context = {
       query: textQuery,
       projectSlug: project?.slug,
@@ -166,30 +177,28 @@ export function useTaskFiltersWithLabelsSupport(
     matchingLabelIds,
   ]);
 
-  const createMatcher = useCallback(() => {
-    const matchesFilters = createFilterMatcher();
-    return (task: Task) =>
-      (includeSubtasks || !task.isSubtask) && matchesFilters(task);
-  }, [createFilterMatcher, includeSubtasks]);
-
   const filterTasks = useCallback(
-    (tasks: Task[]): Task[] => tasks.filter(createMatcher()),
-    [createMatcher],
+    (tasks: Task[]) => {
+      const matches = createMatcher();
+      return tasks.filter(
+        (task) => (includeSubtasks || !task.isSubtask) && matches(task),
+      );
+    },
+    [createMatcher, includeSubtasks],
   );
 
-  const filteredProject = useMemo(
+  // Hiding subtasks only removes their own rows. Nested rows still respect
+  // the other filters, which we only need to evaluate once per task.
+  const subtaskSource = useMemo(
     () => (project ? filterProjectTasks(project, createMatcher()) : null),
     [project, createMatcher],
   );
-
-  // Hiding subtasks only removes their own rows. The list still nests them
-  // under their parents, filtered like every other task.
-  const subtaskSource = useMemo(
+  const filteredProject = useMemo(
     () =>
-      includeSubtasks || !project
-        ? filteredProject
-        : filterProjectTasks(project, createFilterMatcher()),
-    [includeSubtasks, project, filteredProject, createFilterMatcher],
+      includeSubtasks || !subtaskSource
+        ? subtaskSource
+        : filterProjectTasks(subtaskSource, (task) => !task.isSubtask),
+    [includeSubtasks, subtaskSource],
   );
 
   const activeFilterCount = countActiveFilters(effectiveFilters);
@@ -238,7 +247,8 @@ export function useTaskFiltersWithLabelsSupport(
       | "assignee"
       | "dueDate"
       | "startDate"
-      | "labels",
+      | "labels"
+      | "project",
     value: string,
   ) => {
     setFilters((prev) => {
@@ -251,13 +261,6 @@ export function useTaskFiltersWithLabelsSupport(
           : setSubjectNegated(prev.negated, key, false),
       };
     });
-  };
-
-  const updateLabelFilter = (labelId: string) => {
-    setFilters((prev) => ({
-      ...prev,
-      labels: toggleFilterValue(prev.labels, labelId),
-    }));
   };
 
   const updateCustomFieldFilter = (fieldId: string, value: string) => {
@@ -297,7 +300,6 @@ export function useTaskFiltersWithLabelsSupport(
     updateFilter,
     toggleFilter,
     setNegated,
-    updateLabelFilter,
     updateCustomFieldFilter,
     filterTasks,
     filteredProject,

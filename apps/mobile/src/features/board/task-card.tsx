@@ -7,32 +7,34 @@ import { PriorityIcon } from "@/components/icons";
 import { Txt } from "@/components/text";
 import { LabelTag, Touch } from "@/components/ui";
 import type { BoardTask } from "@/lib/api/types";
-import { daysOverdue, formatDate, isOverdue, ticketId } from "@/lib/format";
+import { displayDueDate } from "@/lib/display-due-date";
+import { daysOverdue, formatDate, ticketId, today } from "@/lib/format";
 import { useColors } from "@/theme";
 
 /** The web board card: mono ID, title, label dots, a meta row; overdue cards get a red ring. */
 export function TaskCard({
   task,
   projectSlug,
+  isFinal = false,
   onPress,
   onLongPress,
 }: {
   task: BoardTask;
   projectSlug?: string;
+  isFinal?: boolean;
   onPress: () => void;
   onLongPress: () => void;
 }) {
   const { t } = useTranslation(["mobile"]);
   const c = useColors();
-  const overdue = isOverdue(task.dueDate);
-  const late = daysOverdue(task.dueDate);
+  const dueDate = displayDueDate(task);
+  const late = isFinal ? 0 : daysOverdue(dueDate, today(task.dueDateTimeZone));
+  const overdue = late > 0;
   const subtasks = task.subtaskCounts?.total
     ? `${task.subtaskCounts.completed ?? 0}/${task.subtaskCounts.total}`
     : null;
   const hasMeta =
-    (task.priority && task.priority !== "no-priority") ||
-    task.dueDate ||
-    subtasks;
+    (task.priority && task.priority !== "no-priority") || dueDate || subtasks;
   return (
     <Touch
       onPress={onPress}
@@ -118,7 +120,7 @@ export function TaskCard({
               </Txt>
             </View>
           ) : null}
-          {task.dueDate ? (
+          {dueDate ? (
             <View
               style={{ flexDirection: "row", alignItems: "center", gap: 5 }}
             >
@@ -134,10 +136,10 @@ export function TaskCard({
               >
                 {overdue
                   ? t("mobile:board.dueDateOverdue", {
-                      date: formatDate(task.dueDate),
+                      date: formatDate(dueDate),
                       count: late,
                     })
-                  : formatDate(task.dueDate)}
+                  : formatDate(dueDate)}
               </Txt>
             </View>
           ) : null}

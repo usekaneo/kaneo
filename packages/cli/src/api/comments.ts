@@ -12,16 +12,15 @@ export const TaskComment = Schema.Struct({
 });
 export type TaskComment = typeof TaskComment.Type;
 
-export const TaskCommentList = Schema.Array(TaskComment);
+const TaskCommentList = Schema.Array(TaskComment);
 
-export const CommentRow = Schema.Struct({
+const CommentRow = Schema.Struct({
   id: Schema.String,
   taskId: Schema.String,
   content: Schema.NullOr(Schema.String),
   createdAt: Schema.String,
   updatedAt: Schema.String,
 });
-export type CommentRow = typeof CommentRow.Type;
 
 function commentPath(id: string): string {
   return `/api/comment/${encodeURIComponent(id)}`;

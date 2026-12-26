@@ -153,7 +153,11 @@
 					"orchid": "Орхидеја",
 					"sky": "Небо"
 				},
-				"statusLoadError": "Project statuses couldn’t be loaded."
+				"statusLoadError": "Project statuses couldn’t be loaded.",
+				"statusChangedError": "Избраниот статус не е достапен или е променет. Избери статус повторно.",
+				"retryChangeTitle": "Да се започне нов обид за подзадачата?",
+				"retryChangeDescription": "Претходната подзадача можеби е веќе создадена или сè уште се обработува. Нов обид може да создаде дупликат. Прво проверете ја таблата.",
+				"retryChangeConfirm": "???????? ?? ?????????"
 			}
 		},
 		"plugins": {
@@ -678,7 +682,7 @@
 			"toastRuleSavedGeneric": "Правилото за известувања на работниот простор е зачувано",
 			"toastRuleRemovedGeneric": "Правилото за известувања на работниот простор е отстрането",
 			"eventPreferencesTitle": "Извести ме за",
-			"eventPreferencesDescription": "Твоите сопствени коментари, спомнувања и промени на статус никогаш не те известуваат.",
+			"eventPreferencesDescription": "Нема да добиваш известувања за доделувања задачи, коментари, спомнувања или промени на статусот што ги правиш самиот.",
 			"eventTaskAssignments": "Доделувања",
 			"eventComments": "Коментари и спомнувања",
 			"eventCommentsHint": "Нови коментари на твоите задачи и секој што ќе те @спомне.",
@@ -689,7 +693,7 @@
 			"saveEventPreferences": "Зачувај типови на известувања",
 			"channelNotConnected": "Не е поврзан",
 			"channelOff": "Исклучен",
-			"channelsDescription": "Известувањата секогаш се прикажуваат во Kaneo. Поврзи канал за да ги добиваш и на друго место.",
+			"channelsDescription": "За да добиваш известувања надвор од Kaneo, поврзи канал и постави ги работните простори подолу.",
 			"channelsTitle": "Канали",
 			"configure": "Конфигурирај",
 			"configureChannel": "Конфигурирај {{channel}}",
@@ -733,7 +737,7 @@
 			"stopSending": "Престани со испраќање",
 			"stopSendingDescription": "Известувањата од овој работен простор ќе се прикажуваат само во Kaneo.",
 			"stopSendingTitle": "Да се престане со испраќање од {{workspaceName}}?",
-			"workspacesDescription": "Избери кои работни простори и проекти можат да ги користат твоите канали.",
+			"workspacesDescription": "За да добиваш известувања надвор од Kaneo, избери канали и зачувај правило за секој работен простор.",
 			"workspacesTitle": "Работни простори"
 		},
 		"preferencesPage": {
@@ -959,7 +963,10 @@
 			"connect": "Поврзи",
 			"configure": "Конфигурирај",
 			"done": "Готово",
-			"turnedOffByAdmin": "Turned off by an administrator"
+			"turnedOffByAdmin": "Turned off by an administrator",
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status.",
+			"loadError": "Не може да се вчита оваа интеграција.",
+			"retry": "Обиди се повторно"
 		},
 		"projectVisibility": {
 			"pageTitle": "Видливост на проект",
@@ -1249,7 +1256,8 @@
 				"pr_opened": "Отворен pull request",
 				"pr_merged": "Споен pull request",
 				"issue_opened": "Отворен issue",
-				"issue_closed": "Затворен issue"
+				"issue_closed": "Затворен issue",
+				"issue_reopened": "Повторно отворен issue"
 			},
 			"connectMore": "Поврзи {{providers}} во <link>Интеграции</link> за да ги автоматизираш и нив.",
 			"dontMove": "Не преместувај",
@@ -1466,7 +1474,9 @@
 			"validation": {
 				"nameRequired": "Името на улогата е задолжително",
 				"nameExists": "Улога со ова име веќе постои",
-				"permissionRequired": "Мора да биде избрана најмалку една дозвола"
+				"permissionRequired": "Мора да биде избрана најмалку една дозвола",
+				"nameTooLong": "Role name must be 64 characters or fewer",
+				"noCommas": "Role name may not contain commas"
 			},
 			"toast": {
 				"created": "Улогата е креирана",
@@ -1883,7 +1893,8 @@
 			"revokeConfirm": "Поништи фид",
 			"revokeConfirmDescription": "Календарските апликации што го користат овој линк престануваат да добиваат ажурирања. Ова не може да се врати.",
 			"revokeConfirmTitle": "Да се поништи овој фид?",
-			"revoking": "Се поништува…"
+			"revoking": "Се поништува…",
+			"projectLabel": "{{name}} (само во овој проект)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {
@@ -2481,7 +2492,6 @@
 			},
 			"optional": "Опционално",
 			"postWhen": "Објави кога",
-			"retry": "Обиди се повторно",
 			"saveChanges": "Зачувај ги промените",
 			"savedUrlPlaceholder": "Зачувано. Залепи нова URL за да ја замениш.",
 			"webhookUrlLabel": "Webhook URL"
@@ -2509,14 +2519,12 @@
 			"importTitle": "Увези отворени issues",
 			"issuesSection": "Issues",
 			"lastImport": "Последен увоз: {{imported}} креирани, {{updated}} ажурирани, {{skipped}} прескокнати.",
-			"loadError": "Не може да се вчита оваа интеграција.",
 			"pausedHint": "Синхронизацијата е паузирана. Поврзи повторно за да продолжи.",
 			"projectSection": "Проект",
 			"reconnect": "Поврзи повторно",
 			"repositoryPathInvalid": "Внеси го репозиториумот како owner/name.",
 			"repositoryPathLabel": "Репозиториум",
 			"repositorySection": "Репозиториум",
-			"retry": "Обиди се повторно",
 			"saveToken": "Зачувај токен",
 			"showSecret": "Прикажи тајна",
 			"signInDescription": "Користи токен што може да ги чита проектот и неговите issues.",
@@ -2835,7 +2843,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "Потребен е SMTP",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -2886,6 +2894,43 @@
 			"title": "Webhooks",
 			"url": "URL",
 			"save": "Save"
+		},
+		"tangledIntegration": {
+			"active": "Enable this connection",
+			"baseUrl": "Tangled read API origin",
+			"branchPattern": "Branch naming pattern",
+			"connect": "Connect Tangled",
+			"disconnectDescription": "This removes the connection and its managed links. Manual links and tasks remain.",
+			"disconnectTitle": "Disconnect Tangled?",
+			"instructions": "Choose a spindle in Tangled, then create a signed webhook using the URL below. The Kaneo API must be publicly reachable without redirects. Pull request events are not linked automatically.",
+			"loadError": "Could not load the Tangled connection.",
+			"outcomeEmpty": "No Tangled deliveries have been processed yet.",
+			"outcomeError": "Could not load the latest delivery result.",
+			"outcomeLoading": "Loading the latest delivery result…",
+			"outcomes": {
+				"branchConflict": "The branch is linked to a different task. Review the existing link.",
+				"branchLinked": "A branch was linked to a task.",
+				"branchUnchanged": "The branch link is up to date.",
+				"branchUnmatched": "The branch name does not match this project's pattern.",
+				"prUnsupported": "Pull request events cannot be linked automatically yet.",
+				"repositoryChanged": "The repository identity changed. Verify and update the connection.",
+				"tagIgnored": "Tag updates are not linked to tasks.",
+				"taskNotFound": "No task matches the branch name.",
+				"upstreamFailed": "Could not read the current branch from Tangled. Check the read API and retry.",
+				"branchMissing": "The branch no longer exists. Scheduled reconciliation removes its link."
+			},
+			"removed": "Tangled connection removed",
+			"removeError": "Could not disconnect Tangled. Try again.",
+			"repositoryDid": "Repository DID",
+			"repositoryId": "Webhook repository identity (owner DID/name)",
+			"repositoryUrl": "Repository URL",
+			"retry": "Retry",
+			"saved": "Tangled connection saved",
+			"saveError": "Could not save the Tangled connection. Check the repository identity and read API, then retry.",
+			"secret": "Webhook secret",
+			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
+			"webhookUrl": "Webhook URL",
+			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
 		}
 	},
 	"navigation": {
@@ -2920,7 +2965,8 @@
 			"home": "Home",
 			"inbox": "Inbox",
 			"invitePeople": "Invite people",
-			"myTasks": "My tasks"
+			"myTasks": "My tasks",
+			"tasks": "Tasks"
 		},
 		"projectList": {
 			"viewProject": "Погледни проект",
@@ -3078,7 +3124,8 @@
 				"editorNumberedList": "Нумерирана листа",
 				"editorCodeBlock": "Блок со код",
 				"editorUndo": "Врати",
-				"editorRedo": "Повтори"
+				"editorRedo": "Повтори",
+				"goToWorkspaceTasks": "Go to workspace tasks"
 			},
 			"title": "Кратенки на тастатура",
 			"searchPlaceholder": "Пребарај по дејство или копче",
@@ -3130,7 +3177,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Задачата наскоро доспева",
-				"content": "{{taskTitle}} доспева за {{leadTime}}"
+				"content": "{{taskTitle}} доспева за {{leadTime}}",
+				"contentSoon": "Рокот за „{{taskTitle}}“ наскоро истекува"
 			},
 			"task_overdue": {
 				"title": "Задачата е задоцнета",
@@ -3177,6 +3225,10 @@
 		"clearedDueDate": "го исчисти краениот рок",
 		"setDueDate": "го постави краениот рок на {{date}}",
 		"changedDueDate": "го промени краениот рок од {{from}} во {{to}}",
+		"setCustomField": "го постави полето „{{field}}“ на „{{to}}“",
+		"changedCustomField": "го промени полето „{{field}}“ од „{{from}}“ во „{{to}}“",
+		"clearedCustomField": "го исчисти полето „{{field}}“ (претходно „{{from}}“)",
+		"updatedCustomField": "ажурираше прилагодено поле",
 		"changedTitle": "го промени насловот од \"{{from}}\" во \"{{to}}\"",
 		"created": "ја создаде задачата",
 		"moved": "ја премести задачата од \"{{from}}\" во \"{{to}}\"",
@@ -3278,7 +3330,11 @@
 			},
 			"importedFrom": "Imported from {{source}}",
 			"importedBy": "Imported by {{name}}",
-			"commentedOnForge": "коментираше на {{forge}}"
+			"commentedOnForge": "коментираше на {{forge}}",
+			"deleted": "Коментарот е избришан",
+			"deleteDescription": "Овој коментар ќе биде трајно избришан.",
+			"deleteTitle": "Да се избрише коментарот?",
+			"failedToDelete": "Неуспешно бришење на коментарот"
 		},
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},
@@ -3446,6 +3502,10 @@
 				"saving": "Saving…",
 				"saveFailed": "Changes could not be saved",
 				"retrySave": "Retry"
+			},
+			"description": {
+				"collapse": "Собери",
+				"showMore": "Прикажи повеќе"
 			}
 		},
 		"entity": {
@@ -3484,7 +3544,20 @@
 			"deleteAction": "Избриши задача",
 			"completeAria": "Означи ја подзадачата како завршена",
 			"progress": "Завршени се {{completed}} од {{total}} подзадачи",
-			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask."
+			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask.",
+			"removeChild": "Отстрани врска со подзадачата {{title}}",
+			"removeParent": "Отстрани врска со родителската задача {{title}}",
+			"unlink": "Отстрани врска",
+			"unlinkError": "Неуспешно отстранување на врската",
+			"addExisting": "Поврзи постојна подзадача",
+			"chooseParent": "Поврзи родителска задача",
+			"create": "Создај подзадача",
+			"linkError": "Неуспешно поврзување задача",
+			"loading": "Се вчитуваат задачи...",
+			"searchError": "Неуспешно вчитување задачи",
+			"searchPlaceholder": "Пребарај задачи...",
+			"searchPrompt": "Внесете текст за пребарување задачи",
+			"parentIndicator": "Подзадача на {{title}}"
 		},
 		"properties": {
 			"title": "Својства",
@@ -3586,10 +3659,7 @@
 		"backlog": {
 			"pageTitle": "Заостанати задачи на {{name}}",
 			"noTasksToMove": "Нема планирани задачи за преместување",
-			"moveAllConfirm": "Премести ги сите {{count}} планирани задачи во За правење?",
-			"moveAllSuccess": "Преместени {{count}} задачи во За правење",
 			"plan": "Планирај",
-			"moveAllTooltip": "Премести ги сите планирани во За правење",
 			"moveAll": "Премести ги сите",
 			"addTask": "Додади задача",
 			"sections": {
@@ -3601,7 +3671,12 @@
 				"dueThisWeek": "Рок оваа недела",
 				"dueNextWeek": "Рок следна недела",
 				"noDueDate": "Без краен рок"
-			}
+			},
+			"moveAllToColumnConfirm": "Да се преместат сите планирани задачи ({{count}}) во „{{column}}“?",
+			"moveAllToColumnSuccess": "Задачите ({{count}}) се преместени во „{{column}}“",
+			"moveAllToBoardTooltip": "Премести ги сите планирани задачи на таблата",
+			"noOpenColumn": "Пред да преместуваш задачи, додај отворена колона со единствен статус на таблата.",
+			"moveAllChanged": "Списокот на заостанати задачи или одредишната колона се промени. Прегледај ги заостанатите задачи и обиди се повторно."
 		},
 		"sort": {
 			"direction": "Насока",
@@ -3623,7 +3698,8 @@
 				"priority": "Приоритет",
 				"assignee": "Доделен",
 				"dueDate": "Краен рок",
-				"labels": "Етикети"
+				"labels": "Етикети",
+				"project": "Project"
 			},
 			"operators": {
 				"isAnyOf": "е било кој од",
@@ -3636,7 +3712,11 @@
 			},
 			"allCustomFieldValues": "All values",
 			"noCustomFieldValues": "No custom field values",
-			"noValuesUsedYet": "No values used yet"
+			"noValuesUsedYet": "No values used yet",
+			"moreMembers_one": "{{count}} more person",
+			"moreMembers_other": "{{count}} more people",
+			"quickFilterLabel": "Filter by assignee",
+			"unassigned": "Unassigned"
 		},
 		"gantt": {
 			"searchPlaceholder": "Пребарај закажани тикети...",
@@ -3777,6 +3857,8 @@
 			}
 		},
 		"calendar": {
+			"wrapTaskTitles": "Wrap task titles",
+			"showAllTasks": "Show all tasks per day",
 			"dayTasksAriaLabel": "Прикажи ги сите задачи за {{date}}",
 			"moreTasks": "+{{count}} повеќе",
 			"nextMonth": "Следен месец",
@@ -3929,6 +4011,8 @@
 		},
 		"pageTitle": "Покани",
 		"pendingInvitations": "Покани на чекање",
+		"accept": "Прифати",
+		"decline": "Одбиј",
 		"acceptSubtitle": "Прифати покани за приклучување кон работни простори",
 		"noPendingTitle": "Нема покани на чекање",
 		"noPendingDescription": "Моментално немаш покани за работни простори на чекање.",
@@ -4068,6 +4152,19 @@
 			"manage": "Manage workspaces",
 			"otherWorkspaces": "Go to workspaces",
 			"title": "Workspace archived"
+		},
+		"tasks": {
+			"empty": "No open tasks",
+			"emptyDescription": "Tasks from every project you can see in this workspace show up here.",
+			"emptyFiltered": "No tasks match the current filters.",
+			"loadError": "Tasks couldn't be loaded.",
+			"moveFailed": "The task could not be moved.",
+			"moveNotAvailable": "{{project}} has no \"{{column}}\" column. Open the task to change its status.",
+			"pageTitle": "Tasks",
+			"retry": "Retry",
+			"showCompleted": "Show completed tasks",
+			"allWorkspaces": "All workspaces",
+			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
 		}
 	},
 	"team": {
@@ -4402,132 +4499,6 @@
 			"composeLinkDescription": "The maintained compose.yml with persistent storage and health checks.",
 			"startLink": "Start and verify the services",
 			"startLinkDescription": "Start the stack, inspect its status, and check that the application is available."
-		},
-		"homepage": {
-			"agent": {
-				"automate": {
-					"description": "Write rules in plain language that run on a schedule or when something happens, like a pull request merging.",
-					"title": "Automate"
-				},
-				"code": {
-					"description": "Hand a task to the agent. It works in your repository’s GitHub Actions and opens a pull request.",
-					"title": "Code"
-				},
-				"description": "Kaneo’s agent plans work, rebalances the week and drafts updates. Every change waits for your review, and you can undo it anytime.",
-				"imageAlt": "The Kaneo agent panel next to a board, proposing to reassign one task and move another task’s due date, waiting for review.",
-				"models": {
-					"description": "Off by default when you self-host. Turn it on with your own OpenRouter key and choose which models your team can use.",
-					"title": "Your models, your key"
-				},
-				"plan": {
-					"description": "Turn meeting notes, images or a PDF into tasks with subtasks and dates. Mention any task or project with @.",
-					"title": "Plan"
-				},
-				"title": "Ask for the change. Review it. Apply it."
-			},
-			"boardAlt": "A Kaneo project board with To Do, In Progress, In Review and Done columns.",
-			"closingTitle": "Get your team back to the work.",
-			"docs": "Docs",
-			"faq": {
-				"agentsAnswer": "Yes. Kaneo provides an MCP server through the @kaneo/mcp package and an HTTP endpoint. Compatible clients can read and update tasks with an API key, subject to workspace permissions.",
-				"hostingAnswer": "Yes. Kaneo is MIT licensed and free to self-host, with single sign-on included. Run it alongside PostgreSQL with Docker Compose, or deploy with the official Helm chart. You manage infrastructure, updates, and backups.",
-				"hostingQuestion": "Is Kaneo free to self-host?",
-				"planningAnswer": "Yes. Gantt and calendar views sit alongside boards, lists, and backlog planning. Use start and due dates to plan work on a timeline.",
-				"ssoAnswer": "Yes. The free self-hosted build supports Google, GitHub, Discord, and custom OAuth/OIDC providers, without a separate paid edition."
-			},
-			"features": {
-				"dependencies": {
-					"description": "Connect blockers, follow dependencies, and keep related work close.",
-					"title": "See what’s holding things up."
-				},
-				"description": "Boards, backlog, Gantt and calendar views, custom fields and time tracking. Only what a team actually uses.",
-				"example": {
-					"blocks": "blocks",
-					"copyReview": "Review the copy",
-					"description": "Update the copy and check the layout before the next release.",
-					"done": "Done",
-					"high": "High",
-					"inProgress": "In Progress",
-					"merged": "Merged",
-					"mobileReview": "Check the mobile layout",
-					"progress": "1 of 2 subtasks complete",
-					"publish": "Publish the new homepage",
-					"pullRequest": "Update homepage copy",
-					"review": "In Review",
-					"todo": "To Do"
-				},
-				"subtasks": {
-					"description": "Break work into subtasks, assign each one, and track progress without losing the original brief.",
-					"title": "Big tasks. Clear next steps."
-				},
-				"sync": {
-					"description": "Issues and labels sync both ways. Linked pull requests move tasks through review to done as your code is opened and merged.",
-					"title": "From pull request to done."
-				},
-				"timeline": {
-					"description": "Gantt and calendar views use the same tasks as your board. Set start and due dates to see the plan over time.",
-					"title": "Plan on a board, a list or a timeline."
-				},
-				"title": "Every detail stays with the work."
-			},
-			"footer": {
-				"cloud": "Kaneo Cloud",
-				"contributing": "Contributing",
-				"features": "Features",
-				"legal": "Legal",
-				"license": "License",
-				"press": "Press",
-				"privacy": "Privacy",
-				"sponsor": "Sponsor",
-				"support": "Support",
-				"tagline": "Open-source project management that doesn’t become the project.",
-				"terms": "Terms"
-			},
-			"founderQuote": "I believe the best tools are invisible. They should amplify your team’s natural workflow, not force you to adapt to theirs.",
-			"founderRole": "Creator of Kaneo",
-			"getStarted": "Get started",
-			"hosting": {
-				"commandNote": "then open http://localhost:5173",
-				"description": "Deploy with Docker Compose or the official Helm chart and keep your workspace on infrastructure you control. Single sign-on is included for free.",
-				"guide": "Read the installation guide",
-				"sourceDescription": "Read the source, report an issue, or contribute a change. Kaneo is MIT licensed and developed in the open on GitHub.",
-				"sourceLink": "View the source",
-				"sourceTitle": "The code is open, too.",
-				"title": "Run it on your own server."
-			},
-			"integrations": {
-				"description": "Sync issues with your repository and post updates where your team already talks.",
-				"discord": "Send task activity to a Discord channel.",
-				"gitea": "Connect your Gitea server for issue sync and workflow automation.",
-				"github": "Sync issues and comments, link pull requests, and automate task status.",
-				"gitlab": "Connect GitLab.com or your own instance to sync issues and track merge requests.",
-				"mattermost": "Connect an incoming webhook on your Mattermost instance.",
-				"notifications": "Team notifications",
-				"repositories": "Repositories",
-				"slack": "Post task updates to a channel through an incoming webhook.",
-				"telegram": "Send updates through a bot to a chat, group, channel, or topic.",
-				"title": "Connect the tools your team already uses."
-			},
-			"lead": "Kaneo 3 brings a cleaner interface and an agent that works alongside your team. Open source, and free to self-host.",
-			"primaryNavigation": "Main navigation",
-			"selfHost": "Self-host Kaneo",
-			"signIn": "Sign in",
-			"worksWith": "Works with",
-			"notFound": "Page not found"
-		},
-		"interior": {
-			"blogLead": "Reviews, comparisons, and practical advice from the team that builds Kaneo.",
-			"blogTitle": "Kaneo blog",
-			"communityLead": "Open-source tools built and maintained by the Kaneo community.",
-			"communityTitle": "Community projects",
-			"comparisonsLead": "Compare Kaneo with other project management tools by price, license, hosting, and features.",
-			"comparisonsNavigation": "Comparison groups",
-			"comparisonsTitle": "How Kaneo compares",
-			"guidesLead": "Find a tool, plan a project, set up a workflow, or run your own project tracker.",
-			"guidesNavigation": "Guide topics",
-			"guidesTitle": "Project management guides",
-			"pricingLead": "Try Kaneo Cloud free for 14 days. No credit card required.",
-			"pricingTitle": "Kaneo pricing"
 		}
 	},
 	"mobile": {
@@ -4542,6 +4513,7 @@
 		"errors": {
 			"notSignedIn": "Не си најавен",
 			"unreachable": "Серверот не е достапен. Провери ја врската и адресата на серверот.",
+			"httpsRequired": "Користете HTTPS адреса за безбедно најавување.",
 			"sessionExpired": "Сесијата истече. Најави се повторно.",
 			"forbidden": "Немаш дозвола за тоа.",
 			"notFound": "Не е пронајдено.",
@@ -4554,6 +4526,7 @@
 			"deviceFailed": "Најавата на уредот не успеа (HTTP {{status}}).",
 			"apiKeyRejected": "Тој API клуч е одбиен.",
 			"signInRejected": "Серверот не ја прифати најавата.",
+			"unsupportedImage": "Овој формат на слика не е поддржан. Изберете друга слика.",
 			"uploadFailed": "Прикачувањето не успеа ({{status}})"
 		},
 		"signIn": {
@@ -4563,7 +4536,7 @@
 			"captcha": "Серверот бара проверка во прелистувач за овој чекор. Наместо тоа, користи „Продолжи во прелистувач“.",
 			"invalidClient": "Овој сервер не дозволува најава преку уред. Побарај од администраторот да додаде „kaneo-cli“ во DEVICE_AUTH_CLIENT_IDS или најави се со лозинка или API клуч.",
 			"serverAddress": "Адреса на серверот",
-			"serverAddressHint": "Адресата на која го отвораш Kaneo. Користи http:// за сервери без TLS. Ако API-то работи на друг хост, внеси ја адресата на API-то.",
+			"serverAddressHint": "Внесете ја HTTPS адресата на Kaneo. Ако API работи на друг сервер, внесете ја неговата HTTPS адреса.",
 			"connect": "Поврзи се",
 			"recent": "Неодамнешни",
 			"change": "Промени",
@@ -5050,6 +5023,10 @@
 				"unassigned": "го отстрани доделениот",
 				"dueDateSet": "го постави крајниот рок на {{date}}",
 				"dueDateRemoved": "го отстрани крајниот рок",
+				"customFieldSet": "го постави полето „{{field}}“ на „{{to}}“",
+				"customFieldChanged": "го промени полето „{{field}}“ од „{{from}}“ во „{{to}}“",
+				"customFieldCleared": "го исчисти полето „{{field}}“ (претходно „{{from}}“)",
+				"customFieldUpdated": "ажурираше прилагодено поле",
 				"renamed": "ја преименува во „{{title}}“",
 				"titleChanged": "го промени насловот",
 				"descriptionChanged": "го ажурираше описот",

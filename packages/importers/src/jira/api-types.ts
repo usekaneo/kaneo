@@ -6,7 +6,7 @@ export type JiraUser = {
   emailAddress?: string | null;
 };
 
-export type JiraStatusCategory = {
+type JiraStatusCategory = {
   key?: string | null;
 };
 
@@ -55,7 +55,7 @@ export type JiraBoardConfiguration = {
   columnConfig?: { columns?: JiraBoardColumn[] | null } | null;
 };
 
-export type JiraLinkedIssue = {
+type JiraLinkedIssue = {
   id: string;
   key?: string | null;
 };
@@ -70,7 +70,7 @@ export type JiraIssueLink = {
   outwardIssue?: JiraLinkedIssue | null;
 };
 
-export type JiraIssueFields = {
+type JiraIssueFields = {
   summary?: string | null;
   description?: unknown;
   status?: JiraStatus | null;

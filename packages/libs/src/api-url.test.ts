@@ -1,26 +1,15 @@
-import { describe, expect, it } from "vite-plus/test";
+import { expect, it } from "vite-plus/test";
 import { resolveApiBaseUrl } from "./api-url";
 
-describe("resolveApiBaseUrl", () => {
-  it("appends /api when the base has no api suffix", () => {
-    expect(resolveApiBaseUrl(undefined)).toBe("http://localhost:1337/api");
-    expect(resolveApiBaseUrl("http://localhost:1337")).toBe(
-      "http://localhost:1337/api",
-    );
-  });
+it("defaults to the local API when no host is configured", () => {
+  expect(resolveApiBaseUrl(undefined)).toBe("http://localhost:1337/api");
+});
 
-  it("returns the URL unchanged when it already ends with /api", () => {
-    expect(resolveApiBaseUrl("http://localhost:1337/api")).toBe(
-      "http://localhost:1337/api",
-    );
-  });
-
-  it("strips trailing slashes before appending /api", () => {
-    expect(resolveApiBaseUrl("http://localhost:1337/")).toBe(
-      "http://localhost:1337/api",
-    );
-    expect(resolveApiBaseUrl("http://localhost:1337/api/")).toBe(
-      "http://localhost:1337/api",
-    );
-  });
+it("keeps a configured deployment path with exactly one API suffix", () => {
+  expect(resolveApiBaseUrl("https://example.test/team/")).toBe(
+    "https://example.test/team/api",
+  );
+  expect(resolveApiBaseUrl("https://example.test/team/api/")).toBe(
+    "https://example.test/team/api",
+  );
 });

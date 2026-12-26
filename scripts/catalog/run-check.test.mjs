@@ -54,10 +54,15 @@ async function check(argv, indexPath, views = {}) {
 
 test("accepts a valid catalog", async () => {
   const index = await indexFile("valid.json", { plugins: [entry] });
-  assert.deepEqual(await check([], index), {
-    code: 0,
-    stdout: "catalog/index.json is valid (1 plugin listed)\n",
-    stderr: "",
+  const offline = await check([], index);
+  assert.equal(offline.code, 0);
+  assert.equal(offline.stderr, "");
+  assert.match(offline.stdout, /1 plugin/);
+  const result = await check(["--json"], index);
+  assert.deepEqual(JSON.parse(result.stdout), {
+    ok: true,
+    plugins: 1,
+    problems: [],
   });
 });
 
@@ -68,17 +73,11 @@ test("lists problems on stderr and exits with 1", async () => {
   const result = await check([], index);
   assert.equal(result.code, 1);
   assert.equal(result.stdout, "");
-  assert.equal(
+  assert.match(
     result.stderr,
-    [
-      "catalog/index.json has problems:",
-      '  - plugins[0] (kaneo-plugin-example): unknown field "extra"',
-      '  - plugins[0] (kaneo-plugin-example): missing "kaneo"',
-      "",
-      "See catalog/README.md for the entry format.",
-      "",
-    ].join("\n"),
+    /plugins\[0\] \(kaneo-plugin-example\): unknown field "extra"/,
   );
+  assert.match(result.stderr, /missing "kaneo"/);
   const json = await check(["--json"], index);
   assert.equal(json.code, 1);
   assert.equal(JSON.parse(json.stdout).ok, false);
@@ -95,44 +94,47 @@ test("reports an unreadable index", async () => {
 });
 
 test("checks every listed package on npm", async () => {
-  const second = { ...entry, package: "kaneo-plugin-missing" };
-  const index = await indexFile("remote.json", { plugins: [entry, second] });
-  const result = await check(["--remote"], index, {
-    "kaneo-plugin-example": { manifest: published },
+  const missing = { ...entry, package: "kaneo-plugin-missing" };
+  const unavailable = { ...entry, package: "kaneo-plugin-unavailable" };
+  const unverified = { ...entry, package: "kaneo-plugin-unverified" };
+  const index = await indexFile("remote.json", {
+    plugins: [entry, missing, unavailable, unverified],
   });
+  const views = {
+    "kaneo-plugin-example": { manifest: published },
+    "kaneo-plugin-unavailable": { error: "ETIMEDOUT" },
+    "kaneo-plugin-unverified": {
+      manifest: { ...published, name: unverified.package, dist: undefined },
+    },
+  };
+  const result = await check(["--remote"], index, views);
   assert.equal(result.code, 1);
-  assert.equal(
-    result.stdout,
-    [
-      "catalog/index.json is valid (2 plugins listed)",
-      "kaneo-plugin-example@1.0.0: OK",
-      "kaneo-plugin-missing:",
-      "  error: not found on npm",
-      "",
-    ].join("\n"),
-  );
-  assert.equal(
-    result.stderr,
-    "\nA listed package does not meet the requirements in catalog/README.md.\n",
-  );
+  assert.match(result.stdout, /kaneo-plugin-example@1\.0\.0: OK/);
+  assert.match(result.stdout, /error: .*ETIMEDOUT/);
+  assert.match(result.stdout, /warning: .*provenance/);
+  assert.ok(result.stderr);
 
-  const json = await check(["--remote", "--json"], index, {
-    "kaneo-plugin-example": { manifest: published },
-  });
+  const json = await check(["--remote", "--json"], index, views);
   assert.equal(json.code, 1);
   const report = JSON.parse(json.stdout);
   assert.equal(report.ok, false);
   assert.deepEqual(
-    report.packages.map((result) => result.package),
-    ["kaneo-plugin-example", "kaneo-plugin-missing"],
+    report.packages.map((pkg) => pkg.package),
+    [entry.package, missing.package, unavailable.package, unverified.package],
   );
+  assert.deepEqual(report.packages[0].errors, []);
+  assert.deepEqual(report.packages[0].warnings, []);
+  assert.equal(report.packages[1].version, null);
+  assert.deepEqual(report.packages[1].errors, ["not found on npm"]);
+  assert.deepEqual(report.packages[3].warnings, [
+    "was published without npm provenance",
+  ]);
 });
 
 test("rejects unknown flags", async () => {
   const index = await indexFile("flags.json", { plugins: [] });
-  assert.deepEqual(await check(["--bogus", "--json"], index), {
-    code: 1,
-    stdout: '{"error":"Unrecognized flag: --bogus in command check.mjs"}\n',
-    stderr: "",
-  });
+  const result = await check(["--bogus", "--json"], index);
+  assert.equal(result.code, 1);
+  assert.match(JSON.parse(result.stdout).error, /--bogus/);
+  assert.equal(result.stderr, "");
 });

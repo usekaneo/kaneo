@@ -1,3 +1,4 @@
+import { deliverInOrder } from "./deliver-in-order";
 import { workspaceIsActive } from "../workspace/archive/active-workspace-sql";
 import { syncWorkspaceAccess } from "./workspace-access";
 import { workspaceRevocationIsCurrent } from "./workspace-revocation-is-current";
@@ -15,6 +16,7 @@ import {
   workspaceUserTable,
 } from "../database/schema";
 import { subscribeToEvent } from "../events";
+import { trackEventWork } from "../events/pending";
 import { findInaccessibleProjectIds } from "../project-access/find-inaccessible-project-ids";
 import { filterUsersWithProjectAccess } from "../project-access/filter-users-with-project-access";
 import { listWorkspaceProjectIds } from "../project-access/list-workspace-project-ids";
@@ -24,7 +26,9 @@ import {
 } from "../utils/instance-admin-role";
 import { isRedisConfigured } from "../redis";
 import {
-  getRelationSourceProject,
+  getRelationTaskProject,
+  getSubtaskChildren,
+  getSubtaskChildProjects,
   getSubtaskParentProjects,
 } from "../task/get-subtask-parent-projects";
 import type {
@@ -103,11 +107,11 @@ export function broadcastToUser(userId: string, message: UserBroadcastMessage) {
     return;
   }
 
-  void adapter
-    .publishToUser({ userId, message, origin: INSTANCE_ID })
-    .catch((err) => {
-      console.error("Failed to publish a user broadcast:", err);
-    });
+  void trackEventWork(
+    adapter.publishToUser({ userId, message, origin: INSTANCE_ID }),
+  ).catch((err) => {
+    console.error("Failed to publish a user broadcast:", err);
+  });
 }
 
 type Credential = { sessionId: string | null; apiKeyId?: string };
@@ -385,11 +389,19 @@ export async function shutdownWebSocketAdapter() {
   const currentAdapter = adapter;
   if (currentAdapter) {
     await Promise.allSettled(
-      pendingQueues.flatMap(([projectId, queue]) =>
-        [...queue.values()].map(({ message, excludeInitiatorId }) =>
-          currentAdapter.publish({ projectId, message, excludeInitiatorId }),
-        ),
-      ),
+      pendingQueues.flatMap(([projectId, queue]) => {
+        // Match the timed flush. Independent access checks can finish out of
+        // order and deliver an older reorder after a newer one.
+        const authorizationBatch = randomUUID();
+        return [...queue.values()].map(({ message, excludeInitiatorId }) =>
+          currentAdapter.publish({
+            projectId,
+            message,
+            excludeInitiatorId,
+            authorizationBatch,
+          }),
+        );
+      }),
     );
   }
 
@@ -672,149 +684,138 @@ export async function revokeWorkspaceConnections(
   );
 }
 
-const workspaceLookups = new Map<
-  string,
-  Promise<{ workspaceId: string | null; archived: boolean }>
->();
-function currentProjectWorkspace(projectId: string) {
-  let pending = workspaceLookups.get(projectId);
-  if (!pending) {
-    pending = db
+async function readBroadcastAccess(
+  projectId: string,
+  recipients: ProjectConnection[],
+) {
+  const userIds = [...new Set(recipients.map((conn) => conn.userId))];
+  let workspaceId: string | null;
+  let archived: boolean;
+  try {
+    const [project] = await db
       .select({
         workspaceId: projectTable.workspaceId,
         archived: sql<boolean>`not ${workspaceIsActive(projectTable.workspaceId)}`,
       })
       .from(projectTable)
       .where(eq(projectTable.id, projectId))
-      .limit(1)
-      .then(([project]) => ({
-        workspaceId: project?.workspaceId ?? null,
-        archived: !!project?.archived,
-      }))
-      .finally(() => workspaceLookups.delete(projectId));
-    workspaceLookups.set(projectId, pending);
+      .limit(1);
+    workspaceId = project?.workspaceId ?? null;
+    archived = !!project?.archived;
+  } catch (error) {
+    console.error("Failed to validate project broadcast access:", error);
+    return null;
   }
-  return pending;
+  let members = new Set<string>();
+  let restricted = new Set<string>();
+  let readers = new Set<string>();
+  let apiKeys = new Map<string, string>();
+  // An archived workspace has no readers: leaving `members` empty closes
+  // any socket a missed revocation left open.
+  if (workspaceId && !archived) {
+    try {
+      const [rows, permitted] = await Promise.all([
+        db
+          .select({
+            userId: workspaceUserTable.userId,
+            role: workspaceUserTable.role,
+          })
+          .from(workspaceUserTable)
+          .where(
+            and(
+              eq(workspaceUserTable.workspaceId, workspaceId),
+              inArray(workspaceUserTable.userId, userIds),
+            ),
+          ),
+        filterUsersWithProjectAccess(userIds, projectId),
+      ]);
+      members = new Set(rows.map((row) => row.userId));
+      restricted = new Set(userIds.filter((userId) => !permitted.has(userId)));
+      ({ readers, apiKeys } = await getProjectReadAccess(
+        workspaceId,
+        recipients,
+        rows,
+      ));
+      const nonmembers = userIds.filter((userId) => !members.has(userId));
+      if (nonmembers.length > 0) {
+        const admins = await db
+          .select({ userId: userTable.id, role: userTable.role })
+          .from(userTable)
+          .where(
+            and(
+              inArray(userTable.id, nonmembers),
+              instanceAdminRoleSql(userTable.role),
+            ),
+          );
+        for (const admin of admins) members.add(admin.userId);
+      }
+    } catch (error) {
+      console.error("Failed to validate broadcast membership:", error);
+      return null;
+    }
+  }
+  return { workspaceId, archived, members, restricted, readers, apiKeys };
 }
 
-const authorizationLookups = new Map<
-  string,
-  Promise<{
-    workspaceId: string | null;
-    archived: boolean;
-    members: Set<string>;
-    restricted: Set<string>;
-    readers: Set<string>;
-    apiKeys: Map<string, string>;
-  } | null>
+// Only identical recipients in the same flush may share access. A move,
+// reconnect or new flush must also perform a fresh workspace lookup.
+const accessChecks = new WeakMap<
+  Set<ProjectConnection>,
+  Map<string, ReturnType<typeof readBroadcastAccess>>
 >();
+
 function currentBroadcastAccess(
   projectId: string,
-  recipients: Array<{ userId: string; apiKeyId?: string }>,
-  authorizationBatch: string,
+  connections: Set<ProjectConnection>,
+  recipients: ProjectConnection[],
+  batch: string,
 ) {
-  const userIds = [...new Set(recipients.map((conn) => conn.userId))].sort();
-  const apiKeyIds = [
-    ...new Set(
-      recipients.flatMap((conn) => (conn.apiKeyId ? [conn.apiKeyId] : [])),
-    ),
-  ].sort();
-  const key = JSON.stringify([
-    projectId,
-    authorizationBatch,
-    userIds,
-    apiKeyIds,
-  ]);
-  let pending = authorizationLookups.get(key);
-  if (!pending) {
-    pending = (async () => {
-      let workspaceId: string | null;
-      let archived: boolean;
-      try {
-        ({ workspaceId, archived } = await currentProjectWorkspace(projectId));
-      } catch (error) {
-        console.error("Failed to validate project broadcast access:", error);
-        return null;
-      }
-      let members = new Set<string>();
-      let restricted = new Set<string>();
-      let readers = new Set<string>();
-      let apiKeys = new Map<string, string>();
-      // An archived workspace has no readers: leaving `members` empty closes
-      // any socket a missed revocation left open.
-      if (workspaceId && !archived) {
+  let checks = accessChecks.get(connections);
+  if (!checks) {
+    checks = new Map();
+    accessChecks.set(connections, checks);
+  }
+  const existing = checks.get(batch);
+  if (existing) return existing;
+  // A stalled lookup must not pin subsequent updates. Reconnect only the
+  // affected sockets so they fetch a fresh board instead of skipping a delta.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<null>((resolve) => {
+    timer = setTimeout(() => {
+      for (const conn of recipients) {
+        if (!projectConnections.get(projectId)?.has(conn)) continue;
+        removeConnection(projectId, conn);
         try {
-          const [rows, permitted] = await Promise.all([
-            db
-              .select({
-                userId: workspaceUserTable.userId,
-                role: workspaceUserTable.role,
-              })
-              .from(workspaceUserTable)
-              .where(
-                and(
-                  eq(workspaceUserTable.workspaceId, workspaceId),
-                  inArray(workspaceUserTable.userId, userIds),
-                ),
-              ),
-            filterUsersWithProjectAccess(userIds, projectId),
-          ]);
-          members = new Set(rows.map((row) => row.userId));
-          restricted = new Set(
-            userIds.filter((userId) => !permitted.has(userId)),
-          );
-          ({ readers, apiKeys } = await getProjectReadAccess(
-            workspaceId,
-            recipients,
-            rows,
-          ));
-          const nonmembers = userIds.filter((userId) => !members.has(userId));
-          if (nonmembers.length > 0) {
-            const admins = await db
-              .select({ userId: userTable.id, role: userTable.role })
-              .from(userTable)
-              .where(
-                and(
-                  inArray(userTable.id, nonmembers),
-                  instanceAdminRoleSql(userTable.role),
-                ),
-              );
-            for (const admin of admins) members.add(admin.userId);
-          }
-        } catch (error) {
-          console.error("Failed to validate broadcast membership:", error);
-          return null;
+          conn.ws.close(1011, "Broadcast access check timed out");
+        } catch {
+          /* Already closed. */
         }
       }
-      return { workspaceId, archived, members, restricted, readers, apiKeys };
-    })().finally(() => authorizationLookups.delete(key));
-    authorizationLookups.set(key, pending);
-  }
+      resolve(null);
+    }, 5_000);
+    timer.unref?.();
+  });
+  const pending = Promise.race([
+    readBroadcastAccess(projectId, recipients),
+    deadline,
+  ]).finally(() => {
+    clearTimeout(timer);
+    checks.delete(batch);
+  });
+  checks.set(batch, pending);
   return pending;
 }
 
-async function deliverToLocalConnections(
+function allowedRecipients(
   projectId: string,
-  message: ProjectBroadcastMessage,
+  recipients: ProjectConnection[],
+  access: Awaited<ReturnType<typeof readBroadcastAccess>>,
   excludeInitiatorId?: string,
-  authorizationBatch: string = randomUUID(),
 ) {
-  if (message.type === "PROJECT_MOVED") {
-    closeLocalProjectConnections(projectId);
-    return;
-  }
-  const connections = projectConnections.get(projectId);
-  if (!connections) return;
-  const recipients = [...connections];
-  const access = await currentBroadcastAccess(
-    projectId,
-    recipients,
-    authorizationBatch,
-  );
-  if (!access) return;
+  if (!access) return [];
   const { workspaceId, archived, members, restricted, readers, apiKeys } =
     access;
-  const payload = JSON.stringify(message);
+  const allowed: ProjectConnection[] = [];
   for (const conn of recipients) {
     // A move may have closed these connections while the lookup was in flight.
     if (!projectConnections.get(projectId)?.has(conn)) continue;
@@ -840,13 +841,47 @@ async function deliverToLocalConnections(
       }
       continue;
     }
-    if (excludeInitiatorId && conn.initiatorId === excludeInitiatorId) continue;
-    try {
-      conn.ws.send(payload);
-    } catch {
-      removeConnection(projectId, conn);
-    }
+    if (!excludeInitiatorId || conn.initiatorId !== excludeInitiatorId)
+      allowed.push(conn);
   }
+  return allowed;
+}
+
+async function deliverToLocalConnections(
+  projectId: string,
+  message: ProjectBroadcastMessage,
+  excludeInitiatorId?: string,
+  authorizationBatch: string = randomUUID(),
+) {
+  if (message.type === "PROJECT_MOVED") {
+    closeLocalProjectConnections(projectId);
+    return;
+  }
+  const connections = projectConnections.get(projectId);
+  if (!connections) return;
+  const recipients = [...connections];
+  const ready = currentBroadcastAccess(
+    projectId,
+    connections,
+    recipients,
+    authorizationBatch,
+  ).then((access) =>
+    allowedRecipients(projectId, recipients, access, excludeInitiatorId),
+  );
+
+  return deliverInOrder(connections, ready, (allowed) => {
+    if (!allowed.length) return;
+    const payload = JSON.stringify(message);
+    for (const conn of allowed) {
+      // Membership or the whole project may have changed while waiting.
+      if (!projectConnections.get(projectId)?.has(conn)) continue;
+      try {
+        conn.ws.send(payload);
+      } catch {
+        removeConnection(projectId, conn);
+      }
+    }
+  });
 }
 
 export function addConnection(
@@ -858,8 +893,10 @@ export function addConnection(
   apiKeyId?: string,
   sessionId: string | null = null,
 ) {
-  if (!projectConnections.has(projectId)) {
-    projectConnections.set(projectId, new Set());
+  let connections = projectConnections.get(projectId);
+  if (!connections) {
+    connections = new Set();
+    projectConnections.set(projectId, connections);
   }
   const conn: ProjectConnection = {
     ws,
@@ -869,14 +906,15 @@ export function addConnection(
     sessionId,
     ...(apiKeyId ? { apiKeyId } : {}),
   };
-  projectConnections.get(projectId)?.add(conn);
+  accessChecks.delete(connections);
+  connections.add(conn);
   return conn;
 }
 
 export function removeConnection(projectId: string, conn: ProjectConnection) {
   const connections = projectConnections.get(projectId);
-  if (connections) {
-    connections.delete(conn);
+  if (connections?.delete(conn)) {
+    accessChecks.delete(connections);
     if (connections.size === 0) {
       projectConnections.delete(projectId);
     }
@@ -897,7 +935,7 @@ export function broadcastToProject(
     projectBroadcastQueues.set(projectId, new Map());
   }
 
-  const messageKey = `${message.type === "TASKS_REORDERED" ? `${message.type}:${crypto.randomUUID()}` : message.type}:${message.taskId ?? ""}:${message.sourceTaskId ?? ""}:${message.targetTaskId ?? ""}`;
+  const messageKey = `${message.type === "TASKS_REORDERED" ? `${message.type}:${crypto.randomUUID()}` : message.type}:${message.taskId ?? ""}:${message.sourceTaskId ?? ""}:${message.targetTaskId ?? ""}:${message.parentIndicatorOnly ? "parent-indicator" : ""}`;
   const previous = projectBroadcastQueues.get(projectId)?.get(messageKey);
   projectBroadcastQueues.get(projectId)?.set(messageKey, {
     message: {
@@ -923,19 +961,19 @@ export function broadcastToProject(
     const authorizationBatch = randomUUID();
     // Publish each queued message through the adapter
     for (const { message: msg, excludeInitiatorId: exId } of queue.values()) {
-      void adapter
-        .publish({
+      void trackEventWork(
+        adapter.publish({
           projectId,
           message: msg,
           excludeInitiatorId: exId,
           authorizationBatch,
-        })
-        .catch((err) => {
-          console.error(
-            `Failed to publish broadcast for project ${projectId}:`,
-            err,
-          );
-        });
+        }),
+      ).catch((err) => {
+        console.error(
+          `Failed to publish broadcast for project ${projectId}:`,
+          err,
+        );
+      });
     }
   }, 100);
 
@@ -996,10 +1034,46 @@ function refreshParentBoards(
   }
 }
 
+function refreshChildIndicators(children: { id: string; projectId: string }[]) {
+  for (const child of children) {
+    broadcastToProject(child.projectId, {
+      type: "TASK_UPDATED",
+      projectId: child.projectId,
+      taskId: child.id,
+      parentIndicatorOnly: true,
+    });
+  }
+}
+
+subscribeToEvent<{ children: { id: string; projectId: string }[] }>(
+  "subtask-children.refresh",
+  async ({ children }) => {
+    refreshChildIndicators(children);
+  },
+);
+
 subscribeToEvent<{ projects: { projectId: string }[] }>(
   "subtask-parents.refresh",
   async ({ projects }) => {
     refreshParentBoards(projects);
+  },
+);
+
+subscribeToEvent<{
+  projectId: string;
+  taskId: string;
+  userId: string;
+  initiatorId?: string;
+}>(
+  "task.custom_field_changed",
+  async ({ projectId, taskId, userId, initiatorId }) => {
+    if (!projectId || !taskId) return;
+    // An API client without a window ID can share an account with a viewer.
+    broadcastToProject(
+      projectId,
+      { type: "TASK_CUSTOM_FIELD_UPDATED", projectId, taskId },
+      initiatorId === userId ? undefined : initiatorId,
+    );
   },
 );
 
@@ -1052,6 +1126,7 @@ subscribeToEvent<{
     initiatorId,
   );
   refreshParentBoards(await getSubtaskParentProjects([taskId]), toProjectId);
+  refreshParentBoards(await getSubtaskChildProjects(taskId));
 });
 
 subscribeToEvent<{
@@ -1099,6 +1174,18 @@ subscribeToEvent<{ notificationId: string; userId: string }>(
     if (data.userId) {
       broadcastToUser(data.userId, { type: "NOTIFICATION_CREATED" });
     }
+  },
+);
+
+// The workspace catalog is shared, but its assignments can be private.
+subscribeToEvent<{ workspaceId: string }>(
+  "workspace.labels_updated",
+  async ({ workspaceId }) => {
+    for (const userId of await listWorkspaceRecipientIds(workspaceId))
+      broadcastToUser(userId, {
+        type: "WORKSPACE_LABELS_UPDATED",
+        workspaceId,
+      });
   },
 );
 
@@ -1157,7 +1244,7 @@ subscribeToEvent<{
   const { projectId, initiatorId } = data;
   if (!projectId) return;
 
-  const message = {
+  const message: ProjectBroadcastMessage = {
     type: "PROJECT_UPDATED",
     projectId,
     ...(data.linksChanged ? { linksChanged: true } : {}),
@@ -1173,7 +1260,7 @@ for (const eventName of taskUpdateEvents) {
     const taskId = data.taskId;
 
     if (!projectId || !taskId) return;
-    let type: string;
+    let type: ProjectBroadcastMessage["type"];
     switch (eventName) {
       case "task.created":
         type = "TASK_CREATED";
@@ -1222,16 +1309,37 @@ for (const eventName of taskUpdateEvents) {
         ? { taskTitleChanged: true }
         : {}),
     };
+    if (type === "TASK_RELATION_UPDATED") {
+      // The event belongs to the source, or to the task being deleted.
+      // Keep IDs from a linked private project off this project's sockets.
+      const linkedKey =
+        taskId === data.sourceTaskId ? "targetTaskId" : "sourceTaskId";
+      const linkedId = data[linkedKey];
+      if (linkedId) {
+        const [linked] = await getRelationTaskProject(linkedId);
+        if (linked?.projectId !== projectId) {
+          message[linkedKey] = undefined;
+          if (linked && linkedKey === "targetTaskId") {
+            broadcastToProject(linked.projectId, {
+              type,
+              projectId: linked.projectId,
+              taskId: linkedId,
+              targetTaskId: linkedId,
+            });
+          } else if (linked) {
+            refreshParentBoards([linked]);
+          }
+        }
+      }
+    }
     if (options?.requireDelivery)
       await publishRequiredProjectBroadcast(message, initiatorId);
     else broadcastToProject(projectId, message, initiatorId);
     if (eventName === "task.status_changed" && !data.skipSubtaskParentRefresh) {
       refreshParentBoards(await getSubtaskParentProjects([taskId]), projectId);
-    } else if (eventName === "task-relation.deleted" && data.sourceTaskId) {
-      refreshParentBoards(
-        await getRelationSourceProject(data.sourceTaskId),
-        projectId,
-      );
+    }
+    if (eventName === "task.title_changed" || data.titleChanged) {
+      refreshChildIndicators(await getSubtaskChildren([taskId]));
     }
   });
 }

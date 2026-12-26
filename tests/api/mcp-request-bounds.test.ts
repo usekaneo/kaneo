@@ -43,26 +43,20 @@ describe("MCP bounded body admission", () => {
     c.text(await parseMcp(await c.req.text())),
   );
 
-  it.each([
-    ["missing content length", undefined],
-    ["misleading small content length", "1"],
-  ])(
-    "rejects actual oversized bytes with %s",
-    async (_label, contentLength) => {
-      const body =
-        JSON.stringify({ jsonrpc: "2.0", method: "initialize" }) +
-        " ".repeat(MCP_BODY_BYTES);
-      const response = await mcpApp.request(
-        new Request("http://localhost/mcp", {
-          method: "POST",
-          headers: contentLength ? { "content-length": contentLength } : {},
-          body,
-        }),
-      );
-      expect(response.status).toBe(413);
-      expect(parseMcp).not.toHaveBeenCalled();
-    },
-  );
+  it("rejects oversized bytes with a misleadingly small content length", async () => {
+    const body =
+      JSON.stringify({ jsonrpc: "2.0", method: "initialize" }) +
+      " ".repeat(MCP_BODY_BYTES);
+    const response = await mcpApp.request(
+      new Request("http://localhost/mcp", {
+        method: "POST",
+        headers: { "content-length": "1" },
+        body,
+      }),
+    );
+    expect(response.status).toBe(413);
+    expect(parseMcp).not.toHaveBeenCalled();
+  });
 
   it("cancels a streamed overflow before parser invocation", async () => {
     const cancel = vi.fn();
@@ -203,11 +197,12 @@ describe("OAuth bounded body reader", () => {
   });
   it("bounds simultaneous slow requests and releases capacity after their deadlines", async () => {
     vi.useFakeTimers();
+    const cancel = vi.fn();
     const pending = Array.from({ length: OAUTH_MAX_IN_FLIGHT }, () =>
       app.request(
         new Request("http://localhost/register", {
           method: "POST",
-          body: new ReadableStream(),
+          body: new ReadableStream({ cancel }),
           duplex: "half",
         } as RequestInit),
       ),
@@ -222,26 +217,11 @@ describe("OAuth bounded body reader", () => {
     expect(
       (await Promise.all(pending)).every((response) => response.status === 408),
     ).toBe(true);
+    expect(cancel).toHaveBeenCalledTimes(OAUTH_MAX_IN_FLIGHT);
+    expect(parse).not.toHaveBeenCalled();
     expect(
       (await app.request("/register", { method: "POST", body: "small" }))
         .status,
     ).toBe(200);
-  });
-
-  it("uses a deadline for a stream that never finishes", async () => {
-    vi.useFakeTimers();
-    const cancel = vi.fn();
-    const body = new ReadableStream({ start() {}, cancel });
-    const pending = app.request(
-      new Request("http://localhost/register", {
-        method: "POST",
-        body,
-        duplex: "half",
-      } as RequestInit),
-    );
-    await vi.advanceTimersByTimeAsync(5_001);
-    expect((await pending).status).toBe(408);
-    expect(cancel).toHaveBeenCalledOnce();
-    expect(parse).not.toHaveBeenCalled();
   });
 });

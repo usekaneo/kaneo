@@ -3,15 +3,16 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { readKey } from "../cli.mjs";
 import { command, ROOT } from "../core.mjs";
 import { prNumber, REPO } from "../identity.mjs";
+import { readKey } from "../read-key.mjs";
 import { Budget } from "./budget.mjs";
 import { Snapshot } from "./context.mjs";
-import { MODEL, ReviewerModel } from "./model.mjs";
+import { MODEL } from "./limits.mjs";
+import { ReviewerModel } from "./model.mjs";
 import { markdown, review } from "./review.mjs";
 
-export async function prSnapshot(number) {
+async function prSnapshot(number) {
   const pr = JSON.parse(
     await command("gh", ["api", `repos/${REPO}/pulls/${prNumber(number)}`]),
   );
@@ -80,7 +81,7 @@ async function main() {
   const root = path.join(ROOT, ".cache/code-review");
   const folder = values.output || path.join(root, "runs", refs.head);
   const key =
-    process.env.PEEKAREVIEW_PROXY_TOKEN ||
+    proxyToken ||
     process.env.OPENROUTER_API_KEY ||
     readKey(
       await readFile(path.join(homedir(), ".env.openroutercopythis"), "utf8"),
@@ -90,9 +91,7 @@ async function main() {
     model: values.model,
     cache: path.join(root, "responses"),
     budget,
-    ...(process.env.PEEKAREVIEW_MODEL_URL
-      ? { endpoint: process.env.PEEKAREVIEW_MODEL_URL }
-      : {}),
+    ...(proxy ? { endpoint: proxy } : {}),
   });
   const report = await review(snapshot, model, {
     log: console.log,

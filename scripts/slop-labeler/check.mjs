@@ -24,7 +24,9 @@ export async function checkPullRequest(
   if (pull.changed_files > 3000) {
     throw new Error("GitHub cannot list every file in this pull request.");
   }
-  const files = await github.list(`${root}/files`);
+  const files = await github.list(`${root}/files`, {
+    expectedCount: pull.changed_files,
+  });
   if (files.length !== pull.changed_files) {
     throw new Error("GitHub did not return a complete pull request file list.");
   }

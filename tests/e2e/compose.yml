@@ -14,6 +14,8 @@ services:
       interval: 2s
       timeout: 5s
       retries: 30
+      start_period: 60s
+      start_interval: 250ms
 
   kaneo:
     image: kaneo-browserstack:test
@@ -29,6 +31,14 @@ services:
       DISABLE_WORKSPACE_CREATION: "false"
       DISABLE_REGISTRATION: "false"
       DISABLE_GUEST_ACCESS: "true"
+    # Same check as the image, polled faster while starting.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5173/api/health"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+      start_period: 60s
+      start_interval: 250ms
     depends_on:
       postgres:
         condition: service_healthy

@@ -16,6 +16,7 @@ import {
 } from "../../apps/api/src/ws";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -79,22 +80,19 @@ async function setup() {
   const { project, columns } = await createProjectFixture({
     workspaceId: workspace.id,
   });
-  const [integration] = await db
-    .insert(schema.integrationTable)
-    .values({
-      projectId: project.id,
-      type: "github",
-      isActive: true,
-      config: JSON.stringify({
-        repositoryOwner: "example",
-        repositoryName: "repo",
-        installationId: 1,
-        repositoryId: 2,
-        verifiedGithubAccountId: "3",
-        verifiedByUserId: user.id,
-      }),
-    })
-    .returning();
+  const integration = await insertFixture(schema.integrationTable, {
+    projectId: project.id,
+    type: "github",
+    isActive: true,
+    config: JSON.stringify({
+      repositoryOwner: "example",
+      repositoryName: "repo",
+      installationId: 1,
+      repositoryId: 2,
+      verifiedGithubAccountId: "3",
+      verifiedByUserId: user.id,
+    }),
+  });
   return { project, columns, integration, workspace };
 }
 async function storedTask() {
@@ -184,10 +182,11 @@ describe("GitHub import project workflow validation", () => {
     const { project: other } = await createProjectFixture({
       workspaceId: workspace.id,
     });
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({ projectId: other.id, title: "Untouched", number: 1 })
-      .returning();
+    const task = await insertFixture(schema.taskTable, {
+      projectId: other.id,
+      title: "Untouched",
+      number: 1,
+    });
     await db.insert(schema.externalLinkTable).values({
       taskId: task.id,
       integrationId: integration.id,

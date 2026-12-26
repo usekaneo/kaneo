@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
@@ -6,6 +6,7 @@ import updateTaskTitle from "../../apps/api/src/task/controllers/update-task-tit
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -15,61 +16,47 @@ async function createTaskFixture() {
   const { project, columns } = await createProjectFixture({
     workspaceId: member.workspace.id,
   });
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      title: "Original title",
-      description: "Activity test task",
-      status: "to-do",
-      columnId: columns.todo.id,
-      priority: "medium",
-      number: 1,
-      position: 1,
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "Original title",
+    description: "Activity test task",
+    status: "to-do",
+    columnId: columns.todo.id,
+    priority: "medium",
+    number: 1,
+    position: 1,
+  });
 
   return { member, task };
 }
 
 describe("API integration: task title activity", () => {
-  beforeEach(async () => {
-    await resetTestDatabase();
-  });
+  beforeEach(resetTestDatabase);
 
-  it("persists the title and its activity before returning", async () => {
+  it("persists title history before returning and adds nothing on retry", async () => {
     const { member, task } = await createTaskFixture();
     mockAuthenticatedSession(member.user);
     const { app } = createApp();
 
-    const response = await app.request(`/api/task/title/${task.id}`, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ title: "Updated title" }),
-    });
+    const save = () =>
+      app.request(`/api/task/title/${task.id}`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ title: "Updated title" }),
+      });
 
+    const response = await save();
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toMatchObject({
       id: task.id,
       title: "Updated title",
     });
 
-    const [persistedTask, activities] = await Promise.all([
-      db.query.taskTable.findFirst({
-        where: eq(schema.taskTable.id, task.id),
-      }),
-      db
-        .select()
-        .from(schema.activityTable)
-        .where(
-          and(
-            eq(schema.activityTable.taskId, task.id),
-            eq(schema.activityTable.type, "title_changed"),
-          ),
-        ),
-    ]);
-
+    const persistedTask = await db.query.taskTable.findFirst({
+      where: eq(schema.taskTable.id, task.id),
+    });
     expect(persistedTask?.title).toBe("Updated title");
+    const activities = await db.query.activityTable.findMany();
     expect(activities).toHaveLength(1);
     expect(activities[0]).toMatchObject({
       taskId: task.id,
@@ -80,23 +67,9 @@ describe("API integration: task title activity", () => {
         newTitle: "Updated title",
       },
     });
-  });
 
-  it("does not create activity for an unchanged title", async () => {
-    const { member, task } = await createTaskFixture();
-
-    const result = await updateTaskTitle({
-      id: task.id,
-      title: task.title,
-      currentUserId: member.user.id,
-    });
-
-    expect(result.title).toBe(task.title);
-    const activities = await db
-      .select()
-      .from(schema.activityTable)
-      .where(eq(schema.activityTable.taskId, task.id));
-    expect(activities).toHaveLength(0);
+    expect((await save()).status).toBe(200);
+    expect(await db.query.activityTable.findMany()).toEqual(activities);
   });
 
   it("rolls back the title when the activity insert fails", async () => {

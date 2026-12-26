@@ -18,7 +18,7 @@ function configDir(): string {
   return path.join(base, "kaneo-mcp");
 }
 
-export function credentialsPath(): string {
+function credentialsPath(): string {
   return path.join(configDir(), "credentials.json");
 }
 

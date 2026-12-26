@@ -1,9 +1,6 @@
 import type { PluginEvent } from "@kaneo/plugin-sdk";
 import { describe, expect, it, vi } from "vite-plus/test";
-import {
-  deliverEvent,
-  pluginsHandling,
-} from "../../../apps/api/src/plugin-host/events/deliver-event";
+import { deliverEvent } from "../../../apps/api/src/plugin-host/events/deliver-event";
 import type { LoadedPlugin } from "../../../apps/api/src/plugin-host/types";
 
 type Handler = (event: PluginEvent) => void | Promise<void>;
@@ -39,16 +36,13 @@ const event: PluginEvent = {
 describe("deliverEvent", () => {
   it("runs handlers of enabled plugins sequentially in declaration order", async () => {
     const calls: string[] = [];
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const gate = Promise.withResolvers<void>();
     const plugins = [
       plugin("first", {
         "task.deleted": [
           async () => {
             calls.push("first-a-start");
-            await gate;
+            await gate.promise;
             calls.push("first-a-end");
           },
           () => {
@@ -56,13 +50,15 @@ describe("deliverEvent", () => {
           },
         ],
       }),
-      plugin("disabled", { "task.deleted": [() => calls.push("disabled")] }),
-      plugin("second", { "task.deleted": [() => calls.push("second")] }),
+      plugin("disabled", {
+        "task.deleted": [() => void calls.push("disabled")],
+      }),
+      plugin("second", { "task.deleted": [() => void calls.push("second")] }),
     ];
 
     const delivery = deliverEvent(plugins, new Set(["first", "second"]), event);
     expect(calls).toEqual(["first-a-start"]);
-    release();
+    gate.resolve();
     await delivery;
     expect(calls).toEqual([
       "first-a-start",
@@ -98,6 +94,7 @@ describe("deliverEvent", () => {
   });
 
   it("gives each handler its own copy of the event", async () => {
+    const reader = vi.fn();
     await deliverEvent(
       [
         plugin("mutating", {
@@ -107,28 +104,12 @@ describe("deliverEvent", () => {
             },
           ],
         }),
-        plugin("reader", {
-          "task.deleted": [
-            (received) => {
-              expect(received).toMatchObject({ title: "Gone" });
-            },
-          ],
-        }),
+        plugin("reader", { "task.deleted": [reader] }),
       ],
       new Set(["mutating", "reader"]),
       event,
     );
+    expect(reader).toHaveBeenCalledWith(event);
     expect(event).toMatchObject({ title: "Gone" });
-  });
-});
-
-describe("pluginsHandling", () => {
-  it("keeps only plugins with handlers for the event", () => {
-    const handling = plugin("a", { "task.deleted": [() => {}] });
-    const other = plugin("b", { "task.created": [() => {}] });
-    const webOnly = { ...plugin("c", {}), server: null };
-    expect(pluginsHandling([handling, other, webOnly], "task.deleted")).toEqual(
-      [handling],
-    );
   });
 });

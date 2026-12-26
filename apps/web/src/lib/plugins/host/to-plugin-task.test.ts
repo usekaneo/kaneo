@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { flattenBoardTasks, toIsoDate, toPluginTask } from "./to-plugin-task";
+import { flattenBoardTasks, toPluginTask } from "./to-plugin-task";
 
 const task = {
   id: "t1",
@@ -17,21 +17,32 @@ const task = {
   labels: [],
 };
 
-describe("toIsoDate", () => {
-  it("normalises strings and dates and rejects invalid values", () => {
-    expect(toIsoDate("2026-10-07")).toBe("2026-10-07T00:00:00.000Z");
-    expect(toIsoDate(new Date("2026-10-07T12:00:00Z"))).toBe(
-      "2026-10-07T12:00:00.000Z",
-    );
-    expect(toIsoDate("not a date")).toBeNull();
-    expect(toIsoDate("")).toBeNull();
-    expect(toIsoDate(null)).toBeNull();
-  });
-});
-
 describe("toPluginTask", () => {
+  it("presents the start and due day in the same zone while preserving both instants", () => {
+    const startDate = "2026-04-08T00:00:00.000Z";
+    const dueDate = "2026-04-08T01:00:00.000Z";
+    expect(
+      toPluginTask({
+        ...task,
+        startDate,
+        dueDate,
+        dueDateTimeZone: "America/Los_Angeles",
+      }),
+    ).toMatchObject({
+      startDate,
+      dueDate,
+      startDay: "2026-04-07",
+      dueDay: "2026-04-07",
+    });
+  });
+
   it("keeps only the stable plugin fields", () => {
-    expect(toPluginTask(task)).toEqual({
+    const projected = toPluginTask({
+      ...task,
+      startDate: "invalid",
+      dueDate: new Date(task.dueDate),
+    });
+    expect(projected).toEqual({
       id: "t1",
       projectId: "p1",
       number: 7,
@@ -46,10 +57,23 @@ describe("toPluginTask", () => {
     });
   });
 
-  it("defaults a missing assignee name to null", () => {
-    expect(
-      toPluginTask({ ...task, assigneeId: null, assigneeName: null }),
-    ).toMatchObject({ assigneeId: null, assigneeName: null });
+  it("exposes the selected calendar day without changing the timestamp", () => {
+    const dated = {
+      ...task,
+      dueDate: "2026-04-05T17:00:00.000Z",
+      dueDateTimeZone: "Asia/Bangkok",
+    };
+    expect(toPluginTask(dated)).toMatchObject({
+      dueDate: dated.dueDate,
+      dueDay: "2026-04-06",
+    });
+  });
+
+  it("retains a bare day when normalizing its timestamp for plugins", () => {
+    expect(toPluginTask({ ...task, dueDate: "2026-04-06" })).toMatchObject({
+      dueDate: "2026-04-06T00:00:00.000Z",
+      dueDay: "2026-04-06",
+    });
   });
 });
 

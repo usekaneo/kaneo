@@ -43,6 +43,7 @@ async function readBilling(workspaceId: string) {
     .select()
     .from(schema.workspaceBillingTable)
     .where(eq(schema.workspaceBillingTable.workspaceId, workspaceId));
+  if (!row) throw new Error("Missing workspace billing after webhook");
   return row;
 }
 
@@ -106,9 +107,10 @@ describe("API integration: billing webhooks", () => {
     expect((await readBilling(owner.workspace.id)).status).toBe("canceled");
   });
 
-  it("keeps a known period end when a later event omits it", async () => {
+  it("preserves omitted billing dates until cancellation is explicitly cleared", async () => {
     const owner = await createWorkspaceMember({ role: "owner" });
-    await seedBilling(owner.workspace.id);
+    const canceledAt = new Date("2026-08-20T00:00:00.000Z");
+    await seedBilling(owner.workspace.id, { canceledAt });
 
     await handleWebhook({
       id: "evt-paid",
@@ -116,31 +118,9 @@ describe("API integration: billing webhooks", () => {
       data: { id: `sub-${owner.workspace.id}`, status: "active" },
     });
 
-    expect((await readBilling(owner.workspace.id)).currentPeriodEnd).toEqual(
-      PERIOD_END,
-    );
-  });
-
-  it("keeps a recorded cancellation when a later event omits it", async () => {
-    const owner = await createWorkspaceMember({ role: "owner" });
-    const canceledAt = new Date("2026-08-20T00:00:00.000Z");
-    await seedBilling(owner.workspace.id, { canceledAt });
-
-    await handleWebhook({
-      id: "evt-active",
-      type: "subscription.active",
-      data: { id: `sub-${owner.workspace.id}`, status: "active" },
-    });
-
-    expect((await readBilling(owner.workspace.id)).canceledAt).toEqual(
+    expect(await readBilling(owner.workspace.id)).toMatchObject({
+      currentPeriodEnd: PERIOD_END,
       canceledAt,
-    );
-  });
-
-  it("clears the cancellation when the provider sends an explicit null", async () => {
-    const owner = await createWorkspaceMember({ role: "owner" });
-    await seedBilling(owner.workspace.id, {
-      canceledAt: new Date("2026-08-20T00:00:00.000Z"),
     });
 
     await handleWebhook({

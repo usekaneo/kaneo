@@ -26,85 +26,81 @@ function statusRef(columns: ReadonlyArray<Column>, slug: string): StatusRef {
   };
 }
 
-export const runTaskStatus = Effect.fn("command.task.status")(
-  function* (options: {
-    readonly task: string;
-    readonly status: Option.Option<string>;
-  }) {
-    const output = yield* Output;
-    const resolved = yield* withSpinner(`Loading ${options.task}`)(
-      resolveTask(options.task, { columns: true }),
-    );
-    const label = resolved.ticketId ?? resolved.task.id.slice(0, 8);
-    const columns = [...resolved.columns].sort(
-      (a, b) => a.position - b.position,
-    );
-    const targets = statusTargets(columns, resolved.project.id);
-    const slugs = targets.map((column) => column.slug).join(", ");
+const runTaskStatus = Effect.fn("command.task.status")(function* (options: {
+  readonly task: string;
+  readonly status: Option.Option<string>;
+}) {
+  const output = yield* Output;
+  const resolved = yield* withSpinner(`Loading ${options.task}`)(
+    resolveTask(options.task, { columns: true }),
+  );
+  const label = resolved.ticketId ?? resolved.task.id.slice(0, 8);
+  const columns = [...resolved.columns].sort((a, b) => a.position - b.position);
+  const targets = statusTargets(columns, resolved.project.id);
+  const slugs = targets.map((column) => column.slug).join(", ");
 
-    const target: Column = yield* Option.match(options.status, {
-      onSome: (reference) => {
-        const match = matchStatus(columns, reference);
-        return match
-          ? Effect.succeed(match)
-          : Effect.fail(
-              new InvalidArgument({
-                message: `No column in ${resolved.project.name} matches "${reference}".`,
-                hint: `Use one of: ${slugs}.`,
-              }),
-            );
-      },
-      onNone: () =>
-        output.interactive
-          ? pick(
-              `Move ${label} to`,
-              targets.map((column) => ({
-                title: renderCell(
-                  [
-                    statusDot(output.ui, column.slug, column.isFinal),
-                    text(` ${column.name}`),
-                  ],
-                  output.ui,
-                ),
-                value: column,
-                description:
-                  column.slug === resolved.task.status
-                    ? `${column.slug}, current`
-                    : column.slug,
-              })),
-            )
-          : Effect.fail(
-              new InvalidArgument({
-                message: `Pass the column to move ${label} to.`,
-                hint: `Use one of: ${slugs}.`,
-              }),
-            ),
-    });
+  const target: Column = yield* Option.match(options.status, {
+    onSome: (reference) => {
+      const match = matchStatus(columns, reference);
+      return match
+        ? Effect.succeed(match)
+        : Effect.fail(
+            new InvalidArgument({
+              message: `No column in ${resolved.project.name} matches "${reference}".`,
+              hint: `Use one of: ${slugs}.`,
+            }),
+          );
+    },
+    onNone: () =>
+      output.interactive
+        ? pick(
+            `Move ${label} to`,
+            targets.map((column) => ({
+              title: renderCell(
+                [
+                  statusDot(output.ui, column.slug, column.isFinal),
+                  text(` ${column.name}`),
+                ],
+                output.ui,
+              ),
+              value: column,
+              description:
+                column.slug === resolved.task.status
+                  ? `${column.slug}, current`
+                  : column.slug,
+            })),
+          )
+        : Effect.fail(
+            new InvalidArgument({
+              message: `Pass the column to move ${label} to.`,
+              hint: `Use one of: ${slugs}.`,
+            }),
+          ),
+  });
 
-    const from = statusRef(targets, resolved.task.status);
-    if (target.slug !== resolved.task.status) {
-      yield* withSpinner(`Moving ${label}`)(
-        updateTaskStatus(resolved.task.id, target.slug),
-      );
-    }
-    const to = {
-      slug: target.slug,
-      name: target.name,
-      isFinal: target.isFinal,
-    };
-
-    yield* emit(
-      {
-        id: resolved.task.id,
-        ticketId: resolved.ticketId,
-        from: { slug: from.slug, name: from.name },
-        to: { slug: to.slug, name: to.name },
-        url: resolved.url,
-      },
-      (ui) => renderStatusChange(ui, { label, url: resolved.url, from, to }),
+  const from = statusRef(targets, resolved.task.status);
+  if (target.slug !== resolved.task.status) {
+    yield* withSpinner(`Moving ${label}`)(
+      updateTaskStatus(resolved.task.id, target.slug),
     );
-  },
-);
+  }
+  const to = {
+    slug: target.slug,
+    name: target.name,
+    isFinal: target.isFinal,
+  };
+
+  yield* emit(
+    {
+      id: resolved.task.id,
+      ticketId: resolved.ticketId,
+      from: { slug: from.slug, name: from.name },
+      to: { slug: to.slug, name: to.name },
+      url: resolved.url,
+    },
+    (ui) => renderStatusChange(ui, { label, url: resolved.url, from, to }),
+  );
+});
 
 export const taskStatus = Command.make(
   "status",
@@ -119,7 +115,7 @@ export const taskStatus = Command.make(
       Argument.optional,
     ),
   },
-  (options) => runTaskStatus(options),
+  runTaskStatus,
 ).pipe(
   Command.withDescription("Move a task to another column of its project"),
   Command.provide(ApiLayer),

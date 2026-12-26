@@ -1,6 +1,4 @@
-function isRecord(value) {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+import { isRecord } from "./is-record.mjs";
 
 export function readExport(target) {
   if (typeof target === "string") return target || null;

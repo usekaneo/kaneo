@@ -3,7 +3,7 @@ import db, { schema } from "../../database";
 import { instanceAdminRoleSql } from "../../utils/instance-admin-role";
 import { hasRegisteredUsers } from "../../utils/instance-bootstrap";
 
-export type InstanceStatus = {
+type InstanceStatus = {
   hasUsers: boolean;
   hasAdmin: boolean;
 };

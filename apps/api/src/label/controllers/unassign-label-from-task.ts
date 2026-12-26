@@ -1,18 +1,24 @@
-import { eq } from "drizzle-orm";
+import { syncRemovedTaskLabel } from "../sync-removed-task-label";
+import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { labelTable, projectTable, taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
-import { removeLabelFromGitea } from "../../plugins/gitea/utils/sync-label-to-gitea";
-import { removeLabelFromGitlab } from "../../plugins/gitlab/utils/sync-label-to-gitlab";
-import { removeLabelFromGitHub } from "../../plugins/github/utils/sync-label-to-github";
 
-async function unassignLabelFromTask(id: string, userId: string) {
+async function unassignLabelFromTask(
+  id: string,
+  userId: string,
+  authorizedWorkspaceId?: string,
+) {
   const label = await db.query.labelTable.findFirst({
     where: (label, { eq }) => eq(label.id, id),
   });
 
-  if (!label) {
+  if (
+    !label ||
+    (authorizedWorkspaceId !== undefined &&
+      label.workspaceId !== authorizedWorkspaceId)
+  ) {
     throw new HTTPException(404, {
       message: "Label not found",
     });
@@ -43,27 +49,23 @@ async function unassignLabelFromTask(id: string, userId: string) {
 
   const [deletedLabel] = await db
     .delete(labelTable)
-    .where(eq(labelTable.id, id))
+    .where(
+      and(
+        eq(labelTable.id, id),
+        eq(labelTable.taskId, label.taskId),
+        eq(labelTable.workspaceId, task.workspaceId),
+      ),
+    )
     .returning();
 
   if (!deletedLabel) {
-    throw new HTTPException(500, {
-      message: "Failed to detach label from task",
+    throw new HTTPException(404, {
+      message: "Label not found",
     });
   }
 
   if (deletedLabel.taskId) {
-    removeLabelFromGitea(deletedLabel.taskId, deletedLabel.name).catch(
-      (error) => console.error("Failed to remove label from Gitea:", error),
-    );
-    removeLabelFromGitlab(deletedLabel.taskId, deletedLabel.name).catch(
-      (error) => console.error("Failed to remove label from GitLab:", error),
-    );
-    removeLabelFromGitHub(deletedLabel.taskId, deletedLabel.name).catch(
-      (error) => {
-        console.error("Failed to remove label from GitHub:", error);
-      },
-    );
+    syncRemovedTaskLabel(deletedLabel.taskId, deletedLabel.name);
   }
 
   await publishEvent("task.label_unassigned", {

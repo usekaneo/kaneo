@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFile } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { promisify } from "node:util";
 
 const workflow = await readFile(
   new URL("../../.github/workflows/publish-mcp.yml", import.meta.url),
@@ -24,43 +25,16 @@ const lookup = step
   .map((line) => line.slice(10))
   .join("\n");
 
-async function runLookup(respond) {
+test("registry retries discard interrupted JSON before checking for an existing version", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "kaneo-registry-test-"));
-  const server = createServer(respond);
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  try {
-    const url = `http://127.0.0.1:${server.address().port}/servers`;
-    const child = spawn("bash", ["-c", lookup.replace(registryUrl, url)], {
-      env: { ...process.env, RUNNER_TEMP: directory },
-    });
-    let stderr = "";
-    child.stderr.on("data", (data) => {
-      stderr += data;
-    });
-    const status = await new Promise((resolve, reject) => {
-      child.once("error", reject);
-      child.once("close", resolve);
-    });
-    const body = await readFile(
-      join(directory, "mcp-registry.json"),
-      "utf8",
-    ).catch(() => "");
-    return { status, stderr, body };
-  } finally {
-    server.closeAllConnections();
-    await new Promise((resolve) => server.close(resolve));
-    await rm(directory, { recursive: true, force: true });
-  }
-}
-
-test("registry lookup retries an interrupted response without retaining its partial JSON", async () => {
+  t.after(() => rm(directory, { recursive: true, force: true }));
   let requests = 0;
   const expected = {
     servers: [
       { server: { name: "io.github.usekaneo/kaneo", version: "0.1.12" } },
     ],
   };
-  const result = await runLookup((_request, response) => {
+  const server = createServer((_request, response) => {
     if (++requests === 1) {
       response.writeHead(200, { "Content-Length": 1000 });
       response.flushHeaders();
@@ -70,18 +44,12 @@ test("registry lookup retries an interrupted response without retaining its part
     }
     response.end(JSON.stringify(expected));
   });
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(requests, 2);
-  assert.deepEqual(JSON.parse(result.body), expected);
-});
-
-test("registry lookup fails after bounded retries when the service remains unavailable", async () => {
-  let requests = 0;
-  const result = await runLookup((_request, response) => {
-    requests++;
-    response.writeHead(503);
-    response.end("Registry unavailable");
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const url = `http://127.0.0.1:${server.address().port}/servers`;
+  await promisify(execFile)("bash", ["-c", lookup.replace(registryUrl, url)], {
+    env: { ...process.env, RUNNER_TEMP: directory },
   });
-  assert.notEqual(result.status, 0);
-  assert.equal(requests, 4);
+  const body = await readFile(join(directory, "mcp-registry.json"), "utf8");
+  assert.deepEqual(JSON.parse(body), expected);
 });

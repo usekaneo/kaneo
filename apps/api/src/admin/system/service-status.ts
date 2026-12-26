@@ -1,11 +1,6 @@
 import { z } from "../../openapi";
 
-export const SERVICE_STATUSES = [
-  "ok",
-  "warning",
-  "not_configured",
-  "down",
-] as const;
+const SERVICE_STATUSES = ["ok", "warning", "not_configured", "down"] as const;
 
 export type ServiceStatus = (typeof SERVICE_STATUSES)[number];
 

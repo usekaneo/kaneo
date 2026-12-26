@@ -1,7 +1,7 @@
 import { nullableResponseTimestamp, responseTimestamp, z } from "../openapi";
 
 // Secrets are never returned: each is a *Configured boolean plus a masked preview.
-export const workspaceRuleSchema = z
+const workspaceRuleSchema = z
   .object({
     id: z.string(),
     workspaceId: z.string(),

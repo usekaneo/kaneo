@@ -643,6 +643,14 @@ function DraftEditor({
       toast.error(t("settings:workspaceRoles.validation.nameRequired"));
       return;
     }
+    if (trimmed.includes(",")) {
+      toast.error(t("settings:workspaceRoles.validation.noCommas"));
+      return;
+    }
+    if (trimmed.length > 64) {
+      toast.error(t("settings:workspaceRoles.validation.nameTooLong"));
+      return;
+    }
     if (existingNames.map((n) => n.toLowerCase()).includes(trimmed)) {
       toast.error(t("settings:workspaceRoles.validation.nameExists"));
       return;
@@ -687,6 +695,7 @@ function DraftEditor({
             onChange={(e) => setName(e.target.value)}
             placeholder={t("settings:workspaceRoles.namePlaceholder")}
             className="w-full sm:w-64"
+            maxLength={64}
             autoFocus
             disabled={isPending}
           />

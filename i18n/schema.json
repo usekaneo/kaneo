@@ -429,6 +429,9 @@
 								"statusLoadError": {
 									"type": "string"
 								},
+								"statusChangedError": {
+									"type": "string"
+								},
 								"taskTitlePlaceholder": {
 									"type": "string"
 								},
@@ -448,6 +451,15 @@
 									"type": "string"
 								},
 								"createError": {
+									"type": "string"
+								},
+								"retryChangeTitle": {
+									"type": "string"
+								},
+								"retryChangeDescription": {
+									"type": "string"
+								},
+								"retryChangeConfirm": {
 									"type": "string"
 								},
 								"priority": {
@@ -580,6 +592,7 @@
 								"title",
 								"description",
 								"statusLoadError",
+								"statusChangedError",
 								"taskTitlePlaceholder",
 								"descriptionPlaceholder",
 								"chooseProjectForImages",
@@ -587,6 +600,9 @@
 								"successCreated",
 								"successUpdated",
 								"createError",
+								"retryChangeTitle",
+								"retryChangeDescription",
+								"retryChangeConfirm",
 								"priority",
 								"statusFallback",
 								"startDate",
@@ -5897,6 +5913,12 @@
 								"nameRequired": {
 									"type": "string"
 								},
+								"noCommas": {
+									"type": "string"
+								},
+								"nameTooLong": {
+									"type": "string"
+								},
 								"nameExists": {
 									"type": "string"
 								},
@@ -5904,7 +5926,13 @@
 									"type": "string"
 								}
 							},
-							"required": ["nameRequired", "nameExists", "permissionRequired"]
+							"required": [
+								"nameRequired",
+								"noCommas",
+								"nameTooLong",
+								"nameExists",
+								"permissionRequired"
+							]
 						},
 						"toast": {
 							"type": "object",
@@ -7782,10 +7810,162 @@
 						"moving"
 					]
 				},
+				"tangledIntegration": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"instructions": {
+							"type": "string"
+						},
+						"webhookUrl": {
+							"type": "string"
+						},
+						"baseUrl": {
+							"type": "string"
+						},
+						"repositoryDid": {
+							"type": "string"
+						},
+						"repositoryDidHint": {
+							"type": "string"
+						},
+						"repositoryId": {
+							"type": "string"
+						},
+						"repositoryUrl": {
+							"type": "string"
+						},
+						"secret": {
+							"type": "string"
+						},
+						"secretHint": {
+							"type": "string"
+						},
+						"branchPattern": {
+							"type": "string"
+						},
+						"active": {
+							"type": "string"
+						},
+						"connect": {
+							"type": "string"
+						},
+						"saved": {
+							"type": "string"
+						},
+						"saveError": {
+							"type": "string"
+						},
+						"removed": {
+							"type": "string"
+						},
+						"removeError": {
+							"type": "string"
+						},
+						"disconnectTitle": {
+							"type": "string"
+						},
+						"disconnectDescription": {
+							"type": "string"
+						},
+						"loadError": {
+							"type": "string"
+						},
+						"retry": {
+							"type": "string"
+						},
+						"outcomeLoading": {
+							"type": "string"
+						},
+						"outcomeError": {
+							"type": "string"
+						},
+						"outcomeEmpty": {
+							"type": "string"
+						},
+						"outcomes": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"branchLinked": {
+									"type": "string"
+								},
+								"branchUnchanged": {
+									"type": "string"
+								},
+								"branchMissing": {
+									"type": "string"
+								},
+								"branchUnmatched": {
+									"type": "string"
+								},
+								"branchConflict": {
+									"type": "string"
+								},
+								"taskNotFound": {
+									"type": "string"
+								},
+								"tagIgnored": {
+									"type": "string"
+								},
+								"prUnsupported": {
+									"type": "string"
+								},
+								"upstreamFailed": {
+									"type": "string"
+								},
+								"repositoryChanged": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"branchLinked",
+								"branchUnchanged",
+								"branchMissing",
+								"branchUnmatched",
+								"branchConflict",
+								"taskNotFound",
+								"tagIgnored",
+								"prUnsupported",
+								"upstreamFailed",
+								"repositoryChanged"
+							]
+						}
+					},
+					"required": [
+						"instructions",
+						"webhookUrl",
+						"baseUrl",
+						"repositoryDid",
+						"repositoryDidHint",
+						"repositoryId",
+						"repositoryUrl",
+						"secret",
+						"secretHint",
+						"branchPattern",
+						"active",
+						"connect",
+						"saved",
+						"saveError",
+						"removed",
+						"removeError",
+						"disconnectTitle",
+						"disconnectDescription",
+						"loadError",
+						"retry",
+						"outcomeLoading",
+						"outcomeError",
+						"outcomeEmpty",
+						"outcomes"
+					]
+				},
 				"projectIntegrations": {
 					"type": "object",
 					"additionalProperties": false,
 					"properties": {
+						"tangledSectionSubtitle": {
+							"type": "string"
+						},
 						"turnedOffByAdmin": {
 							"type": "string"
 						},
@@ -7866,9 +8046,16 @@
 						},
 						"done": {
 							"type": "string"
+						},
+						"loadError": {
+							"type": "string"
+						},
+						"retry": {
+							"type": "string"
 						}
 					},
 					"required": [
+						"tangledSectionSubtitle",
 						"turnedOffByAdmin",
 						"pageTitle",
 						"title",
@@ -7895,7 +8082,9 @@
 						"statusPaused",
 						"connect",
 						"configure",
-						"done"
+						"done",
+						"loadError",
+						"retry"
 					]
 				},
 				"projectVisibility": {
@@ -9592,6 +9781,9 @@
 								},
 								"issue_closed": {
 									"type": "string"
+								},
+								"issue_reopened": {
+									"type": "string"
 								}
 							},
 							"required": [
@@ -9599,7 +9791,8 @@
 								"pr_opened",
 								"pr_merged",
 								"issue_opened",
-								"issue_closed"
+								"issue_closed",
+								"issue_reopened"
 							]
 						},
 						"dontMove": {
@@ -9956,6 +10149,9 @@
 						},
 						"emptyDescription": {
 							"type": "string"
+						},
+						"projectLabel": {
+							"type": "string"
 						}
 					},
 					"required": [
@@ -9992,7 +10188,8 @@
 						"revokeConfirm",
 						"revoking",
 						"emptyTitle",
-						"emptyDescription"
+						"emptyDescription",
+						"projectLabel"
 					]
 				},
 				"invitationEmailFailed": {
@@ -10498,9 +10695,6 @@
 						},
 						"disconnectDescription": {
 							"type": "string"
-						},
-						"retry": {
-							"type": "string"
 						}
 					},
 					"required": [
@@ -10518,8 +10712,7 @@
 						"disconnect",
 						"disconnecting",
 						"disconnectTitle",
-						"disconnectDescription",
-						"retry"
+						"disconnectDescription"
 					]
 				},
 				"codeHosting": {
@@ -10592,9 +10785,6 @@
 						"lastImport": {
 							"type": "string"
 						},
-						"loadError": {
-							"type": "string"
-						},
 						"pausedHint": {
 							"type": "string"
 						},
@@ -10611,9 +10801,6 @@
 							"type": "string"
 						},
 						"repositorySection": {
-							"type": "string"
-						},
-						"retry": {
 							"type": "string"
 						},
 						"saveToken": {
@@ -10667,14 +10854,12 @@
 						"importing",
 						"issuesSection",
 						"lastImport",
-						"loadError",
 						"pausedHint",
 						"projectSection",
 						"reconnect",
 						"repositoryPathInvalid",
 						"repositoryPathLabel",
 						"repositorySection",
-						"retry",
 						"saveToken",
 						"showSecret",
 						"signInDescription",
@@ -11817,6 +12002,7 @@
 				"workspacePlugins",
 				"workspaceImport",
 				"projectGeneral",
+				"tangledIntegration",
 				"projectIntegrations",
 				"projectVisibility",
 				"projectWorkflow",
@@ -11971,6 +12157,9 @@
 						},
 						"invitePeople": {
 							"type": "string"
+						},
+						"tasks": {
+							"type": "string"
 						}
 					},
 					"required": [
@@ -11982,7 +12171,8 @@
 						"home",
 						"inbox",
 						"myTasks",
-						"invitePeople"
+						"invitePeople",
+						"tasks"
 					]
 				},
 				"projectList": {
@@ -12268,6 +12458,9 @@
 								"goToMyTasks": {
 									"type": "string"
 								},
+								"goToWorkspaceTasks": {
+									"type": "string"
+								},
 								"goToProjects": {
 									"type": "string"
 								},
@@ -12526,6 +12719,7 @@
 								"goToHome",
 								"goToInbox",
 								"goToMyTasks",
+								"goToWorkspaceTasks",
 								"goToProjects",
 								"goToSettings",
 								"goToTasks",
@@ -12860,9 +13054,12 @@
 								},
 								"content": {
 									"type": "string"
+								},
+								"contentSoon": {
+									"type": "string"
 								}
 							},
-							"required": ["title", "content"]
+							"required": ["title", "content", "contentSoon"]
 						},
 						"task_overdue": {
 							"type": "object",
@@ -13030,6 +13227,18 @@
 				"changedDueDate": {
 					"type": "string"
 				},
+				"setCustomField": {
+					"type": "string"
+				},
+				"changedCustomField": {
+					"type": "string"
+				},
+				"clearedCustomField": {
+					"type": "string"
+				},
+				"updatedCustomField": {
+					"type": "string"
+				},
 				"changedTitle": {
 					"type": "string"
 				},
@@ -13065,6 +13274,18 @@
 							"type": "string"
 						},
 						"failedToUpdate": {
+							"type": "string"
+						},
+						"deleteTitle": {
+							"type": "string"
+						},
+						"deleteDescription": {
+							"type": "string"
+						},
+						"deleted": {
+							"type": "string"
+						},
+						"failedToDelete": {
 							"type": "string"
 						},
 						"edit": {
@@ -13430,6 +13651,10 @@
 						"mustBeLoggedInToEdit",
 						"updated",
 						"failedToUpdate",
+						"deleteTitle",
+						"deleteDescription",
+						"deleted",
+						"failedToDelete",
 						"edit",
 						"editPlaceholder",
 						"save",
@@ -13453,6 +13678,10 @@
 				"clearedDueDate",
 				"setDueDate",
 				"changedDueDate",
+				"setCustomField",
+				"changedCustomField",
+				"clearedCustomField",
+				"updatedCustomField",
 				"changedTitle",
 				"moved",
 				"movedFromOtherProject",
@@ -13622,6 +13851,19 @@
 						},
 						"addDescription": {
 							"type": "string"
+						},
+						"description": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"showMore": {
+									"type": "string"
+								},
+								"collapse": {
+									"type": "string"
+								}
+							},
+							"required": ["showMore", "collapse"]
 						},
 						"editor": {
 							"type": "object",
@@ -14055,6 +14297,7 @@
 						"openInFullPage",
 						"titlePlaceholder",
 						"addDescription",
+						"description",
 						"editor"
 					]
 				},
@@ -14170,6 +14413,45 @@
 						"createError": {
 							"type": "string"
 						},
+						"create": {
+							"type": "string"
+						},
+						"addExisting": {
+							"type": "string"
+						},
+						"chooseParent": {
+							"type": "string"
+						},
+						"parentIndicator": {
+							"type": "string"
+						},
+						"searchPlaceholder": {
+							"type": "string"
+						},
+						"searchPrompt": {
+							"type": "string"
+						},
+						"searchError": {
+							"type": "string"
+						},
+						"loading": {
+							"type": "string"
+						},
+						"linkError": {
+							"type": "string"
+						},
+						"unlink": {
+							"type": "string"
+						},
+						"removeChild": {
+							"type": "string"
+						},
+						"removeParent": {
+							"type": "string"
+						},
+						"unlinkError": {
+							"type": "string"
+						},
 						"deleteSuccess": {
 							"type": "string"
 						},
@@ -14197,6 +14479,19 @@
 						"addAction",
 						"empty",
 						"createError",
+						"create",
+						"addExisting",
+						"chooseParent",
+						"parentIndicator",
+						"searchPlaceholder",
+						"searchPrompt",
+						"searchError",
+						"loading",
+						"linkError",
+						"unlink",
+						"removeChild",
+						"removeParent",
+						"unlinkError",
 						"deleteSuccess",
 						"deleteError",
 						"deleteDialogTitle",
@@ -14638,52 +14933,7 @@
 						"noTasksToMove": {
 							"type": "string"
 						},
-						"moveAllConfirm": {
-							"type": "string"
-						},
-						"moveAllConfirm_zero": {
-							"type": "string"
-						},
-						"moveAllConfirm_one": {
-							"type": "string"
-						},
-						"moveAllConfirm_two": {
-							"type": "string"
-						},
-						"moveAllConfirm_few": {
-							"type": "string"
-						},
-						"moveAllConfirm_many": {
-							"type": "string"
-						},
-						"moveAllConfirm_other": {
-							"type": "string"
-						},
-						"moveAllSuccess": {
-							"type": "string"
-						},
-						"moveAllSuccess_zero": {
-							"type": "string"
-						},
-						"moveAllSuccess_one": {
-							"type": "string"
-						},
-						"moveAllSuccess_two": {
-							"type": "string"
-						},
-						"moveAllSuccess_few": {
-							"type": "string"
-						},
-						"moveAllSuccess_many": {
-							"type": "string"
-						},
-						"moveAllSuccess_other": {
-							"type": "string"
-						},
 						"plan": {
-							"type": "string"
-						},
-						"moveAllTooltip": {
 							"type": "string"
 						},
 						"moveAll": {
@@ -14723,18 +14973,71 @@
 								}
 							},
 							"required": ["dueThisWeek", "dueNextWeek", "noDueDate"]
+						},
+						"moveAllToColumnConfirm": {
+							"type": "string"
+						},
+						"moveAllToColumnConfirm_zero": {
+							"type": "string"
+						},
+						"moveAllToColumnConfirm_one": {
+							"type": "string"
+						},
+						"moveAllToColumnConfirm_two": {
+							"type": "string"
+						},
+						"moveAllToColumnConfirm_few": {
+							"type": "string"
+						},
+						"moveAllToColumnConfirm_many": {
+							"type": "string"
+						},
+						"moveAllToColumnConfirm_other": {
+							"type": "string"
+						},
+						"moveAllToColumnSuccess": {
+							"type": "string"
+						},
+						"moveAllToColumnSuccess_zero": {
+							"type": "string"
+						},
+						"moveAllToColumnSuccess_one": {
+							"type": "string"
+						},
+						"moveAllToColumnSuccess_two": {
+							"type": "string"
+						},
+						"moveAllToColumnSuccess_few": {
+							"type": "string"
+						},
+						"moveAllToColumnSuccess_many": {
+							"type": "string"
+						},
+						"moveAllToColumnSuccess_other": {
+							"type": "string"
+						},
+						"moveAllToBoardTooltip": {
+							"type": "string"
+						},
+						"noOpenColumn": {
+							"type": "string"
+						},
+						"moveAllChanged": {
+							"type": "string"
 						}
 					},
 					"required": [
 						"pageTitle",
 						"noTasksToMove",
 						"plan",
-						"moveAllTooltip",
 						"moveAll",
 						"addTask",
 						"sections",
 						"noTasksInSection",
-						"filters"
+						"filters",
+						"moveAllToBoardTooltip",
+						"noOpenColumn",
+						"moveAllChanged"
 					]
 				},
 				"sort": {
@@ -14837,6 +15140,9 @@
 								},
 								"labels": {
 									"type": "string"
+								},
+								"project": {
+									"type": "string"
 								}
 							},
 							"required": [
@@ -14844,8 +15150,33 @@
 								"priority",
 								"assignee",
 								"dueDate",
-								"labels"
+								"labels",
+								"project"
 							]
+						},
+						"unassigned": {
+							"type": "string"
+						},
+						"quickFilterLabel": {
+							"type": "string"
+						},
+						"moreMembers_one": {
+							"type": "string"
+						},
+						"moreMembers_zero": {
+							"type": "string"
+						},
+						"moreMembers_two": {
+							"type": "string"
+						},
+						"moreMembers_few": {
+							"type": "string"
+						},
+						"moreMembers_many": {
+							"type": "string"
+						},
+						"moreMembers_other": {
+							"type": "string"
 						},
 						"operators": {
 							"type": "object",
@@ -14889,6 +15220,8 @@
 						"noCustomFieldValues",
 						"allCustomFieldValues",
 						"subjects",
+						"unassigned",
+						"quickFilterLabel",
 						"operators"
 					]
 				},
@@ -14896,6 +15229,12 @@
 					"type": "object",
 					"additionalProperties": false,
 					"properties": {
+						"wrapTaskTitles": {
+							"type": "string"
+						},
+						"showAllTasks": {
+							"type": "string"
+						},
 						"pageTitle": {
 							"type": "string"
 						},
@@ -14952,6 +15291,8 @@
 						}
 					},
 					"required": [
+						"wrapTaskTitles",
+						"showAllTasks",
 						"pageTitle",
 						"title",
 						"previousMonth",
@@ -16400,6 +16741,12 @@
 				"pendingInvitations": {
 					"type": "string"
 				},
+				"accept": {
+					"type": "string"
+				},
+				"decline": {
+					"type": "string"
+				},
 				"acceptSubtitle": {
 					"type": "string"
 				},
@@ -16460,6 +16807,8 @@
 				"email",
 				"pageTitle",
 				"pendingInvitations",
+				"accept",
+				"decline",
 				"acceptSubtitle",
 				"noPendingTitle",
 				"noPendingDescription",
@@ -16974,6 +17323,58 @@
 						}
 					},
 					"required": ["title", "description", "otherWorkspaces", "manage"]
+				},
+				"tasks": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"pageTitle": {
+							"type": "string"
+						},
+						"showCompleted": {
+							"type": "string"
+						},
+						"allWorkspaces": {
+							"type": "string"
+						},
+						"empty": {
+							"type": "string"
+						},
+						"emptyDescription": {
+							"type": "string"
+						},
+						"emptyFiltered": {
+							"type": "string"
+						},
+						"loadError": {
+							"type": "string"
+						},
+						"retry": {
+							"type": "string"
+						},
+						"moveNotAvailable": {
+							"type": "string"
+						},
+						"moveFailed": {
+							"type": "string"
+						},
+						"truncated": {
+							"type": "string"
+						}
+					},
+					"required": [
+						"pageTitle",
+						"showCompleted",
+						"allWorkspaces",
+						"empty",
+						"emptyDescription",
+						"emptyFiltered",
+						"loadError",
+						"retry",
+						"moveNotAvailable",
+						"moveFailed",
+						"truncated"
+					]
 				}
 			},
 			"required": [
@@ -16983,7 +17384,8 @@
 				"home",
 				"myWork",
 				"myTasks",
-				"archived"
+				"archived",
+				"tasks"
 			]
 		},
 		"team": {
@@ -17619,501 +18021,6 @@
 			"type": "object",
 			"additionalProperties": false,
 			"properties": {
-				"interior": {
-					"type": "object",
-					"additionalProperties": false,
-					"properties": {
-						"pricingTitle": {
-							"type": "string"
-						},
-						"pricingLead": {
-							"type": "string"
-						},
-						"blogTitle": {
-							"type": "string"
-						},
-						"blogLead": {
-							"type": "string"
-						},
-						"guidesTitle": {
-							"type": "string"
-						},
-						"guidesLead": {
-							"type": "string"
-						},
-						"guidesNavigation": {
-							"type": "string"
-						},
-						"comparisonsTitle": {
-							"type": "string"
-						},
-						"comparisonsLead": {
-							"type": "string"
-						},
-						"comparisonsNavigation": {
-							"type": "string"
-						},
-						"communityTitle": {
-							"type": "string"
-						},
-						"communityLead": {
-							"type": "string"
-						}
-					},
-					"required": [
-						"pricingTitle",
-						"pricingLead",
-						"blogTitle",
-						"blogLead",
-						"guidesTitle",
-						"guidesLead",
-						"guidesNavigation",
-						"comparisonsTitle",
-						"comparisonsLead",
-						"comparisonsNavigation",
-						"communityTitle",
-						"communityLead"
-					]
-				},
-				"homepage": {
-					"type": "object",
-					"additionalProperties": false,
-					"properties": {
-						"lead": {
-							"type": "string"
-						},
-						"selfHost": {
-							"type": "string"
-						},
-						"docs": {
-							"type": "string"
-						},
-						"signIn": {
-							"type": "string"
-						},
-						"getStarted": {
-							"type": "string"
-						},
-						"primaryNavigation": {
-							"type": "string"
-						},
-						"notFound": {
-							"type": "string"
-						},
-						"worksWith": {
-							"type": "string"
-						},
-						"boardAlt": {
-							"type": "string"
-						},
-						"features": {
-							"type": "object",
-							"additionalProperties": false,
-							"properties": {
-								"title": {
-									"type": "string"
-								},
-								"description": {
-									"type": "string"
-								},
-								"subtasks": {
-									"type": "object",
-									"additionalProperties": false,
-									"properties": {
-										"title": {
-											"type": "string"
-										},
-										"description": {
-											"type": "string"
-										}
-									},
-									"required": ["title", "description"]
-								},
-								"sync": {
-									"type": "object",
-									"additionalProperties": false,
-									"properties": {
-										"title": {
-											"type": "string"
-										},
-										"description": {
-											"type": "string"
-										}
-									},
-									"required": ["title", "description"]
-								},
-								"dependencies": {
-									"type": "object",
-									"additionalProperties": false,
-									"properties": {
-										"title": {
-											"type": "string"
-										},
-										"description": {
-											"type": "string"
-										}
-									},
-									"required": ["title", "description"]
-								},
-								"timeline": {
-									"type": "object",
-									"additionalProperties": false,
-									"properties": {
-										"title": {
-											"type": "string"
-										},
-										"description": {
-											"type": "string"
-										}
-									},
-									"required": ["title", "description"]
-								},
-								"example": {
-									"type": "object",
-									"additionalProperties": false,
-									"properties": {
-										"publish": {
-											"type": "string"
-										},
-										"description": {
-											"type": "string"
-										},
-										"copyReview": {
-											"type": "string"
-										},
-										"mobileReview": {
-											"type": "string"
-										},
-										"pullRequest": {
-											"type": "string"
-										},
-										"progress": {
-											"type": "string"
-										},
-										"high": {
-											"type": "string"
-										},
-										"merged": {
-											"type": "string"
-										},
-										"review": {
-											"type": "string"
-										},
-										"done": {
-											"type": "string"
-										},
-										"inProgress": {
-											"type": "string"
-										},
-										"todo": {
-											"type": "string"
-										},
-										"blocks": {
-											"type": "string"
-										}
-									},
-									"required": [
-										"publish",
-										"description",
-										"copyReview",
-										"mobileReview",
-										"pullRequest",
-										"progress",
-										"high",
-										"merged",
-										"review",
-										"done",
-										"inProgress",
-										"todo",
-										"blocks"
-									]
-								}
-							},
-							"required": [
-								"title",
-								"description",
-								"subtasks",
-								"sync",
-								"dependencies",
-								"timeline",
-								"example"
-							]
-						},
-						"agent": {
-							"type": "object",
-							"additionalProperties": false,
-							"properties": {
-								"title": {
-									"type": "string"
-								},
-								"description": {
-									"type": "string"
-								},
-								"imageAlt": {
-									"type": "string"
-								},
-								"plan": {
-									"type": "object",
-									"additionalProperties": false,
-									"properties": {
-										"title": {
-											"type": "string"
-										},
-										"description": {
-											"type": "string"
-										}
-									},
-									"required": ["title", "description"]
-								},
-								"code": {
-									"type": "object",
-									"additionalProperties": false,
-									"properties": {
-										"title": {
-											"type": "string"
-										},
-										"description": {
-											"type": "string"
-										}
-									},
-									"required": ["title", "description"]
-								},
-								"automate": {
-									"type": "object",
-									"additionalProperties": false,
-									"properties": {
-										"title": {
-											"type": "string"
-										},
-										"description": {
-											"type": "string"
-										}
-									},
-									"required": ["title", "description"]
-								},
-								"models": {
-									"type": "object",
-									"additionalProperties": false,
-									"properties": {
-										"title": {
-											"type": "string"
-										},
-										"description": {
-											"type": "string"
-										}
-									},
-									"required": ["title", "description"]
-								}
-							},
-							"required": [
-								"title",
-								"description",
-								"imageAlt",
-								"plan",
-								"code",
-								"automate",
-								"models"
-							]
-						},
-						"integrations": {
-							"type": "object",
-							"additionalProperties": false,
-							"properties": {
-								"title": {
-									"type": "string"
-								},
-								"description": {
-									"type": "string"
-								},
-								"repositories": {
-									"type": "string"
-								},
-								"notifications": {
-									"type": "string"
-								},
-								"github": {
-									"type": "string"
-								},
-								"gitlab": {
-									"type": "string"
-								},
-								"gitea": {
-									"type": "string"
-								},
-								"slack": {
-									"type": "string"
-								},
-								"discord": {
-									"type": "string"
-								},
-								"mattermost": {
-									"type": "string"
-								},
-								"telegram": {
-									"type": "string"
-								}
-							},
-							"required": [
-								"title",
-								"description",
-								"repositories",
-								"notifications",
-								"github",
-								"gitlab",
-								"gitea",
-								"slack",
-								"discord",
-								"mattermost",
-								"telegram"
-							]
-						},
-						"hosting": {
-							"type": "object",
-							"additionalProperties": false,
-							"properties": {
-								"title": {
-									"type": "string"
-								},
-								"description": {
-									"type": "string"
-								},
-								"commandNote": {
-									"type": "string"
-								},
-								"guide": {
-									"type": "string"
-								},
-								"sourceTitle": {
-									"type": "string"
-								},
-								"sourceDescription": {
-									"type": "string"
-								},
-								"sourceLink": {
-									"type": "string"
-								}
-							},
-							"required": [
-								"title",
-								"description",
-								"commandNote",
-								"guide",
-								"sourceTitle",
-								"sourceDescription",
-								"sourceLink"
-							]
-						},
-						"faq": {
-							"type": "object",
-							"additionalProperties": false,
-							"properties": {
-								"hostingQuestion": {
-									"type": "string"
-								},
-								"hostingAnswer": {
-									"type": "string"
-								},
-								"planningAnswer": {
-									"type": "string"
-								},
-								"ssoAnswer": {
-									"type": "string"
-								},
-								"agentsAnswer": {
-									"type": "string"
-								}
-							},
-							"required": [
-								"hostingQuestion",
-								"hostingAnswer",
-								"planningAnswer",
-								"ssoAnswer",
-								"agentsAnswer"
-							]
-						},
-						"founderQuote": {
-							"type": "string"
-						},
-						"founderRole": {
-							"type": "string"
-						},
-						"closingTitle": {
-							"type": "string"
-						},
-						"footer": {
-							"type": "object",
-							"additionalProperties": false,
-							"properties": {
-								"tagline": {
-									"type": "string"
-								},
-								"cloud": {
-									"type": "string"
-								},
-								"features": {
-									"type": "string"
-								},
-								"press": {
-									"type": "string"
-								},
-								"license": {
-									"type": "string"
-								},
-								"contributing": {
-									"type": "string"
-								},
-								"sponsor": {
-									"type": "string"
-								},
-								"legal": {
-									"type": "string"
-								},
-								"privacy": {
-									"type": "string"
-								},
-								"terms": {
-									"type": "string"
-								},
-								"support": {
-									"type": "string"
-								}
-							},
-							"required": [
-								"tagline",
-								"cloud",
-								"features",
-								"press",
-								"license",
-								"contributing",
-								"sponsor",
-								"legal",
-								"privacy",
-								"terms",
-								"support"
-							]
-						}
-					},
-					"required": [
-						"lead",
-						"selfHost",
-						"docs",
-						"signIn",
-						"getStarted",
-						"primaryNavigation",
-						"notFound",
-						"worksWith",
-						"boardAlt",
-						"features",
-						"agent",
-						"integrations",
-						"hosting",
-						"faq",
-						"founderQuote",
-						"founderRole",
-						"closingTitle",
-						"footer"
-					]
-				},
 				"sponsors": {
 					"type": "object",
 					"additionalProperties": false,
@@ -18756,8 +18663,6 @@
 				}
 			},
 			"required": [
-				"interior",
-				"homepage",
 				"sponsors",
 				"founder",
 				"hero",
@@ -18817,6 +18722,9 @@
 						"unreachable": {
 							"type": "string"
 						},
+						"httpsRequired": {
+							"type": "string"
+						},
 						"sessionExpired": {
 							"type": "string"
 						},
@@ -18853,6 +18761,9 @@
 						"signInRejected": {
 							"type": "string"
 						},
+						"unsupportedImage": {
+							"type": "string"
+						},
 						"uploadFailed": {
 							"type": "string"
 						}
@@ -18860,6 +18771,7 @@
 					"required": [
 						"notSignedIn",
 						"unreachable",
+						"httpsRequired",
 						"sessionExpired",
 						"forbidden",
 						"notFound",
@@ -18872,6 +18784,7 @@
 						"deviceFailed",
 						"apiKeyRejected",
 						"signInRejected",
+						"unsupportedImage",
 						"uploadFailed"
 					]
 				},
@@ -20914,6 +20827,18 @@
 								"dueDateRemoved": {
 									"type": "string"
 								},
+								"customFieldSet": {
+									"type": "string"
+								},
+								"customFieldChanged": {
+									"type": "string"
+								},
+								"customFieldCleared": {
+									"type": "string"
+								},
+								"customFieldUpdated": {
+									"type": "string"
+								},
 								"renamed": {
 									"type": "string"
 								},
@@ -20938,6 +20863,10 @@
 								"unassigned",
 								"dueDateSet",
 								"dueDateRemoved",
+								"customFieldSet",
+								"customFieldChanged",
+								"customFieldCleared",
+								"customFieldUpdated",
 								"renamed",
 								"titleChanged",
 								"descriptionChanged",

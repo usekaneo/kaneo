@@ -1,10 +1,12 @@
 import { SitePage } from "@/components/landing/site-page";
-import { ArrowDown, ArrowUpRight } from "lucide-react";
+import { ArrowDown } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import type { ReactNode } from "react";
 import { PageIntro } from "@/components/landing/page-intro";
-import { Button } from "@/components/ui/button";
+import { Action } from "@/components/brand/action";
+import { PageSection } from "@/components/landing/page-section";
+import { TextLink } from "@/components/landing/text-link";
 import { press, pressLinks } from "@/lib/press";
 
 export const metadata: Metadata = {
@@ -24,9 +26,6 @@ export const metadata: Metadata = {
     images: ["/images/hero.png"],
   },
 };
-
-const linkClass =
-  "inline-flex items-center gap-2 rounded-sm text-sm font-medium underline decoration-border underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-4";
 
 const logos = [
   {
@@ -146,18 +145,15 @@ function AssetCard({
       href={src}
       download={filename}
       aria-label={`${press.download} ${title}`}
-      className="group block overflow-hidden rounded-3xl border bg-sidebar transition-colors hover:border-foreground/30 focus-visible:outline-2 focus-visible:outline-offset-4"
+      className="group block overflow-hidden rounded-2xl bg-(--tile,var(--fog)) transition-colors hover:bg-brand hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-4"
     >
       {children}
-      <div className="flex items-center justify-between gap-3 border-t px-4 py-3">
+      <div className="flex items-center justify-between gap-3 px-5 py-4">
         <div>
-          <p className="text-sm font-medium">{title}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{detail}</p>
+          <p className="font-semibold">{title}</p>
+          <p className="mt-0.5 text-sm opacity-70">{detail}</p>
         </div>
-        <ArrowDown
-          aria-hidden="true"
-          className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground"
-        />
+        <ArrowDown aria-hidden="true" className="size-5 shrink-0" />
       </div>
     </a>
   );
@@ -165,35 +161,27 @@ function AssetCard({
 
 export default function PressPage() {
   return (
-    <SitePage className="mx-auto max-w-[1200px] space-y-14 px-6 py-14 md:space-y-16 md:py-20 ">
-      <PageIntro
-        eyebrow={press.title}
-        title={press.headline}
-        description={press.intro}
-      >
-        <Button
-          size="lg"
-          className="mt-8 h-12 gap-3 rounded-full px-5 text-sm sm:h-12"
-          render={<a href="/press/kaneo-press-kit.zip" download />}
+    <SitePage
+      header={
+        <PageIntro
+          description={press.intro}
+          eyebrow={press.title}
+          title={press.headline}
         >
-          <ArrowDown aria-hidden="true" className="size-4" />
-          {press.downloadKit}
-        </Button>
-      </PageIntro>
-
-      <section aria-labelledby="logos" className="border-t pt-12">
-        <h2
-          id="logos"
-          className="text-2xl font-medium tracking-tight md:text-3xl"
-        >
-          {press.logosTitle}
-        </h2>
-        <ul className="mt-4 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-muted-foreground">
-          <li>{press.usageContrast}</li>
-          <li>{press.usageProportions}</li>
-          <li>{press.usageSpace}</li>
-        </ul>
-        <div className="mt-6 grid gap-4 sm:grid-cols-3">
+          <Action
+            className="mt-9"
+            download
+            href="/press/kaneo-press-kit.zip"
+            tone="ink"
+          >
+            <ArrowDown aria-hidden="true" className="size-5" />
+            {press.downloadKit}
+          </Action>
+        </PageIntro>
+      }
+    >
+      <PageSection id="logos" title={press.logosTitle}>
+        <div className="grid gap-4 sm:grid-cols-3">
           {logos.map((logo) => (
             <AssetCard key={logo.src} {...logo}>
               <div
@@ -212,16 +200,16 @@ export default function PressPage() {
             </AssetCard>
           ))}
         </div>
-      </section>
 
-      <section aria-labelledby="screenshots" className="border-t pt-12">
-        <h2
-          id="screenshots"
-          className="text-2xl font-medium tracking-tight md:text-3xl"
-        >
-          {press.screenshotsTitle}
-        </h2>
-        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <ul className="mt-8 grid gap-x-10 gap-y-3 text-muted-foreground leading-relaxed md:grid-cols-3">
+          <li>{press.usageContrast}</li>
+          <li>{press.usageProportions}</li>
+          <li>{press.usageSpace}</li>
+        </ul>
+      </PageSection>
+
+      <PageSection id="screenshots" title={press.screenshotsTitle} tone="fog">
+        <div className="grid gap-4 sm:grid-cols-2">
           {screenshots.map((screenshot) => (
             <AssetCard
               key={screenshot.src}
@@ -239,38 +227,28 @@ export default function PressPage() {
             </AssetCard>
           ))}
         </div>
-      </section>
+      </PageSection>
 
-      <section aria-labelledby="about" className="max-w-2xl border-t pt-12">
-        <h2
-          id="about"
-          className="text-2xl font-medium tracking-tight md:text-3xl"
-        >
-          {press.boilerplateTitle}
-        </h2>
-        <p className="mt-4 leading-relaxed text-muted-foreground">
-          {press.boilerplate}
-        </p>
-      </section>
-
-      <section aria-labelledby="contact-title" className="border-t pt-8">
-        <h2
-          id="contact-title"
-          className="text-2xl font-medium tracking-tight md:text-3xl"
-        >
-          {press.contactTitle}
-        </h2>
-        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-          {press.contactBody}
-        </p>
-        <a
-          href={`mailto:${pressLinks.email}`}
-          className={`${linkClass} mt-3 min-h-8`}
-        >
-          {pressLinks.email}
-          <ArrowUpRight aria-hidden="true" className="size-4" />
-        </a>
-      </section>
+      <PageSection className="grid gap-14 lg:grid-cols-[1.9fr_1fr] lg:gap-20">
+        <div>
+          <h2 className="display display-md">{press.boilerplateTitle}</h2>
+          <p className="mt-4 max-w-2xl text-lg text-muted-foreground leading-relaxed">
+            {press.boilerplate}
+          </p>
+        </div>
+        <div>
+          <h2 className="display display-md">{press.contactTitle}</h2>
+          <p className="mt-4 text-lg text-muted-foreground leading-relaxed">
+            {press.contactBody}
+          </p>
+          <TextLink
+            className="mt-4 inline-block text-lg"
+            href={`mailto:${pressLinks.email}`}
+          >
+            {pressLinks.email}
+          </TextLink>
+        </div>
+      </PageSection>
     </SitePage>
   );
 }

@@ -6,7 +6,7 @@ import type {
   ContributionKind,
 } from "./normalize-web-definition";
 
-export type ActivePlugin = InstalledPlugin & { web: PluginWebAssets };
+type ActivePlugin = InstalledPlugin & { web: PluginWebAssets };
 
 export type RuntimePlugin = {
   plugin: ActivePlugin;
@@ -20,7 +20,7 @@ export type Contribution<K extends ContributionKind> = {
   item: ContributionItem<K>;
 };
 
-export type ContributionLookup<K extends ContributionKind> =
+type ContributionLookup<K extends ContributionKind> =
   | { status: "loading" }
   | { status: "missing" }
   | { status: "failed"; error: Error }

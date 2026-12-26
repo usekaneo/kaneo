@@ -1,5 +1,6 @@
 import type { ProjectWithTasks } from "@/types/project";
 import type Task from "@/types/task";
+import { boundBoardDescription } from "./bound-board-description";
 
 /** Preserve board-only metadata while applying a bounded task refresh. */
 export function patchBoardTask(
@@ -7,24 +8,16 @@ export function patchBoardTask(
   taskId: string,
   update?: Partial<Task>,
 ) {
-  let patch = update;
-  if (patch && "description" in patch) {
-    const deferred =
-      new TextEncoder().encode(patch.description ?? "").byteLength > 64 * 1024;
-    patch = {
-      ...patch,
-      description: deferred ? null : patch.description,
-      descriptionDeferred: patch.descriptionDeferred ?? deferred,
-    };
-  }
-  const existing = [
-    ...board.columns.flatMap((column) => column.tasks),
-    ...board.plannedTasks,
-    ...board.archivedTasks,
-  ].find((task) => task.id === taskId);
-  const belongs = patch && patch.projectId === board.id;
+  const patch = boundBoardDescription(update);
+  const isTask = (task: Task) => task.id === taskId;
+  const source = board.columns.find((column) => column.tasks.some(isTask));
+  const existing =
+    source?.tasks.find(isTask) ??
+    board.plannedTasks.find(isTask) ??
+    board.archivedTasks.find(isTask);
+  if (!existing && (!patch?.id || patch.projectId !== board.id)) return board;
   const task =
-    belongs && patch
+    patch && patch.projectId === board.id
       ? ({
           ...existing,
           ...patch,
@@ -34,24 +27,60 @@ export function patchBoardTask(
               : (existing?.assigneeId ?? null),
         } as Task)
       : undefined;
-  const columns = board.columns.map((column) => ({
-    ...column,
-    tasks: column.tasks.filter((task) => task.id !== taskId),
-  }));
-  const plannedTasks = board.plannedTasks.filter((task) => task.id !== taskId);
-  const archivedTasks = board.archivedTasks.filter(
-    (task) => task.id !== taskId,
-  );
+
+  let target:
+    | ProjectWithTasks["columns"][number]
+    | "planned"
+    | "archived"
+    | undefined;
   if (task) {
-    const target =
-      task.status === "planned"
-        ? plannedTasks
-        : task.status === "archived"
-          ? archivedTasks
-          : columns.find((column) => column.slug === task.status)?.tasks;
-    if (!target) return null;
-    target.push(task);
-    target.sort((left, right) => (left.position ?? 0) - (right.position ?? 0));
+    if (task.status === "planned" || task.status === "archived") {
+      target = task.status;
+      task.columnId = null;
+    } else if (
+      patch?.columnId === undefined &&
+      source &&
+      (patch?.status === undefined || source.slug === task.status)
+    ) {
+      // A partial edit keeps its column, even when multiple columns share a slug.
+      target = source;
+    } else {
+      const matches = board.columns.filter(
+        (column) =>
+          column.slug === task.status &&
+          (patch?.columnId == null || column.columnId === patch.columnId),
+      );
+      if (matches.length !== 1) return null;
+      target = matches[0];
+      if (patch?.columnId === undefined) task.columnId = target.columnId;
+    }
   }
-  return { ...board, columns, plannedTasks, archivedTasks };
+
+  function updateList(tasks: Task[], destination: boolean) {
+    const index = tasks.findIndex(isTask);
+    if (index === -1 && !destination) return tasks;
+    const next = tasks.filter((item) => item.id !== taskId);
+    if (destination && task) {
+      // A field edit must preserve the order of tasks with equal positions.
+      if (index !== -1 && tasks[index].position === task.position) {
+        next.splice(index, 0, task);
+      } else {
+        next.push(task);
+        next.sort(
+          (left, right) => (left.position ?? 0) - (right.position ?? 0),
+        );
+      }
+    }
+    return next;
+  }
+
+  return {
+    ...board,
+    columns: board.columns.map((column) => {
+      const tasks = updateList(column.tasks, column === target);
+      return tasks === column.tasks ? column : { ...column, tasks };
+    }),
+    plannedTasks: updateList(board.plannedTasks, target === "planned"),
+    archivedTasks: updateList(board.archivedTasks, target === "archived"),
+  };
 }

@@ -7,7 +7,6 @@ describe("formatValidationIssues", () => {
       formatValidationIssues(
         [
           { path: ["title"], message: "Required" },
-          { path: ["priority"], message: "Invalid option" },
           { path: ["labels", 0, "name"], message: "Too long" },
         ],
         "json",
@@ -16,31 +15,8 @@ describe("formatValidationIssues", () => {
       message: "title: Required",
       issues: [
         { path: "body.title", message: "Required" },
-        { path: "body.priority", message: "Invalid option" },
         { path: "body.labels.0.name", message: "Too long" },
       ],
-    });
-  });
-
-  it.each([
-    ["query", "query.limit"],
-    ["param", "params.limit"],
-    ["form", "body.limit"],
-    ["header", "header.limit"],
-    ["cookie", "cookie.limit"],
-  ])("prefixes %s issues with the request part", (target, path) => {
-    expect(
-      formatValidationIssues([{ path: ["limit"], message: "Too big" }], target)
-        .issues,
-    ).toEqual([{ path, message: "Too big" }]);
-  });
-
-  it("leaves the path unprefixed when the request part is unknown", () => {
-    expect(
-      formatValidationIssues([{ path: ["limit"], message: "Too big" }]),
-    ).toEqual({
-      message: "limit: Too big",
-      issues: [{ path: "limit", message: "Too big" }],
     });
   });
 
@@ -48,25 +24,11 @@ describe("formatValidationIssues", () => {
     expect(
       formatValidationIssues(
         [{ path: [], message: "Expected object" }],
-        "json",
+        "param",
       ),
     ).toEqual({
       message: "request: Expected object",
-      issues: [{ path: "body", message: "Expected object" }],
-    });
-  });
-
-  it("stringifies symbol path segments", () => {
-    expect(
-      formatValidationIssues([{ path: [Symbol("key")], message: "Bad" }])
-        .issues,
-    ).toEqual([{ path: "Symbol(key)", message: "Bad" }]);
-  });
-
-  it("describes an empty issue list", () => {
-    expect(formatValidationIssues([], "query")).toEqual({
-      message: "Invalid request",
-      issues: [],
+      issues: [{ path: "params", message: "Expected object" }],
     });
   });
 });

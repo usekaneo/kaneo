@@ -1,4 +1,5 @@
 import { i18n } from "../i18n";
+import { isSecureServerUrl } from "../secure-server-url";
 import { sessionStore, type Session } from "../session";
 
 export const CLOUD_URL = "https://cloud.kaneo.app";
@@ -56,7 +57,7 @@ export function onSessionExpired(listener: ExpiredListener) {
 
 type Query = Record<string, string | number | boolean | null | undefined>;
 
-export type RequestOptions = {
+type RequestOptions = {
   method?: string;
   query?: Query;
   body?: unknown;
@@ -83,7 +84,7 @@ function buildUrl(base: string, path: string, query?: Query) {
   return params.length ? `${url}?${params.join("&")}` : url;
 }
 
-async function readBody(response: Response): Promise<unknown> {
+export async function readBody(response: Response): Promise<unknown> {
   const text = await response.text();
   if (!text) return null;
   try {
@@ -109,7 +110,7 @@ function messageFrom(body: unknown): string | null {
   return null;
 }
 
-function httpMessage(status: number, body: unknown): string {
+export function httpMessage(status: number, body: unknown): string {
   const message = messageFrom(body);
   if (message) return message;
   if (status === 401) return i18n.t("mobile:errors.sessionExpired");
@@ -127,6 +128,9 @@ export async function request<T>(
   const session = sessionStore.get().session;
   const serverUrl = options.serverUrl ?? session?.serverUrl;
   if (!serverUrl) throw new ApiError(i18n.t("mobile:errors.notSignedIn"));
+  if (!isSecureServerUrl(serverUrl)) {
+    throw new ApiError(i18n.t("mobile:errors.httpsRequired"));
+  }
   const creds =
     options.credentials ??
     (session && serverUrl === session.serverUrl ? session : null);
@@ -185,5 +189,3 @@ export function userMessage(error: unknown): string {
     return error.message || i18n.t("mobile:common.somethingWrong");
   return i18n.t("mobile:common.somethingWrong");
 }
-
-export { httpMessage };

@@ -3,7 +3,7 @@ import { Argument, Command } from "effect/cli";
 import { setArchived } from "../../projects-write/set-archived.js";
 import { ApiLayer } from "../api-layer.js";
 
-export const runProjectArchive = Effect.fn("command.project.archive")(
+const runProjectArchive = Effect.fn("command.project.archive")(
   function* (options: { readonly project: Option.Option<string> }) {
     yield* setArchived(options.project, true);
   },
@@ -19,7 +19,7 @@ export const projectArchive = Command.make(
       Argument.optional,
     ),
   },
-  (options) => runProjectArchive(options),
+  runProjectArchive,
 ).pipe(
   Command.withDescription(
     "Hide a project from the project list without deleting it",

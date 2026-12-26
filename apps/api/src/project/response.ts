@@ -1,6 +1,10 @@
 import { HTTPException } from "hono/http-exception";
 import { nullableResponseTimestamp, responseTimestamp, z } from "../openapi";
-import { boardColumnSchema, boardTaskSchema } from "../task/response";
+import {
+  boardColumnSchema,
+  boardTaskSchema,
+  dueDateTimeZoneSchema,
+} from "../task/response";
 
 export const projectSchema = z
   .object({
@@ -31,17 +35,18 @@ export const projectSchema = z
   })
   .openapi("Project");
 
-export const projectStatisticsSchema = z
+const projectStatisticsSchema = z
   .object({
     completionPercentage: z.number(),
     totalTasks: z.number(),
     dueDate: nullableResponseTimestamp.openapi({
-      description: "The soonest due date among the project's open tasks.",
+      description: "The soonest due date among the project's tasks.",
     }),
+    dueDateTimeZone: dueDateTimeZoneSchema,
   })
   .openapi("ProjectStatistics");
 
-export const projectListItemSchema = projectSchema
+const projectListItemSchema = projectSchema
   .extend({
     statistics: projectStatisticsSchema,
     // Legacy, always empty. Fetch the board via GET /task/tasks/{id}.

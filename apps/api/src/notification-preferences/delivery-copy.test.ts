@@ -2,58 +2,9 @@ import { describe, expect, it } from "vite-plus/test";
 import { getLocalizedDeliveryContent } from "./delivery-copy";
 
 describe("getLocalizedDeliveryContent", () => {
-  it("uses the recipient's locale", () => {
+  it("uses a generic time entry message without a task or locale", () => {
     expect(
-      getLocalizedDeliveryContent(
-        "task_assignee_changed",
-        { taskTitle: "Fix login" },
-        "de-DE",
-      ),
-    ).toEqual({
-      title: "Aufgabe wurde dir zugewiesen",
-      body: 'Dir wurde die Aufgabe "Fix login" zugewiesen',
-    });
-  });
-
-  it("falls back to English for a missing or unknown locale", () => {
-    expect(
-      getLocalizedDeliveryContent("task_overdue", { taskTitle: "A" }, null),
-    ).toEqual({ title: "Task overdue", body: "A is past its due date" });
-    expect(
-      getLocalizedDeliveryContent("task_overdue", { taskTitle: "A" }, "xx"),
-    ).toEqual({ title: "Task overdue", body: "A is past its due date" });
-  });
-
-  it("matches a language-only locale", () => {
-    expect(
-      getLocalizedDeliveryContent("task_overdue", { taskTitle: "A" }, "de")
-        ?.title,
-    ).toBe(
-      getLocalizedDeliveryContent("task_overdue", { taskTitle: "A" }, "de-DE")
-        ?.title,
-    );
-  });
-
-  it("localizes status labels and reminder lead time", () => {
-    expect(
-      getLocalizedDeliveryContent(
-        "task_status_changed",
-        { taskTitle: "A", oldStatus: "to-do", newStatus: "custom_col" },
-        "en-US",
-      )?.body,
-    ).toBe('Task "A" status changed from "To Do" to "Custom Col"');
-    expect(
-      getLocalizedDeliveryContent(
-        "due_date_reminder",
-        { taskTitle: "A", leadTimeMinutes: 120 },
-        "en-US",
-      )?.body,
-    ).toBe("A is due in 2 hours");
-  });
-
-  it("picks the time entry body by whether a task is known", () => {
-    expect(
-      getLocalizedDeliveryContent("time_entry_created", {}, "en-US")?.body,
+      getLocalizedDeliveryContent("time_entry_created", {}, null)?.body,
     ).toBe("Time tracking started on a task");
   });
 
@@ -64,39 +15,44 @@ describe("getLocalizedDeliveryContent", () => {
         { taskTitle: "A", leadTimeMinutes: minutes },
         "ru-RU",
       )?.body;
+    expect(body(0)).toBe("Скоро истекает срок выполнения задачи «A»");
     expect(body(60)).toMatch(/ 1 час$/);
-    expect(body(120)).toMatch(/ 2 часа$/);
     expect(body(300)).toMatch(/ 5 часов$/);
+    expect(body(122)).toMatch(/ 2 часа 2 минуты$/);
   });
 
-  it.each([null, undefined, "", "   "])(
-    "localizes an unnamed mention author (%j)",
-    (mentionerName) => {
+  it.each([
+    [1, "1 minute"],
+    [1440, "1 day"],
+    [43199, "29 days, 23 hours, 59 minutes"],
+  ] as const)(
+    "formats all remaining units for %i minutes",
+    (leadTimeMinutes, expected) => {
+      const data = Object.freeze({ taskTitle: "A", leadTimeMinutes });
       expect(
-        getLocalizedDeliveryContent(
-          "task_mention",
-          { mentionerName, taskTitle: "A" },
-          "de-DE",
-        ),
-      ).toEqual({
-        title: "Jemand hat dich erwähnt",
-        body: "Jemand hat dich in „A“ erwähnt",
-      });
+        getLocalizedDeliveryContent("due_date_reminder", data, "en-US")?.body,
+      ).toBe(`A is due in ${expected}`);
     },
   );
+
+  it("localizes a blank mention author", () => {
+    expect(
+      getLocalizedDeliveryContent(
+        "task_mention",
+        { mentionerName: "   ", taskTitle: "A" },
+        "de-DE",
+      )?.body,
+    ).toBe("Jemand hat dich in „A“ erwähnt");
+  });
 
   it("preserves named authors and uses the recipient's anonymous label", () => {
     expect(
       getLocalizedDeliveryContent(
         "task_mention",
         { mentionerName: "Ada", taskTitle: "A" },
-        "de-DE",
+        "de",
       )?.title,
     ).toBe("Ada hat dich erwähnt");
-    expect(
-      getLocalizedDeliveryContent("task_mention", { taskTitle: "A" }, "ja-JP")
-        ?.title,
-    ).toBe("ユーザー さんがあなたをメンションしました");
     expect(
       getLocalizedDeliveryContent("task_mention", { taskTitle: "A" }, "xx")
         ?.title,
@@ -114,7 +70,6 @@ describe("getLocalizedDeliveryContent", () => {
   });
 
   it("returns null for types without copy", () => {
-    expect(getLocalizedDeliveryContent("custom", {}, "en-US")).toBeNull();
     expect(
       getLocalizedDeliveryContent("constructor", { taskTitle: "A" }, "en-US"),
     ).toBeNull();

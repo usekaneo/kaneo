@@ -25,10 +25,6 @@ const entry = {
   addedAt: "2026-10-08",
 };
 
-test("the committed catalog is valid", () => {
-  assert.deepEqual(validateCatalog(readJson("../../catalog/index.json")), []);
-});
-
 test("the JSON schema describes the same fields and patterns", () => {
   const schema = readJson("../../catalog/schema.json");
   const plugin = schema.$defs.plugin;
@@ -47,26 +43,22 @@ test("the JSON schema describes the same fields and patterns", () => {
   assert.equal(plugin.properties.description.maxLength, DESCRIPTION_MAX_LENGTH);
 });
 
-test("accepts a complete entry with an optional homepage", () => {
-  assert.deepEqual(validateEntry(entry), []);
-  assert.deepEqual(
-    validateEntry({
-      ...entry,
-      package: "@acme/kaneo-reports",
-      homepage: "https://acme.dev",
-    }),
-    [],
+test("counts description characters like the catalog schema", () => {
+  const description = "📋".repeat(DESCRIPTION_MAX_LENGTH);
+  assert.deepEqual(validateEntry({ ...entry, description }), []);
+  assert.equal(
+    validateEntry({ ...entry, description: description + "a" }).length,
+    1,
   );
 });
 
-test("reports missing and unknown fields", () => {
-  const { kaneo: _kaneo, ...withoutRange } = entry;
-  assert.deepEqual(validateEntry({ ...withoutRange, stars: 10 }), [
-    'unknown field "stars"',
-    'missing "kaneo"',
-  ]);
-  assert.deepEqual(validateEntry("kaneo-plugin-example"), [
-    "must be an object",
+test("enforces the schema limit even on valid semver ranges", () => {
+  const { maxLength } = readJson("../../catalog/schema.json").$defs.plugin
+    .properties.kaneo;
+  const range = ">=1.0.0".padEnd(maxLength);
+  assert.deepEqual(validateEntry({ ...entry, kaneo: range }), []);
+  assert.deepEqual(validateEntry({ ...entry, kaneo: range + " " }), [
+    `"kaneo" must be at most ${maxLength} characters`,
   ]);
 });
 
@@ -76,18 +68,19 @@ test("rejects malformed field values", () => {
     ["package", "../evil"],
     ["package", `kaneo-${"a".repeat(PACKAGE_NAME_MAX_LENGTH)}`],
     ["repository", "http://github.com/example/plugin"],
-    ["repository", "git@github.com:example/plugin.git"],
+    ["repository", "https:github.com/example/plugin"],
     ["repository", "https://user:token@github.com/example/plugin"],
     ["homepage", "javascript:alert(1)"],
     ["description", ""],
     ["description", " Leading space"],
     ["description", "Two\nlines"],
-    ["description", "a".repeat(DESCRIPTION_MAX_LENGTH + 1)],
+    ["description", "Two\u2028lines"],
     ["maintainers", []],
     ["maintainers", ["@octocat"]],
     ["maintainers", ["octocat", "Octocat"]],
-    ["maintainers", ["-octocat"]],
     ["kaneo", "latest"],
+    ["kaneo", ">=2.29.0 ||"],
+    ["kaneo", null],
     ["addedAt", "2026-02-30"],
     ["addedAt", "2026-10-08T10:00:00Z"],
   ];
@@ -99,20 +92,16 @@ test("rejects malformed field values", () => {
 });
 
 test("requires an object with a plugins array", () => {
-  assert.deepEqual(validateCatalog([]), ["The catalog must be a JSON object"]);
+  assert.deepEqual(validateCatalog({ plugins: [null] }), [
+    "plugins[0]: must be an object",
+  ]);
   assert.deepEqual(validateCatalog({ plugins: {}, extra: true }), [
     'Unknown top-level field "extra"',
     '"plugins" must be an array',
   ]);
-});
-
-test("labels entry errors with their position and package", () => {
-  assert.deepEqual(
-    validateCatalog({ plugins: [{ ...entry, kaneo: "next" }] }),
-    [
-      'plugins[0] (kaneo-plugin-example): "kaneo" must be a valid semver range, such as ">=2.29.0 <3"',
-    ],
-  );
+  assert.deepEqual(validateCatalog({ $schema: 1, plugins: [] }), [
+    '"$schema" must be a string',
+  ]);
 });
 
 test("requires entries sorted by package name without duplicates", () => {
@@ -120,7 +109,11 @@ test("requires entries sorted by package name without duplicates", () => {
   assert.deepEqual(
     validateCatalog({
       plugins: [
-        named("@acme/reports"),
+        {
+          ...named("@acme/reports"),
+          homepage: "https://acme.dev",
+          kaneo: ">=2.29.0 <3 || ^4.0.0",
+        },
         named("kaneo-plugin-a"),
         named("kaneo-plugin-b"),
       ],

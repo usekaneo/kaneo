@@ -43,7 +43,7 @@ export function classifyFailure(
   };
 }
 
-export function renderFailure(theme: Theme, failure: Failure): string[] {
+function renderFailure(theme: Theme, failure: Failure): string[] {
   const lines = [renderError(theme, failure.message)];
   if (failure.hint) lines.push(theme.dim(failure.hint));
   return lines;

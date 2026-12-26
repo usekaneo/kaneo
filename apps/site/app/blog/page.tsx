@@ -1,6 +1,6 @@
-import { landing } from "@/lib/landing";
 import { SitePage } from "@/components/landing/site-page";
 import type { Metadata } from "next";
+import { PageIntro } from "@/components/landing/page-intro";
 import { BlogIndex } from "@/components/landing/blog-index";
 import { breadcrumbJsonLd, JsonLd } from "@/components/landing/json-ld";
 import {
@@ -27,7 +27,14 @@ export default function Page() {
   const rest = posts.filter((post) => post.slug !== featured?.slug);
 
   return (
-    <SitePage>
+    <SitePage
+      header={
+        <PageIntro
+          description="Reviews, comparisons and advice on project management tools, written by the people who build Kaneo."
+          title="The Kaneo blog"
+        />
+      }
+    >
       <JsonLd
         data={breadcrumbJsonLd([
           { name: "Kaneo", path: "/" },
@@ -54,11 +61,8 @@ export default function Page() {
       />
       <BlogIndex
         categories={getUsedCategories()}
-        description={landing.interior.blogLead}
-        eyebrow="Blog"
         featured={featured}
         posts={rest}
-        title={landing.interior.blogTitle}
       />
     </SitePage>
   );

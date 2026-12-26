@@ -2,25 +2,15 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect } from "effect";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, onTestFinished } from "vite-plus/test";
 import packageJson from "../../package.json" with { type: "json" };
 import { runCli } from "./run-cli.js";
 
-const folders: string[] = [];
-
 async function tempFolder() {
   const folder = await mkdtemp(join(tmpdir(), "kaneo-plugin-cli-"));
-  folders.push(folder);
+  onTestFinished(() => rm(folder, { recursive: true, force: true }));
   return folder;
 }
-
-afterEach(async () => {
-  await Promise.all(
-    folders
-      .splice(0)
-      .map((folder) => rm(folder, { recursive: true, force: true })),
-  );
-});
 
 async function run(argv: string[], cwd: string, isTTY = false) {
   const stdout: string[] = [];
@@ -58,34 +48,20 @@ describe("kaneo-plugin", () => {
   it("reports a missing package.json as the JSON error contract", async () => {
     const folder = await tempFolder();
     const result = await run(["build"], folder);
-    expect(result).toEqual({
-      code: 1,
-      stdout: `${JSON.stringify({
-        error: `No package.json in ${folder}. Run kaneo-plugin build from the plugin's root folder.`,
-      })}\n`,
-      stderr: "",
+    expect(result.code).toBe(1);
+    expect(result.stderr).toBe("");
+    expect(JSON.parse(result.stdout)).toEqual({
+      error: expect.stringContaining(`No package.json in ${folder}`),
     });
   });
 
-  it("styles errors on stderr on a terminal", async () => {
-    const folder = await tempFolder();
-    const result = await run(["build"], folder, true);
+  it("reports an unknown flag and its help hint on terminal stderr", async () => {
+    const result = await run(["build", "--bogus"], await tempFolder(), true);
     expect(result.code).toBe(1);
     expect(result.stdout).toBe("");
-    expect(result.stderr).toBe(
-      `\u001b[31merror: No package.json in ${folder}. Run kaneo-plugin build from the plugin's root folder.\u001b[39m\n`,
-    );
-  });
-
-  it("points to the help for unknown flags", async () => {
-    const result = await run(
-      ["build", "--bogus", "--human"],
-      await tempFolder(),
-    );
-    expect(result.code).toBe(1);
-    expect(result.stderr).toBe(
-      "error: Unrecognized flag: --bogus in command kaneo-plugin build\nRun kaneo-plugin build --help to see the options.\n",
-    );
+    expect(result.stderr).toContain("\u001b[31merror:");
+    expect(result.stderr).toContain("--bogus");
+    expect(result.stderr).toContain("kaneo-plugin build --help");
   });
 
   it("describes the built plugin as one JSON object", async () => {
@@ -98,7 +74,10 @@ describe("kaneo-plugin", () => {
         version: "1.2.3",
         type: "module",
         engines: { kaneo: ">=2.29.0 <3" },
-        exports: { ".": "./dist/index.js", "./server": "./dist/server.js" },
+        exports: {
+          ".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
+          "./server": "./dist/server.js",
+        },
       }),
     );
     await writeFile(
@@ -121,26 +100,34 @@ describe("kaneo-plugin", () => {
       version: "1.2.3",
       engines: ">=2.29.0 <3",
     });
-    expect(built.files.map((file: { path: string }) => file.path)).toEqual([
-      "dist/index.js",
-      "dist/server.js",
+    expect(built.files).toEqual([
+      { path: "dist/index.js", bytes: expect.any(Number) },
+      { path: "dist/server.js", bytes: expect.any(Number) },
     ]);
+    expect(built.files[1].bytes).toBeGreaterThan(0);
     expect(built.warnings).toEqual([
       expect.stringContaining("typescript is not installed"),
+      expect.stringContaining("./dist/index.d.ts"),
     ]);
   }, 60_000);
 
-  it("fails when the plugin's CSS reuses Kaneo's Tailwind class names", async () => {
+  it("reports both a missing nested export and colliding plugin CSS", async () => {
     const folder = await tempFolder();
     await mkdir(join(folder, "src"));
     await writeFile(
       join(folder, "package.json"),
       JSON.stringify({
-        name: "kaneo-plugin-styled",
+        name: "kaneo-plugin-styled2",
         version: "1.0.0",
         type: "module",
         engines: { kaneo: ">=2.29.0 <3" },
-        exports: { ".": "./dist/index.js", "./web": "./dist/web/index.js" },
+        exports: {
+          ".": "./dist/index.js",
+          "./web": "./dist/web/index.js",
+          "./worker": { import: ["./dist/worker.js"] },
+          "./assets/*": "./dist/assets/*",
+          "./private": null,
+        },
       }),
     );
     await writeFile(
@@ -156,19 +143,15 @@ describe("kaneo-plugin", () => {
       ".hidden { display: none; }\n.styled-card { display: grid; }\n@media (min-width: 48rem) { .md\\:flex { display: flex; } }\n",
     );
 
-    const problem = String.raw`dist/web/index.css defines class selectors that collide with Kaneo's own Tailwind classes: .hidden, .md\:flex. Plugin CSS loads into Kaneo's page, so these rules override Kaneo's layout. Set a Tailwind prefix with @import "tailwindcss/theme.css" layer(theme) prefix(kaneopluginstyled); and write classes as kaneopluginstyled:flex, or use namespaced class names such as .kaneopluginstyled-panel.`;
-    const message = `The build output is not a valid Kaneo plugin:\n  - ${problem}`;
-
-    const json = await run(["build", "--json"], folder, true);
-    expect(json).toEqual({
-      code: 1,
-      stdout: `${JSON.stringify({ error: message })}\n`,
-      stderr: "",
-    });
-
-    const human = await run(["build", "--human"], folder);
-    expect(human.code).toBe(1);
-    expect(human.stdout).not.toContain("error");
-    expect(human.stderr).toContain(`\nerror: ${message}\n`);
+    const result = await run(["build", "--json"], folder, true);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toBe("");
+    const { error } = JSON.parse(result.stdout);
+    expect(error).toContain("./dist/worker.js");
+    expect(error).not.toContain("./assets/*");
+    expect(error).not.toContain("./private");
+    expect(error).toContain("dist/web/index.css");
+    expect(error).toContain(String.raw`.hidden, .md\:flex`);
+    expect(error).toContain("prefix(kaneopluginstyled)");
   }, 60_000);
 });

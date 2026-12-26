@@ -27,6 +27,8 @@ export async function deferIssueEdit(
       validate: (binding) =>
         issueEditScope(binding) === issueEditScope(integration),
     },
+    // Queue text fields only. An inbound state edit would cancel verification.
+    fields.includes("state") ? undefined : "restore-reservation",
   );
 }
 

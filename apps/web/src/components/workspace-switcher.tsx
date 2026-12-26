@@ -26,16 +26,28 @@ import useGetWorkspaces from "@/hooks/queries/workspace/use-get-workspaces";
 import { Kbd } from "@/components/ui/kbd";
 import { getModifierKeyText } from "@/lib/shortcuts/platform";
 import { useShortcut } from "@/lib/shortcuts/use-shortcut";
+import { setActiveWorkspace } from "@/fetchers/workspace/set-active-workspace";
 import { authClient } from "@/lib/auth-client";
+import { localeCompareSort } from "@/lib/format";
+import { toast } from "@/lib/toast";
 import { hasInstanceAdminRole } from "@/lib/instance-admin";
 import type { Workspace } from "@/types/workspace";
 import CreateWorkspaceModal from "./shared/modals/create-workspace-modal";
 
-export function WorkspaceSwitcher() {
-  const { t } = useTranslation();
-  const { data: workspace } = useActiveWorkspace();
+const WORKSPACE_SHORTCUTS = [..."123456789"];
 
-  const { data: workspaces } = useGetWorkspaces();
+export function WorkspaceSwitcher() {
+  const { t, i18n } = useTranslation();
+  const { data: workspace } = useActiveWorkspace();
+  const { data: memberships } = useGetWorkspaces();
+  const locale = i18n.resolvedLanguage || i18n.language;
+  const workspaces = React.useMemo(
+    () =>
+      [...(memberships ?? [])].sort((a, b) =>
+        localeCompareSort(a.name, b.name, locale),
+      ),
+    [memberships, locale],
+  );
   const { data: session } = authClient.useSession();
   const { data: config } = useGetConfig();
   const isAdmin = hasInstanceAdminRole(session?.user?.role);
@@ -50,46 +62,37 @@ export function WorkspaceSwitcher() {
   const handleWorkspaceChange = React.useCallback(
     async (selectedWorkspace: Workspace) => {
       if (isSwitching) return;
-
+      setIsOpen(false);
+      if (selectedWorkspace.id === workspace?.id) return;
       setIsSwitching(true);
       try {
-        await authClient.organization.setActive({
-          organizationId: selectedWorkspace.id,
+        await setActiveWorkspace(selectedWorkspace.id);
+        await navigate({
+          to: "/dashboard/workspace/$workspaceId",
+          params: { workspaceId: selectedWorkspace.id },
         });
-
-        setTimeout(() => {
-          navigate({
-            to: "/dashboard/workspace/$workspaceId",
-            params: { workspaceId: selectedWorkspace.id },
-          });
-        }, 50);
       } catch (error) {
-        console.error("Failed to switch workspace:", error);
+        toast.error(
+          error instanceof Error && error.message
+            ? error.message
+            : t("common:error.messages.unknown"),
+        );
       } finally {
-        setTimeout(() => setIsSwitching(false), 100);
+        setIsSwitching(false);
       }
     },
-    [navigate, isSwitching],
+    [navigate, isSwitching, workspace?.id, t],
   );
 
   React.useEffect(() => {
     if (!isOpen) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (!workspaces || workspaces.length === 0) return;
-
-      if (
-        (event.metaKey || event.ctrlKey) &&
-        event.key >= "1" &&
-        event.key <= "9"
-      ) {
-        event.preventDefault();
-        const index = Number.parseInt(event.key, 10) - 1;
-        if (index < workspaces.length) {
-          handleWorkspaceChange(workspaces[index]);
-          setIsOpen(false);
-        }
-      }
+      if (!event.metaKey && !event.ctrlKey) return;
+      const selected = workspaces[WORKSPACE_SHORTCUTS.indexOf(event.key)];
+      if (!selected) return;
+      event.preventDefault();
+      void handleWorkspaceChange(selected);
     };
 
     window.addEventListener("keydown", handleKeyDown);
@@ -145,15 +148,10 @@ export function WorkspaceSwitcher() {
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
 
-                {workspaces?.map((ws: Workspace, index: number) => (
+                {workspaces.map((ws, index) => (
                   <DropdownMenuItem
                     key={ws.id}
-                    onClick={() => {
-                      if (!isSwitching && ws.id !== workspace.id) {
-                        handleWorkspaceChange(ws);
-                        setIsOpen(false);
-                      }
-                    }}
+                    onClick={() => void handleWorkspaceChange(ws)}
                     disabled={isSwitching || ws.id === workspace.id}
                     className="h-7 text-sm data-highlighted:bg-sidebar-accent data-highlighted:text-sidebar-accent-foreground"
                   >
@@ -162,10 +160,12 @@ export function WorkspaceSwitcher() {
                         ? t("navigation:workspaceSwitcher.switching")
                         : ws.name}
                     </span>
-                    <DropdownMenuShortcut className="gap-0.5">
-                      <Kbd tone="muted">{getModifierKeyText()}</Kbd>
-                      <Kbd tone="muted">{index > 8 ? "0" : index + 1}</Kbd>
-                    </DropdownMenuShortcut>
+                    {WORKSPACE_SHORTCUTS[index] && (
+                      <DropdownMenuShortcut className="gap-0.5">
+                        <Kbd tone="muted">{getModifierKeyText()}</Kbd>
+                        <Kbd tone="muted">{WORKSPACE_SHORTCUTS[index]}</Kbd>
+                      </DropdownMenuShortcut>
+                    )}
                   </DropdownMenuItem>
                 ))}
 

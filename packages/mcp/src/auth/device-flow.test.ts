@@ -13,34 +13,36 @@ import {
   requestDeviceCode,
 } from "./device-flow.js";
 
+const fetchMock = vi.fn<typeof fetch>();
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", fetchMock);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  fetchMock.mockReset();
+});
+
 describe("requestDeviceCode", () => {
-  const originalFetch = globalThis.fetch;
-
-  afterEach(() => {
-    globalThis.fetch = originalFetch;
-  });
-
   it("posts the client id and returns the parsed device code response", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          device_code: "device-code",
-          user_code: "user-code",
-          verification_uri: "https://verify.example.com",
-          interval: 5,
-          expires_in: 1800,
-        }),
-        { status: 200 },
-      ),
+    fetchMock.mockResolvedValue(
+      Response.json({
+        device_code: "device-code",
+        user_code: "user-code",
+        verification_uri: "https://verify.example.com",
+        interval: "5",
+        expires_in: 1800,
+      }),
     );
-    globalThis.fetch = fetchMock as typeof fetch;
 
     const result = await requestDeviceCode(
       "https://api.example.com",
       "kaneo-mcp",
     );
 
-    expect(result.device_code).toBe("device-code");
+    expect(result).toMatchObject({ device_code: "device-code", interval: 5 });
     expect(fetchMock).toHaveBeenCalledWith(
       "https://api.example.com/api/auth/device/code",
       expect.objectContaining({
@@ -53,15 +55,9 @@ describe("requestDeviceCode", () => {
   });
 
   it("throws a typed error with the OAuth error code when the client is rejected", async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          error: "invalid_client",
-          error_description: "Invalid client ID",
-        }),
-        { status: 400 },
-      ),
-    ) as typeof fetch;
+    fetchMock.mockResolvedValue(
+      Response.json({ error: "invalid_client" }, { status: 400 }),
+    );
 
     const failure = await requestDeviceCode(
       "https://api.example.com",
@@ -70,15 +66,12 @@ describe("requestDeviceCode", () => {
 
     expect(failure).toBeInstanceOf(DeviceCodeRequestError);
     expect(failure).toMatchObject({ status: 400, error: "invalid_client" });
-    expect((failure as Error).message).toMatch(/device\/code failed \(400\)/);
   });
 
   it("throws when the response body is missing the device code", async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ user_code: "missing-device-code" }), {
-        status: 200,
-      }),
-    ) as typeof fetch;
+    fetchMock.mockResolvedValue(
+      Response.json({ user_code: "missing-device-code" }),
+    );
 
     await expect(
       requestDeviceCode("https://api.example.com", "kaneo-mcp"),
@@ -87,22 +80,8 @@ describe("requestDeviceCode", () => {
 });
 
 describe("pollDeviceTokenOnce", () => {
-  const originalFetch = globalThis.fetch;
-
-  afterEach(() => {
-    globalThis.fetch = originalFetch;
-  });
-
-  function respondWith(body: unknown, status: number) {
-    globalThis.fetch = vi
-      .fn()
-      .mockResolvedValue(
-        new Response(JSON.stringify(body), { status }),
-      ) as typeof fetch;
-  }
-
   it("returns the access token once approved", async () => {
-    respondWith({ access_token: "token-123" }, 200);
+    fetchMock.mockResolvedValue(Response.json({ access_token: "token-123" }));
 
     await expect(
       pollDeviceTokenOnce("https://api.example.com", "kaneo-cli", "device"),
@@ -115,7 +94,7 @@ describe("pollDeviceTokenOnce", () => {
     ["access_denied", "denied"],
     ["expired_token", "expired"],
   ])("maps %s to %s", async (error, status) => {
-    respondWith({ error }, 400);
+    fetchMock.mockResolvedValue(Response.json({ error }, { status: 400 }));
 
     await expect(
       pollDeviceTokenOnce("https://api.example.com", "kaneo-cli", "device"),
@@ -123,7 +102,9 @@ describe("pollDeviceTokenOnce", () => {
   });
 
   it("throws on an unknown error", async () => {
-    respondWith({ error: "invalid_grant" }, 400);
+    fetchMock.mockResolvedValue(
+      Response.json({ error: "invalid_grant" }, { status: 400 }),
+    );
 
     await expect(
       pollDeviceTokenOnce("https://api.example.com", "kaneo-cli", "device"),
@@ -132,84 +113,38 @@ describe("pollDeviceTokenOnce", () => {
 });
 
 describe("pollDeviceAccessToken", () => {
-  const originalFetch = globalThis.fetch;
-
-  beforeEach(() => {
+  it("polls again after the interval and waits five seconds longer after slow_down", async () => {
     vi.useFakeTimers();
-  });
-
-  afterEach(() => {
-    globalThis.fetch = originalFetch;
-    vi.useRealTimers();
-    vi.restoreAllMocks();
-  });
-
-  it("keeps polling through authorization_pending until an access token is returned", async () => {
-    const log = vi.fn();
-    const fetchMock = vi
-      .fn()
+    fetchMock
       .mockResolvedValueOnce(
-        new Response(JSON.stringify({ error: "authorization_pending" }), {
-          status: 400,
-        }),
+        Response.json({ error: "authorization_pending" }, { status: 400 }),
       )
       .mockResolvedValueOnce(
-        new Response(JSON.stringify({ access_token: "token-123" }), {
-          status: 200,
-        }),
-      );
-    globalThis.fetch = fetchMock as typeof fetch;
+        Response.json({ error: "slow_down" }, { status: 400 }),
+      )
+      .mockResolvedValueOnce(Response.json({ access_token: "token-123" }));
 
     const promise = pollDeviceAccessToken(
       "https://api.example.com",
       "kaneo-mcp",
       "device-code",
       1,
-      { log },
     );
-
-    await vi.runAllTimersAsync();
-
-    await expect(promise).resolves.toBe("token-123");
+    await vi.advanceTimersByTimeAsync(999);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(log).toHaveBeenCalledWith("Waiting for device approval…");
-  });
-
-  it("increases the polling interval after slow_down", async () => {
-    const timeoutSpy = vi.spyOn(globalThis, "setTimeout");
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ error: "slow_down" }), {
-          status: 400,
-        }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ access_token: "token-123" }), {
-          status: 200,
-        }),
-      );
-    globalThis.fetch = fetchMock as typeof fetch;
-
-    const promise = pollDeviceAccessToken(
-      "https://api.example.com",
-      "kaneo-mcp",
-      "device-code",
-      1,
-    );
-
-    await vi.runAllTimersAsync();
-
+    await vi.advanceTimersByTimeAsync(5999);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
     await expect(promise).resolves.toBe("token-123");
-    expect(timeoutSpy).toHaveBeenCalledWith(expect.any(Function), 6000);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it("throws a helpful error when authorization is denied", async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ error: "access_denied" }), {
-        status: 400,
-      }),
-    ) as typeof fetch;
+    fetchMock.mockResolvedValue(
+      Response.json({ error: "access_denied" }, { status: 400 }),
+    );
 
     await expect(
       pollDeviceAccessToken(

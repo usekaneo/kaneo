@@ -6,10 +6,7 @@ type Field = Pick<
 >;
 
 /** Same rule as the API's `isCustomFieldValueEmpty`: blank, or an empty multiselect array. */
-export function isFieldValueEmpty(
-  value: string | null | undefined,
-  type: string,
-) {
+function isFieldValueEmpty(value: string | null | undefined, type: string) {
   if (!value?.trim()) return true;
   if (type !== "multiselect") return false;
   try {

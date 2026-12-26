@@ -34,6 +34,23 @@ function runStartup(env) {
   );
 }
 
+test("startup stops when the session secret generator fails", () => {
+  const directory = mkdtempSync(path.join(tmpdir(), "kaneo-secret-generator-"));
+  try {
+    writeFileSync(path.join(directory, "node"), "#!/bin/sh\nexit 42\n", {
+      mode: 0o700,
+    });
+    const result = runStartup({
+      PATH: `${directory}:${process.env.PATH}`,
+      DATABASE_URL: "postgresql://db.example.invalid/kaneo",
+    });
+    assert.equal(result.status, 42);
+    assert.doesNotMatch(result.stdout, /generated a random secret/);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("bundled startup checks secret files without exporting their contents", () => {
   const directory = mkdtempSync(
     path.join(tmpdir(), "kaneo-entrypoint-secret-"),
@@ -58,9 +75,10 @@ test("bundled startup checks secret files without exporting their contents", () 
   }
 });
 
-test("direct values override unreadable secret-file paths", () => {
+test("startup encodes direct credentials and ignores unreadable secret files", () => {
   const result = runStartup({
-    POSTGRES_PASSWORD: "direct-password",
+    POSTGRES_USER: "-p",
+    POSTGRES_PASSWORD: "--require=ä &/#%!'",
     POSTGRES_PASSWORD_FILE: "/missing/postgres-password",
     AUTH_SECRET: "a".repeat(32),
     AUTH_SECRET_FILE: "/missing/auth-secret",
@@ -68,7 +86,7 @@ test("direct values override unreadable secret-file paths", () => {
 
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(result.stdout.trimEnd().split("\n").slice(-2), [
-    "postgresql://kaneo:direct-password@postgres:5432/kaneo",
+    "postgresql://-p:--require%3D%C3%A4%20%26%2F%23%25%21%27@postgres:5432/kaneo",
     "a".repeat(32),
   ]);
 });

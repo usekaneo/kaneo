@@ -2,7 +2,6 @@
   position: relative;
   overflow: hidden;
   border-radius: 12px;
-  box-shadow: 0 0 80px 8px color-mix(in srgb, var(--foreground) 7%, transparent);
 }
 
 .controls {

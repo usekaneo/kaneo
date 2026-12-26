@@ -1,0 +1,91 @@
+import * as v from "valibot";
+import { describe, expect, it } from "vite-plus/test";
+import { tangledConfigSchema } from "./config";
+
+const validConfig = {
+  origin: "https://tangled.org",
+  repositoryFullName: "did:plc:abc123/main",
+  repositoryDid: "did:plc:sjazesp3pinxlmgju2va46jd",
+  repositoryUrl: "https://tangled.org/@alice/project",
+  branchPattern: "{slug}-{number}",
+  webhookSecret: "secret",
+  active: true,
+};
+
+describe("tangledConfigSchema", () => {
+  it("rejects a path in the API origin", () => {
+    expect(
+      v.safeParse(tangledConfigSchema, {
+        ...validConfig,
+        origin: "https://tangled.org/path",
+      }).success,
+    ).toBe(false);
+  });
+
+  it.each(["http://tangled.org/repo", "https://user:pass@tangled.org/repo"])(
+    "rejects an invalid display repository URL: %s",
+    (repositoryUrl) => {
+      expect(
+        v.safeParse(tangledConfigSchema, { ...validConfig, repositoryUrl })
+          .success,
+      ).toBe(false);
+    },
+  );
+
+  it("accepts record keys beyond a narrow fixed pattern", () => {
+    expect(
+      v.safeParse(tangledConfigSchema, {
+        ...validConfig,
+        repositoryFullName: "did:web:example.com:users:alice/com.example.repo",
+        branchPattern: "fix/{number}-{title}",
+      }).success,
+    ).toBe(true);
+  });
+
+  it.each([
+    "did:plc:abc123",
+    "did:/repo",
+    "did:plc:owner/rkey/extra",
+    "did:plc:owner/..",
+    "did:plc:owner/ ",
+  ])(
+    "rejects malformed signed repository full_name: %s",
+    (repositoryFullName) => {
+      expect(
+        v.safeParse(tangledConfigSchema, { ...validConfig, repositoryFullName })
+          .success,
+      ).toBe(false);
+    },
+  );
+
+  it("rejects a branch pattern without the task number", () => {
+    expect(
+      v.safeParse(tangledConfigSchema, {
+        ...validConfig,
+        branchPattern: "feature/{slug}",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("requires a repository DID distinct from the webhook full name", () => {
+    const { repositoryDid: _did, ...legacyConfig } = validConfig;
+    expect(v.safeParse(tangledConfigSchema, legacyConfig).success).toBe(false);
+    expect(
+      v.safeParse(tangledConfigSchema, {
+        ...validConfig,
+        repositoryDid: validConfig.repositoryFullName,
+      }).success,
+    ).toBe(false);
+  });
+
+  it("requires a nonempty secret and boolean active value", () => {
+    expect(
+      v.safeParse(tangledConfigSchema, { ...validConfig, webhookSecret: "" })
+        .success,
+    ).toBe(false);
+    expect(
+      v.safeParse(tangledConfigSchema, { ...validConfig, active: "true" })
+        .success,
+    ).toBe(false);
+  });
+});

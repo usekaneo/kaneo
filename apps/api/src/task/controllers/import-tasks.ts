@@ -2,7 +2,12 @@ import { and, asc, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { columnTable, projectTable, taskTable } from "../../database/schema";
+import createActivities from "../../activity/controllers/create-activities";
 import { publishEvent } from "../../events";
+import { validateAndParseDate } from "../../utils/validate-dates";
+import { parseDueDate } from "../parse-due-date";
+import { isTimeZone } from "../is-time-zone";
+import { dueDateResolver } from "./resolve-due-date";
 import { filterUsersWithProjectAccess } from "../../project-access/filter-users-with-project-access";
 import {
   NO_PROJECT_ACCESS,
@@ -14,13 +19,14 @@ import { claimTaskNumber } from "./claim-task-numbers";
 import { nextTaskPosition } from "./next-task-position";
 import { resolveImportAssignees } from "../resolve-import-assignees";
 
-export type ImportTask = {
+type ImportTask = {
   title: string;
   description?: string;
   status: string;
   priority?: string;
   startDate?: string | null;
   dueDate?: string | null;
+  dueDateTimeZone?: string | null;
   userId?: string | null;
 };
 
@@ -76,6 +82,39 @@ async function importTasks(
       continue;
     }
 
+    if (!taskData.title.trim()) {
+      results.push({
+        success: false,
+        error: "Task title cannot be empty",
+        task: taskData,
+      });
+      continue;
+    }
+
+    let startDate: Date | null;
+    let due: ReturnType<typeof parseDueDate>;
+    try {
+      if (
+        taskData.dueDateTimeZone != null &&
+        !isTimeZone(taskData.dueDateTimeZone)
+      ) {
+        throw new HTTPException(400, { message: "Unknown dueDateTimeZone" });
+      }
+      startDate = taskData.startDate
+        ? validateAndParseDate(taskData.startDate, "startDate")
+        : null;
+      due = parseDueDate(taskData.dueDate || null, taskData.dueDateTimeZone);
+      due.dueDate = dueDateResolver(
+        due.dueDate,
+        due.dueDateTimeZone,
+      )(startDate);
+    } catch (error) {
+      if (!(error instanceof HTTPException) || error.status !== 400)
+        throw error;
+      results.push({ success: false, error: error.message, task: taskData });
+      continue;
+    }
+
     try {
       const resolved = resolveImportTaskStatus(taskData.status, columns);
       if ("error" in resolved) {
@@ -127,14 +166,29 @@ async function importTasks(
             title: taskData.title,
             status,
             columnId: column?.id ?? null,
-            startDate: taskData.startDate ? new Date(taskData.startDate) : null,
-            dueDate: taskData.dueDate ? new Date(taskData.dueDate) : null,
+            startDate,
+            ...due,
             description: taskData.description || "",
             priority,
             number: taskNumber,
             position,
           })
           .returning();
+
+        if (task && currentUserId) {
+          await createActivities(
+            [
+              {
+                taskId: task.id,
+                type: "create",
+                userId: currentUserId,
+                content: "imported the task",
+                eventData: {},
+              },
+            ],
+            tx,
+          );
+        }
 
         return task;
       });

@@ -10,8 +10,9 @@ import {
 } from "@/lib/evict-workspace-cache";
 import { authClient } from "@/lib/auth-client";
 import { reconcileProjectAccess } from "@/lib/reconcile-project-access";
+import { refreshParentIndicators } from "@/lib/refresh-parent-indicators";
 
-export function getUserWsUrl() {
+function getUserWsUrl() {
   const base = getApiUrl("ws");
   const wsBase = base.replace(/^http/, "ws");
   return `${wsBase}/user?windowId=${encodeURIComponent(windowId)}`;
@@ -183,6 +184,7 @@ export function useUserWebSocket() {
             message.workspaceId
           ) {
             const { workspaceId } = message;
+            void refreshParentIndicators(queryClient, workspaceId);
             for (const queryKey of [
               ["projects", workspaceId],
               ["assigned-tasks", workspaceId],
@@ -194,6 +196,21 @@ export function useUserWebSocket() {
             ])
               void queryClient.invalidateQueries({ queryKey });
             reconcileProjectAccess(queryClient, workspaceId, () => !disposed);
+          }
+          if (
+            message.type === "WORKSPACE_LABELS_UPDATED" &&
+            typeof message.workspaceId === "string" &&
+            message.workspaceId
+          ) {
+            const queryKey = ["labels", message.workspaceId];
+            // Calendar pickers share the workspace prefix. Invalidation alone
+            // would reuse initial requests started before the label changed.
+            void queryClient.resetQueries({
+              queryKey,
+              predicate: ({ state }) =>
+                state.fetchStatus === "fetching" && state.data === undefined,
+            });
+            void queryClient.invalidateQueries({ queryKey });
           }
           if (message.type === "NOTIFICATION_CREATED") {
             queryClient.invalidateQueries({ queryKey: ["notifications"] });

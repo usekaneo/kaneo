@@ -81,12 +81,15 @@ describe("API integration: own sessions", () => {
       expect(text).not.toContain(token);
   });
 
-  it("signs out another session at once, closing only its sockets", async () => {
+  it("refuses to revoke the current session and closes only the other session", async () => {
     const laptopId = await sessionIdOf(laptop);
     const currentId = await sessionIdOf(me.cookies);
     const laptopSocket = connectSocket(me.userId, laptopId);
     const currentSocket = connectSocket(me.userId, currentId);
 
+    const current = await revokeSession(currentId, { cookie: me.cookies });
+    expect(current.status).toBe(409);
+    expect(await meStatus(app, me.cookies)).toBe(200);
     const response = await revokeSession(laptopId, { cookie: me.cookies });
 
     expect(response.status).toBe(200);
@@ -98,15 +101,6 @@ describe("API integration: own sessions", () => {
       "Session ended",
     );
     expect(currentSocket.close).not.toHaveBeenCalled();
-  });
-
-  it("refuses to end the current session; that is signing out", async () => {
-    const response = await revokeSession(await sessionIdOf(me.cookies), {
-      cookie: me.cookies,
-    });
-
-    expect(response.status).toBe(409);
-    expect(await meStatus(app, me.cookies)).toBe(200);
   });
 
   it("cannot see or end another user's sessions", async () => {

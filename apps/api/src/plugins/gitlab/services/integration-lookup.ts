@@ -1,3 +1,5 @@
+import type { GitlabWebhookProject } from "../utils/payload";
+import { baseUrlFromProjectWebUrl } from "../utils/webhook-project";
 import { and, eq } from "drizzle-orm";
 import db from "../../../database";
 import { integrationTable } from "../../../database/schema";
@@ -6,12 +8,15 @@ import { normalizeGitlabBaseUrl, normalizeProjectPath } from "../config";
 import { activeIntegrationCondition } from "../../active-integration-condition";
 
 export async function findAllIntegrationsByGitlabProject(
-  baseUrl: string,
-  projectPath: string,
+  project: GitlabWebhookProject,
   integrationId?: string,
 ) {
-  const normalizedBase = normalizeGitlabBaseUrl(baseUrl);
-  const normalizedPath = normalizeProjectPath(projectPath);
+  const normalizedBase = baseUrlFromProjectWebUrl(
+    project.web_url,
+    project.path_with_namespace,
+  );
+  if (!normalizedBase) return [];
+  const normalizedPath = normalizeProjectPath(project.path_with_namespace);
   const conditions = [
     eq(integrationTable.type, "gitlab"),
     activeIntegrationCondition(),

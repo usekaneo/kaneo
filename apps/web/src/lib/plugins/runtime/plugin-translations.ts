@@ -1,13 +1,10 @@
+import { isRecord } from "@/lib/value-guards";
 import { supportedLocales } from "@i18n/resources";
 import type { Translations } from "@kaneo/plugin-sdk/web";
 import i18n from "i18next";
 
 export function pluginNamespace(pluginId: string): string {
   return `plugin-${pluginId}`;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function languageOf(locale: string): string {

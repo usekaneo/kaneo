@@ -3,7 +3,7 @@ import { expect, vi } from "vite-plus/test";
 import db, { schema } from "../../../apps/api/src/database";
 import { createApp } from "../../../apps/api/src/index";
 import { signUpWithSession } from "./auth-session";
-import { createProjectFixture } from "./fixtures";
+import { insertFixture, createProjectFixture } from "./fixtures";
 
 // Keep asynchronous notification subscribers from racing database resets.
 vi.mock("../../../apps/api/src/events", async (importOriginal) => ({
@@ -51,15 +51,12 @@ export async function invitationSecurityFixture(actorRole = "recruiter") {
     role: "recruiter",
     permission: JSON.stringify({ invitation: ["create"] }),
   });
-  const [membership] = await db
-    .insert(schema.workspaceUserTable)
-    .values({
-      workspaceId: workspace.id,
-      userId: actor.userId,
-      role: actorRole,
-      joinedAt: new Date(),
-    })
-    .returning();
+  const membership = await insertFixture(schema.workspaceUserTable, {
+    workspaceId: workspace.id,
+    userId: actor.userId,
+    role: actorRole,
+    joinedAt: new Date(),
+  });
   const { project } = await createProjectFixture({ workspaceId: workspace.id });
 
   const invite = (
@@ -74,20 +71,16 @@ export async function invitationSecurityFixture(actorRole = "recruiter") {
       ...extra,
     });
   const pending = async (role: string) => {
-    const [invitation] = await db
-      .insert(schema.invitationTable)
-      .values({
-        workspaceId: workspace.id,
-        inviterId: owner.userId,
-        email: "invitee@example.com",
-        role,
-        status: "pending",
-        projectAccess: "selected",
-        projectIds: [project.id],
-        expiresAt: new Date(Date.now() + 86_400_000),
-      })
-      .returning();
-    return invitation;
+    return insertFixture(schema.invitationTable, {
+      workspaceId: workspace.id,
+      inviterId: owner.userId,
+      email: "invitee@example.com",
+      role,
+      status: "pending",
+      projectAccess: "selected",
+      projectIds: [project.id],
+      expiresAt: new Date(Date.now() + 86_400_000),
+    });
   };
   const accept = async (invitationId: string) => {
     const invitee = await signUpWithSession(app, {

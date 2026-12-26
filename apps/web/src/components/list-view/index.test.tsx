@@ -12,8 +12,6 @@ import {
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import type { DragEndEvent } from "@dnd-kit/core";
 import type { ProjectWithTasks } from "@/types/project";
-import { writeExpandedRows } from "@/lib/expanded-rows-storage";
-import useBulkSelectionStore from "@/store/bulk-selection";
 import ListView from "./index";
 
 const queryClient = new QueryClient();
@@ -29,14 +27,15 @@ const m = vi.hoisted(() => ({
     onDragEnd?: (event: DragEndEvent) => void;
   },
   archive: {} as {
+    onClose?: () => void;
     onConfirm?: () => void;
     disabled?: boolean;
     taskCount?: number;
   },
   mutate: vi.fn(),
   reorder: vi.fn(),
-  setProject: vi.fn(),
   relations: { data: [] as unknown[], isLoading: false, isError: false },
+  relationsProjectId: undefined as string | undefined,
   refetchRelations: vi.fn(),
 }));
 vi.mock("@dnd-kit/core", async (original) => ({
@@ -50,19 +49,21 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
   useRouter: () => ({ preloadRoute: () => Promise.resolve() }),
 }));
-vi.mock("@/hooks/mutations/task/use-update-task", () => ({
-  useUpdateTask: () => ({ mutate: m.mutate }),
+vi.mock("@/hooks/mutations/task/use-bulk-archive-tasks", () => ({
+  useBulkArchiveTasks: () => ({ mutateAsync: m.mutate, isPending: false }),
 }));
 vi.mock("@/fetchers/task/reorder-tasks", () => ({
   default: m.reorder,
 }));
-vi.mock("@/store/project", () => ({
-  default: () => ({ setProject: m.setProject }),
-}));
 vi.mock("@/hooks/queries/task-relation/use-get-project-task-relations", () => ({
-  default: () => ({ ...m.relations, refetch: m.refetchRelations }),
+  default: (projectId: string) => {
+    m.relationsProjectId = projectId;
+    return { ...m.relations, refetch: m.refetchRelations };
+  },
 }));
-vi.mock("./task-row", () => ({ default: () => null }));
+vi.mock("./task-row", () => ({
+  default: ({ rowId }: { rowId: string }) => rowId,
+}));
 vi.mock("../bulk-selection/bulk-toolbar", () => ({ default: () => null }));
 vi.mock("../shared/modals/create-task-modal", () => ({ default: () => null }));
 vi.mock("../shared/modals/archive-tasks-modal", () => ({
@@ -78,7 +79,7 @@ afterEach(() => {
   m.relations = { data: [], isLoading: false, isError: false };
   window.localStorage.clear();
 });
-it("disables keyboard sensors and rejects drag completion on a partial board", () => {
+it("disables drag sensors and rejects a pending drop on a partial list", () => {
   const project = {
     id: "p",
     workspaceId: "w",
@@ -88,14 +89,16 @@ it("disables keyboard sensors and rejects drag completion on a partial board", (
         slug: "todo",
         name: "To do",
         tasks: [
-          { id: "a", position: 0 },
-          { id: "b", position: 1 },
+          { id: "a", status: "todo", position: 0 },
+          { id: "b", status: "todo", position: 1 },
         ],
       },
     ],
     plannedTasks: [],
     archivedTasks: [],
   } as unknown as ProjectWithTasks;
+  const key = ["tasks", project.id];
+  queryClient.setQueryData(key, project);
   const { rerender } = render(<ListView project={project} />, {
     wrapper: Providers,
   });
@@ -108,11 +111,11 @@ it("disables keyboard sensors and rejects drag completion on a partial board", (
       over: { id: "b" },
     } as DragEndEvent),
   );
-  expect(m.mutate).not.toHaveBeenCalled();
-  expect(m.setProject).not.toHaveBeenCalled();
+  expect(m.reorder).not.toHaveBeenCalled();
+  expect(queryClient.getQueryData(key)).toBe(project);
 });
 
-it("sends only the moved card's status and position on a filtered cross-column drop", async () => {
+it("queues a filtered drop and keeps deleted rows out of both caches after refresh", async () => {
   const moving = { id: "moving", status: "todo", position: 0 };
   const hidden = {
     id: "hidden",
@@ -123,8 +126,14 @@ it("sends only the moved card's status and position on a filtered cross-column d
     priority: "urgent",
   };
   const target = { id: "target", status: "doing", position: 0 };
+  const removed = { id: "removed", status: "todo", position: 2 };
   const columns = [
-    { id: "todo", slug: "todo", name: "To do", tasks: [moving, hidden] },
+    {
+      id: "todo",
+      slug: "todo",
+      name: "To do",
+      tasks: [moving, hidden, removed],
+    },
     { id: "doing", slug: "doing", name: "Doing", tasks: [target] },
   ];
   const completeProject = {
@@ -144,6 +153,16 @@ it("sends only the moved card's status and position on a filtered cross-column d
       completeProject.columns[1],
     ],
   };
+  const key = ["tasks", "p"];
+  queryClient.setQueryData(key, completeProject);
+  let finishRefresh!: (project: ProjectWithTasks) => void;
+  void queryClient.fetchQuery({
+    queryKey: key,
+    queryFn: () =>
+      new Promise<ProjectWithTasks>((resolve) => {
+        finishRefresh = resolve;
+      }),
+  });
   render(<ListView project={shown} completeProject={completeProject} />, {
     wrapper: Providers,
   });
@@ -153,30 +172,37 @@ it("sends only the moved card's status and position on a filtered cross-column d
       over: { id: "target" },
     } as DragEndEvent),
   );
-  const optimistic = m.setProject.mock.lastCall?.[0];
-  expect(
-    optimistic.columns.map((column: { tasks: unknown[] }) => column.tasks),
-  ).toEqual([[hidden], [target, { ...moving, position: 1, status: "doing" }]]);
-  expect(queryClient.getQueryData(["tasks", "p"])).toBe(optimistic);
-  await waitFor(() =>
-    expect(m.reorder).toHaveBeenCalledExactlyOnceWith({
-      projectId: "p",
-      tasks: [{ id: "moving", position: 1, status: "doing" }],
-      expectedTasks: [moving, hidden, target].map(
-        ({ id, status, position }) => ({
-          id,
-          status,
-          position,
-        }),
-      ),
-    }),
+  expect(m.reorder).not.toHaveBeenCalled();
+  expect(queryClient.getQueryData(key)).toBe(completeProject);
+  act(() =>
+    finishRefresh({
+      ...completeProject,
+      columns: [
+        { ...completeProject.columns[0], tasks: [moving, hidden] },
+        completeProject.columns[1],
+      ],
+    } as ProjectWithTasks),
   );
-  expect(m.mutate).not.toHaveBeenCalled();
+  await waitFor(() => expect(m.reorder).toHaveBeenCalledOnce());
+  const optimistic = queryClient.getQueryData<ProjectWithTasks>(["tasks", "p"]);
+  expect(
+    optimistic?.columns.map((column: { tasks: unknown[] }) => column.tasks),
+  ).toEqual([[hidden], [target, { ...moving, position: 1, status: "doing" }]]);
+  expect(m.reorder).toHaveBeenCalledExactlyOnceWith({
+    projectId: "p",
+    tasks: [{ id: "moving", position: 1, status: "doing" }],
+    expectedTasks: [moving, hidden, target].map(({ id, status, position }) => ({
+      id,
+      status,
+      position,
+    })),
+  });
 });
 
-it("blocks archive-all during pagination or errors, including an already-open confirmation", () => {
+it("blocks archive-all on partial boards and includes hidden tasks once complete", async () => {
   const column = {
     id: "done",
+    columnId: "col-done",
     name: "Done",
     slug: "done",
     isFinal: true,
@@ -193,6 +219,21 @@ it("blocks archive-all during pagination or errors, including an already-open co
     wrapper: Providers,
   });
   fireEvent.click(screen.getByTitle(/archiveAllTooltip/));
+  const swapped = {
+    ...project,
+    columns: [
+      {
+        ...project.columns[0],
+        tasks: [{ ...project.columns[0].tasks[0], id: "swap" }],
+      },
+    ],
+  };
+  rerender(<ListView project={project} completeProject={swapped} />);
+  expect(m.archive.disabled).toBe(true);
+  await act(async () => {
+    await m.archive.onConfirm?.();
+  });
+  expect(m.mutate).not.toHaveBeenCalled();
   const complete = {
     ...project,
     columns: [
@@ -207,14 +248,30 @@ it("blocks archive-all during pagination or errors, including an already-open co
     true,
   );
   expect(m.archive.disabled).toBe(true);
-  act(() => m.archive.onConfirm?.());
+  await act(async () => {
+    await m.archive.onConfirm?.();
+  });
   expect(m.mutate).not.toHaveBeenCalled();
-  expect(m.setProject).not.toHaveBeenCalled();
-  rerender(<ListView project={complete} />);
+  rerender(<ListView project={project} completeProject={complete} />);
+  expect(m.archive.disabled).toBe(true);
+  expect(m.archive.taskCount).toBe(1);
+  act(() => m.archive.onClose?.());
+  fireEvent.click(screen.getByTitle(/archiveAllTooltip/));
   expect(m.archive.taskCount).toBe(2);
-  act(() => m.archive.onConfirm?.());
-  expect(m.mutate).toHaveBeenCalledTimes(2);
-  expect(m.setProject).toHaveBeenCalledOnce();
+  m.mutate.mockResolvedValueOnce({ success: true, updatedCount: 2 });
+  await act(async () => {
+    await m.archive.onConfirm?.();
+  });
+  expect(m.mutate).toHaveBeenCalledExactlyOnceWith({
+    taskIds: ["a", "b"],
+    expectedColumn: {
+      projectId: "p",
+      workspaceId: "w",
+      columnId: "col-done",
+      slug: "done",
+      name: "Done",
+    },
+  });
 });
 
 // Without relations every task renders as a top-level row, which reads
@@ -234,64 +291,42 @@ it("says when subtasks could not be loaded, and retries on request", () => {
     archivedTasks: [],
   } as unknown as ProjectWithTasks;
 
-  render(<ListView project={project} />, { wrapper: Providers });
+  const { rerender } = render(<ListView project={project} />, {
+    wrapper: Providers,
+  });
 
   const alert = screen.getByRole("alert");
   fireEvent.click(within(alert).getByRole("button"));
   expect(m.refetchRelations).toHaveBeenCalledOnce();
-});
 
-it("shows no notice when subtasks load", () => {
-  const project = {
-    id: "p",
-    workspaceId: "w",
-    columns: [{ id: "todo", slug: "todo", name: "To do", tasks: [] }],
-    plannedTasks: [],
-    archivedTasks: [],
-  } as unknown as ProjectWithTasks;
-
-  render(<ListView project={project} />, { wrapper: Providers });
-
+  m.relations = { data: [], isLoading: false, isError: false };
+  rerender(<ListView project={project} />);
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
-// j and k follow this order. Built from the top-level tasks alone, it jumped
-// past an expanded parent's subtasks to the next top-level row.
-it("orders keyboard navigation by the rows as shown, subtasks included", () => {
-  writeExpandedRows("p", { a: true });
-  m.relations = {
-    data: [{ sourceTaskId: "a", targetTaskId: "c", relationType: "subtask" }],
-    isLoading: false,
-    isError: false,
-  };
+it("keeps header focus and collapses only the chosen duplicate-status section", () => {
   const project = {
     id: "p",
     workspaceId: "w",
-    columns: [
-      {
-        id: "todo",
-        slug: "todo",
-        name: "To do",
-        tasks: [
-          { id: "a", position: 0 },
-          { id: "b", position: 1 },
-          { id: "c", position: 2 },
-        ],
-      },
-    ],
-    plannedTasks: [],
-    archivedTasks: [],
+    columns: ["First", "Second"].map((name) => ({
+      id: "todo",
+      slug: "todo",
+      columnId: name,
+      name,
+      tasks: [{ id: `${name}-task`, status: "todo" }],
+    })),
   } as unknown as ProjectWithTasks;
-
   render(<ListView project={project} />, { wrapper: Providers });
-
-  // c follows its parent; its own top-level row is not listed a second time.
-  expect(useBulkSelectionStore.getState().availableTaskIds).toEqual([
-    "a",
-    "c",
-    "b",
-  ]);
-  localStorage.clear();
+  const header = screen.getByRole("button", { name: /^Second/ });
+  expect(screen.getByText("Second-task")).toBeInTheDocument();
+  header.focus();
+  fireEvent.click(header);
+  expect(header).toHaveFocus();
+  expect(screen.queryByText("Second-task")).not.toBeInTheDocument();
+  expect(screen.getByText("First-task")).toBeInTheDocument();
+  fireEvent.click(header);
+  expect(header).toHaveFocus();
+  expect(screen.getByText("Second-task")).toBeInTheDocument();
 });
 
 it("keeps collapsed lanes per project after the list view unmounts", () => {
@@ -324,4 +359,61 @@ it("keeps collapsed lanes per project after the list view unmounts", () => {
 
   render(<ListView project={makeProject("other")} />, { wrapper: Providers });
   expect(lane("To do")).toHaveAttribute("aria-expanded", "true");
+});
+
+it("only changes the status on status-only boards", () => {
+  const project = {
+    id: "workspace-board:w",
+    workspaceId: "w",
+    columns: [
+      {
+        id: "todo",
+        slug: "todo",
+        name: "To do",
+        tasks: [{ id: "a", status: "todo", projectId: "p", position: 0 }],
+      },
+      {
+        id: "doing",
+        slug: "doing",
+        name: "Doing",
+        tasks: [{ id: "b", status: "doing", projectId: "q", position: 0 }],
+      },
+    ],
+    plannedTasks: [],
+    archivedTasks: [],
+  } as unknown as ProjectWithTasks;
+  const onTaskStatusChange = vi.fn();
+  render(
+    <ListView
+      project={project}
+      disableTaskCreation
+      disableBulkActions
+      disableSubtasks
+      onTaskStatusChange={onTaskStatusChange}
+    />,
+    { wrapper: Providers },
+  );
+  expect(screen.queryByTitle(/listView.addTask/)).toBeNull();
+  // The synthetic board id is no project; asking for its relations would 404.
+  expect(m.relationsProjectId).toBe("");
+
+  act(() =>
+    m.props.onDragEnd?.({
+      active: { id: "a" },
+      over: { id: "b" },
+    } as DragEndEvent),
+  );
+  expect(onTaskStatusChange).toHaveBeenCalledWith(
+    expect.objectContaining({ id: "a" }),
+    expect.objectContaining({ slug: "doing" }),
+  );
+
+  act(() =>
+    m.props.onDragEnd?.({
+      active: { id: "a" },
+      over: { id: "todo" },
+    } as DragEndEvent),
+  );
+  expect(onTaskStatusChange).toHaveBeenCalledTimes(1);
+  expect(m.reorder).not.toHaveBeenCalled();
 });

@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { assert, beforeEach, describe, expect, it } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -20,14 +21,11 @@ async function fixture() {
   const { project, columns } = await createProjectFixture({
     workspaceId: member.workspace.id,
   });
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      columnId: columns.todo.id,
-      title: "Local task",
-    })
-    .returning();
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    columnId: columns.todo.id,
+    title: "Local task",
+  });
   const [local, workspace, foreign, anotherUser] = await db
     .insert(schema.notificationTable)
     .values([
@@ -55,6 +53,7 @@ async function fixture() {
       },
     ])
     .returning();
+  assert(local && workspace && foreign && anotherUser);
   mockAuthenticatedSession(member.user);
   return {
     member,
@@ -103,6 +102,22 @@ describe("workspace inbox", () => {
         .map((n) => n.id)
         .sort(),
     ).toEqual([local.id, workspace.id].sort());
+    const unread = await insertFixture(schema.notificationTable, {
+      userId: member.user.id,
+      resourceType: "task",
+      resourceId: local.resourceId,
+    });
+    assert(unread);
+    const readOnly = await app.request(`/api/notification/clear-read${query}`, {
+      method: "DELETE",
+    });
+    expect(readOnly.status).toBe(200);
+    expect(
+      (await db.select().from(schema.notificationTable))
+        .map((row) => row.id)
+        .sort(),
+    ).toEqual([unread.id, foreign.id, anotherUser.id].sort());
+
     const cleared = await app.request(`/api/notification/clear-all${query}`, {
       method: "DELETE",
     });
@@ -116,13 +131,10 @@ describe("workspace inbox", () => {
 
   it("keeps resource-less integration alerts accessible in workspace inboxes", async () => {
     const { member, other, app } = await fixture();
-    const [global] = await db
-      .insert(schema.notificationTable)
-      .values({
-        userId: member.user.id,
-        title: "Integration alert",
-      })
-      .returning();
+    const global = await insertFixture(schema.notificationTable, {
+      userId: member.user.id,
+      title: "Integration alert",
+    });
     for (const workspaceId of [member.workspace.id, other.workspace.id]) {
       const response = await app.request(
         `/api/notification?workspaceId=${workspaceId}`,

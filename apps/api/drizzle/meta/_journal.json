@@ -547,6 +547,48 @@
       "when": 1795863592749,
       "tag": "0077_durable_label_deletion_effects",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1795887239165,
+      "tag": "0078_tangled_integration",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1796904338036,
+      "tag": "0079_unique_workspace_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1796904340000,
+      "tag": "0080_reconcile_tangled_maintenance",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1797178246224,
+      "tag": "0081_reconcile_253_maintenance",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798255257174,
+      "tag": "0082_task_description_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1798256298200,
+      "tag": "0083_calendar_due_dates",
+      "breakpoints": true
     }
   ]
 }

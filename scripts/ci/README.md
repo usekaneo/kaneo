@@ -1,10 +1,10 @@
 # CI checks
 
-`ci.yml` runs on PRs and main, supports manual runs, and is reused by Nightly.
+`ci.yml` runs on PRs and pushes to `main` and `maintenance/*`. It also supports manual runs and is reused by Nightly.
 It checks formatting, translations, OpenAPI, types, unit/integration tests, site links, workflow syntax, real S3 uploads, and all three Dockerfiles.
 The bundled image runs against disposable PostgreSQL and MinIO services for browser, realtime, and upgrade tests.
 Runtime failures retain container logs, a browser screenshot, and a Playwright trace for seven days.
-PRs also run the independent **Chromium smoke tests** job unless change detection confirms an allowlisted docs/site-only change.
+PRs also run browser smoke tests in two `smoke` shards; **Chromium smoke tests** reports their combined result.
 BrowserStack runs separately for main pushes, manual runs on main, and daily at 05:43 UTC.
 `browserstack-change-classification.mjs` skips Docker/cloud work only for proven runtime-neutral changes since a successful full validation less than 24 hours old.
 Skipped runs do not refresh that clock.
@@ -18,28 +18,40 @@ the previous image. It runs the MinIO binary directly with temporary test data.
   tab's realtime cache update, reload persistence and cross-workspace denial.
 - `realtime.mjs`: authenticated clients receive the same mutation with no Redis,
   and when connected to separate API instances sharing Redis.
-- `upgrade.sh` / `upgrade.mjs`: resolve the latest stable GitHub release to an
-  image digest, seed it through public APIs, then replace it with the candidate
-  image on the same database. Verify account credentials, owner membership,
-  project/task fields, comments, private image bytes and subsequent writes.
-- `require-ci.mjs`: release publication requires the latest CI run for the exact
-  main SHA to succeed. It accepts push and manual CI runs, waits up to 30 minutes,
-  and rejects failed, cancelled and skipped runs. If no push run exists (for
-  example a release commit containing `[skip ci]`), dispatch **CI** on main before
-  dispatching **Release**. Dry runs don't wait or publish.
+- `upgrade.sh` and `upgrade.mjs` use the latest stable release for the target
+  branch. They pin its image digest, seed it through public APIs, and start the
+  candidate image on the same database. They verify account credentials, owner
+  membership, project and task fields, comments, private image bytes and writes.
+- `require-ci.mjs` requires the latest push or manual CI run for the exact
+  commit on the release branch to succeed. It waits up to 30 minutes and rejects
+  failed, cancelled and skipped runs. If a release commit containing `[skip ci]`
+  has no push run, dispatch **CI** on the release branch before dispatching
+  **Release**. Dry runs don't wait or publish.
 
-PR change detection uses the paginated GitHub PR-files list and verifies base/head revisions and the declared file count.
-Only clearly allowlisted docs/site-only PRs may skip integration, storage, Docker image, and Chromium smoke jobs.
-Uncertainty runs all PR suites.
-The PR-only smoke job skips for recognized non-PR events; other application validation still runs in full.
+Every job starts immediately and every PR runs all of them. Skipping suites for docs-only PRs
+made each PR wait for a detection job first, and almost no PR qualified.
 `ci-result` rejects failures, cancellations, missing results, and unexpected skips.
 Require `ci-result` in branch rules to gate PRs; it replaces the retired `browser-result` check.
 Workflow changes do not configure GitHub branch rules.
 
-The four quality checks share one job setup and dependency installation.
+Integration tests run in twelve shards, balanced by test file size. Within a shard, four workers run files in
+parallel, each against its own database (`kaneo_w1_test` and so on), so lock
+checks on `pg_stat_activity` must filter on `current_database()`.
+`docker-build` runs its browser, Redis, and upgrade tests on separate runners.
+Web unit tests run in `unit-web`, in four shards. `unit` runs the API, the CLI, and the
+remaining packages separately; a new package joins the `packages` suite by default.
+`typecheck` checks the web app beside all other packages, and `build` builds the site beside them.
+`release-controls` validates the plugin catalog and tests the repository scripts.
+
+Jobs that need the workspace use `.github/actions/setup-workspace`. It restores
+Node, pnpm, and the pnpm store from one cache. Only `quality` checks the lockfile
+against the supply-chain policies and saves that cache, so keep `primary` there.
+The browser tests have their own lockfile and cache, which `smoke-dependencies` saves because it also runs on main.
+
+The three quality checks share one job setup and dependency installation.
 Each check has its own step and runs after ordinary check failures, provided installation succeeded and the job was not cancelled.
 Any failed check fails `quality`, and `ci-result` remains the final CI gate.
-The former `lint`, `i18n`, `openapi`, and `typecheck` check names are replaced by `quality`; update external consumers that require those individual job names.
+The former `lint`, `i18n`, and `openapi` check names are replaced by `quality`; update external consumers that require those individual job names.
 
 The separate PR title check uses the base branch's commitlint policy and reruns
 when the title changes. Helm validation also executes the existing secret and
@@ -75,10 +87,10 @@ CI frozen-lockfile checks catch inconsistencies.
 See the owner cutover steps in [the contribution guide](../../CONTRIBUTING.md#contribution-eligibility).
 
 **Contribution eligibility** is a separate workflow. It posts a status on the
-head commit of every open PR. Maintainers, vouched accounts, and approved bots
-pass without an issue; everyone else has to link an open
-`ready-for-contribution` issue from this repo. The workflow always takes its
-code and policy from `main`, never from the PR. Voucher management and the
+head commit of every open PR. Maintainers, vouched accounts, approved bots,
+and PRs a maintainer marked ready for review pass without an issue. Other
+PRs need an open `ready-for-contribution` issue from this repo. The workflow
+always takes its code and policy from `main`, never from the PR. Voucher management and the
 branch-rule setup are covered in
 [the contribution guide](../../CONTRIBUTING.md#contribution-eligibility). Run
 its tests with `node --test scripts/contribution-eligibility/*.test.mjs`.

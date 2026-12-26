@@ -10,12 +10,6 @@ const AlertDialog = AlertDialogPrimitive.Root;
 
 const AlertDialogPortal = AlertDialogPrimitive.Portal;
 
-function AlertDialogTrigger(props: AlertDialogPrimitive.Trigger.Props) {
-  return (
-    <AlertDialogPrimitive.Trigger data-slot="alert-dialog-trigger" {...props} />
-  );
-}
-
 function AlertDialogBackdrop({
   className,
   ...props
@@ -153,17 +147,11 @@ function AlertDialogClose(props: AlertDialogPrimitive.Close.Props) {
 
 export {
   AlertDialog,
-  AlertDialogBackdrop,
-  AlertDialogBackdrop as AlertDialogOverlay,
   AlertDialogClose,
   AlertDialogCreateHandle,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
-  AlertDialogPopup,
   AlertDialogPopup as AlertDialogContent,
-  AlertDialogPortal,
   AlertDialogTitle,
-  AlertDialogTrigger,
-  AlertDialogViewport,
 };

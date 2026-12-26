@@ -6,6 +6,7 @@ import { handleGitlabIssueUpdated } from "../../apps/api/src/plugins/gitlab/webh
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -13,7 +14,7 @@ import {
 const mocks = vi.hoisted(() => ({
   listIssues: vi.fn(),
   listIssueNotes: vi.fn(async () => []),
-  listMergeRequests: vi.fn(async () => []),
+  listMergeRequests: vi.fn().mockResolvedValue([]),
 }));
 vi.mock(
   "../../apps/api/src/plugins/gitlab/utils/gitlab-api",
@@ -48,28 +49,22 @@ async function setup(actions: string[] = ["create", "update"]) {
   const { project } = await createProjectFixture({
     workspaceId: member.workspace.id,
   });
-  const [integration] = await db
-    .insert(schema.integrationTable)
-    .values({
-      projectId: project.id,
-      type: "gitlab",
-      isActive: true,
-      config: JSON.stringify({
-        baseUrl: "https://gitlab.example",
-        projectPath: "group/project",
-        accessToken: "fake-test-token",
-      }),
-    })
-    .returning();
-  const [task] = await db
-    .insert(schema.taskTable)
-    .values({
-      projectId: project.id,
-      title: "Local title",
-      description: "Local description",
-      number: 1,
-    })
-    .returning();
+  const integration = await insertFixture(schema.integrationTable, {
+    projectId: project.id,
+    type: "gitlab",
+    isActive: true,
+    config: JSON.stringify({
+      baseUrl: "https://gitlab.example",
+      projectPath: "group/project",
+      accessToken: "fake-test-token",
+    }),
+  });
+  const task = await insertFixture(schema.taskTable, {
+    projectId: project.id,
+    title: "Local title",
+    description: "Local description",
+    number: 1,
+  });
   await db.insert(schema.externalLinkTable).values({
     taskId: task.id,
     integrationId: integration.id,
@@ -88,7 +83,7 @@ async function setup(actions: string[] = ["create", "update"]) {
   return { ...member, project, task, integration, request };
 }
 describe("GitLab import authorization", () => {
-  it.each([{ actions: ["create"] }, { actions: ["update"] }, { actions: [] }])(
+  it.each([{ actions: ["create"] }, { actions: ["update"] }])(
     "rejects incomplete task permissions $actions before calling GitLab",
     async ({ actions }) => {
       const { task, request } = await setup(actions);

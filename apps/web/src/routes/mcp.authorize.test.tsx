@@ -55,7 +55,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it("shows who is asking, where it returns, and which account it gets", () => {
+it("identifies the requesting client, redirect and account before granting access", () => {
   render(<Page />);
   expect(screen.getByText("Claude Desktop")).toBeInTheDocument();
   expect(
@@ -65,16 +65,22 @@ it("shows who is asking, where it returns, and which account it gets", () => {
     screen.getByText("http://127.0.0.1:53682/callback"),
   ).toBeInTheDocument();
   expect(screen.getByText("person@example.com")).toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole("button", { name: "auth:mcp.authorize.allow" }),
+  );
+  expect(m.mutate).toHaveBeenCalledExactlyOnceWith(
+    { requestId: "request-1", approved: true },
+    expect.any(Object),
+  );
 });
 
-it.each([
-  ["auth:mcp.authorize.allow", true],
-  ["auth:mcp.authorize.deny", false],
-])("submits %s as approved=%s", (label, approved) => {
+it("denies access", () => {
   render(<Page />);
-  fireEvent.click(screen.getByRole("button", { name: label }));
-  expect(m.mutate).toHaveBeenCalledWith(
-    { requestId: "request-1", approved },
+  fireEvent.click(
+    screen.getByRole("button", { name: "auth:mcp.authorize.deny" }),
+  );
+  expect(m.mutate).toHaveBeenCalledExactlyOnceWith(
+    { requestId: "request-1", approved: false },
     expect.any(Object),
   );
 });

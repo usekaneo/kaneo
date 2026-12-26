@@ -67,31 +67,14 @@ test("issue notifications preserve untrusted text without Discord mentions", () 
     rmSync(dir, { recursive: true, force: true });
   }
 });
-for (const version of ["1.2.3", "0.0.1-rc.1", "2.3.4+build.1"]) {
-  test(`release version accepts ${version}`, () => {
-    const result = spawnSync(
-      process.execPath,
-      [
-        "scripts/security/validate-release-version.mjs",
-        version,
-        "--new-version",
-      ],
-      { cwd: root },
-    );
-    assert.equal(result.status, 0, String(result.stderr));
-  });
-}
-for (const version of [
-  "",
-  "1.2",
-  "01.2.3",
-  "1.2.3-01",
-  "1.2.3\nX=bad",
-  "$(touch /tmp/kaneo-injection)1.2.3",
-  '1.2.3"; exit 0; #',
-  "--help",
+
+for (const [version, valid] of [
+  ["1.2.3-rc.1+build.1", true],
+  ["1.2", false],
+  ["01.2.3", false],
+  ["1.2.3-01", false],
 ]) {
-  test(`release version rejects ${JSON.stringify(version)}`, () => {
+  test(`release version ${valid ? "accepts" : "rejects"} ${version}`, () => {
     const result = spawnSync(
       process.execPath,
       [
@@ -99,12 +82,13 @@ for (const version of [
         version,
         "--new-version",
       ],
-      { cwd: root },
+      { cwd: root, encoding: "utf8" },
     );
-    assert.notEqual(result.status, 0);
+    assert.equal(result.status === 0, valid, result.stderr);
   });
 }
-test("image and chart version must match checked-out source", () => {
+
+test("release version must match the checked-out package manifest", () => {
   const version = JSON.parse(
     readFileSync(path.join(root, "package.json")),
   ).version;
@@ -194,4 +178,39 @@ test("Blacksmith actions use immutable commits with no scanner exemption", () =>
     readFileSync(path.join(root, "zizmor.yml"), "utf8"),
     /ref-pin/,
   );
+});
+
+test("workflow audits require a complete scan and block only high-confidence high-severity findings", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "kaneo-workflow-audit-"));
+  try {
+    writeFileSync(
+      path.join(dir, "zizmor"),
+      '#!/bin/sh\nprintf "%s" "$REPORT"\nexit "$STATUS"\n',
+      { mode: 0o700 },
+    );
+    const run = (report, status = 0) =>
+      spawnSync("bash", ["scripts/ci/check-workflows.sh"], {
+        cwd: root,
+        env: {
+          PATH: process.env.PATH,
+          RUNNER_TEMP: dir,
+          REPORT: report,
+          STATUS: String(status),
+        },
+        encoding: "utf8",
+      }).status;
+    for (const bad of ["", "invalid", "{}", "[]\n[]"]) {
+      assert.notEqual(run(bad), 0);
+    }
+    assert.notEqual(run("[]", 1), 0);
+    assert.equal(run("[]"), 0);
+    const finding = (severity, confidence) => ({
+      determinations: { severity, confidence },
+    });
+    const allowed = [finding("High", "Low"), finding("Medium", "High")];
+    assert.equal(run(JSON.stringify(allowed)), 0);
+    assert.equal(run(JSON.stringify([...allowed, finding("High", "High")])), 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

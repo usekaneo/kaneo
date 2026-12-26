@@ -4,6 +4,7 @@ export type NotificationChannelId = "email" | ExternalChannelId;
 
 export type ChannelAvailability =
   | "available"
+  | "requiresSmtp"
   | "paused"
   | "off"
   | "notConnected";

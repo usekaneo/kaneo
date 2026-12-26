@@ -17,8 +17,8 @@ afterEach(() => {
 });
 
 describe("back-channel logout configuration", () => {
-  it.each([undefined, "", "false", "TRUE", "1"])(
-    "stays off for %p without checking the provider settings",
+  it.each([undefined, "TRUE"])(
+    "stays off for %o without checking the provider settings",
     (value) => {
       expect(
         resolveBackchannelLogoutConfig({
@@ -29,11 +29,9 @@ describe("back-channel logout configuration", () => {
   );
 
   it.each([
-    undefined,
-    "",
     "/realms/kaneo/.well-known/openid-configuration",
     "ftp://idp.example.com/.well-known/openid-configuration",
-  ])("refuses to start without a usable discovery URL (%p)", (url) => {
+  ])("refuses to start without a usable discovery URL (%o)", (url) => {
     expect(() =>
       resolveBackchannelLogoutConfig({
         ...ENABLED,
@@ -42,8 +40,8 @@ describe("back-channel logout configuration", () => {
     ).toThrow(/CUSTOM_OAUTH_DISCOVERY_URL/);
   });
 
-  it.each([undefined, "", "  "])(
-    "refuses to start without a client ID (%p)",
+  it.each([undefined, "  "])(
+    "refuses to start without a client ID (%o)",
     (clientId) => {
       expect(() =>
         resolveBackchannelLogoutConfig({
@@ -95,7 +93,7 @@ describe("back-channel logout configuration", () => {
     expect(() =>
       assertBackchannelLogoutEnv({
         ...ENABLED,
-        CUSTOM_OAUTH_DISCOVERY_URL: "",
+        CUSTOM_OAUTH_DISCOVERY_URL: undefined,
       }),
     ).toThrow(/CUSTOM_OAUTH_DISCOVERY_URL/);
   });

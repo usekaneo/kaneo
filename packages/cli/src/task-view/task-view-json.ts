@@ -24,9 +24,7 @@ import type {
 } from "./task-view-sections.js";
 import { summarizeTime, type TimeSummaryJson } from "./time-summary.js";
 
-export type TaskViewErrors = Readonly<
-  Partial<Record<TaskViewSectionName, string>>
->;
+type TaskViewErrors = Readonly<Partial<Record<TaskViewSectionName, string>>>;
 
 export type TaskViewJson = TaskDetailJson & {
   readonly labels: ReadonlyArray<TaskLabelJson> | null;

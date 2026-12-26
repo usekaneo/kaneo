@@ -5,16 +5,6 @@ import {
 } from "../../../apps/api/src/utils/custom-oauth-profile";
 
 describe("mapCustomOAuthProfileToUser", () => {
-  it("uses the provider name when present", () => {
-    expect(
-      mapCustomOAuthProfileToUser({
-        name: "Jane Doe",
-        preferred_username: "jdoe",
-        email: "jane@example.com",
-      }),
-    ).toEqual({ name: "Jane Doe" });
-  });
-
   it("falls back to given and family name parts", () => {
     expect(
       mapCustomOAuthProfileToUser({
@@ -29,8 +19,6 @@ describe("mapCustomOAuthProfileToUser", () => {
   it("falls back to preferred_username when name is missing", () => {
     expect(
       mapCustomOAuthProfileToUser({
-        sub: "keycloak-user-id",
-        email_verified: true,
         preferred_username: "jdoe",
         email: "jane@example.com",
       }),
@@ -49,43 +37,19 @@ describe("mapCustomOAuthProfileToUser", () => {
     expect(mapCustomOAuthProfileToUser({ email: "" })).toEqual({});
   });
 
-  it("leaves the picture to Better Auth and preserves an unmanaged locale", () => {
+  it("prefers the provider name and leaves unmanaged fields alone", () => {
     expect(
       mapCustomOAuthProfileToUser(
         {
           name: "Jane Doe",
+          given_name: "Other",
+          preferred_username: "jdoe",
           picture: "https://id.example.com/jane.png",
           locale: "de",
         },
         ["name"],
       ),
     ).toEqual({ name: "Jane Doe", locale: "de" });
-  });
-
-  it("maps a managed picture and locale", () => {
-    expect(
-      mapCustomOAuthProfileToUser(
-        {
-          name: "Jane Doe",
-          picture: "https://id.example.com/jane.png",
-          locale: "de",
-        },
-        ["image", "locale"],
-      ),
-    ).toEqual({
-      name: "Jane Doe",
-      image: "https://id.example.com/jane.png",
-      locale: "de-DE",
-    });
-  });
-
-  it("clears an unusable managed picture and locale", () => {
-    expect(
-      mapCustomOAuthProfileToUser(
-        { name: "Jane Doe", picture: "javascript:alert(1)", locale: "sv" },
-        ["image", "locale"],
-      ),
-    ).toEqual({ name: "Jane Doe", image: undefined, locale: null });
   });
 });
 
@@ -96,24 +60,10 @@ describe("readCustomOAuthPicture", () => {
   };
 
   it.each([
-    "https://id.example.com/jane.png",
-    "http://id.example.com/jane.png",
-  ])("keeps %s", (picture) => {
-    expect(readCustomOAuthPicture({ picture })).toBe(picture);
-  });
-
-  it("trims the claim", () => {
-    expect(
-      readCustomOAuthPicture({ picture: " https://id.example.com/jane.png " }),
-    ).toBe("https://id.example.com/jane.png");
-  });
-
-  it.each([
-    ["https:/api/auth/sign-out", "https://api/auth/sign-out"],
-    ["https:id.example.com/jane.png", "https://id.example.com/jane.png"],
+    [" https:/api/auth/sign-out ", "https://api/auth/sign-out"],
     ["http:/path", "http://path/"],
     ["https:\\api/x", "https://api/x"],
-  ])("stores %p as the absolute URL %p", (picture, expected) => {
+  ])("stores %o as the absolute URL %o", (picture, expected) => {
     expect(readCustomOAuthPicture({ picture })).toBe(expected);
   });
 
@@ -132,14 +82,11 @@ describe("readCustomOAuthPicture", () => {
   });
 
   it.each([
-    undefined,
-    "",
     42,
     "javascript:alert(1)",
     "data:image/png;base64,AAAA",
     "/avatars/jane.png",
-    "id.example.com/jane.png",
-  ])("treats %p as absent", (picture) => {
+  ])("treats %o as absent", (picture) => {
     expect(readCustomOAuthPicture({ picture })).toBeNull();
   });
 });

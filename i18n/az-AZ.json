@@ -153,7 +153,11 @@
 					"orchid": "Orxideya rəngi",
 					"sky": "Səma mavisi"
 				},
-				"statusLoadError": "Project statuses couldn’t be loaded."
+				"statusLoadError": "Project statuses couldn’t be loaded.",
+				"statusChangedError": "Seçilmiş vəziyyət əlçatan deyil və ya dəyişib. Yenidən vəziyyət seçin.",
+				"retryChangeTitle": "Alt tapşırıq üçün yeni cəhd başlansın?",
+				"retryChangeDescription": "Əvvəlki alt tapşırıq artıq yaradılmış və ya hələ işlənməkdə ola bilər. Yeni cəhd dublikat yarada bilər. Əvvəlcə lövhəni yoxlayın.",
+				"retryChangeConfirm": "Redakt?y? davam et"
 			}
 		},
 		"plugins": {
@@ -654,7 +658,7 @@
 			"webhookSecretHintOptional": "Sirr təyin edildikdə Kaneo sorğunun gövdəsini imzalayır.",
 			"connectWebhook": "Webhook-a qoşul",
 			"eventPreferencesTitle": "Mənə bunlar barədə bildir",
-			"eventPreferencesDescription": "Öz şərhləriniz, xatırlatmalarınız və etdiyiniz vəziyyət dəyişiklikləri barədə sizə bildiriş göndərilmir.",
+			"eventPreferencesDescription": "Özünüzün etdiyiniz təyinatlar, yazdığınız şərhlər, qeyd etdiyiniz şəxslər və dəyişdirdiyiniz statuslar barədə bildiriş almayacaqsınız.",
 			"eventTaskAssignments": "Təyinatlar",
 			"eventComments": "Şərhlər və xatırlatmalar",
 			"eventCommentsHint": "Tapşırıqlarınızdakı yeni şərhlər və sizi @ ilə qeyd edən hər kəs.",
@@ -689,7 +693,7 @@
 			"toastRuleRemovedGeneric": "İş sahəsinin bildiriş qaydası çıxarıldı",
 			"channelNotConnected": "Qoşulmayıb",
 			"channelOff": "Söndürülüb",
-			"channelsDescription": "Bildirişlər həmişə Kaneo-da göstərilir. Onları başqa yerdə də almaq üçün kanal qoşun.",
+			"channelsDescription": "Kaneo xaricində bildirişlər almaq üçün kanal qoşun və aşağıda iş sahələrinizi konfiqurasiya edin.",
 			"channelsTitle": "Kanallar",
 			"configure": "Tənzimlə",
 			"configureChannel": "{{channel}} kanalını tənzimlə",
@@ -733,7 +737,7 @@
 			"stopSending": "Göndərməni dayandır",
 			"stopSendingDescription": "Bu iş sahəsindən gələn bildirişlər yalnız Kaneo-da göstəriləcək.",
 			"stopSendingTitle": "{{workspaceName}} üçün göndərmə dayandırılsın?",
-			"workspacesDescription": "Kanallarınızdan hansı iş sahələrinin və layihələrin istifadə edə biləcəyini seçin.",
+			"workspacesDescription": "Kaneo xaricində bildirişlər almaq üçün hər iş sahəsi üzrə kanalları seçin və qaydanı yadda saxlayın.",
 			"workspacesTitle": "İş sahələri"
 		},
 		"preferencesPage": {
@@ -1069,7 +1073,9 @@
 			"validation": {
 				"nameRequired": "Rolun adı tələb olunur",
 				"nameExists": "Bu adda rol artıq mövcuddur",
-				"permissionRequired": "Ən azı bir icazə seçilməlidir"
+				"permissionRequired": "Ən azı bir icazə seçilməlidir",
+				"nameTooLong": "Role name must be 64 characters or fewer",
+				"noCommas": "Role name may not contain commas"
 			},
 			"toast": {
 				"created": "Rol yaradıldı",
@@ -1204,7 +1210,10 @@
 			"connect": "Qoş",
 			"configure": "Tənzimlə",
 			"done": "Hazır",
-			"turnedOffByAdmin": "Turned off by an administrator"
+			"turnedOffByAdmin": "Turned off by an administrator",
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status.",
+			"loadError": "Bu inteqrasiyanı yükləmək alınmadı.",
+			"retry": "Yenidən cəhd et"
 		},
 		"projectVisibility": {
 			"pageTitle": "Layihənin görünürlüğü",
@@ -1512,7 +1521,8 @@
 				"pr_opened": "Birləşdirmə sorğusu açıldı",
 				"pr_merged": "Birləşdirmə sorğusu birləşdirildi",
 				"issue_opened": "Məsələ açıldı",
-				"issue_closed": "Məsələ bağlandı"
+				"issue_closed": "Məsələ bağlandı",
+				"issue_reopened": "Məsələ yenidən açıldı"
 			},
 			"connectMore": "{{providers}} üçün də avtomatlaşdırma istəyirsinizsə, onları <link>İnteqrasiyalar</link> bölməsində qoşun.",
 			"dontMove": "Köçürülməsin",
@@ -1883,7 +1893,8 @@
 			"revokeConfirm": "Lenti ləğv et",
 			"revokeConfirmDescription": "Bu keçiddən istifadə edən təqvim tətbiqləri artıq yenilik almayacaq. Bunu geri qaytarmaq olmaz.",
 			"revokeConfirmTitle": "Bu lent ləğv edilsin?",
-			"revoking": "Ləğv edilir…"
+			"revoking": "Ləğv edilir…",
+			"projectLabel": "{{name}} (yalnız bu layihədə)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {
@@ -2481,7 +2492,6 @@
 			},
 			"optional": "İstəyə bağlı",
 			"postWhen": "Bu hallarda paylaş",
-			"retry": "Yenidən cəhd et",
 			"saveChanges": "Dəyişiklikləri yadda saxla",
 			"savedUrlPlaceholder": "Yadda saxlanılıb. Əvəzləmək üçün yeni URL yapışdırın.",
 			"webhookUrlLabel": "Webhook URL-i"
@@ -2509,14 +2519,12 @@
 			"importTitle": "Açıq məsələləri idxal et",
 			"issuesSection": "Məsələlər",
 			"lastImport": "Son idxal: {{imported}} yaradıldı, {{updated}} yeniləndi, {{skipped}} buraxıldı.",
-			"loadError": "Bu inteqrasiyanı yükləmək alınmadı.",
 			"pausedHint": "Sinxronlaşdırma dayandırılıb. Davam etdirmək üçün yenidən qoşun.",
 			"projectSection": "Layihə",
 			"reconnect": "Yenidən qoş",
 			"repositoryPathInvalid": "Repozitoriyanı owner/name formatında daxil edin.",
 			"repositoryPathLabel": "Repozitoriya",
 			"repositorySection": "Repozitoriya",
-			"retry": "Yenidən cəhd et",
 			"saveToken": "Giriş nişanını yadda saxla",
 			"showSecret": "Sirri göstər",
 			"signInDescription": "Layihəni və onun məsələlərini oxuya bilən giriş nişanından istifadə edin.",
@@ -2835,7 +2843,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "SMTP tələb olunur",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -2886,6 +2894,43 @@
 			"title": "Webhooks",
 			"url": "URL",
 			"save": "Save"
+		},
+		"tangledIntegration": {
+			"active": "Enable this connection",
+			"baseUrl": "Tangled read API origin",
+			"branchPattern": "Branch naming pattern",
+			"connect": "Connect Tangled",
+			"disconnectDescription": "This removes the connection and its managed links. Manual links and tasks remain.",
+			"disconnectTitle": "Disconnect Tangled?",
+			"instructions": "Choose a spindle in Tangled, then create a signed webhook using the URL below. The Kaneo API must be publicly reachable without redirects. Pull request events are not linked automatically.",
+			"loadError": "Could not load the Tangled connection.",
+			"outcomeEmpty": "No Tangled deliveries have been processed yet.",
+			"outcomeError": "Could not load the latest delivery result.",
+			"outcomeLoading": "Loading the latest delivery result…",
+			"outcomes": {
+				"branchConflict": "The branch is linked to a different task. Review the existing link.",
+				"branchLinked": "A branch was linked to a task.",
+				"branchUnchanged": "The branch link is up to date.",
+				"branchUnmatched": "The branch name does not match this project's pattern.",
+				"prUnsupported": "Pull request events cannot be linked automatically yet.",
+				"repositoryChanged": "The repository identity changed. Verify and update the connection.",
+				"tagIgnored": "Tag updates are not linked to tasks.",
+				"taskNotFound": "No task matches the branch name.",
+				"upstreamFailed": "Could not read the current branch from Tangled. Check the read API and retry.",
+				"branchMissing": "The branch no longer exists. Scheduled reconciliation removes its link."
+			},
+			"removed": "Tangled connection removed",
+			"removeError": "Could not disconnect Tangled. Try again.",
+			"repositoryDid": "Repository DID",
+			"repositoryId": "Webhook repository identity (owner DID/name)",
+			"repositoryUrl": "Repository URL",
+			"retry": "Retry",
+			"saved": "Tangled connection saved",
+			"saveError": "Could not save the Tangled connection. Check the repository identity and read API, then retry.",
+			"secret": "Webhook secret",
+			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
+			"webhookUrl": "Webhook URL",
+			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
 		}
 	},
 	"navigation": {
@@ -2920,7 +2965,8 @@
 			"home": "Home",
 			"inbox": "Inbox",
 			"invitePeople": "Invite people",
-			"myTasks": "My tasks"
+			"myTasks": "My tasks",
+			"tasks": "Tasks"
 		},
 		"projectList": {
 			"viewProject": "Layihəyə bax",
@@ -3078,7 +3124,8 @@
 				"editorNumberedList": "Nömrəli siyahı",
 				"editorCodeBlock": "Kod bloku",
 				"editorUndo": "Geri al",
-				"editorRedo": "Təkrarla"
+				"editorRedo": "Təkrarla",
+				"goToWorkspaceTasks": "Go to workspace tasks"
 			},
 			"title": "Klaviatura qısayolları",
 			"searchPlaceholder": "Əməliyyat və ya düymə ilə axtar",
@@ -3133,7 +3180,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Tapşırığın son tarixi yaxınlaşır",
-				"content": "{{taskTitle}} tapşırığının son tarixinə {{leadTime}} qalıb"
+				"content": "{{taskTitle}} tapşırığının son tarixinə {{leadTime}} qalıb",
+				"contentSoon": "{{taskTitle}} tapşırığının son tarixi yaxınlaşır"
 			},
 			"task_overdue": {
 				"title": "Tapşırığın vaxtı keçib",
@@ -3177,6 +3225,10 @@
 		"clearedDueDate": "Son tarixi təmizlədi",
 		"setDueDate": "Son tarixi {{date}} olaraq təyin etdi",
 		"changedDueDate": "Son tarixi {{from}} tarixindən {{to}} tarixinə dəyişdi",
+		"setCustomField": "“{{field}}” sahəsinin dəyərini “{{to}}” olaraq təyin etdi",
+		"changedCustomField": "“{{field}}” sahəsinin dəyərini “{{from}}” əvəzinə “{{to}}” etdi",
+		"clearedCustomField": "“{{field}}” sahəsini təmizlədi (əvvəlki dəyər “{{from}}” idi)",
+		"updatedCustomField": "fərdi sahəni yenilədi",
 		"changedTitle": "Başlığı \"{{from}}\" əvəzinə \"{{to}}\" etdi",
 		"moved": "Tapşırığı \"{{from}}\" bölməsindən \"{{to}}\" bölməsinə köçürdü",
 		"created": "Bu tapşırığı yaratdı",
@@ -3278,7 +3330,11 @@
 			},
 			"importedFrom": "Imported from {{source}}",
 			"importedBy": "Imported by {{name}}",
-			"commentedOnForge": "{{forge}}-da şərh yazdı"
+			"commentedOnForge": "{{forge}}-da şərh yazdı",
+			"deleted": "Şərh silindi",
+			"deleteDescription": "Bu şərh həmişəlik silinəcək.",
+			"deleteTitle": "Şərh silinsin?",
+			"failedToDelete": "Şərhi silmək alınmadı"
 		},
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},
@@ -3446,6 +3502,10 @@
 				"saving": "Saving…",
 				"saveFailed": "Changes could not be saved",
 				"retrySave": "Retry"
+			},
+			"description": {
+				"collapse": "Yığ",
+				"showMore": "Daha çox göstər"
 			}
 		},
 		"entity": {
@@ -3484,7 +3544,20 @@
 			"deleteAction": "Tapşırığı sil",
 			"completeAria": "Alt tapşırığı tamamlanmış kimi işarələ",
 			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask.",
-			"progress": "{{completed}} of {{total}} subtasks completed"
+			"progress": "{{completed}} of {{total}} subtasks completed",
+			"removeChild": "{{title}} alt tapşırığının əlaqəsini kəs",
+			"removeParent": "{{title}} əsas tapşırığının əlaqəsini kəs",
+			"unlink": "Əlaqəni kəs",
+			"unlinkError": "Tapşırığın əlaqəsini kəsmək mümkün olmadı",
+			"addExisting": "Mövcud alt tapşırığı əlaqələndir",
+			"chooseParent": "Əsas tapşırığı əlaqələndir",
+			"create": "Alt tapşırıq yarat",
+			"linkError": "Tapşırığı əlaqələndirmək mümkün olmadı",
+			"loading": "Tapşırıqlar yüklənir...",
+			"searchError": "Tapşırıqları yükləmək mümkün olmadı",
+			"searchPlaceholder": "Tapşırıqları axtar...",
+			"searchPrompt": "Axtarmaq üçün yazın",
+			"parentIndicator": "{{title}} tapşırığının alt tapşırığı"
 		},
 		"properties": {
 			"title": "Xüsusiyyətlər",
@@ -3586,10 +3659,7 @@
 		"backlog": {
 			"pageTitle": "{{name}} / gözləyən tapşırıqlar",
 			"noTasksToMove": "Köçürüləcək planlaşdırılmış tapşırıq yoxdur",
-			"moveAllConfirm": "Bütün {{count}} planlaşdırılmış tapşırıq «Görüləcək» bölməsinə köçürülsün?",
-			"moveAllSuccess": "{{count}} tapşırıq «Görüləcək» bölməsinə köçürüldü",
 			"plan": "Planlaşdır",
-			"moveAllTooltip": "Bütün planlaşdırılmış tapşırıqları «Görüləcək» bölməsinə köçür",
 			"moveAll": "Hamısını köçür",
 			"addTask": "Tapşırıq əlavə et",
 			"sections": {
@@ -3601,7 +3671,12 @@
 				"dueThisWeek": "Son tarixi bu həftə olan",
 				"dueNextWeek": "Son tarixi gələn həftə olan",
 				"noDueDate": "Son tarix yoxdur"
-			}
+			},
+			"moveAllToColumnConfirm": "Planlaşdırılmış {{count}} tapşırığın hamısı «{{column}}» sütununa köçürülsün?",
+			"moveAllToColumnSuccess": "{{count}} tapşırıq «{{column}}» sütununa köçürüldü",
+			"moveAllToBoardTooltip": "Planlaşdırılmış bütün tapşırıqları lövhəyə köçür",
+			"noOpenColumn": "Tapşırıqları köçürməzdən əvvəl lövhəyə statusu digər sütunlardan fərqli olan açıq sütun əlavə edin.",
+			"moveAllChanged": "Gözləyən tapşırıqlar və ya təyinat sütunu dəyişib. Gözləyən tapşırıqları nəzərdən keçirin və yenidən cəhd edin."
 		},
 		"sort": {
 			"direction": "İstiqamət",
@@ -3623,7 +3698,8 @@
 				"priority": "Prioritet",
 				"assignee": "İcraçı",
 				"dueDate": "Son tarix",
-				"labels": "Etiketlər"
+				"labels": "Etiketlər",
+				"project": "Project"
 			},
 			"operators": {
 				"isAnyOf": "Bunlardan biridir",
@@ -3636,9 +3712,15 @@
 			},
 			"allCustomFieldValues": "All values",
 			"noCustomFieldValues": "No custom field values",
-			"noValuesUsedYet": "No values used yet"
+			"noValuesUsedYet": "No values used yet",
+			"moreMembers_one": "{{count}} more person",
+			"moreMembers_other": "{{count}} more people",
+			"quickFilterLabel": "Filter by assignee",
+			"unassigned": "Unassigned"
 		},
 		"calendar": {
+			"wrapTaskTitles": "Wrap task titles",
+			"showAllTasks": "Show all tasks per day",
 			"pageTitle": "{{name}} / Təqvim",
 			"title": "Təqvim",
 			"previousMonth": "Əvvəlki ay",
@@ -3929,6 +4011,8 @@
 		},
 		"pageTitle": "Dəvətlər",
 		"pendingInvitations": "Gözləyən dəvətlər",
+		"accept": "Qəbul et",
+		"decline": "Rədd et",
 		"acceptSubtitle": "İş sahələrinə qoşulmaq üçün dəvətləri qəbul edin",
 		"noPendingTitle": "Gözləyən dəvət yoxdur",
 		"noPendingDescription": "Hazırda gözləyən iş sahəsi dəvətiniz yoxdur.",
@@ -4068,6 +4152,19 @@
 			"manage": "Manage workspaces",
 			"otherWorkspaces": "Go to workspaces",
 			"title": "Workspace archived"
+		},
+		"tasks": {
+			"empty": "No open tasks",
+			"emptyDescription": "Tasks from every project you can see in this workspace show up here.",
+			"emptyFiltered": "No tasks match the current filters.",
+			"loadError": "Tasks couldn't be loaded.",
+			"moveFailed": "The task could not be moved.",
+			"moveNotAvailable": "{{project}} has no \"{{column}}\" column. Open the task to change its status.",
+			"pageTitle": "Tasks",
+			"retry": "Retry",
+			"showCompleted": "Show completed tasks",
+			"allWorkspaces": "All workspaces",
+			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
 		}
 	},
 	"team": {
@@ -4402,132 +4499,6 @@
 			"composeLinkDescription": "The maintained compose.yml with persistent storage and health checks.",
 			"startLink": "Start and verify the services",
 			"startLinkDescription": "Start the stack, inspect its status, and check that the application is available."
-		},
-		"homepage": {
-			"agent": {
-				"automate": {
-					"description": "Write rules in plain language that run on a schedule or when something happens, like a pull request merging.",
-					"title": "Automate"
-				},
-				"code": {
-					"description": "Hand a task to the agent. It works in your repository’s GitHub Actions and opens a pull request.",
-					"title": "Code"
-				},
-				"description": "Kaneo’s agent plans work, rebalances the week and drafts updates. Every change waits for your review, and you can undo it anytime.",
-				"imageAlt": "The Kaneo agent panel next to a board, proposing to reassign one task and move another task’s due date, waiting for review.",
-				"models": {
-					"description": "Off by default when you self-host. Turn it on with your own OpenRouter key and choose which models your team can use.",
-					"title": "Your models, your key"
-				},
-				"plan": {
-					"description": "Turn meeting notes, images or a PDF into tasks with subtasks and dates. Mention any task or project with @.",
-					"title": "Plan"
-				},
-				"title": "Ask for the change. Review it. Apply it."
-			},
-			"boardAlt": "A Kaneo project board with To Do, In Progress, In Review and Done columns.",
-			"closingTitle": "Get your team back to the work.",
-			"docs": "Docs",
-			"faq": {
-				"agentsAnswer": "Yes. Kaneo provides an MCP server through the @kaneo/mcp package and an HTTP endpoint. Compatible clients can read and update tasks with an API key, subject to workspace permissions.",
-				"hostingAnswer": "Yes. Kaneo is MIT licensed and free to self-host, with single sign-on included. Run it alongside PostgreSQL with Docker Compose, or deploy with the official Helm chart. You manage infrastructure, updates, and backups.",
-				"hostingQuestion": "Is Kaneo free to self-host?",
-				"planningAnswer": "Yes. Gantt and calendar views sit alongside boards, lists, and backlog planning. Use start and due dates to plan work on a timeline.",
-				"ssoAnswer": "Yes. The free self-hosted build supports Google, GitHub, Discord, and custom OAuth/OIDC providers, without a separate paid edition."
-			},
-			"features": {
-				"dependencies": {
-					"description": "Connect blockers, follow dependencies, and keep related work close.",
-					"title": "See what’s holding things up."
-				},
-				"description": "Boards, backlog, Gantt and calendar views, custom fields and time tracking. Only what a team actually uses.",
-				"example": {
-					"blocks": "blocks",
-					"copyReview": "Review the copy",
-					"description": "Update the copy and check the layout before the next release.",
-					"done": "Done",
-					"high": "High",
-					"inProgress": "In Progress",
-					"merged": "Merged",
-					"mobileReview": "Check the mobile layout",
-					"progress": "1 of 2 subtasks complete",
-					"publish": "Publish the new homepage",
-					"pullRequest": "Update homepage copy",
-					"review": "In Review",
-					"todo": "To Do"
-				},
-				"subtasks": {
-					"description": "Break work into subtasks, assign each one, and track progress without losing the original brief.",
-					"title": "Big tasks. Clear next steps."
-				},
-				"sync": {
-					"description": "Issues and labels sync both ways. Linked pull requests move tasks through review to done as your code is opened and merged.",
-					"title": "From pull request to done."
-				},
-				"timeline": {
-					"description": "Gantt and calendar views use the same tasks as your board. Set start and due dates to see the plan over time.",
-					"title": "Plan on a board, a list or a timeline."
-				},
-				"title": "Every detail stays with the work."
-			},
-			"footer": {
-				"cloud": "Kaneo Cloud",
-				"contributing": "Contributing",
-				"features": "Features",
-				"legal": "Legal",
-				"license": "License",
-				"press": "Press",
-				"privacy": "Privacy",
-				"sponsor": "Sponsor",
-				"support": "Support",
-				"tagline": "Open-source project management that doesn’t become the project.",
-				"terms": "Terms"
-			},
-			"founderQuote": "I believe the best tools are invisible. They should amplify your team’s natural workflow, not force you to adapt to theirs.",
-			"founderRole": "Creator of Kaneo",
-			"getStarted": "Get started",
-			"hosting": {
-				"commandNote": "then open http://localhost:5173",
-				"description": "Deploy with Docker Compose or the official Helm chart and keep your workspace on infrastructure you control. Single sign-on is included for free.",
-				"guide": "Read the installation guide",
-				"sourceDescription": "Read the source, report an issue, or contribute a change. Kaneo is MIT licensed and developed in the open on GitHub.",
-				"sourceLink": "View the source",
-				"sourceTitle": "The code is open, too.",
-				"title": "Run it on your own server."
-			},
-			"integrations": {
-				"description": "Sync issues with your repository and post updates where your team already talks.",
-				"discord": "Send task activity to a Discord channel.",
-				"gitea": "Connect your Gitea server for issue sync and workflow automation.",
-				"github": "Sync issues and comments, link pull requests, and automate task status.",
-				"gitlab": "Connect GitLab.com or your own instance to sync issues and track merge requests.",
-				"mattermost": "Connect an incoming webhook on your Mattermost instance.",
-				"notifications": "Team notifications",
-				"repositories": "Repositories",
-				"slack": "Post task updates to a channel through an incoming webhook.",
-				"telegram": "Send updates through a bot to a chat, group, channel, or topic.",
-				"title": "Connect the tools your team already uses."
-			},
-			"lead": "Kaneo 3 brings a cleaner interface and an agent that works alongside your team. Open source, and free to self-host.",
-			"primaryNavigation": "Main navigation",
-			"selfHost": "Self-host Kaneo",
-			"signIn": "Sign in",
-			"worksWith": "Works with",
-			"notFound": "Page not found"
-		},
-		"interior": {
-			"blogLead": "Reviews, comparisons, and practical advice from the team that builds Kaneo.",
-			"blogTitle": "Kaneo blog",
-			"communityLead": "Open-source tools built and maintained by the Kaneo community.",
-			"communityTitle": "Community projects",
-			"comparisonsLead": "Compare Kaneo with other project management tools by price, license, hosting, and features.",
-			"comparisonsNavigation": "Comparison groups",
-			"comparisonsTitle": "How Kaneo compares",
-			"guidesLead": "Find a tool, plan a project, set up a workflow, or run your own project tracker.",
-			"guidesNavigation": "Guide topics",
-			"guidesTitle": "Project management guides",
-			"pricingLead": "Try Kaneo Cloud free for 14 days. No credit card required.",
-			"pricingTitle": "Kaneo pricing"
 		}
 	},
 	"mobile": {
@@ -4709,6 +4680,8 @@
 			"signInRejected": "Giriş server tərəfindən qəbul edilmədi.",
 			"tooManyRequests": "Həddindən artıq sorğu. Bir az gözləyin.",
 			"unreachable": "Serverə qoşulmaq olmur. Bağlantınızı və server ünvanını yoxlayın.",
+			"httpsRequired": "Təhlükəsiz qoşulmaq üçün HTTPS ünvanından istifadə edin.",
+			"unsupportedImage": "Bu şəkil formatı dəstəklənmir. Başqa şəkil seçin.",
 			"uploadFailed": "Yükləmə alınmadı ({{status}})"
 		},
 		"home": {
@@ -4968,6 +4941,10 @@
 				"created": "tapşırığı yaratdı",
 				"descriptionChanged": "təsviri yenilədi",
 				"dueDateRemoved": "son tarixi sildi",
+				"customFieldSet": "“{{field}}” sahəsinin dəyərini “{{to}}” olaraq təyin etdi",
+				"customFieldChanged": "“{{field}}” sahəsinin dəyərini “{{from}}” əvəzinə “{{to}}” etdi",
+				"customFieldCleared": "“{{field}}” sahəsini təmizlədi (əvvəlki dəyər “{{from}}” idi)",
+				"customFieldUpdated": "fərdi sahəni yenilədi",
 				"dueDateSet": "son tarixi {{date}} olaraq təyin etdi",
 				"priorityChanged": "prioriteti {{from}} dəyərindən {{to}} dəyərinə dəyişdi",
 				"renamed": "adını “{{title}}” olaraq dəyişdi",
@@ -5142,7 +5119,7 @@
 			"selfHosted": "Öz serverinizdə",
 			"sendTo": "{{email}} ünvanına göndər",
 			"serverAddress": "Server ünvanı",
-			"serverAddressHint": "Kaneo-nu açdığınız ünvan. TLS olmayan serverlər üçün http:// istifadə edin. API başqa hostda işləyirsə, API ünvanını daxil edin.",
+			"serverAddressHint": "Kaneo-nun HTTPS ünvanını yazın. API başqa serverdədirsə, onun HTTPS ünvanını yazın.",
 			"signIn": "Daxil ol",
 			"signUp": {
 				"name": "Ad",

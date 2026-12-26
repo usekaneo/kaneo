@@ -34,7 +34,7 @@ export const gitlabIntegrationSchema = z
   })
   .openapi("GitlabIntegration");
 
-export const gitlabProjectSchema = z
+const gitlabProjectSchema = z
   .object({
     id: z.number(),
     name: z.string(),

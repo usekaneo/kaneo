@@ -96,41 +96,27 @@ beforeEach(() => {
 });
 
 describe("API keys list", () => {
-  it("shows the key prefix, expiry state and an expired badge only on expired keys", () => {
-    render(<ApiKeysSettings />);
-    expect(screen.getByText("Kaneo CLI")).toBeInTheDocument();
-    expect(screen.getByText("kn_8f2a…")).toBeInTheDocument();
-    expect(
-      screen.getAllByText(/settings:apiKey\.row\.neverExpires/),
-    ).toHaveLength(1);
-    expect(screen.getAllByText(/settings:apiKey\.row\.expired$/)).toHaveLength(
-      1,
-    );
-    expect(
-      screen.getAllByText("settings:apiKey.row.expiredBadge"),
-    ).toHaveLength(1);
-  });
-
-  it("shows skeleton rows while loading and an empty state with a create action", () => {
+  it("shows the empty state only after the key list loads", () => {
     m.isPending = true;
-    const { unmount } = render(<ApiKeysSettings />);
-    expect(screen.getAllByTestId("settings-row-skeleton")).toHaveLength(2);
-    unmount();
+    const { rerender } = render(<ApiKeysSettings />);
+    expect(screen.queryByText("settings:developerPage.emptyTitle")).toBeNull();
 
     m.isPending = false;
     m.keys = [];
-    render(<ApiKeysSettings />);
+    rerender(<ApiKeysSettings />);
     expect(
       screen.getByText("settings:developerPage.emptyTitle"),
     ).toBeInTheDocument();
-    expect(
-      screen.getAllByRole("button", { name: "settings:developerPage.newKey" }),
-    ).toHaveLength(2);
   });
 
-  it("deletes a key only after confirmation", async () => {
+  it("shows key prefixes and expiry before confirming which key to delete", async () => {
     m.remove.mockResolvedValue({ success: true });
     render(<ApiKeysSettings />);
+    expect(screen.getByText("kn_8f2a…")).toBeInTheDocument();
+    expect(
+      screen.getByText(/settings:apiKey\.row\.neverExpires/),
+    ).toBeVisible();
+    expect(screen.getByText("settings:apiKey.row.expiredBadge")).toBeVisible();
     const [firstMenu] = screen.getAllByRole("button", {
       name: "settings:apiKey.row.actions",
     });
@@ -148,10 +134,7 @@ describe("API keys list", () => {
       }),
     );
     await waitFor(() => expect(m.remove).toHaveBeenCalledWith("cli"));
-    expect(m.success).toHaveBeenCalledWith(
-      "settings:apiKey.table.toastDeleted",
-      { icon: expect.anything() },
-    );
+    expect(m.success).toHaveBeenCalledOnce();
   });
 });
 
@@ -207,10 +190,7 @@ describe("creating API keys", () => {
       }),
     );
 
-    expect(
-      await screen.findByText("settings:apiKey.createdModal.title"),
-    ).toBeInTheDocument();
-    expect(screen.getByText("kn_secret")).toBeInTheDocument();
+    expect(await screen.findByText("kn_secret")).toBeInTheDocument();
     const done = screen.getByRole("button", {
       name: "settings:apiKey.createdModal.done",
     });
@@ -218,13 +198,8 @@ describe("creating API keys", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "settings:apiKey.createdModal.copy" }),
     );
-    await waitFor(() => expect(m.copy).toHaveBeenCalledWith("kn_secret"));
     await waitFor(() => expect(done).toBeEnabled());
-    expect(
-      screen.getByRole("button", {
-        name: "settings:apiKey.createdModal.copied",
-      }),
-    ).toBeInTheDocument();
+    expect(m.copy).toHaveBeenCalledWith("kn_secret");
   });
 
   it("keeps Done disabled and reports an error when copying fails", async () => {

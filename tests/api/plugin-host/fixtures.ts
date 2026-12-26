@@ -31,7 +31,7 @@ export async function writeFiles(
   }
 }
 
-export const SERVER_ENTRY = `
+const SERVER_ENTRY = `
 export default {
   kind: "kaneo-server",
   apiVersion: 1,

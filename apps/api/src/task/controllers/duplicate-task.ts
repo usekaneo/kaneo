@@ -1,19 +1,27 @@
+import { nextOccurrenceDates } from "@kaneo/calendar";
 import { createId } from "@paralleldrive/cuid2";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
+import {
+  isChoiceType,
+  omitHiddenChoices,
+  readHiddenOptions,
+  readOptions,
+} from "../../custom-field/choice-options";
 import db from "../../database";
 import {
   assetTable,
   columnTable,
   customFieldDefinitionTable,
   customFieldValueTable,
-  labelTable,
   projectTable,
   taskRelationTable,
   taskTable,
   userTable,
 } from "../../database/schema";
+import createActivities from "../../activity/controllers/create-activities";
 import { publishEvent } from "../../events";
+import { copyTaskLabels } from "../../label/copy-task-labels";
 import { projectAccessCondition } from "../../project-access/project-access-condition";
 import { contentReferencesAsset } from "../../storage/cleanup-assets";
 import { copyTaskAssetObject, deleteS3Object } from "../../storage/s3";
@@ -22,7 +30,7 @@ import {
   filterAssignableUsers,
   NOT_ASSIGNABLE,
 } from "../../utils/assert-assignable-user";
-import { nextOccurrenceDates } from "../recurrence/next-occurrence-date";
+import { canonicalTimeZone } from "../is-time-zone";
 import { OccurrenceProjectChangedError } from "../recurrence/occurrence-project-changed-error";
 import { taskIsCompleted } from "../task-is-completed";
 import {
@@ -208,12 +216,22 @@ async function duplicateTask({
     );
     if (!permitted.has(userId)) userId = null;
   }
-  const column = await db.query.columnTable.findFirst({
+  const columns = await db.query.columnTable.findMany({
+    columns: { id: true },
     where: and(
       eq(columnTable.projectId, sourceTask.projectId),
       eq(columnTable.slug, status),
+      occurrence ? eq(columnTable.isFinal, false) : undefined,
     ),
+    orderBy: asc(columnTable.position),
   });
+  if (occurrence && !columns.length) return null;
+  // An occurrence starts in the first open column. A manual copy keeps its
+  // source column, leaving an ambiguous legacy status unassigned.
+  const column =
+    occurrence || columns.length === 1
+      ? columns[0]
+      : columns.find(({ id }) => id === sourceTask.columnId);
 
   const fieldDefinitions = await db
     .select()
@@ -235,10 +253,24 @@ async function duplicateTask({
         eq(customFieldDefinitionTable.projectId, sourceTask.projectId),
       ),
     );
-  const customFields = sourceCustomFields.map(({ fieldId, value }) => ({
-    fieldId,
-    value: value ?? "",
-  }));
+  const definitionsById = new Map(
+    fieldDefinitions.map((definition) => [definition.id, definition]),
+  );
+  const customFields = sourceCustomFields.map(({ fieldId, value }) => {
+    const definition = definitionsById.get(fieldId);
+    const existing = value ?? "";
+    if (!definition || !isChoiceType(definition.type)) {
+      return { fieldId, value: existing };
+    }
+    const hidden = readHiddenOptions(
+      definition.hiddenOptions,
+      readOptions(definition.options),
+    );
+    return {
+      fieldId,
+      value: omitHiddenChoices(existing, definition.type, hidden),
+    };
+  });
   // Older tasks may predate a required field. Apply its current default, then
   // fail validation as creation does before copying anything in storage. An
   // occurrence leaves the field empty instead, so the series keeps going.
@@ -257,20 +289,6 @@ async function duplicateTask({
   }
   if (!occurrence)
     await assertRequiredCustomFields(sourceTask.projectId, customFields);
-
-  const sourceLabels = await db
-    .select({
-      name: labelTable.name,
-      color: labelTable.color,
-      workspaceId: labelTable.workspaceId,
-    })
-    .from(labelTable)
-    .where(
-      and(
-        eq(labelTable.taskId, sourceTask.id),
-        eq(labelTable.workspaceId, project.workspaceId),
-      ),
-    );
 
   // A duplicated subtask stays a subtask of the same parents. The source's own
   // subtasks are not duplicated: a copy is one task, not a tree.
@@ -329,6 +347,7 @@ async function duplicateTask({
       // creates one next task. Dates come from the same locked row, so an edit
       // to the rule or due date cannot pair one with the other's old value.
       let recurrence: (typeof taskTable.$inferSelect)["recurrence"] = null;
+      let dueDateTimeZone = sourceTask.dueDateTimeZone;
       let dates = {
         startDate: sourceTask.startDate,
         dueDate: sourceTask.dueDate,
@@ -339,6 +358,7 @@ async function duplicateTask({
             projectId: taskTable.projectId,
             startDate: taskTable.startDate,
             dueDate: taskTable.dueDate,
+            dueDateTimeZone: taskTable.dueDateTimeZone,
             recurrence: taskTable.recurrence,
           })
           .from(taskTable)
@@ -358,9 +378,14 @@ async function duplicateTask({
           throw new OccurrenceProjectChangedError();
         }
         recurrence = claimed.recurrence;
+        // Advance the day the user actually selected. Interpreting its midnight
+        // in a rule farther west could repeat the completed day.
+        dueDateTimeZone =
+          (claimed.dueDate && claimed.dueDateTimeZone) ??
+          canonicalTimeZone(recurrence.timeZone);
         dates = nextOccurrenceDates(
           claimed,
-          claimed.recurrence,
+          { ...recurrence, timeZone: dueDateTimeZone ?? recurrence.timeZone },
           occurrence.completedAt,
         );
         await tx
@@ -385,7 +410,14 @@ async function duplicateTask({
           title: title?.trim() || sourceTask.title,
           status,
           columnId: column?.id ?? null,
+          // Inserts do not run the archive-transition trigger. A new
+          // recurrence starts fresh even if the source has been archived.
+          completedBeforeArchive:
+            !occurrence &&
+            status === "archived" &&
+            sourceTask.completedBeforeArchive,
           ...dates,
+          dueDateTimeZone,
           recurrence,
           description,
           priority: sourceTask.priority,
@@ -406,16 +438,7 @@ async function duplicateTask({
           .values(customFields.map((field) => ({ ...field, taskId: task.id })));
       }
 
-      if (sourceLabels.length > 0) {
-        await tx.insert(labelTable).values(
-          sourceLabels.map((label) => ({
-            name: label.name,
-            color: label.color,
-            taskId: task.id,
-            workspaceId: label.workspaceId,
-          })),
-        );
-      }
+      await copyTaskLabels(tx, sourceTask.id, task.id, project.workspaceId);
 
       if (assets.length > 0) {
         await tx.insert(assetTable).values(assets);
@@ -434,6 +457,21 @@ async function duplicateTask({
               )
               .returning()
           : [];
+
+      if (currentUserId) {
+        await createActivities(
+          [
+            {
+              taskId: task.id,
+              type: "created",
+              userId: currentUserId,
+              content: null,
+              eventData: {},
+            },
+          ],
+          tx,
+        );
+      }
 
       return { task, relations };
     });

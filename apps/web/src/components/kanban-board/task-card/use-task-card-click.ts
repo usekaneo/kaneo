@@ -1,12 +1,9 @@
 import { useNavigate } from "@tanstack/react-router";
-import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
 import { isOwnDomEvent } from "@/lib/is-own-dom-event";
 import useBulkSelectionStore from "@/store/bulk-selection";
-import useProjectStore from "@/store/project";
 import type Task from "@/types/task";
 
 export function useTaskCardClick(task: Task) {
-  const { data: workspace } = useActiveWorkspace();
   const navigate = useNavigate();
   const toggleSelection = useBulkSelectionStore(
     (state) => state.toggleSelection,
@@ -17,13 +14,7 @@ export function useTaskCardClick(task: Task) {
   );
 
   function handleClick(e: React.MouseEvent<HTMLDivElement>) {
-    if (
-      !useProjectStore.getState().project ||
-      !task ||
-      !workspace ||
-      !isOwnDomEvent(e)
-    )
-      return;
+    if (!task || !isOwnDomEvent(e)) return;
 
     if (e.shiftKey) {
       e.preventDefault();

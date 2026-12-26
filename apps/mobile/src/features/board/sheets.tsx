@@ -10,8 +10,9 @@ import {
 import { useState, type ReactNode } from "react";
 import { View } from "react-native";
 
-import { Avatar, EmptyAvatar } from "@/components/avatar";
+import { Avatar } from "@/components/avatar";
 import { PriorityIcon, StatusIcon } from "@/components/icons";
+import { assigneeOptions, priorityOptions } from "@/components/picker-options";
 import { OptionSheet, Sheet } from "@/components/sheet";
 import { Txt } from "@/components/text";
 import {
@@ -273,6 +274,13 @@ export function QuickActionsSheet({
   const { t } = useTranslation(["mobile"]);
   const c = useColors();
   const [picker, setPicker] = useState<"assignee" | "priority" | null>(null);
+  // The picker opens only after this sheet has closed; see `Sheet`.
+  const [nextPicker, setNextPicker] = useState<typeof picker>(null);
+  const close = () => {
+    setPicker(null);
+    setNextPicker(null);
+    onClose();
+  };
   const targets = lanes.filter((l) => l.status !== STATUS_ARCHIVED);
   const assignee = members.find(
     (m) => m.id === (task?.assigneeId ?? task?.userId),
@@ -314,7 +322,11 @@ export function QuickActionsSheet({
 
   return (
     <>
-      <Sheet visible={!!task && !picker} onClose={onClose}>
+      <Sheet
+        visible={!!task && !nextPicker}
+        onClose={close}
+        onClosed={() => setPicker(nextPicker)}
+      >
         {task ? (
           <>
             <View
@@ -407,7 +419,7 @@ export function QuickActionsSheet({
               {row(
                 <Users size={18} color={c.ink2} />,
                 t("mobile:board.assignee"),
-                () => setPicker("assignee"),
+                () => setNextPicker("assignee"),
                 assignee?.name ??
                   task.assigneeName ??
                   t("mobile:board.unassigned"),
@@ -420,7 +432,7 @@ export function QuickActionsSheet({
                   size={18}
                 />,
                 t("mobile:board.priority"),
-                () => setPicker("priority"),
+                () => setNextPicker("priority"),
                 priorityLabel(task.priority),
               )}
               {lane &&
@@ -450,45 +462,25 @@ export function QuickActionsSheet({
       </Sheet>
       <OptionSheet
         visible={picker === "assignee"}
-        onClose={() => {
-          setPicker(null);
-          onClose();
-        }}
+        onClose={close}
         title={t("mobile:board.assignee")}
         searchable
         searchPlaceholder={t("mobile:board.searchPeople")}
         selected={task?.assigneeId ?? task?.userId ?? null}
-        options={[
-          {
-            value: null as string | null,
-            label: t("mobile:board.unassigned"),
-            leading: <EmptyAvatar size={28} />,
-          },
-          ...members.map((m) => ({
-            value: m.id as string | null,
-            label:
-              m.id === currentUserId
-                ? t("mobile:board.memberYou", { name: m.name })
-                : m.name,
-            hint: m.email,
-            leading: <Avatar name={m.name} image={m.image} size={28} />,
-          })),
-        ]}
+        options={assigneeOptions(
+          members,
+          currentUserId,
+          t("mobile:board.unassigned"),
+          (name) => t("mobile:board.memberYou", { name }),
+        )}
         onSelect={onAssign}
       />
       <OptionSheet
         visible={picker === "priority"}
-        onClose={() => {
-          setPicker(null);
-          onClose();
-        }}
+        onClose={close}
         title={t("mobile:board.priority")}
         selected={task?.priority ?? "no-priority"}
-        options={PRIORITIES.map((p) => ({
-          value: p.value as string,
-          label: p.label,
-          leading: <PriorityIcon priority={p.value} size={16} />,
-        }))}
+        options={priorityOptions()}
         onSelect={onPriority}
       />
     </>

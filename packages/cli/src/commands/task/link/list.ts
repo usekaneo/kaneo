@@ -8,7 +8,7 @@ import { withSpinner } from "../../../output/spinner.js";
 import { resolveTask } from "../../../tasks/resolve-task.js";
 import { ApiLayer } from "../../api-layer.js";
 
-export const runTaskLinkList = Effect.fn("command.task.link.list")(
+const runTaskLinkList = Effect.fn("command.task.link.list")(
   function* (options: { readonly task: string }) {
     const resolved = yield* withSpinner(`Loading ${options.task.trim()}`)(
       resolveTask(options.task),
@@ -35,7 +35,7 @@ export const taskLinkList = Command.make(
       Argument.withDescription("Ticket id such as KAN-12, or the task id"),
     ),
   },
-  (options) => runTaskLinkList(options),
+  runTaskLinkList,
 ).pipe(
   Command.withDescription(
     "List a task's links, including issues and pull requests from integrations",

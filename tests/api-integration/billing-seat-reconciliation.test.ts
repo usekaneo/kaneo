@@ -22,23 +22,7 @@ import db, { schema } from "../../apps/api/src/database";
 import { reconcileWorkspaceSeats } from "../../apps/api/src/scheduler/seat-reconciliation";
 import { resetTestDatabase } from "./helpers/database";
 import { createWorkspaceMember } from "./helpers/fixtures";
-
-const CLOUD_ENV = {
-  KANEO_CLOUD: "true",
-  CREEM_API_KEY: "creem_test_dummy",
-  CREEM_WEBHOOK_SECRET: "whsec_dummy",
-};
-const saved: Record<string, string | undefined> = {};
-
-async function addMember(workspaceId: string) {
-  const member = await createWorkspaceMember();
-  await db.insert(schema.workspaceUserTable).values({
-    workspaceId,
-    userId: member.user.id,
-    role: "member",
-    joinedAt: new Date(),
-  });
-}
+import { addWorkspaceMember } from "./helpers/project-access/add-workspace-member";
 
 async function billing(
   workspaceId: string,
@@ -57,38 +41,31 @@ async function billing(
 
 async function seatsOf(workspaceId: string) {
   const [row] = await db
-    .select()
+    .select({ seats: schema.workspaceBillingTable.seats })
     .from(schema.workspaceBillingTable)
     .where(eq(schema.workspaceBillingTable.workspaceId, workspaceId));
-  return row.seats;
+  return row?.seats;
 }
 
 describe("API integration: seat reconciliation", () => {
   beforeAll(() => {
-    for (const [k, v] of Object.entries(CLOUD_ENV)) {
-      saved[k] = process.env[k];
-      process.env[k] = v;
-    }
+    vi.stubEnv("KANEO_CLOUD", "true");
+    vi.stubEnv("CREEM_API_KEY", "creem_test_dummy");
+    vi.stubEnv("CREEM_WEBHOOK_SECRET", "whsec_dummy");
   });
-  afterAll(() => {
-    for (const k of Object.keys(CLOUD_ENV)) {
-      if (saved[k] === undefined) delete process.env[k];
-      else process.env[k] = saved[k];
-    }
-  });
+  afterAll(() => vi.unstubAllEnvs());
   beforeEach(async () => {
     await resetTestDatabase();
-    updateSubscriptionSeats.mockClear();
-    updateSubscriptionSeats.mockImplementation(async () => ({
-      ok: true as const,
-    }));
+    updateSubscriptionSeats.mockReset();
   });
 
-  it("repairs a workspace whose seat count drifted from its membership", async () => {
+  it("repairs upward and downward drift for the correct subscriptions", async () => {
     const owner = await createWorkspaceMember({ role: "owner" });
     await billing(owner.workspace.id, { seats: 1 });
-    await addMember(owner.workspace.id);
-    await addMember(owner.workspace.id); // 3 members, still billed for 1
+    await addWorkspaceMember(owner.workspace.id);
+    await addWorkspaceMember(owner.workspace.id);
+    const smaller = await createWorkspaceMember({ role: "owner" });
+    await billing(smaller.workspace.id, { seats: 5 });
 
     await reconcileWorkspaceSeats();
 
@@ -98,30 +75,19 @@ describe("API integration: seat reconciliation", () => {
       units: 3,
     });
     expect(await seatsOf(owner.workspace.id)).toBe(3);
-  });
-
-  it("repairs drift downwards after members leave", async () => {
-    const owner = await createWorkspaceMember({ role: "owner" });
-    await billing(owner.workspace.id, { seats: 5 });
-
-    await reconcileWorkspaceSeats();
-
     expect(updateSubscriptionSeats).toHaveBeenCalledWith(
-      expect.objectContaining({ units: 1 }),
+      expect.objectContaining({
+        subscriptionId: `sub-${smaller.workspace.id}`,
+        units: 1,
+      }),
     );
-    expect(await seatsOf(owner.workspace.id)).toBe(1);
+    expect(await seatsOf(smaller.workspace.id)).toBe(1);
+    expect(updateSubscriptionSeats).toHaveBeenCalledTimes(2);
   });
 
-  it("touches nothing when every workspace is already in sync", async () => {
+  it("skips synchronized, personal and inactive workspaces", async () => {
     const owner = await createWorkspaceMember({ role: "owner" });
     await billing(owner.workspace.id, { seats: 1 });
-
-    await reconcileWorkspaceSeats();
-
-    expect(updateSubscriptionSeats).not.toHaveBeenCalled();
-  });
-
-  it("ignores personal plans and inactive subscriptions", async () => {
     const personal = await createWorkspaceMember({ role: "owner" });
     await billing(personal.workspace.id, { plan: "personal", seats: 9 });
 

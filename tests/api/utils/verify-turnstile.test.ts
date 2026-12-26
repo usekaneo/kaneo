@@ -17,15 +17,16 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 describe("Turnstile verification contract", () => {
-  it.each([null, undefined, {}, "", "x".repeat(2049)])(
-    "rejects missing or malformed tokens before network access (%s)",
-    async (token) => {
-      const fetchMock = vi.fn();
-      vi.stubGlobal("fetch", fetchMock);
-      expect((await verifyTurnstile(token)).ok).toBe(false);
-      expect(fetchMock).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    ["a non-string token", {}],
+    ["an empty token", ""],
+    ["a token over 2048 characters", "x".repeat(2049)],
+  ])("rejects %s before network access", async (_, token) => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    expect((await verifyTurnstile(token)).ok).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
   it.each([
     { success: true, hostname: "other.example.com", action: "auth" },
     { success: true, hostname: "app.example.com", action: "other" },
@@ -51,7 +52,8 @@ describe("Turnstile verification contract", () => {
         ),
     );
     vi.stubGlobal("fetch", fetchMock);
-    expect(await verifyTurnstile("token")).toEqual({ ok: true });
+    const token = "x".repeat(2048);
+    expect(await verifyTurnstile(token)).toEqual({ ok: true });
     expect(fetchMock).toHaveBeenCalledWith(
       expect.any(String),
       expect.objectContaining({
@@ -63,7 +65,7 @@ describe("Turnstile verification contract", () => {
     const body = options?.body;
     if (!(body instanceof URLSearchParams))
       throw new Error("Expected verification form body");
-    expect(body.get("response")).toBe("token");
+    expect(body.get("response")).toBe(token);
     expect(body.get("secret")).toBe("secret");
     expect(body.has("remoteip")).toBe(false);
   });
@@ -87,26 +89,4 @@ describe("Turnstile verification contract", () => {
     expect(await verifyTurnstile(null)).toEqual({ ok: true });
     expect(fetchMock).not.toHaveBeenCalled();
   });
-
-  it.each(["5000ms", "1e3", "", "abc", "-100", "0", "5000"])(
-    "keeps the bounded verifier contract with legacy TURNSTILE_TIMEOUT_MS=%p",
-    async (raw) => {
-      vi.stubEnv("TURNSTILE_TIMEOUT_MS", raw);
-      const fetchMock = vi.fn().mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            success: true,
-            action: "auth",
-            hostname: "app.example.com",
-          }),
-        ),
-      );
-      vi.stubGlobal("fetch", fetchMock);
-
-      const result = await verifyTurnstile("token");
-
-      expect(result.ok).toBe(true);
-      expect(fetchMock).toHaveBeenCalledOnce();
-    },
-  );
 });

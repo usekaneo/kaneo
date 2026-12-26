@@ -1,3 +1,4 @@
+import { attribute, decodeEntities } from "../render/html.js";
 import { stringWidth, truncate } from "../render/width.js";
 
 export type DescriptionLine = {
@@ -31,38 +32,6 @@ const KNOWN_TAG = new RegExp(`</?(?:${HTML_TAGS})(?:\\s[^<>]*)?/?>`, "giu");
 const OPEN = String.fromCharCode(0xe000);
 const CLOSE = String.fromCharCode(0xe001);
 const PLACEHOLDER = new RegExp(`${OPEN}(\\d+)${CLOSE}`, "gu");
-const ENTITIES: Readonly<Record<string, string>> = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  nbsp: " ",
-};
-
-function attribute(tag: string, name: string): string {
-  const match = new RegExp(`\\s${name}="([^"]*)"`, "u").exec(tag);
-  return match?.[1] ?? "";
-}
-
-function codePoint(value: number, fallback: string): string {
-  return Number.isInteger(value) && value > 0 && value <= 0x10ffff
-    ? String.fromCodePoint(value)
-    : fallback;
-}
-
-function decodeEntities(text: string): string {
-  return text.replace(
-    /&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]+);/giu,
-    (whole, name: string) => {
-      if (/^#x/iu.test(name))
-        return codePoint(Number.parseInt(name.slice(2), 16), whole);
-      if (name.startsWith("#")) return codePoint(Number(name.slice(1)), whole);
-      return ENTITIES[name.toLowerCase()] ?? whole;
-    },
-  );
-}
-
 export function inlineText(source: string): string {
   const kept: string[] = [];
   const keep = (value: string) => `${OPEN}${kept.push(value) - 1}${CLOSE}`;
@@ -79,22 +48,18 @@ export function inlineText(source: string): string {
         keep(escaped ?? code?.trim() ?? ""),
     )
     .replace(/<kaneo-mention\b[^>]*>(?:<\/kaneo-mention>)?/giu, (tag) =>
-      keep(`@${decodeEntities(attribute(tag, "label"))}`),
+      keep(`@${attribute(tag, "label")}`),
     )
     .replace(/<kaneo-issue-link\b[^>]*>/giu, (tag) =>
-      keep(
-        decodeEntities(attribute(tag, "issue-key") || attribute(tag, "url")),
-      ),
+      keep(attribute(tag, "issue-key") || attribute(tag, "url")),
     )
-    .replace(/<kaneo-embed\b[^>]*>/giu, (tag) =>
-      keep(decodeEntities(attribute(tag, "url"))),
-    )
+    .replace(/<kaneo-embed\b[^>]*>/giu, (tag) => keep(attribute(tag, "url")))
     .replace(/<kaneo-attachment\b[^>]*>/giu, (tag) => {
-      const name = decodeEntities(attribute(tag, "filename"));
+      const name = attribute(tag, "filename");
       return keep(name ? `[attachment: ${name}]` : "[attachment]");
     })
     .replace(/<img\b[^>]*>/giu, (tag) => {
-      const alt = decodeEntities(attribute(tag, "alt"));
+      const alt = attribute(tag, "alt");
       return keep(alt ? `[image: ${alt}]` : "[image]");
     })
     .replace(
@@ -111,7 +76,7 @@ export function inlineText(source: string): string {
       ) => linkText(label, bracketed ?? bare ?? ""),
     )
     .replace(/<a\b[^>]*>([\s\S]*?)<\/a>/giu, (tag, label: string) =>
-      linkText(label, decodeEntities(attribute(tag, "href"))),
+      linkText(label, attribute(tag, "href")),
     )
     .replace(/<((?:https?|mailto):[^\s<>]+)>/giu, (_, url: string) =>
       linkText("", url),
@@ -144,7 +109,7 @@ function splitWord(word: string, width: number): string[] {
   return parts;
 }
 
-export function wrapText(
+function wrapText(
   text: string,
   width: number,
   firstPrefix = "",

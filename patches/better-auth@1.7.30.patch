@@ -1,0 +1,114 @@
+diff --git a/dist/plugins/organization/has-permission.mjs b/dist/plugins/organization/has-permission.mjs
+--- a/dist/plugins/organization/has-permission.mjs
++++ b/dist/plugins/organization/has-permission.mjs
+@@ -56,17 +56,23 @@
+ * can mint such links anyway; any other role, including one that may only
+ * cancel, must not see them.
+ */
+-const canViewInvitations = (input, ctx) => hasPermission({
+-	...input,
+-	permissions: { invitation: ["create"] }
+-}, ctx);
++const canViewInvitations = (input, ctx) => {
++	const creatorRole = input.options.creatorRole || "owner";
++	// Trim legacy custom-role padding without turning a padded creator token into ownership.
++	const role = input.role.split(",").filter((token) => token === creatorRole || token.trim() !== creatorRole).map((token) => token.trim()).join(",");
++	return hasPermission({
++		...input,
++		role,
++		permissions: { invitation: ["create"] }
++	}, ctx);
++};
+ /**
+ * Drops invitations that grant the creator role unless the member holds it,
+ * matching the rule that only the creator role can hand it out.
+ */
+ const withoutCreatorRoleInvitations = (invitations, input) => {
+ 	const creatorRole = input.options.creatorRole || "owner";
+-	if (parseRoleList(input.role).includes(creatorRole)) return invitations;
++	if (input.role.split(",").includes(creatorRole)) return invitations;
+ 	return invitations.filter((invitation) => !parseRoleList(invitation.role).includes(creatorRole));
+ };
+ export { canViewInvitations, hasPermission, withoutCreatorRoleInvitations };
+diff --git a/dist/plugins/organization/permission.mjs b/dist/plugins/organization/permission.mjs
+--- a/dist/plugins/organization/permission.mjs
++++ b/dist/plugins/organization/permission.mjs
+@@ -1,8 +1,8 @@
+-import { parseRoleList } from "./roles.mjs";
+ // src/plugins/organization/permission.ts
+ const hasPermissionFn = (input, acRoles) => {
+ 	if (!input.permissions) return false;
+-	const roles = parseRoleList(input.role);
++	// Kaneo treats stored role names as exact tokens at the provider boundary.
++	const roles = input.role.split(",");
+ 	const creatorRole = input.options.creatorRole || "owner";
+ 	const isCreator = roles.includes(creatorRole);
+ 	const allowCreatorsAllPermissions = input.allowCreatorAllPermissions || false;
+diff --git a/dist/plugins/organization/routes/crud-invites.mjs b/dist/plugins/organization/routes/crud-invites.mjs
+--- a/dist/plugins/organization/routes/crud-invites.mjs
++++ b/dist/plugins/organization/routes/crud-invites.mjs
+@@ -547,7 +547,7 @@
+ 		role: isMember.role,
+ 		options: ctx.context.orgOptions,
+ 		organizationId: orgId
+-	}, ctx)) throw APIError.from("FORBIDDEN", ORGANIZATION_ERROR_CODES.YOU_ARE_NOT_ALLOWED_TO_LIST_INVITATIONS);
++	}, ctx)) return ctx.json([]);
+ 	const invitations = await adapter.listInvitations({ organizationId: orgId });
+ 	return ctx.json(withoutCreatorRoleInvitations(invitations, {
+ 		role: isMember.role,
+diff --git a/dist/plugins/organization/routes/crud-members.mjs b/dist/plugins/organization/routes/crud-members.mjs
+--- a/dist/plugins/organization/routes/crud-members.mjs
++++ b/dist/plugins/organization/routes/crud-members.mjs
+@@ -190,12 +190,12 @@
+ 		}
+ 	}
+ 	if (!toBeRemovedMember) throw APIError.from("BAD_REQUEST", ORGANIZATION_ERROR_CODES.MEMBER_NOT_FOUND);
+-	const roles = parseRoleList(toBeRemovedMember.role);
++	const roles = toBeRemovedMember.role.split(",");
+ 	const creatorRole = ctx.context.orgOptions?.creatorRole || "owner";
+ 	if (roles.includes(creatorRole)) {
+-		if (!parseRoleList(member.role).includes(creatorRole)) throw APIError.from("BAD_REQUEST", ORGANIZATION_ERROR_CODES.YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER);
++		if (!member.role.split(",").includes(creatorRole)) throw APIError.from("BAD_REQUEST", ORGANIZATION_ERROR_CODES.YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER);
+ 		const { members } = await adapter.listMembers({ organizationId });
+-		if (members.filter((member) => parseRoleList(member.role).includes(creatorRole)).length <= 1) throw APIError.from("BAD_REQUEST", ORGANIZATION_ERROR_CODES.YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER);
++		if (members.filter((member) => member.role.split(",").includes(creatorRole)).length <= 1) throw APIError.from("BAD_REQUEST", ORGANIZATION_ERROR_CODES.YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER);
+ 	}
+ 	if (!await hasPermission({
+ 		role: member.role,
+@@ -282,8 +282,8 @@
+ 	if (!toBeUpdatedMember) throw APIError.from("BAD_REQUEST", ORGANIZATION_ERROR_CODES.MEMBER_NOT_FOUND);
+ 	if (!(toBeUpdatedMember.organizationId === organizationId)) throw APIError.from("FORBIDDEN", ORGANIZATION_ERROR_CODES.YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER);
+ 	const creatorRole = ctx.context.orgOptions?.creatorRole || "owner";
+-	const updatingMemberRoles = parseRoleList(member.role);
+-	const isUpdatingCreator = parseRoleList(toBeUpdatedMember.role).includes(creatorRole);
++	const updatingMemberRoles = member.role.split(",");
++	const isUpdatingCreator = toBeUpdatedMember.role.split(",").includes(creatorRole);
+ 	const updaterIsCreator = updatingMemberRoles.includes(creatorRole);
+ 	const isSettingCreatorRole = roleToSet.includes(creatorRole);
+ 	const memberIsUpdatingThemselves = member.id === toBeUpdatedMember.id;
+@@ -295,7 +295,7 @@
+ 				field: "organizationId",
+ 				value: organizationId
+ 			}]
+-		})).filter((member) => parseRoleList(member.role).includes(creatorRole)).length <= 1 && !isSettingCreatorRole) throw APIError.from("BAD_REQUEST", ORGANIZATION_ERROR_CODES.YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER);
++		})).filter((member) => member.role.split(",").includes(creatorRole)).length <= 1 && !isSettingCreatorRole) throw APIError.from("BAD_REQUEST", ORGANIZATION_ERROR_CODES.YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER);
+ 	}
+ 	if (!await hasPermission({
+ 		role: member.role,
+@@ -415,14 +415,14 @@
+ 	});
+ 	if (!member) throw APIError.from("BAD_REQUEST", ORGANIZATION_ERROR_CODES.MEMBER_NOT_FOUND);
+ 	const creatorRole = ctx.context.orgOptions?.creatorRole || "owner";
+-	if (parseRoleList(member.role).includes(creatorRole)) {
++	if (member.role.split(",").includes(creatorRole)) {
+ 		if ((await ctx.context.adapter.findMany({
+ 			model: "member",
+ 			where: [{
+ 				field: "organizationId",
+ 				value: ctx.body.organizationId
+ 			}]
+-		})).filter((member) => parseRoleList(member.role).includes(creatorRole)).length <= 1) throw APIError.from("BAD_REQUEST", ORGANIZATION_ERROR_CODES.YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER);
++		})).filter((member) => member.role.split(",").includes(creatorRole)).length <= 1) throw APIError.from("BAD_REQUEST", ORGANIZATION_ERROR_CODES.YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER);
+ 	}
+ 	await adapter.deleteMember({
+ 		memberId: member.id,

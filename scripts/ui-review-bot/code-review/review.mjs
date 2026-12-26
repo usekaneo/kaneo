@@ -2,12 +2,12 @@ import { createHash } from "node:crypto";
 import { excerpt } from "./context.mjs";
 import { BASE_BEHAVIOR, INVESTIGATE, VERIFY } from "./prompts.mjs";
 
-export const ENGINE_VERSION = 14;
+const ENGINE_VERSION = 14;
 
 const short = (v, n) =>
   typeof v === "string" && v.trim().length > 0 && v.length <= n;
 
-export async function validFinding(f, snapshot, packet, candidate = false) {
+async function validFinding(f, snapshot, packet, candidate = false) {
   const changed = packet.changed.find((p) => p.path === f?.path);
   if (
     !changed ||
@@ -27,16 +27,13 @@ export async function validFinding(f, snapshot, packet, candidate = false) {
   let validEvidence = 0;
   const invalid = [];
   for (const [index, ref] of [...f.evidence, f.contract].entries()) {
-    if (snapshot.resolveCitation) {
-      const resolved = await snapshot.resolveCitation(ref);
-      if (!resolved) {
-        invalid.push(ref);
-        continue;
-      }
-      Object.assign(ref, resolved);
-      if (index < f.evidence.length) validEvidence++;
-    } else if (!(await snapshot.citation(ref))) invalid.push(ref);
-    else if (index < f.evidence.length) validEvidence++;
+    const resolved = await snapshot.resolveCitation(ref);
+    if (!resolved) {
+      invalid.push(ref);
+      continue;
+    }
+    Object.assign(ref, resolved);
+    if (index < f.evidence.length) validEvidence++;
   }
   if (!changed.lines.includes(f.line)) {
     const anchors = f.evidence
@@ -53,11 +50,7 @@ export async function validFinding(f, snapshot, packet, candidate = false) {
     f.line = anchors.sort((a, b) => a.distance - b.distance)[0].line;
   }
   let removedContract = false;
-  if (
-    snapshot.read &&
-    f.contract.path === f.path &&
-    f.contract.revision === "base"
-  ) {
+  if (f.contract.path === f.path && f.contract.revision === "base") {
     const head = await snapshot.read(f.path);
     removedContract = !head?.includes(f.contract.quote.trim());
   }
@@ -74,29 +67,9 @@ export async function validFinding(f, snapshot, packet, candidate = false) {
   return true;
 }
 
-async function reviewPacket(snapshot, model, { log = () => {} } = {}) {
-  const startedAt = new Date().toISOString();
-  const packet = await snapshot.collect();
-  const report = {
-    version: ENGINE_VERSION,
-    startedAt,
-    base: snapshot.base,
-    head: snapshot.head,
-    mode: "verified",
-    findings: [],
-    rejected: [],
-    coverage: {
-      changed: packet.changed.map((f) => f.path),
-      omitted: packet.omitted,
-      limitations: [packet.coverage],
-    },
-  };
-  if (!packet.changed.length) {
-    report.status = "unsupported";
-    report.finishedAt = new Date().toISOString();
-    return report;
-  }
-  log("Inspecting changed behavior and its local dependencies");
+async function reviewPacket(snapshot, model, packet, { log }) {
+  const report = { findings: [], rejected: [] };
+  log?.("Inspecting changed behavior and its local dependencies");
   let proposed = await model.ask(INVESTIGATE, packet, "investigate");
   const explored = [];
   if (Array.isArray(proposed.requests) && proposed.requests.length) {
@@ -109,7 +82,9 @@ async function reviewPacket(snapshot, model, { log = () => {} } = {}) {
       }
     }
     if (explored.length) {
-      log("Following requested symbols and contracts before deciding findings");
+      log?.(
+        "Following requested symbols and contracts before deciding findings",
+      );
       proposed = await model.ask(
         INVESTIGATE,
         {
@@ -159,7 +134,7 @@ async function reviewPacket(snapshot, model, { log = () => {} } = {}) {
         bytes += item.text.length;
       }
     }
-    log(
+    log?.(
       `Checking ${candidates.length} candidate findings against callers, guards, and contracts`,
     );
     const verified = await model.ask(
@@ -231,7 +206,7 @@ async function reviewPacket(snapshot, model, { log = () => {} } = {}) {
         });
     }
   }
-  if (report.findings.length && snapshot.read) {
+  if (report.findings.length) {
     const existing = [];
     for (const finding of report.findings)
       if ((await snapshot.read(finding.path, snapshot.base)) !== null)
@@ -283,7 +258,10 @@ async function reviewPacket(snapshot, model, { log = () => {} } = {}) {
         check.evidence.length <= 5;
       if (valid)
         for (const ref of check.evidence) {
-          if (ref.revision !== "base" || !(await snapshot.citation(ref))) {
+          if (
+            ref.revision !== "base" ||
+            !(await snapshot.resolveCitation(ref))
+          ) {
             valid = false;
             break;
           }
@@ -301,21 +279,10 @@ async function reviewPacket(snapshot, model, { log = () => {} } = {}) {
       }
     }
   }
-  report.status = report.rejected.some((r) => r.verdict === "uncertain")
-    ? "partial"
-    : "reviewed";
-  report.finishedAt = new Date().toISOString();
-  report.calls = model.calls;
-  report.cost = model.calls.reduce((n, c) => n + (c.billedNow || 0), 0);
-  report.costKnown = model.calls.every((c) => Number.isFinite(c.billedNow));
-  report.coverage.limitations.push(
-    "Model findings are source-reviewed hypotheses, not executed reproductions. No claim of bug-free code or superiority to other reviewers.",
-  );
   return report;
 }
 
 export async function review(snapshot, model, options = {}) {
-  if (!snapshot.packets) return reviewPacket(snapshot, model, options);
   const report = {
     version: ENGINE_VERSION,
     startedAt: new Date().toISOString(),
@@ -332,20 +299,12 @@ export async function review(snapshot, model, options = {}) {
       ],
     },
   };
-  let failed = false;
-  let partial = false;
-  for await (const packet of snapshot.packets()) {
-    report.coverage.omitted.push(...packet.omitted);
-    if (!packet.changed.length) continue;
+  const files = await snapshot.changedFiles();
+  for await (const packet of snapshot.packets(files)) {
     try {
-      const result = await reviewPacket(
-        Object.assign(Object.create(snapshot), { collect: async () => packet }),
-        model,
-        options,
-      );
+      const result = await reviewPacket(snapshot, model, packet, options);
       report.coverage.changed.push(...packet.changed.map((c) => c.path));
       report.rejected.push(...result.rejected);
-      partial ||= result.status === "partial";
       for (const finding of result.findings)
         if (
           !report.findings.some(
@@ -362,42 +321,25 @@ export async function review(snapshot, model, options = {}) {
             : error.name === "TimeoutError"
               ? "model-timeout"
               : "review-incomplete";
-      failed = true;
-      report.coverage.omitted.push(...packet.changed.map((c) => c.path));
       // A failed request may have incurred a charge; stop without retrying.
       break;
     }
   }
-  report.status = failed
+  report.coverage.omitted = files.filter(
+    (file) => !report.coverage.changed.includes(file),
+  );
+  const partial = report.rejected.some((r) => r.verdict === "uncertain");
+  report.status = report.failure
     ? "inconclusive"
     : partial || report.coverage.omitted.length
       ? "partial"
       : report.coverage.changed.length
         ? "reviewed"
         : "unsupported";
-  if (snapshot.git) {
-    const all = (
-      await snapshot.git([
-        "diff",
-        "--name-only",
-        "-z",
-        snapshot.base,
-        snapshot.head,
-      ])
-    )
-      .split("\0")
-      .filter(Boolean);
-    report.coverage.omitted = all.filter(
-      (file) => !report.coverage.changed.includes(file),
-    );
-    if (report.status === "reviewed" && report.coverage.omitted.length)
-      report.status = "partial";
-  }
   report.findings.sort(
     (a, b) => Number(b.severity === "high") - Number(a.severity === "high"),
   );
-  report.findings = report.findings.slice(0, 5);
-  if (failed) report.findings = [];
+  report.findings = report.failure ? [] : report.findings.slice(0, 5);
   report.finishedAt = new Date().toISOString();
   report.calls = model.calls;
   report.cost = model.calls.reduce((sum, c) => sum + (c.billedNow || 0), 0);
@@ -405,7 +347,7 @@ export async function review(snapshot, model, options = {}) {
   return report;
 }
 
-export const safeText = (v) =>
+const safeText = (v) =>
   String(v ?? "")
     .replace(/\p{Cc}/gu, " ")
     .replace(/&/g, "&amp;")

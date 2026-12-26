@@ -2,18 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { scanFiles } from "./scan.mjs";
 import { policy } from "./policy.mjs";
+import { sourceFile as file } from "./test-fixtures.mjs";
 
-function file(source, filename = "source.ts") {
-  const lines = source.split("\n");
-  return {
-    filename,
-    status: "added",
-    additions: lines.length,
-    deletions: 0,
-    patch: `@@ -0,0 +1,${lines.length} @@\n${lines.map((line) => `+${line}`).join("\n")}`,
-    source,
-  };
-}
 const score = (text) => ({ prose: text, words: 30, score: 0.995 });
 const read = async (entry) => entry.source;
 
@@ -28,7 +18,7 @@ test("requires distinct matching comment groups, including across files", async 
   );
 });
 
-test("does not scan existing comments, strings, unsupported or generated files", async () => {
+test("does not score existing comments, unsupported files or generated files", async () => {
   let scored = 0;
   const untouched = {
     filename: "source.ts",
@@ -43,11 +33,11 @@ test("does not scan existing comments, strings, unsupported or generated files",
     "generated.ts",
   );
   const ignored = [
-    file("anything", "source.py"),
-    file("anything", "vendor/source.ts"),
-    file("anything", "source.d.ts"),
-    file("anything", "routeTree.gen.ts"),
-  ];
+    "source.py",
+    "vendor/source.ts",
+    "source.d.ts",
+    "routeTree.gen.ts",
+  ].map((name) => file("// Ignored explanation.", name));
   const result = await scanFiles(
     [untouched, generated, ...ignored],
     read,
@@ -60,30 +50,13 @@ test("does not scan existing comments, strings, unsupported or generated files",
   assert.equal(result.flagged, false);
 });
 
-test("short or low-scoring comments do not trigger the rule", async () => {
-  assert.equal(
-    (
-      await scanFiles(
-        [
-          file(
-            "// One short comment.\nconst x = 1;\n// Another short comment.",
-          ),
-        ],
-        read,
-      )
-    ).flagged,
-    false,
-  );
-  assert.equal(
-    (
-      await scanFiles(
-        [file("// First explanation.\nconst x = 1;\n// Another explanation.")],
-        read,
-        (text) => ({ ...score(text), score: 0.989 }),
-      )
-    ).flagged,
-    false,
-  );
+test("scores below the threshold do not trigger the rule", async () => {
+  const source = "// First explanation.\nconst x = 1;\n// Another explanation.";
+  const result = await scanFiles([file(source)], read, (text) => ({
+    ...score(text),
+    score: 0.989,
+  }));
+  assert.equal(result.flagged, false);
 });
 
 test("limits or incomplete source fail the whole scan", async () => {
@@ -96,10 +69,6 @@ test("limits or incomplete source fail the whole scan", async () => {
       score,
     ),
     /Too many/,
-  );
-  await assert.rejects(
-    scanFiles([{ ...file("// Explanation."), patch: undefined }], read, score),
-    /patch/,
   );
   await assert.rejects(
     scanFiles(

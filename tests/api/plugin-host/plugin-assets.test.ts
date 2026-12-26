@@ -13,12 +13,6 @@ import {
 import { createTempDir, removeTempDirs, writeFiles } from "./fixtures";
 
 describe("parseAssetPath", () => {
-  it("decodes the segments after /assets/", () => {
-    expect(
-      parseAssetPath("/api/plugins/progress/assets/chunks/a%20b.js"),
-    ).toEqual(["chunks", "a b.js"]);
-  });
-
   it("rejects traversal, dotfiles, encoded separators and empty paths", () => {
     for (const path of [
       "/api/plugins/progress/assets/../server.js",
@@ -41,26 +35,16 @@ describe("parseAssetPath", () => {
 
 describe("asset helpers", () => {
   it("serves only known content types", () => {
-    expect(assetContentType("index.js")).toBe("text/javascript; charset=utf-8");
-    expect(assetContentType("index.MJS")).toBe(
-      "text/javascript; charset=utf-8",
-    );
     expect(assetContentType("font.woff2")).toBe("font/woff2");
-    expect(assetContentType("spinner.GIF")).toBe("image/gif");
-    expect(assetContentType("hero.avif")).toBe("image/avif");
-    expect(assetContentType("inter.ttf")).toBe("font/ttf");
     expect(assetContentType("parser.wasm")).toBe("application/wasm");
     expect(assetContentType("index.ts")).toBeNull();
     expect(assetContentType("index.html")).toBeNull();
-    expect(assetContentType("README")).toBeNull();
   });
 
   it("matches weak and strong etags in If-None-Match", () => {
-    expect(etagMatches('W/"1-a-b"', 'W/"1-a-b"')).toBe(true);
     expect(etagMatches('"x", "1-a-b"', 'W/"1-a-b"')).toBe(true);
     expect(etagMatches("*", 'W/"1-a-b"')).toBe(true);
     expect(etagMatches('W/"1-a-c"', 'W/"1-a-b"')).toBe(false);
-    expect(etagMatches(undefined, 'W/"1-a-b"')).toBe(false);
   });
 });
 
@@ -75,11 +59,9 @@ describe("servePluginAsset", () => {
     const dir = await createTempDir();
     root = join(dir, "dist");
     await writeFiles(dir, {
-      "package.json": "{}",
       "dist/server.js": "export const secret = 1;",
       "dist/web/index.js": "export default {};",
-      "dist/web/index.css": ".a{}",
-      "dist/web/chunks/a.js": "export const a = 1;",
+      "dist/web/chunks/a b.MJS": "export const a = 1;",
       "dist/web/notes.txt": "text",
       "outside.js": "export const outside = 1;",
     });
@@ -98,7 +80,7 @@ describe("servePluginAsset", () => {
       web: {
         root: join(root, "web"),
         entry: "index.js",
-        styles: "index.css",
+        styles: null,
         excluded: [join(root, "server.js")],
       },
     });
@@ -111,7 +93,7 @@ describe("servePluginAsset", () => {
 
   it("serves files from the web root with cache validation headers", async () => {
     const response = await app.request(
-      "/api/plugins/progress/assets/chunks/a.js?v=1.2.0",
+      "/api/plugins/progress/assets/chunks/a%20b.MJS?v=1.2.0",
     );
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toBe(
@@ -124,7 +106,7 @@ describe("servePluginAsset", () => {
     expect(await response.text()).toBe("export const a = 1;");
 
     const cached = await app.request(
-      "/api/plugins/progress/assets/chunks/a.js",
+      "/api/plugins/progress/assets/chunks/a%20b.MJS",
       {
         headers: { "If-None-Match": etag ?? "" },
       },

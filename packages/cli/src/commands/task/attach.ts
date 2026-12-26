@@ -114,115 +114,112 @@ const previewLines = Effect.fnUntraced(function* (
   return lines;
 });
 
-export const runTaskAttach = Effect.fn("command.task.attach")(
-  function* (options: {
-    readonly task: string;
-    readonly files: ReadonlyArray<string>;
-    readonly comment: boolean;
-    readonly message: Option.Option<string>;
-    readonly messageFile: Option.Option<string>;
-  }) {
-    const session = yield* Session;
-    const message = yield* readTextInput({
-      value: options.message,
-      file: options.messageFile,
-      flag: "--message",
+const runTaskAttach = Effect.fn("command.task.attach")(function* (options: {
+  readonly task: string;
+  readonly files: ReadonlyArray<string>;
+  readonly comment: boolean;
+  readonly message: Option.Option<string>;
+  readonly messageFile: Option.Option<string>;
+}) {
+  const session = yield* Session;
+  const message = yield* readTextInput({
+    value: options.message,
+    file: options.messageFile,
+    flag: "--message",
+  });
+  const target: UploadSurface =
+    options.comment || Option.isSome(message) ? "comment" : "description";
+  const text = Option.getOrElse(message, () => "");
+  if (text.length > COMMENT_MAX_LENGTH) {
+    return yield* new InvalidArgument({
+      message: `The comment is ${text.length} characters long, and the limit is ${COMMENT_MAX_LENGTH}.`,
     });
-    const target: UploadSurface =
-      options.comment || Option.isSome(message) ? "comment" : "description";
-    const text = Option.getOrElse(message, () => "");
-    if (text.length > COMMENT_MAX_LENGTH) {
-      return yield* new InvalidArgument({
-        message: `The comment is ${text.length} characters long, and the limit is ${COMMENT_MAX_LENGTH}.`,
-      });
-    }
-    const paths = yield* filePaths(options.files);
-    const files = yield* Effect.forEach(paths, (path) =>
-      readLocalFile(path, options.comment),
-    );
-    const resolved = yield* withSpinner(`Loading ${options.task.trim()}`)(
-      resolveTask(options.task),
-    );
-    const label = resolved.ticketId ?? resolved.task.id.slice(0, 8);
+  }
+  const paths = yield* filePaths(options.files);
+  const files = yield* Effect.forEach(paths, (path) =>
+    readLocalFile(path, options.comment),
+  );
+  const resolved = yield* withSpinner(`Loading ${options.task.trim()}`)(
+    resolveTask(options.task),
+  );
+  const label = resolved.ticketId ?? resolved.task.id.slice(0, 8);
 
-    if (target === "comment") {
-      const estimate = commentWithFiles(
-        text,
-        files.map((file) => ({
-          name: file.name,
-          url: `${session.apiUrl}/api/asset/${"x".repeat(32)}`,
-          contentType: file.contentType,
-          size: file.bytes.byteLength,
-          kind: isInlineImageType(file.contentType) ? "image" : "attachment",
-        })),
-      );
-      if (estimate.length > COMMENT_MAX_LENGTH) {
-        return yield* new InvalidArgument({
-          message: `The comment would be about ${estimate.length} characters long, and the limit is ${COMMENT_MAX_LENGTH}.`,
-          hint: "Attach fewer files, or shorten the message.",
-        });
-      }
-    }
-
-    const uploaded: UploadedFile[] = [];
-    for (const [index, file] of files.entries()) {
-      const progress =
-        files.length > 1 ? ` (${index + 1}/${files.length})` : "";
-      const asset = yield* withSpinner(`Uploading ${file.name}${progress}`)(
-        uploadTaskFile(resolved.task.id, file, target),
-      );
-      uploaded.push({
+  if (target === "comment") {
+    const estimate = commentWithFiles(
+      text,
+      files.map((file) => ({
         name: file.name,
-        url: asset.url,
+        url: `${session.apiUrl}/api/asset/${"x".repeat(32)}`,
         contentType: file.contentType,
         size: file.bytes.byteLength,
         kind: isInlineImageType(file.contentType) ? "image" : "attachment",
+      })),
+    );
+    if (estimate.length > COMMENT_MAX_LENGTH) {
+      return yield* new InvalidArgument({
+        message: `The comment would be about ${estimate.length} characters long, and the limit is ${COMMENT_MAX_LENGTH}.`,
+        hint: "Attach fewer files, or shorten the message.",
       });
     }
+  }
 
-    if (target === "description") {
-      yield* withSpinner(`Updating ${label}`)(
-        fetchTask(resolved.task.id).pipe(
-          Effect.flatMap((latest) =>
-            updateTaskDescription(
-              resolved.task.id,
-              appendToDescription(latest.description, uploaded),
-            ),
+  const uploaded: UploadedFile[] = [];
+  for (const [index, file] of files.entries()) {
+    const progress = files.length > 1 ? ` (${index + 1}/${files.length})` : "";
+    const asset = yield* withSpinner(`Uploading ${file.name}${progress}`)(
+      uploadTaskFile(resolved.task.id, file, target),
+    );
+    uploaded.push({
+      name: file.name,
+      url: asset.url,
+      contentType: file.contentType,
+      size: file.bytes.byteLength,
+      kind: isInlineImageType(file.contentType) ? "image" : "attachment",
+    });
+  }
+
+  if (target === "description") {
+    yield* withSpinner(`Updating ${label}`)(
+      fetchTask(resolved.task.id).pipe(
+        Effect.flatMap((latest) =>
+          updateTaskDescription(
+            resolved.task.id,
+            appendToDescription(latest.description, uploaded),
           ),
         ),
-      );
-    } else {
-      const content = commentWithFiles(text, uploaded);
-      if (content.length > COMMENT_MAX_LENGTH) {
-        return yield* new InvalidArgument({
-          message: `The comment would be ${content.length} characters long, and the limit is ${COMMENT_MAX_LENGTH}.`,
-          hint: "Attach fewer files, or shorten the message.",
-        });
-      }
-      yield* withSpinner(`Commenting on ${label}`)(
-        createComment(resolved.task.id, content),
-      );
-    }
-
-    const previews = yield* previewLines(files, uploaded);
-    yield* emit(
-      {
-        files: uploaded.map(({ name, url, kind }) => ({ name, url, kind })),
-        target,
-      },
-      (ui) => [
-        "",
-        ...previews,
-        ...renderAttached(ui, {
-          label,
-          url: resolved.url,
-          names: uploaded.map((file) => file.name),
-          target,
-        }),
-      ],
+      ),
     );
-  },
-);
+  } else {
+    const content = commentWithFiles(text, uploaded);
+    if (content.length > COMMENT_MAX_LENGTH) {
+      return yield* new InvalidArgument({
+        message: `The comment would be ${content.length} characters long, and the limit is ${COMMENT_MAX_LENGTH}.`,
+        hint: "Attach fewer files, or shorten the message.",
+      });
+    }
+    yield* withSpinner(`Commenting on ${label}`)(
+      createComment(resolved.task.id, content),
+    );
+  }
+
+  const previews = yield* previewLines(files, uploaded);
+  yield* emit(
+    {
+      files: uploaded.map(({ name, url, kind }) => ({ name, url, kind })),
+      target,
+    },
+    (ui) => [
+      "",
+      ...previews,
+      ...renderAttached(ui, {
+        label,
+        url: resolved.url,
+        names: uploaded.map((file) => file.name),
+        target,
+      }),
+    ],
+  );
+});
 
 export const taskAttach = Command.make(
   "attach",
@@ -255,7 +252,7 @@ export const taskAttach = Command.make(
       Flag.optional,
     ),
   },
-  (options) => runTaskAttach(options),
+  runTaskAttach,
 ).pipe(
   Command.withDescription(
     "Upload files to a task and add them to its description or a comment",

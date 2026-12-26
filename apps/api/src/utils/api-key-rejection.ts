@@ -1,7 +1,7 @@
 import { HTTPException } from "hono/http-exception";
 import { type ApiKeyDenial, apiKeyDenialHeaders } from "./rate-limit-headers";
 
-export function apiKeyRejection(denial: ApiKeyDenial | null, now = new Date()) {
+export function apiKeyRejection(denial: ApiKeyDenial | null) {
   if (!denial) return new HTTPException(401, { message: "Unauthorized" });
   const message =
     denial.status === "rate_limited"
@@ -11,7 +11,7 @@ export function apiKeyRejection(denial: ApiKeyDenial | null, now = new Date()) {
     message,
     res: new Response(message, {
       status: 429,
-      headers: apiKeyDenialHeaders(denial, now),
+      headers: apiKeyDenialHeaders(denial, new Date()),
     }),
   });
 }

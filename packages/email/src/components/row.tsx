@@ -1,9 +1,7 @@
 import { Row as EmailRow } from "react-email";
-import React from "react";
+import type { ComponentProps } from "react";
 
-void React;
-
-type RowProps = React.ComponentProps<typeof EmailRow>;
+type RowProps = ComponentProps<typeof EmailRow>;
 
 export function Row({ align, style, ...props }: RowProps) {
   return (

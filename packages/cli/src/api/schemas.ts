@@ -67,6 +67,7 @@ export const BoardTask = Schema.Struct({
   priority: Schema.String,
   startDate: NullableString,
   dueDate: NullableString,
+  dueDateTimeZone: Schema.optionalKey(NullableString),
   createdAt: Schema.String,
   assigneeId: NullableString,
   assigneeName: NullableString,
@@ -76,14 +77,13 @@ export const BoardTask = Schema.Struct({
 });
 export type BoardTask = typeof BoardTask.Type;
 
-export const BoardColumn = Schema.Struct({
+const BoardColumn = Schema.Struct({
   id: Schema.String,
   slug: Schema.String,
   name: Schema.String,
   isFinal: Schema.Boolean,
   tasks: Schema.Array(BoardTask),
 });
-export type BoardColumn = typeof BoardColumn.Type;
 
 export const BoardPage = Schema.Struct({
   data: Schema.Struct({
@@ -112,6 +112,7 @@ export const AssignedTask = Schema.Struct({
   statusName: NullableString,
   priority: Schema.String,
   dueDate: NullableString,
+  dueDateTimeZone: Schema.optionalKey(NullableString),
   projectName: Schema.String,
   projectSlug: Schema.String,
 });
@@ -141,6 +142,7 @@ export const TaskDetail = Schema.Struct({
   priority: Schema.String,
   startDate: NullableString,
   dueDate: NullableString,
+  dueDateTimeZone: Schema.optionalKey(NullableString),
   createdAt: Schema.String,
   assigneeId: NullableString,
   assigneeName: NullableString,

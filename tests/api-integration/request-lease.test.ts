@@ -20,14 +20,6 @@ import { resetTestDatabase } from "./helpers/database";
 beforeEach(resetTestDatabase);
 afterEach(() => vi.useRealTimers());
 
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((r) => {
-    resolve = r;
-  });
-  return { promise, resolve };
-}
-
 describe.each([
   ["label-delete", withLabelDeletionLock, 4],
   ["github-import", withGithubImportLock, 2],
@@ -52,7 +44,7 @@ describe.each([
   });
 
   it("enforces the global cap even for callers without a shared process counter", async () => {
-    const gate = deferred();
+    const gate = Promise.withResolvers<void>();
     const entered: string[] = [];
     const busy = () => new Error("busy");
     const running = Array.from({ length: limit }, (_, i) =>
@@ -75,30 +67,6 @@ describe.each([
     await expect(withLock("id", async () => "available")).resolves.toBe(
       "available",
     );
-  });
-
-  it("takes over an expired resource and slot using a fresh execution owner", async () => {
-    await db.insert(schema.jobLeaseTable).values(
-      [resource, slot].map((name) => ({
-        name,
-        owner: "crashed",
-        expiresAt: sql`timezone('UTC', clock_timestamp()) - interval '1 second'`,
-      })),
-    );
-    let firstOwner: string | undefined;
-    await withLock("id", async () => {
-      const leases = await db.query.jobLeaseTable.findMany();
-      expect(leases).toHaveLength(2);
-      firstOwner = leases[0].owner;
-      expect(firstOwner).not.toBe("crashed");
-      expect(new Set(leases.map((row) => row.owner)).size).toBe(1);
-    });
-    await withLock("id", async () => {
-      expect((await db.query.jobLeaseTable.findFirst())?.owner).not.toBe(
-        firstOwner,
-      );
-    });
-    expect(await db.query.jobLeaseTable.findMany()).toEqual([]);
   });
 
   it.each(["resource", "slot"])(
@@ -139,27 +107,6 @@ describe.each([
     expect(await db.query.jobLeaseTable.findMany()).toEqual([]);
   });
 
-  it("renews both leases while the operation is awaiting a provider", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    await withLock("id", async () => {
-      await db.execute(
-        sql`UPDATE job_lease SET expires_at = timezone('UTC', clock_timestamp()) + interval '30 seconds'`,
-      );
-      await vi.advanceTimersByTimeAsync(REQUEST_LEASE_RENEWAL_MS);
-      // Let the real database finish the renewal started by the fake timer.
-      await vi.waitFor(async () => {
-        const result =
-          await db.execute(sql`SELECT count(*)::int AS count FROM job_lease
-          WHERE expires_at > timezone('UTC', clock_timestamp()) + ${REQUEST_LEASE_MS - REQUEST_LEASE_RENEWAL_MS} * interval '1 millisecond'`);
-        expect(result.rows[0]?.count).toBe(2);
-      });
-    });
-    expect(await db.query.jobLeaseTable.findMany()).toEqual([]);
-    const connect = vi.spyOn(getDatabasePool(), "connect");
-    await vi.advanceTimersByTimeAsync(REQUEST_LEASE_RENEWAL_MS * 2);
-    expect(connect).not.toHaveBeenCalled();
-  });
-
   it("treats renewal errors as terminal even if the database later recovers", async () => {
     await expect(
       withLock("id", async (lease) => {
@@ -195,6 +142,58 @@ describe.each([
     expect(await db.query.jobLeaseTable.findMany()).toEqual([]);
     await expect(withLock("id", async () => "retry")).resolves.toBe("retry");
   });
+});
+
+describe("shared request lease lifecycle", () => {
+  const scope = "test";
+  const busy = () => new Error("busy");
+  const resource = `request:${scope}:resource:id`;
+  const slot = `request:${scope}:slot:0`;
+
+  it("takes over an expired resource and slot using a fresh execution owner", async () => {
+    await db.insert(schema.jobLeaseTable).values(
+      [resource, slot].map((name) => ({
+        name,
+        owner: "crashed",
+        expiresAt: sql`timezone('UTC', clock_timestamp()) - interval '1 second'`,
+      })),
+    );
+    let firstOwner: string | undefined;
+    await withRequestLease(scope, "id", 2, busy, async () => {
+      const leases = await db.query.jobLeaseTable.findMany();
+      expect(leases).toHaveLength(2);
+      firstOwner = leases[0].owner;
+      expect(firstOwner).not.toBe("crashed");
+      expect(new Set(leases.map((row) => row.owner)).size).toBe(1);
+    });
+    await withRequestLease(scope, "id", 2, busy, async () => {
+      expect((await db.query.jobLeaseTable.findFirst())?.owner).not.toBe(
+        firstOwner,
+      );
+    });
+    expect(await db.query.jobLeaseTable.findMany()).toEqual([]);
+  });
+
+  it("renews both leases while the operation is awaiting a provider", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await withRequestLease(scope, "id", 2, busy, async () => {
+      await db.execute(
+        sql`UPDATE job_lease SET expires_at = timezone('UTC', clock_timestamp()) + interval '30 seconds'`,
+      );
+      await vi.advanceTimersByTimeAsync(REQUEST_LEASE_RENEWAL_MS);
+      // Let the real database finish the renewal started by the fake timer.
+      await vi.waitFor(async () => {
+        const result =
+          await db.execute(sql`SELECT count(*)::int AS count FROM job_lease
+          WHERE expires_at > timezone('UTC', clock_timestamp()) + ${REQUEST_LEASE_MS - REQUEST_LEASE_RENEWAL_MS} * interval '1 millisecond'`);
+        expect(result.rows[0]?.count).toBe(2);
+      });
+    });
+    expect(await db.query.jobLeaseTable.findMany()).toEqual([]);
+    const connect = vi.spyOn(getDatabasePool(), "connect");
+    await vi.advanceTimersByTimeAsync(REQUEST_LEASE_RENEWAL_MS * 2);
+    expect(connect).not.toHaveBeenCalled();
+  });
 
   it("cleans up an acquisition committed by the server when its reply is lost", async () => {
     const pool = getDatabasePool();
@@ -213,7 +212,9 @@ describe.each([
     const connect = vi.spyOn(pool, "connect").mockResolvedValueOnce(client);
     const run = vi.fn(async () => "must not run");
     try {
-      await expect(withLock("id", run)).rejects.toMatchObject({
+      await expect(
+        withRequestLease(scope, "id", 2, busy, run),
+      ).rejects.toMatchObject({
         cause: { message: "commit reply lost" },
       });
       expect(run).not.toHaveBeenCalled();
@@ -222,7 +223,9 @@ describe.each([
       query.mockRestore();
     }
     expect(await db.query.jobLeaseTable.findMany()).toEqual([]);
-    await expect(withLock("id", async () => "retry")).resolves.toBe("retry");
+    await expect(
+      withRequestLease(scope, "id", 2, busy, async () => "retry"),
+    ).resolves.toBe("retry");
   });
 
   it("preserves a completed result on cleanup failure and recovers expired capacity", async () => {
@@ -231,7 +234,9 @@ describe.each([
       .mockRejectedValueOnce(new Error("cleanup unavailable"));
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-      await expect(withLock("id", async () => "done")).resolves.toBe("done");
+      await expect(
+        withRequestLease(scope, "id", 2, busy, async () => "done"),
+      ).resolves.toBe("done");
       expect(log).toHaveBeenCalledWith("Failed to release request leases", {
         scope,
       });
@@ -243,7 +248,9 @@ describe.each([
     await db.execute(
       sql`UPDATE job_lease SET expires_at = timezone('UTC', clock_timestamp()) - interval '1 second'`,
     );
-    await expect(withLock("id", async () => "retry")).resolves.toBe("retry");
+    await expect(
+      withRequestLease(scope, "id", 2, busy, async () => "retry"),
+    ).resolves.toBe("retry");
     expect(await db.query.jobLeaseTable.findMany()).toEqual([]);
   });
 });

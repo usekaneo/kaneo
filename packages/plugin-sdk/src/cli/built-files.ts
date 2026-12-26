@@ -1,10 +1,18 @@
-import { stat } from "node:fs/promises";
-import { join } from "node:path";
+import { readdir, stat } from "node:fs/promises";
+import { join, relative, sep } from "node:path";
 import type { BuiltFile } from "./build-result.js";
-import { listFiles } from "./list-files.js";
 
 export async function listBuiltFiles(root: string): Promise<BuiltFile[]> {
-  const files = await listFiles(root, "dist");
+  const entries = await readdir(join(root, "dist"), {
+    recursive: true,
+    withFileTypes: true,
+  });
+  const files = entries
+    .filter((entry) => entry.isFile())
+    .map((entry) =>
+      relative(root, join(entry.parentPath, entry.name)).split(sep).join("/"),
+    )
+    .sort();
   return Promise.all(
     files.map(async (path) => ({
       path,

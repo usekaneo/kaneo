@@ -31,48 +31,47 @@ function task(
 }
 
 describe("getDueBucket", () => {
-  it("uses calendar days rather than elapsed hours", () => {
-    expect(getDueBucket(new Date(2026, 9, 2, 0, 5).toISOString(), now)).toBe(
-      "today",
-    );
-    expect(getDueBucket(new Date(2026, 9, 1, 23, 55).toISOString(), now)).toBe(
-      "overdue",
-    );
-    expect(getDueBucket(new Date(2026, 9, 3, 0, 5).toISOString(), now)).toBe(
-      "thisWeek",
-    );
+  it("uses each deadline's time zone to distinguish overdue work from today's work", () => {
+    const instant = new Date("2026-04-06T17:00:00Z");
+    const east = {
+      ...task("east", new Date("2026-04-05T17:00:00Z")),
+      dueDateTimeZone: "Asia/Bangkok",
+    };
+    const west = {
+      ...task("west", new Date("2026-04-06T07:00:00Z")),
+      dueDateTimeZone: "America/Los_Angeles",
+    };
+    expect(groupAssignedTasksByDueDate([west, east], instant)).toEqual([
+      { id: "overdue", bucket: "overdue", tasks: [east] },
+      { id: "today", bucket: "today", tasks: [west] },
+    ]);
   });
 
-  it("separates the coming week from later work", () => {
-    expect(getDueBucket(new Date(2026, 9, 9, 12).toISOString(), now)).toBe(
-      "thisWeek",
-    );
-    expect(getDueBucket(new Date(2026, 9, 10, 12).toISOString(), now)).toBe(
-      "later",
-    );
-    expect(getDueBucket(null, now)).toBe("noDueDate");
+  it("uses the supplied calendar day and leaves invalid deadlines ungrouped", () => {
+    expect(getDueBucket("2026-10-02", now)).toBe("today");
+    expect(getDueBucket("2026-02-29", now)).toBe("noDueDate");
   });
 });
 
 describe("groupAssignedTasksByDueDate", () => {
-  it("returns only the buckets in use, most urgent first", () => {
+  it("groups local midnight and seven-day boundaries in urgency order", () => {
+    const overdue = task("late", new Date(2026, 9, 1, 23, 55));
+    const today = task("today", new Date(2026, 9, 2, 0, 5));
+    const week = task("week", new Date(2026, 9, 9, 12));
+    const later = task("later", new Date(2026, 9, 10, 12));
+    const undated = task("undated", null);
     const groups = groupAssignedTasksByDueDate(
-      [
-        task("undated", null),
-        task("later", new Date(2026, 10, 1)),
-        task("late", new Date(2026, 8, 30)),
-        task("today", new Date(2026, 9, 2, 9)),
-      ],
+      [undated, later, week, today, overdue],
       now,
     );
 
-    expect(groups.map((group) => group.bucket)).toEqual([
-      "overdue",
-      "today",
-      "later",
-      "noDueDate",
+    expect(groups.map(({ bucket, tasks }) => [bucket, tasks])).toEqual([
+      ["overdue", [overdue]],
+      ["today", [today]],
+      ["thisWeek", [week]],
+      ["later", [later]],
+      ["noDueDate", [undated]],
     ]);
-    expect(groups[0].tasks.map((item) => item.id)).toEqual(["late"]);
   });
 });
 

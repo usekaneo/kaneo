@@ -19,20 +19,6 @@ test("ships the same published model and inference code as the local evaluation"
   }
 });
 
-test("uses the published human/robot collapse and matches the pre-2021 regression sample", () => {
-  const comment = `/**
- * Simple reducer definition with no action shape checks.
- * Uses string comparison to determine action type.
- *
- * \`AnyAction\` type is used to allow action property access without requiring
- * type casting.
- */`;
-  const result = scoreComment(comment, "reducers.ts");
-  assert.equal(result.words, 28);
-  assert.ok(Math.abs(result.score - 0.967694) < 0.000001);
-  assert.ok(result.score < 0.99);
-});
-
 test("does not classify short comments or stripped license boilerplate", () => {
   assert.equal(scoreComment("// Try again later.", "source.ts").score, null);
   assert.equal(

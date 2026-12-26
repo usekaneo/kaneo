@@ -14,6 +14,7 @@ import { Output } from "../output/output.js";
 import { withSpinner } from "../output/spinner.js";
 import { pick } from "../prompts/pick.js";
 import { box } from "../render/box.js";
+import { displayHost } from "../render/links.js";
 import { logo } from "../render/logo.js";
 import type { Ui } from "../render/ui.js";
 import { Desktop } from "../services/desktop.js";
@@ -27,10 +28,6 @@ type LoginResult = {
   readonly profile: string;
   readonly workspace: Workspace | null;
 };
-
-function host(url: string): string {
-  return new URL(url).host;
-}
 
 export function renderDeviceCode(
   ui: Ui,
@@ -61,7 +58,7 @@ export function renderDeviceCode(
   return [
     "",
     ...box(ui, lines, {
-      title: `Sign in to ${host(details.apiUrl)}`,
+      title: `Sign in to ${displayHost(details.apiUrl)}`,
       minWidth: 36,
     }).map((line) => `  ${line}`),
     "",
@@ -72,7 +69,7 @@ export function renderDeviceCode(
   ];
 }
 
-export function renderWelcome(ui: Ui, result: LoginResult): string[] {
+function renderWelcome(ui: Ui, result: LoginResult): string[] {
   const { theme, glyphs } = ui;
   const workspace = result.workspace
     ? result.workspace.name
@@ -83,7 +80,7 @@ export function renderWelcome(ui: Ui, result: LoginResult): string[] {
     "",
     `  ${theme.success(glyphs.tick)} Signed in as ${theme.strong(result.user.name)} ${theme.muted(glyphs.separator)} ${result.user.email}`,
     "",
-    `    ${theme.muted("Server".padEnd(10))} ${host(result.apiUrl)}`,
+    `    ${theme.muted("Server".padEnd(10))} ${displayHost(result.apiUrl)}`,
     `    ${theme.muted("Workspace".padEnd(10))} ${workspace}`,
     "",
     `  ${theme.muted("Try")} ${theme.strong("kaneo task list")} ${theme.muted("or just")} ${theme.strong("kaneo")}`,
@@ -113,7 +110,7 @@ const chooseWorkspace = Effect.fn("login.chooseWorkspace")(function* (
   return null;
 });
 
-export const runLogin = Effect.fn("command.login")(function* (options: {
+const runLogin = Effect.fn("command.login")(function* (options: {
   readonly browser: boolean;
 }) {
   const session = yield* Session;
@@ -126,9 +123,9 @@ export const runLogin = Effect.fn("command.login")(function* (options: {
     return yield* Effect.fail(session.configProblem.value);
   }
 
-  const code = yield* withSpinner(`Connecting to ${host(session.apiUrl)}`)(
-    device.requestCode(session.apiUrl),
-  );
+  const code = yield* withSpinner(
+    `Connecting to ${displayHost(session.apiUrl)}`,
+  )(device.requestCode(session.apiUrl));
   const userCode = formatUserCode(code.user_code);
   const url = code.verification_uri_complete ?? code.verification_uri;
   const copied = output.interactive ? yield* desktop.copy(userCode) : false;

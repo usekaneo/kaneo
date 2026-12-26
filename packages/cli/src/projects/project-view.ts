@@ -19,7 +19,7 @@ export type ProjectViewJson = {
   readonly totalTasks: number;
 };
 
-export function countByColumn(
+function countByColumn(
   columns: ReadonlyArray<Column>,
   tasks: ReadonlyArray<{ readonly status: string }>,
 ): ColumnCountJson[] {

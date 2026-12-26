@@ -17,7 +17,7 @@ const DONE_CATEGORY = "done";
 const CATEGORY_ORDER = ["new", "indeterminate", DONE_CATEGORY];
 const UNKNOWN_CATEGORY_RANK = CATEGORY_ORDER.indexOf("indeterminate");
 
-export function isBacklogName(name: string): boolean {
+function isBacklogName(name: string): boolean {
   return name.trim().toLowerCase() === "backlog";
 }
 

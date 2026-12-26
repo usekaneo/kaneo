@@ -45,10 +45,8 @@ describe("custom OAuth compatibility", () => {
 
   it.each([
     ["/api/auth/callback/github", "GET", undefined],
-    ["/api/auth/sign-in/social", "POST", '{"provider":"github"}'],
     ["/api/auth/sign-in/oauth2", "POST", '{"providerId":"github"}'],
     ["/api/auth/sign-in/oauth2", "POST", "malformed"],
-    ["/api/auth/sign-in/oauth2", "POST", "null"],
   ] as const)(
     "leaves other requests intact: %s %s %s",
     async (path, method, body) => {

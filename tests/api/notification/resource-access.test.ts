@@ -62,31 +62,20 @@ describe("notification recipient current grants", () => {
   it.each(["task", "workspace"])(
     "requires the current %s read grant",
     async (resourceType) => {
-      for (const permissions of [{}, { label: ["read"] }]) {
-        const { database, select } = injectedDatabase([
-          { ...member, permission: JSON.stringify(permissions) },
+      const canRead = (grant: string) => {
+        const { database } = injectedDatabase([
+          { ...member, permission: JSON.stringify({ [grant]: ["read"] }) },
         ]);
-        expect(
-          await canReceiveResourceNotification(
-            "user",
-            "resource",
-            resourceType,
-            database,
-          ),
-        ).toBe(false);
-        expect(select).toHaveBeenCalledTimes(1);
-      }
-      const { database } = injectedDatabase([
-        { ...member, permission: JSON.stringify({ [resourceType]: ["read"] }) },
-      ]);
-      expect(
-        await canReceiveResourceNotification(
+        return canReceiveResourceNotification(
           "user",
           "resource",
           resourceType,
           database,
-        ),
-      ).toBe(true);
+        );
+      };
+      const other = resourceType === "task" ? "workspace" : "task";
+      expect(await canRead(other)).toBe(false);
+      expect(await canRead(resourceType)).toBe(true);
     },
   );
 

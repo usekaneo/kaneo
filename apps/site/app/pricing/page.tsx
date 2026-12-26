@@ -1,10 +1,11 @@
+import { Action } from "@/components/brand/action";
 import { SitePage } from "@/components/landing/site-page";
 import type { Metadata } from "next";
 import { PageIntro } from "@/components/landing/page-intro";
 import { PricingPlans } from "@/components/landing/pricing-plans";
-import { SectionSeparator } from "@/components/landing/section-separator";
+import { PageSection } from "@/components/landing/page-section";
+import { TextLink } from "@/components/landing/text-link";
 import { withSocialMetadata } from "@/lib/metadata";
-import { landing } from "@/lib/landing";
 import { appStoreUrl } from "@/lib/product";
 import { installationGuide } from "@/lib/site-links";
 
@@ -40,76 +41,67 @@ const notes = [
 
 export default function PricingPage() {
   return (
-    <SitePage>
-      <section className="px-6 pt-12 pb-10 md:pt-20 md:pb-16">
-        <div className="mx-auto max-w-[1200px]">
-          <PricingPlans
-            intro={
-              <PageIntro
-                title={landing.interior.pricingTitle}
-                description={landing.interior.pricingLead}
-              />
-            }
+    <SitePage
+      headerMark={false}
+      header={
+        <div className="pb-52">
+          <PageIntro
+            description="Every plan includes every feature. The trial lasts 14 days and needs no credit card."
+            title="Kaneo Cloud pricing"
           />
-
-          <div className="mt-5 grid gap-6 rounded-[22px] border bg-sidebar p-6 md:grid-cols-[1fr_auto] md:items-center md:p-8">
-            <div>
-              <h2 className="text-xl font-semibold">
-                {landing.homepage.selfHost}
-              </h2>
-              <p className="mt-2 max-w-xl text-base leading-relaxed text-muted-foreground">
-                {landing.homepage.hosting.description}
-              </p>
-            </div>
-            <a
-              className="w-fit rounded-full border bg-background px-5 py-3 text-sm font-semibold hover:border-primary/30 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-              href={installationGuide}
-            >
-              {landing.homepage.hosting.guide}
-            </a>
+        </div>
+      }
+    >
+      {/* The plans start on the brand-coloured band and run over its edge. */}
+      <section className="wrap -mt-60 relative pb-16 md:-mt-64 md:pb-24">
+        <PricingPlans />
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-x-10 gap-y-6 rounded-3xl bg-fog p-7 sm:p-10">
+          <div className="max-w-2xl">
+            <h2 className="display display-md">Or host it yourself for $0</h2>
+            <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
+              Kaneo is MIT licensed. Run it with Docker Compose or Helm, with
+              single sign-on included and as many people as you like.
+            </p>
           </div>
+          <Action href={installationGuide}>Read the install guide</Action>
         </div>
       </section>
 
-      <SectionSeparator>
-        <section className="px-6 py-12 md:py-16">
-          <div className="mx-auto grid w-full max-w-[1200px] gap-8 md:grid-cols-2 lg:grid-cols-4">
-            {notes.map((note) => (
-              <div key={note.title} className="space-y-2">
-                <h3 className="font-medium text-sm">{note.title}</h3>
-                <p className="text-muted-foreground text-sm leading-relaxed">
-                  {note.body}
-                  {note.email && (
-                    <>
-                      {" "}
-                      <a
-                        className="text-foreground underline underline-offset-4 hover:no-underline"
-                        href={`mailto:${note.email}`}
-                      >
-                        {note.email}
-                      </a>
-                      .
-                    </>
-                  )}
-                  {note.link && (
-                    <>
-                      {" "}
-                      <a
-                        className="text-foreground underline underline-offset-4 hover:no-underline"
-                        href={note.link.href}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        {note.link.label}
-                      </a>
-                    </>
-                  )}
-                </p>
-              </div>
-            ))}
+      <PageSection className="grid gap-x-16 gap-y-10 md:grid-cols-2" tone="fog">
+        {notes.map((note) => (
+          <div key={note.title}>
+            <h2 className="display display-sm">{note.title}</h2>
+            <p className="mt-2.5 text-muted-foreground leading-relaxed">
+              {note.body}
+              {note.email ? (
+                <>
+                  {" "}
+                  <TextLink
+                    className="text-foreground"
+                    href={`mailto:${note.email}`}
+                  >
+                    {note.email}
+                  </TextLink>
+                  .
+                </>
+              ) : null}
+              {note.link ? (
+                <>
+                  {" "}
+                  <TextLink
+                    className="text-foreground"
+                    href={note.link.href}
+                    rel="noreferrer"
+                    target="_blank"
+                  >
+                    {note.link.label}
+                  </TextLink>
+                </>
+              ) : null}
+            </p>
           </div>
-        </section>
-      </SectionSeparator>
+        ))}
+      </PageSection>
     </SitePage>
   );
 }

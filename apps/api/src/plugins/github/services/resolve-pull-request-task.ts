@@ -2,7 +2,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import db from "../../../database";
 import { externalLinkTable, taskTable } from "../../../database/schema";
 import type { GitHubConfig } from "../config";
-import { extractTaskNumber } from "../utils/branch-matcher";
+import { extractTaskNumber } from "../../sync/branch-matcher";
 import { extractIssueReferences } from "../utils/issue-references";
 import { findTaskByLink } from "./task-service";
 

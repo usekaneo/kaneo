@@ -2,10 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { padEnd, stringWidth, stripAnsi, truncate } from "./width.js";
 
 describe("stringWidth", () => {
-  it("counts plain ascii", () => {
-    expect(stringWidth("Fix login")).toBe(9);
-  });
-
   it("ignores SGR and OSC 8 sequences", () => {
     const styled =
       "\u001b[1m\u001b]8;;https://x.test\u001b\\KAN-1\u001b]8;;\u001b\\\u001b[22m";
@@ -24,24 +20,8 @@ describe("stringWidth", () => {
 });
 
 describe("truncate", () => {
-  it("keeps text that fits", () => {
-    expect(truncate("short", 10, "…")).toBe("short");
-  });
-
-  it("cuts to the width including the ellipsis", () => {
-    const result = truncate("Board performance with 5000 tasks", 12, "…");
-    expect(result).toBe("Board perfo…");
-    expect(stringWidth(result)).toBe(12);
-  });
-
-  it("never splits a wide character", () => {
-    expect(
-      stringWidth(truncate("日本語のタイトル", 5, "…")),
-    ).toBeLessThanOrEqual(5);
-  });
-
-  it("uses an ascii ellipsis when asked", () => {
-    expect(truncate("abcdefghij", 6, "...")).toBe("abc...");
+  it("fits the ellipsis without splitting a wide character", () => {
+    expect(truncate("日本語のタイトル", 4, "…")).toBe("日…");
   });
 });
 

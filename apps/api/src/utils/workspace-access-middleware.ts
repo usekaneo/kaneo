@@ -3,6 +3,8 @@ import type { Context, Next } from "hono";
 import { HTTPException } from "hono/http-exception";
 import db, { schema } from "../database";
 import { assertProjectAccess } from "../project-access/assert-project-access";
+import { isProjectAccessRestricted } from "../project-access/is-project-access-restricted";
+import { expectedColumnSchema } from "../task/schema";
 import { validateWorkspaceAccess } from "./validate-workspace-access";
 
 type LookupResource =
@@ -51,6 +53,7 @@ const RESOURCE_NOT_FOUND: Record<LookupResource, string> = {
 
 type WorkspaceAccessMiddlewareConfig = {
   sources: WorkspaceIdSource[];
+  requireFullProjectAccessForWorkspaceLabel?: boolean;
 };
 
 type ResourceScope = { workspaceId: string; projectId: string | null };
@@ -58,7 +61,22 @@ type ResourceScope = { workspaceId: string; projectId: string | null };
 async function readJsonObjectBody(
   c: Context,
 ): Promise<Record<string, unknown>> {
-  const raw = (await c.req.json().catch(() => ({}))) || {};
+  let raw: unknown;
+  try {
+    raw = await c.req.json();
+  } catch (error) {
+    if (error instanceof HTTPException) throw error;
+    // Hono caches the text used by json(). Only JSON whitespace counts as empty.
+    if (
+      error instanceof SyntaxError &&
+      /[^ \t\r\n]/.test(await c.req.text().catch(() => ""))
+    ) {
+      throw new HTTPException(400, {
+        message: "Request body must be valid JSON",
+      });
+    }
+    return {};
+  }
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     return {};
   }
@@ -89,15 +107,14 @@ export function workspaceAccessMiddleware(
       } else if (source.type === "param") {
         workspaceId = c.req.param(source.key) || null;
       } else if (source.type === "lookup") {
-        const body = await readJsonObjectBody(c);
-        const bodyId = body[source.idKey];
-        const idFromBody = typeof bodyId === "string" ? bodyId : null;
         // Only accept the id from the same place the handler will read it
         // (path param or JSON body). Accepting it from the query string let a
         // caller authorize against one resource (`?taskId=<mine>`) while the
         // handler acted on another (`{"taskId": "<someone else's>"}`).
-        const id = c.req.param(source.idKey) || idFromBody;
-        if (id) {
+        const id =
+          c.req.param(source.idKey) ||
+          (await readJsonObjectBody(c))[source.idKey];
+        if (typeof id === "string" && id) {
           notFoundMessage = RESOURCE_NOT_FOUND[source.resource];
           const scope = await lookupScope(source.resource, id);
           if (
@@ -112,6 +129,22 @@ export function workspaceAccessMiddleware(
         }
       } else if (source.type === "lookupMany") {
         const body = await readJsonObjectBody(c);
+        // A guarded status change authorizes the confirmed project even if every task was
+        // deleted. Its transaction rejects IDs outside that project.
+        if (body.expectedColumn !== undefined) {
+          const expected = expectedColumnSchema.safeParse(body.expectedColumn);
+          if (body.operation !== "updateStatus" || !expected.success) {
+            throw new HTTPException(400, {
+              message: "Invalid column precondition",
+            });
+          }
+          const scope = await lookupScope("project", expected.data.projectId);
+          if (!scope)
+            throw new HTTPException(404, { message: "Project not found" });
+          workspaceId = scope.workspaceId;
+          projectIds = [expected.data.projectId];
+          break;
+        }
         const ids = body[source.idKey];
         if (Array.isArray(ids)) {
           const taskIds = ids.filter(
@@ -165,6 +198,15 @@ export function workspaceAccessMiddleware(
       notFoundMessage,
     });
     await assertProjectAccess(userId, projectIds);
+    if (
+      config.requireFullProjectAccessForWorkspaceLabel &&
+      projectIds.length === 0 &&
+      (await isProjectAccessRestricted(workspaceId, userId))
+    ) {
+      throw new HTTPException(403, {
+        message: "Full project access is required to change a workspace label",
+      });
+    }
 
     c.set("workspaceId", workspaceId);
 
@@ -387,6 +429,16 @@ async function lookupScope(
   }
 }
 
+function withWorkspaceFallback(resource: LookupResource) {
+  return (idKey = "id") =>
+    workspaceAccessMiddleware({
+      sources: [
+        { type: "lookup", resource, idKey },
+        { type: "query", key: "workspaceId" },
+      ],
+    });
+}
+
 export const workspaceAccess = {
   fromQuery: (key = "workspaceId") =>
     workspaceAccessMiddleware({ sources: [{ type: "query", key }] }),
@@ -402,90 +454,35 @@ export const workspaceAccess = {
       sources: [{ type: "lookup", resource: "project", idKey }],
     }),
 
-  fromTask: (idKey = "id") =>
-    workspaceAccessMiddleware({
-      sources: [
-        { type: "lookup", resource: "task", idKey },
-        { type: "query", key: "workspaceId" },
-      ],
-    }),
-
-  fromTaskId: (idKey = "taskId") =>
-    workspaceAccessMiddleware({
-      sources: [
-        { type: "lookup", resource: "task", idKey },
-        { type: "query", key: "workspaceId" },
-      ],
-    }),
+  fromTask: withWorkspaceFallback("task"),
 
   fromTasks: (idKey = "taskIds") =>
     workspaceAccessMiddleware({
       sources: [{ type: "lookupMany", resource: "task", idKey }],
     }),
 
-  fromLabel: (idKey = "id") =>
-    workspaceAccessMiddleware({
-      sources: [
-        { type: "lookup", resource: "label", idKey },
-        { type: "query", key: "workspaceId" },
-      ],
-    }),
+  fromLabel: withWorkspaceFallback("label"),
 
   fromLabelDeletion: (idKey = "id") =>
     workspaceAccessMiddleware({
       sources: [{ type: "lookup", resource: "labelDeletion", idKey }],
+      requireFullProjectAccessForWorkspaceLabel: true,
     }),
 
-  fromTimeEntry: (idKey = "id") =>
+  fromLabelForUpdate: (idKey = "id") =>
     workspaceAccessMiddleware({
-      sources: [
-        { type: "lookup", resource: "timeEntry", idKey },
-        { type: "query", key: "workspaceId" },
-      ],
+      sources: [{ type: "lookup", resource: "label", idKey }],
+      requireFullProjectAccessForWorkspaceLabel: true,
     }),
 
-  fromActivity: (idKey = "id") =>
-    workspaceAccessMiddleware({
-      sources: [
-        { type: "lookup", resource: "activity", idKey },
-        { type: "query", key: "workspaceId" },
-      ],
-    }),
-
-  fromComment: (idKey = "id") =>
-    workspaceAccessMiddleware({
-      sources: [
-        { type: "lookup", resource: "comment", idKey },
-        { type: "query", key: "workspaceId" },
-      ],
-    }),
-
-  fromColumn: (idKey = "id") =>
-    workspaceAccessMiddleware({
-      sources: [
-        { type: "lookup", resource: "column", idKey },
-        { type: "query", key: "workspaceId" },
-      ],
-    }),
-
-  fromWorkflowRule: (idKey = "id") =>
-    workspaceAccessMiddleware({
-      sources: [
-        { type: "lookup", resource: "workflowRule", idKey },
-        { type: "query", key: "workspaceId" },
-      ],
-    }),
+  fromTimeEntry: withWorkspaceFallback("timeEntry"),
+  fromActivity: withWorkspaceFallback("activity"),
+  fromComment: withWorkspaceFallback("comment"),
+  fromColumn: withWorkspaceFallback("column"),
+  fromWorkflowRule: withWorkspaceFallback("workflowRule"),
 
   fromCustomField: (idKey = "id") =>
     workspaceAccessMiddleware({
       sources: [{ type: "lookup", resource: "customField", idKey }],
-    }),
-
-  fromProjectId: (idKey = "projectId") =>
-    workspaceAccessMiddleware({
-      sources: [
-        { type: "lookup", resource: "project", idKey },
-        { type: "query", key: "workspaceId" },
-      ],
     }),
 };

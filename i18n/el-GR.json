@@ -153,7 +153,11 @@
 					"orchid": "Ορχιδέα",
 					"sky": "Ουρανός"
 				},
-				"statusLoadError": "Project statuses couldn’t be loaded."
+				"statusLoadError": "Project statuses couldn’t be loaded.",
+				"statusChangedError": "Η επιλεγμένη κατάσταση δεν είναι διαθέσιμη ή έχει αλλάξει. Επιλέξτε ξανά μια κατάσταση.",
+				"retryChangeTitle": "Νέα προσπάθεια για τη δευτερεύουσα εργασία;",
+				"retryChangeDescription": "Η προηγούμενη εργασία μπορεί να έχει ήδη δημιουργηθεί ή να βρίσκεται ακόμη υπό επεξεργασία. Μια νέα προσπάθεια μπορεί να δημιουργήσει διπλότυπο. Ελέγξτε πρώτα τον πίνακα.",
+				"retryChangeConfirm": "???????? ????????????"
 			}
 		},
 		"plugins": {
@@ -678,7 +682,7 @@
 			"toastRuleSavedGeneric": "Ο κανόνας ειδοποιήσεων χώρου εργασίας αποθηκεύτηκε",
 			"toastRuleRemovedGeneric": "Ο κανόνας ειδοποιήσεων χώρου εργασίας αφαιρέθηκε",
 			"eventPreferencesTitle": "Να ειδοποιούμαι για",
-			"eventPreferencesDescription": "Τα δικά σας σχόλια, οι αναφορές και οι αλλαγές κατάστασης δεν σας ειδοποιούν ποτέ.",
+			"eventPreferencesDescription": "Δεν θα λαμβάνετε ειδοποιήσεις για αναθέσεις, σχόλια, αναφορές ή αλλαγές κατάστασης που κάνετε εσείς.",
 			"eventTaskAssignments": "Αναθέσεις",
 			"eventComments": "Σχόλια και αναφορές",
 			"eventCommentsHint": "Νέα σχόλια στις εργασίες σας και όποτε κάποιος σας αναφέρει με @.",
@@ -689,7 +693,7 @@
 			"saveEventPreferences": "Αποθήκευση τύπων ειδοποιήσεων",
 			"channelNotConnected": "Μη συνδεδεμένο",
 			"channelOff": "Ανενεργό",
-			"channelsDescription": "Οι ειδοποιήσεις εμφανίζονται πάντα στο Kaneo. Συνδέστε ένα κανάλι για να τις λαμβάνετε και αλλού.",
+			"channelsDescription": "Για να λαμβάνετε ειδοποιήσεις εκτός Kaneo, συνδέστε ένα κανάλι και ρυθμίστε τους χώρους εργασίας σας παρακάτω.",
 			"channelsTitle": "Κανάλια",
 			"configure": "Ρύθμιση",
 			"configureChannel": "Ρύθμιση {{channel}}",
@@ -733,7 +737,7 @@
 			"stopSending": "Διακοπή αποστολής",
 			"stopSendingDescription": "Οι ειδοποιήσεις από αυτόν τον χώρο εργασίας θα εμφανίζονται μόνο στο Kaneo.",
 			"stopSendingTitle": "Διακοπή αποστολής από το {{workspaceName}};",
-			"workspacesDescription": "Επιλέξτε ποιοι χώροι εργασίας και ποια έργα μπορούν να χρησιμοποιούν τα κανάλια σας.",
+			"workspacesDescription": "Για να λαμβάνετε ειδοποιήσεις εκτός Kaneo, επιλέξτε κανάλια και αποθηκεύστε έναν κανόνα για κάθε χώρο εργασίας.",
 			"workspacesTitle": "Χώροι εργασίας"
 		},
 		"preferencesPage": {
@@ -959,7 +963,10 @@
 			"connect": "Σύνδεση",
 			"configure": "Ρύθμιση",
 			"done": "Τέλος",
-			"turnedOffByAdmin": "Turned off by an administrator"
+			"turnedOffByAdmin": "Turned off by an administrator",
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status.",
+			"loadError": "Δεν ήταν δυνατή η φόρτωση αυτής της ενσωμάτωσης.",
+			"retry": "Επανάληψη"
 		},
 		"projectVisibility": {
 			"pageTitle": "Ορατότητα έργου",
@@ -1249,7 +1256,8 @@
 				"pr_opened": "Άνοιγμα pull request",
 				"pr_merged": "Συγχώνευση pull request",
 				"issue_opened": "Άνοιγμα issue",
-				"issue_closed": "Κλείσιμο issue"
+				"issue_closed": "Κλείσιμο issue",
+				"issue_reopened": "Εκ νέου άνοιγμα issue"
 			},
 			"connectMore": "Συνδέστε {{providers}} στις <link>Ενσωματώσεις</link> για να τα αυτοματοποιήσετε κι αυτά.",
 			"dontMove": "Χωρίς μετακίνηση",
@@ -1466,7 +1474,9 @@
 			"validation": {
 				"nameRequired": "Το όνομα ρόλου είναι υποχρεωτικό",
 				"nameExists": "Υπάρχει ήδη ρόλος με αυτό το όνομα",
-				"permissionRequired": "Πρέπει να επιλεγεί τουλάχιστον ένα δικαίωμα"
+				"permissionRequired": "Πρέπει να επιλεγεί τουλάχιστον ένα δικαίωμα",
+				"nameTooLong": "Role name must be 64 characters or fewer",
+				"noCommas": "Role name may not contain commas"
 			},
 			"toast": {
 				"created": "Ο ρόλος δημιουργήθηκε",
@@ -1883,7 +1893,8 @@
 			"revokeConfirm": "Ανάκληση ροής",
 			"revokeConfirmDescription": "Οι εφαρμογές ημερολογίου που χρησιμοποιούν αυτόν τον σύνδεσμο σταματούν να λαμβάνουν ενημερώσεις. Αυτή η ενέργεια δεν μπορεί να αναιρεθεί.",
 			"revokeConfirmTitle": "Ανάκληση αυτής της ροής;",
-			"revoking": "Γίνεται ανάκληση…"
+			"revoking": "Γίνεται ανάκληση…",
+			"projectLabel": "{{name}} (μόνο σε αυτό το έργο)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {
@@ -2481,7 +2492,6 @@
 			},
 			"optional": "Προαιρετικό",
 			"postWhen": "Δημοσίευση όταν",
-			"retry": "Επανάληψη",
 			"saveChanges": "Αποθήκευση αλλαγών",
 			"savedUrlPlaceholder": "Αποθηκεύτηκε. Επικολλήστε νέο URL για να το αντικαταστήσετε.",
 			"webhookUrlLabel": "URL webhook"
@@ -2509,14 +2519,12 @@
 			"importTitle": "Εισαγωγή ανοιχτών issues",
 			"issuesSection": "Issues",
 			"lastImport": "Τελευταία εισαγωγή: {{imported}} δημιουργήθηκαν, {{updated}} ενημερώθηκαν, {{skipped}} παραλείφθηκαν.",
-			"loadError": "Δεν ήταν δυνατή η φόρτωση αυτής της ενσωμάτωσης.",
 			"pausedHint": "Ο συγχρονισμός είναι σε παύση. Συνδέστε ξανά για να συνεχιστεί.",
 			"projectSection": "Έργο",
 			"reconnect": "Επανασύνδεση",
 			"repositoryPathInvalid": "Εισαγάγετε το αποθετήριο ως owner/name.",
 			"repositoryPathLabel": "Αποθετήριο",
 			"repositorySection": "Αποθετήριο",
-			"retry": "Επανάληψη",
 			"saveToken": "Αποθήκευση token",
 			"showSecret": "Εμφάνιση μυστικού",
 			"signInDescription": "Χρησιμοποιήστε ένα token που μπορεί να διαβάζει το έργο και τα issues του.",
@@ -2835,7 +2843,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "Απαιτείται SMTP",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -2886,6 +2894,43 @@
 			"title": "Webhooks",
 			"url": "URL",
 			"save": "Save"
+		},
+		"tangledIntegration": {
+			"active": "Enable this connection",
+			"baseUrl": "Tangled read API origin",
+			"branchPattern": "Branch naming pattern",
+			"connect": "Connect Tangled",
+			"disconnectDescription": "This removes the connection and its managed links. Manual links and tasks remain.",
+			"disconnectTitle": "Disconnect Tangled?",
+			"instructions": "Choose a spindle in Tangled, then create a signed webhook using the URL below. The Kaneo API must be publicly reachable without redirects. Pull request events are not linked automatically.",
+			"loadError": "Could not load the Tangled connection.",
+			"outcomeEmpty": "No Tangled deliveries have been processed yet.",
+			"outcomeError": "Could not load the latest delivery result.",
+			"outcomeLoading": "Loading the latest delivery result…",
+			"outcomes": {
+				"branchConflict": "The branch is linked to a different task. Review the existing link.",
+				"branchLinked": "A branch was linked to a task.",
+				"branchUnchanged": "The branch link is up to date.",
+				"branchUnmatched": "The branch name does not match this project's pattern.",
+				"prUnsupported": "Pull request events cannot be linked automatically yet.",
+				"repositoryChanged": "The repository identity changed. Verify and update the connection.",
+				"tagIgnored": "Tag updates are not linked to tasks.",
+				"taskNotFound": "No task matches the branch name.",
+				"upstreamFailed": "Could not read the current branch from Tangled. Check the read API and retry.",
+				"branchMissing": "The branch no longer exists. Scheduled reconciliation removes its link."
+			},
+			"removed": "Tangled connection removed",
+			"removeError": "Could not disconnect Tangled. Try again.",
+			"repositoryDid": "Repository DID",
+			"repositoryId": "Webhook repository identity (owner DID/name)",
+			"repositoryUrl": "Repository URL",
+			"retry": "Retry",
+			"saved": "Tangled connection saved",
+			"saveError": "Could not save the Tangled connection. Check the repository identity and read API, then retry.",
+			"secret": "Webhook secret",
+			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
+			"webhookUrl": "Webhook URL",
+			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
 		}
 	},
 	"navigation": {
@@ -2920,7 +2965,8 @@
 			"home": "Home",
 			"inbox": "Inbox",
 			"invitePeople": "Invite people",
-			"myTasks": "My tasks"
+			"myTasks": "My tasks",
+			"tasks": "Tasks"
 		},
 		"projectList": {
 			"viewProject": "Προβολή έργου",
@@ -3078,7 +3124,8 @@
 				"editorNumberedList": "Αριθμημένη λίστα",
 				"editorCodeBlock": "Μπλοκ κώδικα",
 				"editorUndo": "Αναίρεση",
-				"editorRedo": "Επανάληψη"
+				"editorRedo": "Επανάληψη",
+				"goToWorkspaceTasks": "Go to workspace tasks"
 			},
 			"title": "Συντομεύσεις πληκτρολογίου",
 			"searchPlaceholder": "Αναζήτηση με ενέργεια ή πλήκτρο",
@@ -3130,7 +3177,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Η εργασία λήγει σύντομα",
-				"content": "Η εργασία {{taskTitle}} λήγει σε {{leadTime}}"
+				"content": "Η εργασία {{taskTitle}} λήγει σε {{leadTime}}",
+				"contentSoon": "Η προθεσμία για την εργασία «{{taskTitle}}» πλησιάζει"
 			},
 			"task_overdue": {
 				"title": "Εκπρόθεσμη εργασία",
@@ -3177,6 +3225,10 @@
 		"clearedDueDate": "αφαίρεσε την ημερομηνία λήξης",
 		"setDueDate": "όρισε ως ημερομηνία λήξης την {{date}}",
 		"changedDueDate": "άλλαξε την ημερομηνία λήξης από {{from}} σε {{to}}",
+		"setCustomField": "όρισε το πεδίο «{{field}}» σε «{{to}}»",
+		"changedCustomField": "άλλαξε το πεδίο «{{field}}» από «{{from}}» σε «{{to}}»",
+		"clearedCustomField": "καθάρισε το πεδίο «{{field}}» (πριν ήταν «{{from}}»)",
+		"updatedCustomField": "ενημέρωσε ένα προσαρμοσμένο πεδίο",
 		"changedTitle": "άλλαξε τον τίτλο από \"{{from}}\" σε \"{{to}}\"",
 		"created": "δημιούργησε αυτή την εργασία",
 		"moved": "μετακίνησε την εργασία από \"{{from}}\" σε \"{{to}}\"",
@@ -3278,7 +3330,11 @@
 			},
 			"importedFrom": "Imported from {{source}}",
 			"importedBy": "Imported by {{name}}",
-			"commentedOnForge": "σχολίασε στο {{forge}}"
+			"commentedOnForge": "σχολίασε στο {{forge}}",
+			"deleted": "Το σχόλιο διαγράφηκε",
+			"deleteDescription": "Αυτό το σχόλιο θα διαγραφεί οριστικά.",
+			"deleteTitle": "Διαγραφή σχολίου;",
+			"failedToDelete": "Αποτυχία διαγραφής σχολίου"
 		},
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\""
 	},
@@ -3446,6 +3502,10 @@
 				"saving": "Saving…",
 				"saveFailed": "Changes could not be saved",
 				"retrySave": "Retry"
+			},
+			"description": {
+				"collapse": "Σύμπτυξη",
+				"showMore": "Περισσότερα"
 			}
 		},
 		"entity": {
@@ -3484,7 +3544,20 @@
 			"deleteAction": "Διαγραφή εργασίας",
 			"completeAria": "Επισήμανση υποεργασίας ως ολοκληρωμένης",
 			"progress": "Ολοκληρώθηκαν {{completed}} από {{total}} υποεργασίες",
-			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask."
+			"noCompletionColumn": "This project has no matching column for completing or reopening this subtask.",
+			"removeChild": "Αποσύνδεση δευτερεύουσας εργασίας {{title}}",
+			"removeParent": "Αποσύνδεση κύριας εργασίας {{title}}",
+			"unlink": "Αποσύνδεση",
+			"unlinkError": "Αποτυχία αποσύνδεσης εργασίας",
+			"addExisting": "Σύνδεση υπάρχουσας δευτερεύουσας εργασίας",
+			"chooseParent": "Σύνδεση κύριας εργασίας",
+			"create": "Δημιουργία δευτερεύουσας εργασίας",
+			"linkError": "Αποτυχία σύνδεσης εργασίας",
+			"loading": "Φόρτωση εργασιών...",
+			"searchError": "Αποτυχία φόρτωσης εργασιών",
+			"searchPlaceholder": "Αναζήτηση εργασιών...",
+			"searchPrompt": "Πληκτρολογήστε για αναζήτηση εργασιών",
+			"parentIndicator": "Δευτερεύουσα εργασία της {{title}}"
 		},
 		"properties": {
 			"title": "Ιδιότητες",
@@ -3586,10 +3659,7 @@
 		"backlog": {
 			"pageTitle": "Backlog του {{name}}",
 			"noTasksToMove": "Δεν υπάρχουν προγραμματισμένες εργασίες για μετακίνηση",
-			"moveAllConfirm": "Να μετακινηθούν και οι {{count}} προγραμματισμένες εργασίες στο Προς υλοποίηση;",
-			"moveAllSuccess": "Μετακινήθηκαν {{count}} εργασίες στο Προς υλοποίηση",
 			"plan": "Προγραμματισμός",
-			"moveAllTooltip": "Μετακίνηση όλων των προγραμματισμένων στο Προς υλοποίηση",
 			"moveAll": "Μετακίνηση όλων",
 			"addTask": "Προσθήκη εργασίας",
 			"sections": {
@@ -3601,7 +3671,12 @@
 				"dueThisWeek": "Λήγει αυτή την εβδομάδα",
 				"dueNextWeek": "Λήγει την επόμενη εβδομάδα",
 				"noDueDate": "Χωρίς ημερομηνία λήξης"
-			}
+			},
+			"moveAllToColumnConfirm": "Να μετακινηθούν όλες οι προγραμματισμένες εργασίες ({{count}}) στη στήλη «{{column}}»;",
+			"moveAllToColumnSuccess": "Οι εργασίες ({{count}}) μετακινήθηκαν στη στήλη «{{column}}»",
+			"moveAllToBoardTooltip": "Μετακίνηση όλων των προγραμματισμένων εργασιών στον πίνακα",
+			"noOpenColumn": "Πριν μετακινήσετε εργασίες, προσθέστε στον πίνακα μια ανοιχτή στήλη με μοναδική κατάσταση.",
+			"moveAllChanged": "Το backlog ή η στήλη προορισμού άλλαξε. Ελέγξτε το backlog και δοκιμάστε ξανά."
 		},
 		"sort": {
 			"direction": "Κατεύθυνση",
@@ -3623,7 +3698,8 @@
 				"priority": "Προτεραιότητα",
 				"assignee": "Ανατεθειμένος",
 				"dueDate": "Ημερομηνία λήξης",
-				"labels": "Ετικέτες"
+				"labels": "Ετικέτες",
+				"project": "Project"
 			},
 			"operators": {
 				"isAnyOf": "είναι ένα από",
@@ -3636,7 +3712,11 @@
 			},
 			"allCustomFieldValues": "All values",
 			"noCustomFieldValues": "No custom field values",
-			"noValuesUsedYet": "No values used yet"
+			"noValuesUsedYet": "No values used yet",
+			"moreMembers_one": "{{count}} more person",
+			"moreMembers_other": "{{count}} more people",
+			"quickFilterLabel": "Filter by assignee",
+			"unassigned": "Unassigned"
 		},
 		"gantt": {
 			"searchPlaceholder": "Αναζήτηση προγραμματισμένων αιτημάτων...",
@@ -3777,6 +3857,8 @@
 			}
 		},
 		"calendar": {
+			"wrapTaskTitles": "Wrap task titles",
+			"showAllTasks": "Show all tasks per day",
 			"dayTasksAriaLabel": "Εμφάνιση όλων των εργασιών για {{date}}",
 			"moreTasks": "+{{count}} ακόμη",
 			"nextMonth": "Επόμενος μήνας",
@@ -3929,6 +4011,8 @@
 		},
 		"pageTitle": "Προσκλήσεις",
 		"pendingInvitations": "Εκκρεμείς προσκλήσεις",
+		"accept": "Αποδοχή",
+		"decline": "Απόρριψη",
 		"acceptSubtitle": "Αποδεχτείτε προσκλήσεις για να συμμετάσχετε σε χώρους εργασίας",
 		"noPendingTitle": "Δεν υπάρχουν εκκρεμείς προσκλήσεις",
 		"noPendingDescription": "Δεν έχετε καμία εκκρεμή πρόσκληση για χώρο εργασίας αυτή τη στιγμή.",
@@ -4068,6 +4152,19 @@
 			"manage": "Manage workspaces",
 			"otherWorkspaces": "Go to workspaces",
 			"title": "Workspace archived"
+		},
+		"tasks": {
+			"empty": "No open tasks",
+			"emptyDescription": "Tasks from every project you can see in this workspace show up here.",
+			"emptyFiltered": "No tasks match the current filters.",
+			"loadError": "Tasks couldn't be loaded.",
+			"moveFailed": "The task could not be moved.",
+			"moveNotAvailable": "{{project}} has no \"{{column}}\" column. Open the task to change its status.",
+			"pageTitle": "Tasks",
+			"retry": "Retry",
+			"showCompleted": "Show completed tasks",
+			"allWorkspaces": "All workspaces",
+			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
 		}
 	},
 	"team": {
@@ -4402,132 +4499,6 @@
 			"composeLinkDescription": "The maintained compose.yml with persistent storage and health checks.",
 			"startLink": "Start and verify the services",
 			"startLinkDescription": "Start the stack, inspect its status, and check that the application is available."
-		},
-		"homepage": {
-			"agent": {
-				"automate": {
-					"description": "Write rules in plain language that run on a schedule or when something happens, like a pull request merging.",
-					"title": "Automate"
-				},
-				"code": {
-					"description": "Hand a task to the agent. It works in your repository’s GitHub Actions and opens a pull request.",
-					"title": "Code"
-				},
-				"description": "Kaneo’s agent plans work, rebalances the week and drafts updates. Every change waits for your review, and you can undo it anytime.",
-				"imageAlt": "The Kaneo agent panel next to a board, proposing to reassign one task and move another task’s due date, waiting for review.",
-				"models": {
-					"description": "Off by default when you self-host. Turn it on with your own OpenRouter key and choose which models your team can use.",
-					"title": "Your models, your key"
-				},
-				"plan": {
-					"description": "Turn meeting notes, images or a PDF into tasks with subtasks and dates. Mention any task or project with @.",
-					"title": "Plan"
-				},
-				"title": "Ask for the change. Review it. Apply it."
-			},
-			"boardAlt": "A Kaneo project board with To Do, In Progress, In Review and Done columns.",
-			"closingTitle": "Get your team back to the work.",
-			"docs": "Docs",
-			"faq": {
-				"agentsAnswer": "Yes. Kaneo provides an MCP server through the @kaneo/mcp package and an HTTP endpoint. Compatible clients can read and update tasks with an API key, subject to workspace permissions.",
-				"hostingAnswer": "Yes. Kaneo is MIT licensed and free to self-host, with single sign-on included. Run it alongside PostgreSQL with Docker Compose, or deploy with the official Helm chart. You manage infrastructure, updates, and backups.",
-				"hostingQuestion": "Is Kaneo free to self-host?",
-				"planningAnswer": "Yes. Gantt and calendar views sit alongside boards, lists, and backlog planning. Use start and due dates to plan work on a timeline.",
-				"ssoAnswer": "Yes. The free self-hosted build supports Google, GitHub, Discord, and custom OAuth/OIDC providers, without a separate paid edition."
-			},
-			"features": {
-				"dependencies": {
-					"description": "Connect blockers, follow dependencies, and keep related work close.",
-					"title": "See what’s holding things up."
-				},
-				"description": "Boards, backlog, Gantt and calendar views, custom fields and time tracking. Only what a team actually uses.",
-				"example": {
-					"blocks": "blocks",
-					"copyReview": "Review the copy",
-					"description": "Update the copy and check the layout before the next release.",
-					"done": "Done",
-					"high": "High",
-					"inProgress": "In Progress",
-					"merged": "Merged",
-					"mobileReview": "Check the mobile layout",
-					"progress": "1 of 2 subtasks complete",
-					"publish": "Publish the new homepage",
-					"pullRequest": "Update homepage copy",
-					"review": "In Review",
-					"todo": "To Do"
-				},
-				"subtasks": {
-					"description": "Break work into subtasks, assign each one, and track progress without losing the original brief.",
-					"title": "Big tasks. Clear next steps."
-				},
-				"sync": {
-					"description": "Issues and labels sync both ways. Linked pull requests move tasks through review to done as your code is opened and merged.",
-					"title": "From pull request to done."
-				},
-				"timeline": {
-					"description": "Gantt and calendar views use the same tasks as your board. Set start and due dates to see the plan over time.",
-					"title": "Plan on a board, a list or a timeline."
-				},
-				"title": "Every detail stays with the work."
-			},
-			"footer": {
-				"cloud": "Kaneo Cloud",
-				"contributing": "Contributing",
-				"features": "Features",
-				"legal": "Legal",
-				"license": "License",
-				"press": "Press",
-				"privacy": "Privacy",
-				"sponsor": "Sponsor",
-				"support": "Support",
-				"tagline": "Open-source project management that doesn’t become the project.",
-				"terms": "Terms"
-			},
-			"founderQuote": "I believe the best tools are invisible. They should amplify your team’s natural workflow, not force you to adapt to theirs.",
-			"founderRole": "Creator of Kaneo",
-			"getStarted": "Get started",
-			"hosting": {
-				"commandNote": "then open http://localhost:5173",
-				"description": "Deploy with Docker Compose or the official Helm chart and keep your workspace on infrastructure you control. Single sign-on is included for free.",
-				"guide": "Read the installation guide",
-				"sourceDescription": "Read the source, report an issue, or contribute a change. Kaneo is MIT licensed and developed in the open on GitHub.",
-				"sourceLink": "View the source",
-				"sourceTitle": "The code is open, too.",
-				"title": "Run it on your own server."
-			},
-			"integrations": {
-				"description": "Sync issues with your repository and post updates where your team already talks.",
-				"discord": "Send task activity to a Discord channel.",
-				"gitea": "Connect your Gitea server for issue sync and workflow automation.",
-				"github": "Sync issues and comments, link pull requests, and automate task status.",
-				"gitlab": "Connect GitLab.com or your own instance to sync issues and track merge requests.",
-				"mattermost": "Connect an incoming webhook on your Mattermost instance.",
-				"notifications": "Team notifications",
-				"repositories": "Repositories",
-				"slack": "Post task updates to a channel through an incoming webhook.",
-				"telegram": "Send updates through a bot to a chat, group, channel, or topic.",
-				"title": "Connect the tools your team already uses."
-			},
-			"lead": "Kaneo 3 brings a cleaner interface and an agent that works alongside your team. Open source, and free to self-host.",
-			"primaryNavigation": "Main navigation",
-			"selfHost": "Self-host Kaneo",
-			"signIn": "Sign in",
-			"worksWith": "Works with",
-			"notFound": "Page not found"
-		},
-		"interior": {
-			"blogLead": "Reviews, comparisons, and practical advice from the team that builds Kaneo.",
-			"blogTitle": "Kaneo blog",
-			"communityLead": "Open-source tools built and maintained by the Kaneo community.",
-			"communityTitle": "Community projects",
-			"comparisonsLead": "Compare Kaneo with other project management tools by price, license, hosting, and features.",
-			"comparisonsNavigation": "Comparison groups",
-			"comparisonsTitle": "How Kaneo compares",
-			"guidesLead": "Find a tool, plan a project, set up a workflow, or run your own project tracker.",
-			"guidesNavigation": "Guide topics",
-			"guidesTitle": "Project management guides",
-			"pricingLead": "Try Kaneo Cloud free for 14 days. No credit card required.",
-			"pricingTitle": "Kaneo pricing"
 		}
 	},
 	"mobile": {
@@ -4542,6 +4513,7 @@
 		"errors": {
 			"notSignedIn": "Δεν έχετε συνδεθεί",
 			"unreachable": "Δεν είναι δυνατή η σύνδεση με τον διακομιστή. Ελέγξτε τη σύνδεσή σας και τη διεύθυνση του διακομιστή.",
+			"httpsRequired": "Χρησιμοποίησε διεύθυνση HTTPS για ασφαλή σύνδεση.",
 			"sessionExpired": "Η συνεδρία σας έληξε. Συνδεθείτε ξανά.",
 			"forbidden": "Δεν έχετε δικαίωμα για αυτή την ενέργεια.",
 			"notFound": "Δεν βρέθηκε.",
@@ -4554,6 +4526,7 @@
 			"deviceFailed": "Η σύνδεση συσκευής απέτυχε (HTTP {{status}}).",
 			"apiKeyRejected": "Το κλειδί API απορρίφθηκε.",
 			"signInRejected": "Ο διακομιστής δεν αποδέχτηκε τη σύνδεση.",
+			"unsupportedImage": "Αυτή η μορφή εικόνας δεν υποστηρίζεται. Επιλέξτε άλλη εικόνα.",
 			"uploadFailed": "Η μεταφόρτωση απέτυχε ({{status}})"
 		},
 		"signIn": {
@@ -4563,7 +4536,7 @@
 			"captcha": "Αυτός ο διακομιστής απαιτεί έλεγχο μέσω προγράμματος περιήγησης για αυτό το βήμα. Χρησιμοποιήστε το «Συνέχεια στο πρόγραμμα περιήγησης».",
 			"invalidClient": "Αυτός ο διακομιστής δεν επιτρέπει σύνδεση συσκευής. Ζητήστε από τον διαχειριστή να προσθέσει το «kaneo-cli» στο DEVICE_AUTH_CLIENT_IDS ή συνδεθείτε με κωδικό πρόσβασης ή κλειδί API.",
 			"serverAddress": "Διεύθυνση διακομιστή",
-			"serverAddressHint": "Η διεύθυνση όπου ανοίγετε το Kaneo. Χρησιμοποιήστε http:// για διακομιστές χωρίς TLS. Αν το API τρέχει σε άλλο host, εισαγάγετε τη διεύθυνση του API.",
+			"serverAddressHint": "Πληκτρολόγησε τη διεύθυνση HTTPS του Kaneo. Αν το API βρίσκεται σε άλλον διακομιστή, χρησιμοποίησε τη διεύθυνση HTTPS του API.",
 			"connect": "Σύνδεση",
 			"recent": "Πρόσφατα",
 			"change": "Αλλαγή",
@@ -5050,6 +5023,10 @@
 				"unassigned": "αφαίρεσε τον ανατεθειμένο",
 				"dueDateSet": "όρισε την ημερομηνία λήξης σε {{date}}",
 				"dueDateRemoved": "αφαίρεσε την ημερομηνία λήξης",
+				"customFieldSet": "όρισε το πεδίο «{{field}}» σε «{{to}}»",
+				"customFieldChanged": "άλλαξε το πεδίο «{{field}}» από «{{from}}» σε «{{to}}»",
+				"customFieldCleared": "καθάρισε το πεδίο «{{field}}» (πριν ήταν «{{from}}»)",
+				"customFieldUpdated": "ενημέρωσε ένα προσαρμοσμένο πεδίο",
 				"renamed": "τη μετονόμασε σε «{{title}}»",
 				"titleChanged": "άλλαξε τον τίτλο",
 				"descriptionChanged": "ενημέρωσε την περιγραφή",

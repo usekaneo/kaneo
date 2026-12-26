@@ -1,3 +1,4 @@
+import { isComposing } from "@/lib/is-composing";
 import type { ShortcutCategory } from "./catalog";
 import { type Binding, type KeyCombo, matchesCombo } from "./key-combo";
 import { isMacPlatform } from "./platform";
@@ -20,7 +21,7 @@ const CONTROL_KEYS = new Set(["enter", "space"]);
 const POPUP =
   "[role='dialog'], [role='alertdialog'], [role='menu'], [role='listbox']";
 
-export type ShortcutListing = {
+type ShortcutListing = {
   label: string;
   keys: readonly string[];
   category: ShortcutCategory;
@@ -28,7 +29,7 @@ export type ShortcutListing = {
 
 export type ListedShortcut = ShortcutListing & { id: string };
 
-export type ShortcutRegistration = {
+type ShortcutRegistration = {
   id?: string;
   bindings: Binding[];
   scope: ShortcutScope;
@@ -111,7 +112,7 @@ export function createShortcutRegistry(isMac: boolean, sequenceTimeout = 2000) {
     binding[0].mod || binding[0].ctrl || binding[0].alt;
 
   const handleKeyDown = (event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.isComposing) return false;
+    if (event.defaultPrevented || isComposing(event)) return false;
     if (MODIFIER_KEYS.has(event.key)) return false;
 
     const editable = isEditableTarget(event.target);
@@ -234,7 +235,5 @@ export function createShortcutRegistry(isMac: boolean, sequenceTimeout = 2000) {
     },
   };
 }
-
-export type ShortcutRegistry = ReturnType<typeof createShortcutRegistry>;
 
 export const shortcutRegistry = createShortcutRegistry(isMacPlatform());

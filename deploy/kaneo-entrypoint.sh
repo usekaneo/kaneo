@@ -36,7 +36,31 @@ cleanup() {
   fi
 }
 
-trap cleanup EXIT INT TERM
+stop_gracefully() {
+  # Do not let a second signal or the EXIT trap fast-stop the draining proxy.
+  trap '' INT TERM
+  trap - EXIT
+  if [ -n "$nginx_pid" ] && kill -QUIT "$nginx_pid" 2>/dev/null; then
+    # Let nginx finish buffering and forward accepted uploads. Waiting for
+    # nginx to exit would block the API drain on open WebSockets.
+    sleep 0.5
+  fi
+  if [ -n "$api_pid" ]; then
+    kill -TERM "$api_pid" 2>/dev/null || true
+  fi
+
+  status=0
+  if [ -n "$api_pid" ]; then
+    wait "$api_pid" || status=$?
+  fi
+  if [ -n "$nginx_pid" ]; then
+    wait "$nginx_pid" || status=$?
+  fi
+  exit "$status"
+}
+
+trap cleanup EXIT
+trap stop_gracefully INT TERM
 
 # Derive KANEO_API_URL from KANEO_CLIENT_URL if not explicitly set
 client_url_trimmed="$(printf '%s' "${KANEO_CLIENT_URL:-}" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
@@ -70,7 +94,8 @@ fi
 if [ -z "${AUTH_SECRET:-}" ] && [ -n "${AUTH_SECRET_FILE:-}" ]; then
   check_file_secret AUTH_SECRET_FILE "$AUTH_SECRET_FILE"
 elif [ -z "${AUTH_SECRET:-}" ]; then
-  export AUTH_SECRET="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("hex"))')"
+  AUTH_SECRET="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("hex"))')"
+  export AUTH_SECRET
   echo "WARNING: AUTH_SECRET not set — generated a random secret for this session."
   echo "WARNING: Set AUTH_SECRET in your .env to persist sessions across restarts."
 fi
@@ -91,51 +116,24 @@ until wget -Y off --spider --quiet http://127.0.0.1:1337/api/health 2>/dev/null;
 done
 echo "API is ready"
 
-nginx -e /dev/stderr -g "daemon off;" &
+# Allow 500ms for uploads, 9s for the API and 250ms for final responses.
+nginx -e /dev/stderr -g "daemon off; worker_shutdown_timeout 9750ms;" &
 nginx_pid=$!
 
-while kill -0 "$api_pid" 2>/dev/null && kill -0 "$nginx_pid" 2>/dev/null; do
-  sleep 1
+# Report the first observed exit, even if stopping its peer also fails.
+stop_after_exit() {
+  status=0
+  wait "$1" || status=$?
+  kill "$2" 2>/dev/null || true
+  wait "$2" || true
+  trap - EXIT
+  exit "$status"
+}
+
+while :; do
+  kill -0 "$api_pid" 2>/dev/null || stop_after_exit "$api_pid" "$nginx_pid"
+  kill -0 "$nginx_pid" 2>/dev/null || stop_after_exit "$nginx_pid" "$api_pid"
+  # The shell can interrupt wait immediately to handle a stop signal.
+  sleep 1 &
+  wait "$!"
 done
-
-first_failed_pid=""
-first_failed_status=""
-api_status=""
-nginx_status=""
-
-if ! kill -0 "$api_pid" 2>/dev/null; then
-  wait "$api_pid" || api_status=$?
-  api_status=${api_status:-0}
-  first_failed_pid="$api_pid"
-  first_failed_status="$api_status"
-fi
-
-if [ -z "$first_failed_pid" ] && ! kill -0 "$nginx_pid" 2>/dev/null; then
-  wait "$nginx_pid" || nginx_status=$?
-  nginx_status=${nginx_status:-0}
-  first_failed_pid="$nginx_pid"
-  first_failed_status="$nginx_status"
-fi
-
-cleanup
-
-if [ "$first_failed_pid" != "$api_pid" ]; then
-  wait "$api_pid" || api_status=$?
-fi
-
-if [ "$first_failed_pid" != "$nginx_pid" ]; then
-  wait "$nginx_pid" || nginx_status=$?
-fi
-
-api_status=${api_status:-0}
-nginx_status=${nginx_status:-0}
-
-if [ -n "$first_failed_status" ]; then
-  exit "$first_failed_status"
-fi
-
-if [ "$api_status" -ne 0 ]; then
-  exit "$api_status"
-fi
-
-exit "$nginx_status"

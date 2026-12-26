@@ -1,5 +1,4 @@
 import { resumeLabelChanges } from "../../sync/resume-label-changes";
-import { isPendingLabelDeletionError } from "../../../label/is-pending-label-deletion-error";
 import {
   labelReadDeadline,
   syncLabelFieldsFromIssue,
@@ -18,12 +17,9 @@ import {
   findExternalLink,
   updateExternalLink,
 } from "../../github/services/link-manager";
-import {
-  findAllIntegrationsByGiteaRepo,
-  repoOwnerLogin,
-} from "../services/integration-lookup";
+import { findAllIntegrationsByGiteaRepo } from "../services/integration-lookup";
 import { isSystemLabelName } from "../utils/system-labels";
-import { baseUrlFromRepositoryHtmlUrl } from "../utils/webhook-repo";
+import type { GiteaWebhookRepository } from "../utils/webhook-repo";
 
 type IssueLabeledPayload = {
   action: string;
@@ -35,11 +31,7 @@ type IssueLabeledPayload = {
     name: string;
     color: string;
   };
-  repository: {
-    owner: { login?: string; username?: string };
-    name: string;
-    html_url: string;
-  };
+  repository: GiteaWebhookRepository;
 };
 
 /** Non-system labels from a Gitea issue (used when action is label_updated). */
@@ -138,174 +130,151 @@ export async function handleGiteaIssueLabeled(
 ) {
   const { issue, repository, label: addedLabel } = payload;
 
-  const baseUrl = baseUrlFromRepositoryHtmlUrl(repository.html_url);
-  if (!baseUrl) return;
-
-  const owner = repoOwnerLogin(repository);
   const integrations = await findAllIntegrationsByGiteaRepo(
-    baseUrl,
-    owner,
-    repository.name,
+    repository,
     integrationId,
   );
   const deadline = labelReadDeadline();
 
   for (const integration of integrations) {
-    try {
-      const existingLink = await findExternalLink(
-        integration.id,
-        "issue",
-        issue.number.toString(),
+    const existingLink = await findExternalLink(
+      integration.id,
+      "issue",
+      issue.number.toString(),
+    );
+
+    if (!existingLink) {
+      const fullIssue = issue as typeof issue &
+        Partial<Parameters<typeof handleGiteaIssueOpened>[0]["issue"]>;
+      if (
+        ["label_updated", "labeled"].includes(payload.action) &&
+        readSyncRules(integration.config)?.incoming.mode === "labels" &&
+        acceptsIssue(integration.config, issue.labels) &&
+        fullIssue.title &&
+        fullIssue.html_url
+      ) {
+        await handleGiteaIssueOpened(
+          payload as Parameters<typeof handleGiteaIssueOpened>[0],
+          integration.id,
+        );
+      }
+      continue;
+    }
+
+    const fieldEvent = !addedLabel || isSystemLabelName(addedLabel.name);
+    // label_updated has no single label, so it always reads the issue.
+    // Status and priority never come from this payload's label snapshot.
+    if (fieldEvent)
+      await syncLabelFieldsFromIssue(
+        integration,
+        existingLink,
+        undefined,
+        deadline,
       );
 
-      if (!existingLink) {
-        const fullIssue = issue as typeof issue &
-          Partial<Parameters<typeof handleGiteaIssueOpened>[0]["issue"]>;
-        if (
-          ["label_updated", "labeled"].includes(payload.action) &&
-          readSyncRules(integration.config)?.incoming.mode === "labels" &&
-          acceptsIssue(integration.config, issue.labels) &&
-          fullIssue.title &&
-          fullIssue.html_url
-        ) {
-          await handleGiteaIssueOpened(
-            payload as Parameters<typeof handleGiteaIssueOpened>[0],
-            integration.id,
+    await withIntegrationLink(
+      existingLink,
+      integration,
+      async (db, afterCommit, existingLink) => {
+        const names = (issue.labels ?? []).flatMap((label) => {
+          const name = typeof label === "string" ? label : label.name;
+          return name ? [name] : [];
+        });
+        const changes = resumeLabelChanges(existingLink, names);
+        if (changes.baseline && issue.labels !== undefined)
+          await updateExternalLink(
+            existingLink.id,
+            { metadata: { syncResumeLabelBaseline: names } },
+            db,
           );
-        }
-        continue;
-      }
-
-      const fieldEvent = !addedLabel || isSystemLabelName(addedLabel.name);
-      // label_updated has no single label, so it always reads the issue.
-      // Status and priority never come from this payload's label snapshot.
-      if (fieldEvent)
-        await syncLabelFieldsFromIssue(
-          integration,
-          existingLink,
-          undefined,
-          deadline,
-        );
-
-      await withIntegrationLink(
-        existingLink,
-        integration,
-        async (db, afterCommit, existingLink) => {
-          const names = (issue.labels ?? []).flatMap((label) => {
-            const name = typeof label === "string" ? label : label.name;
-            return name ? [name] : [];
-          });
-          const changes = resumeLabelChanges(existingLink, names);
-          if (changes.baseline && issue.labels !== undefined)
-            await updateExternalLink(
-              existingLink.id,
-              { metadata: { syncResumeLabelBaseline: names } },
-              db,
-            );
-          if (payload.action === "label_updated") {
-            if (issue.labels === undefined) {
-              return;
-            }
-
-            const task = await db.query.taskTable.findFirst({
-              where: linkedTaskScope(
-                existingLink.taskId,
-                integration.projectId,
-              ),
-              with: {
-                project: true,
-              },
-            });
-            if (task?.project?.workspaceId) {
-              await syncGiteaLabelsToTask(
-                existingLink.taskId,
-                task.project.workspaceId,
-                giteaLabelsForSync(issue.labels),
-                db,
-                changes.baseline,
-              );
-              afterCommit(() =>
-                publishEvent("task.labels_updated", {
-                  projectId: integration.projectId,
-                  taskId: existingLink.taskId,
-                }),
-              );
-            }
+        if (payload.action === "label_updated") {
+          if (issue.labels === undefined) {
             return;
           }
 
-          if (!addedLabel || fieldEvent) return;
-
-          if (payload.action === "labeled") {
-            const task = await db.query.taskTable.findFirst({
-              where: linkedTaskScope(
-                existingLink.taskId,
-                integration.projectId,
-              ),
-              with: {
-                project: true,
-              },
-            });
-
-            if (task?.project?.workspaceId) {
-              const existingLabel = await db.query.labelTable.findFirst({
-                where: (table, { and, eq: e }) =>
-                  and(
-                    e(table.workspaceId, task.project.workspaceId),
-                    e(table.name, addedLabel.name),
-                    e(table.taskId, task.id),
-                  ),
-              });
-
-              if (!existingLabel) {
-                const color = addedLabel.color
-                  ? `#${addedLabel.color.replace(/^#/, "")}`
-                  : "#6B7280";
-                await db
-                  .insert(labelTable)
-                  .values({
-                    name: addedLabel.name,
-                    color,
-                    taskId: task.id,
-                    workspaceId: task.project.workspaceId,
-                  })
-                  .onConflictDoNothing({
-                    target: [labelTable.taskId, labelTable.name],
-                  });
-              }
-            }
+          const task = await db.query.taskTable.findFirst({
+            where: linkedTaskScope(existingLink.taskId, integration.projectId),
+            with: {
+              project: true,
+            },
+          });
+          if (task?.project?.workspaceId) {
+            await syncGiteaLabelsToTask(
+              existingLink.taskId,
+              task.project.workspaceId,
+              giteaLabelsForSync(issue.labels),
+              db,
+              changes.baseline,
+            );
+            afterCommit(() =>
+              publishEvent("task.labels_updated", {
+                projectId: integration.projectId,
+                taskId: existingLink.taskId,
+              }),
+            );
           }
+          return;
+        }
 
-          if (payload.action === "unlabeled") {
-            const labelsToDelete = await db.query.labelTable.findMany({
+        if (!addedLabel || fieldEvent) return;
+
+        if (payload.action === "labeled") {
+          const task = await db.query.taskTable.findFirst({
+            where: linkedTaskScope(existingLink.taskId, integration.projectId),
+            with: {
+              project: true,
+            },
+          });
+
+          if (task?.project?.workspaceId) {
+            const existingLabel = await db.query.labelTable.findFirst({
               where: (table, { and, eq: e }) =>
                 and(
-                  e(table.taskId, existingLink.taskId),
+                  e(table.workspaceId, task.project.workspaceId),
                   e(table.name, addedLabel.name),
+                  e(table.taskId, task.id),
                 ),
             });
 
-            for (const label of labelsToDelete) {
-              await db.delete(labelTable).where(eq(labelTable.id, label.id));
+            if (!existingLabel) {
+              const color = addedLabel.color
+                ? `#${addedLabel.color.replace(/^#/, "")}`
+                : "#6B7280";
+              await db
+                .insert(labelTable)
+                .values({
+                  name: addedLabel.name,
+                  color,
+                  taskId: task.id,
+                  workspaceId: task.project.workspaceId,
+                })
+                .onConflictDoNothing({
+                  target: [labelTable.taskId, labelTable.name],
+                });
             }
           }
-          afterCommit(() =>
-            publishEvent("task.labels_updated", {
-              projectId: integration.projectId,
-              taskId: existingLink.taskId,
-            }),
-          );
-        },
-      );
-    } catch (error) {
-      // A rejected assignment must not acknowledge the webhook as successful.
-      if (isPendingLabelDeletionError(error)) throw error;
-      console.error("Gitea issue_labeled handler failed for integration", {
-        integrationId: integration.id,
-        issueNumber: issue.number,
-        repository: `${owner}/${repository.name}`,
-        error,
-      });
-    }
+        }
+
+        if (payload.action === "unlabeled") {
+          const labelsToDelete = await db.query.labelTable.findMany({
+            where: (table, { and, eq: e }) =>
+              and(
+                e(table.taskId, existingLink.taskId),
+                e(table.name, addedLabel.name),
+              ),
+          });
+
+          for (const label of labelsToDelete) {
+            await db.delete(labelTable).where(eq(labelTable.id, label.id));
+          }
+        }
+        afterCommit(() =>
+          publishEvent("task.labels_updated", {
+            projectId: integration.projectId,
+            taskId: existingLink.taskId,
+          }),
+        );
+      },
+    );
   }
 }

@@ -6,7 +6,6 @@ import { handleTaskDescriptionChanged } from "./events/task-description-changed"
 import { handleTaskPriorityChanged } from "./events/task-priority-changed";
 import { handleTaskStatusChanged } from "./events/task-status-changed";
 import { handleTaskTitleChanged } from "./events/task-title-changed";
-import { setupWebhookHandlers } from "./webhook-handler";
 
 export const githubPlugin: IntegrationPlugin = {
   type: "github",
@@ -19,7 +18,3 @@ export const githubPlugin: IntegrationPlugin = {
   onTaskCommentCreated: handleTaskCommentCreated,
   validateConfig: validateGitHubConfig,
 };
-
-export function initializeGitHubPlugin() {
-  setupWebhookHandlers();
-}

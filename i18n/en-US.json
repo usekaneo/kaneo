@@ -111,6 +111,7 @@
 				"title": "New Task",
 				"description": "Create a new task by providing a title, description, and other details.",
 				"statusLoadError": "Project statuses couldn’t be loaded.",
+				"statusChangedError": "The selected status is unavailable or has changed. Choose a status again.",
 				"taskTitlePlaceholder": "Task title",
 				"descriptionPlaceholder": "Add a description for your task...",
 				"chooseProjectForImages": "Choose a project before uploading images.",
@@ -118,6 +119,9 @@
 				"successCreated": "Task created successfully",
 				"successUpdated": "Task updated successfully",
 				"createError": "Failed to create task",
+				"retryChangeTitle": "Start a new subtask attempt?",
+				"retryChangeDescription": "The previous subtask may already have been created or may still be processing. Starting a new attempt can create a duplicate. Check the board first.",
+				"retryChangeConfirm": "Continue editing",
 				"priority": "Priority",
 				"statusFallback": "In Progress",
 				"startDate": "Start date",
@@ -1084,7 +1088,7 @@
 			"webhookSecretHintOptional": "Kaneo signs the request body when a secret is set.",
 			"connectWebhook": "Connect webhook",
 			"eventPreferencesTitle": "Notify me about",
-			"eventPreferencesDescription": "Your own comments, mentions, and status changes never notify you.",
+			"eventPreferencesDescription": "You won’t get notifications for your own assignments, comments, mentions, or status changes.",
 			"eventTaskAssignments": "Assignments",
 			"eventComments": "Comments and mentions",
 			"eventCommentsHint": "New comments on your tasks, and anyone who @mentions you.",
@@ -1127,7 +1131,7 @@
 			"reminderLeadTimeUnitDaysBefore_one": "day before",
 			"reminderLeadTimeUnitDaysBefore_other": "days before",
 			"channelsTitle": "Channels",
-			"channelsDescription": "Notifications always show in Kaneo. Connect a channel to get them somewhere else too.",
+			"channelsDescription": "To get notifications outside Kaneo, connect a channel and set up your workspaces below.",
 			"statusOn": "On",
 			"emailToggleLabel": "Send notifications by email",
 			"connect": "Connect",
@@ -1142,7 +1146,7 @@
 			"disconnectDescription": "Notifications stop going to {{channel}}, and its saved settings are removed.",
 			"disconnecting": "Disconnecting...",
 			"workspacesTitle": "Workspaces",
-			"workspacesDescription": "Choose which workspaces and projects can use your channels.",
+			"workspacesDescription": "To get notifications outside Kaneo, choose channels and save a rule for each workspace.",
 			"statusSending": "Sending",
 			"onlyInKaneo": "Only in Kaneo",
 			"projectCount_one": "{{count}} project",
@@ -1498,6 +1502,8 @@
 			},
 			"validation": {
 				"nameRequired": "Role name is required",
+				"noCommas": "Role name may not contain commas",
+				"nameTooLong": "Role name must be 64 characters or fewer",
 				"nameExists": "A role with this name already exists",
 				"permissionRequired": "At least one permission must be selected"
 			},
@@ -1908,7 +1914,45 @@
 			"moveDialogDescription": "Tasks assigned to people outside the new workspace become unassigned, and notification subscriptions for this project are cleared.",
 			"moving": "Moving..."
 		},
+		"tangledIntegration": {
+			"instructions": "Choose a spindle in Tangled, then create a signed webhook using the URL below. The Kaneo API must be publicly reachable without redirects. Pull request events are not linked automatically.",
+			"webhookUrl": "Webhook URL",
+			"baseUrl": "Tangled read API origin",
+			"repositoryDid": "Repository DID",
+			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID.",
+			"repositoryId": "Webhook repository identity (owner DID/name)",
+			"repositoryUrl": "Repository URL",
+			"secret": "Webhook secret",
+			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
+			"branchPattern": "Branch naming pattern",
+			"active": "Enable this connection",
+			"connect": "Connect Tangled",
+			"saved": "Tangled connection saved",
+			"saveError": "Could not save the Tangled connection. Check the repository identity and read API, then retry.",
+			"removed": "Tangled connection removed",
+			"removeError": "Could not disconnect Tangled. Try again.",
+			"disconnectTitle": "Disconnect Tangled?",
+			"disconnectDescription": "This removes the connection and its managed links. Manual links and tasks remain.",
+			"loadError": "Could not load the Tangled connection.",
+			"retry": "Retry",
+			"outcomeLoading": "Loading the latest delivery result…",
+			"outcomeError": "Could not load the latest delivery result.",
+			"outcomeEmpty": "No Tangled deliveries have been processed yet.",
+			"outcomes": {
+				"branchLinked": "A branch was linked to a task.",
+				"branchUnchanged": "The branch link is up to date.",
+				"branchMissing": "The branch no longer exists. Scheduled reconciliation removes its link.",
+				"branchUnmatched": "The branch name does not match this project's pattern.",
+				"branchConflict": "The branch is linked to a different task. Review the existing link.",
+				"taskNotFound": "No task matches the branch name.",
+				"tagIgnored": "Tag updates are not linked to tasks.",
+				"prUnsupported": "Pull request events cannot be linked automatically yet.",
+				"upstreamFailed": "Could not read the current branch from Tangled. Check the read API and retry.",
+				"repositoryChanged": "The repository identity changed. Verify and update the connection."
+			}
+		},
 		"projectIntegrations": {
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status.",
 			"turnedOffByAdmin": "Turned off by an administrator",
 			"pageTitle": "Integrations",
 			"title": "Integrations",
@@ -1935,7 +1979,9 @@
 			"statusPaused": "Paused",
 			"connect": "Connect",
 			"configure": "Configure",
-			"done": "Done"
+			"done": "Done",
+			"loadError": "Couldn't load this integration.",
+			"retry": "Retry"
 		},
 		"projectVisibility": {
 			"pageTitle": "Project Visibility",
@@ -2353,7 +2399,8 @@
 				"pr_opened": "Pull request opened",
 				"pr_merged": "Pull request merged",
 				"issue_opened": "Issue opened",
-				"issue_closed": "Issue closed"
+				"issue_closed": "Issue closed",
+				"issue_reopened": "Issue reopened"
 			},
 			"dontMove": "Don't move",
 			"emptyTitle": "No connected repositories",
@@ -2451,7 +2498,8 @@
 			"revokeConfirm": "Revoke feed",
 			"revoking": "Revoking…",
 			"emptyTitle": "No calendar feeds yet",
-			"emptyDescription": "Create a feed to see scheduled tasks in your calendar app."
+			"emptyDescription": "Create a feed to see scheduled tasks in your calendar app.",
+			"projectLabel": "{{name}} (project only)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {
@@ -2577,8 +2625,7 @@
 			"disconnect": "Disconnect",
 			"disconnecting": "Disconnecting…",
 			"disconnectTitle": "Disconnect {{provider}}?",
-			"disconnectDescription": "Kaneo stops posting to {{provider}} and removes the saved settings.",
-			"retry": "Retry"
+			"disconnectDescription": "Kaneo stops posting to {{provider}} and removes the saved settings."
 		},
 		"codeHosting": {
 			"browse": "Browse",
@@ -2603,14 +2650,12 @@
 			"importing": "Importing…",
 			"issuesSection": "Issues",
 			"lastImport": "Last import: {{imported}} created, {{updated}} updated, {{skipped}} skipped.",
-			"loadError": "Couldn't load this integration.",
 			"pausedHint": "Syncing is paused. Reconnect to resume.",
 			"projectSection": "Project",
 			"reconnect": "Reconnect",
 			"repositoryPathInvalid": "Enter the repository as owner/name.",
 			"repositoryPathLabel": "Repository",
 			"repositorySection": "Repository",
-			"retry": "Retry",
 			"saveToken": "Save token",
 			"showSecret": "Show secret",
 			"signInDescription": "Use a token that can read the project and its issues.",
@@ -2920,7 +2965,8 @@
 			"home": "Home",
 			"inbox": "Inbox",
 			"myTasks": "My tasks",
-			"invitePeople": "Invite people"
+			"invitePeople": "Invite people",
+			"tasks": "Tasks"
 		},
 		"projectList": {
 			"viewProject": "View Project",
@@ -2998,6 +3044,7 @@
 				"goToHome": "Go to home",
 				"goToInbox": "Go to inbox",
 				"goToMyTasks": "Go to my tasks",
+				"goToWorkspaceTasks": "Go to workspace tasks",
 				"goToProjects": "Go to projects",
 				"goToSettings": "Go to settings",
 				"goToTasks": "Go to tasks",
@@ -3133,7 +3180,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Task due soon",
-				"content": "{{taskTitle}} is due in {{leadTime}}"
+				"content": "{{taskTitle}} is due in {{leadTime}}",
+				"contentSoon": "{{taskTitle}} is due soon"
 			},
 			"task_overdue": {
 				"title": "Task overdue",
@@ -3177,6 +3225,10 @@
 		"clearedDueDate": "cleared the due date",
 		"setDueDate": "set due date to {{date}}",
 		"changedDueDate": "changed due date from {{from}} to {{to}}",
+		"setCustomField": "set “{{field}}” to “{{to}}”",
+		"changedCustomField": "changed “{{field}}” from “{{from}}” to “{{to}}”",
+		"clearedCustomField": "cleared “{{field}}” (was “{{from}}”)",
+		"updatedCustomField": "updated a custom field",
 		"changedTitle": "changed title from \"{{from}}\" to \"{{to}}\"",
 		"moved": "moved task from \"{{from}}\" to \"{{to}}\"",
 		"movedFromOtherProject": "moved task from another project to \"{{to}}\"",
@@ -3189,6 +3241,10 @@
 			"mustBeLoggedInToEdit": "You must be logged in to edit comments",
 			"updated": "Comment updated",
 			"failedToUpdate": "Failed to update comment",
+			"deleteTitle": "Delete comment?",
+			"deleteDescription": "This comment will be permanently deleted.",
+			"deleted": "Comment deleted",
+			"failedToDelete": "Failed to delete comment",
 			"edit": "Edit comment",
 			"editPlaceholder": "Edit comment...",
 			"save": "Save",
@@ -3326,6 +3382,10 @@
 			"openInFullPage": "Open in full page",
 			"titlePlaceholder": "Click to add a title",
 			"addDescription": "Add a description...",
+			"description": {
+				"showMore": "Show more",
+				"collapse": "Collapse"
+			},
 			"editor": {
 				"ariaLabel": "Task description editor",
 				"placeholder": "Write a description...",
@@ -3466,6 +3526,19 @@
 			"addAction": "Add",
 			"empty": "No subtasks yet",
 			"createError": "Failed to create subtask",
+			"create": "Create subtask",
+			"addExisting": "Link existing subtask",
+			"chooseParent": "Link parent task",
+			"parentIndicator": "Subtask of {{title}}",
+			"searchPlaceholder": "Search tasks...",
+			"searchPrompt": "Type to search tasks",
+			"searchError": "Failed to load tasks",
+			"loading": "Loading tasks...",
+			"linkError": "Failed to link task",
+			"unlink": "Unlink",
+			"removeChild": "Unlink subtask {{title}}",
+			"removeParent": "Unlink parent {{title}}",
+			"unlinkError": "Failed to unlink task",
 			"deleteSuccess": "Task deleted successfully",
 			"deleteError": "Failed to delete task",
 			"deleteDialogTitle": "Delete Task?",
@@ -3573,10 +3646,7 @@
 		"backlog": {
 			"pageTitle": "{{name}}'s backlog",
 			"noTasksToMove": "No planned tasks to move",
-			"moveAllConfirm": "Move all {{count}} planned tasks to To Do?",
-			"moveAllSuccess": "Moved {{count}} tasks to To Do",
 			"plan": "Plan",
-			"moveAllTooltip": "Move all planned tasks to To Do",
 			"moveAll": "Move all",
 			"addTask": "Add task",
 			"sections": {
@@ -3588,7 +3658,12 @@
 				"dueThisWeek": "Due this week",
 				"dueNextWeek": "Due next week",
 				"noDueDate": "No due date"
-			}
+			},
+			"moveAllToColumnConfirm": "Move all {{count}} planned tasks to {{column}}?",
+			"moveAllToColumnSuccess": "Moved {{count}} tasks to {{column}}",
+			"moveAllToBoardTooltip": "Move all planned tasks to the board",
+			"noOpenColumn": "Add an open board column with a unique status before moving tasks.",
+			"moveAllChanged": "The backlog or destination changed. Review the backlog and try again."
 		},
 		"sort": {
 			"direction": "Direction",
@@ -3613,8 +3688,13 @@
 				"priority": "Priority",
 				"assignee": "Assignee",
 				"dueDate": "Due date",
-				"labels": "Labels"
+				"labels": "Labels",
+				"project": "Project"
 			},
+			"unassigned": "Unassigned",
+			"quickFilterLabel": "Filter by assignee",
+			"moreMembers_one": "{{count}} more person",
+			"moreMembers_other": "{{count}} more people",
 			"operators": {
 				"isAnyOf": "is any of",
 				"includeAnyOf": "include any of",
@@ -3626,6 +3706,8 @@
 			}
 		},
 		"calendar": {
+			"wrapTaskTitles": "Wrap task titles",
+			"showAllTasks": "Show all tasks per day",
 			"pageTitle": "{{name}} / Calendar",
 			"title": "Calendar",
 			"previousMonth": "Previous month",
@@ -3929,6 +4011,8 @@
 		},
 		"pageTitle": "Invitations",
 		"pendingInvitations": "Pending Invitations",
+		"accept": "Accept",
+		"decline": "Decline",
 		"acceptSubtitle": "Accept invitations to join workspaces",
 		"noPendingTitle": "No pending invitations",
 		"noPendingDescription": "You don't have any pending workspace invitations at the moment.",
@@ -4068,6 +4152,19 @@
 			"description": "Contact an administrator to restore access.",
 			"otherWorkspaces": "Go to workspaces",
 			"manage": "Manage workspaces"
+		},
+		"tasks": {
+			"pageTitle": "Tasks",
+			"showCompleted": "Show completed tasks",
+			"allWorkspaces": "All workspaces",
+			"empty": "No open tasks",
+			"emptyDescription": "Tasks from every project you can see in this workspace show up here.",
+			"emptyFiltered": "No tasks match the current filters.",
+			"loadError": "Tasks couldn't be loaded.",
+			"retry": "Retry",
+			"moveNotAvailable": "{{project}} has no \"{{column}}\" column. Open the task to change its status.",
+			"moveFailed": "The task could not be moved.",
+			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
 		}
 	},
 	"team": {
@@ -4230,132 +4327,6 @@
 		"usageSpace": "Leave enough space around the logo to keep it clear and readable."
 	},
 	"landing": {
-		"interior": {
-			"pricingTitle": "Kaneo pricing",
-			"pricingLead": "Try Kaneo Cloud free for 14 days. No credit card required.",
-			"blogTitle": "Kaneo blog",
-			"blogLead": "Reviews, comparisons, and practical advice from the team that builds Kaneo.",
-			"guidesTitle": "Project management guides",
-			"guidesLead": "Find a tool, plan a project, set up a workflow, or run your own project tracker.",
-			"guidesNavigation": "Guide topics",
-			"comparisonsTitle": "How Kaneo compares",
-			"comparisonsLead": "Compare Kaneo with other project management tools by price, license, hosting, and features.",
-			"comparisonsNavigation": "Comparison groups",
-			"communityTitle": "Community projects",
-			"communityLead": "Open-source tools built and maintained by the Kaneo community."
-		},
-		"homepage": {
-			"lead": "Kaneo 3 brings a cleaner interface and an agent that works alongside your team. Open source, and free to self-host.",
-			"selfHost": "Self-host Kaneo",
-			"docs": "Docs",
-			"signIn": "Sign in",
-			"getStarted": "Get started",
-			"primaryNavigation": "Main navigation",
-			"notFound": "Page not found",
-			"worksWith": "Works with",
-			"boardAlt": "A Kaneo project board with To Do, In Progress, In Review and Done columns.",
-			"features": {
-				"title": "Every detail stays with the work.",
-				"description": "Boards, backlog, Gantt and calendar views, custom fields and time tracking. Only what a team actually uses.",
-				"subtasks": {
-					"title": "Big tasks. Clear next steps.",
-					"description": "Break work into subtasks, assign each one, and track progress without losing the original brief."
-				},
-				"sync": {
-					"title": "From pull request to done.",
-					"description": "Issues and labels sync both ways. Linked pull requests move tasks through review to done as your code is opened and merged."
-				},
-				"dependencies": {
-					"title": "See what’s holding things up.",
-					"description": "Connect blockers, follow dependencies, and keep related work close."
-				},
-				"timeline": {
-					"title": "Plan on a board, a list or a timeline.",
-					"description": "Gantt and calendar views use the same tasks as your board. Set start and due dates to see the plan over time."
-				},
-				"example": {
-					"publish": "Publish the new homepage",
-					"description": "Update the copy and check the layout before the next release.",
-					"copyReview": "Review the copy",
-					"mobileReview": "Check the mobile layout",
-					"pullRequest": "Update homepage copy",
-					"progress": "1 of 2 subtasks complete",
-					"high": "High",
-					"merged": "Merged",
-					"review": "In Review",
-					"done": "Done",
-					"inProgress": "In Progress",
-					"todo": "To Do",
-					"blocks": "blocks"
-				}
-			},
-			"agent": {
-				"title": "Ask for the change. Review it. Apply it.",
-				"description": "Kaneo’s agent plans work, rebalances the week and drafts updates. Every change waits for your review, and you can undo it anytime.",
-				"imageAlt": "The Kaneo agent panel next to a board, proposing to reassign one task and move another task’s due date, waiting for review.",
-				"plan": {
-					"title": "Plan",
-					"description": "Turn meeting notes, images or a PDF into tasks with subtasks and dates. Mention any task or project with @."
-				},
-				"code": {
-					"title": "Code",
-					"description": "Hand a task to the agent. It works in your repository’s GitHub Actions and opens a pull request."
-				},
-				"automate": {
-					"title": "Automate",
-					"description": "Write rules in plain language that run on a schedule or when something happens, like a pull request merging."
-				},
-				"models": {
-					"title": "Your models, your key",
-					"description": "Off by default when you self-host. Turn it on with your own OpenRouter key and choose which models your team can use."
-				}
-			},
-			"integrations": {
-				"title": "Connect the tools your team already uses.",
-				"description": "Sync issues with your repository and post updates where your team already talks.",
-				"repositories": "Repositories",
-				"notifications": "Team notifications",
-				"github": "Sync issues and comments, link pull requests, and automate task status.",
-				"gitlab": "Connect GitLab.com or your own instance to sync issues and track merge requests.",
-				"gitea": "Connect your Gitea server for issue sync and workflow automation.",
-				"slack": "Post task updates to a channel through an incoming webhook.",
-				"discord": "Send task activity to a Discord channel.",
-				"mattermost": "Connect an incoming webhook on your Mattermost instance.",
-				"telegram": "Send updates through a bot to a chat, group, channel, or topic."
-			},
-			"hosting": {
-				"title": "Run it on your own server.",
-				"description": "Deploy with Docker Compose or the official Helm chart and keep your workspace on infrastructure you control. Single sign-on is included for free.",
-				"commandNote": "then open http://localhost:5173",
-				"guide": "Read the installation guide",
-				"sourceTitle": "The code is open, too.",
-				"sourceDescription": "Read the source, report an issue, or contribute a change. Kaneo is MIT licensed and developed in the open on GitHub.",
-				"sourceLink": "View the source"
-			},
-			"faq": {
-				"hostingQuestion": "Is Kaneo free to self-host?",
-				"hostingAnswer": "Yes. Kaneo is MIT licensed and free to self-host, with single sign-on included. Run it alongside PostgreSQL with Docker Compose, or deploy with the official Helm chart. You manage infrastructure, updates, and backups.",
-				"planningAnswer": "Yes. Gantt and calendar views sit alongside boards, lists, and backlog planning. Use start and due dates to plan work on a timeline.",
-				"ssoAnswer": "Yes. The free self-hosted build supports Google, GitHub, Discord, and custom OAuth/OIDC providers, without a separate paid edition.",
-				"agentsAnswer": "Yes. Kaneo provides an MCP server through the @kaneo/mcp package and an HTTP endpoint. Compatible clients can read and update tasks with an API key, subject to workspace permissions."
-			},
-			"founderQuote": "I believe the best tools are invisible. They should amplify your team’s natural workflow, not force you to adapt to theirs.",
-			"founderRole": "Creator of Kaneo",
-			"closingTitle": "Get your team back to the work.",
-			"footer": {
-				"tagline": "Open-source project management that doesn’t become the project.",
-				"cloud": "Kaneo Cloud",
-				"features": "Features",
-				"press": "Press",
-				"license": "License",
-				"contributing": "Contributing",
-				"sponsor": "Sponsor",
-				"legal": "Legal",
-				"privacy": "Privacy",
-				"terms": "Terms",
-				"support": "Support"
-			}
-		},
 		"sponsors": {
 			"ciSponsor": "Partners"
 		},
@@ -4542,6 +4513,7 @@
 		"errors": {
 			"notSignedIn": "Not signed in",
 			"unreachable": "Can't reach the server. Check your connection and the server address.",
+			"httpsRequired": "Connect with an HTTPS address to keep your sign-in secure.",
 			"sessionExpired": "Your session has expired. Please sign in again.",
 			"forbidden": "You don't have permission to do that.",
 			"notFound": "Not found.",
@@ -4554,6 +4526,7 @@
 			"deviceFailed": "Device sign-in failed (HTTP {{status}}).",
 			"apiKeyRejected": "That API key was rejected.",
 			"signInRejected": "Sign-in was not accepted by the server.",
+			"unsupportedImage": "This image format isn’t supported. Choose another image.",
 			"uploadFailed": "Upload failed ({{status}})"
 		},
 		"signIn": {
@@ -4563,7 +4536,7 @@
 			"captcha": "This server requires a browser check for this step. Use “Continue in browser” instead.",
 			"invalidClient": "This server doesn’t allow device sign-in. Ask its admin to add “kaneo-cli” to DEVICE_AUTH_CLIENT_IDS, or sign in with a password or API key.",
 			"serverAddress": "Server address",
-			"serverAddressHint": "The address you open Kaneo at. Use http:// for servers without TLS. If the API runs on another host, enter the API address.",
+			"serverAddressHint": "Enter the HTTPS address you open Kaneo at. If the API runs on another host, enter its HTTPS address.",
 			"connect": "Connect",
 			"recent": "Recent",
 			"change": "Change",
@@ -5050,6 +5023,10 @@
 				"unassigned": "removed the assignee",
 				"dueDateSet": "set the due date to {{date}}",
 				"dueDateRemoved": "removed the due date",
+				"customFieldSet": "set “{{field}}” to “{{to}}”",
+				"customFieldChanged": "changed “{{field}}” from “{{from}}” to “{{to}}”",
+				"customFieldCleared": "cleared “{{field}}” (was “{{from}}”)",
+				"customFieldUpdated": "updated a custom field",
 				"renamed": "renamed this to “{{title}}”",
 				"titleChanged": "changed the title",
 				"descriptionChanged": "updated the description",

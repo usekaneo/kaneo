@@ -1,5 +1,13 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { CircleCheck, House, Inbox, Mail, Puzzle, Users } from "lucide-react";
+import {
+  CircleCheck,
+  House,
+  Inbox,
+  Mail,
+  Puzzle,
+  SquareKanban,
+  Users,
+} from "lucide-react";
 import type { ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -61,6 +69,11 @@ export function NavMain() {
       icon: CircleCheck,
       url: `${homeUrl}/my-tasks`,
       count: assignedTasks?.total,
+    },
+    {
+      title: t("navigation:sidebar.tasks"),
+      icon: SquareKanban,
+      url: `${homeUrl}/tasks`,
     },
     {
       title: t("navigation:sidebar.members"),

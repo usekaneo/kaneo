@@ -3,19 +3,19 @@ import { KaneoApi } from "./kaneo-api.js";
 
 const NullableString = Schema.NullOr(Schema.String);
 
-export const ExportedTask = Schema.Struct({
+const ExportedTask = Schema.Struct({
   title: Schema.String,
   description: Schema.String,
   status: Schema.String,
   priority: Schema.String,
   dueDate: NullableString,
+  dueDateTimeZone: Schema.optionalKey(NullableString),
   startDate: NullableString,
   userId: NullableString,
   labels: Schema.Array(
     Schema.Struct({ name: Schema.String, color: Schema.String }),
   ),
 });
-export type ExportedTask = typeof ExportedTask.Type;
 
 export const TaskExport = Schema.Struct({
   project: Schema.Struct({
@@ -26,7 +26,6 @@ export const TaskExport = Schema.Struct({
   }),
   tasks: Schema.Array(ExportedTask),
 });
-export type TaskExport = typeof TaskExport.Type;
 
 export type ImportTaskBody = {
   readonly title: string;
@@ -35,6 +34,7 @@ export type ImportTaskBody = {
   readonly priority?: string;
   readonly startDate?: string | null;
   readonly dueDate?: string | null;
+  readonly dueDateTimeZone?: string | null;
   readonly userId?: string | null;
 };
 
@@ -51,7 +51,7 @@ export const ImportOutcome = Schema.Struct({
 });
 export type ImportOutcome = typeof ImportOutcome.Type;
 
-export const ImportResult = Schema.Struct({
+const ImportResult = Schema.Struct({
   results: Schema.Struct({
     total: Schema.Number,
     successful: Schema.Number,
@@ -59,7 +59,6 @@ export const ImportResult = Schema.Struct({
     tasks: Schema.Array(ImportOutcome),
   }),
 });
-export type ImportResult = typeof ImportResult.Type;
 
 export const exportTasks = Effect.fnUntraced(function* (projectId: string) {
   const api = yield* KaneoApi;

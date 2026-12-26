@@ -1,3 +1,4 @@
+import { queueStatusChange } from "./status-change";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import db from "../../database";
@@ -11,14 +12,11 @@ import { withIntegrationLink } from "../github/services/with-integration-link";
 import { parseLinkMetadata } from "../github/utils/parse-link-metadata";
 import { changedLabelFields } from "./changed-label-fields";
 import { isFieldLabel } from "./field-labels";
+import { BUDGET_MS, LEASE_WAIT_MS } from "./label-read-budget";
 import { withSyncLease } from "./lease";
 import { SyncLeaseBusyError } from "./lease-busy-error";
 import { providerIssue } from "./provider-issue";
 import { isTransientProviderError } from "./transient-provider-error";
-
-// GitHub counts deliveries slower than 10s as failed; replay takes the rest.
-const BUDGET_MS = 8_000;
-const LEASE_WAIT_MS = 3_000;
 
 type Integration = {
   id: string;
@@ -109,30 +107,17 @@ async function applyLabelFields(
           tx,
         );
         const result = await updateTaskStatus(link.taskId, status, tx);
-        if (result.applied && result.before.status !== result.after.status)
-          afterCommit(() =>
-            publishEvent("task.status_changed", {
-              workspaceId,
-              taskId: result.after.id,
-              projectId: result.after.projectId,
-              userId: null,
-              oldStatus: result.before.status,
-              newStatus: result.after.status,
-              title: result.after.title,
-              assigneeId: result.after.userId,
-              type: "status_changed",
-            }),
-          );
+        queueStatusChange(afterCommit, result, workspaceId);
       }
     },
   );
 }
 
 /** Reads the issue under the field-label lease; "defer" leaves it to replay. */
-async function readAndApply(
+export async function readAndApplyLabelFields(
   integration: Integration,
   link: Link,
-  added: string | null | undefined,
+  added?: string | null,
 ): Promise<"done" | "defer"> {
   try {
     return await withSyncLease(
@@ -207,7 +192,7 @@ export async function syncLabelFieldsFromIssue(
   if (remaining <= 0) return defer(integration, link, added);
   let timedOut = false;
   let timer: NodeJS.Timeout | undefined;
-  const work = readAndApply(integration, link, added);
+  const work = readAndApplyLabelFields(integration, link, added);
   // A read that outlives the budget finishes in the background.
   work.catch(() => {
     if (timedOut)

@@ -16,9 +16,7 @@ export function WorkspaceGeneralPage() {
   const { t } = useTranslation();
   const { user: currentUser } = useAuth();
   const { data: workspace } = useActiveWorkspace();
-  const { data: fullWorkspace } = useGetFullWorkspace({
-    workspaceId: workspace?.id,
-  });
+  const { data: fullWorkspace } = useGetFullWorkspace(workspace?.id);
   const { canManageWorkspace, canDeleteWorkspace, isOwner } =
     useWorkspacePermission();
   const canEdit = canManageWorkspace();

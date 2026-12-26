@@ -5,7 +5,7 @@ import type { createApp } from "../../../apps/api/src/index";
 
 type App = ReturnType<typeof createApp>["app"];
 
-export const LOGOUT_CLIENT_ID = "kaneo-test";
+const LOGOUT_CLIENT_ID = "kaneo-test";
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", {
   modulusLength: 2048,
@@ -25,7 +25,7 @@ function requestUrl(input: RequestInfo | URL) {
   return input instanceof URL ? input.href : input;
 }
 
-export function enableBackchannelLogout() {
+export function enableBackchannelLogout(algorithms = ["RS256", "HS256"]) {
   const issuer = `https://idp.example.com/realms/${randomUUID()}`;
   const discoveryUrl = `${issuer}/.well-known/openid-configuration`;
   const jwksUri = `${issuer}/protocol/openid-connect/certs`;
@@ -39,7 +39,7 @@ export function enableBackchannelLogout() {
       return Response.json({
         issuer,
         jwks_uri: jwksUri,
-        id_token_signing_alg_values_supported: ["RS256", "HS256"],
+        id_token_signing_alg_values_supported: algorithms,
       });
     }
     if (target === jwksUri) return Response.json({ keys: [signingKey] });

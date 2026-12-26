@@ -4,18 +4,17 @@ import { ServerError, ServerUnreachable } from "../errors/errors.js";
 import { Session } from "../services/session.js";
 import { KaneoApi } from "./kaneo-api.js";
 
-export const TaskUpload = Schema.Struct({
+const TaskUpload = Schema.Struct({
   key: Schema.String,
   uploadUrl: Schema.String,
   headers: Schema.Record(Schema.String, Schema.String),
 });
-export type TaskUpload = typeof TaskUpload.Type;
+type TaskUpload = typeof TaskUpload.Type;
 
-export const StoredAsset = Schema.Struct({
+const StoredAsset = Schema.Struct({
   id: Schema.String,
   url: Schema.String,
 });
-export type StoredAsset = typeof StoredAsset.Type;
 
 export type UploadSurface = "description" | "comment";
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { type MarkdownNode, stripTaskMarker, taskItemState } from "./task-item";
 
-const item = (text: string, nested?: MarkdownNode): MarkdownNode => ({
+const item = (text: string): MarkdownNode => ({
   type: "list_item",
   children: [
     {
@@ -11,7 +11,6 @@ const item = (text: string, nested?: MarkdownNode): MarkdownNode => ({
         { type: "textgroup", children: [{ type: "text", content: text }] },
       ],
     },
-    ...(nested ? [nested] : []),
   ],
 });
 

@@ -1,10 +1,7 @@
-import React from "react";
 import { type EmailLocale, emailHtmlLang } from "../templates/resolve-locale";
 import { type DetailRow, DetailRows } from "./detail-rows";
 import { type DateInput, formatDateTime } from "./format-date";
 import { Frame } from "./frame";
-
-void React;
 
 export type RequestDevice = {
   browser?: string;
@@ -35,6 +32,14 @@ const messages: Record<EmailLocale, Messages> = {
     requested: "Requested",
     device: "Device",
     browserOn: (browser, os) => `${browser} on ${os}`,
+  },
+  da: {
+    title: "Detaljer om anmodningen",
+    account: "Konto",
+    instance: "Instans",
+    requested: "Anmodet",
+    device: "Enhed",
+    browserOn: (browser, os) => `${browser} på ${os}`,
   },
   de: {
     title: "Details zur Anfrage",

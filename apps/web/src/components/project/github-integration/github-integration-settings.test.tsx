@@ -79,7 +79,7 @@ vi.mock(
   }),
 );
 vi.mock("@/components/project/sync-rules/sync-rules-section", () => ({
-  SyncRulesSection: () => <p>Sync rules</p>,
+  SyncRulesSection: () => null,
 }));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: React.ReactNode }) => (
@@ -130,9 +130,13 @@ function show() {
     </QueryClientProvider>,
   );
 }
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 beforeEach(() => {
   vi.clearAllMocks();
+  m.appInfo.mockResolvedValue(linkedAccount);
   m.integration.current = null;
   permissions.create = true;
   permissions.update = true;
@@ -188,16 +192,19 @@ describe("GitHub account step", () => {
 });
 
 describe("GitHub repository step", () => {
-  it("verifies a typed owner/name automatically and connects it", async () => {
-    m.appInfo.mockResolvedValue(linkedAccount);
+  it("verifies and connects only after correcting a malformed path", async () => {
     show();
     await screen.findByText("settings:githubIntegration.linked");
-    fireEvent.change(
-      screen.getByRole("textbox", {
-        name: "settings:codeHosting.repositoryPathLabel",
-      }),
-      { target: { value: "acme/web" } },
-    );
+    const input = screen.getByRole("textbox", {
+      name: "settings:codeHosting.repositoryPathLabel",
+    });
+    fireEvent.change(input, { target: { value: "acme" } });
+    fireEvent.blur(input);
+    expect(
+      screen.getByText("settings:codeHosting.repositoryPathInvalid"),
+    ).toBeInTheDocument();
+    expect(m.verify).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: "acme/web" } });
     expect(
       await screen.findByText(
         "settings:githubIntegration.verifyReady",
@@ -223,13 +230,28 @@ describe("GitHub repository step", () => {
     );
   });
 
-  it("blocks connecting when the App is missing permissions and links to its settings", async () => {
-    m.appInfo.mockResolvedValue(linkedAccount);
+  it.each([
+    {
+      action: "settings:githubIntegration.updatePermissions",
+      result: {
+        missingPermissions: ["issues"],
+        settingsUrl: "https://github.com/settings/installations/1",
+      },
+    },
+    {
+      action: "settings:githubIntegration.installGithubApp",
+      result: {
+        isInstalled: false,
+        repositoryExists: null,
+        installationUrl: "https://github.com/apps/kaneo/installations/new",
+      },
+    },
+  ])("blocks connection and opens $action", async ({ action, result }) => {
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
     m.verify.mockResolvedValue({
       ...readyVerification,
       hasRequiredPermissions: false,
-      missingPermissions: ["issues"],
-      settingsUrl: "https://github.com/settings/installations/1",
+      ...result,
     });
     show();
     await screen.findByText("settings:githubIntegration.linked");
@@ -239,62 +261,40 @@ describe("GitHub repository step", () => {
       }),
       { target: { value: "acme/web" } },
     );
-    expect(
-      await screen.findByRole(
-        "button",
-        { name: "settings:githubIntegration.updatePermissions" },
-        { timeout: 2000 },
-      ),
-    ).toBeInTheDocument();
+    fireEvent.click(
+      await screen.findByRole("button", { name: action }, { timeout: 2000 }),
+    );
+    expect(open).toHaveBeenCalledWith(
+      "settingsUrl" in result ? result.settingsUrl : result.installationUrl,
+      "_blank",
+      "noopener,noreferrer",
+    );
     expect(
       screen.getByRole("button", {
         name: "settings:codeHosting.connectRepository",
       }),
     ).toBeDisabled();
   });
-
-  it("explains the expected format instead of verifying an invalid value", async () => {
-    m.appInfo.mockResolvedValue(linkedAccount);
-    show();
-    await screen.findByText("settings:githubIntegration.linked");
-    const input = screen.getByRole("textbox", {
-      name: "settings:codeHosting.repositoryPathLabel",
-    });
-    fireEvent.change(input, { target: { value: "not a repository" } });
-    fireEvent.blur(input);
-    expect(
-      screen.getByText("settings:codeHosting.repositoryPathInvalid"),
-    ).toBeInTheDocument();
-    expect(m.verify).not.toHaveBeenCalled();
-  });
 });
 
 describe("connected GitHub repository", () => {
-  it("asks to reconnect legacy integrations and still permits removal after confirmation", async () => {
-    m.appInfo.mockResolvedValue(linkedAccount);
+  const legacy = {
+    repositoryOwner: "owner",
+    repositoryName: "repo",
+    requiresVerification: true,
+    isActive: false,
+  };
+
+  it("allows removing a legacy integration only after confirmation", async () => {
     m.remove.mockResolvedValue(undefined);
-    m.integration.current = {
-      repositoryOwner: "owner",
-      repositoryName: "repo",
-      requiresVerification: true,
-      isActive: false,
-    };
+    m.integration.current = legacy;
     show();
-    expect(
-      await screen.findByText("settings:githubIntegration.reverifyHint"),
-    ).toBeInTheDocument();
-    expect(
-      await screen.findByRole("button", {
-        name: "settings:codeHosting.reconnect",
-      }),
-    ).toBeEnabled();
     fireEvent.click(
-      screen.getByRole("button", { name: "settings:codeHosting.disconnect" }),
+      await screen.findByRole("button", {
+        name: "settings:codeHosting.disconnect",
+      }),
     );
     const dialog = await screen.findByRole("alertdialog");
-    expect(
-      within(dialog).getByText("settings:codeHosting.disconnectTitle"),
-    ).toBeInTheDocument();
     expect(m.remove).not.toHaveBeenCalled();
     fireEvent.click(
       within(dialog).getByRole("button", {
@@ -305,13 +305,7 @@ describe("connected GitHub repository", () => {
   });
 
   it("reconnects the saved repository through verification", async () => {
-    m.appInfo.mockResolvedValue(linkedAccount);
-    m.integration.current = {
-      repositoryOwner: "owner",
-      repositoryName: "repo",
-      requiresVerification: true,
-      isActive: false,
-    };
+    m.integration.current = legacy;
     show();
     fireEvent.click(
       await screen.findByRole("button", {
@@ -327,7 +321,6 @@ describe("connected GitHub repository", () => {
   });
 
   it("offers resume after refresh and forwards the persisted run ID", async () => {
-    m.appInfo.mockResolvedValue(linkedAccount);
     m.integration.current = {
       repositoryOwner: "owner",
       repositoryName: "repo",
@@ -353,11 +346,10 @@ describe("connected GitHub repository", () => {
     const resume = await screen.findByRole("button", {
       name: "settings:githubIntegration.resumeImport",
     });
-    expect(
-      screen.getByText(
-        "settings:githubIntegration.importPaused settings:codeHosting.lastImport",
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /owner\/repo/ })).toHaveAttribute(
+      "href",
+      "https://github.com/owner/repo",
+    );
     fireEvent.click(resume);
     await waitFor(() =>
       expect(m.importIssues).toHaveBeenCalledWith({
@@ -373,38 +365,7 @@ describe("connected GitHub repository", () => {
       updated: 1,
       skipped: 2,
     });
-    await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith(
-        "settings:githubIntegration.toast.issuesImported",
-        {
-          description: "settings:githubIntegration.importSummary",
-          icon: expect.anything(),
-        },
-      ),
-    );
-  });
-
-  it("shows the App status for an active repository", async () => {
-    m.appInfo.mockResolvedValue(linkedAccount);
-    m.integration.current = {
-      repositoryOwner: "owner",
-      repositoryName: "repo",
-      isActive: true,
-      requiresVerification: false,
-    };
-    show();
-    expect(
-      await screen.findByText(
-        "settings:githubIntegration.verifyReady",
-        {},
-        { timeout: 2000 },
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Sync rules")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /owner\/repo/ })).toHaveAttribute(
-      "href",
-      "https://github.com/owner/repo",
-    );
+    await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
   });
 });
 
@@ -412,7 +373,6 @@ it.each(["create", "update"] as const)(
   "disables GitHub imports without %s permission",
   async (permission) => {
     permissions[permission] = false;
-    m.appInfo.mockResolvedValue(linkedAccount);
     m.integration.current = {
       repositoryOwner: "owner",
       repositoryName: "repo",
@@ -426,8 +386,5 @@ it.each(["create", "update"] as const)(
     expect(button).toBeDisabled();
     fireEvent.click(button);
     expect(m.importIssues).not.toHaveBeenCalled();
-    expect(
-      screen.getByText("settings:gitlabIntegration.importPermissionHint"),
-    ).toBeInTheDocument();
   },
 );

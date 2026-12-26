@@ -12,10 +12,7 @@ import { INTERNAL_EVENT_NAMES, mapInternalEvent } from "./map-internal-event";
 
 let started = false;
 
-export async function bridgeInternalEvent(
-  name: string,
-  data: unknown,
-): Promise<void> {
+async function bridgeInternalEvent(name: string, data: unknown): Promise<void> {
   const mapped = mapInternalEvent(name, data);
   if (!mapped) return;
 

@@ -1,9 +1,9 @@
 "use client";
 
 import { Menu, X } from "lucide-react";
-import Image from "next/image";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Action } from "@/components/brand/action";
+import { Logo } from "@/components/landing/logo";
 import {
   Sheet,
   SheetClose,
@@ -12,23 +12,14 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { landing } from "@/lib/landing";
-import { cloudSignIn, roadmap } from "@/lib/site-links";
-import { cn } from "@/lib/utils";
+import { primaryLinks, secondaryLinks } from "@/lib/navigation";
+import { cloudSignIn, cloudSignUp } from "@/lib/site-links";
 
-const { navigation, homepage } = landing;
-const resourceLinks = [
-  { href: "/guides", label: navigation.guides },
-  { href: "/alternatives", label: navigation.comparisons },
-  { href: roadmap, label: navigation.roadmap },
-];
+const { navigation } = landing;
+const iconButton =
+  "inline-flex size-11 cursor-pointer items-center justify-center rounded-xl hover:bg-current/8 focus-visible:outline-2 focus-visible:outline-current";
 
-export function MobileNavigation({
-  links,
-  overSky,
-}: {
-  links: { href: string; label: string }[];
-  overSky: boolean;
-}) {
+export function MobileNavigation() {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -44,81 +35,58 @@ export function MobileNavigation({
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
         aria-label={navigation.menu}
-        render={
-          <Button
-            className={cn(
-              "size-11 rounded-full lg:hidden",
-              overSky &&
-                "text-white hover:bg-white/15 hover:text-white focus-visible:ring-white",
-            )}
-            size="icon"
-            variant="ghost"
-          />
-        }
+        className={`${iconButton} -mr-2 lg:hidden`}
       >
-        <Menu className="size-5" aria-hidden="true" />
+        <Menu aria-hidden="true" className="size-6" />
       </SheetTrigger>
       <SheetPopup
-        side="top"
+        className="max-h-dvh overflow-y-auto bg-brand text-ink motion-reduce:transition-none"
         showCloseButton={false}
-        className="max-h-dvh overflow-y-auto bg-brand-navy text-white motion-reduce:transition-none"
+        side="top"
       >
         <SheetTitle className="sr-only">{navigation.menu}</SheetTitle>
-        <div className="flex items-center justify-between border-b border-white/15 px-6 py-4">
-          <a href="/" aria-label={navigation.home}>
-            <Image
-              src="/logo-light.svg"
-              alt=""
-              width={450}
-              height={104}
-              className="h-auto w-[108px]"
-            />
+        <div className="wrap flex h-20 shrink-0 items-center justify-between">
+          <a aria-label={navigation.home} href="/">
+            <Logo onBrand />
           </a>
           <SheetClose
             aria-label={navigation.closeMenu}
-            render={
-              <Button
-                className="size-11 rounded-full text-white hover:bg-white/15 hover:text-white focus-visible:ring-white"
-                size="icon"
-                variant="ghost"
-              />
-            }
+            className={`${iconButton} -mr-2`}
           >
-            <X className="size-5" aria-hidden="true" />
+            <X aria-hidden="true" className="size-6" />
           </SheetClose>
         </div>
-        <nav
-          aria-label={navigation.menu}
-          className="mx-auto w-full max-w-lg px-6 py-4"
-        >
-          {links.map(({ href, label }) => (
+        <nav aria-label={navigation.menu} className="wrap pt-2 pb-8">
+          {primaryLinks.map(({ href, label }) => (
             <a
-              key={href}
+              className="display flex min-h-13 items-center rounded-sm text-[2rem] focus-visible:outline-2 focus-visible:outline-ink"
               href={href}
+              key={href}
               onClick={() => setOpen(false)}
-              className="flex min-h-12 items-center rounded-sm text-2xl font-medium tracking-tight focus-visible:outline-2 focus-visible:outline-white"
             >
               {label}
             </a>
           ))}
-          <div className="mt-3 flex flex-wrap gap-x-6 border-t border-white/15 pt-3">
-            {resourceLinks.map(({ href, label }) => (
+          <div className="mt-5 grid grid-cols-2 border-ink/15 border-t-2 pt-3">
+            {secondaryLinks.map(({ href, label }) => (
               <a
-                key={href}
+                className="flex min-h-11 items-center rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-ink"
                 href={href}
+                key={href}
                 onClick={() => setOpen(false)}
-                className="inline-flex min-h-11 items-center rounded-sm text-sm text-white/85 focus-visible:outline-2 focus-visible:outline-white"
               >
                 {label}
               </a>
             ))}
           </div>
-          <a
-            href={cloudSignIn}
-            className="my-3 inline-flex min-h-11 items-center rounded-full bg-white px-5 font-semibold text-brand-navy focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2"
-          >
-            {homepage.signIn}
-          </a>
+          <div className="mt-6 grid grid-cols-2 gap-3">
+            <Action href={cloudSignUp} tone="ink">
+              Get started
+            </Action>
+            <Action href={cloudSignIn} tone="outline">
+              Sign in
+            </Action>
+          </div>
         </nav>
       </SheetPopup>
     </Sheet>

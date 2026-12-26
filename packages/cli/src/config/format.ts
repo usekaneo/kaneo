@@ -1,6 +1,6 @@
 import { Result, Schema } from "effect";
 
-export const ProfileSchema = Schema.Struct({
+const ProfileSchema = Schema.Struct({
   apiUrl: Schema.String,
   webUrl: Schema.optionalKey(Schema.String),
   token: Schema.optionalKey(Schema.String),
@@ -16,7 +16,7 @@ export const ProfileSchema = Schema.Struct({
 
 export type Profile = typeof ProfileSchema.Type;
 
-export const ConfigFileSchema = Schema.Struct({
+const ConfigFileSchema = Schema.Struct({
   kind: Schema.Literal("kaneo-cli"),
   version: Schema.Literal(1),
   activeProfile: Schema.String,
@@ -68,6 +68,15 @@ export function serializeConfig(config: ConfigFile): string {
   return `${JSON.stringify(config, null, 2)}\n`;
 }
 
+export function storedProfile(
+  config: ConfigFile,
+  name: string,
+): Profile | undefined {
+  return Object.hasOwn(config.profiles, name)
+    ? config.profiles[name]
+    : undefined;
+}
+
 export function withProfile(
   config: ConfigFile,
   name: string,
@@ -76,6 +85,9 @@ export function withProfile(
   return {
     ...config,
     activeProfile: name,
-    profiles: { ...config.profiles, [name]: update(config.profiles[name]) },
+    profiles: {
+      ...config.profiles,
+      [name]: update(storedProfile(config, name)),
+    },
   };
 }

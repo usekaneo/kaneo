@@ -49,17 +49,33 @@ beforeEach(() => {
 });
 describe("authenticated and public board fetchers", () => {
   it.each(["private", "public"])(
-    "reads every %s page through the typed client and propagates cancellation",
+    "loads %s task and label pages with the same cancellation signal",
     async (visibility) => {
       const request = visibility === "private" ? privateRequest : publicRequest;
       request.mockImplementation(
-        async ({ query }: { query: { page: string } }) => {
+        async ({
+          query,
+        }: {
+          query: { page: string; relatedPage?: string };
+        }) => {
           const page = Number(query.page);
-          const pagination = { page, pageSize: 100, total: 201, totalPages: 3 };
+          const board = data(page);
+          Object.assign(board.columns[0].tasks[0], {
+            labels: [
+              { id: query.relatedPage ?? "1", name: "Label", color: "red" },
+            ],
+          });
+          const pagination = {
+            page,
+            pageSize: 100,
+            total: 101,
+            totalPages: 2,
+            relatedTotalPages: page === 2 ? 2 : 1,
+          };
           return Response.json(
             visibility === "private"
-              ? { data: data(page), pagination }
-              : { ...data(page), pagination },
+              ? { data: board, pagination }
+              : { ...board, pagination },
           );
         },
       );
@@ -71,57 +87,21 @@ describe("authenticated and public board fetchers", () => {
       expect(result.columns[0].tasks.map((task) => task.id)).toEqual([
         "task-1",
         "task-2",
-        "task-3",
       ]);
-      expect(request).toHaveBeenCalledTimes(3);
-      for (let index = 0; index < 3; index++)
-        expect(request.mock.calls[index]).toEqual([
-          {
-            param:
-              visibility === "private"
-                ? { projectId: "project" }
-                : { id: "project" },
-            query: { page: String(index + 1), limit: "100" },
-          },
-          { init: { signal: controller.signal } },
-        ]);
-    },
-  );
-  it.each(["private", "public"])(
-    "sends relatedPage for %s continuations and merges their labels",
-    async (visibility) => {
-      const request = visibility === "private" ? privateRequest : publicRequest;
-      request.mockImplementation(
-        async ({ query }: { query: { relatedPage?: string } }) => {
-          const related = Number(query.relatedPage ?? 1);
-          const board = data(1);
-          Object.assign(board.columns[0].tasks[0], {
-            labels: [{ id: `label-${related}`, name: "Label", color: "red" }],
-          });
-          const pagination = {
-            page: 1,
-            pageSize: 100,
-            total: 1,
-            totalPages: 1,
-            relatedTotalPages: 2,
-          };
-          return Response.json(
-            visibility === "private"
-              ? { data: board, pagination }
-              : { ...board, pagination },
-          );
-        },
-      );
-      const result =
-        visibility === "private"
-          ? await getTasks("project")
-          : await getPublicProject({ id: "project" });
-      expect(result.columns[0].tasks[0].labels).toHaveLength(2);
-      expect(request.mock.calls[1][0].query).toMatchObject({
-        page: "1",
-        relatedPage: "2",
-        limit: "100",
-      });
+      expect(
+        result.columns[0].tasks[1].labels?.map((label) => label.id),
+      ).toEqual(["1", "2"]);
+      const param =
+        visibility === "private" ? { projectId: "project" } : { id: "project" };
+      const options = { init: { signal: controller.signal } };
+      expect(request.mock.calls).toEqual([
+        [{ param, query: { page: "1", limit: "100" } }, options],
+        [{ param, query: { page: "2", limit: "100" } }, options],
+        [
+          { param, query: { page: "2", relatedPage: "2", limit: "100" } },
+          options,
+        ],
+      ]);
     },
   );
   it("does not cache a partial public board when its visibility is revoked", async () => {

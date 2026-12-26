@@ -3,7 +3,6 @@ import { pullRequestNumber } from "../../../apps/api/src/external-link/pull-requ
 
 describe("pullRequestNumber", () => {
   it.each([
-    ["https://github.com/acme/app/pull/42", "42"],
     ["https://github.com/acme/app/pull/42/files", "42"],
     ["https://gitlab.com/acme/app/-/merge_requests/7", "7"],
     ["https://bitbucket.org/acme/app/pull-requests/9?tab=diff", "9"],

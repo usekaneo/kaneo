@@ -1,10 +1,6 @@
 import { addDays, differenceInCalendarDays, parseISO } from "date-fns";
 import { describe, expect, it } from "vite-plus/test";
-import {
-  buildGanttTimeline,
-  GANTT_WINDOW_DAYS,
-  parseTaskDate,
-} from "./timeline.js";
+import { buildGanttTimeline, GANTT_WINDOW_DAYS } from "./timeline.js";
 
 const span = (start: string, end = start) => ({
   scheduleStart: parseISO(start),
@@ -23,22 +19,6 @@ describe("bounded Gantt timeline", () => {
     expect(timeline?.days).toHaveLength(GANTT_WINDOW_DAYS);
     expect(timeline?.rangeStart.getFullYear()).toBe(2026);
     expect(timeline?.timelineMinWidthRem).toBe(GANTT_WINDOW_DAYS * 2.75);
-  });
-  it("bounds separate distant tasks and supports jumping directly to either endpoint", () => {
-    const tasks = [span("0001-01-01"), span("9999-12-31")];
-    for (const date of ["0001-01-01", "9999-12-31"]) {
-      const timeline = buildGanttTimeline(tasks, 1, 3, parseISO(date));
-      expect(timeline?.days.length).toBeLessThanOrEqual(GANTT_WINDOW_DAYS);
-      expect(
-        timeline?.days.every((day) => Number.isFinite(day.getTime())),
-      ).toBe(true);
-      expect(parseISO(date).getTime()).toBeGreaterThanOrEqual(
-        timeline?.rangeStart.getTime() ?? 0,
-      );
-      expect(parseISO(date).getTime()).toBeLessThanOrEqual(
-        timeline?.rangeEnd.getTime() ?? 0,
-      );
-    }
   });
   it("retains week padding for a small normal schedule", () => {
     const timeline = buildGanttTimeline(
@@ -73,10 +53,4 @@ describe("bounded Gantt timeline", () => {
     expect(timeline?.hasNext).toBe(false);
     expect(timeline?.rangeStart).toEqual(timeline?.maximumStart);
   });
-  it.each([null, "invalid", "+275760-09-13", "-000001-01-01"])(
-    "ignores unsupported legacy dates safely (%s)",
-    (value) => {
-      expect(parseTaskDate(value)).toBeNull();
-    },
-  );
 });

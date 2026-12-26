@@ -1,14 +1,16 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { ProjectWithTasks } from "@/types/project";
 
-/** Refresh only cached boards that contain the relation's parent task. */
+/** Refresh only cached boards that contain the given task. */
 export function invalidateRelationTaskProject(
   queryClient: QueryClient,
   taskId: string,
 ) {
   return queryClient.invalidateQueries({
     queryKey: ["tasks"],
-    predicate: ({ state }) => {
+    predicate: ({ queryKey, state }) => {
+      // Description search results share the board prefix but contain only IDs.
+      if (queryKey.length !== 2) return false;
       const project = state.data as ProjectWithTasks | undefined;
       return Boolean(
         project?.columns.some((column) =>

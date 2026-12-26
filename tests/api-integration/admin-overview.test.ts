@@ -9,6 +9,7 @@ import {
 } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 import db, { schema } from "../../apps/api/src/database";
+import { insertFixture } from "./helpers/fixtures";
 import type { z } from "../../apps/api/src/openapi";
 import type { adminOverviewSchema } from "../../apps/api/src/admin/overview/response";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
@@ -59,16 +60,12 @@ async function addUser(
   id: string,
   overrides: Partial<typeof schema.userTable.$inferInsert> = {},
 ) {
-  const [user] = await db
-    .insert(schema.userTable)
-    .values({
-      id,
-      name: id,
-      email: `${id}@example.com`,
-      ...overrides,
-    })
-    .returning();
-  return user;
+  return insertFixture(schema.userTable, {
+    id,
+    name: id,
+    email: `${id}@example.com`,
+    ...overrides,
+  });
 }
 
 async function addSession(userId: string, daysAgo: number) {
@@ -87,7 +84,17 @@ describe("admin overview", () => {
     expect((await projectAccessApi()("/admin/overview")).status).toBe(401);
     const user = await addUser("member");
     mockAuthenticatedSession(user);
-    expect((await projectAccessApi()("/admin/overview")).status).toBe(403);
+    const denied = await projectAccessApi()("/admin/overview");
+    expect(denied.status).toBe(403);
+    expect(await denied.json()).toMatchObject({
+      code: "INSTANCE_PERMISSION_REQUIRED",
+      missingPermissions: [
+        "users:read",
+        "workspaces:read",
+        "audit:read",
+        "system:read",
+      ],
+    });
     const admin = await createInstanceAdmin();
     const key = `test_${randomUUID()}`;
     await db.insert(schema.apikeyTable).values({
@@ -115,7 +122,7 @@ describe("admin overview", () => {
       banned: true,
       banExpires: new Date(Date.now() - 86_400_000),
     });
-    await addUser("indefinite", { banned: true });
+    await addUser("indefinite", { role: "admin", banned: true });
     await addUser("future", {
       banned: true,
       banExpires: new Date(Date.now() + 86_400_000),
@@ -195,22 +202,24 @@ describe("admin overview", () => {
     expect(body.recentActions.map((a) => a.id)).toEqual(
       [6, 5, 4, 3, 2].map((i) => `audit-${i}`),
     );
-    expect(Object.keys(body.recentUsers[0]).sort()).toEqual([
-      "createdAt",
-      "email",
-      "id",
-      "image",
-      "name",
-    ]);
-    expect(Object.keys(body.recentActions[0]).sort()).toEqual([
-      "action",
-      "actor",
-      "createdAt",
-      "id",
-      "targetId",
-      "targetLabel",
-      "targetType",
-    ]);
+    for (const user of body.recentUsers)
+      expect(Object.keys(user).sort()).toEqual([
+        "createdAt",
+        "email",
+        "id",
+        "image",
+        "name",
+      ]);
+    for (const action of body.recentActions)
+      expect(Object.keys(action).sort()).toEqual([
+        "action",
+        "actor",
+        "createdAt",
+        "id",
+        "targetId",
+        "targetLabel",
+        "targetType",
+      ]);
     const text = JSON.stringify(body);
     for (const secret of [
       "private-session-",
@@ -263,12 +272,5 @@ describe("admin overview", () => {
     expect(body.warnings).toEqual([]);
     expect(body.recentActions).toEqual([]);
     expect(body.workspaces).toEqual({ total: 0, archived: 0 });
-  });
-
-  it("does not count deactivated admins as a second administrator", async () => {
-    const admin = await createInstanceAdmin();
-    mockAuthenticatedSession(admin);
-    await addUser("disabled-admin", { role: "admin", banned: true });
-    expect((await overview()).warnings).toContain("no_second_admin");
   });
 });

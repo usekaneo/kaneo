@@ -66,5 +66,3 @@ export async function recordAdminAction(
     }
   }
 }
-
-export default recordAdminAction;

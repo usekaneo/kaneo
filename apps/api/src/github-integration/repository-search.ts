@@ -9,7 +9,7 @@ type SearchableRepository = {
   description: string | null;
 };
 
-export type RepositorySource<
+type RepositorySource<
   Candidate extends SearchableRepository,
   Authorized extends { id: number },
   Installation,
@@ -24,7 +24,7 @@ export type RepositorySearchGroup<Authorized, Installation> = {
   repositories: Authorized[];
 };
 
-export function matchesRepositorySearch(
+function matchesRepositorySearch(
   repository: Pick<SearchableRepository, "full_name" | "description">,
   search: string,
 ) {

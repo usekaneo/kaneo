@@ -9,6 +9,7 @@ import {
   vi,
 } from "vite-plus/test";
 import db, { getDatabase, schema } from "../../apps/api/src/database";
+import { insertFixture } from "./helpers/fixtures";
 import { createApp } from "../../apps/api/src/index";
 import { buildAvatarUrl } from "../../apps/api/src/user/avatar";
 import { resetTestDatabase } from "./helpers/database";
@@ -41,18 +42,13 @@ function claims(overrides: Record<string, unknown> = {}) {
 async function seedUser(
   overrides: Partial<typeof schema.userTable.$inferInsert> = {},
 ) {
-  const [user] = await db
-    .insert(schema.userTable)
-    .values({
-      id: `user-${randomUUID()}`,
-      email: "jane@example.com",
-      emailVerified: true,
-      name: "Jane Local",
-      ...overrides,
-    })
-    .returning();
-  if (!user) throw new Error("Failed to seed user");
-  return user;
+  return insertFixture(schema.userTable, {
+    id: `user-${randomUUID()}`,
+    email: "jane@example.com",
+    emailVerified: true,
+    name: "Jane Local",
+    ...overrides,
+  });
 }
 
 async function seedLinkedUser(
@@ -110,9 +106,7 @@ async function signIn(overrides: Record<string, unknown> = {}) {
 }
 
 describe("API integration: custom OAuth profile refresh", () => {
-  beforeEach(async () => {
-    await resetTestDatabase();
-  });
+  beforeEach(resetTestDatabase);
 
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -130,27 +124,8 @@ describe("API integration: custom OAuth profile refresh", () => {
         "/api/auth/sign-in/social",
       );
 
+      expect(response.status).toBe(302);
       expect(response.headers.get("location")).toBe(CUSTOM_OAUTH_CALLBACK_URL);
-      expect(await loadUser("jane@example.com")).toMatchObject({
-        image: PICTURE,
-        locale: "de-DE",
-      });
-    });
-
-    it("keeps the existing provider ID when both id and sub are present", async () => {
-      await signIn({ id: "legacy-provider-id", sub: "other-subject" });
-
-      const accounts = await db
-        .select({ accountId: schema.accountTable.accountId })
-        .from(schema.accountTable);
-      expect(accounts).toEqual([{ accountId: "legacy-provider-id" }]);
-    });
-
-    it("stores the managed picture and the supported locale", async () => {
-      vi.stubEnv("CUSTOM_OAUTH_MANAGED_PROFILE_FIELDS", "name,image,locale");
-
-      await signIn({ picture: PICTURE, locale: "de" });
-
       expect(await loadUser("jane@example.com")).toMatchObject({
         name: "Jane Provider",
         image: PICTURE,
@@ -169,8 +144,15 @@ describe("API integration: custom OAuth profile refresh", () => {
       });
     });
 
-    it("keeps storing the raw claims while no field is managed", async () => {
-      await signIn({ picture: PICTURE, locale: "de" });
+    it("keeps raw claims and prefers the legacy ID to sub when unmanaged", async () => {
+      await signIn({
+        id: "legacy-provider-id",
+        picture: PICTURE,
+        locale: "de",
+      });
+      expect(await db.select().from(schema.accountTable)).toMatchObject([
+        { accountId: "legacy-provider-id" },
+      ]);
 
       expect(await loadUser("jane@example.com")).toMatchObject({
         name: "Jane Provider",
@@ -181,14 +163,19 @@ describe("API integration: custom OAuth profile refresh", () => {
   });
 
   describe("returning users", () => {
-    it("refreshes only the managed fields", async () => {
+    it("refreshes only managed fields and verifies the matching email", async () => {
       vi.stubEnv("CUSTOM_OAUTH_MANAGED_PROFILE_FIELDS", "name");
-      await seedLinkedUser({ image: null, locale: "en-US" });
+      await seedLinkedUser({
+        emailVerified: false,
+        image: null,
+        locale: "en-US",
+      });
 
       await signIn({ picture: PICTURE, locale: "de" });
 
       expect(await loadUser("jane@example.com")).toMatchObject({
         name: "Jane Provider",
+        emailVerified: true,
         image: null,
         locale: "en-US",
       });
@@ -210,6 +197,7 @@ describe("API integration: custom OAuth profile refresh", () => {
       vi.stubEnv("CUSTOM_OAUTH_MANAGED_PROFILE_FIELDS", "name,image,locale");
       await seedLinkedUser({
         email: "local@example.com",
+        locale: "fr-FR",
         emailVerified: false,
       });
 
@@ -218,22 +206,11 @@ describe("API integration: custom OAuth profile refresh", () => {
       expect(await loadUser("local@example.com")).toMatchObject({
         name: "Jane Provider",
         email: "local@example.com",
+        locale: "fr-FR",
         emailVerified: false,
         image: PICTURE,
       });
       expect(await loadUser("other@example.com")).toBeUndefined();
-    });
-
-    it("still marks the email verified when the provider verified it", async () => {
-      vi.stubEnv("CUSTOM_OAUTH_MANAGED_PROFILE_FIELDS", "name");
-      await seedLinkedUser({ emailVerified: false });
-
-      await signIn();
-
-      expect(await loadUser("jane@example.com")).toMatchObject({
-        name: "Jane Provider",
-        emailVerified: true,
-      });
     });
 
     it("refreshes a verified local user it links on the first sign-in", async () => {
@@ -295,19 +272,16 @@ describe("API integration: custom OAuth profile refresh", () => {
     });
   });
 
-  it.each([undefined, "sv"])(
-    "keeps the stored locale when the claim is %p",
-    async (locale) => {
-      vi.stubEnv("CUSTOM_OAUTH_MANAGED_PROFILE_FIELDS", "locale");
-      await seedLinkedUser({ locale: "fr-FR" });
+  it("keeps the stored locale when the claim is unsupported", async () => {
+    vi.stubEnv("CUSTOM_OAUTH_MANAGED_PROFILE_FIELDS", "locale");
+    await seedLinkedUser({ locale: "fr-FR" });
 
-      await signIn({ locale });
+    await signIn({ locale: "sv" });
 
-      expect(await loadUser("jane@example.com")).toMatchObject({
-        locale: "fr-FR",
-      });
-    },
-  );
+    expect(await loadUser("jane@example.com")).toMatchObject({
+      locale: "fr-FR",
+    });
+  });
 
   it("completes the sign-in when the refresh fails", async () => {
     vi.stubEnv("CUSTOM_OAUTH_MANAGED_PROFILE_FIELDS", "name");

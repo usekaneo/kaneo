@@ -1,4 +1,5 @@
 import { Effect, Schema } from "effect";
+import { InvalidArgument } from "../errors/errors.js";
 import { KaneoApi } from "./kaneo-api.js";
 
 const NullableString = Schema.NullOr(Schema.String);
@@ -25,6 +26,7 @@ const ColumnTaskPage = Schema.Struct({
   data: Schema.Struct({
     columns: Schema.Array(
       Schema.Struct({
+        columnId: Schema.optionalKey(Schema.String),
         slug: Schema.String,
         tasks: Schema.Array(Schema.Struct({ id: Schema.String })),
       }),
@@ -60,42 +62,75 @@ export const listColumnDetails = Effect.fnUntraced(function* (
   );
 });
 
-export const countColumnTasks = Effect.fnUntraced(function* (
-  projectId: string,
-  slug: string,
-) {
-  const api = yield* KaneoApi;
-  const page = yield* api.request(
-    "GET",
-    `/api/task/tasks/${encodeURIComponent(projectId)}`,
-    BoardCount,
-    { query: { status: slug, limit: 1 } },
+// Status writes take a slug. Planned and archived are also virtual statuses.
+export function hasUniqueStatus(
+  column: ColumnDetail,
+  columns: readonly ColumnDetail[],
+): boolean {
+  return (
+    column.slug !== "planned" &&
+    column.slug !== "archived" &&
+    !columns.some(
+      (other) => other.id !== column.id && other.slug === column.slug,
+    )
   );
-  return page.pagination.total;
-});
+}
 
 export const listColumnTaskIds = Effect.fnUntraced(function* (
-  projectId: string,
-  slug: string,
+  selected: ColumnDetail,
+  columns: readonly ColumnDetail[],
 ) {
   const api = yield* KaneoApi;
-  const ids: string[] = [];
+  const unique = hasUniqueStatus(selected, columns);
+  const ids = new Set<string>();
   let page = 1;
   let totalPages = 1;
   while (page <= totalPages) {
     const response = yield* api.request(
       "GET",
-      `/api/task/tasks/${encodeURIComponent(projectId)}`,
+      `/api/task/tasks/${encodeURIComponent(selected.projectId)}`,
       ColumnTaskPage,
-      { query: { status: slug, limit: TASK_PAGE_SIZE, page } },
+      { query: { status: selected.slug, limit: TASK_PAGE_SIZE, page } },
     );
-    for (const column of response.data.columns) {
-      if (column.slug === slug) ids.push(...column.tasks.map((t) => t.id));
+    const matching = response.data.columns.filter(
+      (column) => column.slug === selected.slug,
+    );
+    for (const column of matching) {
+      if (column.tasks.length === 0) continue;
+      if (column.columnId === undefined) {
+        if (!unique || matching.length > 1) {
+          return yield* new InvalidArgument({
+            message: `The server did not identify which ${selected.slug} column contains these tasks.`,
+            hint: "Move the tasks from the board before deleting the column.",
+          });
+        }
+      } else if (column.columnId !== selected.id) continue;
+      for (const task of column.tasks) ids.add(task.id);
     }
     totalPages = response.pagination.totalPages;
     page += 1;
   }
-  return ids;
+  return [...ids];
+});
+
+export const countColumnTasks = Effect.fnUntraced(function* (
+  column: ColumnDetail,
+  columns: readonly ColumnDetail[],
+) {
+  if (!hasUniqueStatus(column, columns)) {
+    return yield* listColumnTaskIds(column, columns).pipe(
+      Effect.map((ids) => ids.length),
+      Effect.catchTag("InvalidArgument", () => Effect.succeed(null)),
+    );
+  }
+  const api = yield* KaneoApi;
+  const page = yield* api.request(
+    "GET",
+    `/api/task/tasks/${encodeURIComponent(column.projectId)}`,
+    BoardCount,
+    { query: { status: column.slug, limit: 1 } },
+  );
+  return page.pagination.total;
 });
 
 export const createColumn = Effect.fnUntraced(function* (

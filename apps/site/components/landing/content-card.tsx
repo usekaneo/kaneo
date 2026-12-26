@@ -1,4 +1,3 @@
-import { ArrowUpRight } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
@@ -20,29 +19,15 @@ export function ContentCard({
   return (
     <a
       className={cn(
-        "group relative flex h-full min-w-0 flex-col focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring",
+        "flex h-full min-w-0 flex-col rounded-2xl transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-3",
         featured
-          ? "min-h-80 justify-center rounded-[24px] bg-brand-navy p-7 pr-12 text-white md:p-10 md:pr-14"
-          : "border-t py-5 pr-8",
+          ? "bg-ink-panel p-7 text-white hover:bg-brand hover:text-ink md:p-12"
+          : "bg-(--tile,var(--fog)) p-6 hover:bg-brand hover:text-ink",
       )}
       href={href}
     >
-      <ArrowUpRight
-        aria-hidden="true"
-        className={cn(
-          "absolute size-4 transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5",
-          featured
-            ? "right-7 top-7 md:right-8 md:top-8"
-            : "right-0 top-6 text-muted-foreground",
-        )}
-      />
       {meta?.length ? (
-        <div
-          className={cn(
-            "flex flex-wrap items-center gap-2 text-xs",
-            featured ? "text-[#c5d3ef]" : "text-muted-foreground",
-          )}
-        >
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm opacity-70">
           {meta.map((item, index) => (
             // eslint-disable-next-line react/no-array-index-key -- Meta entries are a fixed, ordered list.
             <Fragment key={index}>
@@ -54,32 +39,26 @@ export function ContentCard({
       ) : null}
       <h3
         className={cn(
-          "text-balance font-semibold group-hover:underline decoration-1 underline-offset-4",
-          meta?.length && "mt-2",
+          "display",
           featured
-            ? "text-[clamp(1.65rem,3vw,2.4rem)] leading-[1.12] tracking-[-0.035em]"
-            : "text-lg leading-snug",
+            ? "max-w-3xl text-[clamp(1.875rem,4vw,3.5rem)]"
+            : "display-sm text-balance",
         )}
       >
         {title}
       </h3>
       <p
         className={cn(
-          "mt-2 leading-relaxed",
+          "opacity-75",
           featured
-            ? "mt-4 max-w-[46ch] text-base text-[#d4def4]"
-            : "line-clamp-2 text-sm text-muted-foreground",
+            ? "mt-5 max-w-2xl text-lg leading-relaxed"
+            : "mt-2.5 line-clamp-3 text-[0.9375rem] leading-relaxed",
         )}
       >
         {body}
       </p>
       {footer ? (
-        <div
-          className={cn(
-            "flex flex-wrap items-center gap-2 text-xs",
-            featured ? "mt-6 text-[#c5d3ef]" : "mt-4 text-muted-foreground",
-          )}
-        >
+        <div className="mt-auto flex flex-wrap items-center gap-2 pt-6 text-sm">
           {footer}
         </div>
       ) : null}

@@ -40,5 +40,3 @@ module.exports = function withReleaseSigning(config) {
     return cfg;
   });
 };
-
-module.exports.addReleaseSigning = addReleaseSigning;

@@ -3,17 +3,17 @@
 	"theme": "almond",
 	"name": "Kaneo",
 	"colors": {
-		"primary": "#0e1c44",
-		"light": "#c6d9ff",
-		"dark": "#1b2d5e"
+		"primary": "#141414",
+		"light": "#8cc4ff",
+		"dark": "#141414"
 	},
 	"appearance": {
-		"default": "light"
+		"default": "system"
 	},
 	"background": {
 		"color": {
 			"light": "#ffffff",
-			"dark": "#0b1327"
+			"dark": "#141414"
 		}
 	},
 	"icons": {
@@ -29,7 +29,7 @@
 	},
 	"fonts": {
 		"family": "Geist Variable",
-		"source": "/fonts/geist.woff2",
+		"source": "https://kaneo.app/docs/fonts/geist.woff2",
 		"format": "woff2"
 	},
 	"favicon": "/favicon.svg",
@@ -142,6 +142,7 @@
 							"core/operations/backups",
 							"core/operations/upgrades",
 							"core/operations/postgresql-18",
+							"core/operations/request-logs",
 							"core/operations/troubleshooting"
 						]
 					},
@@ -168,7 +169,8 @@
 							"core/integrations/github/configuration",
 							"core/integrations/github/troubleshooting",
 							"core/integrations/gitea/setup",
-							"core/integrations/gitlab/setup"
+							"core/integrations/gitlab/setup",
+							"core/integrations/tangled/setup"
 						]
 					},
 					{

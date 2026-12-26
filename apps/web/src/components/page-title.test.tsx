@@ -15,27 +15,10 @@ describe("PageTitle", () => {
 
   it("uses the custom instance name and restores the fallback on unmount", () => {
     useInstanceNameStore.setState({ instanceName: "Acme" });
-    const { unmount } = render(<PageTitle title="Settings" />);
+    const { rerender, unmount } = render(<PageTitle title={undefined} />);
+    expect(document.title).toBe("Kaneo");
+    rerender(<PageTitle title="Settings" />);
     expect(document.title).toBe("Settings | Acme");
-    unmount();
-    expect(document.title).toBe("Kaneo");
-  });
-
-  it("sets the document title", () => {
-    render(<PageTitle title="MFP-1 Drag this card" />);
-    expect(document.title).toBe("MFP-1 Drag this card");
-  });
-
-  it("keeps the fallback title while the title is still loading", () => {
-    const { rerender } = render(<PageTitle title={undefined} />);
-    expect(document.title).toBe("Kaneo");
-
-    rerender(<PageTitle title="Website / Board" />);
-    expect(document.title).toBe("Website / Board");
-  });
-
-  it("restores the fallback title when the page unmounts", () => {
-    const { unmount } = render(<PageTitle title="Inbox" />);
     unmount();
     expect(document.title).toBe("Kaneo");
   });

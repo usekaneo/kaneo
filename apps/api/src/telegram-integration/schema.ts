@@ -23,7 +23,6 @@ export const createTelegramBody = z.object({
   events: integrationEventToggles.optional(),
 });
 
-// Must match TelegramIntegrationPatchBody in controllers/telegram-controller.
 export const updateTelegramBody = z.object({
   botToken: z.string().optional(),
   expectedServerUrl: telegramServerUrl.nullable().optional().openapi({

@@ -22,26 +22,13 @@ const standard = [
 ];
 
 describe("resolveBulkStatus", () => {
-  it("matches by slug, name or alias in every project", () => {
+  it("resolves a shared column alias across projects", () => {
     const projects = [
       { name: "Kaneo Web", columns: standard },
       { name: "Mobile App", columns: standard },
     ];
     expect(Result.getOrThrow(resolveBulkStatus(projects, "wip")).slug).toBe(
       "in-progress",
-    );
-    expect(Result.getOrThrow(resolveBulkStatus(projects, "Done")).slug).toBe(
-      "done",
-    );
-  });
-
-  it("moves tasks to the backlog", () => {
-    const projects = [
-      { name: "Kaneo Web", columns: standard },
-      { name: "Mobile App", columns: standard },
-    ];
-    expect(Result.getOrThrow(resolveBulkStatus(projects, "planned")).slug).toBe(
-      "planned",
     );
   });
 

@@ -106,7 +106,7 @@ const kaneoConnection = z
   })
   .openapi("KaneoImportConnection");
 
-export const importConnectionSchema = z
+const importConnectionSchema = z
   .discriminatedUnion("source", [
     plankaConnection,
     planeConnection,

@@ -1,5 +1,5 @@
 import { onlineManager, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, renderHook } from "@testing-library/react";
+import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { PropsWithChildren } from "react";
 import {
   afterEach,
@@ -104,19 +104,6 @@ describe("prefetchManagedProfileFields", () => {
     expect(m.captureException).not.toHaveBeenCalled();
   });
 
-  it("rides out a single failed user lookup", async () => {
-    instanceManages(["name", "locale"]);
-    m.getCurrentUser
-      .mockRejectedValueOnce(new Error("Service Unavailable"))
-      .mockResolvedValue({ managedProfileFields: ["name"] });
-
-    await prefetchManagedProfileFields(queryClient, "user-1");
-
-    expect(managedFieldsOnFirstRender()).toEqual(["name"]);
-    expect(m.getCurrentUser).toHaveBeenCalledTimes(2);
-    expect(m.captureException).not.toHaveBeenCalled();
-  });
-
   it("lets the page open when the server keeps failing", async () => {
     instanceManages(["name", "locale"]);
     m.getCurrentUser.mockRejectedValue(new Error("Service Unavailable"));
@@ -125,6 +112,19 @@ describe("prefetchManagedProfileFields", () => {
       prefetchManagedProfileFields(queryClient, "user-1"),
     ).resolves.toBeUndefined();
     expect(m.getCurrentUser).toHaveBeenCalledTimes(3);
+  });
+
+  it("locks configured fields during a cold user lookup and unlocks on failure", async () => {
+    queryClient.setQueryData(["config"], {
+      customOAuthManagedProfileFields: ["name", "locale"],
+    });
+    m.getCurrentUser.mockRejectedValue(new TypeError("Failed to fetch"));
+
+    const { result } = renderHook(useManagedProfileFields, { wrapper });
+
+    expect(result.current).toEqual(["name", "locale"]);
+    await waitFor(() => expect(result.current).toEqual([]));
+    expect(m.getCurrentUser).toHaveBeenCalledOnce();
   });
 
   it("lets the page open while offline", async () => {

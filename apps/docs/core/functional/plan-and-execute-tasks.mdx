@@ -65,6 +65,28 @@ Open a task to edit its description and properties. Use **Open in full page** fr
 
 Use the attachment button, paste, or drag a file into the editor to add supporting material. Images appear inline; other files appear as attachments. On self-hosted instances, an operator must [configure file storage](/core/installation/object-storage-and-image-uploads) first.
 
+## When a task is due
+
+A due date includes the whole day. When you pick April 6 in Bangkok, teammates in other time zones also see April 6. The task becomes overdue at the start of April 7 in Bangkok. Changing your device's time zone does not change the deadline.
+
+The calendar, Gantt chart and calendar feed show both ends of a range in the selected due date's time zone. Dragging the whole range to another day uses your current time zone for the new dates.
+
+Kaneo counts personal and project webhook reminders back from that deadline. A 24-hour reminder is exactly 24 hours before the next local midnight, even when the due day lasts 23 or 25 hours. Saving the same selection again does not resend a reminder.
+
+### Dates in the API and imports
+
+Kaneo stores a UTC timestamp in `dueDate` and the selected IANA time zone in `dueDateTimeZone`. For example, sending `"dueDate": "2026-04-06"` with `"dueDateTimeZone": "Asia/Bangkok"` stores `2026-04-05T17:00:00Z`. The deadline is `2026-04-06T17:00:00Z`.
+
+- A date in `YYYY-MM-DD` format uses midnight in the supplied zone. Without a zone it uses UTC.
+- Use an IANA name such as `America/New_York`. Kaneo resolves recognized aliases to the standard name. A numeric offset alone cannot describe daylight saving changes.
+- An ISO timestamp with a zone name supplied separately keeps its instant. Its calendar day in that zone determines the deadline. If the task starts later on that same day, Kaneo uses the start time as the earliest valid due timestamp.
+- A timestamp without a zone name keeps its original behavior. It expires 24 hours after the stored instant. Upgrading leaves existing timestamps unchanged because their original time zone is unknown. To set a zone, select the due day again.
+- When copying or exporting a task, keep both fields together. Repeating tasks advance in the selected due date's zone. If there is no recorded zone or due date, the repeat rule's zone applies. Clearing a due date also clears the zone.
+
+By default, the API compares and sorts due timestamps as instants. For a calendar view, pass `dueDateFilterTimeZone` on project task lists or the workspace board. Kaneo compares each selected calendar day at midnight in the viewer's zone before paginating. Send `dueAfter` and `dueBefore` as inclusive timestamp bounds. Tasks without a recorded zone keep their stored instant.
+
+Keep time zone data current on clients, the API server and PostgreSQL. If their rules differ after a regional clock change, a date near midnight can appear on a different day in filtered results. Reminder delivery uses the API server's time zone data.
+
 ## Repeat a task
 
 For work that comes back on a schedule, such as a weekly report, open the task's due date and choose **Repeat**. You can do this while creating the task or later. Pick **Daily**, **Weekly**, **Monthly**, or **Yearly**, or **Periodically** to repeat every few days, weeks, months, or years. Weekly patterns can repeat on several days, such as Monday and Thursday. Choose **Pick a date** to see the upcoming dates highlighted on the calendar.
@@ -100,3 +122,13 @@ Required fields always keep a value, so they have no **Clear** option. If one is
 Use **Delete Task** only when you want to remove the task, rather than mark it done. Check the confirmation before proceeding. If deletion or assignment is unavailable, your workspace role may not permit it.
 
 For work you want to keep but are not ready to start, use the [backlog](/core/functional/backlog-planning).
+
+## See every project at once
+
+Choose **Tasks** in the sidebar (or press **G** then **T**) for a board and list of the open tasks across every project you can see in the workspace. Columns that share a status are merged, so a task in "In progress" of one project sits next to the "In progress" tasks of another even if a project renamed the column, and each card shows its project key, such as `WEB-12`.
+
+The board covers the open workspace. If you belong to more than one, turn on **All workspaces** in the toolbar to put them all on one board. The project filter then names each project with its workspace, and you only see workspaces and projects your role lets you read.
+
+The avatars above the board are quick filters: click a person to see only their tasks, click again to clear, and use the **+N** button when the team is larger than the row. The filter menu adds a **Project** filter and an **Unassigned** option, and **Show completed tasks** brings finished work back in.
+
+Dragging a card to another column changes its status; within a column, tasks keep their order by due date and priority. A card can only move into a column its own project has. Reordering, creating tasks and bulk actions stay on the project board.

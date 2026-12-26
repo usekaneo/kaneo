@@ -1,4 +1,3 @@
-import React from "react";
 import { EmailFooter } from "../components/email-footer";
 import { EmailIntro } from "../components/email-intro";
 import { EmailNote } from "../components/email-note";
@@ -8,8 +7,6 @@ import {
   type RequestContext,
   RequestDetails,
 } from "../components/request-details";
-
-void React;
 
 // Only instance administrators receive this diagnostic, so it stays English.
 export type TestEmailProps = Pick<

@@ -1,6 +1,6 @@
 import { responseTimestamp, z } from "../openapi";
 
-export const workflowRuleSchema = z
+const workflowRuleSchema = z
   .object({
     id: z.string(),
     projectId: z.string(),

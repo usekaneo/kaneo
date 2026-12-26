@@ -10,22 +10,31 @@ export type TextInput = {
   readonly flag: string;
 };
 
-export function stripByteOrderMark(text: string): string {
+function stripByteOrderMark(text: string): string {
   return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
 }
 
-const readStdin = Effect.fnUntraced(function* (flag: string) {
-  const environment = yield* CliEnvironment;
-  if (environment.stdin.isTTY) {
-    return yield* new InvalidArgument({
-      message: `${flag} - reads from stdin, but nothing is piped in.`,
-      hint: `Pipe the text in, for example: cat notes.md | kaneo ... ${flag} -`,
-    });
+export const readTextSource = Effect.fnUntraced(function* (
+  path: string,
+  stdinError: { message: string; hint: string },
+) {
+  if (path === "-" && (yield* CliEnvironment).stdin.isTTY) {
+    return yield* new InvalidArgument(stdinError);
   }
-  return yield* Effect.tryPromise({
-    try: () => readStream(process.stdin),
-    catch: () => new InvalidArgument({ message: "Could not read from stdin." }),
+  const text = yield* Effect.tryPromise({
+    try: () =>
+      path === "-" ? readStream(process.stdin) : readFile(path, "utf8"),
+    catch: () =>
+      new InvalidArgument(
+        path === "-"
+          ? { message: "Could not read from stdin." }
+          : {
+              message: `Could not read ${path}.`,
+              hint: "Check the path and that the file is readable.",
+            },
+      ),
   });
+  return stripByteOrderMark(text);
 });
 
 export const readTextInput = Effect.fnUntraced(function* (input: TextInput) {
@@ -34,27 +43,13 @@ export const readTextInput = Effect.fnUntraced(function* (input: TextInput) {
       message: `Pass either ${input.flag} or a file, not both.`,
     });
   }
-  if (Option.isSome(input.file)) {
-    const path = input.file.value;
-    const text =
-      path === "-"
-        ? yield* readStdin(`${input.flag}-file`)
-        : yield* Effect.tryPromise({
-            try: () => readFile(path, "utf8"),
-            catch: () =>
-              new InvalidArgument({
-                message: `Could not read ${path}.`,
-                hint: "Check the path and that the file is readable.",
-              }),
-          });
-    return Option.some(stripByteOrderMark(text));
-  }
-  if (Option.isSome(input.value)) {
-    return Option.some(
-      input.value.value === "-"
-        ? stripByteOrderMark(yield* readStdin(input.flag))
-        : input.value.value,
-    );
-  }
-  return Option.none<string>();
+  const file = Option.getOrUndefined(input.file);
+  if (file === undefined && Option.getOrUndefined(input.value) !== "-")
+    return input.value;
+  const flag = file === undefined ? input.flag : `${input.flag}-file`;
+  const text = yield* readTextSource(file ?? "-", {
+    message: `${flag} - reads from stdin, but nothing is piped in.`,
+    hint: `Pipe the text in, for example: cat notes.md | kaneo ... ${flag} -`,
+  });
+  return Option.some(text);
 });

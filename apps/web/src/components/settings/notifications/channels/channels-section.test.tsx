@@ -20,6 +20,11 @@ import { ChannelsSection } from "./channels-section";
 const mutate = vi.fn();
 const mutateAsync = vi.fn();
 
+const config = vi.hoisted(() => ({ hasSmtp: true as boolean | undefined }));
+vi.mock("@/hooks/queries/config/use-get-config", () => ({
+  default: () => ({ data: config.hasSmtp === undefined ? undefined : config }),
+}));
+
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
     t: (key: string, options?: { channel?: string }) =>
@@ -50,7 +55,7 @@ const basePreferences = {
   maskedNtfyToken: null,
   gotifyEnabled: false,
   gotifyConfigured: true,
-  gotifyServerUrl: "https://gotify.example.com/base",
+  gotifyServerUrl: "https://gotify.example.com:8443/base?topic=team",
   gotifyTokenConfigured: true,
   maskedGotifyToken: "••••abcd",
   webhookEnabled: false,
@@ -73,9 +78,31 @@ describe("ChannelsSection", () => {
   afterEach(cleanup);
 
   beforeEach(() => {
+    config.hasSmtp = true;
     mutate.mockReset();
     mutateAsync.mockReset();
     mutateAsync.mockResolvedValue(undefined);
+  });
+
+  it("explains missing SMTP but still allows an existing opt-in to be turned off", () => {
+    config.hasSmtp = false;
+    render(
+      <ChannelsSection
+        preferences={{ ...basePreferences, emailEnabled: true }}
+      />,
+    );
+    expect(
+      screen.getByText("settings:adminSettings.requiresSmtp"),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText("settings:notificationsPage.statusOn"),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole("switch", {
+        name: "settings:notificationsPage.emailToggleLabel",
+      }),
+    );
+    expect(mutate).toHaveBeenCalledWith({ emailEnabled: false });
   });
 
   it("turns email delivery on right away", () => {
@@ -111,13 +138,12 @@ describe("ChannelsSection", () => {
     render(<ChannelsSection preferences={basePreferences} />);
     const ntfy = channelRow("ntfy");
 
-    expect(
-      ntfy.getByText("settings:notificationsPage.ntfyDescription"),
-    ).toBeTruthy();
     fireEvent.click(ntfy.getByRole("button", { name: /connectChannel/ }));
     expect(
-      ntfy.getByRole("button", { name: "common:actions.cancel" }),
-    ).toBeTruthy();
+      ntfy.queryByRole("button", {
+        name: "settings:notificationsPage.disconnect",
+      }),
+    ).toBeNull();
 
     fireEvent.change(
       ntfy.getByLabelText("settings:notificationsPage.serverUrl"),
@@ -145,55 +171,19 @@ describe("ChannelsSection", () => {
       ntfyTopic: "team",
       ntfyToken: "secret",
     });
-    expect((token as HTMLInputElement).value).toBe("");
-    expect(
-      ntfy.queryByRole("button", {
-        name: "settings:notificationsPage.disconnect",
-      }),
-    ).toBeNull();
+    expect(token).toHaveValue("");
   });
 
-  it("keeps only one channel panel open", () => {
-    render(<ChannelsSection preferences={basePreferences} />);
-
-    fireEvent.click(
-      channelRow("gotify").getByRole("button", { name: /configureChannel/ }),
-    );
-    expect(
-      channelRow("gotify").getByLabelText(
-        "settings:notificationsPage.gotifyTokenLabel",
-      ),
-    ).toBeTruthy();
-
-    fireEvent.click(
-      channelRow("webhook").getByRole("button", { name: /connectChannel/ }),
-    );
-
-    expect(
-      channelRow("webhook").getByLabelText(
-        "settings:notificationsPage.endpointUrl",
-      ),
-    ).toBeTruthy();
-    expect(
-      channelRow("gotify")
-        .getByRole("button", { name: /configureChannel/ })
-        .getAttribute("aria-expanded"),
-    ).toBe("false");
-  });
-
-  it("shows a configured channel as paused with its host, and pauses or resumes it", () => {
+  it("shows a paused channel’s host and resumes delivery", () => {
     render(<ChannelsSection preferences={basePreferences} />);
     const gotify = channelRow("gotify");
 
     expect(
       gotify.getByText("settings:notificationsPage.statusPaused"),
     ).toBeTruthy();
-    expect(gotify.getByText("gotify.example.com")).toBeTruthy();
+    expect(gotify.getByText("gotify.example.com:8443")).toBeTruthy();
 
     fireEvent.click(gotify.getByRole("button", { name: /configureChannel/ }));
-    expect(
-      gotify.getByText("settings:notificationsPage.gotifyTokenHintConfigured"),
-    ).toBeTruthy();
     fireEvent.click(
       gotify.getByRole("switch", {
         name: "settings:notificationsPage.sendingLabel",
@@ -201,6 +191,18 @@ describe("ChannelsSection", () => {
     );
 
     expect(mutate).toHaveBeenCalledWith({ gotifyEnabled: true });
+
+    fireEvent.click(
+      channelRow("webhook").getByRole("button", { name: /connectChannel/ }),
+    );
+    expect(
+      channelRow("webhook").getByLabelText(
+        "settings:notificationsPage.endpointUrl",
+      ),
+    ).toBeTruthy();
+    expect(
+      gotify.getByRole("button", { name: /configureChannel/ }),
+    ).toHaveAttribute("aria-expanded", "false");
   });
 
   it("asks before disconnecting a channel", async () => {

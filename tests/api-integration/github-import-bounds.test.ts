@@ -7,6 +7,7 @@ import { withGithubImportLock } from "../../apps/api/src/github-integration/impo
 import { IMPORT_PAGES_PER_REQUEST } from "../../apps/api/src/github-integration/import-pages";
 import { createApp } from "../../apps/api/src/index";
 import moveTask from "../../apps/api/src/task/controllers/move-task";
+import { restoreGithubIssue } from "../../apps/api/src/plugins/github/services/detached-issue";
 import { handleIssueOpened } from "../../apps/api/src/plugins/github/webhooks/issue-opened";
 import {
   initializeWebSocketAdapter,
@@ -16,6 +17,7 @@ import { InMemoryBroadcastAdapter } from "../../apps/api/src/ws/in-memory-broadc
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import {
+  insertFixture,
   createProjectFixture,
   createWorkspaceMember,
 } from "./helpers/fixtures";
@@ -140,15 +142,12 @@ async function setup() {
     verifiedByUserId: member.user.id,
     commentTaskLinkOnGitHubIssue: false,
   };
-  const [integration] = await db
-    .insert(schema.integrationTable)
-    .values({
-      projectId: project.id,
-      type: "github",
-      isActive: true,
-      config: JSON.stringify(config),
-    })
-    .returning();
+  const integration = await insertFixture(schema.integrationTable, {
+    projectId: project.id,
+    type: "github",
+    isActive: true,
+    config: JSON.stringify(config),
+  });
   mockAuthenticatedSession(member.user);
   const { app } = createApp();
   const request = (runId?: string) =>
@@ -262,7 +261,10 @@ describe("bounded resumable GitHub import", () => {
         { requireDelivery: true },
       );
       if (phase === "issues") {
-        const [task] = await db.query.taskTable.findMany();
+        const task = await db.query.taskTable.findFirst({
+          where: eq(schema.taskTable.projectId, project.id),
+        });
+        if (!task) throw new Error("Expected an imported task");
         for (const type of ["task.updated", "task.labels_updated"]) {
           expect(mocks.publish).toHaveBeenCalledWith(
             type,
@@ -276,15 +278,12 @@ describe("bounded resumable GitHub import", () => {
 
   it("keeps a conflicting label page resumable until its pending deletion finishes", async () => {
     const { member, project, integration, request, app } = await setup();
-    const [task] = await db
-      .insert(schema.taskTable)
-      .values({
-        projectId: project.id,
-        title: "Before import",
-        number: 1,
-        status: "to-do",
-      })
-      .returning();
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "Before import",
+      number: 1,
+      status: "to-do",
+    });
     await db.insert(schema.externalLinkTable).values({
       taskId: task.id,
       integrationId: integration.id,
@@ -292,20 +291,17 @@ describe("bounded resumable GitHub import", () => {
       externalId: "1",
       url: "https://github.com/example/repo/issues/1",
     });
-    const [pending] = await db
-      .insert(schema.labelDeletionTable)
-      .values({
-        id: "pending-label",
-        deletionId: "pending-label",
-        userId: member.user.id,
-        workspaceId: member.workspace.id,
-        taskId: task.id,
-        name: "label-1",
-        color: "red",
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .returning();
+    const pending = await insertFixture(schema.labelDeletionTable, {
+      id: "pending-label",
+      deletionId: "pending-label",
+      userId: member.user.id,
+      workspaceId: member.workspace.id,
+      taskId: task.id,
+      name: "label-1",
+      color: "red",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
     mocks.graphql.mockImplementation(async (query: string) =>
       query.includes("query ImportPullRequests(")
         ? emptyPulls()
@@ -354,15 +350,12 @@ describe("bounded resumable GitHub import", () => {
     async (linked) => {
       const { project, integration, config, request } = await setup();
       if (linked) {
-        const [task] = await db
-          .insert(schema.taskTable)
-          .values({
-            projectId: project.id,
-            title: "Existing task",
-            number: 1,
-            status: "to-do",
-          })
-          .returning();
+        const task = await insertFixture(schema.taskTable, {
+          projectId: project.id,
+          title: "Existing task",
+          number: 1,
+          status: "to-do",
+        });
         await db.insert(schema.externalLinkTable).values({
           taskId: task!.id,
           integrationId: integration.id,
@@ -459,14 +452,11 @@ describe("bounded resumable GitHub import", () => {
   });
   it("pauses a newly imported issue that misses the outgoing rule before announcing it", async () => {
     const { member, integration, config, request } = await setup();
-    const [root] = await db
-      .insert(schema.labelTable)
-      .values({
-        workspaceId: member.workspace.id,
-        name: "export",
-        color: "red",
-      })
-      .returning();
+    const root = await insertFixture(schema.labelTable, {
+      workspaceId: member.workspace.id,
+      name: "export",
+      color: "red",
+    });
     await db
       .update(schema.integrationTable)
       .set({
@@ -497,15 +487,12 @@ describe("bounded resumable GitHub import", () => {
       const { member, project, integration, config } = await setup();
       const existing = history === "legacy-existing";
       if (existing) {
-        const [task] = await db
-          .insert(schema.taskTable)
-          .values({
-            projectId: project.id,
-            number: 1,
-            title: "Existing imported task",
-            status: "to-do",
-          })
-          .returning();
+        const task = await insertFixture(schema.taskTable, {
+          projectId: project.id,
+          number: 1,
+          title: "Existing imported task",
+          status: "to-do",
+        });
         await db.insert(schema.externalLinkTable).values({
           taskId: task.id,
           integrationId: integration.id,
@@ -516,14 +503,11 @@ describe("bounded resumable GitHub import", () => {
           metadata: JSON.stringify({ createdFrom: "github-import" }),
         });
       }
-      const [root] = await db
-        .insert(schema.labelTable)
-        .values({
-          workspaceId: member.workspace.id,
-          name: "export",
-          color: "red",
-        })
-        .returning();
+      const root = await insertFixture(schema.labelTable, {
+        workspaceId: member.workspace.id,
+        name: "export",
+        color: "red",
+      });
       await db
         .update(schema.integrationTable)
         .set({
@@ -1064,17 +1048,6 @@ describe("bounded resumable GitHub import", () => {
     expect(await db.query.taskTable.findMany()).toHaveLength(2);
   });
 
-  it("deleting an integration removes its saved progress but preserves imported tasks", async () => {
-    const { project, integration } = await setup();
-    serveIssues(8);
-    await importIssues(project.id);
-    await db
-      .delete(schema.integrationTable)
-      .where(eq(schema.integrationTable.id, integration.id));
-    expect(await saved()).toBeUndefined();
-    expect(await db.query.taskTable.findMany()).toHaveLength(4);
-  });
-
   it("limits simultaneous imports across processes and releases slots after failure", async () => {
     await db.insert(schema.jobLeaseTable).values(
       [0, 1].map((slot) => ({
@@ -1158,30 +1131,64 @@ describe("bounded resumable GitHub import", () => {
     });
   });
 
+  const opened = {
+    action: "opened",
+    installation: { id: 1 },
+    repository: {
+      id: 2,
+      owner: { login: "example" },
+      name: "repo",
+      full_name: "example/repo",
+    },
+    issue: {
+      number: 1,
+      title: "Issue 1",
+      body: "Description",
+      html_url: "https://github.com/example/repo/issues/1",
+      user: null,
+    },
+  };
+
+  it("keeps a moved issue out of imports and webhook deliveries only in its current workspace", async () => {
+    const { project, member } = await setup();
+    const { project: destination } = await createProjectFixture({
+      workspaceId: project.workspaceId,
+    });
+    serveIssues(1);
+    await importIssues(project.id);
+    const task = await db.query.taskTable.findFirst();
+    await moveTask({
+      taskId: task!.id,
+      currentUserId: member.user.id,
+      destinationProjectId: destination.id,
+    });
+    const [result] = await Promise.all([
+      importIssues(project.id),
+      handleIssueOpened(opened),
+    ]);
+    expect(result).toMatchObject({ skipped: 1, imported: 0 });
+    expect(await db.query.taskTable.findMany()).toHaveLength(1);
+    expect(await db.query.externalLinkTable.findMany()).toHaveLength(0);
+
+    const other = await createWorkspaceMember();
+    await db
+      .update(schema.projectTable)
+      .set({ workspaceId: other.workspace.id })
+      .where(eq(schema.projectTable.id, destination.id));
+    await handleIssueOpened(opened);
+    expect(await db.query.taskTable.findMany()).toHaveLength(2);
+    expect(await db.query.externalLinkTable.findMany()).toHaveLength(1);
+    await db.delete(schema.taskTable).where(eq(schema.taskTable.id, task!.id));
+    expect(await db.query.detachedGithubIssueTable.findMany()).toHaveLength(0);
+  });
+
   it("coordinates webhook creation with imports so both paths create only one task and link", async () => {
     const { project } = await setup();
     serveIssues(1);
-    const payload = {
-      action: "opened",
-      installation: { id: 1 },
-      repository: {
-        id: 2,
-        owner: { login: "example" },
-        name: "repo",
-        full_name: "example/repo",
-      },
-      issue: {
-        number: 1,
-        title: "Issue 1",
-        body: "Description",
-        html_url: "https://github.com/example/repo/issues/1",
-        user: null,
-      },
-    };
     await Promise.all([
       importIssues(project.id),
-      handleIssueOpened(payload),
-      handleIssueOpened(payload),
+      handleIssueOpened(opened),
+      handleIssueOpened(opened),
     ]);
     expect(await db.query.taskTable.findMany()).toHaveLength(1);
     expect(await db.query.externalLinkTable.findMany()).toHaveLength(1);
@@ -1237,15 +1244,12 @@ describe("bounded resumable GitHub import", () => {
     "imports pull request links for tasks with %s issue sync",
     async (scope) => {
       const { project, integration, config } = await setup();
-      const [task] = await db
-        .insert(schema.taskTable)
-        .values({
-          projectId: project.id,
-          number: 1,
-          title: "Existing task",
-          status: "to-do",
-        })
-        .returning();
+      const task = await insertFixture(schema.taskTable, {
+        projectId: project.id,
+        number: 1,
+        title: "Existing task",
+        status: "to-do",
+      });
       if (scope === "excluded")
         await db
           .update(schema.integrationTable)
@@ -1342,10 +1346,13 @@ describe("bounded resumable GitHub import", () => {
   });
 });
 
-it.each(["labels", "comments"])(
-  "skips unlinked GitHub %s continuation data after a task moves away and back",
-  async (phase) => {
-    const { project, member } = await setup();
+it.each([
+  { phase: "labels", restore: true },
+  { phase: "comments", restore: false },
+])(
+  "skips old GitHub $phase continuation data after a task moves away and back (restore=$restore)",
+  async ({ phase, restore }) => {
+    const { project, member, integration, config } = await setup();
     const { project: destination } = await createProjectFixture({
       workspaceId: project.workspaceId,
     });
@@ -1381,6 +1388,12 @@ it.each(["labels", "comments"])(
           destinationProjectId: project.id,
           currentUserId: member.user.id,
         });
+        if (restore)
+          await restoreGithubIssue(task!.id, {
+            projectId: project.id,
+            integrationId: integration!.id,
+            config,
+          });
         return {
           repository: {
             databaseId: 2,
@@ -1410,7 +1423,7 @@ it.each(["labels", "comments"])(
       await db.query.externalLinkTable.findMany({
         where: eq(schema.externalLinkTable.taskId, movedTaskId!),
       }),
-    ).toEqual([]);
+    ).toHaveLength(restore ? 1 : 0);
     const labels = await db.query.labelTable.findMany({
       where: eq(schema.labelTable.taskId, movedTaskId!),
     });

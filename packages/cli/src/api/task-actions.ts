@@ -3,7 +3,7 @@ import { KaneoApi } from "./kaneo-api.js";
 
 const NullableString = Schema.NullOr(Schema.String);
 
-export const UpdatedTask = Schema.Struct({
+const UpdatedTask = Schema.Struct({
   id: Schema.String,
   projectId: Schema.String,
   number: Schema.NullOr(Schema.Number),
@@ -11,22 +11,19 @@ export const UpdatedTask = Schema.Struct({
   status: Schema.String,
   userId: NullableString,
 });
-export type UpdatedTask = typeof UpdatedTask.Type;
 
-export const MovedTask = Schema.Struct({
+const MovedTask = Schema.Struct({
   task: UpdatedTask,
   sourceProjectId: Schema.String,
   destinationProjectId: Schema.String,
 });
-export type MovedTask = typeof MovedTask.Type;
 
-export const CreatedComment = Schema.Struct({
+const CreatedComment = Schema.Struct({
   id: Schema.String,
   taskId: Schema.String,
   content: NullableString,
   createdAt: Schema.String,
 });
-export type CreatedComment = typeof CreatedComment.Type;
 
 export const COMMENT_MAX_LENGTH = 10_000;
 

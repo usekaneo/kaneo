@@ -3,7 +3,6 @@ import {
   customFieldsPayload,
   draftFieldValues,
   hasMissingRequired,
-  isFieldValueEmpty,
 } from "./new-task-fields";
 
 const field = (
@@ -12,16 +11,6 @@ const field = (
   required = false,
   defaultValue: string | null = null,
 ) => ({ id, type, required, defaultValue });
-
-describe("isFieldValueEmpty", () => {
-  it("treats blanks and empty multiselects as empty", () => {
-    expect(isFieldValueEmpty(undefined, "number")).toBe(true);
-    expect(isFieldValueEmpty("  ", "number")).toBe(true);
-    expect(isFieldValueEmpty("[]", "multiselect")).toBe(true);
-    expect(isFieldValueEmpty('["a"]', "multiselect")).toBe(false);
-    expect(isFieldValueEmpty("false", "boolean")).toBe(false);
-  });
-});
 
 describe("draftFieldValues", () => {
   it("seeds defaults and keeps the person's edits over them", () => {
@@ -43,7 +32,11 @@ describe("draftFieldValues", () => {
       field("done", "boolean", true),
       field("flag", "boolean"),
     ];
-    expect(draftFieldValues(fields, {})).toEqual({ done: "false" });
+    const values = draftFieldValues(fields, {});
+    expect(values).toEqual({ done: "false" });
+    expect(customFieldsPayload(fields, values)).toEqual([
+      { fieldId: "done", value: "false" },
+    ]);
   });
 });
 
@@ -53,7 +46,8 @@ describe("hasMissingRequired", () => {
     expect(hasMissingRequired(fields, draftFieldValues(fields, {}))).toBe(
       false,
     );
-    expect(hasMissingRequired(fields, { size: "" })).toBe(true);
+    expect(hasMissingRequired(fields, {})).toBe(true);
+    expect(hasMissingRequired(fields, { size: " " })).toBe(true);
   });
 });
 

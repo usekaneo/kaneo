@@ -3,6 +3,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { boardDescription, descriptionDeferred } from "../description-pages";
 import { isSubtask } from "../is-subtask";
 import { getSubtaskCounts } from "../get-subtask-counts";
+import { getSubtaskParents } from "../get-subtask-parents";
 import { and, eq, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -31,6 +32,7 @@ async function getTask(taskId: string, board = false, userId?: string) {
       priority: taskTable.priority,
       startDate: taskTable.startDate,
       dueDate: taskTable.dueDate,
+      dueDateTimeZone: taskTable.dueDateTimeZone,
       recurrence: taskTable.recurrence,
       position: taskTable.position,
       createdAt: taskTable.createdAt,
@@ -66,18 +68,24 @@ async function getTask(taskId: string, board = false, userId?: string) {
         eq(parent.projectId, result.projectId),
       ),
     );
-  const counts = await boundedTaskRead((tx) =>
-    getSubtaskCounts(
+  const { counts, accessibleParents } = await boundedTaskRead(async (tx) => ({
+    counts: await getSubtaskCounts(
       tx,
       [taskId, ...parents.map((task) => task.id)],
       workspaceId,
       false,
       userId,
     ),
-  );
+    accessibleParents: userId
+      ? await getSubtaskParents(tx, [taskId], workspaceId, userId)
+      : undefined,
+  }));
   return {
     ...result,
     subtaskCounts: counts.get(taskId) ?? { completed: 0, total: 0 },
+    ...(accessibleParents
+      ? { subtaskParents: accessibleParents.get(taskId) ?? [] }
+      : {}),
     parentSubtaskCounts: parents.map(({ id }) => ({
       taskId: id,
       ...(counts.get(id) ?? { completed: 0, total: 0 }),

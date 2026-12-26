@@ -171,6 +171,14 @@ pnpm --filter @kaneo/cli test
 pnpm --filter @kaneo/cli typecheck
 ```
 
+`pnpm --filter @kaneo/cli dev <command>` reads `KANEO_API_URL` from the same dotenv files as the API. The search starts in `apps/api` and walks up to the nearest directory with a matching file. In development, it checks `.env.development.local`, `.env.local`, `.env.development`, then `.env` and uses the first match. If you set `NODE_ENV`, its value replaces `development` in those filenames.
+
+The development URL comes from the dotenv files. Exported variables referenced in that URL, such as `$DEV_PORT`, take precedence over their file values. The installed CLI’s endpoint, profile, credentials, config path, workspace and project overrides are ignored.
+
+The CLI uses `.env.defaults` for missing values and falls back to `http://localhost:1337` if the URL is unset. Start the API first, then sign in with `pnpm --filter @kaneo/cli dev login`.
+
+Each development server has its own login, timer and repository link under `packages/cli/.kaneo-dev/`. Source runs ignore the installed CLI profile, API key and repository link.
+
 The CLI is written with [Effect](https://effect.website) 4 (`effect/cli`, `effect/http`, `effect/schema`) and bundled into one file with no runtime dependencies, so `kaneo --version` starts in about 50 ms. Commands are `Effect.fn` functions, failures are tagged errors mapped in one place (`src/errors/describe.ts`), and the API client, config store and terminal are services that tests replace with layers.
 
 ## Releasing

@@ -1,3 +1,15 @@
+function pageCursor(kind) {
+  const seen = new Set();
+  return ({ hasNextPage, endCursor }) => {
+    if (!hasNextPage) return null;
+    if (!endCursor || seen.has(endCursor)) {
+      throw new Error(`GitHub returned an invalid ${kind} pagination cursor.`);
+    }
+    seen.add(endCursor);
+    return endCursor;
+  };
+}
+
 export class GitHub {
   constructor(env, fetcher = fetch) {
     if (
@@ -63,6 +75,52 @@ export class GitHub {
     }
   }
 
+  async collaboratorPermission(login) {
+    return this.request(
+      `repos/${this.repository}/collaborators/${encodeURIComponent(login)}/permission`,
+      { allowNotFound: true },
+    );
+  }
+
+  async readyForReviewActors(number) {
+    const [owner, name] = this.repository.split("/");
+    const actors = new Map();
+    const next = pageCursor("timeline");
+    let after = null;
+    do {
+      const result = await this.request("graphql", {
+        method: "POST",
+        body: {
+          query: `query($owner: String!, $name: String!, $number: Int!, $after: String) {
+            repository(owner: $owner, name: $name) {
+              pullRequest(number: $number) {
+                timelineItems(first: 100, after: $after, itemTypes: [READY_FOR_REVIEW_EVENT]) {
+                  nodes {
+                    ... on ReadyForReviewEvent {
+                      actor { ... on User { login id: databaseId } }
+                    }
+                  }
+                  pageInfo { hasNextPage endCursor }
+                }
+              }
+            }
+          }`,
+          variables: { owner, name, number, after },
+        },
+      });
+      const timeline = result.data?.repository?.pullRequest?.timelineItems;
+      if (!timeline) throw new Error("GitHub did not return the PR timeline.");
+      for (const event of timeline.nodes) {
+        const actor = event?.actor;
+        if (actor?.login && Number.isSafeInteger(actor.id) && actor.id > 0) {
+          actors.set(actor.id, actor);
+        }
+      }
+      after = next(timeline.pageInfo);
+    } while (after);
+    return [...actors.values()];
+  }
+
   async convertToDraft(pullRequestId) {
     if (typeof pullRequestId !== "string" || !pullRequestId.trim()) {
       throw new Error("Missing pull request node ID.");
@@ -87,6 +145,7 @@ export class GitHub {
   async linkedIssues(number) {
     const [owner, name] = this.repository.split("/");
     const issues = new Map();
+    const next = pageCursor("issue");
     let after = null;
     do {
       const result = await this.request("graphql", {
@@ -129,30 +188,17 @@ export class GitHub {
           });
         }
       }
-      if (!connection.pageInfo.hasNextPage) return [...issues.values()];
-      if (
-        !connection.pageInfo.endCursor ||
-        connection.pageInfo.endCursor === after
-      ) {
-        throw new Error("GitHub returned an invalid issue pagination cursor.");
-      }
-      after = connection.pageInfo.endCursor;
+      after = next(connection.pageInfo);
     } while (after);
+    return [...issues.values()];
   }
 
   async issueLabels(number, firstPage) {
     const [owner, name] = this.repository.split("/");
-    let connection = firstPage;
-    const labels = [...connection.nodes];
-    let after = null;
-    while (connection.pageInfo.hasNextPage) {
-      if (
-        !connection.pageInfo.endCursor ||
-        connection.pageInfo.endCursor === after
-      ) {
-        throw new Error("GitHub returned an invalid label pagination cursor.");
-      }
-      after = connection.pageInfo.endCursor;
+    const labels = [...firstPage.nodes];
+    const next = pageCursor("label");
+    let after = next(firstPage.pageInfo);
+    while (after) {
       const result = await this.request("graphql", {
         method: "POST",
         body: {
@@ -169,9 +215,10 @@ export class GitHub {
           variables: { owner, name, number, after },
         },
       });
-      connection = result.data?.repository?.issue?.labels;
+      const connection = result.data?.repository?.issue?.labels;
       if (!connection) throw new Error("GitHub did not return issue labels.");
       labels.push(...connection.nodes);
+      after = next(connection.pageInfo);
     }
     return labels;
   }

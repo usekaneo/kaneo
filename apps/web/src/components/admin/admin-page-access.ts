@@ -1,6 +1,6 @@
 import type { InstancePermission } from "@kaneo/permissions";
 
-export const ADMIN_PAGE_PERMISSIONS = {
+const ADMIN_PAGE_PERMISSIONS = {
   "/dashboard/settings/admin/overview": [
     "users:read",
     "workspaces:read",
@@ -13,7 +13,7 @@ export const ADMIN_PAGE_PERMISSIONS = {
   "/dashboard/settings/admin/audit-log": ["audit:read"],
   "/dashboard/settings/admin/system": ["system:read"],
   "/dashboard/settings/admin/settings": ["instance:settings"],
-  "/dashboard/settings/admin/webhooks": ["instance:settings"],
+  "/dashboard/settings/admin/webhooks": ["instance:settings", "audit:read"],
 } as const satisfies Record<string, readonly InstancePermission[]>;
 
 export type AdminPage = keyof typeof ADMIN_PAGE_PERMISSIONS;

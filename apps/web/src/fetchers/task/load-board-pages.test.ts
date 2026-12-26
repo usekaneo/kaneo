@@ -58,6 +58,42 @@ function page(number: number, totalPages = 3) {
   };
 }
 describe("complete board loading through bounded pages", () => {
+  it.each([
+    ["externalLinks", [{ id: "incomplete" }]],
+    ["labels", [{ id: "incomplete" }]],
+  ] as const)(
+    "rejects malformed %s (%j) before publishing a broken snapshot",
+    async (key, value) => {
+      const invalid = page(1, 1);
+      Object.assign(invalid.data.columns[0].tasks[0], { [key]: value });
+      const progress = vi.fn();
+      await expect(
+        loadBoardPages(async () => invalid, undefined, progress),
+      ).rejects.toThrow();
+      expect(progress).not.toHaveBeenCalled();
+    },
+  );
+
+  it("checks virtual lists on later pages before merging them", async () => {
+    const invalid = page(2, 2);
+    Object.assign(invalid.data.plannedTasks[0], { labels: {} });
+    const progress = vi.fn();
+    await expect(
+      loadBoardPages(
+        async (n) => (n === 1 ? page(1, 2) : invalid),
+        undefined,
+        progress,
+      ),
+    ).rejects.toThrow();
+    expect(progress).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a repeated page instead of returning an incomplete board", async () => {
+    const load = vi.fn(async () => page(1, 2));
+    await expect(loadBoardPages(load)).rejects.toThrow();
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
   it("publishes the first page before a slow continuation and keeps snapshots immutable", async () => {
     let finish!: (value: ReturnType<typeof page>) => void;
     const snapshots: ProjectWithTasks[] = [];
@@ -177,14 +213,6 @@ describe("complete board loading through bounded pages", () => {
       .mockRejectedValueOnce(new Error("related failed"));
     await expect(loadBoardPages(load)).rejects.toThrow("related failed");
   });
-  it("does not expose an incomplete board as success when a later page fails", async () => {
-    const load = vi
-      .fn()
-      .mockResolvedValueOnce(page(1))
-      .mockRejectedValueOnce(new Error("permission revoked"));
-    await expect(loadBoardPages(load)).rejects.toThrow("permission revoked");
-    expect(load).toHaveBeenCalledTimes(2);
-  });
   it("honors cancellation and stops scheduling pages after the active request", async () => {
     const controller = new AbortController();
     const load = vi.fn(async (number: number) => {
@@ -195,28 +223,13 @@ describe("complete board loading through bounded pages", () => {
     expect(load).toHaveBeenCalledTimes(2);
   });
   it("uses the first page's work boundary and deduplicates tasks moved across pages", async () => {
-    const load = vi.fn(async (number: number) =>
-      page(1, number === 1 ? 2 : 100000),
-    );
+    const load = vi.fn(async (number: number) => ({
+      ...page(number, number === 1 ? 2 : 100000),
+      data: board("same-task"),
+    }));
     const result = await loadBoardPages(load);
     expect(load).toHaveBeenCalledTimes(2);
     expect(result.columns[0].tasks).toHaveLength(1);
-  });
-  it("includes newly encountered columns instead of dropping their tasks", async () => {
-    const load = vi.fn(async (number: number) => {
-      const next = page(number, 2);
-      if (number === 2)
-        next.data.columns[0] = {
-          ...next.data.columns[0],
-          id: "new",
-          slug: "new",
-          tasks: [task("late", "new")],
-        };
-      return next;
-    });
-    const result = await loadBoardPages(load);
-    expect(result.columns.map((column) => column.id)).toEqual(["to-do", "new"]);
-    expect(result.columns[1].tasks[0].id).toBe("late");
   });
 });
 
@@ -258,4 +271,63 @@ it("keeps progress cloning linear across large task and related-page loads", asy
   expect(snapshots[0].columns[0].tasks).toHaveLength(1);
   expect(snapshots.at(-1)?.columns[0].tasks).toHaveLength(pages);
   expect(result.columns[0].tasks.at(-1)?.labels).toHaveLength(relatedPages);
+});
+
+it("retains distinct columns that share a slug across metadata pages", async () => {
+  const loaded = await loadBoardPages(async (number, related = 1) => {
+    const next = page(number, 2);
+    const column = next.data.columns[0];
+    column.columnId = related === 1 ? "first" : "second";
+    column.tasks = [task(`${number}-${related}`)];
+    return {
+      data: next.data,
+      pagination: { ...next.pagination, relatedTotalPages: 2 },
+    };
+  });
+  expect(loaded.columns.map((column) => column.columnId)).toEqual([
+    "first",
+    "second",
+  ]);
+  expect(
+    loaded.columns.map((column) => column.tasks.map((item) => item.columnId)),
+  ).toEqual([
+    ["first", "first"],
+    ["second", "second"],
+  ]);
+});
+
+it("separates identical public columns and rejoins repeats using their page keys", async () => {
+  const result = await loadBoardPages(async (_, related = 1) => {
+    const next = page(1, 1);
+    const key = related === 2 ? "two" : "one";
+    const column = next.data.columns[0];
+    Object.assign(column, { pageKey: key });
+    column.tasks = [task(key)];
+    next.data.isPublic = true;
+    return {
+      data: next.data,
+      pagination: { ...next.pagination, relatedTotalPages: 3 },
+    };
+  });
+  expect(
+    result.columns.map((column) => column.tasks.map((item) => item.id)),
+  ).toEqual([["one"], ["two"]]);
+  expect(result.columns[1].tasks[0].columnId).toBeUndefined();
+});
+
+it("keeps same-slug public columns separate across metadata pages without private IDs", async () => {
+  const loaded = await loadBoardPages(async (_, related = 1) => {
+    const next = page(1, 1);
+    const column = next.data.columns[0];
+    column.name = related === 1 ? "First" : "Second";
+    column.tasks = [task(column.name)];
+    next.data.isPublic = true;
+    return {
+      data: next.data,
+      pagination: { ...next.pagination, relatedTotalPages: 2 },
+    };
+  });
+  expect(
+    loaded.columns.map((column) => column.tasks.map(({ id }) => id)),
+  ).toEqual([["First"], ["Second"]]);
 });

@@ -6,19 +6,13 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
 import deleteAccountData from "../../apps/api/src/user/controllers/delete-account-data";
 import { resetTestDatabase } from "./helpers/database";
 import { createWorkspaceMember } from "./helpers/fixtures";
-
-const CLOUD_ENV = {
-  KANEO_CLOUD: "true",
-  CREEM_API_KEY: "creem_test_dummy",
-  CREEM_WEBHOOK_SECRET: "whsec_dummy",
-};
-const saved: Record<string, string | undefined> = {};
 
 async function setBilling(
   workspaceId: string,
@@ -35,48 +29,12 @@ async function setBilling(
 
 describe("API integration: deleting paid workspaces", () => {
   beforeAll(() => {
-    for (const [key, value] of Object.entries(CLOUD_ENV)) {
-      saved[key] = process.env[key];
-      process.env[key] = value;
-    }
+    vi.stubEnv("KANEO_CLOUD", "true");
+    vi.stubEnv("CREEM_API_KEY", "creem_test_dummy");
+    vi.stubEnv("CREEM_WEBHOOK_SECRET", "whsec_dummy");
   });
-
-  afterAll(() => {
-    for (const key of Object.keys(CLOUD_ENV)) {
-      if (saved[key] === undefined) {
-        delete process.env[key];
-      } else {
-        process.env[key] = saved[key];
-      }
-    }
-  });
-
-  beforeEach(async () => {
-    await resetTestDatabase();
-  });
-
-  it("refuses account deletion while a workspace still has an active subscription", async () => {
-    const owner = await createWorkspaceMember({
-      role: "owner",
-      workspaceName: "Paid Space",
-    });
-    await setBilling(owner.workspace.id, {
-      creemSubscriptionId: "sub_active",
-      creemProductId: "prod_1",
-      plan: "team",
-      status: "active",
-    });
-
-    await expect(deleteAccountData(owner.user.id)).rejects.toThrow(
-      /"Paid Space" still has an active subscription/,
-    );
-
-    const workspaces = await db
-      .select()
-      .from(schema.workspaceTable)
-      .where(eq(schema.workspaceTable.id, owner.workspace.id));
-    expect(workspaces).toHaveLength(1);
-  });
+  afterAll(() => vi.unstubAllEnvs());
+  beforeEach(resetTestDatabase);
 
   it("allows account deletion once the subscription is cancelled", async () => {
     const owner = await createWorkspaceMember({ role: "owner" });

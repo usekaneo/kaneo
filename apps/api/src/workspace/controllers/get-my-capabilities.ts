@@ -18,6 +18,9 @@ function getMyCapabilities(
     }
     result[name] = allows(permissions);
   }
+  // The label picker reads and updates in separate requests. Different
+  // workspace roles can grant those permissions independently.
+  result.updateLabels &&= allows({ label: ["read"] });
   return result;
 }
 

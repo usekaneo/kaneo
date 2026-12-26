@@ -1,4 +1,4 @@
-import { createElement, type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { render as renderEmail } from "react-email";
 import { config } from "dotenv-mono";
 import * as nodemailer from "nodemailer";
@@ -13,13 +13,13 @@ import AccountPasswordEmail, {
 import EmailVerificationEmail, {
   type EmailVerificationEmailProps,
 } from "./templates/email-verification";
-import type { MagicLinkEmailProps } from "./templates/magic-link";
-import MagicLinkEmail from "./templates/magic-link";
+import MagicLinkEmail, {
+  type MagicLinkEmailProps,
+} from "./templates/magic-link";
 import NotificationEmail, {
   type NotificationEmailProps,
 } from "./templates/notification";
-import type { OtpEmailProps } from "./templates/otp";
-import OtpEmail from "./templates/otp";
+import OtpEmail, { type OtpEmailProps } from "./templates/otp";
 import TestEmail, { type TestEmailProps } from "./templates/test-email";
 import PasswordResetEmail, {
   type PasswordResetEmailProps,
@@ -35,165 +35,46 @@ config();
 
 const transporter = nodemailer.createTransport(getSmtpTransportOptions());
 
-async function render(template: ReactElement, subject: EmailSubject) {
-  const instanceName = await loadBrandName();
-  const html = await renderEmail(
-    createElement(BrandNameContext.Provider, { value: instanceName }, template),
-  );
-  return {
-    html,
-    subject: typeof subject === "function" ? subject(instanceName) : subject,
-  };
-}
-
-export const sendMagicLinkEmail = async (
-  to: string,
-  subject: EmailSubject,
-  data: MagicLinkEmailProps,
-) => {
-  const email = await render(
-    MagicLinkEmail({ email: to, instance: instanceHost(), ...data }),
-    subject,
-  );
-  try {
-    await transporter.sendMail({
-      from: process.env.SMTP_FROM,
-      to,
-      ...email,
-    });
-  } catch (error) {
-    console.error("Error sending magic link email", error);
-  }
-};
-
-export const sendOtpEmail = async (
-  to: string,
-  subject: EmailSubject,
-  data: OtpEmailProps,
-) => {
-  const email = await render(
-    OtpEmail({ email: to, instance: instanceHost(), ...data }),
-    subject,
-  );
-  try {
-    await transporter.sendMail({
-      from: process.env.SMTP_FROM,
-      to,
-      ...email,
-    });
-  } catch (error) {
-    console.error("Error sending OTP email", error);
-  }
-};
-
-export const sendPasswordResetEmail = async (
-  to: string,
-  subject: EmailSubject,
-  data: PasswordResetEmailProps,
-) => {
-  let email: Awaited<ReturnType<typeof render>>;
-  try {
-    email = await render(
-      PasswordResetEmail({ email: to, instance: instanceHost(), ...data }),
-      subject,
-    );
-  } catch {
-    console.error("Error rendering password reset email");
-    return;
-  }
-  try {
-    await transporter.sendMail({
-      from: process.env.SMTP_FROM,
-      to,
-      ...email,
-    });
-  } catch (error) {
-    console.error(
-      "Error sending password reset email",
-      getSmtpErrorDetails(error),
-    );
-  }
-};
-
 export type EmailResult = {
   success: boolean;
   reason?: "SMTP_NOT_CONFIGURED";
 };
 
-export const sendWorkspaceInvitationEmail = async (
+async function message(
   to: string,
   subject: EmailSubject,
-  data: WorkspaceInvitationEmailProps,
-): Promise<EmailResult> => {
-  if (!isSmtpConfigured()) {
-    return { success: false, reason: "SMTP_NOT_CONFIGURED" };
-  }
-
-  try {
-    const email = await render(
-      WorkspaceInvitationEmail({ instance: instanceHost(), ...data, to }),
-      subject,
-    );
-    await transporter.sendMail({
-      from: process.env.SMTP_FROM,
-      to,
-      ...email,
-    });
-    return { success: true };
-  } catch (error) {
-    console.error("Error sending workspace invitation email", error);
-    throw error;
-  }
-};
-
-export const sendNotificationEmail = async (
-  to: string,
-  subject: EmailSubject,
-  data: NotificationEmailProps,
-): Promise<EmailResult> => {
-  if (!isSmtpConfigured()) {
-    return { success: false, reason: "SMTP_NOT_CONFIGURED" };
-  }
-
-  try {
-    const email = await render(NotificationEmail(data), subject);
-    await transporter.sendMail({
-      from: process.env.SMTP_FROM,
-      to,
-      ...email,
-    });
-    return { success: true };
-  } catch (error) {
-    console.error("Error sending notification email", error);
-    throw error;
-  }
-};
-
-export const sendTrialReminderEmail = async (
-  to: string,
-  subject: EmailSubject,
-  data: TrialReminderEmailProps,
-) => {
-  const email = await render(
-    TrialReminderEmail({ email: to, ...data }),
-    subject,
+  template: ReactElement,
+) {
+  const instanceName = await loadBrandName();
+  const html = await renderEmail(
+    <BrandNameContext.Provider value={instanceName}>
+      {template}
+    </BrandNameContext.Provider>,
   );
-  try {
-    await transporter.sendMail({
-      from: process.env.SMTP_FROM,
-      to,
-      ...email,
-    });
-  } catch (error) {
-    console.error("Error sending trial reminder email", error);
-  }
-};
+  return {
+    from: process.env.SMTP_FROM,
+    to,
+    html,
+    subject: typeof subject === "function" ? subject(instanceName) : subject,
+  };
+}
 
-/**
- * Emails an administrator asks Kaneo to send. They report delivery so the
- * administrator can be told, and throw when the SMTP server rejects them.
- */
-async function sendAdministratorEmail(
+// Background sign-in requests must give the same response regardless of delivery.
+async function sendSignInEmail(
+  kind: string,
+  to: string,
+  subject: EmailSubject,
+  template: ReactElement,
+) {
+  if (!isSmtpConfigured()) return;
+  try {
+    await transporter.sendMail(await message(to, subject, template));
+  } catch (error) {
+    console.error(`Error sending ${kind} email`, getSmtpErrorDetails(error));
+  }
+}
+
+async function sendEmail(
   kind: string,
   to: string,
   subject: EmailSubject,
@@ -203,12 +84,7 @@ async function sendAdministratorEmail(
     return { success: false, reason: "SMTP_NOT_CONFIGURED" };
   }
   try {
-    const email = await render(template, subject);
-    await transporter.sendMail({
-      from: process.env.SMTP_FROM,
-      to,
-      ...email,
-    });
+    await transporter.sendMail(await message(to, subject, template));
     return { success: true };
   } catch (error) {
     console.error(`Error sending ${kind} email`, getSmtpErrorDetails(error));
@@ -216,16 +92,82 @@ async function sendAdministratorEmail(
   }
 }
 
+export const sendMagicLinkEmail = (
+  to: string,
+  subject: EmailSubject,
+  data: MagicLinkEmailProps,
+) =>
+  sendSignInEmail(
+    "magic link",
+    to,
+    subject,
+    <MagicLinkEmail email={to} instance={instanceHost()} {...data} />,
+  );
+
+export const sendOtpEmail = (
+  to: string,
+  subject: EmailSubject,
+  data: OtpEmailProps,
+) =>
+  sendSignInEmail(
+    "OTP",
+    to,
+    subject,
+    <OtpEmail email={to} instance={instanceHost()} {...data} />,
+  );
+
+export const sendPasswordResetEmail = (
+  to: string,
+  subject: EmailSubject,
+  data: PasswordResetEmailProps,
+) =>
+  sendSignInEmail(
+    "password reset",
+    to,
+    subject,
+    <PasswordResetEmail email={to} instance={instanceHost()} {...data} />,
+  );
+
+export const sendWorkspaceInvitationEmail = (
+  to: string,
+  subject: EmailSubject,
+  data: WorkspaceInvitationEmailProps,
+) =>
+  sendEmail(
+    "workspace invitation",
+    to,
+    subject,
+    <WorkspaceInvitationEmail instance={instanceHost()} {...data} to={to} />,
+  );
+
+export const sendNotificationEmail = (
+  to: string,
+  subject: EmailSubject,
+  data: NotificationEmailProps,
+) => sendEmail("notification", to, subject, <NotificationEmail {...data} />);
+
+export const sendTrialReminderEmail = (
+  to: string,
+  subject: EmailSubject,
+  data: TrialReminderEmailProps,
+) =>
+  sendEmail(
+    "trial reminder",
+    to,
+    subject,
+    <TrialReminderEmail email={to} {...data} />,
+  );
+
 export const sendAccountPasswordEmail = (
   to: string,
   subject: EmailSubject,
   data: AccountPasswordEmailProps,
 ) =>
-  sendAdministratorEmail(
+  sendEmail(
     "account password",
     to,
     subject,
-    AccountPasswordEmail({ email: to, instance: instanceHost(), ...data }),
+    <AccountPasswordEmail email={to} instance={instanceHost()} {...data} />,
   );
 
 export const sendEmailVerificationEmail = (
@@ -233,11 +175,11 @@ export const sendEmailVerificationEmail = (
   subject: EmailSubject,
   data: EmailVerificationEmailProps,
 ) =>
-  sendAdministratorEmail(
+  sendEmail(
     "email verification",
     to,
     subject,
-    EmailVerificationEmail({ email: to, instance: instanceHost(), ...data }),
+    <EmailVerificationEmail email={to} instance={instanceHost()} {...data} />,
   );
 
 /**
@@ -253,9 +195,10 @@ export const sendTestEmail = async (
     return { success: false, reason: "SMTP_NOT_CONFIGURED" };
   }
 
-  const email = await render(
-    TestEmail({ email: to, instance: instanceHost(), ...data }),
+  const email = await message(
+    to,
     subject,
+    <TestEmail email={to} instance={instanceHost()} {...data} />,
   );
   const testTransport = nodemailer.createTransport({
     ...getSmtpTransportOptions(),
@@ -264,11 +207,7 @@ export const sendTestEmail = async (
     socketTimeout: 10_000,
   });
   try {
-    await testTransport.sendMail({
-      from: process.env.SMTP_FROM,
-      to,
-      ...email,
-    });
+    await testTransport.sendMail(email);
     return { success: true };
   } finally {
     testTransport.close();

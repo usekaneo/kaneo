@@ -1,6 +1,7 @@
+import { isRecord } from "@/lib/value-guards";
 import type { WebPluginDefinition } from "@kaneo/plugin-sdk/web";
 
-export const CONTRIBUTION_KINDS = [
+const CONTRIBUTION_KINDS = [
   "projectViews",
   "taskPanels",
   "pages",
@@ -12,10 +13,6 @@ export type ContributionKind = (typeof CONTRIBUTION_KINDS)[number];
 export type ContributionItem<K extends ContributionKind> = NonNullable<
   WebPluginDefinition[K]
 >[number];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function isComponent(value: unknown): boolean {
   return typeof value === "function" || isRecord(value);

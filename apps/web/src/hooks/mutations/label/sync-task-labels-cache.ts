@@ -1,8 +1,13 @@
+import { whenQuerySettles } from "@/lib/when-query-settles";
 import {
   getBoardCacheVersion,
   markBoardCacheChanged,
 } from "@/lib/board-cache-version";
 import type { QueryClient } from "@tanstack/react-query";
+import {
+  queryOfWorkspaceBoard,
+  updateActiveWorkspaceBoards,
+} from "@/lib/workspace-board/update-active-workspace-boards";
 import type { ProjectWithTasks } from "@/types/project";
 import type Task from "@/types/task";
 
@@ -24,7 +29,7 @@ function updateTaskLabels(
   };
 }
 
-export function updateTaskLabelsInProject(
+function updateTaskLabelsInProject(
   project: ProjectWithTasks,
   taskId: string,
   updater: TaskLabelsUpdater,
@@ -46,11 +51,17 @@ export function updateTaskLabelsInProject(
   };
 }
 
-export function syncTaskLabelsInTasksCache(
+function syncTaskLabelsInTasksCache(
   queryClient: QueryClient,
   taskId: string,
   updater: TaskLabelsUpdater,
 ) {
+  // Under a label filter the task may join or leave the board, so reload it.
+  updateActiveWorkspaceBoards(queryClient, (board, queryKey) =>
+    queryOfWorkspaceBoard(queryKey)?.labelIds
+      ? null
+      : updateTaskLabelsInProject(board, taskId, updater),
+  );
   const boards = queryClient.getQueryCache().findAll({
     queryKey: ["tasks"],
     predicate: (query) => query.queryKey.length === 2,
@@ -58,9 +69,8 @@ export function syncTaskLabelsInTasksCache(
   for (const query of boards) {
     const projectId = query.queryKey[1];
     if (typeof projectId !== "string") continue;
-    markBoardCacheChanged(queryClient, projectId, taskId);
-    const version = getBoardCacheVersion(queryClient, projectId, taskId);
-    const apply = () => {
+    const version = markBoardCacheChanged(queryClient, projectId, taskId);
+    whenQuerySettles(queryClient, query, () => {
       if (getBoardCacheVersion(queryClient, projectId, taskId) !== version) {
         void queryClient.invalidateQueries({ queryKey: query.queryKey });
         return;
@@ -68,18 +78,7 @@ export function syncTaskLabelsInTasksCache(
       queryClient.setQueryData<ProjectWithTasks>(query.queryKey, (board) =>
         board ? updateTaskLabelsInProject(board, taskId, updater) : board,
       );
-    };
-    if (query.state.fetchStatus === "fetching") {
-      const unsubscribe = queryClient
-        .getQueryCache()
-        .subscribe(({ query: updated, type }) => {
-          if (updated !== query) return;
-          if (type === "removed" || updated.state.fetchStatus === "idle") {
-            unsubscribe();
-            if (type !== "removed") apply();
-          }
-        });
-    } else apply();
+    });
   }
 }
 

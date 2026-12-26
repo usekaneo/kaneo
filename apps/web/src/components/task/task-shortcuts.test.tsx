@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import type { ReactNode } from "react";
 import {
   afterEach,
   beforeEach,
@@ -33,6 +34,7 @@ const mocks = vi.hoisted(() => ({
     {
       id: "parent-link",
       sourceTaskId: "parent-1",
+      sourceTask: { id: "parent-1", projectId: "project-2" },
       targetTaskId: "task-1",
       relationType: "subtask",
     },
@@ -40,6 +42,7 @@ const mocks = vi.hoisted(() => ({
       id: "child-link",
       sourceTaskId: "task-1",
       targetTaskId: "child-1",
+      targetTask: { id: "child-1", projectId: "project-3" },
       relationType: "subtask",
     },
   ],
@@ -69,8 +72,8 @@ vi.mock("@/hooks/queries/project/use-get-project", () => ({
 vi.mock("@/hooks/queries/project/use-get-projects", () => ({
   default: () => ({ data: [] }),
 }));
-vi.mock("@/hooks/queries/workspace/use-active-workspace", () => ({
-  default: () => ({ data: undefined }),
+vi.mock("@/hooks/queries/workspace/use-workspace-by-id", () => ({
+  default: () => undefined,
 }));
 vi.mock(
   "@/hooks/queries/github-integration/use-get-github-integration",
@@ -102,11 +105,12 @@ vi.mock("@/lib/toast", () => ({
 
 const onStatus = vi.fn();
 
-function renderTaskShortcuts(enabled = true) {
+function renderTaskShortcuts(enabled = true, fields?: ReactNode) {
   return render(
     <ShortcutTestWrapper>
       <div data-task-view>
         <button type="button" data-task-action="status" onClick={onStatus} />
+        {fields}
       </div>
       <TaskShortcuts
         taskId="task-1"
@@ -132,9 +136,13 @@ beforeEach(() => {
     configurable: true,
     value: { writeText: mocks.writeText },
   });
-  vi.spyOn(Element.prototype, "getClientRects").mockReturnValue([
-    new DOMRect(),
-  ] as unknown as DOMRectList);
+  vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (
+    this: Element,
+  ) {
+    return (this.closest("[hidden]")
+      ? []
+      : [new DOMRect()]) as unknown as DOMRectList;
+  });
 });
 
 afterEach(() => {
@@ -146,12 +154,47 @@ afterEach(() => {
 });
 
 describe("TaskShortcuts", () => {
-  it("opens the status picker of the open task", () => {
-    renderTaskShortcuts();
-
+  it("targets only a visible status control in the task view", () => {
+    const other = vi.fn();
+    render(
+      <>
+        <button type="button" data-task-action="status" onClick={other} />
+        <div data-task-view hidden>
+          <button type="button" data-task-action="status" onClick={other} />
+        </div>
+      </>,
+    );
+    const { container } = renderTaskShortcuts();
     press({ key: "s", code: "KeyS" });
+    expect(onStatus).toHaveBeenCalledOnce();
+    container.hidden = true;
+    press({ key: "s", code: "KeyS" });
+    expect(onStatus).toHaveBeenCalledOnce();
+    expect(other).not.toHaveBeenCalled();
+  });
 
-    expect(onStatus).toHaveBeenCalledTimes(1);
+  it("selects the whole title for renaming", () => {
+    const { container } = renderTaskShortcuts(
+      true,
+      <textarea data-task-action="title" defaultValue="Fix login" />,
+    );
+    press({ key: "R", code: "KeyR", shiftKey: true });
+    const field = container.querySelector("textarea")!;
+    expect(field).toHaveFocus();
+    expect(field.selectionStart).toBe(0);
+    expect(field.selectionEnd).toBe(field.value.length);
+  });
+
+  it("focuses the description editor past its file input", () => {
+    const { container } = renderTaskShortcuts(
+      true,
+      <section data-task-action="description">
+        <input type="file" />
+        <div className="ProseMirror" contentEditable />
+      </section>,
+    );
+    press({ key: "I", code: "KeyI", ctrlKey: true, shiftKey: true });
+    expect(container.querySelector(".ProseMirror")).toHaveFocus();
   });
 
   it("assigns the task to the current user", async () => {
@@ -233,12 +276,12 @@ describe("TaskShortcuts", () => {
     ).toEqual([
       {
         workspaceId: "workspace-1",
-        projectId: "project-1",
+        projectId: "project-2",
         taskId: "parent-1",
       },
       {
         workspaceId: "workspace-1",
-        projectId: "project-1",
+        projectId: "project-3",
         taskId: "child-1",
       },
     ]);

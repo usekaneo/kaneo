@@ -1,12 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
-import type { ReactNode } from "react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import {
   afterEach,
   beforeEach,
@@ -29,32 +23,6 @@ vi.mock("react-i18next", async (importOriginal) => ({
 vi.mock("./markdown-renderer", () => ({
   MarkdownRenderer: ({ content }: { content: string }) => <div>{content}</div>,
 }));
-vi.mock("@/components/ui/dialog", () => ({
-  Dialog: ({ open, children }: { open: boolean; children: ReactNode }) =>
-    open ? <div>{children}</div> : null,
-  DialogPopup: ({
-    children,
-    showCloseButton = true,
-  }: {
-    children: ReactNode;
-    showCloseButton?: boolean;
-  }) => (
-    <div>
-      {children}
-      {showCloseButton && (
-        <button type="button" aria-label="common:actions.close" />
-      )}
-    </div>
-  ),
-  DialogClose: ({
-    children,
-    ...props
-  }: { children: ReactNode } & Record<string, unknown>) => (
-    <button type="button" {...props}>
-      {children}
-    </button>
-  ),
-}));
 const task: Task = {
   id: "task",
   projectId: "project",
@@ -73,11 +41,16 @@ const task: Task = {
   assigneeName: null,
 };
 let client: QueryClient;
-function modal(selected: Task | null, open = true) {
+function modal(
+  selected: Task | null,
+  open = true,
+  column?: ComponentProps<typeof PublicTaskDetailModal>["column"],
+) {
   return (
     <QueryClientProvider client={client}>
       <PublicTaskDetailModal
         task={selected}
+        column={column}
         projectSlug="PRJ"
         open={open}
         onOpenChange={() => {}}
@@ -95,50 +68,84 @@ afterEach(() => {
 });
 
 describe("public deferred task details", () => {
-  it("loads only when opened, shows loading, then renders the full description", async () => {
-    let resolve!: (value: string) => void;
-    vi.mocked(getPublicTaskDescription).mockReturnValue(
-      new Promise<string>((done) => {
-        resolve = done;
+  it("shows inline text, the workflow name and one close button", async () => {
+    render(
+      modal(
+        {
+          ...task,
+          descriptionDeferred: false,
+          description: "Small text",
+          status: "review",
+        },
+        true,
+        {
+          name: "Signed off",
+          isFinal: true,
+        },
+      ),
+    );
+    expect(await screen.findByText("Signed off")).toBeVisible();
+    expect(screen.getByText("Small text")).toBeVisible();
+    expect(getPublicTaskDescription).not.toHaveBeenCalled();
+    expect(screen.getByRole("button")).toHaveAccessibleName(
+      "common:actions.close",
+    );
+  });
+
+  it("shows a closed draft as closed and skips unusable resource links", async () => {
+    const pr = {
+      id: "pr",
+      taskId: task.id,
+      integrationId: null,
+      externalId: "123",
+      resourceType: "pull_request",
+      url: "https://github.com/kaneo/test/pull/123",
+      title: "Fix caption",
+      metadata: { state: "closed", draft: true },
+    };
+    render(
+      modal({
+        ...task,
+        descriptionDeferred: false,
+        externalLinks: [
+          pr,
+          { ...pr, id: "bad", url: "not a URL", title: "Invalid PR" },
+          {
+            ...pr,
+            id: "bad-issue",
+            resourceType: "issue",
+            url: "not a URL",
+            title: "Invalid issue",
+          },
+        ],
       }),
     );
+    expect(await screen.findByText("tasks:pr.closed")).toBeVisible();
+    expect(screen.getByRole("link")).toHaveAttribute("href", pr.url);
+  });
+
+  it("loads only when opened and retries a failed description", async () => {
+    let fail!: (reason: Error) => void;
+    vi.mocked(getPublicTaskDescription)
+      .mockReturnValueOnce(
+        new Promise<string>((_, reject) => {
+          fail = reject;
+        }),
+      )
+      .mockResolvedValueOnce("Current revision");
     const view = render(modal(task, false));
     expect(getPublicTaskDescription).not.toHaveBeenCalled();
     view.rerender(modal(task));
-    expect(screen.getByRole("status").textContent).toContain(
-      "descriptionLoading",
-    );
-    resolve("Full deferred description");
-    expect(await screen.findByText("Full deferred description")).toBeTruthy();
+    await screen.findByRole("status");
     expect(getPublicTaskDescription).toHaveBeenCalledWith(
       "project",
       "task",
       expect.any(AbortSignal),
     );
-  });
-  it("shows a retry on failure and does not display partial content as success", async () => {
-    vi.mocked(getPublicTaskDescription)
-      .mockRejectedValueOnce(new Error("changed"))
-      .mockResolvedValueOnce("Current revision");
-    render(modal(task));
+    fail(new Error("changed"));
     await screen.findByRole("alert");
     fireEvent.click(screen.getByText("tasks:descriptionRetry"));
-    expect(await screen.findByText("Current revision")).toBeTruthy();
-    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
-  });
-  it("renders ordinary descriptions without requesting chunks", () => {
-    render(
-      modal({ ...task, descriptionDeferred: false, description: "Small text" }),
-    );
-    expect(screen.getByText("Small text")).toBeTruthy();
-    expect(getPublicTaskDescription).not.toHaveBeenCalled();
-  });
-  it("renders a single close button", () => {
-    render(
-      modal({ ...task, descriptionDeferred: false, description: "Small text" }),
-    );
-    expect(
-      screen.getAllByRole("button", { name: "common:actions.close" }),
-    ).toHaveLength(1);
+    expect(await screen.findByText("Current revision")).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

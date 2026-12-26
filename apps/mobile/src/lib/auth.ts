@@ -1,5 +1,11 @@
 import { i18n } from "./i18n";
-import { ApiError, DEVICE_CLIENT_ID, httpMessage, request } from "./api/client";
+import {
+  ApiError,
+  DEVICE_CLIENT_ID,
+  httpMessage,
+  readBody,
+  request,
+} from "./api/client";
 import { api } from "./api/endpoints";
 import type {
   CurrentUser,
@@ -36,13 +42,7 @@ export async function probe(serverUrl: string): Promise<InstanceConfig> {
 }
 
 async function tokenFrom(response: Response): Promise<string> {
-  const text = await response.text();
-  let body: unknown = null;
-  try {
-    body = text ? JSON.parse(text) : null;
-  } catch {
-    body = text;
-  }
+  const body = await readBody(response);
   if (!response.ok)
     throw new ApiError(
       httpMessage(response.status, body),

@@ -117,6 +117,8 @@ Both the HTTP endpoint and stdio package expose the same tools:
 
 Use `get_task_by_ticket_id` with a key such as `KAN-12` to fetch one task directly. If the same key identifies multiple accessible tasks, pass `workspaceId` or `projectId` to select one.
 
+For `create_task`, `update_task`, and `update_task_due_date`, send a date such as `2026-04-06` in `dueDate` and an IANA name such as `Asia/Bangkok` in `dueDateTimeZone`. A date alone uses UTC. A timestamp without a zone name expires 24 hours after that instant. Use `dueDateFilterTimeZone` with `list_tasks` to filter and sort by [calendar day](/core/functional/plan-and-execute-tasks#when-a-task-is-due).
+
 `list_project_columns` is worth calling first when setting a status: the column
 slugs it returns are exactly the values `create_task` and `update_task_status`
 accept. Likewise `list_workspace_members` resolves the user IDs the assignee

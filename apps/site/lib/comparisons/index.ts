@@ -24,10 +24,10 @@ import { wekan } from "./wekan";
 import { wrike } from "./wrike";
 import { youtrack } from "./youtrack";
 
-export type { Cell, Comparison } from "./types";
+export type { Comparison } from "./types";
 export { alternativePath } from "./types";
 
-const all: Comparison[] = [
+export const comparisonList: Comparison[] = [
   jira,
   trello,
   linear,
@@ -54,14 +54,6 @@ const all: Comparison[] = [
   kanboard,
 ];
 
-export const comparisonList = all;
-
 export const comparisons: Record<string, Comparison> = Object.fromEntries(
-  all.map((comparison) => [comparison.slug, comparison]),
+  comparisonList.map((comparison) => [comparison.slug, comparison]),
 );
-
-export function getComparison(slug: string) {
-  return comparisons[slug];
-}
-
-export const comparisonSlugs = all.map((comparison) => comparison.slug);

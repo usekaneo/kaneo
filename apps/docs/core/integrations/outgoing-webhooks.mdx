@@ -34,6 +34,14 @@ For Slack, Discord, Mattermost, Telegram, and generic webhooks you can toggle th
 
 Defaults apply when you first connect; you can change toggles anytime in project settings.
 
+Description edits save immediately. After 10 seconds without another description edit on the same task, Kaneo sends one notification to each subscribed destination. If you undo the edits and restore the original text within that window, Kaneo sends nothing.
+
+The generic webhook includes the description before the first edit in `data.oldDescription` and the final text in `data.newDescription`. The last editor is the actor.
+
+Pending notifications survive API restarts without Redis. Kaneo cancels pending notifications when a task moves or is deleted. At delivery time, Kaneo checks that the subscription is still enabled and points to the same destination.
+
+Kaneo retries failed description notifications up to twice, one minute apart. A destination can receive a duplicate if the API stops after the destination accepts a message and before Kaneo records the result.
+
 ## Slack
 
 Use a [Slack incoming webhook](https://api.slack.com/messaging/webhooks) URL. It must match Slack’s format:
@@ -107,7 +115,9 @@ Each POST has `Content-Type: application/json`. Top-level fields:
 - `actor`: `id` and `name` of the user when available, or nulls for automated actions
 - `data`: event-specific fields (for example `oldStatus` / `newStatus` for status changes, `comment` text for comments)
 
-For `task.deleted`, the `task` object contains only `id` and `title`, and `data` is empty. Do not require the usual task URL or status fields when handling deletion. Move events include source and destination project IDs; reminders include `dueDate` and `leadTimeMinutes`.
+For `task.deleted`, the `task` object contains only `id` and `title`, and `data` is empty. Do not require the usual task URL or status fields when handling deletion. Move events include source and destination project IDs.
+
+Reminders include `dueDate` and `leadTimeMinutes`. If `dueDateTimeZone` is present, the [deadline](/core/functional/plan-and-execute-tasks#when-a-task-is-due) is the midnight after the selected day in that zone. Otherwise it is 24 hours after the timestamp. Due date changes include `oldDueDateTimeZone` and `newDueDateTimeZone` when known.
 
 ### Signature verification
 

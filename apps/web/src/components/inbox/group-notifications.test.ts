@@ -29,10 +29,6 @@ describe("filterNotifications", () => {
     notification("read-mention", { type: "task_mention", isRead: true }),
   ];
 
-  it("keeps everything for the all filter", () => {
-    expect(filterNotifications(notifications, "all")).toHaveLength(2);
-  });
-
   it("narrows to unread or to mentions", () => {
     expect(
       filterNotifications(notifications, "unread").map((item) => item.id),

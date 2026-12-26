@@ -124,13 +124,11 @@ describe("DELETE /api/plugins/{pluginId}/data", () => {
         metadata: { storage: 3, workspaces: 2 },
       },
     ]);
-  });
 
-  it("reports zero rows when the plugin has no data", async () => {
-    const response = await purgeAsAdmin("kaneo-plugin-never");
-
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ storage: 0, workspaces: 0 });
+    const retry = await purgeAsAdmin(REMOVED);
+    expect(retry.status).toBe(200);
+    expect(await retry.json()).toEqual({ storage: 0, workspaces: 0 });
+    expect(await rowsFor(KEPT)).toEqual({ storage: 1, workspaces: 1 });
   });
 
   it("refuses a plugin that is still installed", async () => {

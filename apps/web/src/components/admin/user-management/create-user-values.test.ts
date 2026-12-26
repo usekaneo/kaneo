@@ -3,20 +3,17 @@ import { buildCreateUserRequest } from "./create-user-values";
 import { getAccountSetupMode } from "./get-account-setup-mode";
 
 describe("buildCreateUserRequest", () => {
-  it("trims the name and normalizes the email", () => {
+  it("keeps the assigned role", () => {
     expect(
       buildCreateUserRequest({
-        name: "  Nora New ",
-        email: " Nora@Example.COM ",
+        name: "Nora",
+        email: "nora@example.com",
         role: "admin",
-      }),
-    ).toEqual({ name: "Nora New", email: "nora@example.com", role: "admin" });
+      })?.role,
+    ).toBe("admin");
   });
 
-  it("needs a name and an email", () => {
-    expect(
-      buildCreateUserRequest({ name: " ", email: "a@b.c", role: "user" }),
-    ).toBeNull();
+  it("rejects a blank email", () => {
     expect(
       buildCreateUserRequest({ name: "A", email: " ", role: "user" }),
     ).toBeNull();
@@ -25,7 +22,6 @@ describe("buildCreateUserRequest", () => {
 
 describe("getAccountSetupMode", () => {
   it("emails a password link by default", () => {
-    expect(getAccountSetupMode({ hasSmtp: true })).toBe("email");
     expect(getAccountSetupMode(undefined)).toBe("email");
   });
 

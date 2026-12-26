@@ -1,4 +1,4 @@
-export type AnalyticsEvent =
+type AnalyticsEvent =
   | "Signup"
   | "Workspace Created"
   | "First Task"
@@ -6,7 +6,7 @@ export type AnalyticsEvent =
   | "Checkout Started"
   | "Subscribed";
 
-export type TrackOptions = {
+type TrackOptions = {
   props?: Record<string, string | number | boolean>;
 };
 

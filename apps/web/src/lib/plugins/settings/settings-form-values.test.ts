@@ -52,15 +52,10 @@ describe("toFormValues", () => {
 describe("toSettingsPayload", () => {
   const base = toFormValues(schema, { limit: 3 }, ["token"]);
 
-  it("sends every public field and leaves kept secrets out", () => {
-    expect(toSettingsPayload(schema, base)).toEqual({
-      label: "Ops",
-      notes: null,
-      limit: 3,
-      enabled: true,
-      mode: null,
-      days: ["mon"],
-    });
+  it("sends only changed fields while keeping configured secrets", () => {
+    const edited = { ...base, days: ["tue"] };
+    expect(hasSettingsChanges(schema, base, edited)).toBe(true);
+    expect(toSettingsPayload(schema, edited, base)).toEqual({ days: ["tue"] });
   });
 
   it("replaces, clears and ignores blank secrets", () => {
@@ -72,11 +67,9 @@ describe("toSettingsPayload", () => {
       }),
     ).toMatchObject({ token: null, webhook: "https://hooks.test" });
 
-    const blank = toSettingsPayload(schema, {
-      ...base,
-      token: { mode: "replace", value: "   " },
-    });
-    expect(blank).not.toHaveProperty("token");
+    const blank = { ...base, token: { mode: "replace" as const, value: "  " } };
+    expect(hasSettingsChanges(schema, base, blank)).toBe(false);
+    expect(toSettingsPayload(schema, blank)).not.toHaveProperty("token");
   });
 
   it("converts numbers and keeps invalid input for server validation", () => {
@@ -85,22 +78,5 @@ describe("toSettingsPayload", () => {
     expect(toSettingsPayload(schema, { ...base, limit: "abc" }).limit).toBe(
       "abc",
     );
-  });
-});
-
-describe("hasSettingsChanges", () => {
-  it("compares the values that would be sent", () => {
-    const initial = toFormValues(schema, {}, []);
-
-    expect(hasSettingsChanges(schema, initial, { ...initial })).toBe(false);
-    expect(
-      hasSettingsChanges(schema, initial, {
-        ...initial,
-        webhook: { mode: "replace", value: " " },
-      }),
-    ).toBe(false);
-    expect(
-      hasSettingsChanges(schema, initial, { ...initial, days: ["tue"] }),
-    ).toBe(true);
   });
 });

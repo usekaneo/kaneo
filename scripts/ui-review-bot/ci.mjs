@@ -4,9 +4,14 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { PNG } from "pngjs";
 import { normalizeAudit } from "./accessibility.mjs";
-import { getModels, prNumber, validatePlan } from "./core.mjs";
-import { decodeScreenshot, MAX_IMAGE_BYTES } from "./images.mjs";
+import { prNumber, validatePlan } from "./core.mjs";
+import {
+  compareScreenshots,
+  decodeScreenshot,
+  MAX_IMAGE_BYTES,
+} from "./images.mjs";
 import { captureRun, planRun, reviewRun, saveReport } from "./runner.mjs";
+import { DEFAULT_MODEL, getModelReasoning } from "./vision-model.mjs";
 
 export async function readBounded(folder, name, limit) {
   const file = path.join(folder, name);
@@ -21,7 +26,7 @@ export async function readBounded(folder, name, limit) {
   return readFile(file);
 }
 
-export async function readManifest(folder) {
+async function readManifest(folder) {
   const run = JSON.parse(await readBounded(folder, "plan.json", 200_000));
   if (
     run.prNumber !== prNumber(run.prNumber) ||
@@ -98,11 +103,13 @@ export async function importCapture(run, input, output) {
         scenario.beforePath === scenario.afterPath &&
         scenario.actions.every((a) => a.only === "both"),
     };
+    const screenshots = {};
     for (const side of ["before", "after"]) {
       const name = `${index}-${side}.png`;
       const png = decodeScreenshot(
         await readBounded(input, name, MAX_IMAGE_BYTES),
       );
+      screenshots[side] = png;
       await writeFile(path.join(output, name), PNG.sync.write(png));
       item[side] = { ...diagnostics(raw[side], scenario, side), image: name };
     }
@@ -120,11 +127,10 @@ export async function importCapture(run, input, output) {
     item.diff = `${index}-diff.png`;
     item.status = item.before.ok && item.after.ok ? "captured" : "incomplete";
     // Recompute the percentage and diff from validated images rather than trusting metadata.
-    const { compare } = await import("./runner.mjs");
-    item.difference = await compare(
-      path.join(output, `${index}-before.png`),
-      path.join(output, `${index}-after.png`),
-      path.join(output, `${index}-diff.png`),
+    item.difference = await compareScreenshots(
+      screenshots.before,
+      screenshots.after,
+      path.join(output, item.diff),
     );
     run.results.push(item);
   }
@@ -141,17 +147,8 @@ async function main() {
     const token = process.env.OPENROUTER_API_KEY;
     if (!token)
       throw new Error("Set the OPENROUTER_API_KEY repository secret.");
-    const model = process.env.UI_REVIEW_MODEL || "qwen/qwen3.8-flash";
-    const selected = (await getModels()).find((m) => m.id === model);
-    if (!selected)
-      throw new Error("Select an available model with image input.");
-    const reasoning = selected.reasoning?.supports_max_tokens
-      ? { max_tokens: 512, exclude: true }
-      : selected.reasoning?.supported_efforts?.includes("low")
-        ? { effort: "low", exclude: true }
-        : selected.reasoning && !selected.reasoning.mandatory
-          ? { enabled: false }
-          : undefined;
+    const model = process.env.UI_REVIEW_MODEL || DEFAULT_MODEL;
+    const reasoning = await getModelReasoning(model);
     const run = {
       id: randomUUID(),
       prNumber: prNumber(process.env.UI_REVIEW_PR),

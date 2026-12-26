@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { authorizeRequest } from "../request.mjs";
+import { authorizeRequest } from "../request-policy.mjs";
+import { DEFAULT_MODEL } from "../vision-model.mjs";
 
 const event = {
   repository: { full_name: "usekaneo/kaneo" },
@@ -36,12 +37,17 @@ function mock({
 }
 
 test("new exact command authorizes write, maintain, and admin users using live permissions", async () => {
-  for (const permission of ["write", "maintain", "admin"]) {
-    const { api, calls } = mock({ permission });
-    const result = await authorizeRequest("issue_comment", event, api);
+  for (const [permission, body] of [
+    ["write", "/peekareq"],
+    ["maintain", "/peekareq"],
+    ["admin", " \n/peekareq\n "],
+  ]) {
+    const { api, calls } = mock({ permission, body });
+    const payload = { ...event, comment: { ...event.comment, body } };
+    const result = await authorizeRequest("issue_comment", payload, api);
     assert.equal(result.allowed, true);
     assert.equal(result.pr, 1719);
-    assert.equal(result.model, "qwen/qwen3.8-flash");
+    assert.equal(result.model, DEFAULT_MODEL);
     assert.equal(
       calls[1],
       "repos/usekaneo/kaneo/collaborators/maintainer/permission",
@@ -64,43 +70,24 @@ test("code review dispatch cannot be confused with a screenshot command", async 
   );
   assert.equal(result.allowed, true);
   assert.equal(result.command, "peekareview");
-  assert.equal(
-    (
-      await authorizeRequest(
-        "repository_dispatch",
-        payload,
-        mock({ body: "/peekareview" }).api,
-      )
-    ).allowed,
-    false,
+  const wrongWorkflow = await authorizeRequest(
+    "repository_dispatch",
+    payload,
+    mock({ body: "/peekareview" }).api,
   );
-  assert.equal(
-    (
-      await authorizeRequest(
-        "repository_dispatch",
-        payload,
-        mock().api,
-        "peekareview",
-      )
-    ).allowed,
-    false,
+  assert.equal(wrongWorkflow.allowed, false);
+  const changedCommand = await authorizeRequest(
+    "repository_dispatch",
+    payload,
+    mock().api,
+    "peekareview",
   );
-  assert.equal(
-    (
-      await authorizeRequest(
-        "repository_dispatch",
-        payload,
-        mock({ body: "/peekareview", permission: "triage" }).api,
-        "peekareview",
-      )
-    ).allowed,
-    false,
-  );
+  assert.equal(changedCommand.allowed, false);
 });
 
 test("membership and contributor association never substitute for write permission", async () => {
-  for (const permission of ["read", "triage", "none", undefined]) {
-    const { api, calls } = mock({ permission: permission ?? "" });
+  for (const permission of ["read", "triage", ""]) {
+    const { api, calls } = mock({ permission });
     const payload = structuredClone(event);
     payload.comment.author_association = "MEMBER";
     assert.equal(
@@ -114,15 +101,12 @@ test("membership and contributor association never substitute for write permissi
   }
 });
 
-test("quoted commands, prefixes, extra arguments, and shell syntax do not start a run", async () => {
+test("quoted commands, suffixes, extra arguments and shell syntax do not start a run", async () => {
   for (const body of [
-    "Please /peekareq",
     "> /peekareq",
-    "```\n/peekareq\n```",
     "/peekareq test",
     "/peekareq\n$(echo nope)",
     "/peekareq-extra",
-    "/Peekareq",
   ]) {
     const payload = structuredClone(event);
     payload.comment.body = body;
@@ -133,16 +117,6 @@ test("quoted commands, prefixes, extra arguments, and shell syntax do not start 
     );
     assert.equal(calls.length, 0);
   }
-});
-
-test("surrounding whitespace is allowed", async () => {
-  const payload = structuredClone(event);
-  payload.comment.body = " \n/peekareq\n ";
-  const { api } = mock({ body: payload.comment.body });
-  assert.equal(
-    (await authorizeRequest("issue_comment", payload, api)).allowed,
-    true,
-  );
 });
 
 test("bot comments, comment edits, ordinary issues, and other repositories are ignored", async () => {

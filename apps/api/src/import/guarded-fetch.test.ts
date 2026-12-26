@@ -29,23 +29,6 @@ describe("createGuardedFetch", () => {
     vi.unstubAllEnvs();
   });
 
-  it("sends public requests without following redirects automatically", async () => {
-    const baseFetch = vi.fn(async () => new Response("ok"));
-    const guard = createGuardedFetch("PLANKA", { baseFetch });
-
-    const response = await guard.fetch(`${PUBLIC}/api/projects`, {
-      headers: { Authorization: "Bearer secret" },
-    });
-
-    expect(await response.text()).toBe("ok");
-    expect(baseFetch).toHaveBeenCalledWith(
-      `${PUBLIC}/api/projects`,
-      expect.objectContaining({ redirect: "manual" }),
-    );
-    expect(guard.failure()).toBeNull();
-    expect(guard.lastHost()).toBe("93.184.216.34");
-  });
-
   it("reports preflight DNS failures as unreachable imports (502)", async () => {
     vi.mocked(lookup).mockRejectedValueOnce(
       Object.assign(new Error("private DNS details"), { code: "EAI_AGAIN" }),
@@ -53,12 +36,12 @@ describe("createGuardedFetch", () => {
     const baseFetch = vi.fn();
     const guard = createGuardedFetch("PLANKA", { baseFetch });
     const error = await guard
-      .fetch("https://missing.example.test/api")
+      .fetch("https://missing.example.test:3000/api")
       .catch((error: unknown) => error);
     expect(baseFetch).not.toHaveBeenCalled();
     expect(guard.failure()).toEqual({
       kind: "unreachable",
-      host: "missing.example.test",
+      host: "missing.example.test:3000",
     });
     expect(
       describeImportError(error, {
@@ -70,7 +53,7 @@ describe("createGuardedFetch", () => {
       }),
     ).toEqual({
       status: 502,
-      message: "Could not reach PLANKA at missing.example.test.",
+      message: "Could not reach PLANKA at missing.example.test:3000.",
     });
   });
 
@@ -114,7 +97,7 @@ describe("createGuardedFetch", () => {
       .mockResolvedValueOnce(new Response("done"));
     const guard = createGuardedFetch("Plane", { baseFetch });
 
-    await guard.fetch(`${PUBLIC}/api`, {
+    const response = await guard.fetch(`${PUBLIC}/api`, {
       method: "POST",
       body: "{}",
       headers: {
@@ -124,6 +107,10 @@ describe("createGuardedFetch", () => {
       },
     });
 
+    expect(await response.text()).toBe("done");
+    expect(baseFetch.mock.calls[0]?.[1]?.redirect).toBe("manual");
+    expect(guard.failure()).toBeNull();
+    expect(guard.lastHost()).toBe("93.184.216.35");
     const headersOf = (call: number) =>
       new Headers(baseFetch.mock.calls[call]?.[1]?.headers);
     expect(headersOf(1).get("x-api-key")).toBe("secret");

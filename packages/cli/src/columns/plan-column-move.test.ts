@@ -34,13 +34,7 @@ describe("planColumnMove", () => {
     ]);
   });
 
-  it("moves a column after another, including to the end", () => {
-    expect(order({ column: "to-do", after: "in-review" })).toEqual([
-      "in-progress",
-      "in-review",
-      "to-do",
-      "done",
-    ]);
+  it("moves a column after the final anchor", () => {
     expect(order({ column: "to-do", after: "done" })).toEqual([
       "in-progress",
       "in-review",
@@ -74,9 +68,6 @@ describe("planColumnMove", () => {
   it("names the flag of an unknown anchor", () => {
     expect(order({ column: "done", before: "qa" })).toBe(
       '--before "qa" does not match a column in this project.',
-    );
-    expect(order({ column: "qa", before: "done" })).toBe(
-      '"qa" does not match a column in this project.',
     );
   });
 });

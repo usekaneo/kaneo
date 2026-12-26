@@ -37,18 +37,16 @@ export function BlogToc({ entries }: { entries: TocEntry[] }) {
 
   return (
     <nav aria-label="On this page" className="text-sm">
-      <p className="font-medium text-foreground/50 text-xs uppercase tracking-wide">
-        On this page
-      </p>
+      <p className="font-semibold">On this page</p>
       <ul className="mt-4 space-y-2 border-border/70 border-l">
         {entries.map((entry) => (
           <li key={entry.id}>
             <a
               className={cn(
-                "-ml-px block border-transparent border-l py-0.5 pl-4 leading-snug transition-colors",
+                "-ml-px block border-transparent border-l-3 py-0.5 pl-4 leading-snug transition-colors",
                 entry.depth === 3 && "pl-7 text-[0.8125rem]",
                 activeId === entry.id
-                  ? "border-primary text-foreground"
+                  ? "border-brand text-foreground"
                   : "text-foreground/55 hover:text-foreground",
               )}
               href={`#${entry.id}`}

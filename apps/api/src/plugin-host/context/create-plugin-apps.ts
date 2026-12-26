@@ -18,7 +18,7 @@ function notFound(c: Context) {
   return c.json({ message: "Not found" }, 404);
 }
 
-export function pluginBasePath(pluginId: string): string {
+function pluginBasePath(pluginId: string): string {
   return `/api/plugins/${pluginId}`;
 }
 

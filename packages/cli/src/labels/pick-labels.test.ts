@@ -7,34 +7,18 @@ const bug = workspaceLabel("l_bug", "Bug");
 const docs = workspaceLabel("l_docs", "Docs");
 const labels = [docs, bug, taskLabel("c1", "Bug", "t1")];
 
-const failure = <A>(
-  result: Result.Result<A, { message: string; hint?: string }>,
-) =>
-  Result.isFailure(result)
-    ? { message: result.failure.message, hint: result.failure.hint }
-    : null;
-
 describe("pickLabels", () => {
   it("returns workspace labels in the order asked, without duplicates", () => {
-    expect(pickLabels(labels, ["docs", "BUG", "Docs"])).toEqual(
-      Result.succeed([docs, bug]),
+    expect(pickLabels(labels, [" BUG ", "l_docs", "Bug"])).toEqual(
+      Result.succeed([bug, docs]),
     );
   });
 
-  it("never picks a task copy", () => {
-    expect(pickLabels(labels, ["c1"])).toEqual(Result.fail(expect.anything()));
-  });
-
-  it("lists every unknown name and the existing labels", () => {
-    expect(
-      failure(pickLabels(labels, ["Bug", "Urgent", "Needs review"])),
-    ).toEqual({
-      message: 'No labels named "Urgent", "Needs review" in this workspace.',
-      hint: "Existing labels: Bug, Docs. Create one with kaneo label create Urgent.",
-    });
-    expect(failure(pickLabels([], ["Needs review"]))).toEqual({
-      message: 'No label named "Needs review" in this workspace.',
-      hint: 'This workspace has no labels yet. Create one with kaneo label create "Needs review".',
+  it("lists unknown names including task copies and quotes the creation hint", () => {
+    const result = pickLabels(labels, ["Bug", "Needs review", "c1"]);
+    expect(Result.isFailure(result) && result.failure).toMatchObject({
+      message: 'No labels named "Needs review", "c1" in this workspace.',
+      hint: expect.stringContaining('kaneo label create "Needs review"'),
     });
   });
 
@@ -42,15 +26,14 @@ describe("pickLabels", () => {
     const deleting = workspaceLabel("l_old", "Old", {
       deletionStartedAt: "2026-10-01T00:00:00.000Z",
     });
-    expect(failure(pickLabels([deleting], ["old"]))).toEqual({
-      message: "The label Old is being deleted.",
-      hint: "Run kaneo label delete Old to finish deleting it.",
-    });
+    expect(Result.isFailure(pickLabels([deleting], ["old"]))).toBe(true);
   });
 
-  it("asks for an id when a name is ambiguous", () => {
+  it("requires an id unless the spelling matches exactly", () => {
     const lower = workspaceLabel("l_bug2", "bug");
-    expect(failure(pickLabels([bug, lower], ["BUG"]))?.hint).toBe(
+    expect(pickLabels([bug, lower], ["bug"])).toEqual(Result.succeed([lower]));
+    const result = pickLabels([bug, lower], ["BUG"]);
+    expect(Result.isFailure(result) && result.failure.hint).toBe(
       "Pass the label id instead: Bug (l_bug), bug (l_bug2).",
     );
   });

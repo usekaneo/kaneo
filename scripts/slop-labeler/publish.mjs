@@ -28,7 +28,7 @@ async function ensureLabel(github, root) {
 export async function publishScan(github, pull, result) {
   const root = `/repos/${github.repository}`;
   const issue = `${root}/issues/${pull.number}`;
-  const comments = await github.list(`${issue}/comments`, 20);
+  const comments = await github.list(`${issue}/comments`, { maxPages: 20 });
   const comment = comments.find(
     (entry) =>
       entry.user?.login === "github-actions[bot]" &&

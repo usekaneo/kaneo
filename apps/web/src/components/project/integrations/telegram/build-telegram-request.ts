@@ -1,28 +1,35 @@
-import type { CreateTelegramIntegrationRequest } from "@/fetchers/telegram-integration/create-telegram-integration";
-import type { UpdateTelegramIntegrationRequest } from "@/fetchers/telegram-integration/update-telegram-integration";
+import type { TelegramRequest } from "@/fetchers/telegram-integration";
 import type { TelegramFormValues } from "./telegram-form-values";
 
-export type TelegramRequest =
+type TelegramRequestResult =
   | {
       kind: "invalid";
       field: "botToken" | "serverUrl" | "chatId" | "threadId";
       messageKey: string;
     }
-  | { kind: "create"; data: CreateTelegramIntegrationRequest }
-  | { kind: "update"; json: UpdateTelegramIntegrationRequest };
+  | TelegramRequest;
 
 function isValidBotToken(value: string): boolean {
   return /^\d+:[A-Za-z0-9_-]{20,}$/.test(value);
 }
 
 function isValidThreadId(value: string): boolean {
-  return /^\d+$/.test(value) && Number(value) > 0;
+  return (
+    /^\d+$/.test(value) &&
+    Number.isSafeInteger(Number(value)) &&
+    Number(value) > 0
+  );
 }
 
 function isValidServerUrl(value: string): boolean {
   try {
     const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:";
+    return (
+      (url.protocol === "http:" || url.protocol === "https:") &&
+      !url.username &&
+      !url.password &&
+      !/[?#]/.test(value)
+    );
   } catch {
     return false;
   }
@@ -36,7 +43,7 @@ export function buildTelegramRequest(
   values: TelegramFormValues,
   connected: boolean,
   savedServerUrl: string | null = null,
-): TelegramRequest {
+): TelegramRequestResult {
   const botToken = values.botToken.trim();
   const serverUrl = normalizeServerUrl(values.serverUrl);
   const serverChanged = serverUrl !== (savedServerUrl ?? "");
@@ -90,7 +97,7 @@ export function buildTelegramRequest(
   if (!connected) {
     return {
       kind: "create",
-      data: {
+      json: {
         botToken,
         serverUrl: serverUrl || undefined,
         chatId,
