@@ -138,17 +138,14 @@ describe("buildTelegramRequest", () => {
   });
 });
 
-it.each([
-  "https://name:password@tg.example.com",
-  "https://tg.example.com?key=value",
-  "https://tg.example.com/#fragment",
-])(
-  "rejects a Bot API server with credentials, a query, or a fragment (%s)",
-  (serverUrl) => {
-    expect(buildTelegramRequest(values({ serverUrl }), false)).toMatchObject({
-      kind: "invalid",
-      field: "serverUrl",
-    });
+it.each(["username", "password", "search", "hash"] as const)(
+  "rejects a Bot API server URL with a nonempty %s",
+  (field) => {
+    const url = new URL("https://tg.example.test");
+    url[field] = "test";
+    expect(
+      buildTelegramRequest(values({ serverUrl: url.href }), false),
+    ).toMatchObject({ kind: "invalid", field: "serverUrl" });
   },
 );
 
