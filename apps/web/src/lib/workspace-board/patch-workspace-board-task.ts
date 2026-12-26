@@ -131,7 +131,14 @@ export function patchWorkspaceBoardTask<T extends WorkspaceBoardLike>(
       ...stripped,
       columns: stripped.columns.map((item) =>
         item === column
-          ? { ...item, tasks: insertWorkspaceTask(item.tasks, task) }
+          ? {
+              ...item,
+              tasks: insertWorkspaceTask(
+                item.tasks,
+                task,
+                query.dueDateFilterTimeZone,
+              ),
+            }
           : item,
       ),
     },

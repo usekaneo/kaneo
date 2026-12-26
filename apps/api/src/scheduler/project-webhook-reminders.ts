@@ -64,7 +64,7 @@ export async function checkProjectWebhookReminders(): Promise<{
           and(
             eq(taskTable.projectId, integration.projectId),
             isNotNull(taskTable.dueDate),
-            reminderDueCondition(now, leadTimeMinutes),
+            reminderDueCondition(now, leadTimeMinutes, integration.createdAt),
             isNull(taskReminderSentTable.id),
             or(isNull(columnTable.isFinal), eq(columnTable.isFinal, false)),
             ne(taskTable.status, "archived"),

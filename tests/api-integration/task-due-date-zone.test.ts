@@ -101,6 +101,53 @@ it("keeps the picker day across creation, a full edit from an older client and p
   });
 });
 
+it("clamps start-only edits within a selected due day without resetting reminders", async () => {
+  const { request, projectId } = await fixture();
+  const dueDateTimeZone = "Asia/Bangkok";
+  const created = await request("POST", projectId, {
+    ...fields,
+    dueDate: "2026-04-06",
+    dueDateTimeZone,
+  });
+  const { id } = await created.json();
+  await db
+    .insert(schema.taskReminderSentTable)
+    .values({ taskId: id, reminderType: "configured_before" });
+  const startDate = "2026-04-06T07:00:00.000Z";
+  const edit = await request("PATCH", id, { startDate });
+  expect(edit.status).toBe(200);
+  expect(await edit.json()).toMatchObject({
+    startDate,
+    dueDate: startDate,
+    dueDateTimeZone,
+  });
+  expect(await db.query.taskReminderSentTable.findMany()).toHaveLength(1);
+  expect(
+    (await request("PATCH", id, { startDate: "2026-04-06T17:00:00Z" })).status,
+  ).toBe(400);
+});
+
+it("distinguishes an omitted zone from an explicit null on a full edit", async () => {
+  const { request, projectId } = await fixture();
+  const created = await request("POST", projectId, {
+    ...fields,
+    dueDate: "2026-03-08",
+    dueDateTimeZone: zone,
+  });
+  const { id, dueDate, position } = await created.json();
+  const full = { ...fields, projectId, dueDate, position };
+  await db
+    .insert(schema.taskReminderSentTable)
+    .values({ taskId: id, reminderType: "configured_before" });
+  expect(await (await request("PUT", id, full)).json()).toMatchObject({
+    dueDateTimeZone: zone,
+  });
+  expect(
+    await (await request("PUT", id, { ...full, dueDateTimeZone: null })).json(),
+  ).toMatchObject({ dueDate, dueDateTimeZone: null });
+  expect(await db.query.taskReminderSentTable.findMany()).toHaveLength(0);
+});
+
 it("normalizes aliases before filtering due dates in PostgreSQL", async () => {
   const { request, projectId } = await fixture();
   const created = await request("POST", projectId, {

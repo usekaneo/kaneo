@@ -79,7 +79,7 @@ Kaneo stores a UTC timestamp in `dueDate` and the selected IANA time zone in `du
 - Use an IANA name such as `America/New_York`. Kaneo resolves recognized aliases to the standard name. A numeric offset alone cannot describe daylight saving changes.
 - An ISO timestamp with a zone name supplied separately keeps its instant. Its calendar day in that zone determines the deadline. If the task starts later on that same day, Kaneo uses the start time as the earliest valid due timestamp.
 - A timestamp without a zone name keeps its original behavior. It expires 24 hours after the stored instant. Upgrading leaves existing timestamps unchanged because their original time zone is unknown. To set a zone, select the due day again.
-- When copying or exporting a task, keep both fields together. Repeating tasks use the repeat rule's time zone for the next occurrence. Clearing a due date also clears the zone.
+- When copying or exporting a task, keep both fields together. Repeating tasks advance in the selected due date's zone. If there is no recorded zone or due date, the repeat rule's zone applies. Clearing a due date also clears the zone.
 
 By default, the API compares and sorts due timestamps as instants. For a calendar view, pass `dueDateFilterTimeZone` on project task lists or the workspace board. Kaneo compares each selected calendar day at midnight in the viewer's zone before paginating. Send `dueAfter` and `dueBefore` as inclusive timestamp bounds. Tasks without a recorded zone keep their stored instant.
 

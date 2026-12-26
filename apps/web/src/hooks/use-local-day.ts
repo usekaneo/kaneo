@@ -1,6 +1,6 @@
-import { addDays, startOfDay } from "date-fns";
+import { addDays } from "date-fns";
 import { useCallback, useSyncExternalStore } from "react";
-import { calendarDay, calendarTime } from "@/lib/calendar-day";
+import { calendarDay, calendarStart, calendarTime } from "@/lib/calendar-day";
 
 // Share one timer per zone across all visible cards, lists and task details.
 const clocks = new Map<
@@ -19,8 +19,9 @@ function subscribe(zone: string, listener: () => void) {
     const update = () => {
       clearTimeout(timer);
       const now = calendarTime(new Date(), zone);
-      const midnight = startOfDay(now).getTime();
-      const next = startOfDay(addDays(now, 1)).getTime();
+      const start = calendarStart(now);
+      const midnight = start.getTime();
+      const next = calendarStart(addDays(start, 1)).getTime();
       timer = setTimeout(update, next - now.getTime());
       clocks.set(zone, { listeners, midnight, stop });
       for (const notify of listeners) notify();
@@ -46,7 +47,7 @@ function subscribe(zone: string, listener: () => void) {
 function midnight(zone: string) {
   return (
     clocks.get(zone)?.midnight ??
-    startOfDay(calendarTime(new Date(), zone)).getTime()
+    calendarStart(calendarTime(new Date(), zone)).getTime()
   );
 }
 

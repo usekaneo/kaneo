@@ -5,10 +5,7 @@ import { projectTable, taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
 import { findInaccessibleProjectIds } from "../../project-access/find-inaccessible-project-ids";
 import { assertAssignableUser } from "../../utils/assert-assignable-user";
-import {
-  validateAndParseDate,
-  validateDateRange,
-} from "../../utils/validate-dates";
+import { validateAndParseDate } from "../../utils/validate-dates";
 import type { z } from "../../openapi";
 import { boardDescription, descriptionDeferred } from "../description-pages";
 import { parseDueDate } from "../parse-due-date";
@@ -94,8 +91,17 @@ export async function patchTask(
         changes.dueDate,
         changes.dueDateTimeZone,
       )(changes.startDate === undefined ? before.startDate : changes.startDate);
-    } else if (changes.startDate !== undefined) {
-      validateDateRange(changes.startDate, before.dueDate);
+    } else if (
+      changes.startDate &&
+      before.dueDate &&
+      changes.startDate > before.dueDate
+    ) {
+      // Start-only edits can move the due instant within the selected day.
+      changes.dueDate = dueDateResolver(
+        before.dueDate,
+        before.dueDateTimeZone,
+      )(changes.startDate);
+      changes.dueDateTimeZone = before.dueDateTimeZone;
     }
     if (changes.status !== undefined) {
       changes.columnId = await resolveTaskEditColumn(

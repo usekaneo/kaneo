@@ -45,6 +45,30 @@ describe("TaskDueDatePicker permissions", () => {
     }
   });
 
+  it("uses the selected day's weekday before the rule's fallback zone", () => {
+    render(
+      <TaskDueDatePicker
+        {...props}
+        canSetRecurrence
+        dueDate={new Date("2026-04-06T00:00:00Z")}
+        dueDateTimeZone="UTC"
+        recurrence={{
+          frequency: "weekly",
+          interval: 1,
+          timeZone: "America/Los_Angeles",
+        }}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Monday" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "Sunday" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
+
   it("selects the implicit weekday in the rule's time zone", () => {
     const onRecurrenceChange = vi.fn();
     render(

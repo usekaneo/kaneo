@@ -48,12 +48,16 @@ export default function TaskDueDatePicker({
             }),
           ) ?? date)
         : date;
+    const rule = recurrence && {
+      ...recurrence,
+      timeZone: dueDateTimeZone ?? recurrence.timeZone,
+    };
     return {
       selected: dueDate && localDay(dueDate, dueDateTimeZone),
       upcoming:
-        dueDate && recurrence
-          ? upcomingOccurrences(dueDate, recurrence, 8).map((date) =>
-              localDay(date, recurrence.timeZone),
+        dueDate && rule
+          ? upcomingOccurrences(dueDate, rule, 8).map((date) =>
+              localDay(date, rule.timeZone),
             )
           : [],
     };
@@ -76,7 +80,10 @@ export default function TaskDueDatePicker({
           recurrence={recurrence}
           defaultWeekday={
             dueDate
-              ? new TZDate(dueDate.getTime(), recurrence.timeZone).getDay()
+              ? new TZDate(
+                  dueDate.getTime(),
+                  dueDateTimeZone ?? recurrence.timeZone,
+                ).getDay()
               : undefined
           }
           onChange={onRecurrenceChange}

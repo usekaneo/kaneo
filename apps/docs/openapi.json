@@ -406,7 +406,7 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "IANA time zone used to keep the next due date on the same local day and time."
+            "description": "IANA fallback time zone for tasks without a recorded due day zone. Otherwise the next date follows the selected due date's zone."
           }
         },
         "required": [

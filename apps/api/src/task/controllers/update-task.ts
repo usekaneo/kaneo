@@ -127,10 +127,11 @@ async function updateTask({
     const columnId = await resolveTaskEditColumn(tx, locked, status);
     // Older clients send the saved timestamp even on unrelated edits.
     const dueDateTimeZone =
-      inputZone ??
-      (inputDueDate && inputDueDate.getTime() === locked.dueDate?.getTime()
+      inputZone === undefined &&
+      inputDueDate &&
+      inputDueDate.getTime() === locked.dueDate?.getTime()
         ? locked.dueDateTimeZone
-        : null);
+        : (inputZone ?? null);
     const dueDate = dueDateResolver(
       inputDueDate ?? null,
       dueDateTimeZone,

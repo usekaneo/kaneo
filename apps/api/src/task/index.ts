@@ -1142,12 +1142,14 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
         ? validateAndParseDate(startDate, "startDate")
         : undefined;
 
+    const parsedDue = parseDueDate(dueDate, dueDateTimeZone);
     const task = await updateTask({
       id,
       title,
       status,
       startDate: parsedStartDate,
-      ...parseDueDate(dueDate, dueDateTimeZone),
+      dueDate: parsedDue.dueDate,
+      dueDateTimeZone: parsedDue.dueDateTimeZone ?? dueDateTimeZone,
       projectId,
       description,
       priority,

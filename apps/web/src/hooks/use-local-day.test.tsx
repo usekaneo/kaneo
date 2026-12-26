@@ -5,9 +5,27 @@ import { useLocalDay, useLatestMidnight } from "./use-local-day";
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllEnvs();
 });
 
 describe("useLocalDay", () => {
+  it.each([
+    ["America/Nuuk", "2026-03-28T01:59:59Z", "2026-03-28T02:00:00Z"],
+    ["America/Havana", "2026-11-01T03:59:59Z", "2026-11-01T04:00:00Z"],
+    ["America/Santiago", "2026-09-06T03:59:59Z", "2026-09-06T04:00:00Z"],
+  ])(
+    "wakes at the first instant of the due day in %s",
+    (zone, before, midnight) => {
+      vi.stubEnv("TZ", "America/Los_Angeles");
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(before));
+      const zones = [zone];
+      const { result } = renderHook(() => useLatestMidnight(zones));
+      act(() => vi.advanceTimersByTime(1000));
+      expect(result.current).toBe(Date.parse(midnight));
+    },
+  );
+
   it("shares timers across cards and updates groups when any active zone rolls over", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-03-09T03:59:59Z"));
