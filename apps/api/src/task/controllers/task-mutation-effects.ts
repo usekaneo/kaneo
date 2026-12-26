@@ -9,6 +9,7 @@ import {
   userTable,
 } from "../../database/schema";
 import { publishEvent } from "../../events";
+import { enqueueDescriptionNotifications } from "../../plugins/description-notifications/enqueue";
 import { scheduleOrphanedAssetCleanup } from "../../storage/cleanup-assets";
 import { getSubtaskParentProjects } from "../get-subtask-parent-projects";
 import { notifyDescriptionMentions } from "../notify-description-mentions";
@@ -43,6 +44,13 @@ export async function recordTaskMutation(
       before.description,
       changes.description,
     );
+    await enqueueDescriptionNotifications(tx, {
+      taskId: before.id,
+      projectId: before.projectId,
+      userId: userId ?? null,
+      oldDescription: before.description ?? null,
+      newDescription: changes.description,
+    });
   }
 
   const activities: Array<typeof activityTable.$inferInsert> = [];

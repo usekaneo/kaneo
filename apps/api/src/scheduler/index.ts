@@ -1,5 +1,6 @@
 import { retryStorageCleanup } from "../storage/cleanup-queue";
 import { trackEventWork } from "../events/pending";
+import { deliverDescriptionNotifications } from "../plugins/description-notifications/deliver";
 import { cleanupDraftUploads } from "./draft-upload-cleanup";
 import { replayGithubMoves } from "../plugins/github/services/replay-github-moves";
 import { replayDeferredIssueOpens } from "../plugins/sync/replay-deferred-issue-opens";
@@ -53,6 +54,15 @@ function withCheckIn<T>(name: string, fn: () => Promise<T>) {
 }
 
 export function initializeScheduler(): void {
+  jobs.push(
+    new Cron("*/2 * * * * *", { protect: true }, () =>
+      trackEventWork(
+        deliverDescriptionNotifications().catch(() => {
+          console.error("Could not claim pending description notifications");
+        }),
+      ),
+    ),
+  );
   jobs.push(
     new Cron(
       "* * * * *",

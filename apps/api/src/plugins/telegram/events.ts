@@ -143,7 +143,7 @@ async function sendTelegramMessage(
   title: string,
   body: string,
   data: TelegramEventData,
-): Promise<void> {
+): Promise<boolean> {
   const issueKey =
     data.taskNumber !== null ? `#${data.taskNumber}` : "Task update";
   const taskLabel = `${issueKey} ${data.taskTitle}`;
@@ -175,12 +175,14 @@ async function sendTelegramMessage(
       },
       config.serverUrl,
     );
+    return true;
   } catch (error) {
     console.error("sendTelegramMessage postToTelegram failed", {
       error: safeOutboundError(error),
       telegramTarget: getSafeTelegramTargetIdentifier(config),
       taskUrl: data.taskUrl,
     });
+    return false;
   }
 }
 
@@ -221,7 +223,9 @@ async function runTelegramHandler(
   if (!data) return;
 
   const { title, body } = buildMessage();
-  await sendTelegramMessage(config, title, body, data);
+  const sent = await sendTelegramMessage(config, title, body, data);
+  if (!sent && featureKey === "taskDescriptionChanged")
+    throw new Error("Telegram description notification failed");
 }
 
 export async function handleTaskCreated(

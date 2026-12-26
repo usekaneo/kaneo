@@ -1275,6 +1275,37 @@ export const integrationTable = pgTable(
   ],
 );
 
+export const taskDescriptionNotificationTable = pgTable(
+  "task_description_notification",
+  {
+    id: text("id")
+      .$defaultFn(() => createId())
+      .primaryKey(),
+    taskId: text("task_id")
+      .notNull()
+      .references(() => taskTable.id, { onDelete: "cascade" }),
+    integrationId: text("integration_id")
+      .notNull()
+      .references(() => integrationTable.id, { onDelete: "cascade" }),
+    userId: text("user_id").references(() => userTable.id, {
+      onDelete: "set null",
+    }),
+    oldDescription: text("old_description"),
+    baselineHash: text("baseline_hash").notNull(),
+    descriptionHash: text("description_hash").notNull(),
+    destinationHash: text("destination_hash").notNull(),
+    dueAt: timestamp("due_at").notNull(),
+    attempts: integer("attempts").default(0).notNull(),
+  },
+  (table) => [
+    unique("task_description_notification_target").on(
+      table.taskId,
+      table.integrationId,
+    ),
+    index("task_description_notification_due_idx").on(table.dueAt),
+  ],
+);
+
 export const tangledTaskOwnershipTable = pgTable("tangled_task_ownership", {
   taskId: text("task_id")
     .primaryKey()

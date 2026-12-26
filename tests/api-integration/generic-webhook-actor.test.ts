@@ -1,16 +1,12 @@
 import { beforeAll, beforeEach, expect, it, vi } from "vite-plus/test";
+import { plugins, post } from "./helpers/outgoing-webhooks";
 import db, { schema } from "../../apps/api/src/database";
 import { publishEvent } from "../../apps/api/src/events";
 import { drainEventWork } from "../../apps/api/src/events/pending";
-import { discordPlugin } from "../../apps/api/src/plugins/discord";
-import { genericWebhookPlugin } from "../../apps/api/src/plugins/generic-webhook";
-import { mattermostPlugin } from "../../apps/api/src/plugins/mattermost";
 import {
   initializeEventSubscriptions,
   registerPlugin,
 } from "../../apps/api/src/plugins/registry";
-import { slackPlugin } from "../../apps/api/src/plugins/slack";
-import { telegramPlugin } from "../../apps/api/src/plugins/telegram";
 import createTask from "../../apps/api/src/task/controllers/create-task";
 import { resetTestDatabase } from "./helpers/database";
 import {
@@ -19,37 +15,6 @@ import {
 } from "./helpers/fixtures";
 import { addWorkspaceMember } from "./helpers/project-access/add-workspace-member";
 
-const post = vi.hoisted(() => ({
-  webhook: vi.fn(),
-  discord: vi.fn(),
-  mattermost: vi.fn(),
-  slack: vi.fn(),
-  telegram: vi.fn(),
-}));
-vi.mock("../../apps/api/src/plugins/generic-webhook/client", () => ({
-  postToGenericWebhook: post.webhook,
-}));
-vi.mock("../../apps/api/src/plugins/discord/client", () => ({
-  postToDiscord: post.discord,
-  sanitizeDiscordContent: (value: string) => value,
-}));
-vi.mock("../../apps/api/src/plugins/mattermost/client", () => ({
-  postToMattermost: post.mattermost,
-}));
-vi.mock("../../apps/api/src/plugins/slack/client", () => ({
-  postToSlack: post.slack,
-}));
-vi.mock("../../apps/api/src/plugins/telegram/client", () => ({
-  postToTelegram: post.telegram,
-}));
-
-const plugins = [
-  genericWebhookPlugin,
-  discordPlugin,
-  mattermostPlugin,
-  slackPlugin,
-  telegramPlugin,
-];
 beforeAll(() => {
   for (const plugin of plugins) registerPlugin(plugin);
   initializeEventSubscriptions();

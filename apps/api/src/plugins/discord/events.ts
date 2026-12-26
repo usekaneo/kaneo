@@ -114,7 +114,7 @@ async function sendDiscordMessage(
   title: string,
   body: string,
   data: DiscordEventData,
-): Promise<void> {
+): Promise<boolean> {
   const issueKey =
     data.taskNumber !== null ? `#${data.taskNumber}` : "Task update";
   const taskLabel = `${issueKey} ${data.taskTitle}`;
@@ -171,10 +171,12 @@ async function sendDiscordMessage(
         },
       ],
     });
+    return true;
   } catch (error) {
     console.error("sendDiscordMessage postToDiscord failed", {
       error: safeOutboundError(error),
     });
+    return false;
   }
 }
 
@@ -204,7 +206,9 @@ async function runDiscordHandler(
   if (!data) return;
 
   const { title, body } = buildMessage();
-  await sendDiscordMessage(config, title, body, data);
+  const sent = await sendDiscordMessage(config, title, body, data);
+  if (!sent && featureKey === "taskDescriptionChanged")
+    throw new Error("Discord description notification failed");
 }
 
 export async function handleTaskCreated(
