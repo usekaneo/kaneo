@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { FetchLike } from "../types.js";
 import type { TrelloBoard, TrelloCommentAction } from "./client.js";
 import { KEY_REJECTED, TOKEN_REJECTED } from "./errors.js";
-import { connectTrello } from "./index.js";
+import { connectTrello } from "./source.js";
 
 const API_KEY = "0123456789abcdef0123456789abcdef";
 const TOKEN = "ATTAsecrettoken0123456789";

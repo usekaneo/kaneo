@@ -1,15 +1,13 @@
 import { Heading, Text } from "react-email";
-import React from "react";
+import type { ReactNode } from "react";
 import { Section } from "./section";
 import { colors, shadow } from "./tokens";
-
-void React;
 
 type FrameProps = {
   title: string;
   description?: string;
   panelPadding?: string;
-  children: React.ReactNode;
+  children: ReactNode;
 };
 
 export function Frame({

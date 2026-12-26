@@ -23,6 +23,7 @@ function task(overrides: Partial<PluginTask>): PluginTask {
 describe("isScheduled", () => {
   it("counts a task with a start date, a due date, or both", () => {
     expect(isScheduled(task({ startDate: "2026-09-01" }))).toBe(true);
+    expect(isScheduled(task({ startDay: "2026-09-01" }))).toBe(true);
     expect(isScheduled(task({ dueDate: "2026-09-01" }))).toBe(true);
     expect(
       isScheduled(task({ startDate: "2026-09-01", dueDate: "2026-09-04" })),
@@ -40,6 +41,7 @@ describe("isScheduled", () => {
       task({ id: "start", startDate: "2026-09-01" }),
       task({ id: "due", dueDate: "2026-09-02" }),
       task({ id: "calendar", dueDay: "2026-09-03" }),
+      task({ id: "calendar-start", startDay: "2026-09-04" }),
       task({ id: "broken", startDate: "not a date" }),
     ];
     expect(tasks.filter(isScheduled).map((item) => item.id)).toEqual(

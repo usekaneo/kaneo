@@ -3,13 +3,13 @@ import { readFile } from "node:fs/promises";
 import { isBuiltin } from "node:module";
 import { join } from "node:path";
 import { SHARED_MODULES } from "../shared-modules.js";
+import type { BuiltFile } from "./build-result.js";
 import {
   describeHostCollisions,
   findHostCollisions,
 } from "./css-collisions.js";
 import type { PluginEntries } from "./entries.js";
 import { listExportTargets } from "./export-targets.js";
-import { listFiles } from "./list-files.js";
 import type { Manifest } from "./manifest.js";
 import {
   findModuleSpecifiers,
@@ -71,32 +71,12 @@ function importError(file: string, specifier: string): string {
   return `${file} imports "${specifier}". Server bundles must be self-contained, so do not mark packages as external in vite.config`;
 }
 
-async function checkBundleImports(root: string, issues: BuildIssues) {
-  for (const file of await listFiles(root, "dist")) {
-    if (!/\.m?js$/.test(file)) continue;
-    const isWeb = file.startsWith("dist/web/");
-    const code = await readFile(join(root, file), "utf8");
-    for (const specifier of findModuleSpecifiers(code)) {
-      if (isRelativeSpecifier(specifier) || isUrlSpecifier(specifier)) continue;
-      if (isWeb ? sharedModules.has(specifier) : isBuiltin(specifier)) continue;
-      issues.errors.push(importError(file, specifier));
-    }
-  }
-}
-
-async function checkStylesheets(
-  root: string,
-  manifest: Manifest,
-  issues: BuildIssues,
-) {
-  for (const file of await listFiles(root, "dist")) {
-    if (!file.endsWith(".css")) continue;
-    const css = await readFile(join(root, file), "utf8");
-    const selectors = findHostCollisions(css);
-    if (selectors.length === 0) continue;
-    issues.errors.push(
-      describeHostCollisions(file, selectors, manifest.plugin.id),
-    );
+function checkBundleImports(file: string, code: string, issues: BuildIssues) {
+  const isWeb = file.startsWith("dist/web/");
+  for (const specifier of findModuleSpecifiers(code)) {
+    if (isRelativeSpecifier(specifier) || isUrlSpecifier(specifier)) continue;
+    if (isWeb ? sharedModules.has(specifier) : isBuiltin(specifier)) continue;
+    issues.errors.push(importError(file, specifier));
   }
 }
 
@@ -105,11 +85,27 @@ export async function checkOutputs(
   manifest: Manifest,
   entries: PluginEntries,
   typesEmitted: boolean,
+  files: readonly BuiltFile[],
 ): Promise<BuildIssues> {
   const issues: BuildIssues = { errors: [], warnings: [] };
   checkExports(root, manifest, typesEmitted, issues);
   checkEntries(manifest, entries, issues);
-  await checkBundleImports(root, issues);
-  await checkStylesheets(root, manifest, issues);
+  for (const { path } of files) {
+    if (/\.m?js$/.test(path)) {
+      checkBundleImports(
+        path,
+        await readFile(join(root, path), "utf8"),
+        issues,
+      );
+    } else if (path.endsWith(".css")) {
+      const css = await readFile(join(root, path), "utf8");
+      const selectors = findHostCollisions(css);
+      if (selectors.length > 0) {
+        issues.errors.push(
+          describeHostCollisions(path, selectors, manifest.plugin.id),
+        );
+      }
+    }
+  }
   return issues;
 }

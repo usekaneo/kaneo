@@ -5,8 +5,7 @@ import {
   MISSING_EMAIL_MESSAGE,
   SERVER_REJECTED_MESSAGE,
 } from "./auth.js";
-import { connectJira } from "./index.js";
-import { NOT_JIRA_MESSAGE } from "./source.js";
+import { connectJira, NOT_JIRA_MESSAGE } from "./source.js";
 import { BOARD_UNAVAILABLE_WARNING } from "./warnings.js";
 
 const TOKEN = "jira-secret-token";

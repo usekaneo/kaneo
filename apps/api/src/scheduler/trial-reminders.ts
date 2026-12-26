@@ -131,17 +131,18 @@ export async function checkTrialReminders(): Promise<{ degraded: boolean }> {
 
   const now = new Date();
   const limit = maxPerRun();
+  let attempts = 0;
   let sent = 0;
   let degraded = false;
 
   for (const reminder of REMINDERS) {
-    if (sent >= limit) break;
+    if (attempts >= limit) break;
     let rows: Awaited<ReturnType<typeof getWorkspacesNeedingReminder>>;
     try {
       rows = await getWorkspacesNeedingReminder(
         reminder.type,
         now,
-        limit - sent,
+        limit - attempts,
       );
     } catch (error) {
       console.error(`Failed to query ${reminder.type} reminders`, error);
@@ -181,22 +182,29 @@ export async function checkTrialReminders(): Promise<{ degraded: boolean }> {
         Math.ceil((row.trialEndsAt.getTime() - now.getTime()) / DAY_MS),
       );
 
-      if (sent > 0) {
+      if (attempts > 0) {
         await sleep(SEND_SPACING_MS);
       }
 
-      await sendTrialReminderEmail(
-        row.email,
-        reminder.subject(row.workspaceName),
-        {
-          workspaceName: row.workspaceName,
-          daysLeft,
-          billingUrl: `${clientUrl()}/dashboard/settings/workspace/billing`,
-          trialDays: trialDays(),
-          endsAt: row.trialEndsAt,
-        },
-      );
-      sent++;
+      attempts++;
+      try {
+        const result = await sendTrialReminderEmail(
+          row.email,
+          reminder.subject(row.workspaceName),
+          {
+            workspaceName: row.workspaceName,
+            daysLeft,
+            billingUrl: `${clientUrl()}/dashboard/settings/workspace/billing`,
+            trialDays: trialDays(),
+            endsAt: row.trialEndsAt,
+          },
+        );
+        if (result.success) sent++;
+        else degraded = true;
+      } catch {
+        // Keep the claim even if SMTP failed after accepting the message.
+        degraded = true;
+      }
     }
   }
 

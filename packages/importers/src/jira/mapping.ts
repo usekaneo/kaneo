@@ -1,5 +1,5 @@
+import { toIsoDate } from "../dates.js";
 import { mapDueDate } from "../map-due-date.js";
-import { toIsoDate } from "../markdown.js";
 import type {
   ImportedComment,
   ImportedPriority,

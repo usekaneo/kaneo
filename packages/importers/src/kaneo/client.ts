@@ -6,19 +6,19 @@ export type KaneoWorkspace = {
   name: string;
 };
 
-export type KaneoProject = {
+type KaneoProject = {
   id: string;
   name: string;
   archivedAt?: string | null;
 };
 
-export type KaneoLabel = {
+type KaneoLabel = {
   id?: string;
   name: string;
   color: string | null;
 };
 
-export type KaneoExternalLink = {
+type KaneoExternalLink = {
   id: string;
 };
 
@@ -62,13 +62,13 @@ export type KaneoBoard = {
   archivedTasks?: KaneoBoardTask[];
 };
 
-export type KaneoBoardPagination = {
+type KaneoBoardPagination = {
   total?: number;
   totalPages?: number;
   relatedTotalPages?: number;
 };
 
-export type KaneoBoardPage = {
+type KaneoBoardPage = {
   board: KaneoBoard;
   pagination: KaneoBoardPagination;
 };
@@ -88,7 +88,7 @@ export type KaneoActivity = {
   externalUserName?: string | null;
 };
 
-export type KaneoComment = {
+type KaneoComment = {
   id: string;
   user?: { name?: string | null } | null;
 };
@@ -100,7 +100,7 @@ export type KaneoRelation = {
   relationType: string;
 };
 
-export type KaneoCustomField = {
+type KaneoCustomField = {
   id: string;
   name: string;
 };
@@ -129,7 +129,7 @@ export type KaneoClient = {
   listCustomFields(projectId: string): Promise<KaneoCustomField[]>;
 };
 
-export const BOARD_PAGE_SIZE = 100;
+const BOARD_PAGE_SIZE = 100;
 
 export function createKaneoClient(options: KaneoClientOptions): KaneoClient {
   const http = createJsonClient({
@@ -218,7 +218,7 @@ export function createKaneoClient(options: KaneoClientOptions): KaneoClient {
   };
 }
 
-export function toBoardPage(body: unknown): KaneoBoardPage {
+function toBoardPage(body: unknown): KaneoBoardPage {
   if (isRecord(body) && isBoard(body.data)) {
     const pagination = isRecord(body.pagination)
       ? (body.pagination as KaneoBoardPagination)

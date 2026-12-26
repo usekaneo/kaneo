@@ -1,9 +1,6 @@
 import { Text } from "react-email";
-import React from "react";
 import { Section } from "./section";
 import { colors, shadow } from "./tokens";
-
-void React;
 
 type OtpCodeProps = {
   code: string;

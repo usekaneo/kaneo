@@ -2,7 +2,7 @@ import { SourceHttpError } from "../http.js";
 import type { JiraComment, JiraIssue } from "./api-types.js";
 import { COMMENTS_PAGE_SIZE, type JiraClient } from "./client.js";
 
-export const COMMENT_PROGRESS_STEP = 10;
+const COMMENT_PROGRESS_STEP = 10;
 
 export async function readComments(
   client: JiraClient,
@@ -23,7 +23,7 @@ export async function readComments(
   return byIssue;
 }
 
-export function hasComments(issue: JiraIssue): boolean {
+function hasComments(issue: JiraIssue): boolean {
   const total = issue.fields?.comment?.total;
   return typeof total !== "number" || total > 0;
 }

@@ -1,4 +1,3 @@
-import React from "react";
 import { EmailFooter } from "../components/email-footer";
 import { EmailIntro } from "../components/email-intro";
 import { EmailNote } from "../components/email-note";
@@ -12,8 +11,6 @@ import {
 import { signInReason } from "../components/security-reasons";
 import { OTP_EXPIRY_SECONDS } from "../otp-expiry";
 import { emailHtmlLang, resolveEmailLocale } from "./resolve-locale";
-
-void React;
 
 export type OtpEmailProps = RequestContext & {
   otp: string;

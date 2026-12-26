@@ -1,4 +1,4 @@
-export const darkColors = {
+const darkColors = {
   background: "#141414",
   foreground: "#F5F5F5",
   foreground95: "#EAEAEA",

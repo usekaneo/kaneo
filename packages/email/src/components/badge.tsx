@@ -1,10 +1,8 @@
-import React from "react";
+import type { ReactNode } from "react";
 import { colors } from "./tokens";
 
-void React;
-
 type BadgeProps = {
-  children: React.ReactNode;
+  children: ReactNode;
 };
 
 export function Badge({ children }: BadgeProps) {

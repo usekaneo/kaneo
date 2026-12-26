@@ -1,4 +1,3 @@
-import React from "react";
 import { EmailButton } from "../components/email-button";
 import { EmailFooter } from "../components/email-footer";
 import { EmailIntro } from "../components/email-intro";
@@ -7,9 +6,11 @@ import { EmailShell } from "../components/email-shell";
 import { FallbackLink } from "../components/fallback-link";
 import { footerLinks } from "../components/footer-links";
 import { administratorReason } from "../components/security-reasons";
-import { emailHtmlLang, resolveEmailLocale } from "./resolve-locale";
-
-void React;
+import {
+  emailHtmlLang,
+  type EmailLocale,
+  resolveEmailLocale,
+} from "./resolve-locale";
 
 /**
  * `setup`: an administrator created the account and the person chooses their
@@ -35,15 +36,6 @@ type Copy = {
   note: string;
 };
 
-const fallback = {
-  en: "Button not working? Paste this link into your browser:",
-  da: "Virker knappen ikke? Indsæt dette link i din browser:",
-  de: "Schaltfläche funktioniert nicht? Füge diesen Link in deinen Browser ein:",
-  vi: "Nút không hoạt động? Dán liên kết này vào trình duyệt:",
-  ja: "ボタンが機能しない場合は、このリンクをブラウザに貼り付けてください：",
-  "zh-tw": "按鈕無法使用？請將此連結貼到瀏覽器：",
-} as const;
-
 const footer = {
   en: "Kaneo account email",
   da: "E-mail om din Kaneo-konto",
@@ -53,7 +45,7 @@ const footer = {
   "zh-tw": "Kaneo 帳號通知",
 } as const;
 
-const setup: Record<keyof typeof fallback, Copy> = {
+const setup: Record<EmailLocale, Copy> = {
   en: {
     preview:
       "An administrator created a Kaneo account for you. Choose a password to sign in.",
@@ -115,7 +107,7 @@ const setup: Record<keyof typeof fallback, Copy> = {
   },
 };
 
-const reset: Record<keyof typeof fallback, Copy> = {
+const reset: Record<EmailLocale, Copy> = {
   en: {
     preview:
       "An administrator sent you a link to choose a new password. It expires in 1 hour.",
@@ -198,7 +190,7 @@ const AccountPasswordEmail = ({
       <EmailButton href={passwordLink} icon="key-round-light">
         {copy.cta}
       </EmailButton>
-      <FallbackLink label={fallback[emailLocale]} href={passwordLink} />
+      <FallbackLink locale={emailLocale} href={passwordLink} />
       <EmailNote title={copy.noteTitle}>{copy.note}</EmailNote>
       <EmailFooter
         title={footer[emailLocale]}

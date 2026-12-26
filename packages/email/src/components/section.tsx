@@ -1,9 +1,7 @@
 import { Section as EmailSection } from "react-email";
-import React from "react";
+import type { ComponentProps } from "react";
 
-void React;
-
-type SectionProps = React.ComponentProps<typeof EmailSection>;
+type SectionProps = ComponentProps<typeof EmailSection>;
 
 export function Section({ align, style, ...props }: SectionProps) {
   return (

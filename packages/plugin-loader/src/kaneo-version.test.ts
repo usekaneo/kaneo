@@ -48,6 +48,18 @@ describe("getKaneoVersion", () => {
     expect(getKaneoVersion()).toBe("3.1.0");
   });
 
+  it("does not reuse a different installation's version for an explicit path", async () => {
+    vi.stubEnv("KANEO_VERSION", "");
+    const first = await monorepo();
+    const second = await createTempDir();
+    await writeFiles(second, {
+      "package.json": JSON.stringify({ name: "kaneo", version: "2.53.0" }),
+    });
+    const { getKaneoVersion } = await import("./kaneo-version.js");
+    expect(getKaneoVersion(first)).toBe("2.29.3");
+    expect(getKaneoVersion(second)).toBe("2.53.0");
+  });
+
   it("falls back to the working directory and caches the result", async () => {
     vi.stubEnv("KANEO_VERSION", "");
     const root = await monorepo();

@@ -46,7 +46,7 @@ const LABEL_COLORS: Record<string, string> = {
 const FALLBACK_COLOR = "#6b7280";
 
 export function labelColorToHex(color: string | null | undefined): string {
-  if (!color) return FALLBACK_COLOR;
+  if (!color || !Object.hasOwn(LABEL_COLORS, color)) return FALLBACK_COLOR;
   return LABEL_COLORS[color] ?? FALLBACK_COLOR;
 }
 

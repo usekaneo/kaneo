@@ -1,7 +1,4 @@
 import { Text } from "react-email";
-import React from "react";
-
-void React;
 
 type SpacerProps = {
   size: number;

@@ -1,13 +1,11 @@
 import { Heading, Text } from "react-email";
-import React from "react";
+import type { ReactNode } from "react";
 import { Section } from "./section";
 import { colors } from "./tokens";
 
-void React;
-
 type EmailNoteProps = {
   title?: string;
-  children: React.ReactNode;
+  children: ReactNode;
 };
 
 export function EmailNote({ title, children }: EmailNoteProps) {

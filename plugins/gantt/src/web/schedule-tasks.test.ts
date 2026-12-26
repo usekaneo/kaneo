@@ -42,6 +42,15 @@ describe("scheduleTasks", () => {
     expect(bar?.scheduleEnd).toEqual(parseISO("2026-04-07"));
   });
 
+  it("uses both selected calendar days when timestamps are unavailable", () => {
+    const [bar] = scheduleTasks(
+      [task({ startDay: "2026-04-04", dueDay: "2026-04-06" })],
+      columns,
+    );
+    expect(bar?.scheduleStart).toEqual(parseISO("2026-04-04"));
+    expect(bar?.scheduleEnd).toEqual(parseISO("2026-04-06"));
+  });
+
   it("drops unscheduled tasks and fills a missing start or due date", () => {
     const scheduled = scheduleTasks(
       [

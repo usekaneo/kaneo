@@ -10,7 +10,7 @@ import {
   vi,
 } from "vite-plus/test";
 
-const sendTrialReminderEmail = vi.fn();
+const sendTrialReminderEmail = vi.fn().mockResolvedValue({ success: true });
 
 vi.mock("@kaneo/email", () => ({
   isSmtpConfigured: () => true,
@@ -217,6 +217,24 @@ describe("trial reminder emails", () => {
       "trial_ending",
       "trial_expired",
     ]);
+  });
+
+  it("counts failed attempts against the cap and continues without retrying claimed mail", async () => {
+    await seedTrial(new Date(Date.now() + 2.5 * DAY));
+    await seedTrial(new Date(Date.now() - 3 * DAY));
+    await seedTrial(new Date(Date.now() - DAY));
+    sendTrialReminderEmail.mockRejectedValueOnce(new Error("mail rejected"));
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      expect(await checkTrialReminders()).toEqual({ degraded: true });
+      expect(recipients()).toHaveLength(2);
+      expect(log).toHaveBeenCalledWith("Sent 1 trial reminder email(s)");
+      expect(await checkTrialReminders()).toEqual({ degraded: false });
+      expect(recipients()).toHaveLength(3);
+      expect(new Set(recipients()).size).toBe(3);
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it("sends the most urgent trials first", async () => {

@@ -5,7 +5,7 @@ export type MergedBoard = {
   tasks: KaneoBoardTask[];
 };
 
-export const PLANNED_STATUS = "planned";
+const PLANNED_STATUS = "planned";
 export const ARCHIVED_STATUS = "archived";
 
 export function columnSlug(column: KaneoBoardColumn): string {

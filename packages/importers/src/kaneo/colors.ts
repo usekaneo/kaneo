@@ -16,7 +16,7 @@ export function kaneoColorToHex(color: string | null | undefined): string {
   const value = color?.trim().toLowerCase();
   if (!value) return FALLBACK_COLOR;
 
-  const named = NAMED_COLORS[value];
+  const named = Object.hasOwn(NAMED_COLORS, value) && NAMED_COLORS[value];
   if (named) return named;
 
   const hex = /^#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/.exec(value)?.[1];

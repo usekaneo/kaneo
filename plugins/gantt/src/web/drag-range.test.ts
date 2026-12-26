@@ -52,3 +52,23 @@ describe("dragRange", () => {
     });
   });
 });
+
+it.each(["start", "end", "move"] as const)(
+  "preserves timestamps for %s drags within the same day",
+  (kind) => {
+    const timed = {
+      start: parseISO("2026-09-03T12:15:00"),
+      end: parseISO("2026-09-05T15:00:00"),
+    };
+    expect(dragRange(kind, timed, days, rangeStart, 4, 20)).toEqual(timed);
+  },
+);
+
+it("keeps the original timestamps when the drag is clamped to the current range", () => {
+  const timed = {
+    start: parseISO("2026-09-01T12:15:00"),
+    end: parseISO("2026-09-03T15:00:00"),
+  };
+  expect(dragRange("move", timed, days, rangeStart, -80, 20)).toEqual(timed);
+  expect(dragRange("start", timed, days, rangeStart, -80, 20)).toEqual(timed);
+});

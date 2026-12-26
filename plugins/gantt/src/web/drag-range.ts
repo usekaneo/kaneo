@@ -18,6 +18,7 @@ export function dragRange(
 
   if (kind === "start") {
     const nextIndex = Math.max(0, Math.min(startIndex + deltaDays, endIndex));
+    if (nextIndex === startIndex) return initial;
     return { start: days[nextIndex] ?? initial.start, end: initial.end };
   }
 
@@ -26,14 +27,16 @@ export function dragRange(
       startIndex,
       Math.min(endIndex + deltaDays, days.length - 1),
     );
+    if (nextIndex === endIndex) return initial;
     return { start: initial.start, end: days[nextIndex] ?? initial.end };
   }
 
-  const durationDays = differenceInCalendarDays(initial.end, initial.start);
+  const durationDays = endIndex - startIndex;
   const nextIndex = Math.max(
     0,
     Math.min(startIndex + deltaDays, days.length - 1 - durationDays),
   );
+  if (nextIndex === startIndex) return initial;
   const start = days[nextIndex] ?? initial.start;
   return { start, end: addDays(start, durationDays) };
 }

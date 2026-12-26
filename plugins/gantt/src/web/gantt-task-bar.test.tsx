@@ -49,9 +49,31 @@ function renderBar(task: ScheduledTask, isMobile: boolean) {
   );
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  updateTask.mockClear();
+});
 
 describe("GanttTaskBar", () => {
+  it.each(["taskAriaLabel", "resizeStart", "resizeDue"])(
+    "does not replace timestamps or the picker zone after a same-day drag on %s",
+    (handle) => {
+      renderBar(
+        {
+          ...scheduledTask("2026-09-02T12:15:00", "2026-09-05T15:00:00"),
+          dueDateTimeZone: "America/Los_Angeles",
+        },
+        false,
+      );
+      fireEvent.pointerDown(screen.getByRole("button", { name: handle }), {
+        clientX: 100,
+        button: 0,
+      });
+      fireEvent.pointerUp(window, { clientX: 110 });
+      expect(updateTask).not.toHaveBeenCalled();
+    },
+  );
+
   it("resizes one end in the bar's zone without moving the other end", () => {
     renderBar(
       {

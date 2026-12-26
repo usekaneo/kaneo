@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { FetchLike } from "../types.js";
-import { connectPlane } from "./index.js";
-import { REJECTED_KEY_MESSAGE } from "./source.js";
+import { connectPlane, REJECTED_KEY_MESSAGE } from "./source.js";
 
 type Route = (url: URL) => unknown;
 type Call = { url: URL; headers: Headers };

@@ -1,5 +1,6 @@
+import { toIsoDate } from "../dates.js";
 import { mapDueDate } from "../map-due-date.js";
-import { checklistSection, joinSections, toIsoDate } from "../markdown.js";
+import { checklistSection, joinSections } from "../markdown.js";
 import type {
   ImportedColumn,
   ImportedComment,

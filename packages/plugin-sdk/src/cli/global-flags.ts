@@ -1,6 +1,6 @@
 import { Flag, GlobalFlag } from "effect/cli";
 
-export const JsonFlag = GlobalFlag.Setting("json")({
+const JsonFlag = GlobalFlag.Setting("json")({
   flag: Flag.Boolean("json").pipe(
     Flag.withDescription(
       "Print one JSON value on stdout (the default when stdout is not a terminal)",
@@ -9,7 +9,7 @@ export const JsonFlag = GlobalFlag.Setting("json")({
   ),
 });
 
-export const HumanFlag = GlobalFlag.Setting("human")({
+const HumanFlag = GlobalFlag.Setting("human")({
   flag: Flag.Boolean("human").pipe(
     Flag.withDescription(
       "Print styled output even when stdout is not a terminal",

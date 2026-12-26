@@ -45,7 +45,7 @@ export async function connectKaneo(
   };
 }
 
-export async function listKaneoProjects(
+async function listKaneoProjects(
   client: KaneoClient,
   workspaces: KaneoWorkspace[],
 ): Promise<SourceProject[]> {

@@ -37,14 +37,14 @@ export const buildPlugin = Effect.fn("kaneo-plugin.build")(function* (
   yield* Effect.forEach(types.warnings, warn, { discard: true });
   yield* Effect.forEach(types.notes, step, { discard: true });
 
+  const files = yield* attempt(() => listBuiltFiles(root));
   const issues = yield* attempt(() =>
-    checkOutputs(root, manifest, entries, types.emitted),
+    checkOutputs(root, manifest, entries, types.emitted, files),
   );
   yield* Effect.forEach(issues.warnings, warn, { discard: true });
   if (issues.errors.length > 0)
     return yield* Effect.fail(new InvalidOutput({ problems: issues.errors }));
 
-  const files = yield* attempt(() => listBuiltFiles(root));
   const result: BuildResult = {
     plugin: describePlugin(manifest.plugin),
     files,

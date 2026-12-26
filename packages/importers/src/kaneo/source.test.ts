@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import type { FetchLike } from "../types.js";
-import { connectKaneo } from "./index.js";
+import { connectKaneo } from "./source.js";
 
 type Reply = { status: number; body: unknown };
 

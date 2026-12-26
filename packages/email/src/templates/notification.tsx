@@ -1,5 +1,4 @@
 import { Text } from "react-email";
-import React from "react";
 import { BoardColumn, type BoardColumnIcon } from "../components/board-column";
 import { EmailButton } from "../components/email-button";
 import { EmailFooter } from "../components/email-footer";
@@ -15,8 +14,6 @@ import {
 } from "../components/task-card";
 import { colors } from "../components/tokens";
 import { emailHtmlLang, resolveEmailLocale } from "./resolve-locale";
-
-void React;
 
 export type NotificationEmailTask = Omit<
   TaskCardProps,

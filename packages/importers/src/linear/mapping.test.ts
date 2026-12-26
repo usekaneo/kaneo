@@ -164,6 +164,7 @@ describe("mapRelations", () => {
           ["related", "other"],
           ["similar", "parent"],
           ["blocks", "outside"],
+          ["constructor", "other"],
         ),
       }),
       issue("other", {
