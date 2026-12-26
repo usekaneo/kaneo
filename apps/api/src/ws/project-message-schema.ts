@@ -1,6 +1,6 @@
 import * as v from "valibot";
 
-const projectMessageFields = {
+const projectMessageFields = v.object({
   projectId: v.string(),
   taskId: v.optional(v.string()),
   sourceTaskId: v.optional(v.string()),
@@ -8,11 +8,16 @@ const projectMessageFields = {
   linksChanged: v.optional(v.boolean()),
   taskTitleChanged: v.optional(v.boolean()),
   parentIndicatorOnly: v.optional(v.boolean()),
-};
+});
 
 export const projectMessageSchema = v.union([
   v.object({
-    ...projectMessageFields,
+    type: v.literal("TASK_CUSTOM_FIELD_UPDATED"),
+    projectId: v.pipe(v.string(), v.nonEmpty()),
+    taskId: v.pipe(v.string(), v.nonEmpty()),
+  }),
+  v.object({
+    ...projectMessageFields.entries,
     type: v.picklist([
       "COMMENT_UPDATED",
       "PROJECT_MEMBERS_UPDATED",
@@ -27,7 +32,7 @@ export const projectMessageSchema = v.union([
     ]),
   }),
   v.object({
-    ...projectMessageFields,
+    ...projectMessageFields.entries,
     type: v.literal("TASKS_REORDERED"),
     tasks: v.array(
       v.object({
@@ -41,4 +46,5 @@ export const projectMessageSchema = v.union([
 
 export type ProjectBroadcastMessage = v.InferOutput<
   typeof projectMessageSchema
->;
+> &
+  v.InferOutput<typeof projectMessageFields>;

@@ -1,3 +1,4 @@
+import { formatCustomFieldChange } from "@i18n/format-custom-field-change";
 import type { Json, Notification } from "./api/types";
 import { formatDate } from "./format";
 import { i18n } from "./i18n";
@@ -70,6 +71,30 @@ export function describeActivity(
     }
     case "unassigned":
       return i18n.t("mobile:notificationText.activity.unassigned");
+    case "custom_field_changed": {
+      const change = formatCustomFieldChange(data, {
+        date: formatDate,
+        checkbox: (checked) =>
+          checked
+            ? i18n.t("mobile:projectSettings.checked")
+            : i18n.t("mobile:projectSettings.unchecked"),
+      });
+      if (!change) {
+        return (
+          content ||
+          i18n.t("mobile:notificationText.activity.customFieldUpdated")
+        );
+      }
+      if (!change.to) {
+        return i18n.t(
+          "mobile:notificationText.activity.customFieldCleared",
+          change,
+        );
+      }
+      return change.from
+        ? i18n.t("mobile:notificationText.activity.customFieldChanged", change)
+        : i18n.t("mobile:notificationText.activity.customFieldSet", change);
+    }
     case "due_date_changed": {
       const due = str(data, "newDueDate");
       return due

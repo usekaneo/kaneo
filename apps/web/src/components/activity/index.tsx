@@ -13,6 +13,7 @@ import {
 } from "../ui/preview-card";
 import { TimelineContent, TimelineItem } from "../ui/timeline";
 import CommentCard from "./comment-card";
+import { describeCustomFieldChange } from "./describe-custom-field-change";
 import { isCommentActivity } from "./utils";
 
 type ActivityItem = {
@@ -172,6 +173,14 @@ function renderActivityContent({
 }) {
   const content = activity.content || "";
   const eventData = getEventDataRecord(activity.eventData);
+
+  if (activity.type === "custom_field_changed") {
+    return (
+      <span className="wrap-break-word text-muted-foreground">
+        {describeCustomFieldChange(eventData, content, t)}
+      </span>
+    );
+  }
 
   if (activity.type === "priority_changed") {
     if (eventData) {

@@ -18,6 +18,7 @@ const field = {
   updatedAt: "",
 };
 const stored = [{ fieldId: "customer", value: "Acme" }];
+const valuesQuery = { data: stored, isSuccess: true, fetchStatus: "fetching" };
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -30,7 +31,7 @@ vi.mock(
 );
 vi.mock(
   "@/hooks/queries/custom-field/use-get-custom-field-values-by-task",
-  () => ({ default: () => ({ data: stored }) }),
+  () => ({ default: () => valuesQuery }),
 );
 vi.mock("@/hooks/mutations/custom-field/use-set-custom-field-value", () => ({
   default: () => ({ mutateAsync }),
@@ -43,10 +44,27 @@ vi.mock("@/lib/toast", () => ({
 }));
 
 afterEach(() => {
+  valuesQuery.data = stored;
+  valuesQuery.fetchStatus = "fetching";
   vi.resetAllMocks();
 });
 
 describe("useTaskCustomFields", () => {
+  it("accepts a newer remote value even when the local save was never read back", async () => {
+    mutateAsync.mockResolvedValue({});
+    const { result, rerender } = renderHook(() =>
+      useTaskCustomFields("task-1", "project-1"),
+    );
+    await act(async () => {
+      await result.current.save(field, "Local");
+    });
+    expect(result.current.values.customer).toBe("Local");
+    valuesQuery.data = [{ fieldId: "customer", value: "Other tab" }];
+    valuesQuery.fetchStatus = "idle";
+    rerender();
+    expect(result.current.values.customer).toBe("Other tab");
+  });
+
   it("keeps the newer edit when a previous save fails", async () => {
     let reject!: (error: Error) => void;
     mutateAsync
@@ -81,14 +99,14 @@ describe("useTaskCustomFields", () => {
     expect(result.current.values.customer).toBe("Updated");
   });
 
-  it("shows the new value while saving", async () => {
+  it("keeps an unsaved draft visible through an unrelated refresh", async () => {
     let finish: () => void = () => {};
     mutateAsync.mockReturnValue(
       new Promise<void>((resolve) => {
         finish = resolve;
       }),
     );
-    const { result } = renderHook(() =>
+    const { result, rerender } = renderHook(() =>
       useTaskCustomFields("task-1", "project-1"),
     );
     act(() => {
@@ -99,6 +117,10 @@ describe("useTaskCustomFields", () => {
       fieldId: "customer",
       value: "Globex",
     });
+    valuesQuery.data = [{ fieldId: "customer", value: "Other tab" }];
+    valuesQuery.fetchStatus = "idle";
+    rerender();
+    expect(result.current.values.customer).toBe("Globex");
     await act(async () => finish());
   });
 

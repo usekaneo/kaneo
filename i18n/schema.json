@@ -13231,6 +13231,18 @@
 				"changedDueDate": {
 					"type": "string"
 				},
+				"setCustomField": {
+					"type": "string"
+				},
+				"changedCustomField": {
+					"type": "string"
+				},
+				"clearedCustomField": {
+					"type": "string"
+				},
+				"updatedCustomField": {
+					"type": "string"
+				},
 				"changedTitle": {
 					"type": "string"
 				},
@@ -13670,6 +13682,10 @@
 				"clearedDueDate",
 				"setDueDate",
 				"changedDueDate",
+				"setCustomField",
+				"changedCustomField",
+				"clearedCustomField",
+				"updatedCustomField",
 				"changedTitle",
 				"moved",
 				"movedFromOtherProject",
@@ -20793,6 +20809,18 @@
 								"dueDateRemoved": {
 									"type": "string"
 								},
+								"customFieldSet": {
+									"type": "string"
+								},
+								"customFieldChanged": {
+									"type": "string"
+								},
+								"customFieldCleared": {
+									"type": "string"
+								},
+								"customFieldUpdated": {
+									"type": "string"
+								},
 								"renamed": {
 									"type": "string"
 								},
@@ -20817,6 +20845,10 @@
 								"unassigned",
 								"dueDateSet",
 								"dueDateRemoved",
+								"customFieldSet",
+								"customFieldChanged",
+								"customFieldCleared",
+								"customFieldUpdated",
 								"renamed",
 								"titleChanged",
 								"descriptionChanged",

@@ -200,6 +200,7 @@ const activity = apiRouter<BaseVariables & { workspaceId: string }>()
         c.req.valid("param").taskId,
         c.get("userId"),
         c.req.valid("query").limit,
+        c.get("workspaceId"),
       ),
       200,
     ),

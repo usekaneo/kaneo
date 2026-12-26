@@ -1,3 +1,5 @@
+import english from "@i18n/en-US.json";
+import { createInstance } from "i18next";
 import { describe, expect, it } from "vite-plus/test";
 import type { WorkspaceActivity } from "@/fetchers/activity/get-workspace-activities";
 import { describeActivity } from "./describe-activity";
@@ -27,6 +29,99 @@ function activity(overrides: Partial<WorkspaceActivity>): WorkspaceActivity {
 }
 
 describe("describeActivity", () => {
+  describe("custom field history", () => {
+    const translations = createInstance();
+    void translations.init({
+      lng: "en-US",
+      resources: { "en-US": english },
+      interpolation: { escapeValue: false },
+      initAsync: false,
+    });
+
+    function describeChange(
+      eventData: WorkspaceActivity["eventData"],
+      excerpt: string | null = null,
+    ) {
+      return describeActivity(
+        activity({ type: "custom_field_changed", eventData, excerpt }),
+        translations.t,
+      );
+    }
+
+    it("distinguishes an unchecked checkbox from a cleared field", () => {
+      const field = { fieldName: "Paid", fieldType: "boolean" };
+      expect(
+        describeChange({ ...field, oldValue: null, newValue: "false" }),
+      ).toBe("set “Paid” to “Unchecked”");
+      expect(
+        describeChange({ ...field, oldValue: "false", newValue: "true" }),
+      ).toBe("changed “Paid” from “Unchecked” to “Checked”");
+      expect(
+        describeChange({ ...field, oldValue: "true", newValue: null }),
+      ).toBe("cleared “Paid” (was “Checked”)");
+    });
+
+    it("shows all selected options, including changes after the first two", () => {
+      expect(
+        describeChange({
+          fieldName: "Platforms",
+          fieldType: "multiselect",
+          oldValue: '["Web","iOS","Android"]',
+          newValue: '["Web","iOS","Desktop"]',
+        }),
+      ).toBe(
+        "changed “Platforms” from “Web, iOS, Android” to “Web, iOS, Desktop”",
+      );
+    });
+
+    it("preserves zero and literal labels that look like encoded values", () => {
+      expect(
+        describeChange({
+          fieldName: "Estimate",
+          fieldType: "number",
+          oldValue: "0",
+          newValue: "2.50",
+        }),
+      ).toBe("changed “Estimate” from “0” to “2.50”");
+      expect(
+        describeChange({
+          fieldName: "Response",
+          fieldType: "dropdown",
+          oldValue: "false",
+          newValue: "[]",
+        }),
+      ).toBe("changed “Response” from “false” to “[]”");
+    });
+
+    it("keeps calendar dates on the recorded day and preserves unreadable dates", () => {
+      expect(
+        describeChange({
+          fieldName: "Ship date",
+          fieldType: "date",
+          oldValue: "soon",
+          newValue: "2026-03-09",
+        }),
+      ).toBe("changed “Ship date” from “soon” to “Mar 9, 2026”");
+    });
+
+    it("uses the stored excerpt or a localized fallback for incomplete events", () => {
+      expect(
+        describeChange({ fieldName: "Budget", oldValue: "0" }, "edited Budget"),
+      ).toBe("edited Budget");
+      expect(describeChange(null)).toBe("updated a custom field");
+      expect(
+        describeChange({ fieldName: "Size", oldValue: {}, newValue: "M" }),
+      ).toBe("updated a custom field");
+      expect(
+        describeChange({
+          fieldId: "internal-id",
+          oldValue: null,
+          newValue: "M",
+        }),
+      ).toBe("updated a custom field");
+    });
+  });
+
   it("names comments without repeating their body", () => {
     expect(describeActivity(activity({ excerpt: "Looks good" }), t)).toBe(
       "workspace:home.activity.commented",

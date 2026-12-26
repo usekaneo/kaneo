@@ -1,7 +1,10 @@
 import { responseTimestamp, z } from "../openapi";
 
 const activityTypeDescription =
-  "One of: comment, task, create, status_changed, priority_changed, assignee_changed, unassigned, due_date_changed, title_changed, description_changed.";
+  "Activity kind, such as comment, task, created, status_changed, priority_changed, assignee_changed, unassigned, due_date_changed, title_changed, description_changed or custom_field_changed.";
+
+const customFieldChangeDescription =
+  "For custom_field_changed, projectId, fieldId, fieldName and fieldType identify the field at the time of the change. oldValue and newValue are raw strings or null when unset. Multiselect values are JSON array strings.";
 
 export const activitySchema = z
   .object({
@@ -13,8 +16,7 @@ export const activitySchema = z
     userId: z.string().nullable(),
     content: z.string().nullable(),
     eventData: z.unknown().openapi({
-      description:
-        "Type-specific payload, e.g. { oldStatus, newStatus } for status_changed. Null for plain comments.",
+      description: `Type-specific payload, e.g. { oldStatus, newStatus } for status_changed. Null for plain comments. ${customFieldChangeDescription}`,
     }),
     externalUserName: z.string().nullable().openapi({
       description:
@@ -38,8 +40,7 @@ export const workspaceActivityListSchema = z.array(
       type: z.string().openapi({ description: activityTypeDescription }),
       createdAt: responseTimestamp,
       eventData: z.unknown().openapi({
-        description:
-          "Type-specific payload. For status_changed, oldStatus/newStatus are slugs and oldStatusName/newStatusName carry current configured column names when available.",
+        description: `Type-specific payload. For status_changed, oldStatus/newStatus are slugs and oldStatusName/newStatusName carry current configured column names when available. ${customFieldChangeDescription}`,
       }),
       excerpt: z.string().nullable().openapi({
         description:

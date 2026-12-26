@@ -4,12 +4,13 @@ import { RedisBroadcastAdapter } from "../../../apps/api/src/ws/redis-broadcast-
 const mocks = vi.hoisted(() => ({
   on: vi.fn(),
   off: vi.fn(),
+  publish: vi.fn().mockResolvedValue(1),
   psubscribe: vi.fn().mockResolvedValue(undefined),
   punsubscribe: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("../../../apps/api/src/redis", () => ({
   getRedisSub: () => mocks,
-  getRedisPub: () => ({ publish: vi.fn() }),
+  getRedisPub: () => mocks,
   closeRedis: async () => {},
 }));
 
@@ -66,6 +67,52 @@ it("delivers reorder payloads without dropping legacy null positions", async () 
   );
   expect(receive).toHaveBeenCalledExactlyOnceWith(broadcast);
   await adapter.shutdown();
+});
+
+it("delivers only task and project IDs on the matching Redis channel for a custom field change", async () => {
+  const adapter = new RedisBroadcastAdapter();
+  const receive = vi.fn();
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  await adapter.subscribe(receive);
+  try {
+    const handle = mocks.on.mock.calls.findLast(
+      ([event]) => event === "pmessage",
+    )![1];
+    const message = {
+      type: "TASK_CUSTOM_FIELD_UPDATED" as const,
+      projectId: "project",
+      taskId: "task",
+    };
+    const broadcast = { projectId: "project", message };
+    await adapter.publish(broadcast);
+    expect(mocks.publish).toHaveBeenCalledExactlyOnceWith(
+      "kaneo:ws:project:broadcast",
+      JSON.stringify(broadcast),
+    );
+    const send = (channel: string, data: unknown) =>
+      handle(
+        "kaneo:ws:*:broadcast",
+        `kaneo:ws:${channel}:broadcast`,
+        JSON.stringify({ projectId: "project", message: data }),
+      );
+    send("other", message);
+    send("project", { ...message, projectId: "other" });
+    send("project", { ...message, taskId: undefined });
+    send("project", { ...message, taskId: "" });
+    send("project", {
+      ...message,
+      fieldName: "Private",
+      newValue: "Secret",
+      sourceTaskId: "other",
+    });
+    expect(receive).toHaveBeenCalledExactlyOnceWith({
+      projectId: "project",
+      message,
+    });
+  } finally {
+    error.mockRestore();
+    await adapter.shutdown();
+  }
 });
 
 it("waits for inbound project and user deliveries before closing Redis", async () => {

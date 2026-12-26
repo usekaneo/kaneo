@@ -1,3 +1,4 @@
+import { describeCustomFieldChange } from "@/components/activity/describe-custom-field-change";
 import type { WorkspaceActivity } from "@/fetchers/activity/get-workspace-activities";
 import { formatDateMedium } from "@/lib/format";
 import { getPriorityLabel, getStatusDisplayLabel } from "@/lib/i18n/domain";
@@ -30,6 +31,8 @@ export function describeActivity(activity: WorkspaceActivity, t: Translate) {
       return t("activity:created");
     case "unassigned":
       return t("activity:unassigned");
+    case "custom_field_changed":
+      return describeCustomFieldChange(eventData, activity.excerpt, t);
     case "status_changed":
       if (eventData) {
         return t("activity:changedStatus", {

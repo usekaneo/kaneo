@@ -3,6 +3,7 @@ import db from "../../database";
 import {
   customFieldDefinitionTable,
   customFieldValueTable,
+  taskTable,
 } from "../../database/schema";
 
 export default async function getCustomFieldFilterValues(projectId: string) {
@@ -20,8 +21,10 @@ export default async function getCustomFieldFilterValues(projectId: string) {
       value: customFieldValueTable.value,
     })
     .from(customFieldValueTable)
+    .innerJoin(taskTable, eq(customFieldValueTable.taskId, taskTable.id))
     .where(
       and(
+        eq(taskTable.projectId, projectId),
         inArray(
           customFieldValueTable.fieldId,
           fields.map((field) => field.id),

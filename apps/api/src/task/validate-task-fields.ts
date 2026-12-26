@@ -5,10 +5,7 @@ import { parseValidDate } from "../utils/parse-valid-date";
 import db from "../database";
 import { columnTable, customFieldDefinitionTable } from "../database/schema";
 
-export function isCustomFieldValueEmpty(
-  value: string,
-  type: "number" | "boolean" | "date" | "dropdown" | "multiselect",
-): boolean {
+export function isCustomFieldValueEmpty(value: string, type: string): boolean {
   if (value.trim() === "") return true;
 
   if (type === "multiselect") {

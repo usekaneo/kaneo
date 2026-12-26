@@ -12,7 +12,10 @@ import type { ResumePreview } from "@/fetchers/integration-sync/types";
 import { patchBoardTask } from "@/lib/patch-board-task";
 import { isPerTaskRelationQuery } from "@/lib/relation-query-keys";
 import { invalidateTaskRelations } from "@/lib/invalidate-task-relations";
-import { invalidateProjectFieldValues } from "@/lib/invalidate-project-field-values";
+import {
+  invalidateProjectFieldValues,
+  invalidateTaskFieldChange,
+} from "@/lib/invalidate-project-field-values";
 import type { ProjectWithTasks } from "@/types/project";
 import {
   hasSyncTaskSample,
@@ -122,6 +125,15 @@ export function createProjectMessageHandler({
     message: ProjectBroadcastMessage,
     isCurrent: () => boolean,
   ) {
+    if (message.type === "TASK_CUSTOM_FIELD_UPDATED") {
+      if (
+        message.projectId === projectId &&
+        typeof message.taskId === "string" &&
+        message.taskId
+      )
+        invalidateTaskFieldChange(queryClient, projectId, message.taskId);
+      return;
+    }
     if (
       message.type === "TASK_UPDATED" &&
       message.parentIndicatorOnly &&
