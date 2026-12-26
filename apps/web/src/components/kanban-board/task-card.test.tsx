@@ -8,7 +8,8 @@ import type { CardField } from "@/components/custom-fields/card-fields";
 import type Task from "@/types/task";
 import TaskCard from "./task-card";
 
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
+const navigate = vi.hoisted(() => vi.fn());
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate }));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
     t: (key: string) => key,
@@ -79,6 +80,7 @@ vi.mock("./task-card-context-menu/task-card-context-menu-content", () => ({
 
 afterEach(() => {
   cleanup();
+  navigate.mockClear();
   onDragStart.mockClear();
   cardFields.length = 0;
 });
@@ -128,6 +130,15 @@ const task: Task = {
   labels: [{ id: "label", name: "Regression label", color: "red" }],
 };
 
+it("opens a visible card before workspace metadata has loaded", () => {
+  render(<TaskCard task={task} isFinalColumn={false} />, { wrapper });
+  fireEvent.click(screen.getByText("Open work"));
+  expect(navigate).toHaveBeenCalledExactlyOnceWith({
+    to: ".",
+    search: { taskId: task.id },
+  });
+});
+
 it("does not add a transform transition when sortable disables it", () => {
   const view = render(<TaskCard task={task} />, { wrapper });
   const card = view.container.querySelector<HTMLElement>("[data-task-id]");
@@ -155,6 +166,7 @@ it("opens a chip's picker on tap without starting a drag", async () => {
   expect(
     await screen.findByPlaceholderText("tasks:bulk.priorityPlaceholder"),
   ).toBeVisible();
+  expect(navigate).not.toHaveBeenCalled();
   await holdPastDelay();
   expect(onDragStart).not.toHaveBeenCalled();
 });
