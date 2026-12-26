@@ -33,7 +33,7 @@ describe("workspace descriptions", () => {
     },
   );
 
-  it.each([undefined, null, "invalid JSON", "[]", [], 42])(
+  it.each([[undefined], [null], ["invalid JSON"], ["[]"], [[]], [42]])(
     "handles missing or malformed metadata: %j",
     (metadata) => {
       expect(getWorkspaceDescription({ metadata })).toBe("");

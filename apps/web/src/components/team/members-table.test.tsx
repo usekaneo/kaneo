@@ -287,9 +287,8 @@ describe("MembersTable project access", () => {
     );
 
     expect(
-      await screen.findByText("team:projectAccess.dialogTitle"),
-    ).toBeVisible();
-    expect(screen.getByRole("checkbox", { name: "Alpha" })).toBeChecked();
+      await screen.findByRole("checkbox", { name: "Alpha" }),
+    ).toBeChecked();
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Beta" }));
     fireEvent.click(

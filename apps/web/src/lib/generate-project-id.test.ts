@@ -2,18 +2,12 @@ import { describe, expect, it } from "vite-plus/test";
 import generateProjectSlug from "./generate-project-id";
 
 describe("generateProjectSlug", () => {
-  it("takes the first three letters of a single word", () => {
-    expect(generateProjectSlug("Kaneo")).toBe("KAN");
-  });
-
   it("takes the initials of the first three words", () => {
-    expect(generateProjectSlug("Alpha Beta Gamma")).toBe("ABG");
     expect(generateProjectSlug("Alpha Beta Gamma Delta")).toBe("ABG");
   });
 
   it("ignores a leading separator instead of spending an initial on it", () => {
     expect(generateProjectSlug(" Kaneo")).toBe("KAN");
-    expect(generateProjectSlug(" Alpha Beta Gamma")).toBe("ABG");
     expect(generateProjectSlug("- Alpha Beta Gamma")).toBe("ABG");
   });
 

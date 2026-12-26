@@ -31,12 +31,14 @@ vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => options,
   Link: ({
     children,
+    to,
     className,
   }: {
     children: ReactNode;
+    to: string;
     className?: string;
   }) => (
-    <a className={className} href="/">
+    <a href={to} className={className}>
       {children}
     </a>
   ),
@@ -102,9 +104,11 @@ afterEach(() => {
 describe("signed-out invitee", () => {
   it("sends an invitee without an account to sign-up with the invitation", () => {
     render(<AcceptInvitation />);
-    fireEvent.click(
-      screen.getByRole("button", { name: "auth:invitation.createAccount" }),
-    );
+    const create = screen.getByRole("button", {
+      name: "auth:invitation.createAccount",
+    });
+    expect(create).toHaveClass("whitespace-normal", "h-auto", "sm:h-auto");
+    fireEvent.click(create);
     expect(m.navigate).toHaveBeenCalledWith({
       to: "/auth/sign-up",
       search: { invitationId: "invitation-1", email: "invitee@kaneo.test" },
@@ -121,40 +125,22 @@ describe("signed-out invitee", () => {
       search: { invitationId: "invitation-1", email: "invitee@kaneo.test" },
     });
   });
-  it("lets the translated create-account button wrap for signed-out invitees", () => {
-    render(<AcceptInvitation />);
-    const button = screen.getByRole("button", {
-      name: "auth:invitation.createAccount",
-    });
-    expect(button).toHaveClass("whitespace-normal", "h-auto", "sm:h-auto");
-  });
 });
 
 describe("signed-in invitee", () => {
-  it.each([
-    [invitation.email, "auth:invitation.join"],
-    ["other@example.com", "auth:invitation.switchAccount"],
-  ])("lets translated invitation actions wrap for %s", (email, action) => {
-    m.session = { data: { user: { email } }, isPending: false };
-    render(<AcceptInvitation />);
-
-    const primary = screen.getByRole("button", { name: action });
-    const later = screen.getByRole("link", { name: "auth:invitation.notNow" });
-    expect(primary.parentElement).toHaveClass("flex-wrap");
-    for (const control of [primary, later]) {
-      expect(control).toHaveClass("whitespace-normal", "h-auto", "sm:h-auto");
-    }
-  });
-
   it("joins the workspace when the invited email is signed in", async () => {
     m.session = {
       data: { user: { email: "Invitee@kaneo.test", name: "Invitee" } },
       isPending: false,
     };
     render(<AcceptInvitation />);
-    fireEvent.click(
-      screen.getByRole("button", { name: "auth:invitation.join" }),
-    );
+    const join = screen.getByRole("button", { name: "auth:invitation.join" });
+    const later = screen.getByRole("link", { name: "auth:invitation.notNow" });
+    expect(later).toHaveAttribute("href", "/dashboard");
+    expect(join.parentElement).toHaveClass("flex-wrap");
+    for (const action of [join, later])
+      expect(action).toHaveClass("whitespace-normal", "h-auto", "sm:h-auto");
+    fireEvent.click(join);
     await waitFor(() =>
       expect(m.navigate).toHaveBeenCalledWith({
         to: "/dashboard/workspace/$workspaceId",
@@ -226,9 +212,16 @@ describe("signed-in invitee", () => {
     expect(
       screen.queryByRole("button", { name: "auth:invitation.join" }),
     ).toBeNull();
-    fireEvent.click(
-      screen.getByRole("button", { name: "auth:invitation.switchAccount" }),
+    const switchAccount = screen.getByRole("button", {
+      name: "auth:invitation.switchAccount",
+    });
+    expect(switchAccount.parentElement).toHaveClass("flex-wrap");
+    expect(switchAccount).toHaveClass(
+      "whitespace-normal",
+      "h-auto",
+      "sm:h-auto",
     );
+    fireEvent.click(switchAccount);
     await waitFor(() =>
       expect(m.navigate).toHaveBeenCalledWith({
         to: "/auth/sign-in",
@@ -241,7 +234,7 @@ describe("signed-in invitee", () => {
 });
 
 describe("unusable invitations", () => {
-  it("names the inviter when the invitation expired", () => {
+  it("offers no join action for an expired invitation", () => {
     m.details = {
       data: {
         valid: false,
@@ -256,7 +249,7 @@ describe("unusable invitations", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("explains an invitation that was accepted or canceled", () => {
+  it("explains a canceled invitation", () => {
     m.details = {
       data: { valid: false, error: "This invitation has been canceled" },
       isLoading: false,

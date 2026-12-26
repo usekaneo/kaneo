@@ -208,13 +208,6 @@ vi.mock("react-i18next", () => ({
         return `${key}|${options.title}`;
       if (key === "tasks:popover.dueDate.clear")
         return enUS.tasks.popover.dueDate.clear;
-      // Keep the real source bundle involved so a deleted clear label fails.
-      if (key === "common:modals.createTask.clearDueDate") {
-        const source: Record<string, unknown> = enUS.common.modals.createTask;
-        return typeof source.clearDueDate === "string"
-          ? source.clearDueDate
-          : key;
-      }
       return key;
     },
     i18n: { language: "en-US" },
@@ -233,7 +226,7 @@ describe("CreateTaskModal", () => {
         status="planned"
         onClose={vi.fn()}
       />,
-      { wrapper: createWrapper(createTestQueryClient()) },
+      { wrapper: createWrapper() },
     );
     expect(
       screen.getByText("tasks:subtasks.parentIndicator|Parent task"),
@@ -625,7 +618,7 @@ describe("CreateTaskModal", () => {
     expect(createMore).not.toBeChecked();
   });
 
-  it("keeps unsaved input while discard confirmation is open", async () => {
+  it("protects the draft until the user confirms discarding it", async () => {
     useLocation.mockReturnValue({
       pathname: "/dashboard/workspace/workspace-1/project/project-1/board",
     });
@@ -656,32 +649,6 @@ describe("CreateTaskModal", () => {
 
     expect(createTask).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
-  });
-
-  it("closes after the user confirms discarding unsaved input", async () => {
-    useLocation.mockReturnValue({
-      pathname: "/dashboard/workspace/workspace-1/project/project-1/board",
-    });
-    const onClose = vi.fn();
-
-    render(<CreateTaskModal open onClose={onClose} />, {
-      wrapper: createWrapper(),
-    });
-
-    fireEvent.change(
-      screen.getByPlaceholderText(
-        "common:modals.createTask.taskTitlePlaceholder",
-      ),
-      {
-        target: { value: "Unsaved task" },
-      },
-    );
-    const backdrop = document.querySelector('[data-slot="dialog-backdrop"]');
-    fireEvent.pointerDown(backdrop as Element);
-    fireEvent.pointerUp(backdrop as Element);
-    fireEvent.click(backdrop as Element);
-
-    await screen.findByText("common:modals.createTask.discardTitle");
 
     fireEvent.click(screen.getByText("common:modals.createTask.discardButton"));
 
@@ -689,16 +656,11 @@ describe("CreateTaskModal", () => {
   });
 
   it("treats a selected project as unsaved input", async () => {
-    useLocation.mockReturnValue({
-      pathname: "/dashboard/workspace/workspace-1",
-    });
-
     render(<CreateTaskModal open onClose={vi.fn()} />, {
       wrapper: createWrapper(),
     });
 
-    fireEvent.click(screen.getByText("common:modals.createTask.selectProject"));
-    fireEvent.click(await screen.findByText("Beta"));
+    await chooseBeta();
     const backdrop = document.querySelector('[data-slot="dialog-backdrop"]');
     fireEvent.pointerDown(backdrop as Element);
     fireEvent.pointerUp(backdrop as Element);
@@ -716,8 +678,7 @@ describe("CreateTaskModal", () => {
       wrapper: createWrapper(),
     });
 
-    fireEvent.click(screen.getByText("common:modals.createTask.selectProject"));
-    fireEvent.click(await screen.findByText("Beta"));
+    await chooseBeta();
     await vi.waitFor(() => {
       expect(screen.getAllByText("Beta")).toHaveLength(1);
     });
@@ -749,42 +710,7 @@ describe("CreateTaskModal", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows a project picker and creates the task in the chosen project", async () => {
-    useLocation.mockReturnValue({
-      pathname: "/dashboard/workspace/workspace-1",
-    });
-
-    render(<CreateTaskModal open onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
-
-    const pickerTrigger = screen.getByText(
-      "common:modals.createTask.selectProject",
-    );
-    fireEvent.click(pickerTrigger);
-    fireEvent.click(await screen.findByText("Beta"));
-
-    fireEvent.change(
-      screen.getByPlaceholderText(
-        "common:modals.createTask.taskTitlePlaceholder",
-      ),
-      {
-        target: { value: "Picked project task" },
-      },
-    );
-    fireEvent.submit(document.querySelector("form") as HTMLFormElement);
-
-    await vi.waitFor(() => {
-      expect(createTask).toHaveBeenCalledWith(
-        expect.objectContaining({
-          title: "Picked project task",
-          projectId: "project-2",
-        }),
-      );
-    });
-  });
-
-  it("creates Home tasks in the first open custom column and shows its name", async () => {
+  it("creates in the chosen project's first open custom column", async () => {
     projectColumns = [
       { id: "done", slug: "done", name: "Finished", isFinal: true },
       {
@@ -799,11 +725,15 @@ describe("CreateTaskModal", () => {
     });
     await chooseBeta();
     expect(screen.getByText("Ready for work")).toBeInTheDocument();
-    enterTitle();
+    enterTitle("Picked project task");
     submit();
     await vi.waitFor(() =>
       expect(createTask).toHaveBeenCalledWith(
-        expect.objectContaining({ status: "ready-for-work" }),
+        expect.objectContaining({
+          title: "Picked project task",
+          projectId: "project-2",
+          status: "ready-for-work",
+        }),
       ),
     );
   });
@@ -819,6 +749,9 @@ describe("CreateTaskModal", () => {
     render(<CreateTaskModal open onClose={vi.fn()} />, {
       wrapper: createWrapper(),
     });
+    expect(
+      screen.queryByText("common:modals.createTask.selectProject"),
+    ).toBeNull();
     fireEvent.click(screen.getByText("Ready"));
     fireEvent.click(await screen.findByText("In review"));
     enterTitle();
@@ -1110,7 +1043,10 @@ describe("CreateTaskModal", () => {
       columns: [
         { id: "todo", slug: "to-do", name: "To Do", isFinal: false },
         { id: "other", slug: "to-do", name: "Other", isFinal: false },
+        { id: "ready", slug: "ready", name: "Ready", isFinal: false },
       ],
+      option: "Ready",
+      expectedStatus: "ready",
     },
     {
       name: "replaced",
@@ -1119,6 +1055,8 @@ describe("CreateTaskModal", () => {
       columns: [
         { id: "replacement", slug: "to-do", name: "To Do", isFinal: false },
       ],
+      option: "To Do",
+      expectedStatus: "to-do",
     },
     {
       name: "reserved planned",
@@ -1132,12 +1070,11 @@ describe("CreateTaskModal", () => {
           isFinal: false,
         },
       ],
+      option: "tasks:status.planned",
+      expectedStatus: "planned",
     },
-  ])("lets the user recover from an $name board column", async (scenario) => {
-    projectColumns = [
-      ...scenario.columns,
-      { id: "ready", slug: "ready", name: "Ready", isFinal: false },
-    ];
+  ])("recovers from a stale board column ($name)", async (scenario) => {
+    projectColumns = scenario.columns;
     render(
       <CreateTaskModal
         open
@@ -1164,90 +1101,15 @@ describe("CreateTaskModal", () => {
     ).toBeDisabled();
 
     fireEvent.click(screen.getByRole("button", { name: /tasks:status.label/ }));
-    fireEvent.click(await screen.findByText("Ready"));
+    fireEvent.click(
+      await screen.findByRole("option", { name: scenario.option }),
+    );
     submit();
     await vi.waitFor(() =>
       expect(createTask).toHaveBeenCalledWith(
-        expect.objectContaining({ status: "ready" }),
+        expect.objectContaining({ status: scenario.expectedStatus }),
       ),
     );
-  });
-
-  it("allows explicitly selecting a replacement column with the same status", async () => {
-    projectColumns = [
-      { id: "replacement", slug: "to-do", name: "To Do", isFinal: false },
-    ];
-    render(
-      <CreateTaskModal
-        open
-        projectId="project-1"
-        status="to-do"
-        initialColumnId="todo"
-        onClose={vi.fn()}
-      />,
-      { wrapper: createWrapper() },
-    );
-    enterTitle();
-    submit();
-    await screen.findByRole("alert");
-    expect(createTask).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole("button", { name: /tasks:status.label/ }));
-    fireEvent.click((await screen.findAllByText("To Do")).at(-1)!);
-    submit();
-    await vi.waitFor(() =>
-      expect(createTask).toHaveBeenCalledWith(
-        expect.objectContaining({ status: "to-do" }),
-      ),
-    );
-  });
-
-  it("allows selecting the planned backlog after rejecting a planned column", async () => {
-    projectColumns = [
-      {
-        id: "planned-column",
-        slug: "planned",
-        name: "Planned",
-        isFinal: false,
-      },
-    ];
-    render(
-      <CreateTaskModal
-        open
-        projectId="project-1"
-        status="planned"
-        initialColumnId="planned-column"
-        onClose={vi.fn()}
-      />,
-      { wrapper: createWrapper() },
-    );
-    enterTitle();
-    submit();
-    await screen.findByRole("alert");
-    expect(createTask).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole("button", { name: /tasks:status.label/ }));
-    fireEvent.click(await screen.findByText("tasks:status.planned"));
-    submit();
-    await vi.waitFor(() =>
-      expect(createTask).toHaveBeenCalledWith(
-        expect.objectContaining({ status: "planned" }),
-      ),
-    );
-  });
-
-  it("hides the picker when a project is in scope from the route", () => {
-    useLocation.mockReturnValue({
-      pathname: "/dashboard/workspace/workspace-1/project/project-1/board",
-    });
-
-    render(<CreateTaskModal open onClose={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
-
-    expect(
-      screen.queryByText("common:modals.createTask.selectProject"),
-    ).toBeNull();
   });
 });
 
@@ -1346,9 +1208,12 @@ describe("CreateTaskModal context isolation", () => {
     expect(createTask).not.toHaveBeenCalled();
   });
 
-  it.each([undefined, []])(
-    "rejects explicit project IDs until current workspace query proves membership (%s)",
-    async (data) => {
+  it.each<[string, typeof projects]>([
+    ["pending", undefined],
+    ["empty", []],
+  ])(
+    "rejects explicit project IDs when the workspace project list is %s",
+    async (_, data) => {
       projects = data;
       render(<CreateTaskModal open projectId="project-2" onClose={vi.fn()} />, {
         wrapper: createWrapper(),

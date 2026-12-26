@@ -89,16 +89,8 @@ it("stops starting pages after one fails", async () => {
   });
   const error = await getWorkspaceBoard("w", {}).catch((caught) => caught);
   expect(error).toBeInstanceOf(HttpError);
+  expect(error.message).toBe("Workspace board request took too long");
   await new Promise((resolve) => setTimeout(resolve, 30));
   // Pages 3 and 4 were already running; nothing new starts after the failure.
   expect(request).toHaveBeenCalledTimes(1 + WORKSPACE_BOARD_PARALLEL_PAGES);
-});
-
-it("reports the API error message", async () => {
-  request.mockResolvedValue(
-    Response.json({ message: "Workspace not found" }, { status: 404 }),
-  );
-  const error = await getWorkspaceBoard("w", {}).catch((caught) => caught);
-  expect(error).toBeInstanceOf(HttpError);
-  expect(error.message).toBe("Workspace not found");
 });

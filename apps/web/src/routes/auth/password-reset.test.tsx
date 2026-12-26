@@ -194,7 +194,7 @@ describe("password recovery", () => {
     expect(mocks.request).not.toHaveBeenCalled();
   });
 
-  it.each([{}, { error: "INVALID_TOKEN" }])(
+  it.each([{}, { token: "reset-token", error: "INVALID_TOKEN" }])(
     "offers another link when the URL cannot be used %j",
     (search) => {
       mocks.search = search;

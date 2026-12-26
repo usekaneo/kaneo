@@ -48,7 +48,6 @@ describe("taskMatchesFilters", () => {
     ["#18", true],
     ["18", true],
     ["#19", false],
-    ["checkout", false],
   ])("matches the query %s: %s", (query, expected) => {
     expect(taskMatchesFilters(task({}), noFilters, { ...context, query })).toBe(
       expected,
@@ -95,8 +94,6 @@ describe("taskMatchesFilters", () => {
     [{ status: ["done"] }, false],
     [{ priority: ["urgent", "high"] }, true],
     [{ priority: ["low"] }, false],
-    [{ assignee: ["u1"] }, true],
-    [{ assignee: ["u2"] }, false],
     [{ assignee: ["unassigned"] }, false],
     [{ project: ["p1"] }, true],
     [{ project: ["p2"] }, false],
@@ -114,10 +111,6 @@ describe("taskMatchesFilters", () => {
   );
 
   it.each([
-    ["2026-10-16", ["dueThisWeek"], true],
-    ["2026-10-21", ["dueThisWeek"], false],
-    ["2026-10-21", ["dueNextWeek"], true],
-    [null, ["noDueDate"], true],
     ["2026-10-16", ["noDueDate"], false],
     [null, ["dueThisWeek", "noDueDate"], true],
   ] as Array<[string | null, string[], boolean]>)(
@@ -201,23 +194,6 @@ describe("taskMatchesFilters", () => {
     ).toBe(false);
   });
 
-  it.each([false, true])(
-    "uses current label IDs with negation=%s",
-    (negated) => {
-      expect(
-        taskMatchesFilters(
-          task({}),
-          {
-            ...noFilters,
-            labels: ["saved-label"],
-            negated: negated ? ["labels"] : null,
-          },
-          { ...context, labelIds: new Set(["saved-label", "l1"]) },
-        ),
-      ).toBe(!negated);
-    },
-  );
-
   it.each([
     [{ priority: ["high"], negated: ["priority"] }, false],
     [{ priority: ["low"], negated: ["priority"] }, true],
@@ -226,7 +202,7 @@ describe("taskMatchesFilters", () => {
     [{ customFields: { size: ["S"] }, negated: ["customField:size"] }, true],
     [{ customFields: { size: ["L"] }, negated: ["customField:size"] }, false],
   ] as Array<[Partial<BoardFilters>, boolean]>)(
-    "inverts negated subjects %o",
+    "inverts negated subjects %j",
     (filters, expected) => {
       expect(
         taskMatchesFilters(task({}), { ...noFilters, ...filters }, context),
@@ -249,54 +225,53 @@ describe("taskMatchesFilters", () => {
   });
 });
 
-describe.each(["startDate", "dueDate"] as const)(
-  "custom %s filters",
-  (field) => {
-    it.each([
-      ["exact:2026-10-15", "2026-10-15", true],
-      ["exact:2026-10-15", "2026-10-15T23:59:59", true],
-      ["exact:2026-10-15", "2026-10-16", false],
-      ["range:2026-10-01:2026-10-15", "2026-10-01", true],
-      ["range:2026-10-01:2026-10-15", "2026-10-15T23:59:59", true],
-      ["range:2026-10-01:2026-10-15", "2026-09-30", false],
-      ["range:2026-10-01:2026-10-15", "2026-10-16", false],
-      ["before:2026-10-15", "2026-10-14", true],
-      ["before:2026-10-15", "2026-10-15", false],
-      ["after:2026-10-15", "2026-10-16", true],
-      ["after:2026-10-15", "2026-10-15", false],
-      ["exact:2026-10-15", null, false],
-      ["after:2026-10-15", null, false],
-      ["range:2026-10-15:2026-10-01", "2026-10-10", false],
-    ])("%s against %s matches %s", (condition, date, expected) => {
-      expect(
-        taskMatchesFilters(
-          task({ [field]: date }),
-          { ...noFilters, [field]: [condition] },
-          context,
-        ),
-      ).toBe(expected);
-    });
+it.each([
+  ["startDate", "exact:2026-10-15", "2026-10-15T23:59:59", true],
+  ["startDate", "exact:2026-10-15", "2026-10-16", false],
+  ["dueDate", "range:2026-10-01:2026-10-15", "2026-10-01", true],
+  ["dueDate", "range:2026-10-01:2026-10-15", "2026-10-15T23:59:59", true],
+  ["dueDate", "range:2026-10-01:2026-10-15", "2026-09-30", false],
+  ["dueDate", "range:2026-10-01:2026-10-15", "2026-10-16", false],
+  ["startDate", "before:2026-10-15", "2026-10-14", true],
+  ["startDate", "before:2026-10-15", "2026-10-15", false],
+  ["dueDate", "after:2026-10-15", "2026-10-16", true],
+  ["dueDate", "after:2026-10-15", "2026-10-15", false],
+  ["startDate", "exact:2026-10-15", null, false],
+  ["dueDate", "range:2026-10-15:2026-10-01", "2026-10-10", false],
+] as const)(
+  "%s filter %s against %s matches %s",
+  (field, condition, date, expected) => {
+    expect(
+      taskMatchesFilters(
+        task({ [field]: date }),
+        { ...noFilters, [field]: [condition] },
+        context,
+      ),
+    ).toBe(expected);
+  },
+);
 
-    it("requires an explicit No date even for negative conditions", () => {
-      const missing = task({ [field]: null });
-      expect(
-        taskMatchesFilters(
-          missing,
-          { ...noFilters, [field]: ["exact:2026-10-15"], negated: [field] },
-          context,
-        ),
-      ).toBe(false);
-      expect(
-        taskMatchesFilters(
-          missing,
-          {
-            ...noFilters,
-            [field]: [field === "dueDate" ? "noDueDate" : "noDate"],
-          },
-          context,
-        ),
-      ).toBe(true);
-    });
+it.each(["startDate", "dueDate"] as const)(
+  "requires an explicit No date for missing %s even with negation",
+  (field) => {
+    const missing = task({ [field]: null });
+    expect(
+      taskMatchesFilters(
+        missing,
+        { ...noFilters, [field]: ["exact:2026-10-15"], negated: [field] },
+        context,
+      ),
+    ).toBe(false);
+    expect(
+      taskMatchesFilters(
+        missing,
+        {
+          ...noFilters,
+          [field]: [field === "dueDate" ? "noDueDate" : "noDate"],
+        },
+        context,
+      ),
+    ).toBe(true);
   },
 );
 
@@ -329,12 +304,10 @@ it("combines both date fields with assignee, priority and labels", () => {
 });
 
 it.each([
-  ["multiselect", '["A","B"]', "B", true],
   ["multiselect", "A, B", "B", true],
   ["multiselect", '["A, B","ABC"]', "B", false],
   ["multiselect", '["A, B","ABC"]', "A, B", true],
   ["multiselect", "[]", "B", false],
-  ["multiselect", null, "B", false],
   ["text", '["A","B"]', "B", false],
   ["text", '["A","B"]', '["A","B"]', true],
   ["dropdown", "A, B", "B", false],

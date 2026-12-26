@@ -142,16 +142,10 @@ describe("VerifyOtp", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "auth:verifyOtp.expired",
     );
-    expect(push).not.toHaveBeenCalled();
-  });
-
-  it("sends no invitation header when the visitor arrived without one", async () => {
-    submitCode();
-
-    await waitFor(() => expect(emailOtp).toHaveBeenCalledTimes(1));
-    expect(emailOtp).toHaveBeenCalledWith(
+    expect(emailOtp).toHaveBeenCalledExactlyOnceWith(
       { email: "invitee@kaneo.test", otp: "123456" },
       undefined,
     );
+    expect(push).not.toHaveBeenCalled();
   });
 });

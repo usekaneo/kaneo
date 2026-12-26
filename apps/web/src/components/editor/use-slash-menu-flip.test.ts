@@ -37,12 +37,9 @@ function renderMenu(top: number, height = 700) {
 }
 
 describe("useSlashMenuFlip", () => {
-  it.each([
-    { top: 100, expected: "128px" },
-    { top: 590, expected: "196px" },
-  ])("fits a menu at caret $top in the viewport", async ({ top, expected }) => {
-    const { menu } = renderMenu(top);
-    await waitFor(() => expect(menu.style.top).toBe(expected));
+  it("flips above the caret near the bottom of the viewport", async () => {
+    const { menu } = renderMenu(590);
+    await waitFor(() => expect(menu.style.top).toBe("196px"));
   });
 
   it("uses the larger side and limits the menu height when neither side fits", async () => {

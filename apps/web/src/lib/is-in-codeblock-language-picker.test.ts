@@ -16,17 +16,12 @@ describe("isInCodeBlockLanguagePicker", () => {
     expect(isInCodeBlockLanguagePicker(text)).toBe(false);
   });
 
-  it("returns true when target is the picker element itself", () => {
-    const picker = document.createElement("div");
-    picker.className = "kaneo-codeblock-language";
-    expect(isInCodeBlockLanguagePicker(picker)).toBe(true);
-  });
-
-  it("returns true when target is a descendant of the picker", () => {
+  it("recognizes the picker and its descendants", () => {
     const picker = document.createElement("div");
     picker.className = "kaneo-codeblock-language";
     const child = document.createElement("span");
     picker.appendChild(child);
+    expect(isInCodeBlockLanguagePicker(picker)).toBe(true);
     expect(isInCodeBlockLanguagePicker(child)).toBe(true);
   });
 

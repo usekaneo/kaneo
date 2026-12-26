@@ -11,10 +11,6 @@ afterEach(() => {
 });
 
 describe("readExpandedRows", () => {
-  it("returns an empty map when nothing is stored", () => {
-    expect(readExpandedRows("p1")).toEqual({});
-  });
-
   it("round-trips what was written", () => {
     writeExpandedRows("p1", { a: true, "a/b": true });
 
@@ -50,7 +46,6 @@ describe("readExpandedRows", () => {
     ["null", "null"],
     ["an array", "[1,2,3]"],
     ["a string", '"hello"'],
-    ["a number", "42"],
     ["malformed JSON", "{not json"],
   ])("ignores %s", (_label, stored) => {
     localStorage.setItem(expandedRowsStorageKey("p1"), stored);

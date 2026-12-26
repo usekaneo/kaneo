@@ -59,20 +59,18 @@ function List({ activeTaskId }: { activeTaskId: string | null }) {
   );
 }
 
-function renderList(activeTaskId: string | null) {
-  const { container } = render(<List activeTaskId={activeTaskId} />);
-  return [...container.querySelectorAll("[data-task-id]")].map((element) =>
-    element.getAttribute("data-task-id"),
-  );
-}
+it("limits a long column to the visible window plus the dragged card", () => {
+  const { container, rerender } = render(<List activeTaskId={null} />);
+  const mounted = () =>
+    Array.from(
+      container.querySelectorAll<HTMLElement>("[data-task-id]"),
+      (card) => card.dataset.taskId,
+    );
+  const initial = mounted();
+  expect(initial.length).toBeGreaterThan(0);
+  expect(initial.length).toBeLessThan(300);
+  expect(initial).not.toContain("t250");
 
-it("mounts only a window of a long column", () => {
-  const rendered = renderList(null);
-  expect(rendered.length).toBeGreaterThan(0);
-  expect(rendered.length).toBeLessThan(300);
-});
-
-it("keeps the dragged card mounted outside the window", () => {
-  expect(renderList(null)).not.toContain("t250");
-  expect(renderList("t250")).toContain("t250");
+  rerender(<List activeTaskId="t250" />);
+  expect(mounted()).toEqual([...initial, "t250"]);
 });

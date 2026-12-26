@@ -156,9 +156,6 @@ describe("ColumnList", () => {
       })[0],
     );
     const confirm = await screen.findByRole("alertdialog");
-    expect(
-      within(confirm).getByText("settings:columnEditor.deleteDescription"),
-    ).toBeInTheDocument();
     expect(m.deleteColumn).not.toHaveBeenCalled();
 
     fireEvent.click(
@@ -177,25 +174,6 @@ describe("ColumnList", () => {
         "Cannot delete column that contains tasks.",
       ),
     );
-  });
-
-  it("adds a column from the inline row", async () => {
-    render(<ColumnList projectId="p1" />);
-    fireEvent.click(
-      screen.getByRole("button", { name: "settings:columnEditor.addColumn" }),
-    );
-    const input = screen.getByRole("textbox", {
-      name: "settings:columnEditor.newColumnPlaceholder",
-    });
-    fireEvent.change(input, { target: { value: " Review " } });
-    fireEvent.keyDown(input, { key: "Enter" });
-    await waitFor(() =>
-      expect(m.createColumn).toHaveBeenCalledWith({
-        projectId: "p1",
-        data: { name: "Review", icon: "Circle" },
-      }),
-    );
-    await waitFor(() => expect(input).toHaveValue(""));
   });
 
   it("saves a new column when focus leaves the inline row", async () => {

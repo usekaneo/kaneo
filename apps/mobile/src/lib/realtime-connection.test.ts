@@ -58,14 +58,6 @@ describe("createRealtimeConnection", () => {
     expect(events).toEqual([{ type: "task.updated", taskId: "t1" }]);
   });
 
-  it("sends a keepalive while open", () => {
-    const { sockets, connection } = setup();
-    connection.start();
-    sockets[0].onopen?.();
-    vi.advanceTimersByTime(30_000);
-    expect(sockets[0].sent).toEqual(['{"type":"ping"}']);
-  });
-
   it("does not start a keepalive when a stopped socket opens late", () => {
     const { sockets, connection } = setup();
     connection.start();

@@ -39,13 +39,8 @@ describe("useTaskFiltersWithLabelsSupport", () => {
     window.localStorage.clear();
   });
 
-  it("restores persisted label filters from storage and matches tasks from project data", async () => {
-    window.localStorage.setItem(
-      storageKey,
-      JSON.stringify({ labels: ["label-bug"] }),
-    );
-
-    const project = {
+  function createProject() {
+    return {
       id: "project-1",
       name: "Project",
       slug: "PROJ",
@@ -92,7 +87,7 @@ describe("useTaskFiltersWithLabelsSupport", () => {
             {
               id: "task-2",
               title: "Other task",
-              number: 2,
+              number: null,
               description: null,
               status: "todo",
               priority: null,
@@ -115,7 +110,15 @@ describe("useTaskFiltersWithLabelsSupport", () => {
       plannedTasks: [],
       archivedTasks: [],
     };
+  }
 
+  it("restores persisted label filters from storage and matches tasks from project data", async () => {
+    window.localStorage.setItem(
+      storageKey,
+      JSON.stringify({ labels: ["label-bug"] }),
+    );
+
+    const project = createProject();
     const { result } = renderHook(
       () => useTaskFiltersWithLabelsSupport(project, "project-1"),
       {
@@ -133,86 +136,17 @@ describe("useTaskFiltersWithLabelsSupport", () => {
     );
   });
 
-  it.each(["#123", "proj-123", "proj-"])(
-    "matches a task by its issue identifier when searching for %s",
-    (textQuery) => {
-      const project = {
-        id: "project-1",
-        name: "Project",
-        slug: "PROJ",
-        icon: null,
-        description: null,
-        isPublic: false,
-        createdAt: "2026-04-16T00:00:00.000Z",
-        updatedAt: "2026-04-16T00:00:00.000Z",
-        workspaceId: "workspace-1",
-        columns: [
-          {
-            id: "todo",
-            slug: "todo",
-            name: "Todo",
-            icon: null,
-            isFinal: false,
-            tasks: [
-              {
-                id: "task-123",
-                title: "Unrelated title",
-                number: 123,
-                description: null,
-                status: "todo",
-                priority: null,
-                startDate: null,
-                dueDate: null,
-                position: 0,
-                createdAt: "2026-04-16T00:00:00.000Z",
-                updatedAt: "2026-04-16T00:00:00.000Z",
-                userId: null,
-                assigneeId: null,
-                assigneeName: null,
-                assigneeImage: null,
-                projectId: "project-1",
-                labels: [],
-                externalLinks: [],
-              },
-              {
-                id: "task-without-number",
-                title: "Another unrelated title",
-                number: null,
-                description: null,
-                status: "todo",
-                priority: null,
-                startDate: null,
-                dueDate: null,
-                position: 1,
-                createdAt: "2026-04-16T00:00:00.000Z",
-                updatedAt: "2026-04-16T00:00:00.000Z",
-                userId: null,
-                assigneeId: null,
-                assigneeName: null,
-                assigneeImage: null,
-                projectId: "project-1",
-                labels: [],
-                externalLinks: [],
-              },
-            ],
-          },
-        ],
-        plannedTasks: [],
-        archivedTasks: [],
-      };
+  it("matches the project prefix only for tasks with a number", () => {
+    const project = createProject();
+    const { result } = renderHook(
+      () => useTaskFiltersWithLabelsSupport(project, project.id, "proj-"),
+      { wrapper: createWrapper() },
+    );
 
-      const { result } = renderHook(
-        () => useTaskFiltersWithLabelsSupport(project, "project-1", textQuery),
-        {
-          wrapper: createWrapper(),
-        },
-      );
-
-      expect(result.current.filteredProject?.columns[0]?.tasks).toEqual([
-        expect.objectContaining({ id: "task-123" }),
-      ]);
-    },
-  );
+    expect(result.current.filteredProject?.columns[0]?.tasks).toEqual([
+      expect.objectContaining({ id: "task-1" }),
+    ]);
+  });
 
   it("keeps an ignored status filter stored but out of the backlog", () => {
     window.localStorage.setItem(

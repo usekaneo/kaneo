@@ -32,11 +32,6 @@ vi.mock("@/hooks/queries/workspace/use-active-workspace", () => ({
   default: () => ({ data: { id: "workspace-1" } }),
 }));
 
-vi.mock("@/hooks/use-keyboard-shortcuts", () => ({
-  getModifierKeyText: () => "Ctrl",
-  useRegisterShortcuts: vi.fn(),
-}));
-
 describe("SearchCommandMenu", () => {
   afterEach(() => {
     cleanup();

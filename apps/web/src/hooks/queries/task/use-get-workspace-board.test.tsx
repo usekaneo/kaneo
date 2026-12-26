@@ -23,7 +23,7 @@ function wrapper(client: QueryClient) {
   );
 }
 
-it("reports partial pages only on the first load", async () => {
+it("skips progress snapshots when refreshing a cached board", async () => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -33,7 +33,6 @@ it("reports partial pages only on the first load", async () => {
     { wrapper: wrapper(client) },
   );
   await waitFor(() => expect(result.current.data).toBeDefined());
-  expect(getWorkspaceBoard.mock.calls[0][3]).toBeTypeOf("function");
 
   await act(() => result.current.refetch());
   expect(getWorkspaceBoard).toHaveBeenCalledTimes(2);

@@ -18,7 +18,6 @@ import { NotifyMeSection } from "./notify-me-section";
 import { LEAD_TIME_SAVE_DELAY_MS } from "./use-event-preferences-autosave";
 
 const updatePreferences = vi.fn();
-const hookOptions = vi.fn();
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -27,10 +26,10 @@ vi.mock("react-i18next", () => ({
 vi.mock(
   "@/hooks/mutations/notification-preferences/use-notification-preferences",
   () => ({
-    useUpdateNotificationPreferences: (options?: { silent?: boolean }) => {
-      hookOptions(options);
-      return { mutateAsync: updatePreferences, isPending: false };
-    },
+    useUpdateNotificationPreferences: () => ({
+      mutateAsync: updatePreferences,
+      isPending: false,
+    }),
   }),
 );
 
@@ -57,10 +56,9 @@ describe("NotifyMeSection", () => {
   beforeEach(() => {
     updatePreferences.mockReset();
     updatePreferences.mockResolvedValue(undefined);
-    hookOptions.mockReset();
   });
 
-  it("saves a switch immediately and quietly, without a save button", () => {
+  it("saves a switch immediately", () => {
     render(<NotifyMeSection preferences={preferences} />);
 
     fireEvent.click(
@@ -72,13 +70,6 @@ describe("NotifyMeSection", () => {
     expect(updatePreferences).toHaveBeenCalledWith({
       taskAssignmentEnabled: false,
     });
-    expect(hookOptions).toHaveBeenCalledWith({ silent: true });
-    expect(screen.getByText("settings:shared.autosave")).toBeTruthy();
-    expect(
-      screen.queryByRole("button", {
-        name: "settings:notificationsPage.saveEventPreferences",
-      }),
-    ).toBeNull();
   });
 
   it("restores a switch when saving it fails", async () => {

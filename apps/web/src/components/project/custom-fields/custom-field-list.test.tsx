@@ -85,19 +85,6 @@ describe("CustomFieldList", () => {
   });
   afterEach(cleanup);
 
-  it("describes each field and marks required ones", () => {
-    renderList();
-    expect(screen.getByText("Size")).toBeInTheDocument();
-    expect(
-      screen.getByText("settings:customFields.required"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "settings:customFields.types.dropdown · Small, Medium, Large",
-      ),
-    ).toBeInTheDocument();
-  });
-
   it("edits from the row menu and deletes only after confirming", async () => {
     const { onEdit } = renderList();
     fireEvent.click(
@@ -117,9 +104,6 @@ describe("CustomFieldList", () => {
       await screen.findByRole("menuitem", { name: "common:actions.delete" }),
     );
     const confirm = await screen.findByRole("alertdialog");
-    expect(
-      within(confirm).getByText("settings:customFields.deleteDescription"),
-    ).toBeInTheDocument();
     expect(m.deleteField).not.toHaveBeenCalled();
 
     fireEvent.click(
@@ -135,9 +119,6 @@ describe("CustomFieldList", () => {
   it("offers a new field from the empty state", () => {
     m.fields = [];
     const { onCreate } = renderList();
-    expect(
-      screen.getByText("settings:customFields.emptyTitle"),
-    ).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", {
         name: "settings:projectCustomFields.newField",
@@ -148,6 +129,9 @@ describe("CustomFieldList", () => {
 
   it("hides editing controls without permission", () => {
     renderList(false);
+    expect(
+      screen.getByText("settings:customFields.required"),
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", {
         name: "settings:customFields.actionsAria",

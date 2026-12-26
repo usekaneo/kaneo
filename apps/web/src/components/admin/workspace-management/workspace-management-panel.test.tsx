@@ -330,7 +330,7 @@ describe("WorkspaceManagementPanel", () => {
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 
-  it("opens a workspace's members with owners first", async () => {
+  it("lists owners first and protects the only owner from member actions", async () => {
     const dialog = await openAcme();
 
     expect(useAdminWorkspaceMembersMock).toHaveBeenLastCalledWith("acme", true);
@@ -348,6 +348,11 @@ describe("WorkspaceManagementPanel", () => {
     expect(
       within(dialog).queryByRole("combobox", {
         name: "settings:adminWorkspaces.members.roleLabel|Ada Lovelace",
+      }),
+    ).toBeNull();
+    expect(
+      within(dialog).queryByRole("button", {
+        name: "settings:adminWorkspaces.members.actions|Ada Lovelace",
       }),
     ).toBeNull();
   });
@@ -425,21 +430,6 @@ describe("WorkspaceManagementPanel", () => {
     expect(mocks.transfer).not.toHaveBeenCalled();
   });
 
-  it("offers no member actions for the only owner", async () => {
-    const dialog = await openAcme();
-
-    expect(
-      within(dialog).queryByRole("button", {
-        name: "settings:adminWorkspaces.members.actions|Ada Lovelace",
-      }),
-    ).toBeNull();
-    expect(
-      within(dialog).getByRole("button", {
-        name: "settings:adminWorkspaces.members.actions|Grace Hopper",
-      }),
-    ).toBeTruthy();
-  });
-
   it("changes a member's role", async () => {
     const dialog = await openAcme();
     fireEvent.click(
@@ -508,7 +498,7 @@ describe("WorkspaceManagementPanel", () => {
     );
   });
 
-  it("marks archived workspaces and offers restore instead of archive", async () => {
+  it("marks archived workspaces and restores them after confirmation", async () => {
     render(<WorkspaceManagementPanel />);
 
     const acmeRow = screen
@@ -525,16 +515,24 @@ describe("WorkspaceManagementPanel", () => {
     ).toBeTruthy();
 
     openWorkspaceMenu("Orphaned");
-    expect(
-      await screen.findByRole("menuitem", {
-        name: "settings:adminWorkspaces.actions.restore",
-      }),
-    ).toBeTruthy();
+    const restore = await screen.findByRole("menuitem", {
+      name: "settings:adminWorkspaces.actions.restore",
+    });
     expect(
       screen.queryByRole("menuitem", {
         name: "settings:adminWorkspaces.actions.archive",
       }),
     ).toBeNull();
+    fireEvent.click(restore);
+
+    const confirm = await screen.findByRole("alertdialog");
+    fireEvent.click(
+      within(confirm).getByRole("button", {
+        name: "settings:adminWorkspaces.confirm.restore.action",
+      }),
+    );
+
+    await waitFor(() => expect(mocks.restore).toHaveBeenCalledWith("orphan"));
   });
 
   it("archives a workspace after confirmation", async () => {
@@ -555,25 +553,6 @@ describe("WorkspaceManagementPanel", () => {
 
     await waitFor(() => expect(mocks.archive).toHaveBeenCalledWith("acme"));
     expect(mocks.deleteWorkspace).not.toHaveBeenCalled();
-  });
-
-  it("restores an archived workspace after confirmation", async () => {
-    render(<WorkspaceManagementPanel />);
-    openWorkspaceMenu("Orphaned");
-    fireEvent.click(
-      await screen.findByRole("menuitem", {
-        name: "settings:adminWorkspaces.actions.restore",
-      }),
-    );
-
-    const confirm = await screen.findByRole("alertdialog");
-    fireEvent.click(
-      within(confirm).getByRole("button", {
-        name: "settings:adminWorkspaces.confirm.restore.action",
-      }),
-    );
-
-    await waitFor(() => expect(mocks.restore).toHaveBeenCalledWith("orphan"));
   });
 
   it("deletes a workspace only after its name is typed", async () => {

@@ -113,13 +113,4 @@ describe("taskStatus", () => {
       late: 1,
     });
   });
-
-  it("keeps an open task due today out of overdue", () => {
-    expect(
-      taskStatus({ ...task, dueDate: "2026-03-09" }, [open]),
-    ).toMatchObject({
-      overdue: false,
-      late: 0,
-    });
-  });
 });

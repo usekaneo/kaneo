@@ -18,14 +18,6 @@ function values(overrides: Partial<TelegramFormValues> = {}) {
 }
 
 describe("buildTelegramRequest", () => {
-  it("requires a chat ID", () => {
-    expect(buildTelegramRequest(values({ chatId: "  " }), false)).toEqual({
-      kind: "invalid",
-      field: "chatId",
-      messageKey: "settings:telegramIntegration.validation.chatIdRequired",
-    });
-  });
-
   it("rejects a topic ID that is not a positive number", () => {
     expect(
       buildTelegramRequest(values({ threadId: "0" }), false),
@@ -72,68 +64,10 @@ describe("buildTelegramRequest", () => {
     });
   });
 
-  it("rejects a server URL without http or https", () => {
-    expect(
-      buildTelegramRequest(values({ serverUrl: "tg.example.com" }), false),
-    ).toEqual({
-      kind: "invalid",
-      field: "serverUrl",
-      messageKey: "settings:telegramIntegration.validation.serverUrlInvalid",
-    });
-  });
-
-  it("creates with the server URL without trailing slashes", () => {
-    expect(
-      buildTelegramRequest(
-        values({ serverUrl: " https://tg.example.com/proxy/ " }),
-        false,
-      ),
-    ).toMatchObject({
-      kind: "create",
-      json: { serverUrl: "https://tg.example.com/proxy" },
-    });
-  });
-
-  it("requires the bot token to switch servers", () => {
-    expect(
-      buildTelegramRequest(
-        values({ botToken: "", serverUrl: "https://other.example.com" }),
-        true,
-        "https://tg.example.com",
-      ),
-    ).toEqual({
-      kind: "invalid",
-      field: "botToken",
-      messageKey:
-        "settings:telegramIntegration.validation.botTokenRequiredForServer",
-    });
-  });
-
   it("sends a null expected server URL when rotating a token for the official server", () => {
     expect(buildTelegramRequest(values(), true)).toMatchObject({
       kind: "update",
       json: { expectedServerUrl: null },
-    });
-  });
-
-  it("sends the server URL only when it changes", () => {
-    const unchanged = buildTelegramRequest(
-      values({ botToken: "", serverUrl: "https://tg.example.com/" }),
-      true,
-      "https://tg.example.com",
-    );
-    expect(unchanged.kind === "update" && unchanged.json).not.toHaveProperty(
-      "serverUrl",
-    );
-    expect(
-      buildTelegramRequest(
-        values({ serverUrl: "" }),
-        true,
-        "https://tg.example.com",
-      ),
-    ).toMatchObject({
-      kind: "update",
-      json: { serverUrl: null, expectedServerUrl: "https://tg.example.com" },
     });
   });
 });

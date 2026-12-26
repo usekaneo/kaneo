@@ -29,22 +29,15 @@ describe("PublicLinkUrlRow", () => {
   afterEach(cleanup);
   beforeEach(() => vi.clearAllMocks());
 
-  it("shows the link and opens the public page in a new tab", () => {
+  it("copies the same public link it opens in a new tab", async () => {
+    m.copy.mockResolvedValue(true);
     render(<PublicLinkUrlRow url={url} />);
 
-    expect(
-      screen.getByLabelText("settings:projectVisibility.publicUrl"),
-    ).toHaveValue(url);
     const open = screen.getByRole("link", {
       name: "settings:projectVisibility.openPublicPage",
     });
     expect(open).toHaveAttribute("href", url);
     expect(open).toHaveAttribute("target", "_blank");
-  });
-
-  it("switches to a copied state after copying", async () => {
-    m.copy.mockResolvedValue(true);
-    render(<PublicLinkUrlRow url={url} />);
 
     fireEvent.click(
       screen.getByRole("button", { name: "settings:projectVisibility.copy" }),

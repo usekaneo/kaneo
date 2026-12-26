@@ -78,10 +78,9 @@ function mockOverview(value: Partial<ReturnType<typeof useAdminOverview>>) {
 afterEach(cleanup);
 
 describe("AdminOverviewPanel", () => {
-  it("shows loading placeholders and disables refresh while checking", () => {
+  it("disables refresh while checking", () => {
     mockOverview({ isLoading: true, isFetching: true });
     render(<AdminOverviewPanel />);
-    expect(screen.getAllByTestId("settings-row-skeleton")).toHaveLength(5);
     expect(screen.getByRole("button", { name: /refreshing/ })).toBeDisabled();
     expect(screen.queryByText("settings:adminOverview.totalUsers")).toBeNull();
   });

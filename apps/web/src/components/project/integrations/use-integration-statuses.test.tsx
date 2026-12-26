@@ -58,9 +58,19 @@ afterEach(() => {
   client.clear();
 });
 describe("useIntegrationStatuses", () => {
-  it("reports the connected Tangled repository", async () => {
+  it("loads project integrations with repository and channel details", async () => {
     fetchers.tangled.mockResolvedValue({
       repositoryUrl: "https://tangled.org/owner/repo",
+      isActive: true,
+    });
+    fetchers.discord.mockResolvedValue({
+      webhookConfigured: true,
+      channelName: "#general",
+      isActive: false,
+    });
+    fetchers.slack.mockResolvedValue({
+      webhookConfigured: true,
+      channelName: "general",
       isActive: true,
     });
     const { result } = renderHook(() => useIntegrationStatuses("p1"), {
@@ -72,19 +82,15 @@ describe("useIntegrationStatuses", () => {
         detail: "https://tangled.org/owner/repo",
       }),
     );
-  });
-  it("reads all integrations without a management permission gate", async () => {
-    fetchers.slack.mockResolvedValue({
-      webhookConfigured: true,
-      channelName: "general",
-      isActive: true,
-    });
-    const { result } = renderHook(() => useIntegrationStatuses("p1"), {
-      wrapper,
-    });
     await waitFor(() =>
       expect(result.current.statuses.slack).toEqual({
         state: "connected",
+        detail: "#general",
+      }),
+    );
+    await waitFor(() =>
+      expect(result.current.statuses.discord).toEqual({
+        state: "paused",
         detail: "#general",
       }),
     );
@@ -116,24 +122,6 @@ describe("useIntegrationStatuses", () => {
         detail: "acme/web",
       }),
     );
-  });
-  it("retries only the failed integration and recovers", async () => {
-    fetchers.github
-      .mockRejectedValueOnce(new Error("Network unavailable"))
-      .mockResolvedValue(null);
-    const { result } = renderHook(() => useIntegrationStatuses("p1"), {
-      wrapper,
-    });
-    await waitFor(() =>
-      expect(result.current.statuses.github.state).toBe("unavailable"),
-    );
-    act(() => result.current.retry("github"));
-    await waitFor(() =>
-      expect(result.current.statuses.github.state).toBe("disconnected"),
-    );
-    expect(fetchers.github).toHaveBeenCalledTimes(2);
-    for (const [id, fetcher] of Object.entries(fetchers))
-      if (id !== "github") expect(fetcher).toHaveBeenCalledOnce();
   });
   it("starts with an unknown status when switching projects", async () => {
     fetchers.github.mockImplementation((projectId: string) =>
@@ -177,6 +165,8 @@ describe("useIntegrationStatuses", () => {
     );
     act(() => result.current.retry("github"));
     expect(fetchers.github).toHaveBeenCalledTimes(2);
+    for (const [id, fetcher] of Object.entries(fetchers))
+      if (id !== "github") expect(fetcher).toHaveBeenCalledOnce();
     await act(async () => {
       resolve(null);
     });

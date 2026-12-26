@@ -89,16 +89,17 @@ describe("GenericWebhookIntegrationSettings", () => {
     mocks.deleteIntegration.mockReset().mockResolvedValue(undefined);
   });
 
-  it("lists all twelve events and shows reminder timing only when reminders are on", () => {
+  it("creates an opt-in project reminder webhook with its lead time", async () => {
     render(<GenericWebhookIntegrationSettings projectId="project-1" />);
 
-    expect(
-      within(
-        screen.getByRole("group", {
-          name: "settings:genericWebhookIntegration.eventsTitle",
-        }),
-      ).getAllByRole("checkbox"),
-    ).toHaveLength(12);
+    const events = within(
+      screen.getByRole("group", {
+        name: "settings:genericWebhookIntegration.eventsTitle",
+      }),
+    );
+    expect(events.getAllByRole("checkbox")).toHaveLength(
+      Object.keys(toGenericWebhookEvents()).length,
+    );
     expect(
       screen.queryByLabelText(
         "settings:genericWebhookIntegration.reminderLeadTimeLabel",
@@ -108,13 +109,7 @@ describe("GenericWebhookIntegrationSettings", () => {
     fireEvent.click(eventCheckbox("dueDateReminder"));
 
     expect(leadTimeInput()).toHaveValue(24);
-  });
-
-  it("creates an opt-in project reminder webhook with its lead time", async () => {
-    render(<GenericWebhookIntegrationSettings projectId="project-1" />);
-
     setEndpoint("https://example.com/hooks/kaneo");
-    fireEvent.click(eventCheckbox("dueDateReminder"));
     fireEvent.change(leadTimeInput(), { target: { value: "48" } });
     fireEvent.click(
       screen.getByRole("button", {
@@ -145,6 +140,9 @@ describe("GenericWebhookIntegrationSettings", () => {
     render(<GenericWebhookIntegrationSettings projectId="project-1" />);
 
     setEndpoint("https://example.com/hooks/kaneo");
+    fireEvent.click(eventCheckbox("dueDateReminder"));
+    fireEvent.change(leadTimeInput(), { target: { value: "" } });
+    fireEvent.click(eventCheckbox("dueDateReminder"));
     for (const event of [
       "taskDeleted",
       "taskMoved",
@@ -174,9 +172,12 @@ describe("GenericWebhookIntegrationSettings", () => {
         }),
       }),
     );
+    expect(mocks.saveIntegration.mock.calls[0][0].json).not.toHaveProperty(
+      "dueDateReminderLeadTimeMinutes",
+    );
   });
 
-  it("shows an inline error for an out of range reminder time", async () => {
+  it("blocks an invalid reminder time until reminders are disabled", async () => {
     render(<GenericWebhookIntegrationSettings projectId="project-1" />);
 
     setEndpoint("https://example.com/hooks/kaneo");
@@ -194,14 +195,7 @@ describe("GenericWebhookIntegrationSettings", () => {
       ),
     ).toBeTruthy();
     expect(mocks.saveIntegration).not.toHaveBeenCalled();
-  });
 
-  it("submits other webhook settings after an invalid reminder time is disabled", async () => {
-    render(<GenericWebhookIntegrationSettings projectId="project-1" />);
-
-    setEndpoint("https://example.com/hooks/kaneo");
-    fireEvent.click(eventCheckbox("dueDateReminder"));
-    fireEvent.change(leadTimeInput(), { target: { value: "0" } });
     fireEvent.click(eventCheckbox("dueDateReminder"));
     fireEvent.click(
       screen.getByRole("button", {
@@ -228,12 +222,6 @@ describe("GenericWebhookIntegrationSettings", () => {
     render(<GenericWebhookIntegrationSettings projectId="project-1" />);
 
     expect(
-      screen.getByLabelText("settings:genericWebhookIntegration.webhookLabel"),
-    ).toHaveAttribute(
-      "placeholder",
-      "settings:chatIntegrations.savedUrlPlaceholder",
-    );
-    expect(
       screen.getByText(
         "settings:genericWebhookIntegration.secretHintConfigured",
       ),
@@ -256,24 +244,14 @@ describe("GenericWebhookIntegrationSettings", () => {
     );
   });
 
-  it("disconnects only after confirmation", async () => {
+  it("disconnects the current project only after confirmation", async () => {
     mocks.integration = connectedIntegration;
     render(<GenericWebhookIntegrationSettings projectId="project-1" />);
-
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "settings:chatIntegrations.disconnect",
-      }),
-    );
+    const disconnect = { name: "settings:chatIntegrations.disconnect" };
+    fireEvent.click(screen.getByRole("button", disconnect));
     const dialog = await screen.findByRole("alertdialog");
     expect(mocks.deleteIntegration).not.toHaveBeenCalled();
-
-    fireEvent.click(
-      within(dialog).getByRole("button", {
-        name: "settings:chatIntegrations.disconnect",
-      }),
-    );
-
+    fireEvent.click(within(dialog).getByRole("button", disconnect));
     await waitFor(() =>
       expect(mocks.deleteIntegration).toHaveBeenCalledWith("project-1"),
     );

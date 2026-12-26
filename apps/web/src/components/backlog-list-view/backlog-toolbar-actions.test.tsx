@@ -81,10 +81,6 @@ afterEach(() => {
 });
 
 it.each([
-  {
-    name: "custom columns only",
-    columns: [column("review"), column("shipped", true)],
-  },
   { name: "To Do later in the workflow", columns: project.columns },
   {
     name: "an ambiguous legacy slug",
@@ -146,31 +142,37 @@ it("keeps an empty backlog untouched", () => {
 });
 
 it.each([
-  { columns: [] },
-  { columns: [column("replacement")] },
-  { columns: [{ ...column("review"), name: "Renamed" }] },
-  { columns: [{ ...column("review"), columnId: "replacement-id" }] },
-  { plannedTasks: [{ id: "a" }, { id: "replacement" }] },
-  { id: "other-project" },
-  { workspaceId: "other-workspace" },
-])(
-  "rejects a stale confirmation when the project changes by %o",
-  async (changes) => {
-    openMoveAll(
-      project,
-      vi.fn().mockResolvedValue({
-        data: { ...project, ...changes },
-        isError: false,
-      }),
-    );
-    confirm();
-    await waitFor(() =>
-      expect(toast.info).toHaveBeenCalledWith("tasks:backlog.moveAllChanged"),
-    );
-    expect(bulkChangeStatus).not.toHaveBeenCalled();
-    expect(toast.success).not.toHaveBeenCalled();
-  },
-);
+  ["all columns disappear", { columns: [] }],
+  ["the destination changes", { columns: [column("replacement")] }],
+  [
+    "the destination is renamed",
+    { columns: [{ ...column("review"), name: "Renamed" }] },
+  ],
+  [
+    "the destination ID changes",
+    { columns: [{ ...column("review"), columnId: "replacement-id" }] },
+  ],
+  [
+    "a task is replaced",
+    { plannedTasks: [{ id: "a" }, { id: "replacement" }] },
+  ],
+  ["the project changes", { id: "other-project" }],
+  ["the workspace changes", { workspaceId: "other-workspace" }],
+] as const)("rejects a stale confirmation when %s", async (_, changes) => {
+  openMoveAll(
+    project,
+    vi.fn().mockResolvedValue({
+      data: { ...project, ...changes },
+      isError: false,
+    }),
+  );
+  confirm();
+  await waitFor(() =>
+    expect(toast.info).toHaveBeenCalledWith("tasks:backlog.moveAllChanged"),
+  );
+  expect(bulkChangeStatus).not.toHaveBeenCalled();
+  expect(toast.success).not.toHaveBeenCalled();
+});
 
 it("does not submit cached tasks when the refresh fails", async () => {
   openMoveAll(

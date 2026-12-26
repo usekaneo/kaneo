@@ -94,12 +94,14 @@ describe("TaskMovePopover", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("option", { name: /Design/ }));
     });
-    await act(async () => mobileLoaded());
+    expect(mocks.moveTask).toHaveBeenCalledWith({
+      taskId: "task-1",
+      destinationProjectId: "project-3",
+      destinationStatus: "in-review",
+    });
 
+    await act(async () => mobileLoaded());
     expect(mocks.moveTask).toHaveBeenCalledTimes(1);
-    expect(mocks.moveTask).toHaveBeenCalledWith(
-      expect.objectContaining({ destinationProjectId: "project-3" }),
-    );
   });
 
   it("does not move the task after the picker is dismissed", async () => {
@@ -109,21 +111,6 @@ describe("TaskMovePopover", () => {
     fireEvent.click(screen.getByRole("button", { name: "Move" }));
     await act(async () => loaded());
     expect(mocks.moveTask).not.toHaveBeenCalled();
-  });
-
-  it("moves right away when the destination has the same status", async () => {
-    mocks.fetchQuery.mockResolvedValue([
-      { slug: "in-review", name: "In Review", isFinal: false },
-    ]);
-    mocks.moveTask.mockResolvedValue({ task: { projectId: "project-2" } });
-
-    await pickMobileApp();
-
-    expect(mocks.moveTask).toHaveBeenCalledWith({
-      taskId: "task-1",
-      destinationProjectId: "project-2",
-      destinationStatus: "in-review",
-    });
   });
 
   it("asks for a status when the destination workflow lacks it", async () => {

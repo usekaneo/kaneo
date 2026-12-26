@@ -111,6 +111,7 @@ describe("TaskTimeTracking", () => {
   });
 
   it("starts a timer when there is no running entry", async () => {
+    vi.setSystemTime(new Date("2026-09-11T12:00:00Z"));
     entries = [closed("e1", "u2", 3600)];
     render(<TaskTimeTracking taskId="t1" />);
 
@@ -118,36 +119,12 @@ describe("TaskTimeTracking", () => {
       screen.getByRole("button", { name: "tasks:timeTracking.start" }),
     );
 
-    await waitFor(() => expect(createEntry).toHaveBeenCalledTimes(1));
-    const arg = createEntry.mock.calls[0][0];
-    expect(arg.taskId).toBe("t1");
-    expect(typeof arg.startTime).toBe("string");
-  });
-
-  it("stops my running entry, sending its start time and an end time", async () => {
-    entries = [
-      {
-        id: "run1",
+    await waitFor(() =>
+      expect(createEntry).toHaveBeenCalledExactlyOnceWith({
         taskId: "t1",
-        userId: "u1",
-        userName: "Me",
-        description: null,
-        startTime: "2026-09-11T10:00:00Z",
-        endTime: null,
-        duration: null,
-      },
-    ];
-    render(<TaskTimeTracking taskId="t1" />);
-
-    fireEvent.click(
-      screen.getByRole("button", { name: "tasks:timeTracking.stop" }),
+        startTime: "2026-09-11T12:00:00.000Z",
+      }),
     );
-
-    await waitFor(() => expect(updateEntry).toHaveBeenCalledTimes(1));
-    const arg = updateEntry.mock.calls[0][0];
-    expect(arg.id).toBe("run1");
-    expect(arg.startTime).toBe("2026-09-11T10:00:00Z");
-    expect(typeof arg.endTime).toBe("string");
   });
 
   it("hides the timer controls without task-update permission", () => {
@@ -172,18 +149,7 @@ describe("TaskTimeTracking", () => {
   });
 
   it("still offers Start when only another user has a running entry", () => {
-    entries = [
-      {
-        id: "run2",
-        taskId: "t1",
-        userId: "u2",
-        userName: "Someone",
-        description: null,
-        startTime: "2026-09-11T10:00:00Z",
-        endTime: null,
-        duration: null,
-      },
-    ];
+    entries = [{ ...closed("run2", "u2", 0), endTime: null, duration: null }];
     render(<TaskTimeTracking taskId="t1" />);
 
     // Another user's open timer must not present me a Stop for their entry.
@@ -248,7 +214,8 @@ describe("TaskTimeTracking", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("allows stopping a cached running entry during a background refresh", async () => {
+  it("stops my cached timer with its original start time during a refresh", async () => {
+    vi.setSystemTime(new Date("2026-09-11T11:00:00Z"));
     entries = [{ ...closed("run1", "u1", 0), endTime: null, duration: null }];
     isFetching = true;
     render(<TaskTimeTracking taskId="t1" />);
@@ -257,7 +224,13 @@ describe("TaskTimeTracking", () => {
     });
     expect(stop).toBeEnabled();
     fireEvent.click(stop);
-    await waitFor(() => expect(updateEntry).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(updateEntry).toHaveBeenCalledExactlyOnceWith({
+        id: "run1",
+        startTime: "2026-09-11T10:00:00Z",
+        endTime: "2026-09-11T11:00:00.000Z",
+      }),
+    );
   });
 
   it("toasts an error when stopping fails", async () => {

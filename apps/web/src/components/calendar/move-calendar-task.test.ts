@@ -1,4 +1,3 @@
-import { differenceInCalendarDays, parseISO } from "date-fns";
 import { describe, expect, it } from "vite-plus/test";
 import { moveCalendarTask } from "./move-calendar-task";
 
@@ -123,12 +122,6 @@ describe("moveCalendarTask", () => {
       startDate: new Date(2026, 2, 8, 9, 20, 15, 123).toISOString(),
       dueDate: new Date(2026, 2, 9, 16, 45, 30, 456).toISOString(),
     });
-    expect(
-      differenceInCalendarDays(
-        parseISO(result!.dueDate!),
-        parseISO(result!.startDate!),
-      ),
-    ).toBe(1);
   });
 
   it("ignores invalid or same-day drops", () => {

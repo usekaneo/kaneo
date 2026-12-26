@@ -93,25 +93,19 @@ afterEach(() => {
 });
 
 describe("useTaskViewShortcuts", () => {
-  it("moves focus through a board and focuses the card", async () => {
+  it("moves focus through a board and clears it on Escape", async () => {
     renderView();
 
     press({ key: "j", code: "KeyJ" });
     expect(focused()).toBe("a");
     press({ key: "ArrowDown", code: "ArrowDown" });
+    expect(focused()).toBe("b");
     press({ key: "ArrowRight", code: "ArrowRight" });
     expect(focused()).toBe("d");
     await nextFrame();
 
     expect(document.activeElement?.getAttribute("data-task-id")).toBe("d");
     expect(mocks.navigate).not.toHaveBeenCalled();
-  });
-
-  it("clears the focused task on Escape", async () => {
-    renderView();
-    press({ key: "j", code: "KeyJ" });
-    await nextFrame();
-    expect(document.activeElement?.getAttribute("data-task-id")).toBe("a");
 
     press({ key: "Escape", code: "Escape" });
 

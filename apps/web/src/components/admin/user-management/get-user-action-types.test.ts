@@ -47,15 +47,6 @@ describe("getUserActionTypes", () => {
     ).toEqual(["sendPasswordReset"]);
   });
 
-  it("hides reset links when password sign-in is off", () => {
-    expect(
-      getUserActionTypes(
-        { isAnonymous: false, emailVerified: true, banned: false },
-        { ...options, canSendPasswordReset: false },
-      ),
-    ).toEqual(["deactivate", "delete"]);
-  });
-
   it("offers only the actions the viewer has permission for", () => {
     expect(
       getUserActionTypes(

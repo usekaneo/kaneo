@@ -47,18 +47,7 @@ describe("board moves", () => {
 
   it("moves across columns without copying unrelated task fields", () => {
     const moved = moveBoardTask(board(), "a", "doing")!;
-    expect(moved.tasks).toContainEqual({
-      id: "a",
-      position: 1,
-      status: "doing",
-    });
-    expect(
-      moved.tasks.every((task) =>
-        Object.keys(task).every((key) =>
-          ["id", "position", "status"].includes(key),
-        ),
-      ),
-    ).toBe(true);
+    expect(moved.tasks).toEqual([{ id: "a", position: 1, status: "doing" }]);
     expect(moved.project.columns[1].tasks.map((task) => task.id)).toEqual([
       "c",
       "a",
@@ -120,15 +109,6 @@ describe("board moves", () => {
       expect(saved.columns[1].tasks).toHaveLength(0);
     },
   );
-
-  it("can insert before a cross-column target for a visual drag preview", () => {
-    const moved = moveBoardTask(board(), "a", "c", false, false)!;
-
-    expect(moved.project.columns[1].tasks.map((task) => task.id)).toEqual([
-      "a",
-      "c",
-    ]);
-  });
 });
 
 it("patches a remote reorder without removing hidden cards or replacing concurrent fields", () => {

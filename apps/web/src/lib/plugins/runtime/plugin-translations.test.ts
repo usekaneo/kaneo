@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import { pluginNamespace, translationBundles } from "./plugin-translations";
 
+it("keeps a plugin named common separate from the host catalog and other plugins", () => {
+  expect(pluginNamespace("common")).not.toBe("common");
+  expect(pluginNamespace("common")).not.toBe(pluginNamespace("other"));
+});
+
 describe("translationBundles", () => {
   const locales = ["en-US", "de-DE", "pt-BR"];
 
@@ -27,11 +32,5 @@ describe("translationBundles", () => {
     expect(translationBundles({ "sv-SE": sv }, locales)).toEqual([
       ["sv-SE", sv],
     ]);
-  });
-});
-
-describe("pluginNamespace", () => {
-  it("prefixes the plugin id", () => {
-    expect(pluginNamespace("task-progress")).toBe("plugin-task-progress");
   });
 });

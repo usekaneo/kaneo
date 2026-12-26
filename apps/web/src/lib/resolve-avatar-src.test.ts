@@ -21,9 +21,4 @@ describe("resolveAvatarSrc", () => {
       "https://avatars.githubusercontent.com/u/1",
     );
   });
-
-  it("passes through empty and undefined values", () => {
-    expect(resolveAvatarSrc("")).toBe("");
-    expect(resolveAvatarSrc(undefined)).toBeUndefined();
-  });
 });

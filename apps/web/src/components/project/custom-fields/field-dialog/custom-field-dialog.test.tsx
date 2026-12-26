@@ -104,12 +104,16 @@ describe("CustomFieldDialog", () => {
         name: "settings:customFields.types.dropdown",
       }),
     );
-    fireEvent.change(
-      within(dialog).getByRole("textbox", {
-        name: "settings:customFields.nameLabel",
-      }),
-      { target: { value: " Size " } },
-    );
+    const name = within(dialog).getByRole("textbox", {
+      name: "settings:customFields.nameLabel",
+    });
+    fireEvent.change(name, { target: { value: "   " } });
+    expect(
+      within(dialog).queryByText(
+        "settings:customFields.issues.optionsRequired",
+      ),
+    ).toBeNull();
+    fireEvent.change(name, { target: { value: " Size " } });
     expect(
       within(dialog).getByText("settings:customFields.issues.optionsRequired"),
     ).toBeInTheDocument();
@@ -117,15 +121,15 @@ describe("CustomFieldDialog", () => {
     const addOption = within(dialog).getByRole("textbox", {
       name: "settings:customFields.addOption",
     });
-    for (const option of ["Small", "Large", "Small"]) {
+    for (const option of ["Small", "Large", " Small "]) {
       fireEvent.change(addOption, { target: { value: option } });
       fireEvent.keyDown(addOption, { key: "Enter" });
     }
     expect(
-      within(dialog).getAllByRole("textbox", {
-        name: "settings:customFields.renameOptionAria",
+      within(dialog).queryByRole("button", {
+        name: "settings:customFields.hideOptionAria",
       }),
-    ).toHaveLength(2);
+    ).not.toBeInTheDocument();
 
     fireEvent.click(create);
     await waitFor(() =>
@@ -137,10 +141,6 @@ describe("CustomFieldDialog", () => {
         defaultValue: undefined,
         options: ["Small", "Large"],
       }),
-    );
-    expect(toast.success).toHaveBeenCalledWith(
-      "settings:customFields.createSuccess",
-      { icon: expect.anything() },
     );
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
@@ -170,9 +170,6 @@ describe("CustomFieldDialog", () => {
 
   it("locks the type when editing and saves with the update endpoint", async () => {
     const { dialog } = renderDialog(platforms);
-    expect(
-      within(dialog).getByText("settings:customFields.typeLocked"),
-    ).toBeInTheDocument();
     const dropdown = within(dialog).getByRole("radio", {
       name: "settings:customFields.types.dropdown",
     });
@@ -241,25 +238,6 @@ describe("CustomFieldDialog", () => {
         }),
       }),
     );
-  });
-
-  it("offers no hide control while creating a field", () => {
-    const { dialog } = renderDialog();
-    fireEvent.click(
-      within(dialog).getByRole("radio", {
-        name: "settings:customFields.types.dropdown",
-      }),
-    );
-    const addOption = within(dialog).getByRole("textbox", {
-      name: "settings:customFields.addOption",
-    });
-    fireEvent.change(addOption, { target: { value: "Small" } });
-    fireEvent.keyDown(addOption, { key: "Enter" });
-    expect(
-      within(dialog).queryByRole("button", {
-        name: "settings:customFields.hideOptionAria",
-      }),
-    ).not.toBeInTheDocument();
   });
 
   it("keeps the dialog open and shows the API error", async () => {

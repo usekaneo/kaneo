@@ -79,7 +79,7 @@ afterEach(() => {
   m.relations = { data: [], isLoading: false, isError: false };
   window.localStorage.clear();
 });
-it("disables keyboard sensors and rejects drag completion on a partial board", () => {
+it("disables drag sensors and rejects a pending drop on a partial list", () => {
   const project = {
     id: "p",
     workspaceId: "w",
@@ -89,14 +89,16 @@ it("disables keyboard sensors and rejects drag completion on a partial board", (
         slug: "todo",
         name: "To do",
         tasks: [
-          { id: "a", position: 0 },
-          { id: "b", position: 1 },
+          { id: "a", status: "todo", position: 0 },
+          { id: "b", status: "todo", position: 1 },
         ],
       },
     ],
     plannedTasks: [],
     archivedTasks: [],
   } as unknown as ProjectWithTasks;
+  const key = ["tasks", project.id];
+  queryClient.setQueryData(key, project);
   const { rerender } = render(<ListView project={project} />, {
     wrapper: Providers,
   });
@@ -109,7 +111,8 @@ it("disables keyboard sensors and rejects drag completion on a partial board", (
       over: { id: "b" },
     } as DragEndEvent),
   );
-  expect(m.mutate).not.toHaveBeenCalled();
+  expect(m.reorder).not.toHaveBeenCalled();
+  expect(queryClient.getQueryData(key)).toBe(project);
 });
 
 it("queues a filtered drop and keeps deleted rows out of both caches after refresh", async () => {
@@ -198,7 +201,6 @@ it("queues a filtered drop and keeps deleted rows out of both caches after refre
       ),
     }),
   );
-  expect(m.mutate).not.toHaveBeenCalled();
 });
 
 it("blocks archive-all on partial boards and includes hidden tasks once complete", async () => {
@@ -293,30 +295,20 @@ it("says when subtasks could not be loaded, and retries on request", () => {
     archivedTasks: [],
   } as unknown as ProjectWithTasks;
 
-  render(<ListView project={project} />, { wrapper: Providers });
+  const { rerender } = render(<ListView project={project} />, {
+    wrapper: Providers,
+  });
 
   const alert = screen.getByRole("alert");
   fireEvent.click(within(alert).getByRole("button"));
   expect(m.refetchRelations).toHaveBeenCalledOnce();
-});
 
-it("shows no notice when subtasks load", () => {
-  const project = {
-    id: "p",
-    workspaceId: "w",
-    columns: [{ id: "todo", slug: "todo", name: "To do", tasks: [] }],
-    plannedTasks: [],
-    archivedTasks: [],
-  } as unknown as ProjectWithTasks;
-
-  render(<ListView project={project} />, { wrapper: Providers });
-
+  m.relations = { data: [], isLoading: false, isError: false };
+  rerender(<ListView project={project} />);
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
-// j and k follow this order. Built from the top-level tasks alone, it jumped
-// past an expanded parent's subtasks to the next top-level row.
-it("orders keyboard navigation by the rows as shown, subtasks included", () => {
+it("lists each task once for range selection in first-visible order", () => {
   writeExpandedRows("p", { a: true });
   m.relations = {
     data: [{ sourceTaskId: "a", targetTaskId: "c", relationType: "subtask" }],
@@ -350,7 +342,6 @@ it("orders keyboard navigation by the rows as shown, subtasks included", () => {
     "c",
     "b",
   ]);
-  localStorage.clear();
 });
 
 it("keeps collapsed lanes per project after the list view unmounts", () => {
@@ -439,6 +430,5 @@ it("only changes the status on status-only boards", () => {
     } as DragEndEvent),
   );
   expect(onTaskStatusChange).toHaveBeenCalledTimes(1);
-  expect(m.mutate).not.toHaveBeenCalled();
   expect(m.reorder).not.toHaveBeenCalled();
 });

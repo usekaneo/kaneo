@@ -10,11 +10,11 @@ describe("getCoverCropRect", () => {
     });
   });
 
-  it("crops a landscape image around its center", () => {
-    expect(getCoverCropRect(800, 400)).toEqual({
-      sourceX: 200,
+  it("rounds the centered crop of an odd-width landscape image", () => {
+    expect(getCoverCropRect(701, 300)).toEqual({
+      sourceX: 201,
       sourceY: 0,
-      side: 400,
+      side: 300,
     });
   });
 
@@ -23,14 +23,6 @@ describe("getCoverCropRect", () => {
       sourceX: 0,
       sourceY: 250,
       side: 400,
-    });
-  });
-
-  it("rounds an odd offset", () => {
-    expect(getCoverCropRect(101, 100)).toEqual({
-      sourceX: 1,
-      sourceY: 0,
-      side: 100,
     });
   });
 });

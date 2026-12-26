@@ -641,6 +641,10 @@ it.each(["TASK_UPDATED", "TASK_CREATED", "TASK_MOVED", "TASK_LABEL_UPDATED"])(
     expect(mocks.client.invalidateQueries).toHaveBeenCalledWith({
       queryKey: ["task", "a"],
     });
+    if (type === "TASK_UPDATED" || type === "TASK_MOVED")
+      expect(mocks.client.invalidateQueries).toHaveBeenCalledWith({
+        queryKey: ["external-links", "a"],
+      });
   },
 );
 
@@ -692,27 +696,18 @@ it("drains queued detail events after retries fall back to polling", async () =>
   }
 });
 
-it("refreshes workspace label filters when a remote project event changes labels", async () => {
+it("refreshes labels and columns without reloading links on a project update", () => {
   renderHook(() => useProjectWebSocket("p"));
   Socket.current.message("PROJECT_UPDATED", {});
-  await vi.waitFor(() => {
-    expect(mocks.client.invalidateQueries).toHaveBeenCalledWith({
-      queryKey: ["labels"],
-    });
-    expect(mocks.client.invalidateQueries).not.toHaveBeenCalledWith({
-      queryKey: ["external-links"],
-    });
+  expect(mocks.client.invalidateQueries).toHaveBeenCalledWith({
+    queryKey: ["labels"],
   });
-});
-
-it("refreshes the project's column list when a remote project event arrives", async () => {
-  renderHook(() => useProjectWebSocket("p"));
-  Socket.current.message("PROJECT_UPDATED", {});
-  await vi.waitFor(() =>
-    expect(mocks.client.invalidateQueries).toHaveBeenCalledWith({
-      queryKey: ["columns", "p"],
-    }),
-  );
+  expect(mocks.client.invalidateQueries).toHaveBeenCalledWith({
+    queryKey: ["columns", "p"],
+  });
+  expect(mocks.client.invalidateQueries).not.toHaveBeenCalledWith({
+    queryKey: ["external-links"],
+  });
 });
 
 it("refreshes task link details when a project event explicitly changes links", async () => {
@@ -745,20 +740,6 @@ it.each([
       queryKey: ["integration-sync-review", "p"],
     });
   });
-});
-
-it("keeps sync comparisons and scope queries stable during unrelated task edits", async () => {
-  renderHook(() => useProjectWebSocket("p"));
-  Socket.current.message("TASK_UPDATED", { taskId: "a" });
-  await vi.waitFor(() => expect(mocks.getTask).toHaveBeenCalled());
-  for (const key of [
-    "integration-sync",
-    "integration-sync-preview",
-    "integration-sync-review",
-  ])
-    expect(mocks.client.invalidateQueries).not.toHaveBeenCalledWith({
-      queryKey: [key, "p"],
-    });
 });
 
 it("patches affected task names from the normal task refresh without querying sync scope", async () => {

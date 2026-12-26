@@ -35,8 +35,7 @@ describe("formatRecurrence", () => {
 });
 
 describe("formatWeekday", () => {
-  it("formats weekday numbers starting from Sunday", () => {
-    expect(formatWeekday(0, "en-US")).toBe("Sunday");
+  it("formats narrow and localized short weekday names", () => {
     expect(formatWeekday(5, "en-US", "narrow")).toBe("F");
     expect(formatWeekday(1, "es-ES", "short")).toBe("lun");
   });

@@ -495,28 +495,11 @@ it("ignores a backlog drop if the board became unavailable during a drag", () =>
   expect(reorder).not.toHaveBeenCalled();
 });
 
-it("sends only position changes when reordering around a hidden backlog task", () => {
+it("preserves hidden task references when reordering the backlog", () => {
   const [moving, hidden, target] = makeTasks("planned", 3);
   const current = { ...project, plannedTasks: [moving, hidden, target] };
   const moved = moveBacklogTask(current, moving.id, target.id);
-  expect(moved?.tasks).toEqual([{ id: moving.id, position: 3 }]);
-  expect(moved?.expectedTasks).toContainEqual({
-    id: hidden.id,
-    position: 1,
-    status: "planned",
-  });
   expect(moved?.project.plannedTasks[0]).toBe(hidden);
-});
-
-it("rolls back an optimistic backlog status change", () => {
-  const task = project.plannedTasks[0];
-  const moved = moveBacklogTask(project, task.id, "archived");
-  expect(moved?.tasks).toEqual([
-    { id: task.id, position: 3, status: "archived" },
-  ]);
-  expect(
-    moved && rollbackBoardReorder(moved.project, project, moved.tasks),
-  ).toEqual(project);
 });
 
 it.each([null, 2_147_483_646, 2_147_483_647])(

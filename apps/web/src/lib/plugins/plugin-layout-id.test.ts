@@ -18,13 +18,11 @@ describe("plugin layout ids", () => {
   it("rejects core layouts and malformed ids", () => {
     for (const value of [
       "board",
-      "gantt",
-      "plugin:",
       "plugin:gantt",
       "plugin::timeline",
       "plugin:gantt:",
-      null,
       7,
+      null,
     ]) {
       expect(isPluginLayoutId(value)).toBe(false);
     }

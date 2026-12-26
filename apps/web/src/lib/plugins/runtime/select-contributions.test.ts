@@ -5,7 +5,6 @@ import type { InstalledPlugin } from "@/types/plugin";
 import { normalizeWebDefinition } from "./normalize-web-definition";
 import {
   findContribution,
-  isActivePlugin,
   selectContributions,
   toRuntimePlugins,
 } from "./select-contributions";
@@ -49,25 +48,14 @@ const reports = definition({
   projectViews: [{ id: "chart", title: "Chart", component: View }],
 });
 
-describe("isActivePlugin", () => {
-  it("requires a web entry and enablement in the workspace", () => {
-    expect(isActivePlugin(installed("a"))).toBe(true);
-    expect(isActivePlugin(installed("b", { web: null }))).toBe(false);
-    expect(isActivePlugin(installed("c", { workspace: null }))).toBe(false);
-    expect(
-      isActivePlugin(
-        installed("d", {
-          workspace: { enabled: false, settings: {}, configuredSecrets: [] },
-        }),
-      ),
-    ).toBe(false);
-  });
-});
-
 describe("toRuntimePlugins", () => {
   it("scopes enabled plugins to the workspace and defaults to loading", () => {
     const runtime = toRuntimePlugins(
-      [installed("progress"), installed("server-only", { web: null })],
+      [
+        installed("progress"),
+        installed("server-only", { web: null }),
+        installed("unconfigured", { workspace: null }),
+      ],
       "ws-1",
       {},
     );

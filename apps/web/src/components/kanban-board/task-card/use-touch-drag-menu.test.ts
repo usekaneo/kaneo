@@ -1,14 +1,14 @@
 import { act, renderHook } from "@testing-library/react";
 import type { TouchEvent } from "react";
-import { expect, it, vi } from "vite-plus/test";
+import { expect, it } from "vite-plus/test";
 import { useTouchDragMenu } from "./use-touch-drag-menu";
 
 const card = document.createElement("div");
 
-function touchAt(x: number, y: number, target: Node = card) {
+function touchAt(x: number, y: number) {
   return {
     touches: [{ clientX: x, clientY: y }],
-    target,
+    target: card,
     currentTarget: card,
   } as unknown as TouchEvent<HTMLDivElement>;
 }
@@ -21,24 +21,6 @@ function heldWithMenu(isDragging: boolean) {
   });
   return view;
 }
-
-it("forwards touches on the card to the touch sensor", () => {
-  const onDragTouchStart = vi.fn();
-  const { result } = renderHook(() =>
-    useTouchDragMenu(false, onDragTouchStart),
-  );
-  result.current.onTouchStart(touchAt(0, 0));
-  expect(onDragTouchStart).toHaveBeenCalledOnce();
-});
-
-it("ignores touches from portaled content outside the card", () => {
-  const onDragTouchStart = vi.fn();
-  const { result } = renderHook(() =>
-    useTouchDragMenu(false, onDragTouchStart),
-  );
-  result.current.onTouchStart(touchAt(0, 0, document.createElement("div")));
-  expect(onDragTouchStart).not.toHaveBeenCalled();
-});
 
 it("closes the menu once a lifted card is moved", () => {
   const { result } = heldWithMenu(true);

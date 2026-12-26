@@ -71,8 +71,8 @@ vi.mock("@/hooks/queries/project/use-get-project", () => ({
 vi.mock("@/hooks/queries/project/use-get-projects", () => ({
   default: () => ({ data: [] }),
 }));
-vi.mock("@/hooks/queries/workspace/use-active-workspace", () => ({
-  default: () => ({ data: undefined }),
+vi.mock("@/hooks/queries/workspace/use-workspace-by-id", () => ({
+  default: () => undefined,
 }));
 vi.mock(
   "@/hooks/queries/github-integration/use-get-github-integration",

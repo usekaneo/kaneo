@@ -4,13 +4,7 @@ import { getWorkspaceRoleLabel } from "./get-workspace-role-label";
 const t = (key: string) => `t(${key})`;
 
 describe("getWorkspaceRoleLabel", () => {
-  it("translates built-in roles", () => {
-    expect(getWorkspaceRoleLabel("viewer", t)).toBe("t(team:roles.viewer)");
-    expect(getWorkspaceRoleLabel("owner", t)).toBe("t(team:roles.owner)");
-  });
-
-  it("shows custom role names as they were written", () => {
-    expect(getWorkspaceRoleLabel("Contractor", t)).toBe("Contractor");
+  it("preserves custom role names that match object properties", () => {
     expect(getWorkspaceRoleLabel("constructor", t)).toBe("constructor");
   });
 

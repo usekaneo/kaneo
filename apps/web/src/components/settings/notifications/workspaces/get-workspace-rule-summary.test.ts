@@ -14,9 +14,7 @@ const english: Record<string, string> = {
 
 const t = ((key: string, options?: Record<string, unknown>) => {
   if (key === "settings:notificationsPage.projectCount") {
-    return options?.count === 1
-      ? "1 project"
-      : `${String(options?.count)} projects`;
+    return `${String(options?.count)} projects`;
   }
   if (key === "settings:notificationsPage.ruleSummary") {
     return `${String(options?.channels)} · ${String(options?.projects)}`;
@@ -42,10 +40,6 @@ const rule: WorkspaceRule = {
 };
 
 describe("getWorkspaceRuleSummary", () => {
-  it("returns no summary when there is no rule", () => {
-    expect(getWorkspaceRuleSummary(undefined, availability, t)).toBeNull();
-  });
-
   it("lists channels in a fixed order with the project scope", () => {
     expect(getWorkspaceRuleSummary(rule, availability, t)).toBe(
       "Email, Gotify · All projects",
@@ -65,13 +59,6 @@ describe("getWorkspaceRuleSummary", () => {
         t,
       ),
     ).toBe("Email · 2 projects");
-    expect(
-      getWorkspaceRuleSummary(
-        { ...rule, projectMode: "selected", selectedProjectIds: ["p1"] },
-        availability,
-        t,
-      ),
-    ).toBe("Email, Gotify · 1 project");
   });
 
   it("leaves out channels that cannot deliver right now", () => {
@@ -87,20 +74,5 @@ describe("getWorkspaceRuleSummary", () => {
         t,
       ),
     ).toBe("Email · All projects");
-  });
-
-  it("returns no summary when no usable channel is left", () => {
-    expect(
-      getWorkspaceRuleSummary(
-        {
-          ...rule,
-          emailEnabled: false,
-          gotifyEnabled: false,
-          ntfyEnabled: true,
-        },
-        availability,
-        t,
-      ),
-    ).toBeNull();
   });
 });

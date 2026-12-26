@@ -3,10 +3,7 @@ import { getUrlHost } from "./get-url-host";
 
 describe("getUrlHost", () => {
   it("returns the host of a URL, keeping a custom port", () => {
-    expect(getUrlHost("https://gotify.example.com/path?x=1")).toBe(
-      "gotify.example.com",
-    );
-    expect(getUrlHost("http://ntfy.example.com:8080")).toBe(
+    expect(getUrlHost("http://ntfy.example.com:8080/path?x=1")).toBe(
       "ntfy.example.com:8080",
     );
   });
@@ -17,7 +14,6 @@ describe("getUrlHost", () => {
 
   it("returns null for empty values", () => {
     expect(getUrlHost(null)).toBeNull();
-    expect(getUrlHost(undefined)).toBeNull();
     expect(getUrlHost("   ")).toBeNull();
   });
 });

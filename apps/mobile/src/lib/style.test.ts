@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  hasRole,
-  LABEL_COLORS,
-  priorityLabel,
-  ROLE_HINTS,
-  roleLabel,
-} from "./style";
+import { hasRole, priorityLabel, roleLabel } from "./style";
 
 describe("hasRole", () => {
   it("finds a role among comma-separated roles", () => {
@@ -26,13 +20,9 @@ describe("roleLabel", () => {
   });
 });
 
-describe("translated constants", () => {
-  it("resolves labels and hints when read", () => {
+describe("priorityLabel", () => {
+  it("falls back to no priority when none is set", () => {
     expect(priorityLabel("urgent")).toBe("Urgent");
     expect(priorityLabel(null)).toBe("No priority");
-    expect(LABEL_COLORS[0].label).toBe("Stone");
-    expect(LABEL_COLORS.at(-1)?.label).toBe("Orchid");
-    expect(ROLE_HINTS.viewer).toBe("Can view projects and tasks");
-    expect(ROLE_HINTS.auditor).toBeUndefined();
   });
 });

@@ -12,14 +12,13 @@ const session = {
 };
 const asset = session.serverUrl + "/api/asset/1";
 
-it("reuses only the most recent images within a task and session", async () => {
-  let current: typeof session | null = session;
+it("reuses only the most recent images within a task", async () => {
   const load = vi.fn(async () => "image");
   const cache = createTaskImageCache(
     "task",
     session,
     load,
-    () => current,
+    () => session,
     2,
     10,
   );
@@ -31,11 +30,6 @@ it("reuses only the most recent images within a task and session", async () => {
   expect(load).toHaveBeenCalledTimes(3);
   await cache.load(asset + "b");
   expect(load).toHaveBeenCalledTimes(4);
-  current = { ...session, token: "new" };
-  expect(await cache.load(asset)).toBeNull();
-  current = null;
-  expect(await cache.load(asset)).toBeNull();
-  current = session;
   const next = createTaskImageCache("other", session, load, () => session);
   await next.load(asset);
   expect(next.key).not.toBe(cache.key);

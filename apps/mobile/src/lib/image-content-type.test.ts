@@ -10,12 +10,17 @@ it.each([
   ["....ftypmif1", "image/heif"],
   ["....ftypmp42", null],
   ["RIFFWEBP", null],
-  ["\x89PNG", null],
   ["<svg>", null],
 ])("identifies %s without a filename", (header, expected) => {
   const bytes = Uint8Array.from(header, (char) => char.charCodeAt(0));
   expect(imageContentType(bytes.buffer)).toBe(expected);
 });
+
+it("rejects a partial PNG signature", () => {
+  const truncated = Uint8Array.of(0x89, 0x50, 0x4e, 0x47);
+  expect(imageContentType(truncated.buffer)).toBeNull();
+});
+
 it("rejects empty photos even if the picker supplied a MIME type", () => {
   expect(imageContentType(new ArrayBuffer(0), "image/png")).toBeNull();
 });

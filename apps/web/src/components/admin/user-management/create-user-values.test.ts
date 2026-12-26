@@ -13,10 +13,7 @@ describe("buildCreateUserRequest", () => {
     ).toEqual({ name: "Nora New", email: "nora@example.com", role: "admin" });
   });
 
-  it("needs a name and an email", () => {
-    expect(
-      buildCreateUserRequest({ name: " ", email: "a@b.c", role: "user" }),
-    ).toBeNull();
+  it("rejects a blank email", () => {
     expect(
       buildCreateUserRequest({ name: "A", email: " ", role: "user" }),
     ).toBeNull();

@@ -1,5 +1,4 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { TaskParentIndicators } from "./task-parent-indicators";
 
@@ -9,13 +8,6 @@ vi.mock("react-i18next", () => ({
   useTranslation: () => ({
     t: (_key: string, options: { title: string }) => `Parent: ${options.title}`,
   }),
-}));
-vi.mock("@/components/ui/tooltip", () => ({
-  Tooltip: ({ children }: { children: ReactNode }) => <>{children}</>,
-  TooltipTrigger: ({ children, ...props }: React.ComponentProps<"button">) => (
-    <button {...props}>{children}</button>
-  ),
-  TooltipPopup: () => null,
 }));
 afterEach(() => {
   cleanup();

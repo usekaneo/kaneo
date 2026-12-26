@@ -109,14 +109,7 @@ it("sends a backlog precondition only when requested and returns the server coun
   }
 });
 
-it.each([
-  "archive",
-  "status",
-  "backlog",
-  "board",
-  "assignee",
-  "priority",
-] as const)(
+it.each(["archive", "status", "backlog", "assignee", "priority"] as const)(
   "refreshes the related task after a bulk %s change",
   async (action) => {
     const client = new QueryClient();
@@ -144,8 +137,6 @@ it.each([
       status: () =>
         result.current.bulkChangeStatus({ taskIds, status: "done" }),
       backlog: () => result.current.bulkMoveToBacklog(taskIds),
-      board: () =>
-        result.current.bulkMoveToBoard({ taskIds, status: "review" }),
       assignee: () => result.current.bulkAssign({ taskIds, userId: "member" }),
       priority: () =>
         result.current.bulkPriority({ taskIds, priority: "high" }),

@@ -222,16 +222,13 @@ it("reorders a repeated child within its own status group and retains its occurr
   expect(row).toHaveFocus();
 });
 
-it("nests a hidden subtask under its parent without giving it its own row", () => {
-  mount({ hideSubtasks: true });
+it("moves a nested-only subtask optimistically and sends only reorder fields", async () => {
+  const { originalProject, queryClient } = mount({ hideSubtasks: true });
   const rows = [...document.querySelectorAll("[data-task-row-id]")].map((row) =>
     row.getAttribute("data-task-row-id"),
   );
   expect(rows).toEqual(["parent", "parent/child", "sibling", "last"]);
-});
 
-it("moves a nested-only subtask optimistically and sends only reorder fields", async () => {
-  const { originalProject, queryClient } = mount({ hideSubtasks: true });
   press("j", "KeyJ");
   press("j", "KeyJ");
   press("ArrowDown", "ArrowDown", true);

@@ -47,6 +47,14 @@ function board() {
   } as unknown as ProjectWithTasks & { projects: Array<{ id: string }> };
 }
 
+const fresh = {
+  id: "c",
+  projectId: "p1",
+  status: "doing",
+  title: "fresh",
+  createdAt: "2026-02-01",
+};
+
 describe("patchWorkspaceBoardTask", () => {
   it("keeps the filtered server order after a title edit", () => {
     const current = board();
@@ -166,19 +174,16 @@ describe("patchWorkspaceBoardTask", () => {
       workspaceId: "w",
       projects: [{ id: "p1", name: "One", slug: "ONE", icon: "rocket" }],
     };
-    const next = patchWorkspaceBoardTask(source, "c", {
-      id: "c",
-      projectId: "p1",
-      status: "doing",
-      title: "fresh",
-      createdAt: "2026-02-01",
-    });
-    expect(next?.columns[1].tasks[0]).toMatchObject({
-      projectSlug: "ONE",
-      projectName: "One",
-      projectIcon: "rocket",
-      workspaceId: "w",
-    });
+    const next = patchWorkspaceBoardTask(source, "c", fresh);
+    expect(next?.columns[1].tasks).toMatchObject([
+      {
+        id: "c",
+        projectSlug: "ONE",
+        projectName: "One",
+        projectIcon: "rocket",
+        workspaceId: "w",
+      },
+    ]);
   });
 
   it("gives a joining task the workspace of its project", () => {
@@ -187,52 +192,20 @@ describe("patchWorkspaceBoardTask", () => {
       workspaceId: "w",
       projects: [{ id: "p1", name: "One", slug: "ONE", workspaceId: "other" }],
     };
-    const next = patchWorkspaceBoardTask(source, "c", {
-      id: "c",
-      projectId: "p1",
-      status: "doing",
-      title: "fresh",
-      createdAt: "2026-02-01",
-    });
+    const next = patchWorkspaceBoardTask(source, "c", fresh);
     expect(next?.columns[1].tasks[0]).toMatchObject({ workspaceId: "other" });
-  });
-
-  it("adds a full task that was not on the board yet", () => {
-    const next = patchWorkspaceBoardTask(board(), "c", {
-      id: "c",
-      projectId: "p1",
-      status: "doing",
-      title: "fresh",
-      createdAt: "2026-02-01",
-    });
-    expect(next?.columns[1].tasks.map((task) => task.id)).toEqual(["c"]);
   });
 });
 
 describe("patchWorkspaceBoardTask bookkeeping", () => {
   const withTotal = () => ({ ...board(), total: 2 });
-  const fresh = {
-    id: "c",
-    projectId: "p1",
-    status: "doing",
-    title: "fresh",
-    createdAt: "2026-02-01",
-  };
 
   it("keeps the server total in step with tasks that join or leave", () => {
     expect(
       patchWorkspaceBoardTask(withTotal(), "a", { status: "done" })?.total,
     ).toBe(1);
     expect(patchWorkspaceBoardTask(withTotal(), "a")?.total).toBe(1);
-    expect(
-      patchWorkspaceBoardTask(withTotal(), "c", {
-        id: "c",
-        projectId: "p1",
-        status: "doing",
-        title: "fresh",
-        createdAt: "2026-02-01",
-      })?.total,
-    ).toBe(3);
+    expect(patchWorkspaceBoardTask(withTotal(), "c", fresh)?.total).toBe(3);
     expect(
       patchWorkspaceBoardTask(withTotal(), "a", { title: "x" })?.total,
     ).toBe(2);

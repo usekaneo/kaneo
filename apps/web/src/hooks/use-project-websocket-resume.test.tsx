@@ -72,15 +72,6 @@ it("refreshes only the affected open comparison before accepting its new token",
     },
   );
   await waitFor(() => expect(result.current.data).toEqual(initial));
-  expect(
-    client.getQueriesData({
-      queryKey: ["integration-sync-review", "project"],
-      type: "active",
-    }),
-  ).toEqual([
-    [["integration-sync-review", "project", "github", "link"], initial],
-  ]);
-  const invalidation = vi.spyOn(client, "invalidateQueries");
   client.setQueryData(
     ["integration-sync-review", "project", "github", "inactive"],
     initial,
@@ -100,10 +91,6 @@ it("refreshes only the affected open comparison before accepting its new token",
       }),
   });
   act(() => Socket.current.message("task"));
-  expect(invalidation).toHaveBeenCalledWith({
-    queryKey: ["integration-sync-review", "project", "github", "link"],
-    exact: true,
-  });
   await waitFor(() => expect(result.current.isFetching).toBe(true));
   expect(mocks.review).toHaveBeenCalledTimes(2);
   expect(

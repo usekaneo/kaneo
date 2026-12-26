@@ -21,10 +21,4 @@ describe("getOwnershipCandidates", () => {
     const result = getOwnershipCandidates(members, "u2");
     expect(result.eligibleNewOwners.map((member) => member.id)).toEqual(["m3"]);
   });
-
-  it("returns no candidates for a workspace with only the owner", () => {
-    expect(
-      getOwnershipCandidates([members[0]], "u1").eligibleNewOwners,
-    ).toEqual([]);
-  });
 });

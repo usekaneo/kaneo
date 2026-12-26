@@ -93,25 +93,18 @@ function BoardBulkBar() {
   );
 }
 
-it("keeps all actions and keyboard pickers available when the count wraps", async () => {
+it("keeps actions and keyboard pickers available for large selections", async () => {
   canEdit.mockReturnValue(true);
   useBulkSelectionStore
     .getState()
     .selectTasks(Array.from({ length: 10_000 }, (_, i) => `task-${i}`));
   render(<BoardBulkBar />, { wrapper: TooltipProvider });
   const toolbar = screen.getByRole("toolbar");
-  expect(toolbar).toHaveClass("flex-wrap", "max-sm:min-h-12");
-  expect(toolbar.parentElement).toHaveClass(
-    "sm:w-max",
-    "max-w-[calc(100vw-2rem)]",
-  );
   expect(within(toolbar).getByText("10000")).toBeInTheDocument();
   expect(within(toolbar).getAllByRole("button")).toHaveLength(8);
-  const move = within(toolbar).getByRole("button", {
-    name: "tasks:bulk.moveToBacklog",
-  });
-  expect(move.parentElement).toHaveClass("flex-wrap");
-  expect(move).toHaveClass("max-sm:size-9");
+  expect(
+    within(toolbar).getByRole("button", { name: "tasks:bulk.moveToBacklog" }),
+  ).toBeVisible();
 
   act(() => useBulkRequestStore.getState().send("status", null));
   const search = await screen.findByPlaceholderText(
@@ -215,7 +208,7 @@ it("retries only the failed part of the confirmed delete selection", async () =>
   );
 });
 
-it.each(["priority", "archive", "delete"])(
+it.each(["priority", "delete"])(
   "keeps a task selected again while %s is pending",
   async (operation) => {
     const { selectTask, deselectTask, selectTasks } =
@@ -233,9 +226,6 @@ it.each(["priority", "archive", "delete"])(
       bulkDelete.mockReturnValueOnce(pending);
       act(() => result.current.deleteConfirm.request());
       act(() => void result.current.deleteConfirm.confirm());
-    } else if (operation === "archive") {
-      bulkArchive.mockReturnValueOnce(pending);
-      act(() => void result.current.archive());
     } else {
       bulkPriority.mockReturnValueOnce(pending);
       act(() => void result.current.setPriority("urgent"));

@@ -138,13 +138,15 @@ describe("ChannelsSection", () => {
     render(<ChannelsSection preferences={basePreferences} />);
     const ntfy = channelRow("ntfy");
 
-    expect(
-      ntfy.getByText("settings:notificationsPage.ntfyDescription"),
-    ).toBeTruthy();
     fireEvent.click(ntfy.getByRole("button", { name: /connectChannel/ }));
     expect(
       ntfy.getByRole("button", { name: "common:actions.cancel" }),
     ).toBeTruthy();
+    expect(
+      ntfy.queryByRole("button", {
+        name: "settings:notificationsPage.disconnect",
+      }),
+    ).toBeNull();
 
     fireEvent.change(
       ntfy.getByLabelText("settings:notificationsPage.serverUrl"),
@@ -173,11 +175,6 @@ describe("ChannelsSection", () => {
       ntfyToken: "secret",
     });
     expect((token as HTMLInputElement).value).toBe("");
-    expect(
-      ntfy.queryByRole("button", {
-        name: "settings:notificationsPage.disconnect",
-      }),
-    ).toBeNull();
   });
 
   it("keeps only one channel panel open", () => {

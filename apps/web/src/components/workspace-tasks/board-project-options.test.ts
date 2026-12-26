@@ -10,10 +10,12 @@ const projects = [
 describe("boardProjectOptions", () => {
   it("keeps plain project names for one workspace", () => {
     expect(
-      boardProjectOptions(projects, [{ id: "w1", name: "Agency" }]),
+      boardProjectOptions(
+        projects.filter((project) => project.workspaceId === "w2"),
+        [{ id: "w2", name: "Client" }],
+      ),
     ).toEqual([
       { id: "p1", name: "API" },
-      { id: "p2", name: "Web" },
       { id: "p3", name: "App" },
     ]);
   });

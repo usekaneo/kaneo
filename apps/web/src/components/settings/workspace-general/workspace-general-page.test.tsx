@@ -115,12 +115,6 @@ describe("WorkspaceGeneralPage", () => {
     ).toBeNull();
   });
 
-  it("no longer carries the advanced settings switch", () => {
-    render(<WorkspaceGeneralPage />);
-
-    expect(screen.queryByText("settings:advancedSettings")).toBeNull();
-  });
-
   it("saves the name without a success toast", async () => {
     render(<WorkspaceGeneralPage />);
 

@@ -163,7 +163,7 @@ async function walkToProject({
     data: { isCloud: cloud, billingEnabled: cloud, hasSmtp: smtp },
     isPending: false,
   });
-  render(<OnboardingFlow />);
+  const view = render(<OnboardingFlow />);
   await settled();
   fireEvent.change(screen.getByLabelText("auth:onboarding.workspaceName"), {
     target: { value: "Acme" },
@@ -175,12 +175,14 @@ async function walkToProject({
   }
   fireEvent.click(continueButton());
   await screen.findByText("auth:onboarding.project.title");
+  return view;
 }
 
 async function createWorkspace(options?: Parameters<typeof walkToProject>[0]) {
-  await walkToProject(options);
+  const view = await walkToProject(options);
   fireEvent.click(continueButton());
   await settled();
+  return view;
 }
 
 describe("OnboardingFlow steps", () => {
@@ -213,6 +215,7 @@ describe("OnboardingFlow steps", () => {
     expect(
       await screen.findByText("auth:onboarding.ready.title"),
     ).toBeInTheDocument();
+    expect(screen.queryByText("auth:onboarding.invite.title")).toBeNull();
     expect(m.createWorkspace).toHaveBeenCalledTimes(1);
     expect(m.createWorkspace).toHaveBeenCalledWith(
       expect.objectContaining({ name: "Acme", slug: "acme" }),
@@ -310,15 +313,6 @@ describe("OnboardingFlow steps", () => {
     await waitFor(() => expect(m.navigate).toHaveBeenCalledWith(toBoard));
   });
 
-  it("skips invites on a self-hosted instance that cannot send email", async () => {
-    await createWorkspace({ smtp: false });
-
-    expect(
-      await screen.findByText("auth:onboarding.ready.title"),
-    ).toBeInTheDocument();
-    expect(screen.queryByText("auth:onboarding.invite.title")).toBeNull();
-  });
-
   it("stays on the project step and keeps the answers when creation fails", async () => {
     m.createWorkspace.mockRejectedValueOnce(new Error("slug taken"));
     await createWorkspace();
@@ -327,17 +321,6 @@ describe("OnboardingFlow steps", () => {
       screen.getByText("auth:onboarding.project.title"),
     ).toBeInTheDocument();
     expect(m.createProject).not.toHaveBeenCalled();
-  });
-
-  it("signs out from the footer", async () => {
-    render(<OnboardingFlow />);
-    await settled();
-    fireEvent.click(
-      screen.getByRole("button", { name: "auth:onboarding.signOut" }),
-    );
-
-    await waitFor(() => expect(m.signOut).toHaveBeenCalledTimes(1));
-    expect(m.navigate).not.toHaveBeenCalled();
   });
 
   it("uses the configured provider logout without a competing sign-in navigation", async () => {
@@ -651,11 +634,12 @@ describe("OnboardingFlow access", () => {
   });
 
   it("does not bring the first step back if config recovers after creation", async () => {
-    await createWorkspace();
+    const { rerender } = await createWorkspace();
     m.config.mockReturnValue({
       data: { isCloud: false, disableWorkspaceCreation: true },
       isPending: false,
     });
+    rerender(<OnboardingFlow />);
     expect(
       await screen.findByText("auth:onboarding.ready.title"),
     ).toBeInTheDocument();

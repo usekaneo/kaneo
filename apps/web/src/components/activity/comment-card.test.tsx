@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -7,8 +8,6 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import type { ReactElement, ReactNode } from "react";
-import { cloneElement, isValidElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import CommentCard from "./comment-card";
 
@@ -56,68 +55,6 @@ vi.mock("@/lib/format", () => ({
   formatDateTime: () => "Apr 5, 2026, 11:38 AM",
 }));
 
-vi.mock("@/components/ui/tooltip", async () => {
-  const React = await import("react");
-
-  function Tooltip({ children }: { children: ReactNode }) {
-    const [open, setOpen] = React.useState(false);
-    return (
-      <div data-testid="tooltip-root">
-        {React.Children.map(children, (child) =>
-          isValidElement(child)
-            ? cloneElement(
-                child as ReactElement<{
-                  open?: boolean;
-                  setOpen?: (open: boolean) => void;
-                }>,
-                {
-                  open,
-                  setOpen,
-                },
-              )
-            : child,
-        )}
-      </div>
-    );
-  }
-
-  function TooltipTrigger({
-    children,
-    setOpen,
-  }: {
-    children: ReactElement;
-    setOpen?: (open: boolean) => void;
-  }) {
-    return cloneElement(children as ReactElement<Record<string, unknown>>, {
-      onMouseEnter: () => setOpen?.(true),
-      onMouseLeave: () => setOpen?.(false),
-      onFocus: () => setOpen?.(true),
-      onBlur: () => setOpen?.(false),
-    });
-  }
-
-  function TooltipContent({
-    children,
-    open,
-  }: {
-    children: ReactNode;
-    open?: boolean;
-  }) {
-    return open ? <div role="tooltip">{children}</div> : null;
-  }
-
-  function TooltipProvider({ children }: { children: ReactNode }) {
-    return <>{children}</>;
-  }
-
-  return {
-    Tooltip,
-    TooltipContent,
-    TooltipProvider,
-    TooltipTrigger,
-  };
-});
-
 function renderCommentCard(externalSource?: string, importedBy?: string) {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -152,16 +89,22 @@ describe("CommentCard", () => {
     vi.clearAllMocks();
   });
 
-  it.each(["planka", "trello", "jira", "github"])(
-    "visibly identifies %s authors as imported without hovering",
-    (source) => {
-      renderCommentCard(source, "Actual Importer");
-      expect(screen.getByText(/activity:comment.importedFrom/)).toBeVisible();
-      expect(
-        screen.getByText(/activity:comment.importedBy Actual Importer/),
-      ).toBeVisible();
-    },
-  );
+  it("shows the source and importer beside an imported author", () => {
+    renderCommentCard("planka", "Actual Importer");
+    expect(
+      screen.getByText(/activity:comment.importedFrom Planka/),
+    ).toBeVisible();
+    expect(
+      screen.getByText(/activity:comment.importedBy Actual Importer/),
+    ).toBeVisible();
+  });
+
+  it("attributes a synced comment to GitHub without a manual importer", () => {
+    renderCommentCard("github");
+    expect(
+      screen.getByText("activity:comment.importedFrom GitHub"),
+    ).toBeVisible();
+  });
 
   it("does not label ordinary comments as imports", () => {
     renderCommentCard();
@@ -170,20 +113,17 @@ describe("CommentCard", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("shows full date+short time in tooltip on hover/focus", async () => {
+  it("exposes the full timestamp to keyboard users", async () => {
     renderCommentCard();
 
     const trigger = screen.getByRole("button", {
       name: "Apr 5, 2026, 11:38 AM",
     });
 
-    fireEvent.mouseEnter(trigger);
-    expect(await screen.findByText("Apr 5, 2026, 11:38 AM")).toBeVisible();
-
-    fireEvent.mouseLeave(trigger);
     expect(screen.queryByText("Apr 5, 2026, 11:38 AM")).not.toBeInTheDocument();
-
-    fireEvent.focus(trigger);
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(trigger.tabIndex).toBeGreaterThanOrEqual(0);
+    act(() => trigger.focus());
     expect(await screen.findByText("Apr 5, 2026, 11:38 AM")).toBeVisible();
   });
 

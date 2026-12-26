@@ -31,20 +31,11 @@ const size = subject({
 });
 
 describe("rootFilterEntries", () => {
-  it("lists subjects, with custom fields in their own group", () => {
-    const groups = rootFilterEntries([priority, size], "", "Custom fields");
-    expect(groups.map((group) => group.label)).toEqual([
-      undefined,
-      "Custom fields",
-    ]);
-    expect(groups[0].items[0]).toMatchObject({
-      label: "Priority",
-      badge: 1,
-      opensSubject: "priority",
-    });
-  });
-
-  it("searches subjects and values together", () => {
+  it("groups custom fields before searching subjects and values together", () => {
+    const initial = rootFilterEntries([priority, size], "", "Custom fields");
+    expect(
+      initial.find((group) => group.label === "Custom fields")?.items,
+    ).toMatchObject([{ opensSubject: "customField:size" }]);
     expect(
       rootFilterEntries([priority, size], "pri", "Custom fields")[0].items.map(
         (item) => item.label,
@@ -77,5 +68,4 @@ it("lists one subject's values with their checked state and counts", () => {
     ["High", true, "3 tasks"],
     ["Low", false, undefined],
   ]);
-  expect(subjectFilterEntries(counted, "zzz", String)).toEqual([]);
 });

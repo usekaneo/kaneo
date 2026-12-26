@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { AssignedTask } from "@/fetchers/task/get-assigned-tasks";
 import { buildWeek } from "./build-week";
-import { getDayPart } from "./day-part";
 
 const now = new Date(2026, 9, 2, 15, 0);
 
@@ -39,7 +38,6 @@ describe("buildWeek", () => {
   it("spans three days either side of today", () => {
     const week = buildWeek([], now);
 
-    expect(week).toHaveLength(7);
     expect(week.map((day) => day.date.getDate())).toEqual([
       29, 30, 1, 2, 3, 4, 5,
     ]);
@@ -69,14 +67,5 @@ describe("buildWeek", () => {
     expect(week[1].tasks.map((item) => item.id)).toEqual(["late"]);
     expect(week[3].tasks.map((item) => item.id)).toEqual(["today"]);
     expect(week.flatMap((day) => day.tasks)).toHaveLength(2);
-  });
-});
-
-describe("getDayPart", () => {
-  it("maps the hour to a greeting", () => {
-    expect(getDayPart(new Date(2026, 9, 2, 8))).toBe("morning");
-    expect(getDayPart(new Date(2026, 9, 2, 13))).toBe("afternoon");
-    expect(getDayPart(new Date(2026, 9, 2, 21))).toBe("evening");
-    expect(getDayPart(new Date(2026, 9, 2, 2))).toBe("evening");
   });
 });

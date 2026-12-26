@@ -16,36 +16,10 @@ vi.mock("@kaneo/libs", () => ({
   },
 }));
 
-const result = {
-  workspaces: [
-    {
-      id: "acme",
-      name: "Acme",
-      slug: "acme",
-      createdAt: "2026-01-02T00:00:00.000Z",
-      memberCount: 3,
-      projectCount: 2,
-      owners: [{ id: "ada", name: "Ada Lovelace", email: "ada@example.com" }],
-    },
-  ],
-  total: 41,
-};
-
 describe("getAdminWorkspaces", () => {
   beforeEach(() => {
     mocks.get.mockReset();
-    mocks.get.mockResolvedValue({
-      ok: true,
-      json: async () => result,
-    });
-  });
-
-  it("requests the first page without a search parameter", async () => {
-    await expect(getAdminWorkspaces("", 0)).resolves.toEqual(result);
-
-    expect(mocks.get).toHaveBeenCalledWith({
-      query: { page: "1", limit: "20" },
-    });
+    mocks.get.mockResolvedValue(Response.json({ workspaces: [], total: 0 }));
   });
 
   it("passes the trimmed search through", async () => {

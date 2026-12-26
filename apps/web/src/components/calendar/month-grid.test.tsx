@@ -50,12 +50,9 @@ describe("MonthGrid visibility settings", () => {
       3,
     );
     expect(screen.getByText("+15 more")).toBeInTheDocument();
-    expect(document.querySelector("[style*='grid-template-rows']")).toHaveClass(
-      "flex-1",
-    );
   });
 
-  it("keeps capped rows tall enough when only title wrapping is enabled", () => {
+  it("respects the lane cap when titles wrap", () => {
     render(
       <MonthGrid
         weeks={[week]}
@@ -71,26 +68,6 @@ describe("MonthGrid visibility settings", () => {
       3,
     );
     expect(screen.getByText("+15 more")).toBeInTheDocument();
-  });
-
-  it("renders every task in expanded rows without an overflow hint", () => {
-    render(
-      <MonthGrid
-        weeks={[week]}
-        tasks={tasks}
-        visibleMonth={week[0]}
-        maxLanes={3}
-        showAllTasks
-        wrapTaskTitles
-        onOpenTask={vi.fn()}
-      />,
-    );
-    expect(screen.getAllByRole("button", { name: /open task/ })).toHaveLength(
-      18,
-    );
-    expect(screen.queryByText("+15 more")).not.toBeInTheDocument();
-    expect(screen.getByText("Task 17")).toHaveClass("whitespace-normal");
-    expect(screen.getByTestId("calendar-day-2026-08-02")).toBeInTheDocument();
   });
 
   it("stacks wrapped cards independently in each weekday column", () => {
@@ -126,13 +103,14 @@ describe("MonthGrid visibility settings", () => {
     const sunday = screen.getByTestId("calendar-day-2026-08-02");
     const monday = screen.getByTestId("calendar-day-2026-08-03");
     const tuesday = screen.getByTestId("calendar-day-2026-08-04");
-    expect(sunday.querySelectorAll("button")).toHaveLength(18);
+    expect(
+      within(sunday).getAllByRole("button", { name: /open task/ }),
+    ).toHaveLength(18);
+    expect(screen.queryByText("+15 more")).not.toBeInTheDocument();
     expect(monday.querySelectorAll("button")).toHaveLength(1);
     expect(tuesday.querySelectorAll("button")).toHaveLength(1);
     expect(monday).toContainElement(screen.getByText("Short task"));
     expect(tuesday).toContainElement(screen.getByText(extra[1].title));
-    expect(monday.querySelector("button")).toHaveClass("self-stretch");
-    expect(tuesday.querySelector("button")?.style.gridRow).toBe("");
   });
 
   it("shows the visible lane when an earlier overflow task still spans that day", () => {

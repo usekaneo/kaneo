@@ -3,10 +3,10 @@ import { expect, it } from "vite-plus/test";
 import { isDescriptionLink } from "./description-link";
 
 it.each([
-  "https://example.com/a?b=1&c=2#section",
-  "HTTP://intranet:3000/page",
-  "https://example.com/" + "a".repeat(3000),
-])("allows a full web destination", (href) => {
+  ["a query and fragment", "https://example.com/a?b=1&c=2#section"],
+  ["an intranet port", "HTTP://intranet:3000/page"],
+  ["a long path", "https://example.com/" + "a".repeat(3000)],
+])("allows a web destination with %s", (_, href) => {
   expect(isDescriptionLink(href)).toBe(true);
 });
 
@@ -23,6 +23,6 @@ it.each([
   "https://example.org\n/next",
   "https://example.org:abc",
   "https://example.org/a\u0000b",
-])("blocks %s", (href) => {
+])("blocks %j", (href) => {
   expect(isDescriptionLink(href)).toBe(false);
 });

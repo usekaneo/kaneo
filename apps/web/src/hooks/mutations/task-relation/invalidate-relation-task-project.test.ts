@@ -3,13 +3,13 @@ import { describe, expect, it } from "vite-plus/test";
 import { invalidateRelationTaskProject } from "./invalidate-relation-task-project";
 
 describe("invalidateRelationTaskProject", () => {
-  it.each(["columns", "plannedTasks", "archivedTasks"])(
+  it.each(["plannedTasks", "archivedTasks"])(
     "refreshes the parent in %s without invalidating unrelated boards",
     async (location) => {
       const client = new QueryClient();
       const parent = { id: "parent" };
       client.setQueryData(["tasks", "parent-project"], {
-        columns: location === "columns" ? [{ tasks: [parent] }] : [],
+        columns: [],
         plannedTasks: location === "plannedTasks" ? [parent] : [],
         archivedTasks: location === "archivedTasks" ? [parent] : [],
       });

@@ -1,5 +1,5 @@
 import i18n from "i18next";
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 import english from "@i18n/en-US.json";
 import russian from "@i18n/ru-RU.json";
 import type { Notification } from "@/types/notification";
@@ -8,21 +8,16 @@ import {
   getNotificationTitle,
 } from "./notification-text";
 
-const t = (key: string, options?: Record<string, unknown>) => {
-  if (key === "notifications:reminderLeadTime.days") {
-    return `${options?.count} days`;
-  }
-  if (key === "notifications:events.due_date_reminder.content") {
-    return `${options?.taskTitle} is due in ${options?.leadTime}`;
-  }
-  if (key === "notifications:events.task_comment.title") {
-    return `${options?.commenterName} commented on your task`;
-  }
-  if (key === "notifications:events.task_comment.content") {
-    return `New comment on ${options?.taskTitle}: ${options?.commentPreview}`;
-  }
-  return key;
-};
+beforeAll(async () => {
+  await i18n.init({
+    lng: "en-US",
+    resources: { "en-US": english, "ru-RU": russian },
+  });
+});
+
+afterEach(async () => {
+  await i18n.changeLanguage("en-US");
+});
 
 function notification(
   type: string,
@@ -48,10 +43,10 @@ describe("notification display content", () => {
       leadTimeMinutes: 2880,
     });
 
-    expect(getNotificationTitle(item, t)).toBe(
-      "notifications:events.due_date_reminder.title",
+    expect(getNotificationTitle(item, i18n.t)).toBe(
+      english.notifications.events.due_date_reminder.title,
     );
-    expect(getNotificationContent(item, t)).toBe(
+    expect(getNotificationContent(item, i18n.t)).toBe(
       "Launch website is due in 2 days",
     );
   });
@@ -63,17 +58,15 @@ describe("notification display content", () => {
       commentPreview: "Ready for review",
     });
 
-    expect(getNotificationTitle(item, t)).toBe("Mina commented on your task");
-    expect(getNotificationContent(item, t)).toBe(
+    expect(getNotificationTitle(item, i18n.t)).toBe(
+      "Mina commented on your task",
+    );
+    expect(getNotificationContent(item, i18n.t)).toBe(
       "New comment on Launch website: Ready for review",
     );
   });
 
   it("uses localized mixed units for delayed reminders", async () => {
-    await i18n.init({
-      lng: "en-US",
-      resources: { "en-US": english, "ru-RU": russian },
-    });
     const message = (leadTimeMinutes: number) =>
       getNotificationContent(
         notification("due_date_reminder", {

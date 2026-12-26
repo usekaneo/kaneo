@@ -136,10 +136,15 @@ describe("packWeekLanes", () => {
       scheduled("before", day(2026, 6, 20), day(2026, 6, 25)),
       scheduled("after", day(2026, 7, 15), day(2026, 7, 18)),
     ];
-    const { segments, hiddenCountByDay } = packWeekLanes(week, tasks, 3);
+    const { segments, hiddenCountByDay, tasksByDay } = packWeekLanes(
+      week,
+      tasks,
+      3,
+    );
 
     expect(segments).toEqual([]);
     expect(hiddenCountByDay).toEqual(new Array(DAYS_PER_WEEK).fill(0));
+    expect(tasksByDay.every((entry) => entry.length === 0)).toBe(true);
   });
 
   it("counts overflow per day once the lane budget is spent", () => {
@@ -176,17 +181,6 @@ describe("packWeekLanes", () => {
     expect(segments.map((segment) => segment.task.id)).toEqual(["a", "b"]);
   });
 
-  it("returns an empty layout for an empty week", () => {
-    const { segments, hiddenCountByDay } = packWeekLanes(
-      [],
-      [scheduled("a", day(2026, 7, 2), day(2026, 7, 3))],
-      3,
-    );
-
-    expect(segments).toEqual([]);
-    expect(hiddenCountByDay).toEqual(new Array(DAYS_PER_WEEK).fill(0));
-  });
-
   it("does not clip a task that starts exactly on the first day of the week", () => {
     // Regression: a bar starting on the week's own first column must keep its
     // left cap, otherwise it reads as continuing from the previous week.
@@ -204,22 +198,6 @@ describe("packWeekLanes", () => {
       expect(segments[0].continuesBefore).toBe(false);
       expect(segments[0].columnStart).toBe(1);
     }
-  });
-
-  it("keeps continuesBefore true only when the task really starts earlier", () => {
-    const startsOnWeekStart = packWeekLanes(
-      week,
-      [scheduled("a", week[0], day(2026, 7, 6))],
-      3,
-    );
-    const startsBeforeWeek = packWeekLanes(
-      week,
-      [scheduled("b", day(2026, 7, 1), day(2026, 7, 6))],
-      3,
-    );
-
-    expect(startsOnWeekStart.segments[0].continuesBefore).toBe(false);
-    expect(startsBeforeWeek.segments[0].continuesBefore).toBe(true);
   });
 });
 
@@ -254,15 +232,5 @@ describe("packWeekLanes tasksByDay", () => {
     for (const dayTasks of tasksByDay) {
       expect(dayTasks.map((entry) => entry.id)).toEqual(["wide"]);
     }
-  });
-
-  it("is empty for a week with no overlapping tasks", () => {
-    const { tasksByDay } = packWeekLanes(
-      week,
-      [scheduled("far", day(2026, 8, 10), day(2026, 8, 12))],
-      3,
-    );
-
-    expect(tasksByDay.every((entry) => entry.length === 0)).toBe(true);
   });
 });

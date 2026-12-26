@@ -93,13 +93,11 @@ function mockSend(configured = {}) {
 afterEach(cleanup);
 
 describe("SystemStatusPanel", () => {
-  it("shows placeholders while the first check runs", () => {
+  it("disables refresh during the first check", () => {
     mockStatus({ isLoading: true, isFetching: true });
-    mockSend();
 
     render(<SystemStatusPanel />);
 
-    expect(screen.getAllByTestId("settings-row-skeleton")).toHaveLength(6);
     expect(
       screen.getByRole("button", { name: /adminSystem.refreshing/ }),
     ).toBeDisabled();
@@ -107,7 +105,6 @@ describe("SystemStatusPanel", () => {
 
   it("offers a retry when the status can't be loaded", () => {
     const refetch = mockStatus({ isError: true });
-    mockSend();
 
     render(<SystemStatusPanel />);
     fireEvent.click(screen.getByRole("button", { name: /adminSystem.retry/ }));

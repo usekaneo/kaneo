@@ -49,16 +49,15 @@ describe("Markdown paste and edit round trips", () => {
     expect(pasteMarkdown(editor.view, clipboard("**bold** "))).toBe(true);
     expect(editor.getHTML()).toBe("<p>Hello <strong>bold</strong> world</p>");
   });
-  it.each([
-    "www.youtube.com/watch?v=video",
-    "youtube.com/watch?v=video",
-    "www.example.com/issue/TEST-1",
-  ])("leaves %s to URL handlers", (url) => {
-    setup();
-    const event = clipboard(url);
-    expect(pasteMarkdown(editor.view, event)).toBe(false);
-    expect(event.preventDefault).not.toHaveBeenCalled();
-  });
+  it.each(["www.example.com/issue/TEST-1", "youtube.com/watch?v=video"])(
+    "leaves %s to URL handlers",
+    (url) => {
+      setup();
+      const event = clipboard(url);
+      expect(pasteMarkdown(editor.view, event)).toBe(false);
+      expect(event.preventDefault).not.toHaveBeenCalled();
+    },
+  );
   it("leaves rich text, plain text and code-block pastes alone", () => {
     setup();
     expect(
@@ -94,9 +93,4 @@ describe("Markdown paste and edit round trips", () => {
       expect(editor.getHTML()).toBe("<p>line<br>break</p>");
     },
   );
-  it("does not unescape deliberately literal Markdown on load", () => {
-    setup("\\*\\*literal\\*\\*");
-    expect(editor.getHTML()).not.toContain("<strong>");
-    expect(editor.getMarkdown()).toContain("\\*");
-  });
 });

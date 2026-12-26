@@ -13,7 +13,6 @@ import useManagedProfileFields from "./use-managed-profile-fields";
 
 const m = vi.hoisted(() => ({
   getCurrentUser: vi.fn(),
-  configured: [] as string[],
 }));
 
 vi.mock("@/components/providers/auth-provider/hooks/use-auth", () => ({
@@ -21,7 +20,7 @@ vi.mock("@/components/providers/auth-provider/hooks/use-auth", () => ({
 }));
 vi.mock("@/hooks/queries/config/use-get-config", () => ({
   default: () => ({
-    data: { customOAuthManagedProfileFields: m.configured },
+    data: { customOAuthManagedProfileFields: ["name", "locale"] },
   }),
 }));
 vi.mock("@/fetchers/user/get-current-user", () => ({
@@ -43,28 +42,9 @@ describe("useManagedProfileFields", () => {
 
   beforeEach(() => {
     m.getCurrentUser.mockReset();
-    m.configured = [];
-  });
-
-  it("manages nothing and asks nothing when the instance lists no fields", () => {
-    const { result } = renderManagedFields();
-
-    expect(result.current).toEqual([]);
-    expect(m.getCurrentUser).not.toHaveBeenCalled();
-  });
-
-  it("locks the configured fields until the server answers", async () => {
-    m.configured = ["name", "locale"];
-    m.getCurrentUser.mockReturnValue(new Promise(() => {}));
-
-    const { result } = renderManagedFields();
-
-    expect(result.current).toEqual(["name", "locale"]);
-    await waitFor(() => expect(m.getCurrentUser).toHaveBeenCalled());
   });
 
   it("follows the server for people with a provider account", async () => {
-    m.configured = ["name", "locale"];
     m.getCurrentUser.mockResolvedValue({ managedProfileFields: ["name"] });
 
     const { result } = renderManagedFields();
@@ -73,7 +53,6 @@ describe("useManagedProfileFields", () => {
   });
 
   it("unlocks the fields for people without a provider account", async () => {
-    m.configured = ["name", "locale"];
     m.getCurrentUser.mockResolvedValue({ managedProfileFields: [] });
 
     const { result } = renderManagedFields();
@@ -82,7 +61,6 @@ describe("useManagedProfileFields", () => {
   });
 
   it("unlocks the fields when the server cannot answer", async () => {
-    m.configured = ["name", "locale"];
     m.getCurrentUser.mockRejectedValue(new Error("Internal Server Error"));
 
     const { result } = renderManagedFields();

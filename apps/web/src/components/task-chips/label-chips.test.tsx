@@ -19,18 +19,14 @@ vi.mock("react-i18next", () => ({
 afterEach(cleanup);
 
 describe("LabelChips", () => {
-  it("shows truncatable labels and the full list in the tooltip", () => {
-    const labels = ["Bug", "Client: Totem", "Regression"].map((name) => ({
+  it("shows two sorted labels, the overflow count and the full list in the tooltip", () => {
+    const labels = ["Regression", "Client: Totem", "Bug"].map((name) => ({
       id: name,
       name,
       color: "red",
     }));
     render(<LabelChips task={{ labels } as Task} workspaceId="workspace" />);
-    const labelName = screen.getByText("Client: Totem");
-    expect(labelName).toHaveClass("truncate");
-    expect(
-      labelName.parentElement?.querySelector('[aria-hidden="true"]'),
-    ).toHaveClass("shrink-0");
+    expect(screen.getByText("Client: Totem")).toBeVisible();
     expect(screen.getByText("Bug")).toBeVisible();
     expect(screen.getByText("+1")).toBeVisible();
     expect(screen.queryByText("Regression")).toBeNull();

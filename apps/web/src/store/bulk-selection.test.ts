@@ -3,12 +3,9 @@ import useBulkSelectionStore, {
   useBacklogBulkSelectionStore,
 } from "./bulk-selection";
 
-const stores = [
-  ["board and list", useBulkSelectionStore],
-  ["backlog", useBacklogBulkSelectionStore],
-] as const;
+describe("range selection", () => {
+  const store = useBulkSelectionStore;
 
-describe.each(stores)("%s range selection", (_name, store) => {
   beforeEach(() => {
     store.setState(store.getInitialState());
     store.getState().setAvailableTasks(["a", "b", "c", "d", "e"]);

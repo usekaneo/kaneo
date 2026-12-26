@@ -438,7 +438,7 @@ describe("TaskDescription", () => {
     }
   });
 
-  it("renders the parent description when navigating from a subtask (#1580)", async () => {
+  it("switches from a subtask to its parent without retaining the child's undo history (#1580)", async () => {
     mocks.tasks.set("child-task", {
       id: "child-task",
       description: "child body",
@@ -451,43 +451,16 @@ describe("TaskDescription", () => {
     const { container, rerender } = render(
       <TaskDescription taskId="child-task" />,
     );
-
     await waitFor(() => {
       expect(container.textContent).toContain("child body");
     });
 
-    // The "Subtask of X" backlink: the same component instance is handed a
-    // different task id. Before #1580 was fixed this destroyed the editor and
-    // the hydration effect then read `commands` off the destroyed instance.
+    // The parent backlink reuses the mounted editor with a new task ID.
     rerender(<TaskDescription taskId="parent-task" />);
-
     await waitFor(() => {
       expect(container.textContent).toContain("parent body");
     });
     expect(container.textContent).not.toContain("child body");
-  });
-
-  it("does not let undo pull the previous task's description back (#1580)", async () => {
-    mocks.tasks.set("child-task", {
-      id: "child-task",
-      description: "child body",
-    });
-    mocks.tasks.set("parent-task", {
-      id: "parent-task",
-      description: "parent body",
-    });
-
-    const { container, rerender } = render(
-      <TaskDescription taskId="child-task" />,
-    );
-    await waitFor(() => {
-      expect(container.textContent).toContain("child body");
-    });
-
-    rerender(<TaskDescription taskId="parent-task" />);
-    await waitFor(() => {
-      expect(container.textContent).toContain("parent body");
-    });
 
     // The editor now survives the task switch, so its undo stack would still
     // hold the previous task's document unless hydration is kept out of the
@@ -506,6 +479,7 @@ describe("TaskDescription", () => {
     expect(container.textContent).toContain("parent body");
     expect(container.textContent).not.toContain("child body");
   });
+
   // A full-width transparent popup swallows clicks beside a small image (#2174).
   it("shrinks the image preview popup to the image (#2174)", async () => {
     mocks.tasks.set("image-task", {

@@ -105,34 +105,37 @@ describe("sign-up route", () => {
 });
 
 describe.each([
-  ["sign-in", signin],
-  ["sign-up", signup],
-] as const)("%s CAPTCHA submission", (_name, route) => {
-  it.each([
-    ["auth:signUp.continueAsGuest", "anonymous"],
-    ["auth:providers.github", "social"],
-    ["auth:providers.sso", "social"],
-  ] as const)(
-    "sends the token and requires a fresh one after %s fails",
-    async (label, method) => {
-      const Page = route.options.component as ComponentType;
-      render(<Page />);
-      expect(m.social).not.toHaveBeenCalled(); // Auto-login cannot bypass CAPTCHA.
-      const button = screen.getByRole("button", { name: label });
-      expect(button).toBeDisabled();
-      fireEvent.click(screen.getByRole("button", { name: "Solve CAPTCHA" }));
-      fireEvent.click(button);
-      await waitFor(() => expect(m[method]).toHaveBeenCalledTimes(1));
-      expect(m[method].mock.calls[0]?.[1]).toEqual({
-        headers: { "x-turnstile-token": "fresh-token" },
-      });
-      await waitFor(() => expect(button).toBeDisabled());
-      expect(
-        screen.getByRole("button", { name: "Solve CAPTCHA" }),
-      ).toBeInTheDocument();
-    },
-  );
-});
+  ["sign-in", signin, "auth:providers.sso", "custom"],
+  ["sign-up", signup, "auth:providers.github", "github"],
+] as const)(
+  "%s CAPTCHA submission",
+  (_name, route, providerLabel, provider) => {
+    it.each([
+      ["auth:signUp.continueAsGuest", "anonymous"],
+      [providerLabel, "social"],
+    ] as const)(
+      "sends the token and requires a fresh one after %s fails",
+      async (label, method) => {
+        const Page = route.options.component as ComponentType;
+        render(<Page />);
+        expect(m.social).not.toHaveBeenCalled(); // Auto-login cannot bypass CAPTCHA.
+        const button = screen.getByRole("button", { name: label });
+        expect(button).toBeDisabled();
+        fireEvent.click(screen.getByRole("button", { name: "Solve CAPTCHA" }));
+        fireEvent.click(button);
+        await waitFor(() =>
+          expect(m[method]).toHaveBeenCalledExactlyOnceWith(
+            method === "social" ? expect.objectContaining({ provider }) : {},
+            { headers: { "x-turnstile-token": "fresh-token" } },
+          ),
+        );
+        await waitFor(() => expect(button).toBeDisabled());
+        fireEvent.click(screen.getByRole("button", { name: "Solve CAPTCHA" }));
+        expect(button).toBeEnabled();
+      },
+    );
+  },
+);
 
 describe("sign-in password form", () => {
   it("sends the CAPTCHA token with a password sign-in", async () => {

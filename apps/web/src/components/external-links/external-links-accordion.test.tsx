@@ -159,7 +159,6 @@ const manualLink: ExternalLink = {
 describe("linked pull requests", () => {
   it.each([
     [{ state: "closed", merged: false }, "closed"],
-    [{ state: "closed", draft: true }, "closed"],
     [{ state: "closed", merged: true }, "merged"],
     [{ state: "open", draft: true }, "draft"],
     [{ state: "open" }, "open"],

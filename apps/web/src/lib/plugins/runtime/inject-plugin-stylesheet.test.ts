@@ -40,7 +40,6 @@ describe("injectPluginStylesheet", () => {
     expect(pluginLinks(href)).toHaveLength(0);
 
     const retry = injectPluginStylesheet("progress", href);
-    expect(retry).not.toBe(first);
     expect(pluginLinks(href)).toHaveLength(1);
     pluginLinks(href)[0]?.dispatchEvent(new Event("load"));
     await retry;

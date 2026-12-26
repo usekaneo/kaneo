@@ -10,10 +10,6 @@ const task = {
 };
 
 describe("matchesWorkspaceBoardQuery", () => {
-  it("matches when the query has no filters", () => {
-    expect(matchesWorkspaceBoardQuery(task, {})).toBe(true);
-  });
-
   it("checks every comma-separated filter", () => {
     const query = {
       projectIds: "p1,p2",

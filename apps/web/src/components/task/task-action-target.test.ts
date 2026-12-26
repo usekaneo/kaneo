@@ -6,11 +6,7 @@ import {
   it,
   vi,
 } from "vite-plus/test";
-import {
-  clickTaskAction,
-  findTaskAction,
-  focusTaskAction,
-} from "./task-action-target";
+import { findTaskAction, focusTaskAction } from "./task-action-target";
 
 beforeEach(() => {
   vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (
@@ -42,20 +38,6 @@ describe("findTaskAction", () => {
     document.body.innerHTML = `<button data-task-action="status"></button>`;
 
     expect(findTaskAction("status")).toBeNull();
-  });
-});
-
-describe("clickTaskAction", () => {
-  it("clicks the visible action", () => {
-    document.body.innerHTML = `<div data-task-view><button data-task-action="priority"></button></div>`;
-    const onClick = vi.fn();
-    document
-      .querySelector("[data-task-action]")
-      ?.addEventListener("click", onClick);
-
-    clickTaskAction("priority");
-
-    expect(onClick).toHaveBeenCalledTimes(1);
   });
 });
 

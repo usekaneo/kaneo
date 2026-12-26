@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { ProjectWithTasks } from "@/types/project";
-import { boardTaskProject, findBoardTask } from "./board-task";
+import { boardTaskProject } from "./board-task";
 
 const board = {
   workspaceId: "workspace-1",
@@ -13,17 +13,6 @@ const board = {
     },
   ],
 } as unknown as ProjectWithTasks;
-
-describe("findBoardTask", () => {
-  it("finds a task in any column", () => {
-    expect(findBoardTask(board, "task-2")?.projectId).toBe("project-2");
-  });
-
-  it("returns nothing for an unknown task or a missing board", () => {
-    expect(findBoardTask(board, "task-3")).toBeUndefined();
-    expect(findBoardTask(undefined, "task-1")).toBeUndefined();
-  });
-});
 
 describe("boardTaskProject", () => {
   it("uses the task's own project and falls back to the board's workspace", () => {

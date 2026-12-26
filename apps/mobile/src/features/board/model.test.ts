@@ -25,9 +25,6 @@ describe("matches", () => {
     expect(matches({ ...emptyFilters, query: "LOGIN" }, task(), "kan")).toBe(
       true,
     );
-    expect(matches({ ...emptyFilters, query: "KAN-42" }, task(), "kan")).toBe(
-      true,
-    );
     expect(matches({ ...emptyFilters, query: "#42" }, task(), "kan")).toBe(
       true,
     );

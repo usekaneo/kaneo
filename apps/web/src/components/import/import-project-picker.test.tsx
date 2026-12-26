@@ -16,16 +16,12 @@ vi.mock("@tanstack/react-router", () => ({
     children,
     to,
     target,
-    rel,
-    className,
   }: {
     children?: ReactNode;
     to: string;
     target?: string;
-    rel?: string;
-    className?: string;
   }) => (
-    <a href={to} target={target} rel={rel} className={className}>
+    <a href={to} target={target}>
       {children}
     </a>
   ),
@@ -38,7 +34,8 @@ const projects = [
   { id: "des", name: "Design" },
 ];
 
-function renderPicker(onStart = vi.fn()) {
+function renderPicker() {
+  const onStart = vi.fn();
   render(
     <ImportProjectPicker
       source={getImportSource("linear")}
@@ -60,17 +57,17 @@ const importButton = (count: number) =>
   });
 
 describe("ImportProjectPicker", () => {
-  it("starts with nothing picked and the import button disabled", () => {
-    renderPicker();
-
-    expect(importButton(0)).toBeDisabled();
-    expect(screen.getByText("ENG · 412 issues")).toBeInTheDocument();
-  });
-
   it("imports the picked teams with comments by default", () => {
     const onStart = renderPicker();
 
+    expect(importButton(0)).toBeDisabled();
+    expect(screen.getByText("ENG · 412 issues")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Engineering"));
+    expect(
+      screen.getByRole("link", {
+        name: /settings:workspaceImport\.select\.inviteMembers/,
+      }),
+    ).toHaveAttribute("target", "_blank");
     fireEvent.click(importButton(1));
 
     expect(onStart).toHaveBeenCalledWith({
@@ -104,18 +101,5 @@ describe("ImportProjectPicker", () => {
       }),
     );
     expect(importButton(0)).toBeDisabled();
-  });
-
-  it("links to the members page in a new tab", () => {
-    renderPicker();
-
-    const invite = screen.getByRole("link", {
-      name: /settings:workspaceImport\.select\.inviteMembers/,
-    });
-    expect(invite).toHaveAttribute(
-      "href",
-      "/dashboard/workspace/$workspaceId/members",
-    );
-    expect(invite).toHaveAttribute("target", "_blank");
   });
 });

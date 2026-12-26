@@ -83,13 +83,9 @@ describe("normalizeProjectKey", () => {
 });
 
 describe("suggestProjectKey", () => {
-  it("uses the trimmed project name when taking a prefix", () => {
-    expect(suggestProjectKey("   kaneo ")).toBe("KAN");
-  });
-
-  it("uses initials for multi-word names and a prefix otherwise", () => {
+  it("uses initials for multiple words or a trimmed prefix", () => {
     expect(suggestProjectKey("Mobile App Launch")).toBe("MAL");
-    expect(suggestProjectKey("kaneo")).toBe("KAN");
+    expect(suggestProjectKey("   kaneo ")).toBe("KAN");
     expect(suggestProjectKey("  ")).toBe("PRJ");
   });
 });

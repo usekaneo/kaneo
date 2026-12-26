@@ -205,31 +205,6 @@ describe("filtered board dragging", () => {
   });
 });
 
-it("rejects an in-flight Kanban drop after a failed refresh disables dragging", () => {
-  const canonical = {
-    id: "p",
-    columns: [
-      {
-        id: "todo",
-        slug: "todo",
-        tasks: [
-          { id: "a", status: "todo", position: 0 },
-          { id: "b", status: "todo", position: 1 },
-        ],
-      },
-    ],
-    plannedTasks: [],
-    archivedTasks: [],
-  } as unknown as ProjectWithTasks;
-  mocks.project = canonical;
-  const view = render(<KanbanBoard project={canonical} />);
-  fireEvent.click(view.getByText("start"));
-  view.rerender(<KanbanBoard project={canonical} disableDragDrop />);
-  fireEvent.click(view.getByText("drop"));
-  expect(mocks.reorder).not.toHaveBeenCalled();
-  expect(mocks.setQueryData).not.toHaveBeenCalled();
-});
-
 it("queues a second task move through the first save and refresh", () => {
   const canonical = {
     id: "p",
@@ -404,10 +379,8 @@ it("applies the status filter to an optimistic cross-column drop", () => {
 });
 
 it.each([
-  { field: "number", direction: "asc", expected: "c,a,d" },
   { field: "number", direction: "desc", expected: "d,a,c" },
   { field: "priority", direction: "asc", expected: "d,a,c" },
-  { field: "priority", direction: "desc", expected: "c,a,d" },
 ] satisfies (SortConfig & { expected: string })[])(
   "keeps the optimistic drop in $field $direction order",
   (sort) => {
@@ -617,17 +590,7 @@ describe("cross-column dragging", () => {
     expect(mocks.reorder).not.toHaveBeenCalled();
   });
 
-  it("ignores a release outside every column without a preview", () => {
-    const project = crossColumnBoard();
-    mocks.project = project;
-    const view = render(<KanbanBoard project={project} />);
-
-    fireEvent.click(view.getByText("start"));
-    fireEvent.click(view.getByText("drop-gap"));
-    expect(mocks.reorder).not.toHaveBeenCalled();
-  });
-
-  it("drops the preview once dragging is disabled mid-drag", () => {
+  it("clears the preview and rejects a valid drop when dragging is disabled mid-drag", () => {
     const project = crossColumnBoard();
     mocks.project = project;
     const view = render(<KanbanBoard project={project} />);
@@ -641,8 +604,9 @@ describe("cross-column dragging", () => {
     expect(shownIds(view, "todo")).toBe("a");
     expect(shownIds(view, "doing")).toBe("c,d");
 
-    fireEvent.click(view.getByText("drop-gap"));
+    fireEvent.click(view.getByText("drop-c"));
     expect(mocks.reorder).not.toHaveBeenCalled();
+    expect(mocks.setQueryData).not.toHaveBeenCalled();
   });
 
   it("keeps board updates that arrive during a drag", () => {

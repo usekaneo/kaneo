@@ -14,12 +14,8 @@ vi.mock("@/lib/auth-client", () => ({
   },
 }));
 
-import {
-  QueryClient,
-  QueryClientProvider,
-  useQueryClient,
-} from "@tanstack/react-query";
-import { renderHook } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, renderHook } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { useProjectWebSocket } from "./use-project-websocket";
 
@@ -44,16 +40,10 @@ describe("useProjectWebSocket relation invalidation", () => {
       .spyOn(client, "invalidateQueries")
       .mockResolvedValue(undefined);
 
-    renderHook(
-      () => {
-        useQueryClient();
-        return useProjectWebSocket("project-1");
-      },
-      {
-        wrapper: ({ children }: { children: ReactNode }) =>
-          createElement(QueryClientProvider, { client }, children),
-      },
-    );
+    renderHook(() => useProjectWebSocket("project-1"), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(QueryClientProvider, { client }, children),
+    });
   }
 
   function receive(message: Record<string, unknown>) {
@@ -98,6 +88,8 @@ describe("useProjectWebSocket relation invalidation", () => {
   });
 
   afterEach(() => {
+    cleanup();
+    client.clear();
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
@@ -128,9 +120,9 @@ describe("useProjectWebSocket relation invalidation", () => {
     }
   });
 
-  // The project-scoped relations query is what the list view reads, and no
-  // per-task key reaches it.
-  it("refreshes the project relations on a real relation change", () => {
+  // A linked task that is closed but cached would otherwise reopen on its old
+  // relations, since queries default to refetchOnMount: false.
+  it("refreshes the project hierarchy and both closed endpoints on a relation change", () => {
     receive({
       type: "TASK_RELATION_UPDATED",
       projectId: "project-1",
@@ -139,18 +131,6 @@ describe("useProjectWebSocket relation invalidation", () => {
     });
 
     expect(invalidatedKeys()).toContain(projectRelationsKey);
-  });
-
-  // A linked task that is closed but cached would otherwise reopen on its old
-  // relations, since queries default to refetchOnMount: false.
-  it("refetches both ends' relations even when they are not open", () => {
-    receive({
-      type: "TASK_RELATION_UPDATED",
-      projectId: "project-1",
-      sourceTaskId: "task-1",
-      targetTaskId: "task-2",
-    });
-
     for (const taskId of ["task-1", "task-2"]) {
       expect(invalidate).toHaveBeenCalledWith({
         queryKey: ["task-relations", taskId],
@@ -174,17 +154,16 @@ describe("useProjectWebSocket relation invalidation", () => {
     expect(invalidatedKeys()).toContain(projectRelationsKey);
   });
 
-  it.each(["TASK_DELETED", "TASK_MOVED"])(
-    "refreshes the project relations on %s",
-    (type) => {
-      receive({ type, projectId: "project-1", taskId: "task-1" });
+  it("refreshes the project relations when a task is deleted", () => {
+    receive({ type: "TASK_DELETED", projectId: "project-1", taskId: "task-1" });
 
-      expect(invalidatedKeys()).toContain(projectRelationsKey);
-    },
-  );
+    expect(invalidatedKeys()).toContain(projectRelationsKey);
+  });
 
   it("refreshes cached task relations when a linked task moves", async () => {
     invalidate.mockRestore();
+    const hierarchy = ["task-relations", "project", "project-1"];
+    client.setQueryData(hierarchy, []);
     const fetchRelations = vi
       .fn()
       .mockResolvedValue([
@@ -199,6 +178,7 @@ describe("useProjectWebSocket relation invalidation", () => {
     ]);
 
     receive({ type: "TASK_MOVED", projectId: "project-1", taskId: "child" });
+    expect(client.getQueryState(hierarchy)?.isInvalidated).toBe(true);
 
     await vi.waitFor(() => {
       expect(client.getQueryData(["task-relations", "parent"])).toEqual([
@@ -211,26 +191,17 @@ describe("useProjectWebSocket relation invalidation", () => {
   // socket relays it as TASK_RELATION_UPDATED with no endpoint ids. That
   // stales the per-task queries, whose responses embed each linked task's
   // status, but not the project query, which returns edges alone.
-  it("does not refresh the project relations on a status refresh", () => {
+  it("refreshes task relations but leaves the project hierarchy current on status changes", () => {
+    invalidate.mockRestore();
+    const task = ["task-relations", "task-9"];
+    const hierarchy = ["task-relations", "project", "project-1"];
+    client.setQueryData(task, []);
+    client.setQueryData(hierarchy, []);
+
     receive({ type: "TASK_RELATION_UPDATED", projectId: "project-1" });
 
-    expect(invalidatedKeys()).not.toContain(projectRelationsKey);
-  });
-
-  it("still refreshes the per-task relations on a status refresh", () => {
-    receive({ type: "TASK_RELATION_UPDATED", projectId: "project-1" });
-
-    const predicates = invalidate.mock.calls
-      .map((call) => call[0]?.predicate)
-      .filter(Boolean);
-    expect(predicates).toHaveLength(1);
-
-    const matches = (queryKey: readonly unknown[]) =>
-      // biome-ignore lint/suspicious/noExplicitAny: only queryKey is read
-      predicates[0]?.({ queryKey } as any);
-
-    expect(matches(["task-relations", "task-9"])).toBe(true);
-    expect(matches(["task-relations", "project", "project-1"])).toBe(false);
+    expect(client.getQueryState(task)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(hierarchy)?.isInvalidated).toBe(false);
   });
 
   // Creating a task inserts no relation: a subtask is a create followed by a

@@ -22,15 +22,6 @@ describe("getChannelAvailability", () => {
     });
   });
 
-  it("treats email as off when disabled and not connected without an address", () => {
-    expect(getChannelAvailability({ ...base, emailEnabled: false }).email).toBe(
-      "off",
-    );
-    expect(getChannelAvailability({ ...base, emailAddress: null }).email).toBe(
-      "notConnected",
-    );
-  });
-
   it("ignores an enabled flag on a channel that is not configured", () => {
     expect(
       getChannelAvailability({

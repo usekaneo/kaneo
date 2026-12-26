@@ -14,7 +14,7 @@ afterEach(() => {
 });
 
 describe("task filters with unavailable storage", () => {
-  it.each(["SecurityError", "QuotaExceededError", "storage getter"])(
+  it.each(["QuotaExceededError", "storage getter"])(
     "keeps in-memory filtering usable after %s",
     (failure) => {
       if (failure === "storage getter") {

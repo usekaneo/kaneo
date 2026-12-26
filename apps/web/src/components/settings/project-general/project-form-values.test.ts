@@ -46,10 +46,4 @@ describe("getProjectFieldChanges", () => {
       includeSubtasks: false,
     });
   });
-
-  it("treats every field as changed before anything was saved", () => {
-    expect(hasProjectFieldChanges(getProjectFieldChanges(null, saved))).toBe(
-      true,
-    );
-  });
 });

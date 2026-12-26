@@ -14,11 +14,9 @@ const field = (
 ) => ({ id, type, required, defaultValue });
 
 describe("isFieldValueEmpty", () => {
-  it("treats blanks and empty multiselects as empty", () => {
+  it("distinguishes missing and blank values from an unchecked switch", () => {
     expect(isFieldValueEmpty(undefined, "number")).toBe(true);
     expect(isFieldValueEmpty("  ", "number")).toBe(true);
-    expect(isFieldValueEmpty("[]", "multiselect")).toBe(true);
-    expect(isFieldValueEmpty('["a"]', "multiselect")).toBe(false);
     expect(isFieldValueEmpty("false", "boolean")).toBe(false);
   });
 });

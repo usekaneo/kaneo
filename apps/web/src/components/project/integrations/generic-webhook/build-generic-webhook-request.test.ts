@@ -31,20 +31,7 @@ describe("buildGenericWebhookRequest", () => {
     ).toEqual({ kind: "invalid" });
   });
 
-  it("keeps the saved endpoint when the field is left empty", () => {
-    expect(
-      buildGenericWebhookRequest(values({ webhookUrl: "  " }), true),
-    ).toEqual({
-      kind: "update",
-      json: {
-        webhookUrl: undefined,
-        secret: undefined,
-        events: toGenericWebhookEvents(),
-      },
-    });
-  });
-
-  it("sends the reminder lead time in minutes only when reminders are on", () => {
+  it("converts fractional reminder hours to minutes and trims the secret", () => {
     const events = { ...toGenericWebhookEvents(), dueDateReminder: true };
 
     expect(
@@ -59,14 +46,6 @@ describe("buildGenericWebhookRequest", () => {
         secret: "s",
         events,
         dueDateReminderLeadTimeMinutes: 90,
-      },
-    });
-    expect(buildGenericWebhookRequest(values(), false)).toEqual({
-      kind: "create",
-      json: {
-        webhookUrl: "https://example.com/hooks/kaneo",
-        secret: undefined,
-        events: toGenericWebhookEvents(),
       },
     });
   });

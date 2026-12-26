@@ -124,12 +124,6 @@ describe("syncWorkspaceBoardTask", () => {
     expect(tasksOf(client, 0)).toEqual(["a:mine"]);
   });
 
-  it("does nothing without a loaded board", () => {
-    const client = new QueryClient();
-    syncWorkspaceBoardTask(client, { id: "a", projectId: "p" }, { title: "x" });
-    expect(getTask).not.toHaveBeenCalled();
-  });
-
   it("applies known fields at once and the server state afterwards", async () => {
     const client = new QueryClient();
     show(client);

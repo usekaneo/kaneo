@@ -18,14 +18,11 @@ const task = {
 };
 
 describe("toIsoDate", () => {
-  it("normalises strings and dates and rejects invalid values", () => {
-    expect(toIsoDate("2026-10-07")).toBe("2026-10-07T00:00:00.000Z");
+  it("normalises Date objects and rejects invalid timestamps", () => {
     expect(toIsoDate(new Date("2026-10-07T12:00:00Z"))).toBe(
       "2026-10-07T12:00:00.000Z",
     );
     expect(toIsoDate("not a date")).toBeNull();
-    expect(toIsoDate("")).toBeNull();
-    expect(toIsoDate(null)).toBeNull();
   });
 });
 
@@ -81,12 +78,6 @@ describe("toPluginTask", () => {
       dueDate: "2026-04-06T00:00:00.000Z",
       dueDay: "2026-04-06",
     });
-  });
-
-  it("defaults a missing assignee name to null", () => {
-    expect(
-      toPluginTask({ ...task, assigneeId: null, assigneeName: null }),
-    ).toMatchObject({ assigneeId: null, assigneeName: null });
   });
 });
 

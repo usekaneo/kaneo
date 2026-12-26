@@ -36,15 +36,11 @@ describe("useStoredState", () => {
     expect(result.current[0]).toBe("second");
     expect(window.localStorage.getItem("key-a")).toBe(JSON.stringify("first"));
     expect(window.localStorage.getItem("key-b")).toBe(JSON.stringify("second"));
-  });
-
-  it("writes updates under the current key", () => {
-    const { result } = renderHook(() => useStoredState("key-a", parse, "none"));
 
     act(() => result.current[1]("changed"));
-
     expect(result.current[0]).toBe("changed");
-    expect(window.localStorage.getItem("key-a")).toBe(
+    expect(window.localStorage.getItem("key-a")).toBe(JSON.stringify("first"));
+    expect(window.localStorage.getItem("key-b")).toBe(
       JSON.stringify("changed"),
     );
   });

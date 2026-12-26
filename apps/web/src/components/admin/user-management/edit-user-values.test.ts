@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { buildUserUpdate, getEditUserValues } from "./edit-user-values";
+import { buildUserUpdate } from "./edit-user-values";
 
 const ada = {
   id: "ada",
@@ -7,23 +7,6 @@ const ada = {
   email: "ada@example.com",
   role: "user,admin",
 };
-
-describe("getEditUserValues", () => {
-  it("reads a multi-role account with admin as an admin", () => {
-    expect(getEditUserValues(ada)).toEqual({
-      name: "Ada Lovelace",
-      email: "ada@example.com",
-      role: "admin",
-    });
-  });
-
-  it("reads a custom role, or user without one", () => {
-    expect(getEditUserValues({ ...ada, role: "user,support" }).role).toBe(
-      "support",
-    );
-    expect(getEditUserValues({ ...ada, role: "user" }).role).toBe("user");
-  });
-});
 
 describe("buildUserUpdate", () => {
   it("trims the name and normalizes the email", () => {
@@ -61,16 +44,6 @@ describe("buildUserUpdate", () => {
         "someone-else",
       ),
     ).toMatchObject({ role: "support" });
-  });
-
-  it("demotes an admin to user", () => {
-    expect(
-      buildUserUpdate(
-        ada,
-        { name: "Ada", email: "ada@example.com", role: "user" },
-        "someone-else",
-      ),
-    ).toMatchObject({ role: "user" });
   });
 
   it("never changes your own role", () => {

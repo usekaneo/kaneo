@@ -311,30 +311,6 @@ describe("advanced sync settings", () => {
     ).toBeDisabled();
   });
 
-  it("invalidates a cached rule preview after resuming a link", async () => {
-    const { client } = mount(
-      <ResumeSyncDialog
-        param={param}
-        linkId="link-1"
-        taskId="task-1"
-        onClose={vi.fn()}
-      />,
-    );
-    const key = [
-      "integration-sync-preview",
-      param.projectId,
-      param.provider,
-      saved.rules,
-    ];
-    client.setQueryData(key, { ...saved, paused: 1, needsReview: 1 });
-    await screen.findByText("Kaneo title");
-    fireEvent.click(
-      screen.getByRole("button", { name: "settings:syncRules.useKaneo" }),
-    );
-    await waitFor(() =>
-      expect(client.getQueryState(key)?.isInvalidated).toBe(true),
-    );
-  });
   it("removes unavailable labels without resetting valid selections or match mode", async () => {
     useUserPreferencesStore.setState({ advancedSettings: true });
     mocks.get.mockResolvedValue({
@@ -374,7 +350,7 @@ describe("advanced sync settings", () => {
     );
   });
 
-  it("refreshes an open comparison and submits its new token after invalidation", async () => {
+  it("uses the refreshed comparison token and invalidates the rule preview on resume", async () => {
     const { client } = mount(
       <ResumeSyncDialog
         param={param}
@@ -383,6 +359,13 @@ describe("advanced sync settings", () => {
         onClose={vi.fn()}
       />,
     );
+    const key = [
+      "integration-sync-preview",
+      param.projectId,
+      param.provider,
+      saved.rules,
+    ];
+    client.setQueryData(key, { ...saved, paused: 1, needsReview: 1 });
     await screen.findByText("Kaneo title");
     mocks.review.mockResolvedValueOnce({
       task: { id: "task-1", number: 1, title: "Kaneo task" },
@@ -416,9 +399,12 @@ describe("advanced sync settings", () => {
         "kaneo",
       ),
     );
+    await waitFor(() =>
+      expect(client.getQueryState(key)?.isInvalidated).toBe(true),
+    );
   });
 
-  it("refreshes cached issue metadata after saving rules", async () => {
+  it("retries pending exports and refreshes cached issue metadata", async () => {
     useUserPreferencesStore.setState({ advancedSettings: true });
     mocks.get.mockResolvedValue({ ...saved, willCreate: 1 });
     const { client } = mount();
@@ -429,6 +415,13 @@ describe("advanced sync settings", () => {
     });
     await waitFor(() => expect(apply).toBeEnabled());
     fireEvent.click(apply);
+    await waitFor(() =>
+      expect(mocks.save).toHaveBeenCalledWith(
+        param,
+        saved.rules,
+        "b".repeat(64),
+      ),
+    );
     await waitFor(() =>
       expect(
         client.getQueryState(["external-links", "task-1"])?.isInvalidated,
@@ -491,28 +484,18 @@ describe("advanced sync settings", () => {
     expect(extra).toBeChecked();
   });
 
-  it("offers an explicit retry for eligible tasks without an issue link", async () => {
-    useUserPreferencesStore.setState({ advancedSettings: true });
-    mocks.get.mockResolvedValue({ ...saved, willCreate: 1 });
-    mount();
-    await openEditor();
-    const retry = await screen.findByRole("button", {
-      name: "settings:syncRules.exportPending",
+  it("shows active rules with advanced mode off and preserves them when toggled", async () => {
+    mocks.get.mockResolvedValue({
+      ...saved,
+      rules: {
+        ...saved.rules,
+        incoming: { mode: "labels", match: "any", labels: ["bug", "design"] },
+      },
     });
-    await waitFor(() => expect(retry).toBeEnabled());
-    fireEvent.click(retry);
-    await waitFor(() =>
-      expect(mocks.save).toHaveBeenCalledWith(
-        param,
-        saved.rules,
-        "b".repeat(64),
-      ),
-    );
-  });
-  it("shows the active rule while advanced mode is off and preserves it when toggled", async () => {
     mount();
-    await screen.findByText("settings:syncRules.advancedHint");
-    expect(screen.getByText("settings:syncRules.tasksLabelled")).toBeVisible();
+    expect(await screen.findByText("bug")).toBeVisible();
+    expect(screen.getByText("design")).toBeVisible();
+    expect(screen.getByText("settings:syncRules.joinOr")).toBeVisible();
     expect(screen.getByText("sync")).toBeVisible();
     expect(
       screen.queryByRole("button", { name: "settings:syncRules.edit" }),
@@ -635,27 +618,6 @@ describe("advanced sync settings", () => {
     expect(mocks.review).toHaveBeenCalledTimes(2);
   });
 
-  it("summarizes both directions with label pills", async () => {
-    mocks.get.mockResolvedValue({
-      ...saved,
-      rules: {
-        outgoing: { mode: "labels", match: "all", labels: ["label-1"] },
-        incoming: { mode: "labels", match: "any", labels: ["bug", "design"] },
-      },
-    });
-    mount();
-    expect(
-      await screen.findByText("settings:syncRules.kaneoToProvider"),
-    ).toBeVisible();
-    expect(
-      screen.getByText("settings:syncRules.providerToKaneo"),
-    ).toBeVisible();
-    expect(screen.getByText("sync")).toBeVisible();
-    expect(screen.getByText("bug")).toBeVisible();
-    expect(screen.getByText("design")).toBeVisible();
-    expect(screen.getByText("settings:syncRules.joinOr")).toBeVisible();
-  });
-
   it("collapses paused links into one callout until reviewed", async () => {
     mocks.get.mockResolvedValue({
       ...saved,
@@ -675,7 +637,6 @@ describe("advanced sync settings", () => {
     const review = await screen.findByRole("button", {
       name: "settings:syncRules.reviewPaused",
     });
-    expect(screen.getByText("settings:syncRules.pausedSummary")).toBeVisible();
     expect(screen.queryByText("Paused task")).toBeNull();
     fireEvent.click(review);
     expect(screen.getByText("Paused task")).toBeVisible();

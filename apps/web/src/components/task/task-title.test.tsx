@@ -86,10 +86,12 @@ describe("TaskTitle", () => {
     await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledOnce());
   });
 
-  it("does not save on blur when the title is unchanged", async () => {
+  it("does not save when the title is restored before blur", async () => {
     const { container } = render(<TaskTitle taskId="task-1" />);
 
-    edit(getTextarea(container), "Old title");
+    const textarea = getTextarea(container);
+    fireEvent.change(textarea, { target: { value: "Temporary edit" } });
+    edit(textarea, "Old title");
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(mocks.mutateAsync).not.toHaveBeenCalled();
   });

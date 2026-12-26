@@ -46,7 +46,6 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  interpolations.length = 0;
   vi.clearAllMocks();
 });
 
@@ -105,14 +104,10 @@ vi.mock("@/store/user-preferences", () => ({
   }),
 }));
 
-const interpolations: Record<string, unknown>[] = [];
-
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string, options?: Record<string, unknown>) => {
-      if (options) interpolations.push(options);
-      return key;
-    },
+    t: (key: string, options?: { title?: string }) =>
+      options?.title ? `${key} ${options.title}` : key,
     i18n: { language: "en-US", resolvedLanguage: "en-US" },
   }),
   initReactI18next: { type: "3rdParty", init: vi.fn() },
@@ -196,27 +191,8 @@ describe("TaskRow", () => {
     },
   );
 
-  it("shows the focus ring only on the focused occurrence of a repeated task", () => {
-    const { container } = render(
-      <>
-        <TaskRow
-          task={task}
-          projectSlug="kan"
-          rowId="parent/task-1"
-          depth={1}
-        />
-        <TaskRow task={task} projectSlug="kan" rowId="task-1" />
-      </>,
-    );
-    act(() =>
-      useBulkSelectionStore.getState().setFocusedTask(task.id, "task-1"),
-    );
-    const rows = container.querySelectorAll<HTMLElement>("[data-task-row-id]");
-    expect(rows[0].parentElement).not.toHaveClass("ring-board-card-focus");
-    expect(rows[1].parentElement).toHaveClass("ring-board-card-focus");
-  });
-
-  it("restores the focused occurrence when repeated rows remount", () => {
+  it("restores focus and highlights only the focused occurrence on remount", () => {
+    fireEvent.keyDown(document, { key: "Tab" });
     useBulkSelectionStore.getState().setFocusedTask(task.id, "task-1");
     const { container } = render(
       <>
@@ -229,9 +205,18 @@ describe("TaskRow", () => {
         <TaskRow task={task} projectSlug="kan" rowId="task-1" />
       </>,
     );
-    expect(
-      container.querySelector('[data-task-row-id="task-1"]'),
-    ).toHaveFocus();
+    const nested = container.querySelector(
+      '[data-task-row-id="parent/task-1"]',
+    );
+    const focused = container.querySelector('[data-task-row-id="task-1"]');
+    expect(focused).toHaveFocus();
+    expect(nested?.parentElement).not.toHaveClass("ring-board-card-focus");
+    expect(focused?.parentElement).toHaveClass("ring-board-card-focus");
+    act(() =>
+      useBulkSelectionStore.getState().setFocusedTask(task.id, "parent/task-1"),
+    );
+    expect(nested?.parentElement).toHaveClass("ring-board-card-focus");
+    expect(focused?.parentElement).not.toHaveClass("ring-board-card-focus");
   });
 
   it.each(["board", "list"])(
@@ -312,7 +297,7 @@ describe("TaskRow", () => {
   );
 
   it.each([PublicTaskCard, PublicTaskRow])(
-    "renders public progress without nesting interactive controls",
+    "%o renders public progress without nesting interactive controls",
     (Component) => {
       const onTaskClick = vi.fn();
       const { container } = render(
@@ -357,15 +342,18 @@ describe("TaskRow", () => {
     expect(useGetLabelsByTask).not.toHaveBeenCalled();
   });
 
-  it("shows no subtask toggle when the task has no children", () => {
+  it("omits the toggle and nesting level on a top-level row without children", () => {
     render(<TaskRow task={task} projectSlug="kan" />);
 
     expect(
-      screen.queryByLabelText("tasks:listView.expandSubtasks"),
+      screen.queryByLabelText(/^tasks:listView.expandSubtasks/),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("tasks:listView.subtaskLevel"),
     ).not.toBeInTheDocument();
   });
 
-  it("keeps the subtask toggle outside the drag activator", () => {
+  it("names the subtask toggle by task and keeps it outside the drag activator", () => {
     render(
       <TaskRow
         task={task}
@@ -377,7 +365,10 @@ describe("TaskRow", () => {
       />,
     );
 
-    const toggle = screen.getByLabelText("tasks:listView.expandSubtasks");
+    const toggle = screen.getByLabelText(
+      "tasks:listView.expandSubtasks Row from payload",
+    );
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
     const activator = document.querySelector('[role="button"]');
 
     // dnd-kit gives its activator role="button". A button nested inside one is
@@ -386,32 +377,6 @@ describe("TaskRow", () => {
     expect(activator).not.toBeNull();
     expect(activator?.contains(toggle)).toBe(false);
     expect(toggle.closest('[role="button"]')).toBeNull();
-  });
-
-  it("reserves the toggle column so titles stay aligned in a group", () => {
-    const { container: withToggle } = render(
-      <TaskRow
-        task={task}
-        projectSlug="kan"
-        childCount={1}
-        reserveToggleSpace
-        onToggleExpanded={vi.fn()}
-      />,
-    );
-    const { container: withoutToggle } = render(
-      <TaskRow task={task} projectSlug="kan" reserveToggleSpace />,
-    );
-
-    const gutter = (root: HTMLElement) =>
-      root.firstElementChild?.firstElementChild;
-
-    // A row with no children still renders the column, so its number and title
-    // start at the same offset as a sibling that does have one.
-    expect(gutter(withToggle)).not.toBeNull();
-    expect(gutter(withoutToggle)).not.toBeNull();
-    expect(gutter(withoutToggle)?.className).toEqual(
-      gutter(withToggle)?.className,
-    );
   });
 
   it.each(["board", "list"])(
@@ -434,13 +399,6 @@ describe("TaskRow", () => {
     },
   );
 
-  it("keeps the original left edge when a group has no subtasks", () => {
-    const { container } = render(<TaskRow task={task} projectSlug="kan" />);
-    const draggable = container.querySelector('[role="button"]');
-
-    expect(draggable?.className).toContain("pl-3.5");
-  });
-
   it("announces the nesting level, which the indent cannot", () => {
     render(
       <TaskRow task={task} projectSlug="kan" rowId="a/b/task-1" depth={2} />,
@@ -451,30 +409,7 @@ describe("TaskRow", () => {
     expect(screen.getByText("tasks:listView.subtaskLevel")).toBeInTheDocument();
   });
 
-  it("adds no level announcement to a top-level row", () => {
-    render(<TaskRow task={task} projectSlug="kan" />);
-
-    expect(
-      screen.queryByText("tasks:listView.subtaskLevel"),
-    ).not.toBeInTheDocument();
-  });
-
-  it("names the toggle by its task, not the action alone", () => {
-    render(
-      <TaskRow
-        task={task}
-        projectSlug="kan"
-        childCount={1}
-        onToggleExpanded={vi.fn()}
-      />,
-    );
-
-    // Several rows each offering "Show subtasks" would be indistinguishable,
-    // so the label interpolates the title.
-    expect(interpolations).toContainEqual({ title: "Row from payload" });
-  });
-
-  it("does not announce a repeated row as disabled", () => {
+  it("keeps a repeated row keyboard accessible and opens it with Space", () => {
     render(
       <TaskRow task={task} projectSlug="kan" rowId="parent/task-1" depth={1} />,
     );
@@ -484,16 +419,6 @@ describe("TaskRow", () => {
     const row = screen.getByRole("button", { name: /Row from payload/ });
     expect(row).not.toHaveAttribute("aria-disabled", "true");
     expect(row).toHaveAttribute("tabindex", "0");
-  });
-
-  // Enter is the view's shortcut for the focused row, so it reaches a repeat
-  // the same way it reaches a top-level row.
-  it("opens a repeated row with Space", () => {
-    render(
-      <TaskRow task={task} projectSlug="kan" rowId="parent/task-1" depth={1} />,
-    );
-
-    const row = screen.getByRole("button", { name: /Row from payload/ });
 
     // The repeat carries button semantics but none of dnd-kit's keyboard
     // listeners, so Space has to be handled for it to activate like one.
@@ -512,7 +437,9 @@ describe("TaskRow", () => {
       />,
     );
 
-    const toggle = screen.getByLabelText("tasks:listView.collapseSubtasks");
+    const toggle = screen.getByLabelText(
+      "tasks:listView.collapseSubtasks Row from payload",
+    );
     expect(toggle).toHaveAttribute("aria-expanded", "true");
   });
 });

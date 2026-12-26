@@ -122,21 +122,6 @@ describe("user WebSocket lifecycle", () => {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });
-  it("refreshes only the changed workspace's label choices", () => {
-    renderHook(useUserWebSocket);
-    act(() =>
-      TestSocket.instances[0].onmessage?.({
-        data: JSON.stringify({
-          type: "WORKSPACE_LABELS_UPDATED",
-          workspaceId: "workspace",
-        }),
-      }),
-    );
-    expect(client.invalidateQueries).toHaveBeenCalledExactlyOnceWith({
-      queryKey: ["labels", "workspace"],
-    });
-  });
-
   it.each([
     { kind: "catalog", queryKey: ["labels", "workspace"] },
     {
@@ -206,7 +191,6 @@ describe("user WebSocket lifecycle", () => {
     expect(auth.notify).toHaveBeenCalledWith("$listOrg");
   });
   it.each([
-    "/dashboard/settings/workspace/general",
     "/dashboard/settings/workspace/roles",
     "/dashboard/settings/projects/general",
   ])("redirects a revoked active workspace from %s", (path) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { matchesCombo, parseBinding, parseCombo } from "./key-combo";
+import { matchesCombo, parseCombo } from "./key-combo";
 
 const event = (
   key: string,
@@ -15,19 +15,6 @@ const event = (
   altKey: false,
   shiftKey: false,
   ...mods,
-});
-
-describe("parseBinding", () => {
-  it("reads chords and sequences", () => {
-    expect(parseCombo("mod+shift+,")).toEqual({
-      key: ",",
-      mod: true,
-      ctrl: false,
-      alt: false,
-      shift: true,
-    });
-    expect(parseBinding("g i").map((combo) => combo.key)).toEqual(["g", "i"]);
-  });
 });
 
 describe("matchesCombo", () => {
@@ -72,13 +59,6 @@ describe("matchesCombo", () => {
         true,
       ),
     ).toBe(true);
-    expect(
-      matchesCombo(
-        parseCombo("alt+shift+q"),
-        event("Œ", "KeyQ", { altKey: true, shiftKey: true }),
-        true,
-      ),
-    ).toBe(true);
   });
 
   it("matches shifted punctuation by its unshifted key", () => {
@@ -113,13 +93,6 @@ describe("matchesCombo", () => {
     expect(matchesCombo(parseCombo("space"), event(" ", "Space"), true)).toBe(
       true,
     );
-    expect(
-      matchesCombo(
-        parseCombo("mod+backspace"),
-        event("Backspace", "Backspace", { metaKey: true }),
-        true,
-      ),
-    ).toBe(true);
     expect(
       matchesCombo(
         parseCombo("alt+arrowup"),

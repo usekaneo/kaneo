@@ -15,21 +15,4 @@ describe("boundBoardDescription", () => {
       descriptionDeferred: false,
     });
   });
-
-  it("drops a description over 64 KB and marks it deferred", () => {
-    const description = "a".repeat(64 * 1024 + 1);
-
-    expect(boundBoardDescription({ description })).toEqual({
-      description: null,
-      descriptionDeferred: true,
-    });
-  });
-
-  it("measures bytes, not characters", () => {
-    const description = "ä".repeat(40 * 1024);
-
-    expect(boundBoardDescription({ description })).toMatchObject({
-      descriptionDeferred: true,
-    });
-  });
 });

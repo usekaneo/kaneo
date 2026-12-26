@@ -56,7 +56,7 @@ describe("useTaskCustomFields", () => {
       useTaskCustomFields("task-1", "project-1"),
     );
     await act(async () => {
-      await result.current.save(field, "Local");
+      await result.current.save(field, "  Local  ");
     });
     expect(result.current.values.customer).toBe("Local");
     valuesQuery.data = [{ fieldId: "customer", value: "Other tab" }];
@@ -89,17 +89,7 @@ describe("useTaskCustomFields", () => {
     expect(result.current.values.customer).toBe("Latest");
   });
 
-  it("matches the trimmed value persisted by the API", async () => {
-    const { result } = renderHook(() =>
-      useTaskCustomFields("task-1", "project-1"),
-    );
-    await act(async () => {
-      await result.current.save(field, "  Updated  ");
-    });
-    expect(result.current.values.customer).toBe("Updated");
-  });
-
-  it("keeps an unsaved draft visible through an unrelated refresh", async () => {
+  it("keeps a trimmed draft visible through an unrelated refresh", async () => {
     let finish: () => void = () => {};
     mutateAsync.mockReturnValue(
       new Promise<void>((resolve) => {
@@ -110,7 +100,7 @@ describe("useTaskCustomFields", () => {
       useTaskCustomFields("task-1", "project-1"),
     );
     act(() => {
-      void result.current.save(result.current.fields[0], "Globex");
+      void result.current.save(result.current.fields[0], "  Globex  ");
     });
     expect(result.current.values.customer).toBe("Globex");
     expect(mutateAsync).toHaveBeenCalledWith({

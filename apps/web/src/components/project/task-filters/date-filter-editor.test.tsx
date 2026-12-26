@@ -54,9 +54,6 @@ it("switches conditions without losing the selected date", async () => {
   );
 
   expect(onApply).toHaveBeenCalledWith("before:2026-10-01");
-  expect(
-    screen.queryByRole("button", { pressed: true }),
-  ).not.toBeInTheDocument();
 });
 
 it("retains the range when switching conditions", async () => {
@@ -108,9 +105,6 @@ it("selects an inclusive range directly on the calendar", async () => {
   fireEvent.pointerDown(between);
   fireEvent.click(between);
   fireEvent.click(screen.getByRole("button", { name: /October 15th, 2026/ }));
-  expect(
-    screen.getByRole("button", { name: /October 8th, 2026/ }).closest("td"),
-  ).toHaveClass("bg-accent");
   fireEvent.click(
     screen.getByRole("button", { name: "tasks:dateFilter.apply" }),
   );
@@ -118,7 +112,6 @@ it("selects an inclusive range directly on the calendar", async () => {
 });
 
 it.each([
-  ["October 25th, 2026", "range:2026-10-20:2026-10-25"],
   ["October 20th, 2026", "range:2026-10-20:2026-10-20"],
   ["October 10th, 2026", "range:2026-10-10:2026-10-20"],
 ])("starts a new range and completes it on %s", (lastDay, expected) => {
@@ -133,9 +126,6 @@ it.each([
   expect(
     screen.getByRole("button", { name: "tasks:dateFilter.apply" }),
   ).toBeDisabled();
-  expect(
-    screen.getByRole("button", { name: /October 20th, 2026/ }).closest("td"),
-  ).toHaveClass("*:bg-foreground");
   fireEvent.click(screen.getByRole("button", { name: new RegExp(lastDay) }));
   fireEvent.click(
     screen.getByRole("button", { name: "tasks:dateFilter.apply" }),

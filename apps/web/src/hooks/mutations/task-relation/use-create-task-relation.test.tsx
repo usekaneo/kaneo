@@ -36,14 +36,12 @@ describe("useCreateTaskRelation", () => {
       ),
     });
     await act(async () => {
-      await expect(
-        result.current.mutateAsync({
-          sourceTaskId: "parent",
-          targetTaskId: "child",
-          relationType: "subtask",
-          confirmExisting: true,
-        }),
-      ).resolves.toEqual(saved);
+      await result.current.mutateAsync({
+        sourceTaskId: "parent",
+        targetTaskId: "child",
+        relationType: "subtask",
+        confirmExisting: true,
+      });
     });
     expect(client.getQueryState(boardKey)?.isInvalidated).toBe(true);
     expect(client.getQueryState(childBoardKey)?.isInvalidated).toBe(true);

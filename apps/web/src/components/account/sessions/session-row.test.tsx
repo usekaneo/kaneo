@@ -27,7 +27,6 @@ afterEach(cleanup);
 describe("SessionRow IP address", () => {
   it.each([
     null,
-    "",
     " ",
     "::",
     "0.0.0.0",

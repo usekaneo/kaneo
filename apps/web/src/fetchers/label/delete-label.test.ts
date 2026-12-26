@@ -62,7 +62,7 @@ describe("resumable label deletion client", () => {
     );
   });
 
-  it("surfaces an interrupted operation and resumes with the same label ID on retry", async () => {
+  it("surfaces network failures after a completed batch", async () => {
     request
       .mockResolvedValueOnce(
         Response.json({ ...root, pendingDeletion: true }, { status: 202 }),
@@ -71,9 +71,6 @@ describe("resumable label deletion client", () => {
     await expect(deleteLabel({ id: root.id })).rejects.toThrow(
       "Network unavailable",
     );
-    request.mockResolvedValueOnce(Response.json(root));
-    await expect(deleteLabel({ id: root.id })).resolves.toEqual(root);
-    expect(request).toHaveBeenLastCalledWith({ param: { id: root.id } });
   });
 
   it("backs off when busy and stops after five retries", async () => {

@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import {
   afterEach,
+  beforeAll,
   beforeEach,
   describe,
   expect,
@@ -8,6 +9,7 @@ import {
   vi,
 } from "vite-plus/test";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { preloadNamespaces } from "@/lib/i18n";
 import { TaskProgressBadges } from "./task-progress-badges";
 
 const preferences = vi.hoisted(() => ({ showTaskItemCounts: true }));
@@ -15,13 +17,8 @@ vi.mock("@/store/user-preferences", () => ({
   useUserPreferencesStore: (select: (state: typeof preferences) => boolean) =>
     select(preferences),
 }));
-vi.mock("react-i18next", () => ({
-  useTranslation: () => ({
-    t: (key: string, values: { completed: number; total: number }) =>
-      `${values.completed} of ${values.total} ${key.includes("subtasks") ? "subtasks" : "checklist items"} completed`,
-  }),
-}));
 
+beforeAll(() => preloadNamespaces("en-US"));
 afterEach(cleanup);
 
 beforeEach(() => {
@@ -45,9 +42,7 @@ describe("TaskProgressBadges", () => {
       name: "1 of 3 checklist items completed",
     });
     expect(subtasks).toHaveTextContent("2/2");
-    expect(subtasks).toHaveClass("text-success-foreground");
     expect(checklist).toHaveTextContent("1/3");
-    expect(checklist).not.toHaveClass("text-success-foreground");
   });
 
   it("shows subtasks when description checklist counts are disabled", () => {
@@ -111,7 +106,7 @@ it.each([
   { description: "- [x] Truncated", descriptionDeferred: true },
   { description: "- [x] One\n".repeat(10000), descriptionDeferred: false },
 ])(
-  "does not show partial checklist counts for bounded descriptions",
+  "hides partial checklist counts when descriptionDeferred=$descriptionDeferred",
   (task) => {
     render(
       <TaskProgressBadges

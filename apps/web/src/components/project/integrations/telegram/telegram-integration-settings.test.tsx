@@ -25,7 +25,6 @@ const mocks = vi.hoisted(() => ({
     isRefetching: false,
   },
   saveIntegration: vi.fn(),
-  deleteIntegration: vi.fn(),
 }));
 
 vi.mock("react-i18next", () => ({
@@ -40,7 +39,7 @@ vi.mock(
 vi.mock("@/hooks/mutations/use-delivery-actions", () => ({
   useDeliveryActions: () => ({
     saveIntegration: mocks.saveIntegration,
-    deleteIntegration: mocks.deleteIntegration,
+    deleteIntegration: vi.fn(),
     isBusy: false,
     isDeleting: false,
   }),
@@ -54,15 +53,9 @@ describe("TelegramIntegrationSettings", () => {
   afterEach(cleanup);
 
   beforeEach(() => {
-    mocks.query = {
-      data: null,
-      isLoading: false,
-      error: null,
-      refetch: vi.fn(),
-      isRefetching: false,
-    };
-    mocks.saveIntegration.mockReset().mockResolvedValue(undefined);
-    mocks.deleteIntegration.mockReset().mockResolvedValue(undefined);
+    mocks.query.data = null;
+    mocks.query.error = null;
+    vi.clearAllMocks();
   });
 
   it("shows a retryable error when the settings fail to load", () => {
@@ -97,10 +90,11 @@ describe("TelegramIntegrationSettings", () => {
     expect(mocks.saveIntegration).not.toHaveBeenCalled();
   });
 
-  it("keeps the saved bot token when the field is left empty", async () => {
+  it("edits the chat without resending the stored token or server", async () => {
     mocks.query.data = {
       id: "integration-1",
       projectId: "project-1",
+      serverUrl: "https://tg.example.com",
       chatId: "-1001234567890",
       threadId: 7,
       chatLabel: "Engineering",
@@ -113,11 +107,13 @@ describe("TelegramIntegrationSettings", () => {
     };
     render(<TelegramIntegrationSettings projectId="project-1" />);
 
-    expect(
-      screen.getByLabelText("settings:telegramIntegration.botTokenLabel"),
-    ).toHaveAttribute(
-      "placeholder",
-      "settings:telegramIntegration.botTokenSavedPlaceholder",
+    fireEvent.change(
+      screen.getByLabelText("settings:telegramIntegration.serverUrlLabel"),
+      { target: { value: "https://tg.example.com/" } },
+    );
+    fireEvent.change(
+      screen.getByLabelText("settings:telegramIntegration.chatIdLabel"),
+      { target: { value: "other-chat" } },
     );
     fireEvent.click(
       screen.getByRole("button", {
@@ -130,7 +126,7 @@ describe("TelegramIntegrationSettings", () => {
         kind: "update",
         json: {
           botToken: undefined,
-          chatId: "-1001234567890",
+          chatId: "other-chat",
           threadId: 7,
           chatLabel: "Engineering",
           events: toChatEvents(),

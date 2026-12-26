@@ -265,31 +265,19 @@ describe("UserManagementPanel", () => {
     expect(lastPageArgument()).toBe(0);
   });
 
-  it("treats a comma-separated role containing admin as an instance admin", () => {
-    useAdminUsersMock.mockReturnValue(
-      success(1, [user({ role: "user,admin" })]),
-    );
-    render(<UserManagementPanel />);
-
-    const badges = screen.getAllByText("settings:adminUsers.roles.admin");
-    expect(badges.length).toBeGreaterThan(0);
-    for (const badge of badges) {
-      expect(badge.closest('[data-slot="badge"]')).not.toBeNull();
-    }
-
-    const trigger = openEditDialog();
-    expect(trigger.textContent).toContain("settings:adminUsers.roles.admin");
-    expect(trigger.textContent).not.toContain("settings:adminUsers.roles.user");
-  });
-
-  it("omits the role when a multi-role account is edited without changing it", async () => {
+  it("shows a multi-role admin and omits the role on an unchanged edit", async () => {
     vi.useRealTimers();
     useAdminUsersMock.mockReturnValue(
       success(1, [user({ role: "user,admin" })]),
     );
     render(<UserManagementPanel />);
 
-    openEditDialog();
+    expect(
+      screen.getAllByText("settings:adminUsers.roles.admin").length,
+    ).toBeGreaterThan(0);
+    const trigger = openEditDialog();
+    expect(trigger.textContent).toContain("settings:adminUsers.roles.admin");
+    expect(trigger.textContent).not.toContain("settings:adminUsers.roles.user");
     submitEdit();
 
     await waitFor(() => expect(updateUserMock).toHaveBeenCalledTimes(1));

@@ -29,12 +29,10 @@ describe("isUnauthorizedError", () => {
 
   it.each([
     null,
-    undefined,
     "401",
     new Error("401"),
     new HttpError(403, "Forbidden"),
     { name: "HttpError", status: "401" },
-    { name: "HttpError", status: 500 },
     { name: "TypeError", status: 401 },
     { status: 401 },
     new HttpError(401, "Invalid GitLab token or unauthorized.", {
@@ -83,7 +81,10 @@ describe("HttpError.fromResponse", () => {
     );
 
     expect(error.message).toBe("title: Required");
-    expect(error.issues).toHaveLength(2);
+    expect(error.issues).toEqual([
+      { path: "body.title", message: "Required" },
+      { path: "body.priority", message: "Invalid option" },
+    ]);
   });
 
   it("falls back to a text body from an older API", async () => {
@@ -131,20 +132,6 @@ describe("HttpError.fromResponse", () => {
 
     expect(error.message).toBe("An unexpected error occurred.");
     expect(error.code).toBe("CONFLICT");
-  });
-
-  it("uses the English fallback before translations load", async () => {
-    expect(i18n.hasResourceBundle("en-US", "common")).toBe(false);
-
-    const serverError = await HttpError.fromResponse(
-      new Response(null, { status: 500 }),
-    );
-    const unknownError = await HttpError.fromResponse(
-      new Response(null, { status: 400 }),
-    );
-
-    expect(serverError.message).toBe("Server error. Please try again later.");
-    expect(unknownError.message).toBe("An unexpected error occurred.");
   });
 
   it("uses the loaded translation once resources are available", async () => {

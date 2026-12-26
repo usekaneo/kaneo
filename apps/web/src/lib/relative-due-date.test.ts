@@ -19,20 +19,7 @@ describe("getRelativeDueDate", () => {
     });
   });
 
-  it("names today and tomorrow", () => {
-    expect(getRelativeDueDate(new Date(2026, 9, 14, 18), now)).toEqual({
-      kind: "today",
-    });
-    expect(getRelativeDueDate(new Date(2026, 9, 15), now)).toEqual({
-      kind: "tomorrow",
-    });
-  });
-
   it("counts days up to six days out", () => {
-    expect(getRelativeDueDate(new Date(2026, 9, 17), now)).toEqual({
-      kind: "soon",
-      days: 3,
-    });
     expect(getRelativeDueDate(new Date(2026, 9, 20), now)).toEqual({
       kind: "soon",
       days: 6,

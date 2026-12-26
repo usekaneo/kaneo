@@ -111,21 +111,17 @@ describe("API keys list", () => {
     ).toHaveLength(1);
   });
 
-  it("shows skeleton rows while loading and an empty state with a create action", () => {
+  it("shows the empty state only after the key list loads", () => {
     m.isPending = true;
-    const { unmount } = render(<ApiKeysSettings />);
-    expect(screen.getAllByTestId("settings-row-skeleton")).toHaveLength(2);
-    unmount();
+    const { rerender } = render(<ApiKeysSettings />);
+    expect(screen.queryByText("settings:developerPage.emptyTitle")).toBeNull();
 
     m.isPending = false;
     m.keys = [];
-    render(<ApiKeysSettings />);
+    rerender(<ApiKeysSettings />);
     expect(
       screen.getByText("settings:developerPage.emptyTitle"),
     ).toBeInTheDocument();
-    expect(
-      screen.getAllByRole("button", { name: "settings:developerPage.newKey" }),
-    ).toHaveLength(2);
   });
 
   it("deletes a key only after confirmation", async () => {
@@ -148,10 +144,7 @@ describe("API keys list", () => {
       }),
     );
     await waitFor(() => expect(m.remove).toHaveBeenCalledWith("cli"));
-    expect(m.success).toHaveBeenCalledWith(
-      "settings:apiKey.table.toastDeleted",
-      { icon: expect.anything() },
-    );
+    expect(m.success).toHaveBeenCalledOnce();
   });
 });
 
@@ -207,10 +200,7 @@ describe("creating API keys", () => {
       }),
     );
 
-    expect(
-      await screen.findByText("settings:apiKey.createdModal.title"),
-    ).toBeInTheDocument();
-    expect(screen.getByText("kn_secret")).toBeInTheDocument();
+    expect(await screen.findByText("kn_secret")).toBeInTheDocument();
     const done = screen.getByRole("button", {
       name: "settings:apiKey.createdModal.done",
     });

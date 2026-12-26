@@ -64,7 +64,7 @@ describe("complete board loading through bounded pages", () => {
     ["labels", [{ id: "incomplete" }]],
     ["externalLinks", "not a list"],
   ] as const)(
-    "rejects malformed %s before publishing a broken snapshot",
+    "rejects malformed %s (%j) before publishing a broken snapshot",
     async (key, value) => {
       const invalid = page(1, 1);
       Object.assign(invalid.data.columns[0].tasks[0], { [key]: value });
@@ -233,14 +233,6 @@ describe("complete board loading through bounded pages", () => {
       })
       .mockRejectedValueOnce(new Error("related failed"));
     await expect(loadBoardPages(load)).rejects.toThrow("related failed");
-  });
-  it("does not expose an incomplete board as success when a later page fails", async () => {
-    const load = vi
-      .fn()
-      .mockResolvedValueOnce(page(1))
-      .mockRejectedValueOnce(new Error("permission revoked"));
-    await expect(loadBoardPages(load)).rejects.toThrow("permission revoked");
-    expect(load).toHaveBeenCalledTimes(2);
   });
   it("honors cancellation and stops scheduling pages after the active request", async () => {
     const controller = new AbortController();

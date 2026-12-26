@@ -170,52 +170,44 @@ it.each(["private", "public"])(
   },
 );
 
-it.each(["create", "delete", "move", "edit"])(
-  "replays a local %s invalidation after initial pagination",
-  async (operation) => {
-    let finish!: (value: unknown) => void;
-    const stale = {
-      id: "initial",
-      columns: [{ tasks: [{ id: "old", title: "Before" }] }],
-    };
-    const current = {
-      id: "initial",
-      columns: [
-        {
-          tasks:
-            operation === "delete" || operation === "move"
-              ? []
-              : [
-                  {
-                    id: operation === "create" ? "new" : "old",
-                    title: "After",
-                  },
-                ],
-        },
-      ],
-    };
-    getTasks
-      .mockImplementationOnce((_id, _signal, onProgress) => {
-        onProgress(stale);
-        return new Promise((resolve) => {
-          finish = resolve;
-        });
-      })
-      .mockResolvedValue(current);
-    const { result } = renderHook(() => useGetTasks("initial"), {
-      wrapper: Wrapper,
-    });
-    await waitFor(() => expect(result.current.data).toEqual(stale));
-    expect(queryClient.getQueryData(["tasks", "initial"])).toBeUndefined();
-    act(() => {
-      for (let count = 0; count < 20; count++)
-        void queryClient.invalidateQueries({ queryKey: ["tasks", "initial"] });
-    });
-    act(() => finish(stale));
-    await waitFor(() => expect(result.current.data).toEqual(current));
-    expect(getTasks).toHaveBeenCalledTimes(2);
-  },
-);
+it("coalesces repeated invalidations during initial pagination into one refetch", async () => {
+  let finish!: (value: unknown) => void;
+  const stale = {
+    id: "initial",
+    columns: [
+      { id: "todo", tasks: [{ id: "old", title: "Before" }] },
+      { id: "done", tasks: [{ id: "removed" }] },
+    ],
+  };
+  const current = {
+    id: "initial",
+    columns: [
+      { id: "todo", tasks: [{ id: "old", title: "After" }] },
+      { id: "done", tasks: [] },
+    ],
+  };
+  getTasks
+    .mockImplementationOnce((_id, _signal, onProgress) => {
+      onProgress(stale);
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    })
+    .mockResolvedValue(current);
+  const { result } = renderHook(() => useGetTasks("initial"), {
+    wrapper: Wrapper,
+  });
+  await waitFor(() => expect(result.current.data).toEqual(stale));
+  expect(queryClient.getQueryData(["tasks", "initial"])).toBeUndefined();
+  act(() => {
+    for (let count = 0; count < 20; count++)
+      void queryClient.invalidateQueries({ queryKey: ["tasks", "initial"] });
+  });
+  act(() => finish(stale));
+  await waitFor(() => expect(result.current.data).toEqual(current));
+  expect(getTasks).toHaveBeenCalledTimes(2);
+});
+
 it("does not restart a cancelled initial board after a queued local invalidation", async () => {
   let finish!: (value: unknown) => void;
   getTasks.mockImplementationOnce(

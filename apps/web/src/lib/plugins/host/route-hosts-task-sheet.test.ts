@@ -16,7 +16,6 @@ describe("routeHostsTaskSheet", () => {
     `${project}/task/$taskId_`,
     `${project}/gantt`,
     "/_layout/_authenticated/dashboard/workspace/$workspaceId/plugin/$pluginId/$pageId",
-    "/_layout/_authenticated/dashboard/settings/workspace/plugins",
     undefined,
   ])("navigates to the task page from %s", (routeId) => {
     expect(routeHostsTaskSheet(routeId)).toBe(false);

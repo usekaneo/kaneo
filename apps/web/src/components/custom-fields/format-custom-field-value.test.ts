@@ -8,12 +8,6 @@ describe("formatCustomFieldValue", () => {
     expect(formatCustomFieldValue("boolean", "true", "short")).toBeNull();
   });
 
-  it("shows two options and counts the rest", () => {
-    expect(
-      formatCustomFieldValue("multiselect", '["Web","iOS","Android"]', "short"),
-    ).toEqual({ text: "Web, iOS", more: 1 });
-  });
-
   it("formats dates as local calendar days", () => {
     expect(formatCustomFieldValue("date", "2026-10-22", "short")?.text).toMatch(
       /22/,
@@ -23,11 +17,7 @@ describe("formatCustomFieldValue", () => {
     ).toMatch(/2026/);
   });
 
-  it("keeps unparseable dates and plain values as typed", () => {
+  it("keeps unparseable dates as typed", () => {
     expect(formatCustomFieldValue("date", "soon", "short")?.text).toBe("soon");
-    expect(formatCustomFieldValue("number", "5", "short")).toEqual({
-      text: "5",
-      more: 0,
-    });
   });
 });

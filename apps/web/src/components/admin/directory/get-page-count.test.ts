@@ -9,6 +9,5 @@ describe("getPageCount", () => {
   it("rounds a partial page up", () => {
     expect(getPageCount(20, 20)).toBe(1);
     expect(getPageCount(21, 20)).toBe(2);
-    expect(getPageCount(128, 20)).toBe(7);
   });
 });

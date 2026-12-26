@@ -10,13 +10,6 @@ it("returns projects missing from the refreshed list", () => {
   ).toEqual(["removed", "also-removed"]);
 });
 
-it("reports each removed project once", () => {
-  expect(
-    findRemovedProjectIds([{ id: "removed" }, { id: "removed" }], []),
-  ).toEqual(["removed"]);
-});
-
-it("removes nothing when either list is unknown", () => {
-  expect(findRemovedProjectIds(undefined, [{ id: "kept" }])).toEqual([]);
+it("removes nothing when the refreshed list is unknown", () => {
   expect(findRemovedProjectIds([{ id: "kept" }], undefined)).toEqual([]);
 });

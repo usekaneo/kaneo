@@ -170,28 +170,12 @@ describe("Telegram server URL", () => {
     await waitFor(() =>
       expect(saveIntegration).toHaveBeenCalledWith({
         kind: "update",
-        json: expect.objectContaining({ botToken: token, serverUrl: null }),
-      }),
-    );
-  });
-
-  it("saves other changes without the token while the server stays the same", async () => {
-    state.integration = connected;
-    render(<TelegramIntegrationSettings projectId="project-1" />);
-    type("chatIdLabel", "other-chat");
-    submit("saveChanges");
-
-    await waitFor(() =>
-      expect(saveIntegration).toHaveBeenCalledWith({
-        kind: "update",
         json: expect.objectContaining({
-          botToken: undefined,
-          chatId: "other-chat",
+          botToken: token,
+          serverUrl: null,
+          expectedServerUrl: connected.serverUrl,
         }),
       }),
-    );
-    expect(saveIntegration.mock.calls[0][0].json).not.toHaveProperty(
-      "serverUrl",
     );
   });
 });

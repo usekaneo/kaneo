@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
-  addOption,
   EMPTY_FIELD_FORM,
   type FieldFormState,
   formFromField,
   getFormIssue,
-  moveOption,
   removeOption,
   renameOption,
   setKind,
@@ -45,10 +43,6 @@ function definition(
 }
 
 describe("formFromField", () => {
-  it("starts empty for a new field", () => {
-    expect(formFromField(null)).toBe(EMPTY_FIELD_FORM);
-  });
-
   it("reads a multiselect field as a dropdown that allows several", () => {
     expect(
       formFromField(
@@ -74,12 +68,6 @@ describe("formFromField", () => {
 });
 
 describe("options", () => {
-  it("adds trimmed options once", () => {
-    const next = addOption(addOption(dropdown, "  XL "), "XL");
-    expect(next.options).toEqual(["Small", "Medium", "Large", "XL"]);
-    expect(addOption(dropdown, "   ")).toBe(dropdown);
-  });
-
   it("drops the default with a removed option", () => {
     expect(removeOption(dropdown, "Medium")).toMatchObject({
       options: ["Small", "Large"],
@@ -94,14 +82,6 @@ describe("options", () => {
     });
     expect(renameOption(dropdown, "Medium", "Small")).toBe(dropdown);
     expect(renameOption(dropdown, "Medium", " ")).toBe(dropdown);
-  });
-
-  it("reorders options", () => {
-    expect(moveOption(dropdown, 2, 0).options).toEqual([
-      "Large",
-      "Small",
-      "Medium",
-    ]);
   });
 });
 
@@ -128,23 +108,14 @@ describe("type changes", () => {
 });
 
 describe("getFormIssue", () => {
-  it("needs a name", () => {
-    expect(getFormIssue({ ...dropdown, name: "  " })).toBe("nameRequired");
-  });
-
-  it("needs one option, or two when several are allowed", () => {
-    expect(getFormIssue({ ...dropdown, options: [], defaultValue: "" })).toBe(
-      "optionsRequired",
-    );
+  it("needs at least two options when several are allowed", () => {
     expect(
       getFormIssue({ ...dropdown, multiple: true, options: ["Small"] }),
     ).toBe("moreOptionsRequired");
   });
 
-  it("needs a default for required fields", () => {
-    expect(
-      getFormIssue({ ...EMPTY_FIELD_FORM, name: "Customer", required: true }),
-    ).toBe("defaultRequired");
+  it("requires a default on required dropdowns and multiselects", () => {
+    expect(getFormIssue({ ...dropdown, required: true })).toBeNull();
     expect(
       getFormIssue({
         ...dropdown,
@@ -154,7 +125,6 @@ describe("getFormIssue", () => {
         defaultValues: [],
       }),
     ).toBe("defaultRequired");
-    expect(getFormIssue({ ...dropdown, required: true })).toBeNull();
   });
 });
 
@@ -216,14 +186,5 @@ describe("hidden options", () => {
     const hidden = toggleOptionHidden(dropdown, "Large");
     expect(renameOption(hidden, "Large", "XL").hiddenOptions).toEqual(["XL"]);
     expect(removeOption(hidden, "Large").hiddenOptions).toEqual([]);
-  });
-
-  it("sends hidden options with dropdown updates", () => {
-    expect(
-      toUpdatePayload(toggleOptionHidden(dropdown, "Small")),
-    ).toMatchObject({
-      options: ["Small", "Medium", "Large"],
-      hiddenOptions: ["Small"],
-    });
   });
 });

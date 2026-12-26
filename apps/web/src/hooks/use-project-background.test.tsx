@@ -44,11 +44,14 @@ describe("useProjectBackground", () => {
     { projectId: undefined, backgroundVersion: "v1", viewMode: "board" },
     { projectId: "project-1", backgroundVersion: null, viewMode: "board" },
     { projectId: "project-1", backgroundVersion: "v1", viewMode: "list" },
-  ] as const)("returns null when the background is not applicable", (props) => {
-    const { result } = renderHook(() => useProjectBackground(props));
+  ] as const)(
+    "omits the $viewMode background for project $projectId at version $backgroundVersion",
+    (props) => {
+      const { result } = renderHook(() => useProjectBackground(props));
 
-    expect(result.current).toBeNull();
-  });
+      expect(result.current).toBeNull();
+    },
+  );
 
   it("reacts to the background visibility preference", () => {
     const { result, rerender } = renderHook(() =>

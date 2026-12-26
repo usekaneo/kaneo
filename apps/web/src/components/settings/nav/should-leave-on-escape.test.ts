@@ -61,18 +61,10 @@ describe("shouldLeaveOnEscape", () => {
     expect(shouldLeaveOnEscape(escapeFrom(document.body), document)).toBe(true);
   });
 
-  it("leaves Escape to open dialogs and popups", () => {
+  it("leaves Escape to a dialog identified by its role", () => {
     const dialog = document.createElement("div");
     dialog.setAttribute("role", "dialog");
     document.body.append(dialog);
-    expect(shouldLeaveOnEscape(escapeFrom(document.body), document)).toBe(
-      false,
-    );
-
-    dialog.remove();
-    const popup = document.createElement("div");
-    popup.dataset.slot = "select-popup";
-    document.body.append(popup);
     expect(shouldLeaveOnEscape(escapeFrom(document.body), document)).toBe(
       false,
     );
@@ -109,12 +101,11 @@ describe("shouldLeaveOnEscape", () => {
     expect(shouldLeaveOnEscape(escapeFrom(document.body), document)).toBe(true);
   });
 
-  it("ignores popups that stay mounted after closing", () => {
+  it("ignores a mounted popup inside a hidden container", () => {
     const positioner = document.createElement("div");
     positioner.hidden = true;
     const popup = document.createElement("div");
     popup.dataset.slot = "select-popup";
-    popup.setAttribute("data-closed", "");
     positioner.append(popup);
     document.body.append(positioner);
 

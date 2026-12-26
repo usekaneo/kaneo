@@ -140,9 +140,10 @@ describe("label sorting", () => {
   );
 
   it("reorders task badges when the app language changes with the same labels", async () => {
+    const chipLabels = [...labels];
     const { container } = render(
       <LabelChips
-        task={{ labels: [...labels] } as Task}
+        task={{ labels: chipLabels } as Task}
         workspaceId="workspace"
         max={3}
       />,
@@ -165,10 +166,6 @@ describe("label sorting", () => {
       await i18n.changeLanguage("en-US");
     });
     expect(displayedNames()).toEqual(["Äpple", "Apple", "Zebra"]);
-    expect(labels.map((label) => label.name)).toEqual([
-      "Äpple",
-      "Zebra",
-      "Apple",
-    ]);
+    expect(chipLabels).toEqual(labels);
   });
 });

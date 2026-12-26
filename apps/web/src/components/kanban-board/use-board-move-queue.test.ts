@@ -34,7 +34,7 @@ it("preserves the order and exact placement of quick follow-up drops", () => {
   expect(onCancel).not.toHaveBeenCalled();
 });
 
-it("waits for each save even before the mutation's pending state renders", () => {
+it("starts the first drop synchronously and waits for its save before the next", () => {
   const onMove = vi.fn();
   const { result } = renderHook(() =>
     useBoardMoveQueue({
@@ -47,6 +47,7 @@ it("waits for each save even before the mutation's pending state renders", () =>
   );
   act(() => {
     result.current.queueMove({ activeId: "a", overId: "b" });
+    expect(onMove).toHaveBeenCalledOnce();
     result.current.queueMove({ activeId: "c", overId: "d" });
   });
   expect(onMove).toHaveBeenCalledOnce();
@@ -72,23 +73,6 @@ it("drops queued moves when a save fails", () => {
   act(() => onMove.mock.calls[0][1](true));
   expect(onMove).toHaveBeenCalledOnce();
   expect(result.current.pendingMoves).toEqual([]);
-});
-
-it("applies an idle drop synchronously before the drag preview is cleared", () => {
-  const onMove = vi.fn();
-  const { result } = renderHook(() =>
-    useBoardMoveQueue({
-      projectId: "p",
-      waiting: false,
-      disabled: false,
-      onMove,
-      onCancel: vi.fn(),
-    }),
-  );
-  act(() => {
-    result.current.queueMove({ activeId: "a", overId: "b" });
-    expect(onMove).toHaveBeenCalledOnce();
-  });
 });
 
 it.each(["disabled", "project"] as const)(

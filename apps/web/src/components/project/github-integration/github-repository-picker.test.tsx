@@ -101,17 +101,12 @@ describe("GitHub repository picker", () => {
   it("loads more pages on demand and keeps earlier results", async () => {
     m.list
       .mockResolvedValueOnce(
-        result(["first"], { installationPage: 2, repositoryPage: 1 }),
+        result(["first", "shared"], { installationPage: 2, repositoryPage: 1 }),
       )
-      .mockResolvedValueOnce(result(["second"], null, 10));
+      .mockResolvedValueOnce(result(["shared", "second"], null, 1));
     show();
     await screen.findByText("owner/first");
     expect(m.list).toHaveBeenCalledTimes(1);
-    expect(m.list).toHaveBeenLastCalledWith(
-      "project",
-      { installationPage: 1, repositoryPage: 1 },
-      undefined,
-    );
     fireEvent.click(
       screen.getByRole("button", {
         name: "settings:repositoryBrowser.loadMore",
@@ -119,6 +114,7 @@ describe("GitHub repository picker", () => {
     );
     await screen.findByText("owner/second");
     expect(screen.getByText("owner/first")).toBeInTheDocument();
+    expect(screen.getByText("owner/shared")).toBeInTheDocument();
     expect(m.list).toHaveBeenLastCalledWith(
       "project",
       { installationPage: 2, repositoryPage: 1 },

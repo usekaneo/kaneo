@@ -59,7 +59,7 @@ export type SharedModuleShim = {
   source: string;
 };
 
-export function sharedModuleFileName(specifier: string): string {
+function sharedModuleFileName(specifier: string): string {
   return `${specifier.replace(/^@/, "").replace(/[^A-Za-z0-9]+/g, "-")}.js`;
 }
 

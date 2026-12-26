@@ -1,11 +1,8 @@
-import { act, renderHook } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vite-plus/test";
+import { renderHook } from "@testing-library/react";
+import { expect, it, vi } from "vite-plus/test";
 import type { ProjectWithTasks } from "@/types/project";
 import type Task from "@/types/task";
-import {
-  useProjectTaskView,
-  type TaskViewScope,
-} from "./use-project-task-view";
+import { useProjectTaskView } from "./use-project-task-view";
 
 const state = vi.hoisted(() => ({ includeSubtasks: false }));
 vi.mock("react-i18next", async (importOriginal) => ({
@@ -20,9 +17,6 @@ vi.mock("@/hooks/use-task-filters-with-labels-support", () => ({
     includeSubtasks: state.includeSubtasks,
     filters: { priority: ["high"] },
     filteredProject: null,
-    toggleFilter: vi.fn(),
-    updateFilter: vi.fn(),
-    setNegated: vi.fn(),
   }),
 }));
 vi.mock("@/components/project/task-filters/use-task-filter-options", () => ({
@@ -33,9 +27,6 @@ vi.mock("@/components/project/task-filters/use-task-filter-options", () => ({
     usedCustomFieldValues: {},
   }),
 }));
-afterEach(() => {
-  state.includeSubtasks = false;
-});
 
 const task = (id: string, priority: string, isSubtask = false) =>
   ({
@@ -47,55 +38,44 @@ const task = (id: string, priority: string, isSubtask = false) =>
     userId: "member",
     labels: [{ id: "label", name: "Label", color: "red" }],
   }) as Task;
-const tasks = (prefix: string) => [
-  task(`${prefix}-parent`, "high"),
-  task(`${prefix}-other`, "low"),
-  task(`${prefix}-child`, "high", true),
-];
 const project = {
   id: "project",
   columns: [
-    { id: "todo", name: "Todo", isFinal: false, tasks: tasks("board") },
+    {
+      id: "todo",
+      name: "Todo",
+      isFinal: false,
+      tasks: [task("parent", "high"), task("child", "high", true)],
+    },
   ],
-  plannedTasks: tasks("planned"),
-  archivedTasks: tasks("archived"),
+  plannedTasks: [task("planned", "low")],
+  archivedTasks: [task("archived", "urgent")],
 } as unknown as ProjectWithTasks;
 
-it.each<[TaskViewScope, number]>([
-  ["board", 1],
-  ["backlog", 2],
-  ["schedule", 2],
-])(
-  "counts only displayed task types in %s, independently of selected filters and search",
-  (scope, groups) => {
-    const { result, rerender } = renderHook(() =>
-      useProjectTaskView({
-        project,
-        projectId: "project",
-        workspaceId: "workspace",
-        scope,
-      }),
-    );
-    const count = (subject: string, value: string) =>
-      result.current.subjects
-        .find((item) => item.id === subject)
-        ?.options.find((option) => option.value === value)?.count;
-    expect(count("priority", "high")).toBe(groups);
-    expect(count("priority", "low")).toBe(groups);
-    expect(count("assignee", "member")).toBe(groups * 2);
-    expect(count("labels", "label")).toBe(groups * 2);
-    if (scope !== "backlog") expect(count("status", "todo")).toBe(groups * 2);
-    act(() => result.current.setSearch("nothing matches"));
-    expect(count("priority", "low")).toBe(groups);
-    state.includeSubtasks = true;
-    rerender();
-    expect(count("priority", "high")).toBe(groups * 2);
-    expect(count("priority", "low")).toBe(groups);
-    expect(count("assignee", "member")).toBe(groups * 3);
-    expect(count("labels", "label")).toBe(groups * 3);
-    if (scope !== "backlog") expect(count("status", "todo")).toBe(groups * 3);
-    state.includeSubtasks = false;
-    rerender();
-    expect(count("priority", "high")).toBe(groups);
-  },
-);
+it("counts scheduled tasks independently of the selected priority and respects subtask visibility", () => {
+  const { result, rerender } = renderHook(() =>
+    useProjectTaskView({
+      project,
+      projectId: "project",
+      workspaceId: "workspace",
+      scope: "schedule",
+    }),
+  );
+  const count = (subject: string, value: string) =>
+    result.current.subjects
+      .find((item) => item.id === subject)
+      ?.options.find((option) => option.value === value)?.count;
+  expect(count("priority", "high")).toBe(1);
+  expect(count("priority", "low")).toBe(1);
+
+  state.includeSubtasks = true;
+  rerender();
+  expect(count("priority", "high")).toBe(2);
+  expect(count("assignee", "member")).toBe(3);
+  expect(count("labels", "label")).toBe(3);
+  expect(count("status", "todo")).toBe(3);
+
+  state.includeSubtasks = false;
+  rerender();
+  expect(count("priority", "high")).toBe(1);
+});

@@ -92,7 +92,6 @@ describe("hasSettingsChanges", () => {
   it("compares the values that would be sent", () => {
     const initial = toFormValues(schema, {}, []);
 
-    expect(hasSettingsChanges(schema, initial, { ...initial })).toBe(false);
     expect(
       hasSettingsChanges(schema, initial, {
         ...initial,

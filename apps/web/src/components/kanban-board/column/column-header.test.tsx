@@ -60,20 +60,6 @@ it("prevents archive confirmation while the board is partial and includes hidden
       projectId="p"
       workspaceId="w"
       column={column}
-      archiveTasks={[{ ...column.tasks[0], id: "swap" }]}
-      onCreateTask={vi.fn()}
-    />,
-  );
-  expect(m.archive.disabled).toBe(true);
-  await act(async () => {
-    await m.archive.onConfirm?.();
-  });
-  expect(m.mutate).not.toHaveBeenCalled();
-  rerender(
-    <ColumnHeader
-      projectId="p"
-      workspaceId="w"
-      column={column}
       archiveTasks={column.tasks}
       onCreateTask={vi.fn()}
       disableCollectionActions

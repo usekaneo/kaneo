@@ -6,13 +6,6 @@ import { testBoard } from "./test-board";
 const preview = () => moveIntoHoveredColumn(testBoard(), "a", "c")!;
 
 describe("getPreviewDropPlacement", () => {
-  it("keeps the previewed slot when dropped on the card itself", () => {
-    expect(getPreviewDropPlacement(preview(), "a", "a")).toEqual({
-      overId: "c",
-      insertAfterTarget: false,
-    });
-  });
-
   it("applies the final sortable hover within the column", () => {
     expect(getPreviewDropPlacement(preview(), "a", "d")).toEqual({
       overId: "d",

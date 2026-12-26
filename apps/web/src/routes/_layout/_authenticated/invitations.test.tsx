@@ -6,7 +6,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentType } from "react";
 import {
   afterEach,
   beforeEach,
@@ -121,15 +121,12 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const continueToSetup = () => screen.queryByText("invitations:continueToSetup");
 const skipForNow = () => screen.queryByText("invitations:skipForNow");
 
-// Neither control decides until the one-shot role refresh settles.
-const settled = () => act(async () => {});
-
-async function renderPage(node: ReactNode) {
-  render(node);
-  await settled();
+async function renderPage() {
+  render(<InvitationsPage />);
+  // Wait for the one-shot role refresh before checking either control.
+  await act(async () => {});
 }
 
 describe("InvitationsPage", () => {
@@ -141,7 +138,7 @@ describe("InvitationsPage", () => {
         isError: true,
         refetch,
       });
-      await renderPage(<InvitationsPage />);
+      await renderPage();
       expect(screen.queryByText("invitations:noPendingTitle")).toBeNull();
       fireEvent.click(
         screen.getByRole("button", { name: "common:error.tryAgain" }),
@@ -149,37 +146,26 @@ describe("InvitationsPage", () => {
       expect(refetch).toHaveBeenCalledTimes(1);
     });
 
-    it("offers to continue to setup when creation is open", async () => {
-      await renderPage(<InvitationsPage />);
-
-      expect(continueToSetup()).toBeInTheDocument();
+    it("continues to onboarding when creation is open", async () => {
+      await renderPage();
+      fireEvent.click(
+        screen.getByRole("button", { name: "invitations:continueToSetup" }),
+      );
+      expect(navigate).toHaveBeenCalledWith({ to: "/onboarding" });
     });
 
-    it("hides it from a restricted user, who has nowhere to continue to", async () => {
+    it("hides setup from a restricted user", async () => {
       config.mockReturnValue({
         data: { disableWorkspaceCreation: true },
         isPending: false,
       });
 
-      await renderPage(<InvitationsPage />);
+      await renderPage();
 
       // The onboarding screen it leads to would only send them back here.
-      expect(continueToSetup()).not.toBeInTheDocument();
-    });
-
-    it("keeps it for an instance admin when creation is restricted", async () => {
-      config.mockReturnValue({
-        data: { disableWorkspaceCreation: true },
-        isPending: false,
-      });
-      getSession.mockResolvedValue({
-        data: { user: { id: "u1", role: "admin" } },
-        error: null,
-      });
-
-      await renderPage(<InvitationsPage />);
-
-      expect(continueToSetup()).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "invitations:continueToSetup" }),
+      ).not.toBeInTheDocument();
     });
   });
 
@@ -195,7 +181,7 @@ describe("InvitationsPage", () => {
       setActive.mockResolvedValue({
         error: { message: "Workspace unavailable" },
       });
-      await renderPage(<InvitationsPage />);
+      await renderPage();
       fireEvent.click(
         screen.getByRole("button", { name: "invitations:accept" }),
       );
@@ -213,7 +199,7 @@ describe("InvitationsPage", () => {
     });
 
     it("declines the invitation without changing the active workspace", async () => {
-      await renderPage(<InvitationsPage />);
+      await renderPage();
       fireEvent.click(
         screen.getByRole("button", { name: "invitations:decline" }),
       );
@@ -244,7 +230,7 @@ describe("InvitationsPage", () => {
           finish = resolve;
         }),
       );
-      await renderPage(<InvitationsPage />);
+      await renderPage();
       const [first, second] = screen.getAllByRole("button", {
         name: "invitations:accept",
       });
@@ -262,7 +248,7 @@ describe("InvitationsPage", () => {
     });
 
     it("offers to skip when creation is open", async () => {
-      await renderPage(<InvitationsPage />);
+      await renderPage();
 
       expect(skipForNow()).toBeInTheDocument();
     });
@@ -273,7 +259,7 @@ describe("InvitationsPage", () => {
         isPending: false,
       });
 
-      await renderPage(<InvitationsPage />);
+      await renderPage();
 
       // Skipping exists to go and create a workspace instead. Restricted,
       // it leads away from the invitation with no way back to it.
@@ -292,7 +278,7 @@ describe("InvitationsPage", () => {
         error: null,
       });
 
-      await renderPage(<InvitationsPage />);
+      await renderPage();
 
       expect(skipForNow()).toBeInTheDocument();
     });
@@ -300,7 +286,7 @@ describe("InvitationsPage", () => {
     it("waits for the config rather than offering a skip it will withdraw", async () => {
       config.mockReturnValue({ data: undefined, isPending: true });
 
-      await renderPage(<InvitationsPage />);
+      await renderPage();
 
       expect(skipForNow()).not.toBeInTheDocument();
     });
@@ -310,7 +296,7 @@ describe("InvitationsPage", () => {
       // has no view to fall back to.
       config.mockReturnValue({ data: undefined, isPending: false });
 
-      await renderPage(<InvitationsPage />);
+      await renderPage();
 
       expect(skipForNow()).toBeInTheDocument();
     });

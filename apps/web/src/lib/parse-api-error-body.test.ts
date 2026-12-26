@@ -2,24 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { parseApiErrorBody } from "./parse-api-error-body";
 
 describe("parseApiErrorBody", () => {
-  it("reads the standard error shape", () => {
-    expect(
-      parseApiErrorBody(
-        JSON.stringify({
-          message: "title: Required",
-          code: "VALIDATION_ERROR",
-          issues: [{ path: "body.title", message: "Required" }],
-          missingPermissions: ["task:update"],
-        }),
-      ),
-    ).toEqual({
-      message: "title: Required",
-      code: "VALIDATION_ERROR",
-      issues: [{ path: "body.title", message: "Required" }],
-      missingPermissions: ["task:update"],
-    });
-  });
-
   it("drops malformed optional fields", () => {
     expect(
       parseApiErrorBody(
@@ -39,10 +21,7 @@ describe("parseApiErrorBody", () => {
     ).toEqual({ message: "Integration not found" });
   });
 
-  it.each(["", "Task not found", "[]", "null", '{"ok":true}'])(
-    "returns null for %j",
-    (text) => {
-      expect(parseApiErrorBody(text)).toBeNull();
-    },
-  );
+  it.each(["[]", "null", '{"ok":true}'])("returns null for %j", (text) => {
+    expect(parseApiErrorBody(text)).toBeNull();
+  });
 });

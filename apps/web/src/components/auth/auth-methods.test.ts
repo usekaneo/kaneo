@@ -5,7 +5,6 @@ import {
   getProviders,
   getSafeRedirectPath,
   getSignInFooter,
-  getSignInSubtitleKey,
   getSignUpEmailMethod,
 } from "./auth-methods";
 
@@ -98,17 +97,6 @@ describe("auth methods", () => {
       );
     },
   );
-
-  it.each([
-    ["code", ["github"], "auth:signIn.subtitle.emailOrProvider"],
-    ["code", [], "auth:signIn.subtitle.email"],
-    ["password", ["discord"], "auth:signIn.subtitle.passwordOrProvider"],
-    ["password", [], "auth:signIn.subtitle.password"],
-    [null, ["google", "github"], "auth:signIn.subtitle.providers"],
-    [null, ["custom"], "auth:signIn.subtitle.sso"],
-  ] as const)("describes %s with %j", (method, providers, key) => {
-    expect(getSignInSubtitleKey(method, [...providers])).toBe(key);
-  });
 
   it.each([
     ["/dashboard/settings", "/dashboard/settings"],

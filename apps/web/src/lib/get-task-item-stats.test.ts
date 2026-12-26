@@ -44,18 +44,13 @@ describe("getTaskItemStats", () => {
     });
   });
 
-  it("supports blockquoted task-list items", () => {
-    expect(getTaskItemStats("> - [x] Quoted item")).toEqual({
-      total: 1,
-      completed: 1,
-    });
-  });
-
-  it("omits counts for huge stored descriptions rather than reporting partial totals", () => {
+  it("omits partial counts just over the card budget", () => {
+    const prefix = "- [x] Real\n";
     expect(
-      getTaskItemStats(`- [x] Real\n${"\n".repeat(10 * 1024 * 1024)}`),
+      getTaskItemStats(
+        prefix + "\n".repeat(MAX_TASK_STATS_CHARS + 1 - prefix.length),
+      ),
     ).toBeNull();
-    expect(getTaskItemStats(" ".repeat(MAX_TASK_STATS_CHARS + 1))).toBeNull();
   });
 
   it("handles the exact budget and CRLF without allocating a line array", () => {

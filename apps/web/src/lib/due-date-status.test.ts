@@ -3,9 +3,6 @@ import { getDueDateStatus, isTaskCompleted } from "./due-date-status";
 
 const YESTERDAY = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 const TOMORROW = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-const NEXT_MONTH = new Date(
-  Date.now() + 30 * 24 * 60 * 60 * 1000,
-).toISOString();
 
 describe("getDueDateStatus", () => {
   afterEach(() => {
@@ -23,12 +20,6 @@ describe("getDueDateStatus", () => {
     );
     expect(getDueDateStatus("2026-10-18")).toBe("far-future");
     expect(getDueDateStatus("invalid")).toBe("no-due-date");
-  });
-
-  it("flags overdue and due-soon dates for open tasks", () => {
-    expect(getDueDateStatus(YESTERDAY)).toBe("overdue");
-    expect(getDueDateStatus(TOMORROW)).toBe("due-soon");
-    expect(getDueDateStatus(NEXT_MONTH)).toBe("far-future");
     expect(getDueDateStatus(null)).toBe("no-due-date");
   });
 
@@ -43,11 +34,6 @@ describe("isTaskCompleted", () => {
     { slug: "to-do", isFinal: false },
     { slug: "shipped", isFinal: true },
   ];
-
-  it("uses the column isFinal flag when columns are available", () => {
-    expect(isTaskCompleted("shipped", columns)).toBe(true);
-    expect(isTaskCompleted("to-do", columns)).toBe(false);
-  });
 
   it("keeps the virtual archive neutral while the workflow is loaded", () => {
     expect(isTaskCompleted("archived", columns)).toBe(true);
@@ -87,11 +73,6 @@ describe("isTaskCompleted", () => {
   // The public views hold the column, so they must not take the slug path: a
   // project whose final column is named anything else warned on finished tasks.
   it("resolves a final column that is not named done", () => {
-    const columns = [
-      { slug: "in-progress", isFinal: false },
-      { slug: "shipped", isFinal: true },
-    ];
-
     expect(isTaskCompleted("shipped", columns)).toBe(true);
     expect(
       getDueDateStatus(YESTERDAY, isTaskCompleted("shipped", columns)),

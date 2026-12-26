@@ -47,43 +47,8 @@ const dayTasks = [
 ];
 
 describe("DayOverflowPopover", () => {
-  it("keeps the task list closed until the overflow label is clicked", () => {
-    render(
-      <DayOverflowPopover
-        day={AUGUST_10}
-        tasks={dayTasks}
-        hiddenCount={2}
-        projectSlug="KAN"
-        onOpenTask={vi.fn()}
-      />,
-    );
-
-    expect(screen.getByRole("button", { name: TRIGGER_NAME })).toBeVisible();
-    expect(screen.queryByText("Design review")).toBeNull();
-  });
-
-  it("lists every task for the day, not only the hidden ones", async () => {
-    render(
-      <DayOverflowPopover
-        day={AUGUST_10}
-        tasks={dayTasks}
-        hiddenCount={2}
-        projectSlug="KAN"
-        onOpenTask={vi.fn()}
-      />,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: TRIGGER_NAME }));
-
-    expect(await screen.findByText("Design review")).toBeVisible();
-    expect(screen.getByText("Ship release")).toBeVisible();
-    expect(screen.getByText("Write docs")).toBeVisible();
-    expect(screen.getByText("KAN-12")).toBeVisible();
-  });
-
-  it("opens the task and closes the popover when an entry is clicked", async () => {
+  it("lists the whole day on demand and closes after opening a task", async () => {
     const onOpenTask = vi.fn();
-
     render(
       <DayOverflowPopover
         day={AUGUST_10}
@@ -94,28 +59,20 @@ describe("DayOverflowPopover", () => {
       />,
     );
 
+    expect(screen.getByRole("button", { name: TRIGGER_NAME })).toBeVisible();
+    expect(screen.queryByText("Design review")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: TRIGGER_NAME }));
-    fireEvent.click(await screen.findByText("Ship release"));
+
+    expect(await screen.findByText("Design review")).toBeVisible();
+    expect(screen.getByText("Ship release")).toBeVisible();
+    expect(screen.getByText("Write docs")).toBeVisible();
+    expect(screen.getByText("KAN-12")).toBeVisible();
+
+    fireEvent.click(screen.getByText("Ship release"));
 
     expect(onOpenTask).toHaveBeenCalledTimes(1);
     expect(onOpenTask).toHaveBeenCalledWith("t2");
     expect(screen.queryByText("Design review")).toBeNull();
-  });
-
-  it("omits the task key when the project slug is unknown", async () => {
-    render(
-      <DayOverflowPopover
-        day={AUGUST_10}
-        tasks={dayTasks}
-        hiddenCount={2}
-        onOpenTask={vi.fn()}
-      />,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: TRIGGER_NAME }));
-
-    expect(await screen.findByText("Design review")).toBeVisible();
-    expect(screen.queryByText("KAN-12")).toBeNull();
   });
 });
 

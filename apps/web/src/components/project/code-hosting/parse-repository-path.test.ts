@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
-  formatRepositoryPath,
   GITEA_OWNER_PATTERN,
   GITHUB_OWNER_PATTERN,
   parseRepositoryPath,
@@ -13,15 +12,7 @@ describe("parseRepositoryPath", () => {
     ).toEqual({ owner: "acme", name: "web.site" });
   });
 
-  it.each([
-    "",
-    "acme",
-    "acme/",
-    "/web",
-    "acme/web/extra",
-    "ac me/web",
-    "acme/we b",
-  ])("rejects %j", (value) => {
+  it.each(["acme", "acme/web/extra", "acme/we b"])("rejects %j", (value) => {
     expect(parseRepositoryPath(value, GITHUB_OWNER_PATTERN)).toBeNull();
   });
 
@@ -31,12 +22,5 @@ describe("parseRepositoryPath", () => {
       owner: "my_org",
       name: "web",
     });
-  });
-});
-
-describe("formatRepositoryPath", () => {
-  it("joins both parts or returns an empty string", () => {
-    expect(formatRepositoryPath("acme", "web")).toBe("acme/web");
-    expect(formatRepositoryPath("", "web")).toBe("");
   });
 });

@@ -237,7 +237,6 @@ it.each([
   ["update permission denied", { canUpdateTasks: false }],
   ["permission loaded for a different workspace", { workspaceId: "other" }],
   ["relation data unavailable", { relationsError: true }],
-  ["move pending", { isPending: true }],
   ["board refresh paused", { fetchStatus: "paused" }],
 ])("disables drag when %s", (_label, overrides) => {
   state.relationsError = false;

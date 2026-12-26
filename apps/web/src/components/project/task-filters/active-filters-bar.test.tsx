@@ -6,6 +6,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
+import { operatorLabels } from "./operator-labels";
 import { ActiveFiltersBar } from "./active-filters-bar";
 import type { FilterSubject } from "./filter-subject";
 
@@ -24,7 +25,11 @@ const subject = (overrides: Partial<FilterSubject>): FilterSubject => ({
   label: "Priority",
   icon: null,
   kind: "core",
-  operators: { positive: "is any of", negative: "is none of" },
+  operators: operatorLabels(
+    "is",
+    overrides.selected?.length ?? 0,
+    (key) => key,
+  ),
   options: [
     { value: "high", label: "High" },
     { value: "low", label: "Low" },
@@ -36,17 +41,6 @@ const subject = (overrides: Partial<FilterSubject>): FilterSubject => ({
   onClear: vi.fn(),
   emptyLabel: "None",
   ...overrides,
-});
-
-it("renders nothing without active filters", () => {
-  const { container } = render(
-    <ActiveFiltersBar
-      subjects={[subject({})]}
-      hasActiveFilters={false}
-      onClear={vi.fn()}
-    />,
-  );
-  expect(container.firstChild).toBeNull();
 });
 
 it("keeps Clear all visible when active filters have no visible chip", () => {
@@ -74,21 +68,23 @@ it("keeps Clear all visible when active filters have no visible chip", () => {
   expect(onClearAll).toHaveBeenCalledOnce();
 });
 
-it("shows subject, operator and values, and clears them", () => {
+it("shows the operator and values and clears one subject", () => {
   const onClearSubject = vi.fn();
-  const onClearAll = vi.fn();
   render(
     <ActiveFiltersBar
       subjects={[
         subject({ selected: ["high", "low"], onClear: onClearSubject }),
       ]}
       hasActiveFilters
-      onClear={onClearAll}
+      onClear={vi.fn()}
     />,
   );
 
-  expect(screen.getByText("Priority")).toBeVisible();
-  expect(screen.getByRole("button", { name: "is any of" })).toBeVisible();
+  expect(
+    screen.getByRole("button", {
+      name: "tasks:boardFilters.operators.isAnyOf",
+    }),
+  ).toBeVisible();
   expect(screen.getByRole("button", { name: "High, Low" })).toBeVisible();
 
   fireEvent.click(
@@ -97,27 +93,14 @@ it("shows subject, operator and values, and clears them", () => {
     }),
   );
   expect(onClearSubject).toHaveBeenCalledOnce();
-  fireEvent.click(
-    screen.getByRole("button", { name: "common:actions.clearAll" }),
-  );
-  expect(onClearAll).toHaveBeenCalledOnce();
 });
 
-it("shows the negative operator for an excluded subject", () => {
+it("announces pending custom-field values without losing the exclusion", () => {
   render(
     <ActiveFiltersBar
-      subjects={[subject({ selected: ["high"], negated: true })]}
-      hasActiveFilters
-      onClear={vi.fn()}
-    />,
-  );
-  expect(screen.getByRole("button", { name: "is none of" })).toBeVisible();
-});
-
-it("announces pending custom-field values without losing the selected filter", () => {
-  render(
-    <ActiveFiltersBar
-      subjects={[subject({ id: "customField:size", selected: ["high"] })]}
+      subjects={[
+        subject({ id: "customField:size", selected: ["high"], negated: true }),
+      ]}
       hasActiveFilters
       onClear={vi.fn()}
       customFieldValues={{
@@ -131,6 +114,9 @@ it("announces pending custom-field values without losing the selected filter", (
   expect(screen.getByRole("status")).toHaveTextContent(
     "tasks:filterBar.customFieldsLoading",
   );
+  expect(
+    screen.getByRole("button", { name: "tasks:boardFilters.operators.isNot" }),
+  ).toBeVisible();
   expect(screen.getByRole("button", { name: "High" })).toBeVisible();
 });
 

@@ -16,16 +16,14 @@ vi.mock("@kaneo/libs", () => ({
   },
 }));
 
-const result = { entries: [], total: 0 };
-
 describe("getAdminAuditLog", () => {
   beforeEach(() => {
     mocks.get.mockReset();
-    mocks.get.mockResolvedValue({ ok: true, json: async () => result });
+    mocks.get.mockResolvedValue(Response.json({ entries: [], total: 0 }));
   });
 
   it("requests the first page of every action", async () => {
-    await expect(getAdminAuditLog("", 0)).resolves.toEqual(result);
+    await getAdminAuditLog("", 0);
 
     expect(mocks.get).toHaveBeenCalledWith({
       query: { page: "1", limit: "25" },

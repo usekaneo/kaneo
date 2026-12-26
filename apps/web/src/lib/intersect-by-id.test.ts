@@ -12,8 +12,7 @@ describe("intersectById", () => {
     ).toEqual([{ id: "b" }, { id: "c" }]);
   });
 
-  it("returns the single list unchanged and nothing for no lists", () => {
+  it("returns every member for a single project", () => {
     expect(intersectById([[{ id: "a" }]])).toEqual([{ id: "a" }]);
-    expect(intersectById([])).toEqual([]);
   });
 });

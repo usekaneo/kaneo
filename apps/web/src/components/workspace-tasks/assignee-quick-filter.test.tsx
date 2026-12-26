@@ -22,8 +22,10 @@ it("toggles a person on and off and marks the selection", () => {
   const { rerender } = render(
     <AssigneeQuickFilter members={members} selected={[]} onToggle={onToggle} />,
   );
-  fireEvent.click(screen.getByRole("button", { name: "User 1" }));
-  expect(onToggle).toHaveBeenCalledWith("u1");
+  const person = screen.getByRole("button", { name: "User 1" });
+  expect(person).toHaveAttribute("aria-pressed", "false");
+  fireEvent.click(person);
+  expect(onToggle).toHaveBeenCalledExactlyOnceWith("u1");
 
   rerender(
     <AssigneeQuickFilter
@@ -37,6 +39,7 @@ it("toggles a person on and off and marks the selection", () => {
     "true",
   );
   fireEvent.click(screen.getByRole("button", { name: "User 1" }));
+  expect(onToggle).toHaveBeenCalledTimes(2);
   expect(onToggle).toHaveBeenLastCalledWith("u1");
 });
 

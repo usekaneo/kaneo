@@ -171,37 +171,6 @@ describe("ProjectLayout access states", () => {
     expect(screen.getByText("5 tasks")).toBeVisible();
   });
 
-  it("marks tasks as current and links the backlog", () => {
-    project.current = { data: { name: "Alpha" }, error: null };
-    renderLayout();
-
-    expect(
-      screen
-        .getByRole("link", { name: "tasks:title" })
-        .getAttribute("aria-current"),
-    ).toBe("page");
-    const backlog = screen.getByRole("link", { name: "tasks:view.backlog" });
-    expect(backlog.getAttribute("aria-current")).toBeNull();
-    expect(backlog).toHaveAttribute("href", `${BACKLOG_PATH}?returnTo=board`);
-  });
-  it("treats an open plugin layout as a tasks layout", () => {
-    project.current = { data: { name: "Alpha" }, error: null };
-    plugin.views = [timeline];
-    render(
-      <ProjectLayout
-        projectId="project-1"
-        workspaceId="workspace-1"
-        activeView="plugin:gantt:timeline"
-      >
-        <p>Timeline content</p>
-      </ProjectLayout>,
-    );
-
-    const tasks = screen.getByRole("link", { name: "tasks:title" });
-    expect(tasks.getAttribute("aria-current")).toBe("page");
-    expect(tasks.getAttribute("href")).toBe(PLUGIN_PATH);
-  });
-
   it.each([
     {
       start: "board",
@@ -236,9 +205,14 @@ describe("ProjectLayout access states", () => {
       );
       const { rerender } = render(projectView(start));
 
+      const expectedHref = layout ? `${expected}?layout=${layout}` : expected;
+      const current = screen.getByRole("link", { name: "tasks:title" });
+      expect(current).toHaveAttribute("aria-current", "page");
+      expect(current).toHaveAttribute("href", expectedHref);
       const backlogLink = screen.getByRole("link", {
         name: "tasks:view.backlog",
       });
+      expect(backlogLink).not.toHaveAttribute("aria-current");
       expect(backlogLink).toHaveAttribute(
         "href",
         `${BACKLOG_PATH}?${new URLSearchParams({ returnTo: start })}`,
@@ -249,10 +223,7 @@ describe("ProjectLayout access states", () => {
       rerender(projectView("backlog", backlog?.search?.returnTo));
 
       const tasks = screen.getByRole("link", { name: "tasks:title" });
-      expect(tasks).toHaveAttribute(
-        "href",
-        layout ? `${expected}?layout=${layout}` : expected,
-      );
+      expect(tasks).toHaveAttribute("href", expectedHref);
       fireEvent.click(tasks);
       expect(router.navigate.mock.lastCall?.[0].to).toBe(expected);
       expect(router.navigate.mock.lastCall?.[0].search?.layout).toBe(layout);

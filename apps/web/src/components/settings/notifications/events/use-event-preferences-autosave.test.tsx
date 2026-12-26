@@ -3,13 +3,16 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vite-plus/test";
 import type { NotificationPreferences } from "@/fetchers/notification-preferences/get-notification-preferences";
 import updatePreferences from "@/fetchers/notification-preferences/update-notification-preferences";
+import { toast } from "@/lib/toast";
 import { useEventPreferencesAutosave } from "./use-event-preferences-autosave";
 
 vi.mock(
   "@/fetchers/notification-preferences/update-notification-preferences",
   () => ({ default: vi.fn() }),
 );
-vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({
+  toast: { error: vi.fn(), success: vi.fn() },
+}));
 
 it("saves a lead time and rapid off/on clicks in order, even on a server that replaces preferences", async () => {
   const client = new QueryClient();
@@ -45,6 +48,7 @@ it("saves a lead time and rapid off/on clicks in order, even on a server that re
   release();
   await waitFor(() => expect(client.isMutating()).toBe(0));
   expect(started).toBe(1);
+  expect(toast.success).not.toHaveBeenCalled();
   expect(saved).toMatchObject({
     dueDateReminderEnabled: true,
     dueDateReminderLeadTimeMinutes: 2880,

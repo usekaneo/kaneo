@@ -52,13 +52,6 @@ vi.mock(
   "@/hooks/queries/workspace-users/use-get-active-workspace-users",
   () => ({ useGetActiveWorkspaceUsers: () => ({}) }),
 );
-vi.mock(
-  "@/hooks/queries/custom-field/use-get-custom-field-values-by-project",
-  () => ({ default: () => ({ data: [] }) }),
-);
-vi.mock("@/components/task/task-progress-badges", () => ({
-  TaskProgressBadges: () => null,
-}));
 vi.mock("@/components/task/task-pull-requests", () => ({
   TaskPullRequests: () => null,
 }));
@@ -139,13 +132,6 @@ it("opens a visible card before workspace metadata has loaded", () => {
   });
 });
 
-it("does not add a transform transition when sortable disables it", () => {
-  const view = render(<TaskCard task={task} />, { wrapper });
-  const card = view.container.querySelector<HTMLElement>("[data-task-id]");
-  expect(card).not.toBeNull();
-  expect(card?.style.transition).toBe("");
-});
-
 it("starts a drag when the card body is held", async () => {
   render(<TaskCard task={task} isFinalColumn={false} />, { wrapper });
   const title = screen.getByText("Open work");
@@ -219,7 +205,7 @@ it("keeps details in the rendered open column despite a final column sharing its
   expect(screen.getByText("Open work")).toBeVisible();
 });
 
-it("places parent and subtask indicators together on the card", () => {
+it("shows both parent and subtask controls on a nested parent", () => {
   render(
     <TaskCard
       task={{
@@ -239,6 +225,6 @@ it("places parent and subtask indicators together on the card", () => {
   const children = screen.getByRole("button", {
     name: "tasks:subtasks.progress",
   });
-  expect(parent.nextElementSibling).toBe(children);
-  expect(parent.parentElement).toHaveClass("flex", "flex-wrap");
+  expect(parent).toBeVisible();
+  expect(children).toBeVisible();
 });

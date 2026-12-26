@@ -133,6 +133,7 @@ describe("custom OAuth sign-out", () => {
       expect(signOutState.isRedirecting).toBe(false);
       expect(location.href).toBe("https://kaneo.example.test/dashboard");
       expect(m.clear).not.toHaveBeenCalled();
+      expect(m.clearQueries).not.toHaveBeenCalled();
       expect(m.resume).toHaveBeenCalledTimes(1);
       handleUnauthorized();
       expect(location.replace).toHaveBeenCalledWith(
@@ -195,15 +196,6 @@ describe("custom OAuth sign-out", () => {
 
     const signOut = createSignOut();
     await expect(signOut.mutateAsync()).rejects.toThrow();
-
-    expect(m.clearQueries).not.toHaveBeenCalled();
-  });
-
-  it("does not clear the query cache when sign-out returns an error", async () => {
-    m.signOut.mockResolvedValue({ error: { message: "Sign-out failed" } });
-
-    const signOut = createSignOut("https://idp.example.test/logout");
-    await expect(signOut.mutateAsync()).rejects.toThrow("Sign-out failed");
 
     expect(m.clearQueries).not.toHaveBeenCalled();
   });

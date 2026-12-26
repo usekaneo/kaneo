@@ -63,30 +63,29 @@ describe("IntegrationRow", () => {
     fireEvent.click(dialog.querySelectorAll("button")[1]!);
     expect(disconnect).toHaveBeenCalledWith("p1");
   });
-  it.each([undefined, { state: "loading" as const }])(
-    "does not offer Connect before status is known",
-    (status) => {
-      render(
-        <IntegrationRow
-          integration={integration}
-          projectId="p1"
-          status={status}
-          onRetry={vi.fn()}
-        />,
-      );
-      const trigger = screen.getByRole("button", {
-        name: "common:empty.loading",
-      });
-      expect(trigger).toBeDisabled();
-      fireEvent.click(trigger);
-      expect(
-        screen.queryByRole("button", {
-          name: "settings:projectIntegrations.connect",
-        }),
-      ).toBeNull();
-      expect(screen.queryByText("Integration settings")).toBeNull();
-    },
-  );
+
+  it("does not offer Connect while the status is loading", () => {
+    render(
+      <IntegrationRow
+        integration={integration}
+        projectId="p1"
+        status={{ state: "loading" }}
+        onRetry={vi.fn()}
+      />,
+    );
+    const trigger = screen.getByRole("button", {
+      name: "common:empty.loading",
+    });
+    expect(trigger).toBeDisabled();
+    fireEvent.click(trigger);
+    expect(
+      screen.queryByRole("button", {
+        name: "settings:projectIntegrations.connect",
+      }),
+    ).toBeNull();
+    expect(screen.queryByText("Integration settings")).toBeNull();
+  });
+
   it("offers a retry after a failed read instead of a connection form", () => {
     const onRetry = vi.fn();
     render(
@@ -149,29 +148,27 @@ describe("IntegrationRow", () => {
       }),
     ).toBeVisible();
   });
-  it.each(["connected", "paused"] as const)(
-    "shows configuration for a %s integration",
-    (state) => {
-      render(
-        <IntegrationRow
-          integration={integration}
-          projectId="p1"
-          status={{ state, detail: "acme/web" }}
-          onRetry={vi.fn()}
-        />,
-      );
-      expect(screen.getByText("acme/web")).toBeVisible();
-      fireEvent.click(
-        screen.getByRole("button", {
-          name: "settings:projectIntegrations.configure",
-        }),
-      );
-      expect(screen.getByText("Integration settings")).toBeVisible();
-      expect(
-        screen.getByRole("button", {
-          name: "settings:projectIntegrations.done",
-        }),
-      ).toBeEnabled();
-    },
-  );
+
+  it("allows configuration of a paused integration", () => {
+    render(
+      <IntegrationRow
+        integration={integration}
+        projectId="p1"
+        status={{ state: "paused", detail: "acme/web" }}
+        onRetry={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("acme/web")).toBeVisible();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "settings:projectIntegrations.configure",
+      }),
+    );
+    expect(screen.getByText("Integration settings")).toBeVisible();
+    expect(
+      screen.getByRole("button", {
+        name: "settings:projectIntegrations.done",
+      }),
+    ).toBeEnabled();
+  });
 });

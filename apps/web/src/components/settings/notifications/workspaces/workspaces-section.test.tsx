@@ -272,29 +272,6 @@ describe("WorkspacesSection", () => {
     },
   );
 
-  it("summarizes each workspace and offers configure or set up", () => {
-    render(<WorkspacesSection preferences={preferences} />);
-
-    expect(screen.getByText("N")).toBeTruthy();
-    expect(screen.getByText("A")).toBeTruthy();
-    expect(
-      screen.getByText("settings:notificationsPage.statusSending"),
-    ).toBeTruthy();
-    expect(
-      screen.getByText("settings:notificationsPage.onlyInKaneo"),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole("button", {
-        name: "settings:notificationsPage.configureWorkspace|Northwind",
-      }),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole("button", {
-        name: "settings:notificationsPage.setUpWorkspace|acme",
-      }),
-    ).toBeTruthy();
-  });
-
   it.each([
     ["that is paused", { isActive: false }, true],
     ["without an enabled channel", { emailEnabled: false }, false],
@@ -391,6 +368,12 @@ describe("WorkspacesSection", () => {
 
   it("asks before it stops sending from a workspace", async () => {
     render(<WorkspacesSection preferences={preferences} />);
+    expect(
+      screen.getByText("settings:notificationsPage.statusSending"),
+    ).toBeTruthy();
+    expect(
+      screen.getByText("settings:notificationsPage.onlyInKaneo"),
+    ).toBeTruthy();
 
     fireEvent.click(
       screen.getByRole("button", {

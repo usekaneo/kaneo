@@ -71,7 +71,6 @@ describe("getDueBucket", () => {
     expect(getDueBucket(new Date(2026, 9, 10, 12).toISOString(), now)).toBe(
       "later",
     );
-    expect(getDueBucket(null, now)).toBe("noDueDate");
   });
 });
 

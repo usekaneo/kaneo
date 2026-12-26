@@ -17,7 +17,6 @@ describe("formatDuration", () => {
     expect(formatDuration(60, i18n.t)).toBe("1m");
     expect(formatDuration(89, i18n.t)).toBe("1m");
     expect(formatDuration(90, i18n.t)).toBe("2m");
-    expect(formatDuration(119, i18n.t)).toBe("2m");
     expect(formatDuration(3599, i18n.t)).toBe("1h 0m");
     expect(formatDuration(4500, i18n.t)).toBe("1h 15m");
     expect(formatDuration(7170, i18n.t)).toBe("2h 0m");

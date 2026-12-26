@@ -100,15 +100,6 @@ vi.mock("@/hooks/queries/column/use-get-columns", () => ({
     },
 }));
 
-vi.mock(
-  "@/hooks/queries/workspace-users/use-get-active-workspace-users",
-  () => ({
-    useGetActiveWorkspaceUsers: () => ({
-      data: { members: [] },
-    }),
-  }),
-);
-
 vi.mock("@/hooks/queries/workspace-users/use-get-project-members", () => ({
   default: () => ({ data: [] }),
 }));
@@ -154,10 +145,6 @@ vi.mock("@/hooks/use-workspace-permission", () => ({
     canAssignTasks: () => true,
     canUpdateLabels,
   }),
-}));
-
-vi.mock("@/hooks/queries/task/use-cached-project", () => ({
-  useCachedProject: () => ({ columns: [] }),
 }));
 
 vi.mock("react-i18next", () => ({
@@ -221,7 +208,7 @@ describe("TaskCardContextMenuContent", () => {
   it("uses the task project's cached board columns while its workflow is unavailable", () => {
     getColumns.mockReturnValue({ data: undefined, isError: true });
     getQueryData.mockImplementation((key: unknown[]) =>
-      key[0] === "tasks" && key[1] === "project-2"
+      key.length === 2 && key[0] === "tasks" && key[1] === "project-2"
         ? {
             columns: [
               { slug: "cached", name: "Cached status", isFinal: false },
@@ -231,14 +218,13 @@ describe("TaskCardContextMenuContent", () => {
     );
     renderTask({ ...task, projectId: "project-2" });
     expect(screen.getByText("Cached status")).toBeInTheDocument();
-    expect(getQueryData).toHaveBeenCalledWith(["tasks", "project-2"]);
   });
 
   it.each([
     [false, "common:empty.loading"],
     [true, "common:modals.createTask.statusLoadError"],
   ])(
-    "shows workflow loading or failure when no board is cached",
+    "shows the workflow state when no board is cached (error=%s)",
     (isError, label) => {
       getColumns.mockReturnValue({ data: undefined, isError });
       getQueryData.mockReturnValue(undefined);

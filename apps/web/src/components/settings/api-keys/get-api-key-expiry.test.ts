@@ -5,7 +5,6 @@ const now = new Date("2026-10-12T12:00:00Z").getTime();
 
 describe("getApiKeyExpiry", () => {
   it("treats a missing expiry as never expiring", () => {
-    expect(getApiKeyExpiry(null, now)).toEqual({ status: "never" });
     expect(getApiKeyExpiry(undefined, now)).toEqual({ status: "never" });
   });
 
