@@ -9,6 +9,7 @@ import {
   integrationTable,
   projectTable,
   tangledTaskOwnershipTable,
+  taskDescriptionNotificationTable,
   taskTable,
 } from "../../database/schema";
 import { publishEvent } from "../../events";
@@ -221,6 +222,10 @@ async function moveTask({
     await tx
       .delete(tangledTaskOwnershipTable)
       .where(eq(tangledTaskOwnershipTable.taskId, taskId));
+
+    await tx
+      .delete(taskDescriptionNotificationTable)
+      .where(eq(taskDescriptionNotificationTable.taskId, taskId));
 
     await tx
       .update(assetTable)
