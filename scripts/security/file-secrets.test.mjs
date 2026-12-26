@@ -34,6 +34,23 @@ function runStartup(env) {
   );
 }
 
+test("startup stops when the session secret generator fails", () => {
+  const directory = mkdtempSync(path.join(tmpdir(), "kaneo-secret-generator-"));
+  try {
+    writeFileSync(path.join(directory, "node"), "#!/bin/sh\nexit 42\n", {
+      mode: 0o700,
+    });
+    const result = runStartup({
+      PATH: `${directory}:${process.env.PATH}`,
+      DATABASE_URL: "postgresql://db.example.invalid/kaneo",
+    });
+    assert.equal(result.status, 42);
+    assert.doesNotMatch(result.stdout, /generated a random secret/);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("bundled startup checks secret files without exporting their contents", () => {
   const directory = mkdtempSync(
     path.join(tmpdir(), "kaneo-entrypoint-secret-"),
