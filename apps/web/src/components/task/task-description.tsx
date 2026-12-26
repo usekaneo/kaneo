@@ -10,7 +10,7 @@ import { BubbleLinkEditor } from "@/components/editor/bubble-link-editor";
 import { selectionStartAnchor } from "@/components/editor/selection-start-anchor";
 import { TableToolbar } from "@/components/editor/table-toolbar";
 import { createEditorExtensions } from "@/components/editor/extensions";
-import { insertUploadedAsset as insertEditorAsset } from "@/components/editor/insert-uploaded-asset";
+import { useEditorAttachments } from "@/components/editor/use-editor-attachments";
 import { useEditorHighlighter } from "@/components/editor/use-editor-highlighter";
 import { useMentionExtensions } from "@/components/editor/use-mention-extensions";
 import type { Editor } from "@tiptap/core";
@@ -72,7 +72,6 @@ import { isYouTubeUrl, normalizeUrl } from "@/lib/editor-url-utils";
 import { isInCodeBlockLanguagePicker } from "@/lib/is-in-codeblock-language-picker";
 import { pasteEditorContent } from "@/components/editor/paste-editor-content";
 import { toast } from "@/lib/toast";
-import { uploadTaskImage } from "@/lib/upload-task-image";
 import { ResizableImage } from "./extensions/resizable-image";
 import { SHIKI_CODEBLOCK_REFRESH_META } from "./extensions/shiki-code-block";
 import { useDescriptionOverflow } from "./use-description-overflow";
@@ -199,10 +198,8 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
   canEditRef.current = canEdit;
 
   const editorShellRef = useRef<HTMLDivElement | null>(null);
-  const imageInputRef = useRef<HTMLInputElement | null>(null);
   const dragDepthRef = useRef(0);
   const taskRef = useRef(task);
-  const taskIdRef = useRef(taskId);
   const updateTaskRef = useRef(updateTaskDescription);
   const activeTaskIdRef = useRef<string | null>(null);
   const lastEditorRef = useRef<Editor | null>(null);
@@ -213,11 +210,6 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
       isMountedRef.current = false;
     };
   }, []);
-  const pendingImageInsertRef = useRef<{
-    editor: Editor;
-    range?: SlashRange;
-    taskId: string;
-  } | null>(null);
   const hasHydratedRef = useRef(false);
   const isSyncingExternalContentRef = useRef(false);
   const latestSyncedMarkdownRef = useRef("");
@@ -246,9 +238,8 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
 
   useLayoutEffect(() => {
     taskRef.current = task;
-    taskIdRef.current = taskId;
     updateTaskRef.current = updateTaskDescription;
-  }, [task, taskId, updateTaskDescription]);
+  }, [task, updateTaskDescription]);
 
   const toShikiLanguage = useCallback(
     (language: string) => SHIKI_LANGUAGE_ALIASES[language] || language,
@@ -283,90 +274,23 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
     [],
   );
 
-  const insertUploadedAsset = useCallback(
-    (
-      editor: Editor,
-      asset: Awaited<ReturnType<typeof uploadTaskImage>>,
-      range?: SlashRange,
-    ) => {
-      insertEditorAsset(
-        editor,
-        asset,
-        t("tasks:detail.editor.upload.failed"),
-        range,
-      );
-    },
-    [t],
-  );
-
-  const handleAssetFileUpload = useCallback(
-    async (file: File, targetEditor?: Editor | null, range?: SlashRange) => {
-      if (!canEditRef.current) return;
-      const activeEditor = targetEditor || lastEditorRef.current;
-
-      if (!activeEditor) {
-        toast.error(t("tasks:detail.editor.upload.failed"));
-        return;
-      }
-
-      const uploadTaskId = taskIdRef.current;
-      const loadingToast = toast.loading(
-        t("tasks:detail.editor.upload.loading"),
-      );
-
-      try {
-        const uploadedAsset = await uploadTaskImage({
-          taskId: uploadTaskId,
-          surface: "description",
-          file,
-        });
-
-        // The captured editor can be destroyed and replaced while the upload
-        // is in flight; fall back to the current instance for the same task.
-        const currentEditor = !activeEditor.isDestroyed
-          ? activeEditor
-          : lastEditorRef.current;
-        if (!isMountedRef.current || taskIdRef.current !== uploadTaskId) {
-          toast.dismiss(loadingToast);
-          return;
-        }
-        if (!currentEditor || currentEditor.isDestroyed) {
-          throw new Error(t("tasks:detail.editor.upload.failed"));
-        }
-
-        // insertUploadedAsset throws on failure and the catch below reports
-        // it, so reaching the toast means the image is in the document.
-        insertUploadedAsset(currentEditor, uploadedAsset, range);
-
-        toast.dismiss(loadingToast);
+  const { inputRef, onFileChange, openFilePicker, uploadFiles } =
+    useEditorAttachments({
+      editorRef: lastEditorRef,
+      taskId,
+      surface: "description",
+      enabled: canEdit,
+      loadingMessage: t("tasks:detail.editor.upload.loading"),
+      errorMessage: t("tasks:detail.editor.upload.failed"),
+      onInserted(asset) {
         toast.success(
-          uploadedAsset.kind === "image"
+          asset.kind === "image"
             ? t("tasks:detail.editor.upload.imageSuccess")
             : t("tasks:detail.editor.upload.fileSuccess"),
           { icon: ImageUpIcon },
         );
-      } catch (error) {
-        toast.dismiss(loadingToast);
-        toast.error(
-          error instanceof Error
-            ? error.message
-            : t("tasks:detail.editor.upload.failed"),
-        );
-      }
-    },
-    [insertUploadedAsset, t],
-  );
-
-  const openImagePicker = useCallback(
-    (activeEditor?: Editor | null, range?: SlashRange) => {
-      if (!canEditRef.current) return;
-      pendingImageInsertRef.current = activeEditor
-        ? { editor: activeEditor, range, taskId: taskIdRef.current }
-        : null;
-      imageInputRef.current?.click();
-    },
-    [],
-  );
+      },
+    });
 
   const hasFileDrag = useCallback((event: React.DragEvent<HTMLElement>) => {
     return Array.from(event.dataTransfer?.items || []).some(
@@ -432,11 +356,11 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
         search: "file attachment image photo picture upload",
         run: (activeEditor: Editor, range: SlashRange) => {
           activeEditor.chain().focus().deleteRange(range).run();
-          openImagePicker(activeEditor);
+          openFilePicker();
         },
       },
     ],
-    [openImagePicker, t],
+    [openFilePicker, t],
   );
 
   const ownerIdRef = useRef(ownerId);
@@ -465,7 +389,6 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
   }, []);
 
   const linkShortcutRef = useRef(() => {});
-  const attachShortcutRef = useRef(() => {});
   const editor = useEditor(
     {
       immediatelyRender: false,
@@ -481,37 +404,27 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
           class: "kaneo-tiptap-prose",
         },
         handlePaste: (view, event) => {
-          return pasteEditorContent(
-            view,
-            event,
-            (file) => void handleAssetFileUpload(file, editor),
-            (url, from) => {
-              const coords = getOverlayPosition(
-                view,
-                view.state.selection.from,
-              );
-              setEmbedComposer({
-                mode: "choice",
-                url,
-                top: coords.top,
-                left: coords.left,
-                linkRange: { from, to: from + url.length },
-              });
-              setEmbedComposerError("");
-            },
-          );
+          if (!canEditRef.current) return false;
+          return pasteEditorContent(view, event, uploadFiles, (url, from) => {
+            const coords = getOverlayPosition(view, view.state.selection.from);
+            setEmbedComposer({
+              mode: "choice",
+              url,
+              top: coords.top,
+              left: coords.left,
+              linkRange: { from, to: from + url.length },
+            });
+            setEmbedComposerError("");
+          });
         },
         handleDrop: (_view, event) => {
+          if (!canEditRef.current) return false;
           const droppedFiles = Array.from(event.dataTransfer?.files || []);
 
           if (droppedFiles.length === 0) return false;
 
           event.preventDefault();
-          // Each upload inserts after the previous one, the same way pasted
-          // files do, so a multi-file drop keeps every file.
-          for (const droppedFile of droppedFiles) {
-            void handleAssetFileUpload(droppedFile, editor);
-          }
+          void uploadFiles(droppedFiles);
           return true;
         },
         handleTextInput: (view, _from, _to, text) => {
@@ -558,7 +471,7 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
           }
           if (mod && event.shiftKey && !event.altKey && key === "u") {
             event.preventDefault();
-            attachShortcutRef.current();
+            openFilePicker();
             return true;
           }
           if (!(mod && key === "a")) {
@@ -593,7 +506,7 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
         scheduleDescriptionSave(markdown);
       },
     },
-    [getOverlayPosition, handleAssetFileUpload, t, toShikiLanguage],
+    [getOverlayPosition, uploadFiles, t, toShikiLanguage],
   );
 
   const descriptionContentId = useId();
@@ -686,7 +599,6 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
     setIsEditingLink(true);
   }, [editor]);
   linkShortcutRef.current = setLink;
-  attachShortcutRef.current = () => openImagePicker(editor);
 
   const bubbleAnchor = useCallback(
     () => (editor ? selectionStartAnchor(editor) : null),
@@ -1237,26 +1149,11 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
         </div>
       )}
       <input
-        ref={imageInputRef}
+        ref={inputRef}
         type="file"
+        multiple
         className="sr-only"
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          event.target.value = "";
-          if (!file) return;
-
-          const pendingInsert = pendingImageInsertRef.current;
-          pendingImageInsertRef.current = null;
-          if (!pendingInsert || pendingInsert.taskId !== taskIdRef.current) {
-            return;
-          }
-
-          void handleAssetFileUpload(
-            file,
-            pendingInsert.editor,
-            pendingInsert.range,
-          );
-        }}
+        onChange={onFileChange}
       />
       {editor && hoveredCodeBlock && (
         <div
@@ -1766,7 +1663,7 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
           onMouseDown={(event) => {
             event.preventDefault();
           }}
-          onClick={() => openImagePicker(editor)}
+          onClick={openFilePicker}
           aria-label={t("tasks:detail.editor.attachFile")}
         >
           <Paperclip className="size-3.5" />

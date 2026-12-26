@@ -9,7 +9,7 @@ import { BubbleLinkEditor } from "@/components/editor/bubble-link-editor";
 import { selectionStartAnchor } from "@/components/editor/selection-start-anchor";
 import { TableToolbar } from "@/components/editor/table-toolbar";
 import { createEditorExtensions } from "@/components/editor/extensions";
-import { insertUploadedAsset as insertEditorAsset } from "@/components/editor/insert-uploaded-asset";
+import { useEditorAttachments } from "@/components/editor/use-editor-attachments";
 import { useEditorHighlighter } from "@/components/editor/use-editor-highlighter";
 import { useSlashMenuFlip } from "@/components/editor/use-slash-menu-flip";
 import { useMentionExtensions } from "@/components/editor/use-mention-extensions";
@@ -51,8 +51,7 @@ import { isYouTubeUrl, normalizeUrl } from "@/lib/editor-url-utils";
 import { isInCodeBlockLanguagePicker } from "@/lib/is-in-codeblock-language-picker";
 import { normalizeCommentMarkdown } from "@/lib/normalize-comment-markdown";
 import { pasteEditorContent } from "@/components/editor/paste-editor-content";
-import { toast } from "@/lib/toast";
-import { uploadTaskImage } from "@/lib/upload-task-image";
+import type { uploadTaskImage } from "@/lib/upload-task-image";
 
 type CommentEditorProps = {
   value?: string;
@@ -164,37 +163,19 @@ export default function CommentEditor({
     workspaceId,
   );
   const editorShellRef = useRef<HTMLDivElement | null>(null);
-  const imageInputRef = useRef<HTMLInputElement | null>(null);
   const [uploadStatus, setUploadStatus] = useState("");
   const dragDepthRef = useRef(0);
   const isSyncingRef = useRef(false);
   const hasHydratedRef = useRef(false);
   const latestValueRef = useRef(normalizeCommentMarkdown(value || ""));
   const lastEditorRef = useRef<Editor | null>(null);
-  const isMountedRef = useRef(false);
-  useEffect(() => {
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, []);
-  const taskIdRef = useRef(taskId);
-  const ensureTaskIdRef = useRef(ensureTaskId);
-  const uploadAssetRef = useRef(uploadAsset);
-  uploadAssetRef.current = uploadAsset;
-  const uploadSurfaceRef = useRef(uploadSurface);
   const onSubmitShortcutRef = useRef(onSubmitShortcut);
   const onCancelShortcutRef = useRef(onCancelShortcut);
   onSubmitShortcutRef.current = onSubmitShortcut;
   onCancelShortcutRef.current = onCancelShortcut;
   const linkShortcutRef = useRef(() => {});
-  const attachShortcutRef = useRef(() => {});
   const readOnlyRef = useRef(readOnly);
   readOnlyRef.current = readOnly;
-  const pendingImageInsertRef = useRef<{
-    editor: Editor;
-    range?: SlashRange;
-  } | null>(null);
   const [slashMenu, setSlashMenu] = useState<SlashMenuState | null>(null);
   const {
     highlighter: shikiHighlighter,
@@ -253,108 +234,30 @@ export default function CommentEditor({
     [slashMenuPosition],
   );
 
-  useEffect(() => {
-    taskIdRef.current = taskId;
-    ensureTaskIdRef.current = ensureTaskId;
-    uploadSurfaceRef.current = uploadSurface;
-  }, [ensureTaskId, taskId, uploadSurface]);
-
-  const insertUploadedAsset = useCallback(
-    (
-      editor: Editor,
-      asset: Awaited<ReturnType<typeof uploadTaskImage>>,
-      range?: SlashRange,
-    ) => {
-      insertEditorAsset(
-        editor,
-        asset,
-        t("activity:comment.editor.failedToUploadFile"),
-        range,
-      );
-    },
-    [t],
-  );
-
-  const handleAssetFileUpload = useCallback(
-    async (file: File, targetEditor?: Editor | null, range?: SlashRange) => {
-      const activeEditor = targetEditor || lastEditorRef.current;
-      const initialTaskId = taskIdRef.current;
-      const resolvedTaskId =
-        initialTaskId ?? (await ensureTaskIdRef.current?.());
-
-      if (!activeEditor || (!resolvedTaskId && !uploadAssetRef.current)) {
-        toast.error(t("activity:comment.editor.uploadsOnlyOnSavedTasks"));
-        return;
-      }
-
-      setUploadStatus("");
-      const loadingToast = toast.loading(
-        t("activity:comment.editor.uploadingFile"),
-      );
-
-      try {
-        const uploadedAsset = uploadAssetRef.current
-          ? await uploadAssetRef.current(file)
-          : await uploadTaskImage({
-              taskId: resolvedTaskId!,
-              surface: uploadSurfaceRef.current,
-              file,
-            });
-
-        // Reuse a replacement editor only while it still belongs to the task
-        // that owns the uploaded asset.
-        const currentEditor = !activeEditor.isDestroyed
-          ? activeEditor
-          : lastEditorRef.current;
-        const taskChanged =
-          initialTaskId === undefined
-            ? taskIdRef.current !== undefined &&
-              taskIdRef.current !== resolvedTaskId
-            : taskIdRef.current !== initialTaskId;
-        if (!isMountedRef.current || taskChanged) {
-          toast.dismiss(loadingToast);
-          return;
-        }
-        if (!currentEditor || currentEditor.isDestroyed) {
-          throw new Error(t("activity:comment.editor.failedToUploadFile"));
-        }
-
-        // Only report success when the image actually landed in the document;
-        // insertUploadedAsset throws otherwise and the catch below reports it.
-        insertUploadedAsset(currentEditor, uploadedAsset, range);
-
-        toast.dismiss(loadingToast);
+  const { inputRef, onFileChange, openFilePicker, uploadFiles, cancelUploads } =
+    useEditorAttachments({
+      editorRef: lastEditorRef,
+      taskId,
+      projectId,
+      surface: uploadSurface,
+      enabled: !readOnly && !disabled,
+      ensureTaskId,
+      uploadAsset,
+      loadingMessage: t("activity:comment.editor.uploadingFile"),
+      errorMessage: t("activity:comment.editor.failedToUploadFile"),
+      onStart: () => setUploadStatus(""),
+      onInserted(asset, file) {
         const message =
-          uploadedAsset.kind === "image"
+          asset.kind === "image"
             ? t("activity:comment.editor.imageUploaded")
             : t("activity:comment.editor.fileAttached");
-        // Several files can finish within the same React update.
         setUploadStatus((current) =>
           `${current} ${message} ${file.name}`.trimStart(),
         );
-      } catch (error) {
-        toast.dismiss(loadingToast);
-        toast.error(
-          error instanceof Error
-            ? error.message
-            : t("activity:comment.editor.failedToUploadFile"),
-        );
-      }
-    },
-    [insertUploadedAsset, t],
-  );
+      },
+    });
 
   const canUploadFiles = Boolean(taskId || ensureTaskId || uploadAsset);
-
-  const openImagePicker = useCallback(
-    (activeEditor?: Editor | null, range?: SlashRange) => {
-      pendingImageInsertRef.current = activeEditor
-        ? { editor: activeEditor, range }
-        : null;
-      imageInputRef.current?.click();
-    },
-    [],
-  );
 
   const hasFileDrag = useCallback((event: React.DragEvent<HTMLElement>) => {
     return Array.from(event.dataTransfer?.items || []).some(
@@ -492,11 +395,11 @@ export default function CommentEditor({
         search: t("activity:comment.editor.searchFile"),
         run: (activeEditor, range) => {
           activeEditor.chain().focus().deleteRange(range).run();
-          openImagePicker(activeEditor);
+          openFilePicker();
         },
       },
     ],
-    [openImagePicker, t],
+    [openFilePicker, t],
   );
 
   const filteredSlashCommands = useMemo(() => {
@@ -537,26 +440,18 @@ export default function CommentEditor({
           ),
         },
         handlePaste: (view, event) => {
-          if (readOnly || disabled) return false;
-          return pasteEditorContent(
-            view,
-            event,
-            (file) => void handleAssetFileUpload(file, editor),
-            (url, from) => {
-              const coords = getOverlayPosition(
-                view,
-                view.state.selection.from,
-              );
-              setEmbedComposer({
-                mode: "choice",
-                url,
-                top: coords.top,
-                left: coords.left,
-                linkRange: { from, to: from + url.length },
-              });
-              setEmbedComposerError(null);
-            },
-          );
+          if (readOnlyRef.current || disabledRef.current) return false;
+          return pasteEditorContent(view, event, uploadFiles, (url, from) => {
+            const coords = getOverlayPosition(view, view.state.selection.from);
+            setEmbedComposer({
+              mode: "choice",
+              url,
+              top: coords.top,
+              left: coords.left,
+              linkRange: { from, to: from + url.length },
+            });
+            setEmbedComposerError(null);
+          });
         },
         handleClick: (_view, _pos, event) => {
           if (!readOnlyRef.current) return false;
@@ -569,18 +464,14 @@ export default function CommentEditor({
           return false;
         },
         handleDrop: (_view, event) => {
-          if (readOnly || disabled) return false;
+          if (readOnlyRef.current || disabledRef.current) return false;
 
           const droppedFiles = Array.from(event.dataTransfer?.files || []);
 
           if (droppedFiles.length === 0) return false;
 
           event.preventDefault();
-          // Each upload inserts after the previous one, the same way pasted
-          // files do, so a multi-file drop keeps every file.
-          for (const droppedFile of droppedFiles) {
-            void handleAssetFileUpload(droppedFile, editor);
-          }
+          void uploadFiles(droppedFiles);
           return true;
         },
         handleTextInput: (view, _from, _to, text) => {
@@ -632,7 +523,7 @@ export default function CommentEditor({
             }
             if (key === "u" && event.shiftKey) {
               event.preventDefault();
-              attachShortcutRef.current();
+              openFilePicker();
               return true;
             }
           }
@@ -745,7 +636,7 @@ export default function CommentEditor({
         onChange(markdown);
       },
     },
-    [handleAssetFileUpload, resolvedPlaceholder, toShikiLanguage],
+    [uploadFiles, resolvedPlaceholder, toShikiLanguage],
   );
   editorRef.current = editor;
   const slashMenuElRef = useSlashMenuFlip(
@@ -757,12 +648,12 @@ export default function CommentEditor({
   useEffect(() => {
     if (!onAttachActionChange) return;
 
-    onAttachActionChange(editor ? () => openImagePicker(editor) : null);
+    onAttachActionChange(editor ? openFilePicker : null);
 
     return () => {
       onAttachActionChange(null);
     };
-  }, [editor, onAttachActionChange, openImagePicker]);
+  }, [editor, onAttachActionChange, openFilePicker]);
 
   useEffect(() => {
     if (!editor || !shikiHighlighter) return;
@@ -906,6 +797,7 @@ export default function CommentEditor({
     }
 
     if (incoming === latestValueRef.current) return;
+    cancelUploads();
     isSyncingRef.current = true;
     editor.commands.setContent(incoming, {
       emitUpdate: false,
@@ -915,7 +807,7 @@ export default function CommentEditor({
     queueMicrotask(() => {
       isSyncingRef.current = false;
     });
-  }, [editor, value]);
+  }, [cancelUploads, editor, value]);
 
   const [isEditingLink, setIsEditingLink] = useState(false);
 
@@ -924,7 +816,6 @@ export default function CommentEditor({
     setIsEditingLink(true);
   }, [disabled, editor, readOnly]);
   linkShortcutRef.current = setLink;
-  attachShortcutRef.current = () => openImagePicker(editor);
 
   const bubbleAnchor = useCallback(
     () => (editor ? selectionStartAnchor(editor) : null),
@@ -1304,23 +1195,11 @@ export default function CommentEditor({
       )}
       {!readOnly && !disabled && (
         <input
-          ref={imageInputRef}
+          ref={inputRef}
           type="file"
+          multiple
           className="sr-only"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (!file) return;
-
-            const pendingInsert = pendingImageInsertRef.current;
-            pendingImageInsertRef.current = null;
-            void handleAssetFileUpload(
-              file,
-              pendingInsert?.editor,
-              pendingInsert?.range,
-            );
-
-            event.target.value = "";
-          }}
+          onChange={onFileChange}
         />
       )}
       {editor && hoveredCodeBlock && !disabled && (
@@ -1512,7 +1391,7 @@ export default function CommentEditor({
                 variant="ghost"
                 size="xs"
                 className="kaneo-comment-editor-bubble-btn"
-                onClick={() => openImagePicker(editor)}
+                onClick={openFilePicker}
               >
                 <Paperclip className="size-3.5" />
               </Button>
@@ -1735,7 +1614,7 @@ export default function CommentEditor({
           onMouseDown={(event) => {
             event.preventDefault();
           }}
-          onClick={() => openImagePicker(editor)}
+          onClick={openFilePicker}
           aria-label={t("activity:comment.attachFile")}
         >
           <Paperclip className="size-3.5" />

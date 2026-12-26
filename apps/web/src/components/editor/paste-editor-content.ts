@@ -10,13 +10,13 @@ import { pasteMarkdown } from "@/lib/paste-markdown";
 export function pasteEditorContent(
   view: EditorView,
   event: ClipboardEvent,
-  upload: (file: File) => void,
+  upload: (files: File[]) => void,
   offerEmbed: (url: string, from: number) => void,
 ): boolean {
-  const file = event.clipboardData?.files[0];
-  if (file) {
+  const files = Array.from(event.clipboardData?.files ?? []);
+  if (files.length) {
     event.preventDefault();
-    upload(file);
+    upload(files);
     return true;
   }
 
