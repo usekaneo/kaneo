@@ -18,11 +18,12 @@ import {
   createImageViewport,
   ImageViewport,
 } from "@/components/image-viewport";
-import { ConfirmDialog, OptionSheet } from "@/components/sheet";
+import { ConfirmDialog, OptionSheet, type Option } from "@/components/sheet";
 import { Txt } from "@/components/text";
 import { useToast } from "@/components/toast";
 import { IconButton, Touch } from "@/components/ui";
 import { Composer } from "@/features/task/composer";
+import { loadMoveTargets } from "@/features/task/load-move-targets";
 import { Properties } from "@/features/task/properties";
 import { DescriptionToolbar } from "@/features/task/rich-editor/description-toolbar";
 import { InlineDescription } from "@/features/task/rich-editor/inline-description";
@@ -88,9 +89,7 @@ export default function TaskScreen() {
     images.cache.key,
   );
   const caret = useCaretFollow(description.focused, description.formats);
-  const [projects, setProjects] = useState<
-    { id: string; name: string; slug: string }[]
-  >([]);
+  const [moveTargets, setMoveTargets] = useState<Option<string>[]>([]);
 
   useRealtime(task ? `api/ws/${task.projectId}` : null, (event) => {
     if (!event.taskId || event.taskId === taskId) {
@@ -382,10 +381,12 @@ export default function TaskScreen() {
               });
           }
           if (v === "move" && workspaceId) {
-            const list = await api.projects(workspaceId).catch(() => []);
-            setProjects(
-              list.filter((p) => p.id !== task.projectId && !p.archivedAt),
+            const targets = await run(
+              () => loadMoveTargets(workspaceId, task.projectId),
+              { refresh: false },
             );
+            if (!targets) return;
+            setMoveTargets(targets);
             setMovePicker(true);
           }
           if (v === "refresh")
@@ -397,11 +398,7 @@ export default function TaskScreen() {
         visible={movePicker}
         onClose={() => setMovePicker(false)}
         title={t("mobile:taskDetail.menu.moveTitle")}
-        options={projects.map((p) => ({
-          value: p.id,
-          label: p.name,
-          hint: p.slug.toUpperCase(),
-        }))}
+        options={moveTargets}
         onSelect={(projectId) =>
           run(() => api.moveTask(task.id, projectId), {
             success: t("mobile:taskDetail.menu.moved"),

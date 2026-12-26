@@ -2,7 +2,6 @@ import {
   Geist_400Regular,
   Geist_500Medium,
   Geist_600SemiBold,
-  Geist_700Bold,
   useFonts,
 } from "@expo-google-fonts/geist";
 import {
@@ -20,12 +19,9 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { NotificationOpener } from "@/components/notification-opener";
 import { ToastProvider, useToast } from "@/components/toast";
-import { onSessionExpired } from "@/lib/api/client";
+import { onSessionExpired, userMessage } from "@/lib/api/client";
 import { signOut } from "@/lib/auth";
-import {
-  requestNotificationPermission,
-  setBackgroundChecks,
-} from "@/lib/background";
+import { setBackgroundChecks } from "@/lib/background";
 import { loadDeviceLocale } from "@/lib/i18n";
 import { queryClient } from "@/lib/query";
 import { sessionStore, useSessionState } from "@/lib/session";
@@ -47,7 +43,6 @@ export default function RootLayout() {
     Geist_400Regular,
     Geist_500Medium,
     Geist_600SemiBold,
-    Geist_700Bold,
     GeistMono_400Regular,
     GeistMono_500Medium,
   });
@@ -98,17 +93,18 @@ function AppStack() {
   );
 
   useEffect(() => {
-    if (!signedIn) {
-      queryClient.clear();
-      void setBackgroundChecks(false);
-      return;
-    }
-    if (prefs.backgroundNotifications) {
-      void requestNotificationPermission().then(() =>
-        setBackgroundChecks(true),
-      );
-    }
-  }, [signedIn, prefs.backgroundNotifications]);
+    if (!signedIn) queryClient.clear();
+    let active = true;
+    void setBackgroundChecks(
+      signedIn && prefs.backgroundNotifications,
+      () => active,
+    ).catch((error: unknown) => {
+      if (active) toast.show(userMessage(error), "error");
+    });
+    return () => {
+      active = false;
+    };
+  }, [signedIn, prefs.backgroundNotifications, toast]);
 
   return (
     <>

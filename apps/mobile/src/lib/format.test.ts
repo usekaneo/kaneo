@@ -6,7 +6,7 @@ import {
   formatDueShort,
   formatLongDate,
   formatDateTime,
-  monthName,
+  normalizeProjectKey,
   relativeShort,
   relativeLong,
   formatDuration,
@@ -75,7 +75,18 @@ describe("ticketId", () => {
   });
 });
 
+describe("normalizeProjectKey", () => {
+  it("keeps up to five uppercase letters and digits", () => {
+    expect(normalizeProjectKey("pr-2.j_Ex")).toBe("PR2JE");
+    expect(normalizeProjectKey("  ")).toBe("");
+  });
+});
+
 describe("suggestProjectKey", () => {
+  it("uses the trimmed project name when taking a prefix", () => {
+    expect(suggestProjectKey("   kaneo ")).toBe("KAN");
+  });
+
   it("uses initials for multi-word names and a prefix otherwise", () => {
     expect(suggestProjectKey("Mobile App Launch")).toBe("MAL");
     expect(suggestProjectKey("kaneo")).toBe("KAN");
@@ -100,8 +111,6 @@ describe("localized dates and relative times", () => {
   it("keeps English calendar and relative labels across local day boundaries", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 2, 9, 12));
-    expect(monthName(2)).toBe("Mar");
-    expect(monthName(2, true)).toBe("March");
     expect(formatDay({ y: 2026, m: 2, d: 9 })).toBe("Mar 9");
     expect(formatDay({ y: 2025, m: 2, d: 9 })).toBe("Mar 9, 2025");
     expect(formatLongDate(new Date(2026, 2, 9))).toBe("Monday, March 9");
@@ -139,7 +148,7 @@ describe("localized dates and relative times", () => {
     await i18n.changeLanguage("de-DE");
     vi.useFakeTimers();
     vi.setSystemTime(date);
-    expect(monthName(2, true)).toBe("März");
+    expect(formatLongDate(date)).toContain("März");
     expect(formatDay({ y: 2026, m: 2, d: 9 })).toBe(
       new Intl.DateTimeFormat("de-DE", {
         month: "short",

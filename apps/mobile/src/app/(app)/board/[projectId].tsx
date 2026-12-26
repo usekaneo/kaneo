@@ -22,8 +22,9 @@ import {
 } from "react-native";
 import { LinearGradientFallback } from "@/features/board/fade";
 
-import { Avatar, AvatarStack } from "@/components/avatar";
-import { ProjectIcon, StatusIcon } from "@/components/icons";
+import { Avatar, AvatarStack, EmptyAvatar } from "@/components/avatar";
+import { StatusIcon } from "@/components/icons";
+import { projectOption } from "@/components/picker-options";
 import { ListGroupHeader } from "@/components/rows";
 import {
   EmptyState,
@@ -53,7 +54,12 @@ import { api } from "@/lib/api/endpoints";
 import type { BoardTask } from "@/lib/api/types";
 import { displayDueDate } from "@/lib/display-due-date";
 import { formatDueShort, isOverdue, ticketId, today } from "@/lib/format";
-import { useMembers, useWorkspaceLabels, useWorkspaces } from "@/lib/hooks";
+import {
+  useMembers,
+  useProjects,
+  useWorkspaceLabels,
+  useWorkspaces,
+} from "@/lib/hooks";
 import { qk, useAction } from "@/lib/query";
 import { useRealtime } from "@/lib/realtime";
 import { useRequiredSession } from "@/lib/session";
@@ -97,10 +103,7 @@ export default function BoardScreen() {
   const members = useMembers(workspaceId, projectId);
   const labels = useWorkspaceLabels(workspaceId);
   const workspaces = useWorkspaces();
-  const projects = useQuery({
-    queryKey: qk.projects(workspaceId, false),
-    queryFn: () => api.projects(workspaceId),
-  });
+  const projects = useProjects(workspaceId);
   const workspaceName =
     workspaces.data?.find((w) => w.id === workspaceId)?.name ??
     t("mobile:board.projects");
@@ -123,12 +126,19 @@ export default function BoardScreen() {
     [board.data, filters, showPlanned, showArchived, t],
   );
   const laneWidth = Math.min(width - inset * 2 - 36, 360);
-  const current = lanes[Math.min(page, Math.max(0, lanes.length - 1))];
+  const pageIndex = Math.min(page, Math.max(0, lanes.length - 1));
+  const current = lanes[pageIndex];
   const matching = lanes.reduce((n, l) => n + l.tasks.length, 0);
   const activeFilters = filterCount(filters);
   const meFilter =
     filters.assignees.length === 1 && filters.assignees[0] === session.userId;
   const slug = board.data?.slug;
+
+  const changeShowPlanned = (next: boolean) => {
+    setShowPlanned(next);
+    setPage(0);
+    pager.current?.scrollToOffset({ offset: 0, animated: false });
+  };
 
   const goTo = (index: number) => {
     setPage(index);
@@ -351,7 +361,7 @@ export default function BoardScreen() {
           snapToInterval={laneWidth + LANE_GAP}
           decelerationRate="fast"
           disableIntervalMomentum
-          initialScrollIndex={Math.min(page, Math.max(0, lanes.length - 1))}
+          initialScrollIndex={pageIndex}
           getItemLayout={(_, index) => ({
             length: laneWidth + LANE_GAP,
             offset: (laneWidth + LANE_GAP) * index,
@@ -511,16 +521,7 @@ export default function BoardScreen() {
                         size={22}
                       />
                     ) : (
-                      <View
-                        style={{
-                          width: 22,
-                          height: 22,
-                          borderRadius: 11,
-                          borderWidth: 1,
-                          borderStyle: "dashed",
-                          borderColor: c.fillStrong,
-                        }}
-                      />
+                      <EmptyAvatar />
                     )}
                   </Touch>
                 );
@@ -658,11 +659,7 @@ export default function BoardScreen() {
         labels={labels.data ?? []}
         currentUserId={session.userId}
         showPlanned={showPlanned}
-        setShowPlanned={(v) => {
-          setShowPlanned(v);
-          setPage(0);
-          pager.current?.scrollToOffset({ offset: 0, animated: false });
-        }}
+        setShowPlanned={changeShowPlanned}
         showArchived={showArchived}
         setShowArchived={setShowArchived}
         matching={matching}
@@ -734,11 +731,7 @@ export default function BoardScreen() {
               pathname: "/project/[projectId]/settings",
               params: { projectId, workspaceId },
             });
-          if (v === "planned") {
-            setShowPlanned(!showPlanned);
-            setPage(0);
-            pager.current?.scrollToOffset({ offset: 0, animated: false });
-          }
+          if (v === "planned") changeShowPlanned(!showPlanned);
           if (v === "archived") setShowArchived(!showArchived);
           if (v === "refresh") void board.refetch();
         }}
@@ -748,12 +741,7 @@ export default function BoardScreen() {
         onClose={() => setProjectPicker(false)}
         title={t("mobile:board.projects")}
         selected={projectId}
-        options={(projects.data ?? []).map((p) => ({
-          value: p.id,
-          label: p.name,
-          hint: p.slug.toUpperCase(),
-          leading: <ProjectIcon name={p.icon} />,
-        }))}
+        options={(projects.data ?? []).map(projectOption)}
         onSelect={(id) => {
           if (id !== projectId)
             router.replace({

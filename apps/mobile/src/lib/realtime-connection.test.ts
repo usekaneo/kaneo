@@ -66,6 +66,23 @@ describe("createRealtimeConnection", () => {
     expect(sockets[0].sent).toEqual(['{"type":"ping"}']);
   });
 
+  it("does not start a keepalive when a stopped socket opens late", () => {
+    const { sockets, connection } = setup();
+    connection.start();
+    const old = sockets[0];
+    const oldOpen = old.onopen;
+    connection.stop();
+    connection.start();
+    sockets[1].onopen?.();
+    oldOpen?.();
+
+    vi.advanceTimersByTime(30_000);
+    expect(old.sent).toEqual([]);
+    expect(sockets[1].sent).toEqual(['{"type":"ping"}']);
+    connection.stop();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("reconnects with backoff after the server closes the socket", () => {
     const { sockets, connection } = setup();
     connection.start();

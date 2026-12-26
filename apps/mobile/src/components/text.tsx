@@ -3,7 +3,6 @@ import { Text, type TextProps, type TextStyle } from "react-native";
 import { font, useColors } from "@/theme";
 
 type Variant =
-  | "display" // 34 wordmark
   | "title" // 28 screen titles
   | "h2" // 24 task title
   | "h3" // 18 sheet titles
@@ -25,17 +24,9 @@ type Tone =
   | "faint"
   | "placeholder"
   | "danger"
-  | "onPrimary"
-  | "link"
-  | "done";
+  | "link";
 
 const variants: Record<Variant, TextStyle> = {
-  display: {
-    fontFamily: font.bold,
-    fontSize: 34,
-    lineHeight: 40,
-    letterSpacing: -1.2,
-  },
   title: {
     fontFamily: font.semibold,
     fontSize: 28,
@@ -70,17 +61,10 @@ const variants: Record<Variant, TextStyle> = {
   monoMd: { fontFamily: font.mono, fontSize: 13, lineHeight: 18 },
 };
 
-const weights = {
-  regular: font.regular,
-  medium: font.medium,
-  semibold: font.semibold,
-  bold: font.bold,
-} as const;
-
-export type TxtProps = TextProps & {
+type TxtProps = TextProps & {
   variant?: Variant;
   tone?: Tone;
-  weight?: keyof typeof weights;
+  weight?: "regular" | "medium" | "semibold";
   color?: string;
   center?: boolean;
   strike?: boolean;
@@ -97,26 +81,14 @@ export function Txt({
   ...rest
 }: TxtProps) {
   const c = useColors();
-  const tones: Record<Tone, string> = {
-    ink: c.ink,
-    ink2: c.ink2,
-    body: c.body,
-    muted: c.muted,
-    faint: c.faint,
-    placeholder: c.placeholder,
-    danger: c.danger,
-    onPrimary: c.onPrimary,
-    link: c.link,
-    done: c.successFg,
-  };
   const isMono = variant === "mono" || variant === "monoMd";
   return (
     <Text
       {...rest}
       style={[
         variants[variant],
-        { color: color ?? tones[tone] },
-        weight && !isMono ? { fontFamily: weights[weight] } : null,
+        { color: color ?? c[tone] },
+        weight && !isMono ? { fontFamily: font[weight] } : null,
         center ? { textAlign: "center" } : null,
         strike ? { textDecorationLine: "line-through" } : null,
         style,

@@ -1,12 +1,51 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { api } from "./api/endpoints";
-import type { Label, Workspace } from "./api/types";
+import type { Column, CustomFieldDefinition, Workspace } from "./api/types";
+import { inPositionOrder } from "./in-position-order";
 import { qk } from "./query";
 import { sessionStore, usePrefs, useSession } from "./session";
 
 export function useWorkspaces() {
   return useQuery({ queryKey: qk.workspaces, queryFn: api.workspaces });
+}
+
+export function usePendingInvitations() {
+  return useQuery({
+    queryKey: qk.invitations,
+    queryFn: api.pendingInvitations,
+    select: (invitations) => invitations.filter((i) => i.status === "pending"),
+  });
+}
+
+export function useProjects(workspaceId: string, includeArchived = false) {
+  return useQuery({
+    queryKey: qk.projects(workspaceId, includeArchived),
+    queryFn: () => api.projects(workspaceId, includeArchived),
+  });
+}
+
+export function useProjectColumns(projectId: string) {
+  return useQuery({
+    queryKey: qk.columns(projectId),
+    queryFn: () => api.columns(projectId),
+    select: inPositionOrder<Column>,
+  });
+}
+
+export function useCustomFields(projectId: string) {
+  return useQuery({
+    queryKey: qk.customFields(projectId),
+    queryFn: () => api.customFields(projectId),
+    select: inPositionOrder<CustomFieldDefinition>,
+  });
+}
+
+export function useAssignedTasks(workspaceId: string) {
+  return useQuery({
+    queryKey: qk.assigned(workspaceId),
+    queryFn: () => api.assignedTasks(workspaceId),
+  });
 }
 
 /** The remembered workspace if it still exists, otherwise the first one. */
@@ -51,11 +90,15 @@ export function useWorkspaceLabels(workspaceId?: string | null) {
       const list = await api.workspaceLabels(workspaceId!);
       const seen = new Set<string>();
       return list
-        .filter((l) => !l.taskId && !l.deletionStartedAt)
-        .filter((l) => (seen.has(l.name) ? false : (seen.add(l.name), true)))
+        .filter((label) => {
+          if (label.taskId || label.deletionStartedAt || seen.has(label.name))
+            return false;
+          seen.add(label.name);
+          return true;
+        })
         .sort((a, b) =>
           a.name.toLowerCase().localeCompare(b.name.toLowerCase()),
-        ) as Label[];
+        );
     },
     enabled: !!workspaceId,
   });
@@ -66,11 +109,10 @@ export function useMe() {
   return useQuery({ queryKey: qk.me, queryFn: api.me, enabled: !!session });
 }
 
-export function useUnreadCount(workspaceId?: string | null) {
-  const query = useQuery({
+export function useNotifications(workspaceId?: string | null) {
+  return useQuery({
     queryKey: qk.notifications(workspaceId ?? ""),
     queryFn: () => api.notifications(workspaceId!),
     enabled: !!workspaceId,
   });
-  return (query.data ?? []).filter((n) => n.isRead !== true).length;
 }

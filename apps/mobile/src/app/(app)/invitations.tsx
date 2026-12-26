@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,7 +17,8 @@ import { Button, Group, Section, TextField } from "@/components/ui";
 import { userMessage } from "@/lib/api/client";
 import { api } from "@/lib/api/endpoints";
 import { relativeShort } from "@/lib/format";
-import { qk, useAction } from "@/lib/query";
+import { usePendingInvitations } from "@/lib/hooks";
+import { useAction } from "@/lib/query";
 import { sessionStore } from "@/lib/session";
 import { inset } from "@/theme";
 
@@ -34,12 +34,9 @@ function invitationIdFrom(input: string): string {
 export default function InvitationsScreen() {
   const { t } = useTranslation(["mobile"]);
   const { run, busy } = useAction();
-  const query = useQuery({
-    queryKey: qk.invitations,
-    queryFn: api.pendingInvitations,
-  });
+  const query = usePendingInvitations();
   const [link, setLink] = useState("");
-  const pending = (query.data ?? []).filter((i) => i.status === "pending");
+  const pending = query.data ?? [];
 
   const accept = async (id: string, workspaceId?: string) => {
     const ok = await run(() => api.acceptInvitation(id), {

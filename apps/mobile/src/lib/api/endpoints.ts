@@ -393,5 +393,3 @@ export const api = {
   search: (q: string, workspaceId: string, type = "all") =>
     get<SearchResponse>("api/search", { q, workspaceId, type, limit: "30" }),
 };
-
-export type { Json };

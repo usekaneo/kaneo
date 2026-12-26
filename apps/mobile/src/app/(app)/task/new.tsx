@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import {
   CalendarDays,
@@ -15,27 +14,40 @@ import {
 } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { Avatar, EmptyAvatar } from "@/components/avatar";
+import { Avatar } from "@/components/avatar";
 import { PriorityIcon, ProjectIcon, StatusIcon } from "@/components/icons";
-import { DatePickerSheet, TextInputSheet } from "@/components/pickers";
+import {
+  assigneeOptions,
+  priorityOptions,
+  projectOption,
+} from "@/components/picker-options";
+import { DatePickerSheet } from "@/components/pickers";
 import { BackButton, Screen } from "@/components/screen";
-import { MultiSelectSheet, OptionSheet, Sheet } from "@/components/sheet";
+import { OptionSheet, Sheet } from "@/components/sheet";
 import { Txt } from "@/components/text";
 import { useToast } from "@/components/toast";
 import { Checkbox, LabelDot, Switch, Touch } from "@/components/ui";
+import { CustomFieldPicker } from "@/features/task/custom-field-picker";
+import { fieldOptions } from "@/features/task/field-options";
 import {
   customFieldsPayload,
   draftFieldValues,
   hasMissingRequired,
 } from "@/features/task/new-task-fields";
 import { api } from "@/lib/api/endpoints";
-import type { CustomFieldDefinition, Json } from "@/lib/api/types";
-import { formatDate, toApiDate, toIsoDay, type Day } from "@/lib/format";
-import { useMembers, useWorkspaceLabels } from "@/lib/hooks";
-import { qk, useAction } from "@/lib/query";
+import type { CustomFieldDefinition } from "@/lib/api/types";
+import { formatDate, formatDay, toApiDate, type Day } from "@/lib/format";
+import {
+  useCustomFields,
+  useMembers,
+  useProjectColumns,
+  useProjects,
+  useWorkspaceLabels,
+} from "@/lib/hooks";
+import { useAction } from "@/lib/query";
 import { useWorkspaceCapabilities } from "@/lib/use-workspace-capabilities";
 import { useRequiredSession } from "@/lib/session";
-import { PRIORITIES, priorityLabel, STATUS_PLANNED } from "@/lib/style";
+import { priorityLabel, STATUS_PLANNED } from "@/lib/style";
 import { font, useColors } from "@/theme";
 
 type Picker =
@@ -47,23 +59,6 @@ type Picker =
   | "labels"
   | "project"
   | null;
-
-function options(value: Json | undefined): string[] {
-  if (Array.isArray(value))
-    return value.filter((v): v is string => typeof v === "string");
-  if (typeof value === "string") {
-    try {
-      return options(JSON.parse(value) as Json);
-    } catch {
-      return [];
-    }
-  }
-  return [];
-}
-
-function dayIso(day: Day | null) {
-  return day ? new Date(day.y, day.m, day.d).toISOString() : null;
-}
 
 export default function NewTaskScreen() {
   const { t } = useTranslation(["mobile"]);
@@ -80,18 +75,9 @@ export default function NewTaskScreen() {
   const [projectId, setProjectId] = useState(params.projectId);
   const workspaceId = params.workspaceId;
 
-  const columns = useQuery({
-    queryKey: qk.columns(projectId),
-    queryFn: () => api.columns(projectId),
-  });
-  const fields = useQuery({
-    queryKey: qk.customFields(projectId),
-    queryFn: () => api.customFields(projectId),
-  });
-  const projects = useQuery({
-    queryKey: qk.projects(workspaceId, false),
-    queryFn: () => api.projects(workspaceId),
-  });
+  const columns = useProjectColumns(projectId);
+  const fields = useCustomFields(projectId);
+  const projects = useProjects(workspaceId);
   const members = useMembers(workspaceId, projectId);
   const labels = useWorkspaceLabels(workspaceId);
   const { data: capabilities } = useWorkspaceCapabilities(workspaceId);
@@ -111,23 +97,16 @@ export default function NewTaskScreen() {
   const [fieldEditing, setFieldEditing] =
     useState<CustomFieldDefinition | null>(null);
 
-  const sortedColumns = [...(columns.data ?? [])].sort(
-    (a, b) => (a.position ?? 0) - (b.position ?? 0),
-  );
+  const sortedColumns = columns.data ?? [];
   const effectiveStatus = status ?? sortedColumns[0]?.slug ?? STATUS_PLANNED;
+  const column = sortedColumns.find((col) => col.slug === effectiveStatus);
   const statusLabel =
     effectiveStatus === STATUS_PLANNED
       ? t("mobile:taskFields.planned")
-      : (sortedColumns.find((col) => col.slug === effectiveStatus)?.name ??
-        effectiveStatus);
-  const statusIdx = sortedColumns.findIndex(
-    (col) => col.slug === effectiveStatus,
-  );
+      : (column?.name ?? effectiveStatus);
   const project = projects.data?.find((p) => p.id === projectId);
   const assigneeMember = members.data?.find((m) => m.id === assignee);
-  const sortedFields = [...(fields.data ?? [])].sort(
-    (a, b) => (a.position ?? 0) - (b.position ?? 0),
-  );
+  const sortedFields = fields.data ?? [];
   const fieldValues = draftFieldValues(sortedFields, fieldEdits);
   const canCreate =
     !!title.trim() && !busy && !hasMissingRequired(sortedFields, fieldValues);
@@ -355,8 +334,8 @@ export default function NewTaskScreen() {
               <>
                 <StatusIcon
                   status={effectiveStatus}
-                  icon={sortedColumns[statusIdx]?.icon}
-                  isFinal={sortedColumns[statusIdx]?.isFinal}
+                  icon={column?.icon}
+                  isFinal={column?.isFinal}
                 />
                 {val(statusLabel)}
               </>,
@@ -392,7 +371,7 @@ export default function NewTaskScreen() {
             )}
             {row(
               t("mobile:taskFields.startDate"),
-              start ? val(formatDate(dayIso(start))) : none(),
+              start ? val(formatDay(start)) : none(),
               () => setPicker("start"),
             )}
             {row(
@@ -400,7 +379,7 @@ export default function NewTaskScreen() {
               due ? (
                 <>
                   <CalendarDays size={16} color={c.ink2} strokeWidth={2} />
-                  {val(formatDate(dayIso(due)))}
+                  {val(formatDay(due))}
                 </>
               ) : (
                 none()
@@ -492,7 +471,7 @@ export default function NewTaskScreen() {
               }
               const shown =
                 f.type === "multiselect"
-                  ? options(value ?? null).join(", ")
+                  ? fieldOptions(value).join(", ")
                   : f.type === "date" && value
                     ? formatDate(value)
                     : value;
@@ -520,12 +499,7 @@ export default function NewTaskScreen() {
         selected={projectId}
         options={(projects.data ?? [])
           .filter((p) => !p.archivedAt)
-          .map((p) => ({
-            value: p.id,
-            label: p.name,
-            hint: p.slug.toUpperCase(),
-            leading: <ProjectIcon name={p.icon} />,
-          }))}
+          .map(projectOption)}
         onSelect={(id) => {
           setProjectId(id);
           setStatus(null);
@@ -562,11 +536,7 @@ export default function NewTaskScreen() {
         onClose={() => setPicker(null)}
         title={t("mobile:taskFields.priority")}
         selected={priority}
-        options={[...PRIORITIES].reverse().map((p) => ({
-          value: p.value as string,
-          label: p.label,
-          leading: <PriorityIcon priority={p.value} size={16} />,
-        }))}
+        options={priorityOptions().reverse()}
         onSelect={setPriority}
       />
       <OptionSheet
@@ -576,36 +546,26 @@ export default function NewTaskScreen() {
         searchable
         searchPlaceholder={t("mobile:taskFields.searchPeople")}
         selected={assignee}
-        options={[
-          {
-            value: null as string | null,
-            label: t("mobile:taskFields.unassigned"),
-            leading: <EmptyAvatar size={28} />,
-          },
-          ...(members.data ?? []).map((m) => ({
-            value: m.id as string | null,
-            label:
-              m.id === session.userId
-                ? t("mobile:taskFields.you", { name: m.name })
-                : m.name,
-            hint: m.email,
-            leading: <Avatar name={m.name} image={m.image} size={28} />,
-          })),
-        ]}
+        options={assigneeOptions(
+          members.data ?? [],
+          session.userId,
+          t("mobile:taskFields.unassigned"),
+          (name) => t("mobile:taskFields.you", { name }),
+        )}
         onSelect={setAssignee}
       />
       <DatePickerSheet
         visible={picker === "start"}
         onClose={() => setPicker(null)}
         title={t("mobile:taskFields.startDate")}
-        value={dayIso(start)}
+        value={start ? toApiDate(start) : null}
         onPick={setStart}
       />
       <DatePickerSheet
         visible={picker === "due"}
         onClose={() => setPicker(null)}
         title={t("mobile:taskFields.dueDate")}
-        value={dayIso(due)}
+        value={due ? toApiDate(due) : null}
         onPick={setDue}
       />
       <Sheet
@@ -648,55 +608,13 @@ export default function NewTaskScreen() {
         </View>
       </Sheet>
 
-      <DatePickerSheet
-        visible={fieldEditing?.type === "date"}
-        onClose={() => setFieldEditing(null)}
-        title={fieldEditing?.name ?? ""}
+      <CustomFieldPicker
+        field={fieldEditing}
         value={fieldEditing ? fieldValues[fieldEditing.id] : null}
-        onPick={(day) =>
-          fieldEditing &&
-          setFieldValue(fieldEditing.id, day ? toIsoDay(day) : "")
-        }
-      />
-      <OptionSheet
-        visible={fieldEditing?.type === "dropdown"}
+        noneLabel={t("mobile:taskFields.none")}
+        draft
         onClose={() => setFieldEditing(null)}
-        title={fieldEditing?.name ?? ""}
-        selected={fieldEditing ? (fieldValues[fieldEditing.id] ?? "") : ""}
-        options={[
-          { value: "", label: t("mobile:taskFields.none") },
-          ...options(fieldEditing?.options).map((o) => ({
-            value: o,
-            label: o,
-          })),
-        ]}
-        onSelect={(v) => fieldEditing && setFieldValue(fieldEditing.id, v)}
-      />
-      <MultiSelectSheet
-        visible={fieldEditing?.type === "multiselect"}
-        onClose={() => setFieldEditing(null)}
-        title={fieldEditing?.name ?? ""}
-        options={options(fieldEditing?.options)}
-        selected={
-          fieldEditing ? options(fieldValues[fieldEditing.id] ?? null) : []
-        }
-        onSave={(values) =>
-          fieldEditing && setFieldValue(fieldEditing.id, JSON.stringify(values))
-        }
-      />
-      <TextInputSheet
-        visible={
-          !!fieldEditing && ["text", "number"].includes(fieldEditing.type)
-        }
-        onClose={() => setFieldEditing(null)}
-        title={fieldEditing?.name ?? ""}
-        initial={fieldEditing ? (fieldValues[fieldEditing.id] ?? "") : ""}
-        multiline={fieldEditing?.type === "text"}
-        keyboardType={
-          fieldEditing?.type === "number" ? "decimal-pad" : "default"
-        }
-        validate={() => true}
-        onSubmit={(v) => fieldEditing && setFieldValue(fieldEditing.id, v)}
+        onChange={setFieldValue}
       />
     </Screen>
   );

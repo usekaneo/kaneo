@@ -15,6 +15,7 @@ import type {
   TimeEntry,
 } from "@/lib/api/types";
 import { i18n } from "@/lib/i18n";
+import { inPositionOrder } from "@/lib/in-position-order";
 import { qk } from "@/lib/query";
 
 export type TaskDetail = {
@@ -51,9 +52,7 @@ export function useTaskDetail(taskId: string) {
         task,
         description,
         project,
-        columns: [...columns].sort(
-          (a, b) => (a.position ?? 0) - (b.position ?? 0),
-        ),
+        columns: inPositionOrder(columns),
         labels,
       };
     },
@@ -83,9 +82,7 @@ export function useTaskExtras(taskId: string, projectId?: string) {
         ),
         relations,
         links,
-        fields: [...fields].sort(
-          (a, b) => (a.position ?? 0) - (b.position ?? 0),
-        ),
+        fields: inPositionOrder(fields),
         fieldValues,
       };
     },

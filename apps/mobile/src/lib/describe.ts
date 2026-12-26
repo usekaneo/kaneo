@@ -6,15 +6,10 @@ import { i18n } from "./i18n";
 import { toPlainText } from "./markdown";
 import { priorityLabel } from "./style";
 
-function str(data: Json | undefined, key: string): string | null {
+export function field(data: Json | undefined, key: string): string | null {
   if (!data || typeof data !== "object" || Array.isArray(data)) return null;
-  const value = (data as Record<string, Json>)[key];
-  if (value === null || value === undefined) return null;
-  return typeof value === "string" ? value : String(value);
-}
-
-export function field(data: Json | undefined, key: string) {
-  return str(data, key);
+  const value = data[key];
+  return value == null ? null : String(value);
 }
 
 function statusName(
@@ -47,26 +42,26 @@ export function describeActivity(
     case "status_changed":
       return i18n.t("mobile:notificationText.activity.statusChanged", {
         from: statusName(
-          str(data, "oldStatus"),
-          str(data, "oldStatusName"),
+          field(data, "oldStatus"),
+          field(data, "oldStatusName"),
           statusNames,
         ),
         to: statusName(
-          str(data, "newStatus"),
-          str(data, "newStatusName"),
+          field(data, "newStatus"),
+          field(data, "newStatusName"),
           statusNames,
         ),
       });
     case "priority_changed":
       return i18n.t("mobile:notificationText.activity.priorityChanged", {
-        from: priorityLabel(str(data, "oldPriority")),
-        to: priorityLabel(str(data, "newPriority")),
+        from: priorityLabel(field(data, "oldPriority")),
+        to: priorityLabel(field(data, "newPriority")),
       });
     case "assignee_changed": {
-      const assignee = str(data, "newAssignee");
+      const assignee = field(data, "newAssignee");
       if (!assignee)
         return i18n.t("mobile:notificationText.activity.assigneeChanged");
-      return str(data, "isSelfAssigned") === "true"
+      return field(data, "isSelfAssigned") === "true"
         ? i18n.t("mobile:notificationText.activity.selfAssigned")
         : i18n.t("mobile:notificationText.activity.assignedTo", { assignee });
     }
@@ -98,8 +93,8 @@ export function describeActivity(
     }
     case "due_date_changed": {
       const due = displayDueDate({
-        dueDate: str(data, "newDueDate"),
-        dueDateTimeZone: str(data, "newDueDateTimeZone"),
+        dueDate: field(data, "newDueDate"),
+        dueDateTimeZone: field(data, "newDueDateTimeZone"),
       });
       return due
         ? i18n.t("mobile:notificationText.activity.dueDateSet", {
@@ -108,7 +103,7 @@ export function describeActivity(
         : i18n.t("mobile:notificationText.activity.dueDateRemoved");
     }
     case "title_changed": {
-      const title = str(data, "newTitle");
+      const title = field(data, "newTitle");
       return title
         ? i18n.t("mobile:notificationText.activity.renamed", { title })
         : i18n.t("mobile:notificationText.activity.titleChanged");
@@ -127,13 +122,12 @@ export function describeActivity(
   }
 }
 
-export type NotificationText = { title: string; body: string | null };
+type NotificationText = { title: string; body: string | null };
 
 export function describeNotification(n: Notification): NotificationText {
   const data = n.eventData;
-  const taskTitle = str(data, "taskTitle");
-  const actor =
-    str(data, "userName") ?? str(data, "authorName") ?? str(data, "actorName");
+  const taskTitle = field(data, "taskTitle");
+  const actor = notificationActor(n);
   switch (n.type) {
     case "task_created":
       return {
@@ -152,8 +146,8 @@ export function describeNotification(n: Notification): NotificationText {
         body: taskTitle,
       };
     case "task_status_changed": {
-      const from = str(data, "oldStatusName") ?? str(data, "oldStatus");
-      const to = str(data, "newStatusName") ?? str(data, "newStatus");
+      const from = field(data, "oldStatusName") ?? field(data, "oldStatus");
+      const to = field(data, "newStatusName") ?? field(data, "newStatus");
       return {
         title: taskTitle
           ? i18n.t("mobile:notificationText.statusChangedOnTask", {
@@ -167,25 +161,25 @@ export function describeNotification(n: Notification): NotificationText {
       };
     }
     case "task_comment":
+    case "task_mention": {
+      const body =
+        toPlainText(
+          field(data, "comment") ?? field(data, "excerpt") ?? n.content,
+        ) || taskTitle;
+      if (n.type === "task_mention")
+        return {
+          title: actor
+            ? i18n.t("mobile:notificationText.mentionedByActor", { actor })
+            : i18n.t("mobile:notificationText.mentioned"),
+          body,
+        };
       return {
         title: actor
           ? i18n.t("mobile:notificationText.commentedByActor", { actor })
           : i18n.t("mobile:notificationText.newComment"),
-        body:
-          toPlainText(
-            str(data, "comment") ?? str(data, "excerpt") ?? n.content,
-          ) || taskTitle,
+        body,
       };
-    case "task_mention":
-      return {
-        title: actor
-          ? i18n.t("mobile:notificationText.mentionedByActor", { actor })
-          : i18n.t("mobile:notificationText.mentioned"),
-        body:
-          toPlainText(
-            str(data, "comment") ?? str(data, "excerpt") ?? n.content,
-          ) || taskTitle,
-      };
+    }
     case "time_entry_created":
       return {
         title: taskTitle
@@ -198,7 +192,7 @@ export function describeNotification(n: Notification): NotificationText {
     case "workspace_created":
       return {
         title: i18n.t("mobile:notificationText.workspaceCreated", {
-          name: str(data, "workspaceName") ?? "",
+          name: field(data, "workspaceName") ?? "",
         }),
         body: null,
       };
@@ -214,32 +208,8 @@ export function describeNotification(n: Notification): NotificationText {
 
 export function notificationActor(n: Notification): string | null {
   return (
-    str(n.eventData, "userName") ??
-    str(n.eventData, "authorName") ??
-    str(n.eventData, "actorName")
+    field(n.eventData, "userName") ??
+    field(n.eventData, "authorName") ??
+    field(n.eventData, "actorName")
   );
-}
-
-export function notificationWorkspaceId(n: Notification): string | null {
-  return str(n.eventData, "workspaceId");
-}
-
-/** Better Auth may return organization metadata as an object or as a JSON string. */
-export function workspaceDescription(metadata: Json | undefined): string {
-  let m: Json | undefined = metadata;
-  if (typeof m === "string") {
-    try {
-      m = JSON.parse(m) as Json;
-    } catch {
-      return "";
-    }
-  }
-  if (
-    m &&
-    typeof m === "object" &&
-    !Array.isArray(m) &&
-    typeof m.description === "string"
-  )
-    return m.description;
-  return "";
 }

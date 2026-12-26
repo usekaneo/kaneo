@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { ChevronDown, Plus, Search } from "lucide-react-native";
 import { useState } from "react";
@@ -18,19 +17,18 @@ import {
   Touch,
 } from "@/components/ui";
 import { userMessage } from "@/lib/api/client";
-import { api } from "@/lib/api/endpoints";
 import type { Project, Workspace } from "@/lib/api/types";
 import { displayDueDate } from "@/lib/display-due-date";
 import { formatDate, formatLongDate, greeting, ticketId } from "@/lib/format";
-import { useMe } from "@/lib/hooks";
+import { useAssignedTasks, useMe, useProjects } from "@/lib/hooks";
+import { inPositionOrder } from "@/lib/in-position-order";
 import { currentLocale } from "@/lib/i18n";
-import { qk } from "@/lib/query";
 import { inset, useColors } from "@/theme";
 
 import { NewProjectSheet } from "./new-project-sheet";
 import { tasksByDueDate } from "./tasks-by-due-date";
 
-export function WorkspaceHeader({
+function WorkspaceHeader({
   workspace,
   onSwitch,
 }: {
@@ -178,19 +176,16 @@ export function HomeTabView({
   const c = useColors();
   const [showArchived, setShowArchived] = useState(false);
   const [creating, setCreating] = useState(false);
-  const projects = useQuery({
-    queryKey: qk.projects(workspace.id, showArchived),
-    queryFn: () => api.projects(workspace.id, showArchived),
-  });
-  const assigned = useQuery({
-    queryKey: qk.assigned(workspace.id),
-    queryFn: () => api.assignedTasks(workspace.id),
-  });
+  const openProject = (project: Project) =>
+    router.push({
+      pathname: "/board/[projectId]",
+      params: { projectId: project.id, workspaceId: workspace.id },
+    });
+  const projects = useProjects(workspace.id, showArchived);
+  const assigned = useAssignedTasks(workspace.id);
 
   const upNext = tasksByDueDate(assigned.data?.tasks ?? []).slice(0, 3);
-  const sorted = [...(projects.data ?? [])].sort(
-    (a, b) => (a.position ?? 0) - (b.position ?? 0),
-  );
+  const sorted = inPositionOrder(projects.data ?? []);
   const refreshing = projects.isRefetching || assigned.isRefetching;
 
   return (
@@ -292,12 +287,7 @@ export function HomeTabView({
                 key={p.id}
                 project={p}
                 last={i === sorted.length - 1}
-                onPress={() =>
-                  router.push({
-                    pathname: "/board/[projectId]",
-                    params: { projectId: p.id, workspaceId: workspace.id },
-                  })
-                }
+                onPress={() => openProject(p)}
               />
             ))}
           </Group>
@@ -318,12 +308,7 @@ export function HomeTabView({
         visible={creating}
         onClose={() => setCreating(false)}
         workspaceId={workspace.id}
-        onCreated={(p) =>
-          router.push({
-            pathname: "/board/[projectId]",
-            params: { projectId: p.id, workspaceId: workspace.id },
-          })
-        }
+        onCreated={openProject}
       />
     </Scroll>
   );

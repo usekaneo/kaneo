@@ -30,11 +30,6 @@ export type CurrentUser = {
   role?: string | null;
 };
 
-export type AuthTokenResponse = {
-  token?: string | null;
-  user?: { id: string; name?: string; email?: string } | null;
-};
-
 export type DeviceCodeResponse = {
   device_code: string;
   user_code: string;
