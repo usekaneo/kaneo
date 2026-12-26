@@ -70,7 +70,7 @@ export class RedisBroadcastAdapter implements BroadcastAdapter {
     // "pmessage" fires for pattern subscriptions (not "message")
     this._pmessageHandler = (
       pattern: string,
-      _channel: string,
+      channel: string,
       data: string,
     ) => {
       if (pattern !== CHANNEL_PATTERN) return;
@@ -78,6 +78,13 @@ export class RedisBroadcastAdapter implements BroadcastAdapter {
         const parsed = v.safeParse(broadcastMessageSchema, JSON.parse(data));
         if (!parsed.success) {
           console.error("Invalid broadcast message:", parsed.issues);
+          return;
+        }
+        if (
+          channel !== this.channelForProject(parsed.output.projectId) ||
+          parsed.output.projectId !== parsed.output.message.projectId
+        ) {
+          console.error("Project broadcast channel and payload disagree");
           return;
         }
         this.trackDelivery(

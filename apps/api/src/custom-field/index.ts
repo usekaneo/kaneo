@@ -1,5 +1,6 @@
 import {
   apiRouter,
+  type BaseVariables,
   createRoute,
   errorResponse,
   jsonResponse,
@@ -9,8 +10,7 @@ import { workspaceAccess } from "../utils/workspace-access-middleware";
 import createCustomField from "./controllers/create-custom-field";
 import deleteCustomField from "./controllers/delete-custom-field";
 import getCustomFieldFilterValues from "./controllers/get-custom-field-filter-values";
-import getCustomFieldValuesByProject from "./controllers/get-custom-field-values-by-project";
-import getCustomFieldValuesByTask from "./controllers/get-custom-field-values-by-task";
+import getCustomFieldValues from "./controllers/get-custom-field-values";
 import getCustomFieldsByProject from "./controllers/get-custom-fields-by-project";
 import reorderCustomFields from "./controllers/reorder-custom-field";
 import setCustomFieldValue from "./controllers/set-custom-field-value";
@@ -188,7 +188,8 @@ const setCustomFieldValueRoute = createRoute({
   path: "/value",
   tags: ["Custom Fields"],
   summary: "Set custom field value",
-  description: "Create or update a custom field value for a task.",
+  description:
+    "Set a task's custom field value. Send an empty string to clear an optional field, or an empty JSON array string for a multiselect. Changes are recorded in activity and notify connected project clients. Saving an unchanged value does neither.",
   middleware: [
     workspaceAccess.fromTaskId("taskId"),
     requireWorkspacePermission({ task: ["update"] }),
@@ -204,11 +205,11 @@ const setCustomFieldValueRoute = createRoute({
       "The saved custom field value",
       setCustomFieldValueResponseSchema,
     ),
-    400: errorResponse("Invalid body, or unknown custom field"),
+    400: errorResponse("Invalid body or custom field value"),
     403: errorResponse(
       "No access to the project, or missing task:update permission",
     ),
-    404: errorResponse("Task not found"),
+    404: errorResponse("Task or custom field not found in the project"),
   },
 });
 
@@ -264,18 +265,29 @@ const updateCustomFieldRoute = createRoute({
   },
 });
 
-const customField = apiRouter()
+const customField = apiRouter<BaseVariables & { workspaceId: string }>()
   .openapi(getCustomFieldsRoute, async (c) =>
     c.json(await getCustomFieldsByProject(c.req.valid("param").projectId), 200),
   )
   .openapi(getCustomFieldValuesByProjectRoute, async (c) =>
     c.json(
-      await getCustomFieldValuesByProject(c.req.valid("param").projectId),
+      await getCustomFieldValues(
+        c.req.valid("param"),
+        c.get("workspaceId"),
+        c.get("userId"),
+      ),
       200,
     ),
   )
   .openapi(getCustomFieldValuesByTaskRoute, async (c) =>
-    c.json(await getCustomFieldValuesByTask(c.req.valid("param").taskId), 200),
+    c.json(
+      await getCustomFieldValues(
+        c.req.valid("param"),
+        c.get("workspaceId"),
+        c.get("userId"),
+      ),
+      200,
+    ),
   )
   .openapi(getCustomFieldFilterValuesRoute, async (c) =>
     c.json(
@@ -306,9 +318,14 @@ const customField = apiRouter()
     return c.json(await reorderCustomFields(projectId, fields), 200);
   })
   .openapi(setCustomFieldValueRoute, async (c) => {
-    const { taskId, fieldId, value } = c.req.valid("json");
-
-    return c.json(await setCustomFieldValue(taskId, fieldId, value), 200);
+    return c.json(
+      await setCustomFieldValue({
+        ...c.req.valid("json"),
+        userId: c.get("userId"),
+        workspaceId: c.get("workspaceId"),
+      }),
+      200,
+    );
   })
   .openapi(deleteCustomFieldRoute, async (c) =>
     c.json(await deleteCustomField(c.req.valid("param").id), 200),

@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { getApiUrl } from "@/fetchers/get-api-url";
 import { authClient } from "@/lib/auth-client";
 import { evictProjectCache } from "@/lib/evict-project-cache";
+import { reconcileProjectFields } from "@/lib/invalidate-project-field-values";
 import { createProjectMessageHandler } from "./project-message-handler";
 
 export function getWsUrl(projectId: string) {
@@ -34,6 +35,7 @@ export function useProjectWebSocket(projectId: string) {
     // or session must not alter the next effect's connection or reconnect it.
     let disposed = false;
     let needsReconcile = false;
+    let needsFieldReconcile = false;
     let flushQueued = false;
     let burstReconcileTimer: ReturnType<typeof setTimeout> | null = null;
     function reconcileBurst() {
@@ -80,6 +82,7 @@ export function useProjectWebSocket(projectId: string) {
       ws.onopen = () => {
         if (disposed || activeSocket !== ws) return;
         needsReconcile = true;
+        needsFieldReconcile = true;
         flushPending();
         if (healthyTimeout !== null) clearTimeout(healthyTimeout);
         healthyTimeout = setTimeout(() => {
@@ -189,6 +192,7 @@ export function useProjectWebSocket(projectId: string) {
           void queryClient.invalidateQueries({
             queryKey: ["tasks", projectId],
           });
+          reconcileProjectFields(queryClient, projectId);
           void queryClient.invalidateQueries({
             queryKey: ["task-relations", "project", projectId],
           });
@@ -215,6 +219,10 @@ export function useProjectWebSocket(projectId: string) {
             "fetching"
         )
           return;
+        if (needsFieldReconcile) {
+          needsFieldReconcile = false;
+          reconcileProjectFields(queryClient, projectId);
+        }
         if (needsReconcile) {
           needsReconcile = false;
           markBoardCacheChanged(queryClient, projectId);

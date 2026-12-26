@@ -1059,6 +1059,24 @@ subscribeToEvent<{ projects: { projectId: string }[] }>(
   },
 );
 
+subscribeToEvent<{
+  projectId: string;
+  taskId: string;
+  userId: string;
+  initiatorId?: string;
+}>(
+  "task.custom_field_changed",
+  async ({ projectId, taskId, userId, initiatorId }) => {
+    if (!projectId || !taskId) return;
+    // An API client without a window ID can share an account with a viewer.
+    broadcastToProject(
+      projectId,
+      { type: "TASK_CUSTOM_FIELD_UPDATED", projectId, taskId },
+      initiatorId === userId ? undefined : initiatorId,
+    );
+  },
+);
+
 const taskUpdateEvents = [
   "task.created",
   "task.updated",

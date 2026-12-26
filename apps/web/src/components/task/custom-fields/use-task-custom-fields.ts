@@ -8,6 +8,7 @@ import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { toast } from "@/lib/toast";
 
 type StoredValue = { fieldId: string; value: string | null };
+type PendingEdit = { value: string; saved?: boolean };
 
 const NO_FIELDS: CustomFieldDefinition[] = [];
 const NO_VALUES: StoredValue[] = [];
@@ -19,18 +20,17 @@ export function useTaskCustomFields(taskId: string, projectId: string) {
   ) as {
     data: CustomFieldDefinition[] | undefined;
   };
-  const { data: stored = NO_VALUES } = useGetCustomFieldValuesByTask(
-    taskId,
-  ) as {
-    data: StoredValue[] | undefined;
-  };
+  const {
+    data: stored = NO_VALUES,
+    isSuccess,
+    fetchStatus,
+  } = useGetCustomFieldValuesByTask(taskId);
   const { mutateAsync: setCustomFieldValue } = useSetCustomFieldValue(
     taskId,
     projectId,
   );
   const { canUpdateTasks } = useWorkspacePermission();
-  const [pending, setPending] = useState<Record<string, { value: string }>>({});
-  const [seenStored, setSeenStored] = useState(stored);
+  const [pending, setPending] = useState<Record<string, PendingEdit>>({});
 
   const storedValues = useMemo(
     () =>
@@ -40,13 +40,16 @@ export function useTaskCustomFields(taskId: string, projectId: string) {
     [stored],
   );
 
-  if (stored !== seenStored) {
-    setSeenStored(stored);
-    setPending((current) =>
+  // The refetch after a save may already include a later edit from another
+  // client. Only unsaved drafts should override that successful read.
+  if (
+    isSuccess &&
+    fetchStatus === "idle" &&
+    Object.values(pending).some((edit) => edit.saved)
+  ) {
+    setPending(
       Object.fromEntries(
-        Object.entries(current).filter(
-          ([fieldId, edit]) => storedValues[fieldId] !== edit.value,
-        ),
+        Object.entries(pending).filter(([, edit]) => !edit.saved),
       ),
     );
   }
@@ -64,6 +67,11 @@ export function useTaskCustomFields(taskId: string, projectId: string) {
     setPending((current) => ({ ...current, [field.id]: edit }));
     try {
       await setCustomFieldValue({ fieldId: field.id, value });
+      setPending((current) =>
+        current[field.id] === edit
+          ? { ...current, [field.id]: { ...edit, saved: true } }
+          : current,
+      );
     } catch (error) {
       setPending((current) => {
         if (current[field.id] !== edit) return current;

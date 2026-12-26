@@ -1,171 +1,129 @@
 import { and, eq, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-
+import createActivities from "../../activity/controllers/create-activities";
 import db from "../../database";
 import {
   customFieldDefinitionTable,
   customFieldValueTable,
+  projectTable,
   taskTable,
 } from "../../database/schema";
-import { validateCustomFieldValue } from "../../task/validate-task-fields";
-import {
-  findNewHiddenPicks,
-  isChoiceType,
-  readHiddenOptions,
-  readOptions,
-} from "../choice-options";
+import { publishEvent } from "../../events";
+import { projectAccessCondition } from "../../project-access/project-access-condition";
+import { lockTaskUpdateAccess } from "../../task/controllers/lock-task-update-access";
+import { validateValueChange } from "../validate-value-change";
 
-function isMultiselectEmpty(value: string): boolean {
-  if (!value || value.trim().length === 0) return true;
+async function setCustomFieldValue({
+  taskId,
+  fieldId,
+  value,
+  userId,
+  workspaceId,
+}: {
+  taskId: string;
+  fieldId: string;
+  value: string;
+  userId: string;
+  workspaceId: string;
+}) {
+  const normalized = value.trim();
+  const { result, projectId, changed } = await db.transaction(async (tx) => {
+    await lockTaskUpdateAccess(tx, workspaceId, userId);
+    // Keep the definition and its project stable through validation and save.
+    const [field] = await tx
+      .select({
+        projectId: projectTable.id,
+        name: customFieldDefinitionTable.name,
+        type: customFieldDefinitionTable.type,
+        required: customFieldDefinitionTable.required,
+        options: customFieldDefinitionTable.options,
+        hiddenOptions: customFieldDefinitionTable.hiddenOptions,
+      })
+      .from(projectTable)
+      .innerJoin(
+        customFieldDefinitionTable,
+        eq(customFieldDefinitionTable.projectId, projectTable.id),
+      )
+      .where(
+        and(
+          eq(customFieldDefinitionTable.id, fieldId),
+          eq(projectTable.workspaceId, workspaceId),
+          projectAccessCondition(userId, projectTable.id),
+        ),
+      )
+      .for("share");
+    if (!field)
+      throw new HTTPException(404, { message: "Custom field not found" });
 
-  try {
-    const parsed = JSON.parse(value);
-    return Array.isArray(parsed) && parsed.length === 0;
-  } catch {
-    return false;
-  }
-}
+    // Serialize even the first two edits, when there is no value row to lock.
+    const { projectId } = field;
+    const [task] = await tx
+      .select({ id: taskTable.id })
+      .from(taskTable)
+      .where(and(eq(taskTable.id, taskId), eq(taskTable.projectId, projectId)))
+      .for("no key update");
+    if (!task)
+      throw new HTTPException(404, { message: "Custom field not found" });
 
-async function setCustomFieldValue(
-  taskId: string,
-  fieldId: string,
-  value: string,
-) {
-  const [task] = await db
-    .select({
-      projectId: taskTable.projectId,
-    })
-    .from(taskTable)
-    .where(eq(taskTable.id, taskId))
-    .limit(1);
-
-  if (!task) {
-    throw new HTTPException(404, {
-      message: "Task not found",
-    });
-  }
-
-  const [field] = await db
-    .select()
-    .from(customFieldDefinitionTable)
-    .where(eq(customFieldDefinitionTable.id, fieldId))
-    .limit(1);
-
-  if (!field || field.projectId !== task.projectId) {
-    throw new HTTPException(404, {
-      message: "Custom field not found",
-    });
-  }
-
-  const normalizedValue = value.trim();
-
-  if (field.required) {
-    if (field.type === "multiselect") {
-      if (isMultiselectEmpty(normalizedValue)) {
-        throw new HTTPException(400, {
-          message: "This custom field is required",
-        });
-      }
-    } else if (normalizedValue.length === 0) {
-      throw new HTTPException(400, {
-        message: "This custom field is required",
-      });
-    }
-  }
-
-  const options = readOptions(field.options);
-  if (field.type === "dropdown" && normalizedValue.length > 0) {
-    if (!options.includes(normalizedValue)) {
-      throw new HTTPException(400, {
-        message: "Invalid option for this custom field",
-      });
-    }
-  }
-
-  if (
-    (field.type === "date" || field.type === "number") &&
-    normalizedValue.length > 0
-  ) {
-    const error = validateCustomFieldValue(
-      normalizedValue,
-      field.type,
-      field.name,
-    );
-    if (error) throw new HTTPException(400, { message: error });
-  }
-
-  if (field.type === "boolean" && normalizedValue.length > 0) {
-    if (normalizedValue !== "true" && normalizedValue !== "false") {
-      throw new HTTPException(400, {
-        message: "Value must be true or false",
-      });
-    }
-  }
-
-  if (field.type === "multiselect" && normalizedValue.length > 0) {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(normalizedValue);
-    } catch {
-      throw new HTTPException(400, {
-        message: "Value must be a valid JSON array",
-      });
-    }
-
-    if (!Array.isArray(parsed)) {
-      throw new HTTPException(400, {
-        message: "Value must be a JSON array",
-      });
-    }
-
-    if (parsed.some((v) => typeof v !== "string" || !options.includes(v))) {
-      throw new HTTPException(400, {
-        message: "Invalid option(s) for this custom field",
-      });
-    }
-  }
-
-  const hidden = readHiddenOptions(field.hiddenOptions, options);
-  if (isChoiceType(field.type) && hidden.length > 0) {
-    const [current] = await db
-      .select({ value: customFieldValueTable.value })
+    const [current] = await tx
+      .select()
       .from(customFieldValueTable)
       .where(
         and(
           eq(customFieldValueTable.taskId, taskId),
           eq(customFieldValueTable.fieldId, fieldId),
         ),
-      )
-      .limit(1);
-    if (
-      findNewHiddenPicks(
-        normalizedValue,
-        current?.value ?? null,
-        field.type,
-        hidden,
-      ).length > 0
-    ) {
-      throw new HTTPException(400, {
-        message: "Hidden options can't be selected",
+      );
+    const { oldValue, newValue } = validateValueChange(
+      field,
+      current?.value ?? null,
+      normalized,
+    );
+    const changed = oldValue !== newValue;
+    if (current && !changed) return { result: current, projectId, changed };
+
+    const [result] = await tx
+      .insert(customFieldValueTable)
+      .values({ taskId, fieldId, value: normalized })
+      .onConflictDoUpdate({
+        target: [customFieldValueTable.taskId, customFieldValueTable.fieldId],
+        set: { value: sql`excluded.value` },
+      })
+      .returning();
+    if (!result)
+      throw new HTTPException(500, {
+        message: "Failed to save custom field value",
       });
+    if (changed) {
+      await createActivities(
+        [
+          {
+            taskId,
+            type: "custom_field_changed",
+            userId,
+            content: null,
+            eventData: {
+              projectId,
+              fieldId,
+              fieldName: field.name,
+              fieldType: field.type,
+              oldValue,
+              newValue,
+            },
+          },
+        ],
+        tx,
+      );
     }
-  }
+    return { result, projectId, changed };
+  });
 
-  const [result] = await db
-    .insert(customFieldValueTable)
-    .values({
+  if (changed)
+    await publishEvent("task.custom_field_changed", {
+      projectId,
       taskId,
-      fieldId,
-      value: normalizedValue,
-    })
-    .onConflictDoUpdate({
-      target: [customFieldValueTable.taskId, customFieldValueTable.fieldId],
-      set: {
-        value: sql`excluded.value`,
-      },
-    })
-    .returning();
-
+      userId,
+    });
   return result;
 }
 

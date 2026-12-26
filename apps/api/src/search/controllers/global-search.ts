@@ -1,4 +1,5 @@
 import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { customFieldActivityVisible } from "../../activity/custom-field-activity-visible";
 import db from "../../database";
 import {
   activityTable,
@@ -448,6 +449,7 @@ async function globalSearch(params: SearchParams): Promise<{
             ilike(taskTable.title, searchPattern),
           ),
           type === "comments" ? eq(activityTable.type, "comment") : undefined,
+          customFieldActivityVisible,
         ),
       )
       .orderBy(desc(activityRelevanceScore), desc(activityTable.createdAt))

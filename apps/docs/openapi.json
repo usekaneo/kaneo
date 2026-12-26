@@ -1998,14 +1998,14 @@
           },
           "type": {
             "type": "string",
-            "description": "One of: comment, task, create, status_changed, priority_changed, assignee_changed, unassigned, due_date_changed, title_changed, description_changed."
+            "description": "Activity kind, such as comment, task, created, status_changed, priority_changed, assignee_changed, unassigned, due_date_changed, title_changed, description_changed or custom_field_changed."
           },
           "createdAt": {
             "type": "string",
             "format": "date-time"
           },
           "eventData": {
-            "description": "Type-specific payload. For status_changed, oldStatus/newStatus are slugs and oldStatusName/newStatusName carry current configured column names when available."
+            "description": "Type-specific payload. For status_changed, oldStatus/newStatus are slugs and oldStatusName/newStatusName carry current configured column names when available. For custom_field_changed, projectId, fieldId, fieldName and fieldType identify the field at the time of the change. oldValue and newValue are raw strings or null when unset. Multiselect values are JSON array strings."
           },
           "excerpt": {
             "type": [
@@ -2091,7 +2091,7 @@
           },
           "type": {
             "type": "string",
-            "description": "One of: comment, task, create, status_changed, priority_changed, assignee_changed, unassigned, due_date_changed, title_changed, description_changed."
+            "description": "Activity kind, such as comment, task, created, status_changed, priority_changed, assignee_changed, unassigned, due_date_changed, title_changed, description_changed or custom_field_changed."
           },
           "createdAt": {
             "type": "string",
@@ -2114,7 +2114,7 @@
             ]
           },
           "eventData": {
-            "description": "Type-specific payload, e.g. { oldStatus, newStatus } for status_changed. Null for plain comments."
+            "description": "Type-specific payload, e.g. { oldStatus, newStatus } for status_changed. Null for plain comments. For custom_field_changed, projectId, fieldId, fieldName and fieldType identify the field at the time of the change. oldValue and newValue are raw strings or null when unset. Multiselect values are JSON array strings."
           },
           "externalUserName": {
             "type": [
@@ -26696,7 +26696,7 @@
           "Custom Fields"
         ],
         "summary": "Set custom field value",
-        "description": "Create or update a custom field value for a task.",
+        "description": "Set a task's custom field value. Send an empty string to clear an optional field, or an empty JSON array string for a multiselect. Changes are recorded in activity and notify connected project clients. Saving an unchanged value does neither.",
         "requestBody": {
           "required": true,
           "content": {
@@ -26735,7 +26735,7 @@
             }
           },
           "400": {
-            "description": "Invalid body, or unknown custom field",
+            "description": "Invalid body or custom field value",
             "content": {
               "application/json": {
                 "schema": {
@@ -26765,7 +26765,7 @@
             }
           },
           "404": {
-            "description": "Task not found",
+            "description": "Task or custom field not found in the project",
             "content": {
               "application/json": {
                 "schema": {

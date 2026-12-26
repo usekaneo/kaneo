@@ -10,6 +10,7 @@ import {
 } from "../../database/schema";
 import { projectAccessCondition } from "../../project-access/project-access-condition";
 import { commentExcerpt } from "../comment-excerpt";
+import { customFieldActivityVisible } from "../custom-field-activity-visible";
 import { externalActivityName } from "../external-actor";
 
 export const WORKSPACE_ACTIVITY_LIMIT = 20;
@@ -65,6 +66,7 @@ async function getWorkspaceActivities(workspaceId: string, userId: string) {
         sql`${taskTable.projectId} = ANY(${sql.param(projects.map((project) => project.id))}::text[])`,
         isNull(projectTable.archivedAt),
         gte(activityTable.createdAt, since),
+        customFieldActivityVisible,
       ),
     )
     .orderBy(desc(activityTable.createdAt), desc(activityTable.id))

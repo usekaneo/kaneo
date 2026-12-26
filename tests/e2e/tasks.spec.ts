@@ -2,18 +2,23 @@ import { randomUUID } from "node:crypto";
 import {
   type APIRequestContext,
   expect,
+  type Locator,
   type Page,
   test,
   type WebSocket,
 } from "@playwright/test";
 
-async function post(request: APIRequestContext, path: string, data: object) {
+function apiHeaders() {
   const baseURL = test.info().project.use.baseURL;
   if (!baseURL) throw new Error("Browser tests require a baseURL");
+  // Authenticated fixture requests must satisfy the same origin checks as the UI.
+  return { Origin: new URL(baseURL).origin };
+}
+
+async function post(request: APIRequestContext, path: string, data: object) {
   const response = await request.post(`/api/${path}`, {
     data,
-    // Authenticated fixture requests must satisfy the same origin checks as the UI.
-    headers: { Origin: new URL(baseURL).origin },
+    headers: apiHeaders(),
   });
   await expect(response).toBeOK();
   return response.json();
@@ -30,17 +35,22 @@ async function signUp(request: APIRequestContext) {
   return email;
 }
 
-async function createWorkspace(page: Page) {
-  await signUp(page.request);
-  const workspace = await post(page.request, "auth/organization/create", {
+async function seedWorkspace(request: APIRequestContext) {
+  await signUp(request);
+  const workspace = await post(request, "auth/organization/create", {
     name: "Task test workspace",
     slug: `browser-${randomUUID()}`,
   });
-  await post(page.request, "auth/organization/set-active", {
+  await post(request, "auth/organization/set-active", {
     organizationId: workspace.id,
   });
-  await page.goto(`/dashboard/workspace/${workspace.id}`);
   return workspace.id as string;
+}
+
+async function createWorkspace(page: Page) {
+  const workspaceId = await seedWorkspace(page.request);
+  await page.goto(`/dashboard/workspace/${workspaceId}`);
+  return workspaceId;
 }
 
 async function createProject(page: Page) {
@@ -91,6 +101,60 @@ async function editTask(page: Page, title: string, updated: string) {
     input.press("Enter"),
   ]);
   expect(saved.ok()).toBe(true);
+}
+
+async function openConnectedBoard(
+  observer: Page,
+  boardUrl: string,
+  projectId: string,
+  initialContent: Locator,
+) {
+  let latestSocket: WebSocket | undefined;
+  let connectedSocket: WebSocket | undefined;
+  const socketErrors: string[] = [];
+  observer.on("console", (message) => {
+    if (message.type() === "error") socketErrors.push(message.text());
+    if (message.text() === `websocket open /api/ws/${projectId}`)
+      connectedSocket = latestSocket;
+  });
+  observer.on("websocket", (socket) => {
+    if (new URL(socket.url()).pathname !== `/api/ws/${projectId}`) return;
+    latestSocket = socket;
+    socket.on("socketerror", (error) => socketErrors.push(String(error)));
+    socket.on("close", () => {
+      if (connectedSocket === socket) connectedSocket = undefined;
+    });
+  });
+  // Playwright's websocket event fires before the handshake succeeds, so have
+  // the page report when a socket opens. This also tolerates reconnects.
+  await observer.addInitScript(() => {
+    window.WebSocket = class extends window.WebSocket {
+      constructor(url: string | URL, protocols?: string | string[]) {
+        super(url, protocols);
+        this.addEventListener("open", () =>
+          console.debug(`websocket open ${new URL(this.url).pathname}`),
+        );
+      }
+    };
+  });
+  await observer.goto(boardUrl);
+  await expect(initialContent).toBeVisible();
+
+  await expect
+    .poll(() => Boolean(connectedSocket), {
+      timeout: 45_000,
+      message: "The project websocket must open before editing",
+    })
+    .toBe(true)
+    .catch(async (error) => {
+      await test.info().attach("websocket-errors", {
+        body: JSON.stringify(socketErrors),
+        contentType: "application/json",
+      });
+      throw error;
+    });
+  if (!connectedSocket) throw new Error("Project websocket disconnected");
+  return connectedSocket;
 }
 
 test("the board and create shortcut work when custom fields return an object", async ({
@@ -257,53 +321,12 @@ test("another workspace member receives task edits in realtime", async ({
     const projectId = new URL(boardUrl).pathname
       .split("/project/")[1]
       .split("/")[0];
-    let latestSocket: WebSocket | undefined;
-    let connectedSocket: WebSocket | undefined;
-    const socketErrors: string[] = [];
-    observer.on("console", (message) => {
-      if (message.type() === "error") socketErrors.push(message.text());
-      if (message.text() === `websocket open /api/ws/${projectId}`)
-        connectedSocket = latestSocket;
-    });
-    observer.on("websocket", (socket) => {
-      if (new URL(socket.url()).pathname !== `/api/ws/${projectId}`) return;
-      latestSocket = socket;
-      socket.on("socketerror", (error) => socketErrors.push(String(error)));
-      socket.on("close", () => {
-        if (connectedSocket === socket) connectedSocket = undefined;
-      });
-    });
-    // Playwright's websocket event fires before the handshake succeeds, so have
-    // the page report when a socket opens. This also tolerates reconnects.
-    await observer.addInitScript(() => {
-      window.WebSocket = class extends window.WebSocket {
-        constructor(url: string | URL, protocols?: string | string[]) {
-          super(url, protocols);
-          this.addEventListener("open", () =>
-            console.debug(`websocket open ${new URL(this.url).pathname}`),
-          );
-        }
-      };
-    });
-    await observer.goto(boardUrl);
-    await expect(
+    const connectedSocket = await openConnectedBoard(
+      observer,
+      boardUrl,
+      projectId,
       observer.getByText("Collaborative task", { exact: true }),
-    ).toBeVisible();
-
-    await expect
-      .poll(() => Boolean(connectedSocket), {
-        timeout: 45_000,
-        message: "The project websocket must open before editing",
-      })
-      .toBe(true)
-      .catch(async (error) => {
-        await test.info().attach("websocket-errors", {
-          body: JSON.stringify(socketErrors),
-          contentType: "application/json",
-        });
-        throw error;
-      });
-    if (!connectedSocket) throw new Error("Project websocket disconnected");
+    );
 
     // Observe the real event as well as the UI, so a refetch cannot hide a broken websocket.
     const update = connectedSocket.waitForEvent(
@@ -329,6 +352,89 @@ test("another workspace member receives task edits in realtime", async ({
   } finally {
     await colleague.close();
   }
+});
+
+test("custom field API edits update the open board and task activity", async ({
+  page,
+}) => {
+  const workspaceId = await seedWorkspace(page.request);
+  const { id: projectId } = await post(page.request, "project", {
+    workspaceId,
+    name: "Release planning",
+    icon: "Layout",
+    slug: "REL",
+  });
+  const { id: fieldId } = await post(page.request, "custom-field", {
+    projectId,
+    name: "Review stage",
+    type: "dropdown",
+    options: ["Draft", "Approved"],
+  });
+  const { id: taskId } = await post(page.request, `task/${projectId}`, {
+    title: "Check release notes",
+    status: "to-do",
+    priority: "no-priority",
+    description: "",
+    customFields: [{ fieldId, value: "Draft" }],
+  });
+
+  const boardUrl = `/dashboard/workspace/${workspaceId}/project/${projectId}/board`;
+  // Keep the detail view open in another tab to catch stale task queries as
+  // well as stale cards. Neither tab runs the local save mutation.
+  const details = await page.context().newPage();
+  const task = details.getByText("Check release notes", { exact: true });
+  await openConnectedBoard(details, boardUrl, projectId, task);
+  await task.click();
+  const field = details.getByRole("button", {
+    name: "Review stage",
+    exact: true,
+  });
+  await expect(field).toContainText("Draft");
+  const card = page.locator(`[data-task-id="${taskId}"]`);
+  const socket = await openConnectedBoard(
+    page,
+    boardUrl,
+    projectId,
+    card.getByText("Draft", { exact: true }),
+  );
+
+  async function setValue(value: string) {
+    const update = socket.waitForEvent("framereceived", {
+      timeout: 15_000,
+      predicate: ({ payload }) => {
+        const message = JSON.parse(String(payload));
+        return (
+          message.type === "TASK_CUSTOM_FIELD_UPDATED" &&
+          message.projectId === projectId &&
+          message.taskId === taskId
+        );
+      },
+    });
+    // Share the session cookie, but bypass the app's local mutation and cache.
+    const saved = page.request.put("/api/custom-field/value", {
+      data: { taskId, fieldId, value },
+      headers: apiHeaders(),
+    });
+    await Promise.all([update, expect(saved).resolves.toBeOK()]);
+  }
+
+  await setValue("Approved");
+  await expect(card.getByText("Approved", { exact: true })).toBeVisible();
+  await expect(card).not.toContainText("Draft");
+  await expect(field).toContainText("Approved");
+
+  await setValue("");
+  await expect(card).not.toContainText("Approved");
+  await expect(card).not.toContainText("Review stage");
+  await expect(field).not.toContainText("Approved");
+  const changes = details
+    .getByRole("region", { name: "Activity", exact: true })
+    .locator('[data-slot="timeline-item"]')
+    .filter({ hasText: "Review stage" });
+  await expect(changes).toHaveText([
+    /Task Tester.*Draft.*Approved/,
+    /Task Tester.*cleared.*Approved/,
+  ]);
 });
 
 test("task timer persists across reloads and stops from task details", async ({
