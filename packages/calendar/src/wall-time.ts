@@ -30,3 +30,17 @@ export function startOfCalendarDay(instant: Date, zone: string, days = 0) {
   day.setUTCHours(days * 24, 0, 0, 0);
   return fromWallTime(day, zone);
 }
+
+export function instantOnCalendarDay(day: Date, zone: string) {
+  const instant = fromWallTime(day, zone);
+  if (wallTime(instant, zone).getUTCDate() === day.getUTCDate()) return instant;
+
+  // A skipped final hour can push a late task into tomorrow. Use the last
+  // instant of the requested day unless the entire day was skipped.
+  const after = new Date(day);
+  after.setUTCHours(24, 0, 0, 0);
+  const last = new Date(fromWallTime(after, zone).getTime() - 1);
+  return wallTime(last, zone).getUTCDate() === day.getUTCDate()
+    ? last
+    : instant;
+}

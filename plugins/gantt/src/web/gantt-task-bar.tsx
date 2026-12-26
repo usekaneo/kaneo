@@ -1,5 +1,6 @@
+import { fromWallTime } from "@kaneo/calendar";
 import { useT, useToast, useUpdateTask } from "@kaneo/plugin-sdk/web";
-import { differenceInCalendarDays, startOfDay } from "date-fns";
+import { differenceInCalendarDays, format, startOfDay } from "date-fns";
 import {
   type PointerEvent as ReactPointerEvent,
   useCallback,
@@ -67,15 +68,25 @@ export function GanttTaskBar({
   const persistDates = useCallback(
     async (next: DateRange, kind: DragKind): Promise<boolean> => {
       try {
+        // A resize leaves the other endpoint in the original calendar.
+        // Moving the whole bar selects both dates in the viewer's zone.
+        const zone = kind !== "move" ? task.dueDateTimeZone : undefined;
+        const timestamp = (day: Date) =>
+          (zone
+            ? fromWallTime(new Date(format(day, "yyyy-MM-dd")), zone)
+            : startOfDay(day)
+          ).toISOString();
         await updateTask(task.id, {
           // A resize should leave an existing opposite endpoint untouched.
           ...((kind !== "end" || !task.startDate) && {
-            startDate: startOfDay(next.start).toISOString(),
+            startDate: timestamp(next.start),
           }),
           ...((kind !== "start" || !task.dueDate) && {
-            dueDate: startOfDay(next.end).toISOString(),
+            dueDate: timestamp(next.end),
             dueDateTimeZone:
-              Intl.DateTimeFormat().resolvedOptions().timeZone || undefined,
+              zone ||
+              Intl.DateTimeFormat().resolvedOptions().timeZone ||
+              undefined,
           }),
         });
         return true;
@@ -86,7 +97,15 @@ export function GanttTaskBar({
         return false;
       }
     },
-    [task.id, task.startDate, task.dueDate, updateTask, toast, t],
+    [
+      task.id,
+      task.startDate,
+      task.dueDate,
+      task.dueDateTimeZone,
+      updateTask,
+      toast,
+      t,
+    ],
   );
 
   const pxPerDay = Math.max(pixelsPerDay, 1e-6);

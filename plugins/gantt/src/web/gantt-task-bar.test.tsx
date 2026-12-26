@@ -52,6 +52,31 @@ function renderBar(task: ScheduledTask, isMobile: boolean) {
 afterEach(cleanup);
 
 describe("GanttTaskBar", () => {
+  it("resizes one end in the bar's zone without moving the other end", () => {
+    renderBar(
+      {
+        ...scheduledTask("2026-09-02", "2026-09-05"),
+        dueDateTimeZone: "America/Los_Angeles",
+      },
+      false,
+    );
+    fireEvent.pointerDown(screen.getByRole("button", { name: "resizeStart" }), {
+      clientX: 100,
+    });
+    fireEvent.pointerUp(window, { clientX: 144 });
+    expect(updateTask).toHaveBeenLastCalledWith("task-1", {
+      startDate: "2026-09-03T07:00:00.000Z",
+    });
+    fireEvent.pointerDown(screen.getByRole("button", { name: "resizeDue" }), {
+      clientX: 100,
+    });
+    fireEvent.pointerUp(window, { clientX: 144 });
+    expect(updateTask).toHaveBeenLastCalledWith("task-1", {
+      dueDate: "2026-09-06T07:00:00.000Z",
+      dueDateTimeZone: "America/Los_Angeles",
+    });
+  });
+
   it("records the picker zone when dragging a task to new dates", () => {
     renderBar(scheduledTask("2026-09-02", "2026-09-05"), false);
     fireEvent.pointerDown(

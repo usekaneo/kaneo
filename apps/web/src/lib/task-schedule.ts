@@ -1,5 +1,5 @@
 import { parseISO } from "date-fns";
-import { displayDueDate } from "./display-due-date";
+import { displayDueDate, selectedStartDay } from "./display-due-date";
 
 /**
  * Minimal shape a task needs to be placed on a date-based view. Kept structural
@@ -37,8 +37,7 @@ export function toScheduledTask<TTask extends SchedulableTask>(
   task: TTask,
 ): Scheduled<TTask> | null {
   const due = parseTaskDate(displayDueDate(task));
-  const start =
-    task.startDate === task.dueDate ? due : parseTaskDate(task.startDate);
+  const start = parseTaskDate(selectedStartDay(task) ?? task.startDate);
   const parsedStart = start ?? due;
   const parsedEnd = due ?? start;
 

@@ -1,4 +1,4 @@
-import { DAY_MS, fromWallTime, wallTime } from "./wall-time.js";
+import { DAY_MS, instantOnCalendarDay, wallTime } from "./wall-time.js";
 
 export type RecurrenceRule = {
   frequency: "daily" | "weekly" | "monthly" | "yearly";
@@ -23,20 +23,6 @@ function daysToAdvance(
   return (later ?? interval * 7 + (days[0] ?? today)) - today;
 }
 
-function occurrenceInstant(day: Date, zone: string) {
-  const instant = fromWallTime(day, zone);
-  if (wallTime(instant, zone).getUTCDate() === day.getUTCDate()) return instant;
-
-  // A skipped final hour can push a late task into tomorrow. Use the last
-  // instant of the requested day unless the entire day was skipped.
-  const after = new Date(day);
-  after.setUTCHours(24, 0, 0, 0);
-  const last = new Date(fromWallTime(after, zone).getTime() - 1);
-  return wallTime(last, zone).getUTCDate() === day.getUTCDate()
-    ? last
-    : instant;
-}
-
 export function nextOccurrenceDate(date: Date, rule: RecurrenceRule) {
   const day = wallTime(date, rule.timeZone);
   if (rule.frequency === "monthly" || rule.frequency === "yearly") {
@@ -48,7 +34,7 @@ export function nextOccurrenceDate(date: Date, rule: RecurrenceRule) {
   } else {
     day.setUTCDate(day.getUTCDate() + daysToAdvance(day, rule));
   }
-  return occurrenceInstant(day, rule.timeZone);
+  return instantOnCalendarDay(day, rule.timeZone);
 }
 
 function dayNumber(date: Date, zone: string) {
@@ -68,7 +54,7 @@ export function nextOccurrenceDates(
   const shift = dayNumber(dueDate, zone) - dayNumber(task.dueDate, zone);
   const start = wallTime(task.startDate, zone);
   start.setUTCDate(start.getUTCDate() + shift);
-  const startDate = occurrenceInstant(start, zone);
+  const startDate = instantOnCalendarDay(start, zone);
   // A spring-forward gap can move a start past its end on the same day.
   return { startDate: startDate > dueDate ? dueDate : startDate, dueDate };
 }

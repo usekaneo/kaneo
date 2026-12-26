@@ -86,14 +86,9 @@ function eventFormatter(timeZone: string) {
   return (task: CalendarTask) => {
     const scheduledDate = task.startDate ?? task.dueDate;
     if (!scheduledDate) return [];
-    const due = calendarDate(
-      task.dueDate ?? scheduledDate,
-      formatter(task.dueDateTimeZone ?? timeZone),
-    );
-    const start =
-      task.startDate && task.startDate.getTime() !== task.dueDate?.getTime()
-        ? calendarDate(task.startDate, formatter(timeZone))
-        : due;
+    const zone = formatter(task.dueDateTimeZone ?? timeZone);
+    const due = calendarDate(task.dueDate ?? scheduledDate, zone);
+    const start = task.startDate ? calendarDate(task.startDate, zone) : due;
     return [
       "BEGIN:VEVENT",
       `UID:${task.id}@kaneo`,

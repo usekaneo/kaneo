@@ -20,3 +20,14 @@ export function displayDueDate(task?: DueDate) {
   if (!task?.dueDate) return null;
   return selectedDueDay(task) ?? task.dueDate;
 }
+
+// Calendar views render the whole range in the zone of the selected day.
+export function selectedStartDay(
+  task: Pick<Task, "startDate" | "dueDate" | "dueDateTimeZone">,
+) {
+  if (!task.dueDate || !task.dueDateTimeZone) return null;
+  return selectedDueDay({
+    dueDate: task.startDate,
+    dueDateTimeZone: task.dueDateTimeZone,
+  });
+}

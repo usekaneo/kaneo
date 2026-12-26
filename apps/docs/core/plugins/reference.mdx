@@ -337,7 +337,8 @@ The API clients have `get<T>(path)`, `delete<T>(path)`, `post<T>(path, body?)`, 
 | `id`, `projectId`, `title`, `status` | `string` |
 | `number` | `number` or `null` |
 | `description`, `priority`, `assigneeId`, `assigneeName`, `startDate`, `dueDate` | `string` or `null` |
-| `dueDay` | Optional `YYYY-MM-DD` string for the selected calendar day when known |
+| `startDay`, `dueDay` | Optional `YYYY-MM-DD` strings for calendar placement. Use both to display a range across time zones. |
+| `dueDateTimeZone` | Optional IANA time zone used for the selected calendar days. The date fields still contain the original timestamps. |
 
 ### Shared modules
 

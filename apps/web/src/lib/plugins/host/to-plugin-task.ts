@@ -1,5 +1,5 @@
 import type { PluginTask } from "@kaneo/plugin-sdk/web";
-import { selectedDueDay } from "@/lib/display-due-date";
+import { selectedDueDay, selectedStartDay } from "@/lib/display-due-date";
 
 type DateValue = string | Date | null | undefined;
 
@@ -31,8 +31,14 @@ export function toIsoDate(value: DateValue): string | null {
 
 export function toPluginTask(task: TaskSource): PluginTask {
   const dueDate = toIsoDate(task.dueDate);
+  const startDate = toIsoDate(task.startDate);
   const dueDay = selectedDueDay({
     dueDate: typeof task.dueDate === "string" ? task.dueDate : dueDate,
+    dueDateTimeZone: task.dueDateTimeZone,
+  });
+  const startDay = selectedStartDay({
+    startDate: typeof task.startDate === "string" ? task.startDate : startDate,
+    dueDate,
     dueDateTimeZone: task.dueDateTimeZone,
   });
   return {
@@ -45,9 +51,12 @@ export function toPluginTask(task: TaskSource): PluginTask {
     priority: task.priority ?? null,
     assigneeId: task.assigneeId ?? null,
     assigneeName: task.assigneeName ?? null,
-    startDate: toIsoDate(task.startDate),
+    startDate,
     dueDate,
+    ...(startDay && { startDay }),
     ...(dueDay && { dueDay }),
+    ...(dueDay &&
+      task.dueDateTimeZone && { dueDateTimeZone: task.dueDateTimeZone }),
   };
 }
 

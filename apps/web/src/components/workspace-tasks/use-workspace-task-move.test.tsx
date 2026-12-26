@@ -54,15 +54,19 @@ function board() {
   } as unknown as WorkspaceBoard;
 }
 
-function setup(cached: boolean) {
+function setup(cached: boolean, serverQuery = query) {
   const client = new QueryClient();
-  if (cached) client.setQueryData(key, board());
+  if (cached)
+    client.setQueryData(workspaceBoardQueryKey("w", serverQuery), board());
   const shown = board();
-  const { result } = renderHook(() => useWorkspaceTaskMove("w", query, shown), {
-    wrapper: ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
-    ),
-  });
+  const { result } = renderHook(
+    () => useWorkspaceTaskMove("w", serverQuery, shown),
+    {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    },
+  );
   const task = shown.columns[0].tasks[0];
   const column = (slug: string) =>
     shown.columns.find(
@@ -90,6 +94,33 @@ it("moves the card at once and sends the new status", () => {
     expect.objectContaining({ id: "a", status: "doing" }),
     expect.anything(),
   );
+});
+
+it("keeps the filtered board's due-day order while a move is pending", () => {
+  const filtered = {
+    ...query,
+    dueAfter: "2026-10-05T07:00:00Z",
+    dueDateFilterTimeZone: "America/Los_Angeles",
+  };
+  const filteredKey = workspaceBoardQueryKey("w", filtered);
+  const { client, move, task, column } = setup(false, filtered);
+  const initial = board();
+  const moved = {
+    ...task,
+    dueDate: "2026-10-06T03:00:00Z",
+    dueDateTimeZone: "America/Los_Angeles",
+  };
+  initial.columns[0].tasks = [moved];
+  initial.columns[1].tasks = [
+    { ...task, id: "b", status: "doing", dueDate: "2026-10-05T13:00:00Z" },
+  ];
+  client.setQueryData(filteredKey, initial);
+  move(moved, column("doing"));
+  expect(
+    client
+      .getQueryData<WorkspaceBoard>(filteredKey)
+      ?.columns[1].tasks.map((t) => t.id),
+  ).toEqual(["a", "b"]);
 });
 
 it("still sends the move while the board has no cached data", async () => {

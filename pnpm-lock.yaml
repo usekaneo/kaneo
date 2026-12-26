@@ -1457,6 +1457,9 @@ importers:
 
   plugins/gantt:
     devDependencies:
+      '@kaneo/calendar':
+        specifier: workspace:*
+        version: link:../../packages/calendar
       '@kaneo/plugin-sdk':
         specifier: workspace:*
         version: link:../../packages/plugin-sdk

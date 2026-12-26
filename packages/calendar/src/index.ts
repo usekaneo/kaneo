@@ -1,6 +1,7 @@
 export {
   DAY_MS,
   fromWallTime,
+  instantOnCalendarDay,
   startOfCalendarDay,
   wallTime,
 } from "./wall-time.js";

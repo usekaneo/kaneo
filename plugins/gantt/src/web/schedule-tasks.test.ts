@@ -26,6 +26,22 @@ const columns = [
 ];
 
 describe("scheduleTasks", () => {
+  it("keeps a zoned start and due day on one bar across time zones", () => {
+    const [bar] = scheduleTasks(
+      [
+        task({
+          startDate: "2026-04-08T00:00:00.000Z",
+          dueDate: "2026-04-08T01:00:00.000Z",
+          startDay: "2026-04-07",
+          dueDay: "2026-04-07",
+        }),
+      ],
+      columns,
+    );
+    expect(bar?.scheduleStart).toEqual(parseISO("2026-04-07"));
+    expect(bar?.scheduleEnd).toEqual(parseISO("2026-04-07"));
+  });
+
   it("drops unscheduled tasks and fills a missing start or due date", () => {
     const scheduled = scheduleTasks(
       [

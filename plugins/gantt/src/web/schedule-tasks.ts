@@ -5,7 +5,9 @@ import { parseTaskDate } from "./timeline.js";
 function scheduleTask(task: PluginTask): ScheduledTask | null {
   const due = parseTaskDate(task.dueDay ?? task.dueDate);
   const start =
-    task.startDate === task.dueDate ? due : parseTaskDate(task.startDate);
+    task.startDate === task.dueDate
+      ? due
+      : parseTaskDate(task.startDay ?? task.startDate);
   const parsedStart = start ?? due;
   const parsedEnd = due ?? start;
 

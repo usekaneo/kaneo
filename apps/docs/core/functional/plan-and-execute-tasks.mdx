@@ -69,6 +69,8 @@ Use the attachment button, paste, or drag a file into the editor to add supporti
 
 A due date includes the whole day. When you pick April 6 in Bangkok, teammates in other time zones also see April 6. The task becomes overdue at the start of April 7 in Bangkok. Changing your device's time zone does not change the deadline.
 
+The calendar, Gantt chart and calendar feed show both ends of a range in the selected due date's time zone. Dragging the whole range to another day uses your current time zone for the new dates.
+
 Kaneo counts personal and project webhook reminders back from that deadline. A 24-hour reminder is exactly 24 hours before the next local midnight, even when the due day lasts 23 or 25 hours. Saving the same selection again does not resend a reminder.
 
 ### Dates in the API and imports
@@ -82,6 +84,8 @@ Kaneo stores a UTC timestamp in `dueDate` and the selected IANA time zone in `du
 - When copying or exporting a task, keep both fields together. Repeating tasks advance in the selected due date's zone. If there is no recorded zone or due date, the repeat rule's zone applies. Clearing a due date also clears the zone.
 
 By default, the API compares and sorts due timestamps as instants. For a calendar view, pass `dueDateFilterTimeZone` on project task lists or the workspace board. Kaneo compares each selected calendar day at midnight in the viewer's zone before paginating. Send `dueAfter` and `dueBefore` as inclusive timestamp bounds. Tasks without a recorded zone keep their stored instant.
+
+Keep time zone data current on clients, the API server and PostgreSQL. If their rules differ after a regional clock change, a date near midnight can appear on a different day in filtered results. Reminder delivery uses the API server's time zone data.
 
 ## Repeat a task
 

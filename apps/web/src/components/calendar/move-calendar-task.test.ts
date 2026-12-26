@@ -3,6 +3,51 @@ import { describe, expect, it } from "vite-plus/test";
 import { moveCalendarTask } from "./move-calendar-task";
 
 describe("moveCalendarTask", () => {
+  it("preserves elapsed time when moving out of a repeated hour", () => {
+    const task = {
+      startDate: "2026-11-01T05:45:00.000Z",
+      dueDate: "2026-11-01T06:15:00.000Z",
+      dueDateTimeZone: "America/New_York",
+    };
+    expect(
+      moveCalendarTask(task, new Date(2026, 10, 1), new Date(2026, 10, 2)),
+    ).toEqual({
+      startDate: new Date(2026, 10, 2, 1, 45).toISOString(),
+      dueDate: new Date(2026, 10, 2, 2, 15).toISOString(),
+      dueDateTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    });
+  });
+
+  it("moves both Los Angeles times together when UTC has already rolled over", () => {
+    const task = {
+      startDate: "2026-04-08T00:00:00.000Z",
+      dueDate: "2026-04-08T01:00:00.000Z",
+      dueDateTimeZone: "America/Los_Angeles",
+    };
+    expect(
+      moveCalendarTask(task, new Date(2026, 3, 7), new Date(2026, 3, 8)),
+    ).toEqual({
+      startDate: new Date(2026, 3, 8, 17).toISOString(),
+      dueDate: new Date(2026, 3, 8, 18).toISOString(),
+      dueDateTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    });
+  });
+
+  it("keeps the dates and clocks of a multi-day range on a cross-zone drag", () => {
+    const task = {
+      startDate: "2026-04-04T17:00:00.000Z",
+      dueDate: "2026-04-06T17:00:00.000Z",
+      dueDateTimeZone: "Asia/Bangkok",
+    };
+    expect(
+      moveCalendarTask(task, new Date(2026, 3, 6), new Date(2026, 3, 7)),
+    ).toEqual({
+      startDate: new Date(2026, 3, 6).toISOString(),
+      dueDate: new Date(2026, 3, 8).toISOString(),
+      dueDateTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    });
+  });
+
   it("moves a due-only task without sending a start date", () => {
     const due = new Date(2026, 10, 16, 14, 30);
     const task = { startDate: null, dueDate: due.toISOString() };

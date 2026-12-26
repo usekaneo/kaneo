@@ -53,7 +53,12 @@ export function useWorkspaceTaskMove(
       // rollback can tell whether anything changed the board since.
       optimistic = queryClient.setQueryData<WorkspaceBoard>(
         queryKey,
-        moveWorkspaceTask(previous, task.id, column.id),
+        moveWorkspaceTask(
+          previous,
+          task.id,
+          column.id,
+          serverQuery.dueDateFilterTimeZone,
+        ),
       );
     }
 

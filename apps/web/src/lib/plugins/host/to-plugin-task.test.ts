@@ -30,6 +30,24 @@ describe("toIsoDate", () => {
 });
 
 describe("toPluginTask", () => {
+  it("presents the start and due day in the same zone while preserving both instants", () => {
+    const startDate = "2026-04-08T00:00:00.000Z";
+    const dueDate = "2026-04-08T01:00:00.000Z";
+    expect(
+      toPluginTask({
+        ...task,
+        startDate,
+        dueDate,
+        dueDateTimeZone: "America/Los_Angeles",
+      }),
+    ).toMatchObject({
+      startDate,
+      dueDate,
+      startDay: "2026-04-07",
+      dueDay: "2026-04-07",
+    });
+  });
+
   it("keeps only the stable plugin fields", () => {
     expect(toPluginTask(task)).toEqual({
       id: "t1",

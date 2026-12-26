@@ -25,6 +25,18 @@ describe("parseTaskDate", () => {
 });
 
 describe("toScheduledTask", () => {
+  it("does not turn a single Los Angeles day into an overnight task", () => {
+    const before = {
+      ...task("west", "2026-04-08T00:00:00.000Z", "2026-04-08T01:00:00.000Z"),
+      dueDateTimeZone: "America/Los_Angeles",
+    };
+    expect(toScheduledTask(before)).toEqual({
+      ...before,
+      scheduleStart: new Date(2026, 3, 7),
+      scheduleEnd: new Date(2026, 3, 7),
+    });
+  });
+
   it("falls back to the due date when only a due date exists", () => {
     const scheduled = toScheduledTask(
       task("a", null, "2026-08-13T00:00:00.000Z"),
