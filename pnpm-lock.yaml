@@ -580,6 +580,9 @@ importers:
       '@fontsource-variable/geist-mono':
         specifier: 5.3.0
         version: 5.3.0
+      '@fontsource-variable/mona-sans':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@number-flow/react':
         specifier: ^0.6.2
         version: 0.6.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2633,6 +2636,9 @@ packages:
 
   '@fontsource-variable/geist@5.3.0':
     resolution: {integrity: sha512-j0m+vLQuG5XAYoHtGCVu0spvlGreR3EzpECUVzkFmI1mTVnAO38l/NEPDCFgZ177JxzYJCLSmTQibIiYPilGrA==}
+
+  '@fontsource-variable/mona-sans@5.3.1':
+    resolution: {integrity: sha512-pPgji4uOmY32JI9zfn8C0mo/l6M0BohPoUkBzE7ZjrkEogAOYzNEBTCBNOnz7Jk2I+qtypDtuYIID+AQ34H87Q==}
 
   '@gabrielbryk/jq-ts@1.7.0':
     resolution: {integrity: sha512-zGi4yjqLP0XvXRJs/OfQ/EKAk4vJDnV7pq0DMbaiQg3Vfy6LA2tECEiU7STaRH6TbUdAzJZYpldpb0kwsnvCcg==}
@@ -12816,6 +12822,8 @@ snapshots:
   '@fontsource-variable/geist-mono@5.3.0': {}
 
   '@fontsource-variable/geist@5.3.0': {}
+
+  '@fontsource-variable/mona-sans@5.3.1': {}
 
   '@gabrielbryk/jq-ts@1.7.0(typescript@7.0.2)':
     dependencies:

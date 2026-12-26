@@ -1,60 +1,46 @@
-import { Button } from "@/components/ui/button";
+import { Action } from "@/components/brand/action";
+import { cloudSignUp } from "@/lib/site-links";
 import { cn } from "@/lib/utils";
-
-const SIGN_UP = "https://cloud.kaneo.app/auth/sign-up";
-const PRICING = "/pricing";
 
 export function BlogCta({ compact = false }: { compact?: boolean }) {
   return (
     <aside
       className={cn(
-        "rounded-xl border bg-sidebar",
-        compact ? "p-6" : "p-6 md:p-8",
+        "rounded-2xl bg-brand text-ink",
+        compact ? "p-6" : "p-7 md:p-10",
       )}
     >
-      <p
-        className={cn(
-          "text-balance font-medium leading-snug",
-          compact ? "text-base" : "text-xl md:text-2xl",
-        )}
-      >
-        Put your team on Kaneo Cloud
+      <p className={cn("display", compact ? "display-sm" : "display-md")}>
+        Try Kaneo Cloud
       </p>
       <p
         className={cn(
-          "mt-2.5 text-muted-foreground leading-relaxed",
-          compact ? "text-sm" : "",
+          "mt-3 leading-relaxed",
+          compact ? "text-[0.9375rem]" : "max-w-xl text-lg",
         )}
       >
-        Managed, EU-hosted project management from $4 a month. Automatic backups
-        and updates, single sign-on, workspace roles, and email support, with
-        none of the servers to look after.
+        EU-hosted project management from $4 a month. Backups, updates, single
+        sign-on and email support are included.
       </p>
-      <div
-        className={cn(
-          "flex flex-wrap items-center gap-2.5",
-          compact ? "mt-5" : "mt-6",
-        )}
-      >
-        <Button
-          size="lg"
-          className={cn("h-12 px-5 text-sm sm:h-12", compact && "w-full")}
-          render={<a href={SIGN_UP} />}
+      <div className={cn("flex flex-wrap gap-2.5", compact ? "mt-5" : "mt-7")}>
+        <Action
+          className={cn(compact && "w-full")}
+          href={cloudSignUp}
+          size={compact ? "md" : "lg"}
+          tone="ink"
         >
-          Start a 14-day free trial
-        </Button>
-        <Button
-          variant="outline"
-          size="lg"
-          className={cn("h-12 px-5 text-sm sm:h-12", compact && "w-full")}
-          render={<a href={PRICING} />}
+          Start 14-day free trial
+        </Action>
+        <Action
+          className={cn(compact && "w-full")}
+          href="/pricing"
+          size={compact ? "md" : "lg"}
+          tone="outline"
         >
           See pricing
-        </Button>
+        </Action>
       </div>
-      <p className="mt-3 text-xs text-muted-foreground">
-        No credit card required.
-      </p>
+      <p className="mt-3 text-sm opacity-75">No credit card required.</p>
     </aside>
   );
 }

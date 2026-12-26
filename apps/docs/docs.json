@@ -3,12 +3,18 @@
 	"theme": "almond",
 	"name": "Kaneo",
 	"colors": {
-		"primary": "#111111",
-		"light": "#fafafa",
-		"dark": "#1f1f1f"
+		"primary": "#141414",
+		"light": "#8cc4ff",
+		"dark": "#141414"
 	},
 	"appearance": {
-		"default": "dark"
+		"default": "system"
+	},
+	"background": {
+		"color": {
+			"light": "#ffffff",
+			"dark": "#141414"
+		}
 	},
 	"icons": {
 		"library": "lucide"

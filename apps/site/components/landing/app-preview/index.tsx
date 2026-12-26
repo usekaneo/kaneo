@@ -181,7 +181,7 @@ export function AppPreview({
           backfaceVisibility: "hidden" as const,
           WebkitFontSmoothing: "subpixel-antialiased",
         }}
-        className="absolute top-0 left-0 overflow-hidden rounded-xl border border-border/70 bg-background shadow-2xl ring-1 ring-black/5"
+        className="absolute top-0 left-0 overflow-hidden rounded-xl border bg-background"
       >
         <SidebarProvider>
           <PreviewSidebar

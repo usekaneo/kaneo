@@ -1,13 +1,11 @@
+import { SitePage } from "@/components/landing/site-page";
 import type { Metadata } from "next";
 import { BlogPostCard } from "@/components/landing/blog-post-card";
 import { ContentCard } from "@/components/landing/content-card";
-import { Footer } from "@/components/landing/footer";
 import { breadcrumbJsonLd, JsonLd } from "@/components/landing/json-ld";
-import { Navbar } from "@/components/landing/navbar";
 import { PageIntro } from "@/components/landing/page-intro";
-import { SectionSeparator } from "@/components/landing/section-separator";
+import { PageSection } from "@/components/landing/page-section";
 import { getPosts } from "@/lib/blog";
-import { formatDate } from "@/lib/format-date";
 import { guidePath } from "@/lib/guides";
 import { guideGroups } from "@/lib/guides/groups";
 import { withSocialMetadata } from "@/lib/metadata";
@@ -23,7 +21,14 @@ export default function Page() {
   const posts = getPosts().slice(0, 3);
 
   return (
-    <>
+    <SitePage
+      header={
+        <PageIntro
+          description="How to pick a tool, plan a project, set up a workflow or host your own tracker. Each guide starts with a short answer."
+          title="Project management guides"
+        />
+      }
+    >
       <JsonLd
         data={breadcrumbJsonLd([
           { name: "Kaneo", path: "/" },
@@ -45,73 +50,58 @@ export default function Page() {
             })),
         }}
       />
-      <Navbar />
-      <main className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
-        <section className="px-6 pt-14 pb-16 md:pt-20 md:pb-20 lg:pt-24">
-          <div className="mx-auto w-full max-w-6xl">
-            <PageIntro
-              eyebrow="Guides"
-              title={<>Straight answers about project tools</>}
-              description="The questions people actually ask before choosing a project manager, answered without pretending Kaneo is the answer to all of them."
-            />
-
-            <div className="mt-12 space-y-14">
-              {guideGroups.map((group) => (
-                <section aria-labelledby={group.id} key={group.id}>
-                  <h2
-                    className="scroll-mt-24 font-medium text-2xl md:text-3xl"
-                    id={group.id}
-                  >
-                    {group.title}
-                  </h2>
-                  <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                    {group.guides.map((guide) => (
-                      <ContentCard
-                        body={guide.summary}
-                        href={guidePath(guide.slug)}
-                        key={guide.slug}
-                        meta={[
-                          "Guide",
-                          <time dateTime={guide.updatedOn} key="updated">
-                            Updated {formatDate(guide.updatedOn, "short")}
-                          </time>,
-                        ]}
-                        title={guide.question}
-                      />
-                    ))}
-                  </div>
-                </section>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {posts.length > 0 ? (
-          <SectionSeparator>
-            <section className="px-6 py-12 md:py-16">
-              <div className="mx-auto w-full max-w-6xl">
-                <div className="flex flex-wrap items-baseline justify-between gap-4">
-                  <h2 className="font-medium text-2xl md:text-3xl">
-                    Latest from the blog
-                  </h2>
-                  <a
-                    className="text-muted-foreground text-sm transition-colors hover:text-foreground"
-                    href="/blog"
-                  >
-                    All posts
-                  </a>
-                </div>
-                <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                  {posts.map((post) => (
-                    <BlogPostCard key={post.slug} post={post} />
-                  ))}
-                </div>
+      <PageSection className="grid items-start gap-10 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-16">
+        <nav
+          aria-label="Guide topics"
+          className="flex flex-wrap gap-x-5 lg:sticky lg:top-8 lg:flex-col"
+        >
+          {guideGroups.map((group) => (
+            <a
+              className="flex min-h-11 items-center rounded-sm font-semibold decoration-2 decoration-brand underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+              href={`#${group.id}`}
+              key={group.id}
+            >
+              {group.title}
+            </a>
+          ))}
+        </nav>
+        <div className="space-y-16 md:space-y-20">
+          {guideGroups.map((group) => (
+            <section aria-labelledby={group.id} key={group.id}>
+              <h2
+                className="display scroll-mt-10 text-[clamp(1.75rem,3.2vw,2.75rem)]"
+                id={group.id}
+              >
+                {group.title}
+              </h2>
+              <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                {group.guides.map((guide) => (
+                  <ContentCard
+                    body={guide.summary}
+                    href={guidePath(guide.slug)}
+                    key={guide.slug}
+                    title={guide.question}
+                  />
+                ))}
               </div>
             </section>
-          </SectionSeparator>
-        ) : null}
-      </main>
-      <Footer />
-    </>
+          ))}
+        </div>
+      </PageSection>
+
+      {posts.length > 0 ? (
+        <PageSection
+          link={{ href: "/blog", label: "All posts" }}
+          title="Latest from the blog"
+          tone="fog"
+        >
+          <div className="grid gap-3 md:grid-cols-3">
+            {posts.map((post) => (
+              <BlogPostCard key={post.slug} post={post} />
+            ))}
+          </div>
+        </PageSection>
+      ) : null}
+    </SitePage>
   );
 }

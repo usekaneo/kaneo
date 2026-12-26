@@ -1,12 +1,14 @@
+import { SitePage } from "@/components/landing/site-page";
 import type { Metadata } from "next";
-import { Footer } from "@/components/landing/footer";
 import { breadcrumbJsonLd, JsonLd } from "@/components/landing/json-ld";
-import { Navbar } from "@/components/landing/navbar";
 import { PageIntro } from "@/components/landing/page-intro";
 import { PluginCard } from "@/components/landing/plugin-card";
 import { PluginCatalogEmpty } from "@/components/landing/plugin-catalog-empty";
-import { SectionSeparator } from "@/components/landing/section-separator";
-import { Button } from "@/components/ui/button";
+import { PluginExplorer } from "@/components/homepage/plugin-explorer";
+import { PluginSteps } from "@/components/homepage/plugin-steps";
+import { Action } from "@/components/brand/action";
+import { PageSection } from "@/components/landing/page-section";
+import { TextLink } from "@/components/landing/text-link";
 import { withSocialMetadata } from "@/lib/metadata";
 import { catalogPlugins, pluginLinks } from "@/lib/plugins";
 
@@ -40,115 +42,86 @@ export default function PluginsPage() {
   const hasPlugins = catalogPlugins.length > 0;
 
   return (
-    <>
+    <SitePage
+      header={
+        <PageIntro
+          description="Plugins are npm packages that add views, task panels, pages, commands and server code to the Kaneo you host. Our own Gantt chart is one of them."
+          size="xl"
+          title="Plugins for Kaneo"
+        >
+          <div className="mt-9 flex flex-wrap gap-3">
+            <Action href={pluginLinks.docs} tone="ink">
+              Read the plugin docs
+            </Action>
+            <Action href={pluginLinks.writing} tone="outline">
+              Write a plugin
+            </Action>
+          </div>
+        </PageIntro>
+      }
+    >
       <JsonLd
         data={breadcrumbJsonLd([
           { name: "Kaneo", path: "/" },
           { name: "Plugins", path: "/plugins" },
         ])}
       />
-      <Navbar />
-      <main className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
-        <section className="px-6 pt-14 pb-12 md:pt-20 md:pb-16 lg:pt-24">
-          <div className="mx-auto w-full max-w-6xl">
-            <PageIntro
-              eyebrow="Plugins"
-              title={<>Extend Kaneo with plugins</>}
-              description="Plugins are npm packages that add views, task panels, pages, and commands to Kaneo, react to task activity, and store their own data. Kaneo's own Gantt view is a built-in plugin, built on the same contract as community plugins."
-            >
-              <div className="mt-8 flex flex-wrap items-center gap-2.5">
-                <Button
-                  className="h-12 px-5 text-sm sm:h-12"
-                  render={<a href={pluginLinks.docs} />}
-                  size="lg"
-                >
-                  Read the plugin docs
-                </Button>
-                <Button
-                  className="h-12 px-5 text-sm sm:h-12"
-                  render={<a href={pluginLinks.writing} />}
-                  size="lg"
-                  variant="outline"
-                >
-                  Write a plugin
-                </Button>
-              </div>
-            </PageIntro>
+      <PageSection
+        description={
+          <span className="text-white/70">
+            A plugin can use one of these or all five. When a workspace turns it
+            off, they disappear and the data is kept.
+          </span>
+        }
+        title="What a plugin can add"
+        tone="ink"
+      >
+        <PluginExplorer />
+        <div className="mt-16 border-white/15 border-t pt-12 md:mt-24">
+          <PluginSteps />
+        </div>
+      </PageSection>
+
+      <PageSection
+        description="Listing is a light review, not a security audit. A Kaneo maintainer checks each entry and its npm package, not every line of code. Plugins run inside Kaneo with full access, so review a plugin before you add it."
+        id="community-plugins"
+        link={
+          hasPlugins
+            ? { href: pluginLinks.getListed, label: "Get your plugin listed" }
+            : undefined
+        }
+        title="Community plugins"
+      >
+        {hasPlugins ? (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {catalogPlugins.map((plugin) => (
+              <PluginCard key={plugin.package} plugin={plugin} />
+            ))}
           </div>
-        </section>
+        ) : (
+          <PluginCatalogEmpty />
+        )}
+      </PageSection>
 
-        <SectionSeparator>
-          <section
-            aria-labelledby="community-plugins"
-            className="px-6 py-12 md:py-16"
-          >
-            <div className="mx-auto w-full max-w-6xl">
-              <div className="flex flex-wrap items-baseline justify-between gap-4">
-                <h2
-                  className="font-medium text-2xl md:text-3xl"
-                  id="community-plugins"
-                >
-                  Community plugins
-                </h2>
-                {hasPlugins ? (
-                  <a
-                    className="text-muted-foreground text-sm transition-colors hover:text-foreground"
-                    href={pluginLinks.getListed}
-                  >
-                    Get your plugin listed
-                  </a>
-                ) : null}
-              </div>
-              <p className="mt-3 max-w-2xl text-muted-foreground leading-relaxed">
-                Listing is a light review, not a security audit. A Kaneo
-                maintainer checks each entry and its npm package, not every line
-                of code. Plugins run inside Kaneo with full access, so review a
-                plugin before you add it.
-              </p>
-
-              <div className="mt-8">
-                {hasPlugins ? (
-                  <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                    {catalogPlugins.map((plugin) => (
-                      <PluginCard key={plugin.package} plugin={plugin} />
-                    ))}
-                  </div>
-                ) : (
-                  <PluginCatalogEmpty />
-                )}
-              </div>
-            </div>
-          </section>
-        </SectionSeparator>
-
-        <SectionSeparator>
-          <section className="px-6 py-12 md:py-16">
-            <div className="mx-auto grid w-full max-w-6xl gap-8 md:grid-cols-3">
-              {notes.map((note) => (
-                <div key={note.title} className="space-y-2">
-                  <h3 className="font-medium text-sm">{note.title}</h3>
-                  <p className="text-muted-foreground text-sm leading-relaxed">
-                    {note.body}
-                    {note.link ? (
-                      <>
-                        {" "}
-                        <a
-                          className="text-foreground underline underline-offset-4 hover:no-underline"
-                          href={note.link.href}
-                        >
-                          {note.link.label}
-                        </a>
-                        .
-                      </>
-                    ) : null}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </section>
-        </SectionSeparator>
-      </main>
-      <Footer />
-    </>
+      <PageSection className="grid gap-10 md:grid-cols-3" tone="fog">
+        {notes.map((note) => (
+          <div key={note.title}>
+            <h2 className="display display-sm">{note.title}</h2>
+            <p className="mt-2.5 text-muted-foreground leading-relaxed">
+              {note.body}
+              {note.link ? (
+                <>
+                  {" "}
+                  <TextLink className="text-foreground" href={note.link.href}>
+                    {note.link.label}
+                  </TextLink>
+                  .
+                </>
+              ) : null}
+            </p>
+          </div>
+        ))}
+      </PageSection>
+    </SitePage>
   );
 }

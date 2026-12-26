@@ -1,9 +1,9 @@
+import { SitePage } from "@/components/landing/site-page";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { PageIntro } from "@/components/landing/page-intro";
 import { BlogIndex } from "@/components/landing/blog-index";
-import { Footer } from "@/components/landing/footer";
 import { breadcrumbJsonLd, JsonLd } from "@/components/landing/json-ld";
-import { Navbar } from "@/components/landing/navbar";
 import {
   blogCategoryPath,
   categories,
@@ -42,7 +42,19 @@ export default async function Page({ params }: { params: Promise<Params> }) {
   const posts = getPostsByCategory(category.slug);
 
   return (
-    <>
+    <SitePage
+      header={
+        <PageIntro
+          description={category.description}
+          eyebrow={
+            <a href="/blog" className="hover:underline">
+              Blog
+            </a>
+          }
+          title={category.name}
+        />
+      }
+    >
       <JsonLd
         data={breadcrumbJsonLd([
           { name: "Kaneo", path: "/" },
@@ -50,18 +62,11 @@ export default async function Page({ params }: { params: Promise<Params> }) {
           { name: category.name, path: blogCategoryPath(category.slug) },
         ])}
       />
-      <Navbar />
-      <main className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
-        <BlogIndex
-          activeSlug={category.slug}
-          categories={getUsedCategories()}
-          description={category.description}
-          eyebrow="Blog"
-          posts={posts}
-          title={category.name}
-        />
-      </main>
-      <Footer />
-    </>
+      <BlogIndex
+        activeSlug={category.slug}
+        categories={getUsedCategories()}
+        posts={posts}
+      />
+    </SitePage>
   );
 }

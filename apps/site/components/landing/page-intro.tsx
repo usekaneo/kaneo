@@ -6,26 +6,28 @@ export function PageIntro({
   title,
   description,
   children,
-  className,
+  size = "lg",
 }: {
   eyebrow?: ReactNode;
   title: ReactNode;
   description?: ReactNode;
   children?: ReactNode;
-  className?: string;
+  size?: "lg" | "xl";
 }) {
   return (
-    <header className={cn("max-w-4xl", className)}>
+    <header className="max-w-3xl">
       {eyebrow ? (
-        <div className="mb-5 text-xs font-medium text-muted-foreground">
+        <div className="mb-5 font-semibold text-[0.9375rem] opacity-70">
           {eyebrow}
         </div>
       ) : null}
-      <h1 className="text-balance text-4xl font-medium leading-[1.06] md:text-5xl">
+      <h1
+        className={cn("display", size === "xl" ? "display-xl" : "display-lg")}
+      >
         {title}
       </h1>
       {description ? (
-        <p className="mt-5 max-w-2xl text-balance text-lg leading-relaxed text-muted-foreground md:text-xl">
+        <p className="mt-6 max-w-xl text-pretty text-lg leading-relaxed opacity-80 md:text-xl">
           {description}
         </p>
       ) : null}
