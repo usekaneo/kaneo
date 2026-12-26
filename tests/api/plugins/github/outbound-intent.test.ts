@@ -128,21 +128,14 @@ beforeEach(() => {
     },
   );
 });
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
-it.each(["title", "description", "state"] as const)(
+it.each(["description", "state"] as const)(
   "preserves the newest %s when an old webhook arrives before its PATCH response",
   async (field) => {
     const a = field === "state" ? "closed" : "A";
     const b = field === "state" ? "open" : "B";
-    m.current = { title: a, description: a, status: "done" };
-    const started = deferred();
-    const release = deferred();
+    m.current = { title: "", description: a, status: "done" };
+    const started = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
     let first = true;
     let remote = a;
     const webhooks: Promise<unknown>[] = [];
@@ -176,7 +169,7 @@ it.each(["title", "description", "state"] as const)(
     };
     const older = syncLatestTaskValue("task", "project", link, field, a, write);
     await started.promise;
-    m.current = { title: b, description: b, status: "to-do" };
+    m.current = { title: "", description: b, status: "to-do" };
     await syncLatestTaskValue("task", "project", link, field, b, write);
     release.resolve();
     await older;
@@ -185,7 +178,7 @@ it.each(["title", "description", "state"] as const)(
     expect(field === "state" ? m.current.status : m.current[field]).toBe(
       field === "state" ? "to-do" : b,
     );
-    expect(m.stamps[field].outbound?.some((entry) => entry.pending)).toBe(
+    expect(m.stamps[field]?.outbound?.some((entry) => entry.pending)).toBe(
       false,
     );
     expect(inboundEcho(m.stamps[field], a, "legitimate-later-stamp", a)).toBe(
@@ -215,7 +208,7 @@ it("does not resurrect a settled intent from stale metadata", () => {
     { lastSync: { title: completed } },
     { lastSync: { title: pending } },
   );
-  expect(merged.lastSync?.title.outbound).toHaveLength(1);
+  expect(merged.lastSync?.title?.outbound).toHaveLength(1);
   expect(isPendingOutboundEcho(merged.lastSync?.title, "A")).toBe(false);
 });
 it("keeps an active intent while bounding completed rapid-write history", () => {
@@ -232,27 +225,21 @@ it("keeps an active intent while bounding completed rapid-write history", () => 
   expect(isPendingOutboundEcho(stamp, "A")).toBe(true);
 });
 
-it.each(
-  (["title", "description", "state"] as const).flatMap((field) =>
-    [false, true].map((colliding) => ({ field, colliding })),
-  ),
-)(
-  "preserves a later provider $field edit back to an in-flight value (collision=$colliding)",
-  async ({ field, colliding }) => {
-    const a = field === "state" ? "closed" : "A";
-    const b = field === "state" ? "open" : "B";
-    m.current = { title: a, description: a, status: "done" };
-    const started = deferred();
-    const release = deferred();
-    let remote = a;
+it.each([false, true])(
+  "preserves a provider close matching an in-flight close after a reopen (collision=%s)",
+  async (colliding) => {
+    m.current = { title: "", description: "", status: "done" };
+    const started = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    let remote = "closed";
     const firstVersion = "2026-09-30T00:00:01Z";
     const laterVersion = colliding ? firstVersion : "2026-09-30T00:00:03Z";
     const outbound = syncLatestTaskValue(
       "task",
       "project",
       link,
-      field,
-      a,
+      "state",
+      "closed",
       async (value) => {
         remote = value;
         started.resolve();
@@ -267,35 +254,31 @@ it.each(
         async () => remote,
         (current) => {
           if (
-            !inboundEcho(m.stamps[field], value, version, current, {
+            !inboundEcho(m.stamps.state, value, version, current, {
               linkId: "link",
-              field,
+              field: "state",
             })
           ) {
-            if (field === "state")
-              m.current.status = value === "closed" ? "done" : "to-do";
-            else m.current[field] = value;
-            m.stamps[field] = inboundStamp(m.stamps[field], value, "github");
+            m.current.status = value === "closed" ? "done" : "to-do";
+            m.stamps.state = inboundStamp(m.stamps.state, value, "github");
           }
           return Promise.resolve();
         },
       );
-    const original = apply(a, firstVersion);
-    remote = b;
-    await apply(b, "2026-09-30T00:00:02Z");
-    remote = a;
-    const legitimate = apply(a, laterVersion);
+    const original = apply("closed", firstVersion);
+    remote = "open";
+    await apply(remote, "2026-09-30T00:00:02Z");
+    remote = "closed";
+    const legitimate = apply(remote, laterVersion);
     await vi.waitFor(() =>
-      expect(m.stamps[field].outbound?.[0].observedUpdatedAt).toBe(
+      expect(m.stamps.state?.outbound?.[0]?.observedUpdatedAt).toBe(
         laterVersion,
       ),
     );
     release.resolve();
     await Promise.all([outbound, original, legitimate]);
-    expect(remote).toBe(a);
-    expect(field === "state" ? m.current.status : m.current[field]).toBe(
-      field === "state" ? "done" : a,
-    );
+    expect(remote).toBe("closed");
+    expect(m.current.status).toBe("done");
   },
 );
 it.each([

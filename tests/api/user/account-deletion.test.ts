@@ -19,25 +19,11 @@ function membership(
 }
 
 describe("isOwnerRole", () => {
-  it("matches owner inside a comma separated role list", () => {
-    expect(isOwnerRole("admin,owner")).toBe(true);
+  it("requires an exact owner token in the role list", () => {
     expect(isOwnerRole("member,owner")).toBe(true);
-  });
-
-  it("does not count ambiguous or differently cased grants as replacement owners", () => {
-    for (const role of [
-      "member, owner",
-      " Owner ",
-      "OWNER",
-      "member,\u00a0owner",
-    ]) {
-      expect(isOwnerRole(role)).toBe(false);
-    }
-  });
-
-  it("does not match other roles", () => {
-    expect(isOwnerRole("admin")).toBe(false);
+    expect(isOwnerRole("OWNER")).toBe(false);
     expect(isOwnerRole("ownership")).toBe(false);
+    expect(isOwnerRole("admin")).toBe(false);
   });
 });
 

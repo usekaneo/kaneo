@@ -20,7 +20,7 @@ function isAvatarMimeType(value: string): value is AvatarMimeType {
   return (AVATAR_MIME_TYPES as readonly string[]).includes(value);
 }
 
-export function normalizeAvatarMimeType(value: string) {
+function normalizeAvatarMimeType(value: string) {
   const normalized = value.trim().toLowerCase();
   return normalized === "image/jpg" ? "image/jpeg" : normalized;
 }

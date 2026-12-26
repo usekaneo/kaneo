@@ -191,7 +191,7 @@ describe("Tangled project connection", () => {
   });
 
   it("returns the public webhook URL and repository identity without the secret", async () => {
-    vi.stubEnv("KANEO_API_URL", "https://api.example.test/api/");
+    vi.stubEnv("KANEO_API_URL", "https://api.example.test/api///");
     try {
       const config = {
         ...body,

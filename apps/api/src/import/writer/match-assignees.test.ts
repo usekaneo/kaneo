@@ -12,16 +12,12 @@ const members = [
 ];
 
 describe("createAssigneeMatcher", () => {
-  it("matches emails case-insensitively", () => {
+  it("prefers a normalized email over a conflicting name", () => {
     const matcher = createAssigneeMatcher(members);
-    expect(matcher.match({ email: " ana@example.COM ", name: "A" })).toBe(
+    expect(matcher.match({ email: " ana@example.COM ", name: "Bo" })).toBe(
       "u-ana",
     );
     expect(matcher.warning()).toBeNull();
-  });
-
-  it("trusts a given email over the name", () => {
-    const matcher = createAssigneeMatcher(members);
     expect(
       matcher.match({ email: "ana@elsewhere.com", name: "Ana Lima" }),
     ).toBe(null);

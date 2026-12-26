@@ -33,15 +33,12 @@ function deliver(action: string, key = secret) {
   );
 }
 
-it.each(["closed", "reopened"])(
-  "delivers a signed %s event once",
-  async (action) => {
-    expect(await deliver(action)).toEqual({ success: true });
-    expect(handleIssueStateChanged).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ action }),
-    );
-  },
-);
+it("delivers a signed close once", async () => {
+  expect(await deliver("closed")).toEqual({ success: true });
+  expect(handleIssueStateChanged).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ action: "closed" }),
+  );
+});
 
 it("rejects an invalid signature without logging the delivery", async () => {
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -59,6 +56,9 @@ it("keeps the failed task update out of the response and logs", async () => {
     new Error("Private task"),
   );
   const result = await deliver("reopened");
+  expect(handleIssueStateChanged).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ action: "reopened" }),
+  );
   expect(result.success).toBe(false);
   expect(result.error).not.toContain("Private task");
   expect(log).toHaveBeenCalledWith(expect.any(String));

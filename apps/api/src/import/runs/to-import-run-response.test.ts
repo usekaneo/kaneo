@@ -3,7 +3,6 @@ import { pendingRunProject } from "../import-run-project";
 import {
   INTERRUPTED_RUN_ERROR,
   type ImportRunRow,
-  isStaleRun,
   toImportRunResponse,
 } from "./to-import-run-response";
 
@@ -32,8 +31,8 @@ function row(overrides: Partial<ImportRunRow> = {}): ImportRunRow {
 }
 
 describe("toImportRunResponse", () => {
-  it("returns a fresh running run as it is, without the user", () => {
-    const now = new Date("2026-10-01T10:06:00.000Z");
+  it("keeps a run live at two minutes of silence without exposing its user", () => {
+    const now = new Date("2026-10-01T10:07:00.000Z");
     const response = toImportRunResponse(row(), now);
 
     expect(response).toEqual({
@@ -51,8 +50,8 @@ describe("toImportRunResponse", () => {
     expect(response).not.toHaveProperty("userId");
   });
 
-  it("reports a running run with a stale heartbeat as interrupted", () => {
-    const now = new Date("2026-10-01T10:07:01.000Z");
+  it("interrupts unfinished projects just past the heartbeat limit", () => {
+    const now = new Date("2026-10-01T10:07:00.001Z");
     const response = toImportRunResponse(row(), now);
 
     expect(response.status).toBe("failed");
@@ -84,23 +83,5 @@ describe("toImportRunResponse", () => {
     expect(toImportRunResponse(row({ status: "paused" })).status).toBe(
       "failed",
     );
-  });
-});
-
-describe("isStaleRun", () => {
-  it("allows two minutes of silence", () => {
-    const heartbeatAt = new Date("2026-10-01T10:00:00.000Z");
-    expect(
-      isStaleRun(
-        { status: "running", heartbeatAt },
-        new Date("2026-10-01T10:02:00.000Z"),
-      ),
-    ).toBe(false);
-    expect(
-      isStaleRun(
-        { status: "running", heartbeatAt },
-        new Date("2026-10-01T10:02:00.001Z"),
-      ),
-    ).toBe(true);
   });
 });

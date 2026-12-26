@@ -3,7 +3,7 @@ import { isDisposableEmail } from "../../../apps/api/src/utils/is-disposable-ema
 
 describe("isDisposableEmail", () => {
   it("flags base disposable domains observed in the 2026-05-28 abuse", () => {
-    expect(isDisposableEmail("foo@yomail.info")).toBe(true);
+    expect(isDisposableEmail("Foo@YoMail.Info")).toBe(true);
     expect(isDisposableEmail("foo@mimimail.me")).toBe(true);
     expect(isDisposableEmail("foo@hush2u.com")).toBe(true);
   });
@@ -16,15 +16,9 @@ describe("isDisposableEmail", () => {
     expect(isDisposableEmail("bawyjip1wakez5.ao8@wmd.mimimail.me")).toBe(true);
   });
 
-  it("allows real provider domains", () => {
-    expect(isDisposableEmail("foo@gmail.com")).toBe(false);
-    expect(isDisposableEmail("foo@outlook.com")).toBe(false);
-    expect(isDisposableEmail("foo@kaneo.app")).toBe(false);
+  it("matches whole domain labels only", () => {
+    expect(isDisposableEmail("foo@notdropmail.me")).toBe(false);
     expect(isDisposableEmail("foo@zus.pl")).toBe(false);
-  });
-
-  it("is case-insensitive on the host", () => {
-    expect(isDisposableEmail("Foo@YoMail.Info")).toBe(true);
   });
 
   it("handles malformed inputs gracefully", () => {

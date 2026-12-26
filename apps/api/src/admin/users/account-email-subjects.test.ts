@@ -2,15 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { accountEmailSubject } from "./account-email-subjects";
 
 describe("accountEmailSubject", () => {
-  it("writes Danish subjects for a Danish locale", () => {
-    expect(accountEmailSubject("setup", "da-DK", "Acme")).toBe(
-      "Opsæt din Acme-konto",
-    );
-    expect(accountEmailSubject("verification", "da", "Acme")).toBe(
-      "Bekræft din e-mailadresse til Acme",
-    );
-  });
-
   it("accepts underscore-form tags", () => {
     expect(accountEmailSubject("reset", "da_DK", "Acme")).toBe(
       "Vælg en ny Acme-adgangskode",

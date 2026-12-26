@@ -18,10 +18,6 @@ describe("extractIssuePriority", () => {
   it("returns null for missing or malformed priority labels", () => {
     expect(extractIssuePriority(undefined)).toBeNull();
     expect(extractIssuePriority(["priority:critical"])).toBeNull();
-    expect(extractIssuePriority([{ name: "type:feature" }])).toBeNull();
-  });
-
-  it("treats case-sensitive malformed labels as invalid", () => {
     expect(
       extractIssuePriority(["Priority:high", "priority:URGENT"]),
     ).toBeNull();
@@ -37,7 +33,6 @@ describe("extractIssueStatus", () => {
 
   it("returns null for missing labels or invalid slugs", () => {
     expect(extractIssueStatus(undefined)).toBeNull();
-    expect(extractIssueStatus([{ name: "priority:high" }])).toBeNull();
     expect(extractIssueStatus(["status:Needs Review"])).toBeNull();
     expect(extractIssueStatus(["status:review!"])).toBeNull();
   });

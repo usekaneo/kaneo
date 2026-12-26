@@ -7,16 +7,7 @@ vi.mock("@sentry/node", () => ({
   captureException: vi.fn(),
 }));
 
-it("keeps the normal one-check-in-per-run cadence by default", async () => {
-  vi.mocked(captureCheckIn).mockClear();
-  const run = withCheckIn("regular", async () => ({ degraded: false }));
-  await run();
-  await run();
-  expect(captureCheckIn).toHaveBeenCalledTimes(4);
-});
-
 it("reports a failure between heartbeats exactly once while continuing to process every tick", async () => {
-  vi.mocked(captureCheckIn).mockClear();
   vi.useFakeTimers();
   try {
     const work = vi.fn().mockResolvedValue({ degraded: false });

@@ -4,6 +4,7 @@ import { handleTaskStatusChanged as gitea } from "../../../../apps/api/src/plugi
 const m = vi.hoisted(() => ({
   status: "",
   remote: "",
+  getFails: false,
   write: vi.fn(),
   save: vi.fn(),
 }));
@@ -35,7 +36,10 @@ vi.mock("../../../../apps/api/src/plugins/github/utils/github-app", () => ({
   getVerifiedInstallationOctokit: async () => ({
     rest: {
       issues: {
-        get: async () => ({ data: { state: m.remote } }),
+        get: async () => {
+          if (m.getFails) throw new Error("read failed");
+          return { data: { state: m.remote } };
+        },
         update: async ({ state }: { state: string }) => ({
           data: await m.write(state),
         }),
@@ -76,14 +80,39 @@ const context = {
     accessToken: "test",
   },
 };
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
+beforeEach(() => {
+  vi.resetAllMocks();
+  m.getFails = false;
+});
+
+const reopen = {
+  taskId: "task",
+  projectId: "project",
+  userId: "user",
+  title: "Reopen the issue",
+  oldStatus: "done",
+  newStatus: "in-progress",
+};
+it("still writes when the issue state cannot be read", async () => {
+  m.remote = "closed";
+  m.status = "in-progress";
+  m.getFails = true;
+  await github(reopen, context);
+  expect(m.write.mock.calls.map(([state]) => state)).toEqual(["open"]);
+});
+it("does not re-close an issue closed while a reopen was in flight", async () => {
+  m.remote = "closed";
+  m.status = "in-progress";
+  m.write.mockImplementation(async () => {
+    // The reopen lands, then the issue is closed as not planned on GitHub.
+    m.remote = "closed";
+    m.status = "done";
+    return { updated_at: "stamp" };
   });
-  return { promise, resolve };
-}
-beforeEach(() => vi.resetAllMocks());
+  await github(reopen, context);
+  expect(m.write.mock.calls.map(([state]) => state)).toEqual(["open"]);
+});
+
 it.each([
   ["github", "closed"],
   ["github", "open"],
@@ -94,8 +123,8 @@ it.each([
   async (provider, firstState) => {
     const handler = provider === "github" ? github : gitea;
     const finalState = firstState === "closed" ? "open" : "closed";
-    const started = deferred();
-    const release = deferred();
+    const started = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
     let first = true;
     m.remote = finalState;
     m.write.mockImplementation(async (state: string) => {
@@ -109,9 +138,7 @@ it.each([
     });
     m.status = firstState === "closed" ? "done" : "in-progress";
     const event = {
-      taskId: "task",
-      projectId: "project",
-      userId: "user",
+      ...reopen,
       oldStatus: firstState === "closed" ? "in-progress" : "done",
       newStatus: m.status,
     };
@@ -122,12 +149,10 @@ it.each([
       { ...event, oldStatus: event.newStatus, newStatus: m.status },
       context,
     );
-    expect(m.remote).toBe(finalState);
+    expect(m.write).toHaveBeenCalledOnce();
     release.resolve();
     await older;
     expect(m.remote).toBe(finalState);
-    // The second move sees the issue already in its state and sends nothing;
-    // the late first response is repaired back to the current task state.
     expect(m.write.mock.calls.map(([state]) => state)).toEqual([
       firstState,
       finalState,

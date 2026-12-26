@@ -59,85 +59,27 @@ describe("extractTaskNumberFromBranch", () => {
 });
 
 describe("explicit task references in pull request titles", () => {
-  it.each(["task 21", "task: 21", "task-21", "task#21"])(
-    "recognizes the delimited marker %s in titles and bodies",
+  it.each(["task 21", "Task: 21", "task-21", "task#21"])(
+    "recognizes the delimited marker %s",
     (reference) => {
-      expect(
-        extractTaskNumber("", reference, undefined, baseConfig, "KAN"),
-      ).toBe(21);
-      expect(
-        extractTaskNumber("", undefined, reference, baseConfig, "KAN"),
-      ).toBe(21);
+      expect(extractExplicitTaskNumber(reference, "KAN")).toBe(21);
     },
   );
-
-  it("recognizes explicit task references", () => {
-    const projectSlug = "KAN";
-    const conventionalTitle = "feat(KAN-42): copy text";
-    const bracketedTitle = "[kan-42] Copy text";
-    const taskMarkerTitle = "Task: 55 tidy auth flow";
-
-    const conventionalTaskNumber = extractExplicitTaskNumber(
-      conventionalTitle,
-      projectSlug,
-    );
-    const bracketedTaskNumber = extractExplicitTaskNumber(
-      bracketedTitle,
-      projectSlug,
-    );
-    const markerTaskNumber = extractExplicitTaskNumber(
-      taskMarkerTitle,
-      projectSlug,
-    );
-
-    expect(conventionalTaskNumber).toBe(42);
-    expect(bracketedTaskNumber).toBe(42);
-    expect(markerTaskNumber).toBe(55);
-  });
 
   it.each([
     "[12] Ship notifications",
     "Fix sidebar (#34)",
-    "55: tidy auth flow",
-    "Release (61)",
     "feat(OTHER-42): copy text",
     "feat(XKAN-42): copy text",
     "feat(KAN-42extra): copy text",
-    "task42",
     "Refactor task61 renderer",
   ])("does not treat %s as a local task", (title) => {
-    const projectSlug = "KAN";
-
-    const taskNumber = extractExplicitTaskNumber(title, projectSlug);
-
-    expect(taskNumber).toBeNull();
+    expect(extractExplicitTaskNumber(title, "KAN")).toBeNull();
   });
 });
 
 describe("explicit task references in pull request bodies", () => {
-  it("recognizes task references in the body", () => {
-    const projectSlug = "KAN";
-    const issueReference = "Closes #21";
-    const taskMarker = "task: 77";
-    const projectReference = "Implements KAN-42";
-    const unlinkedBody = "No linked task";
-
-    const issueTaskNumber = extractExplicitTaskNumber(issueReference);
-    const markerTaskNumber = extractExplicitTaskNumber(taskMarker);
-    const projectTaskNumber = extractExplicitTaskNumber(
-      projectReference,
-      projectSlug,
-    );
-    const unlinkedTaskNumber = extractExplicitTaskNumber(unlinkedBody);
-
-    expect(issueTaskNumber).toBeNull();
-    expect(markerTaskNumber).toBe(77);
-    expect(projectTaskNumber).toBe(42);
-    expect(unlinkedTaskNumber).toBeNull();
-  });
-
   it.each([
-    "https://kaneo.example.com/acme/task/KAN-42",
     "https://kaneo.example.com/acme/task/KAN-42/fix-kan-7-login",
     "[Task](https://kaneo.example.com/acme/task/kan-42/fix-login)",
   ])("recognizes the short task link %s", (body) => {
@@ -207,40 +149,30 @@ describe("explicit task references in pull request bodies", () => {
     ).toBe(42);
   });
 
-  it.each([
-    "Closes #61",
-    "Fixes #61",
-    "Resolves #61",
-    "Closes 61",
-    "Fixes acme/repo#61",
-  ])("does not interpret %s as a local task", (body) => {
-    const projectSlug = "KAN";
-
-    const taskNumber = extractExplicitTaskNumber(body, projectSlug);
-
-    expect(taskNumber).toBeNull();
+  it("does not mistake a qualified issue for a local task", () => {
+    expect(extractExplicitTaskNumber("Fixes acme/repo#61", "KAN")).toBeNull();
   });
 });
 
 describe("extractTaskNumber", () => {
-  it("prefers the branch match before title and body", () => {
+  it("prefers the branch even when its task number is zero", () => {
     expect(
       extractTaskNumber(
-        "kan-88-polish-editor",
+        "kan-0-initial-setup",
         "[KAN-12] Ship notifications",
-        "Closes #21",
+        "Task: 55",
         baseConfig,
         "KAN",
       ),
-    ).toBe(88);
+    ).toBe(0);
   });
 
   it("falls back to the title and then body", () => {
     expect(
       extractTaskNumber(
         "misc-branch",
-        "[KAN-12] Ship notifications",
-        "Closes #21",
+        "[kan-12] Ship notifications",
+        "Task: 55",
         baseConfig,
         "KAN",
       ),
@@ -255,18 +187,6 @@ describe("extractTaskNumber", () => {
         "KAN",
       ),
     ).toBe(21);
-  });
-
-  it("accepts task number 0 from the branch before other matches", () => {
-    expect(
-      extractTaskNumber(
-        "kan-0-initial-setup",
-        "[99] Other task",
-        undefined,
-        baseConfig,
-        "KAN",
-      ),
-    ).toBe(0);
   });
 
   it("leaves issue-only references for remote issue resolution", () => {

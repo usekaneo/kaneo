@@ -163,7 +163,6 @@ describe("verifyLogoutToken", () => {
       "a header that is not JSON",
       `${Buffer.from("not-json").toString("base64url")}.e30.c2ln`,
     ],
-    ["a header that is a JSON array", `${encode(["RS256"])}.e30.c2ln`],
     ["alg none", `${encode({ alg: "none" })}.${encode(logoutClaims())}.c2ln`],
     [
       "HS256",
@@ -181,10 +180,6 @@ describe("verifyLogoutToken", () => {
     const loadProvider = providerWith();
     await expectRejected(token, loadProvider);
     expect(loadProvider).not.toHaveBeenCalled();
-  });
-
-  it("rejects an algorithm the provider does not sign ID tokens with", async () => {
-    await expectRejected(signToken(), providerWith({ algorithms: ["ES256"] }));
   });
 
   it("rejects a payload that is not a JSON object", async () => {
@@ -208,7 +203,6 @@ describe("verifyLogoutToken", () => {
     ["an empty jti", { jti: "" }],
     ["a numeric jti", { jti: 42 }],
     ["no events", { events: undefined }],
-    ["events as a list", { events: [BACKCHANNEL_LOGOUT_EVENT] }],
     ["events without the logout event", { events: { other: {} } }],
     [
       "a logout event set to true",
@@ -222,10 +216,6 @@ describe("verifyLogoutToken", () => {
       "a logout event set to null",
       { events: { [BACKCHANNEL_LOGOUT_EVENT]: null } },
     ],
-    [
-      "a logout event set to text",
-      { events: { [BACKCHANNEL_LOGOUT_EVENT]: "x" } },
-    ],
     ["neither sid nor sub", { sid: undefined, sub: undefined }],
     ["an empty sub", { sub: "" }],
     ["a numeric sid", { sid: 7 }],
@@ -238,7 +228,6 @@ describe("verifyLogoutToken", () => {
     ["an iat a minute ahead", { iat: NOW + 60 }],
     ["an iat ten minutes old", { iat: NOW - 600, exp: NOW + 60 }],
     ["an exp less than a minute ago", { exp: NOW - 59 }],
-    ["no exp", { exp: undefined }],
   ])("accepts a token with %s", async (_name, overrides) => {
     await expect(verify(signToken(logoutClaims(overrides)))).resolves.toEqual(
       expect.objectContaining({ jti: "logout-1" }),

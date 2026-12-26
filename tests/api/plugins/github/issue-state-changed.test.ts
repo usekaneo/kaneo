@@ -3,21 +3,21 @@ import { handleIssueStateChanged } from "../../../../apps/api/src/plugins/github
 
 const m = vi.hoisted(() => ({
   links: vi.fn(),
-  tasks: vi.fn(),
   find: vi.fn(),
   update: vi.fn(),
   status: vi.fn(),
-  publish: vi.fn(),
 }));
 vi.mock("../../../../apps/api/src/database", () => ({
   default: {
     query: {
-      taskTable: { findFirst: m.tasks },
+      taskTable: {
+        findFirst: async () => ({ id: "task", projectId: "project" }),
+      },
       columnTable: { findFirst: async () => undefined },
     },
   },
 }));
-vi.mock("../../../../apps/api/src/events", () => ({ publishEvent: m.publish }));
+vi.mock("../../../../apps/api/src/events", () => ({ publishEvent: vi.fn() }));
 vi.mock(
   "../../../../apps/api/src/plugins/github/services/task-service",
   async (original) => ({
@@ -60,61 +60,43 @@ const payload = {
 beforeEach(() => {
   vi.resetAllMocks();
   m.find.mockResolvedValue([{ id: "integration-1" }, { id: "integration-2" }]);
-  m.tasks.mockResolvedValue({ id: "task", projectId: "project" });
   m.status.mockResolvedValue({ applied: false });
 });
-it.each(["null", "invalid JSON"])(
-  "continues through all linked rows when metadata is %s",
+it("continues through all linked rows after JSON null metadata", async () => {
+  m.links
+    .mockResolvedValueOnce({ id: "first", taskId: "task", metadata: "null" })
+    .mockResolvedValueOnce({
+      id: "second",
+      taskId: "task",
+      metadata: '{"custom":"keep"}',
+    });
+  await handleIssueStateChanged(payload);
+  expect(m.update).toHaveBeenCalledWith(
+    "first",
+    {
+      metadata: expect.objectContaining({ state: "open" }),
+    },
+    expect.anything(),
+  );
+  expect(m.update).toHaveBeenCalledWith(
+    "second",
+    {
+      metadata: expect.objectContaining({ custom: "keep", state: "open" }),
+    },
+    expect.anything(),
+  );
+  expect(m.status).toHaveBeenCalledTimes(2);
+});
+it.each(['{"createdFrom":"kaneo"}', '{"state":"open"}'])(
+  "skips a redundant reopen for %s",
   async (metadata) => {
-    m.links
-      .mockResolvedValueOnce({ id: "first", taskId: "task", metadata })
-      .mockResolvedValueOnce({
-        id: "second",
-        taskId: "task",
-        metadata: '{"custom":"keep"}',
-      });
+    m.find.mockResolvedValue([{ id: "integration-1" }]);
+    m.links.mockResolvedValue({ id: "first", taskId: "task", metadata });
     await handleIssueStateChanged(payload);
-    expect(m.find).toHaveBeenCalledWith(payload);
-    expect(m.update).toHaveBeenCalledWith(
-      "first",
-      {
-        metadata: expect.objectContaining({ state: "open" }),
-      },
-      expect.anything(),
-    );
-    expect(m.update).toHaveBeenCalledWith(
-      "second",
-      {
-        metadata: expect.objectContaining({ custom: "keep", state: "open" }),
-      },
-      expect.anything(),
-    );
-    expect(m.status).toHaveBeenCalledTimes(2);
+    expect(m.update).not.toHaveBeenCalled();
+    expect(m.status).not.toHaveBeenCalled();
   },
 );
-it("retains the Kaneo-origin skip rule for valid metadata", async () => {
-  m.find.mockResolvedValue([{ id: "integration-1" }]);
-  m.links.mockResolvedValue({
-    id: "first",
-    taskId: "task",
-    metadata: '{"createdFrom":"kaneo"}',
-  });
-  await handleIssueStateChanged(payload);
-  expect(m.update).not.toHaveBeenCalled();
-  expect(m.status).not.toHaveBeenCalled();
-});
-
-it("skips a reopen that Kaneo already applied", async () => {
-  m.find.mockResolvedValue([{ id: "integration-1" }]);
-  m.links.mockResolvedValue({
-    id: "first",
-    taskId: "task",
-    metadata: '{"state":"open"}',
-  });
-  await handleIssueStateChanged(payload);
-  expect(m.update).not.toHaveBeenCalled();
-  expect(m.status).not.toHaveBeenCalled();
-});
 
 vi.mock(
   "../../../../apps/api/src/plugins/github/services/with-integration-link",
@@ -124,20 +106,14 @@ vi.mock(
       _integration: unknown,
       apply: (
         database: unknown,
-        afterCommit: (effect: () => Promise<void>) => void,
+        afterCommit: unknown,
         link: unknown,
       ) => Promise<unknown>,
-    ) => {
-      const database = (await import("../../../../apps/api/src/database"))
-        .default;
-      const effects: Array<() => Promise<void>> = [];
-      const result = await apply(
-        database,
-        (effect) => effects.push(effect),
+    ) =>
+      apply(
+        (await import("../../../../apps/api/src/database")).default,
+        () => {},
         link,
-      );
-      for (const effect of effects) await effect();
-      return result;
-    },
+      ),
   }),
 );

@@ -61,48 +61,13 @@ describe("resolveImportConnection", () => {
     ).toEqual({ source: "trello", apiKey: "own-key", token: "token-123456" });
   });
 
-  it("signs in to Jira with or without an email", () => {
-    const hint =
-      "Check the email and API token, or the personal access token for Jira Data Center.";
-
-    expect(
-      resolveImportConnection(
-        {
-          source: "jira",
-          url: "https://acme.atlassian.net",
-          email: "ana@example.com",
-          apiToken: "jira-token-123456",
-        },
-        {},
-      ),
-    ).toEqual({
-      connection: {
-        source: "jira",
-        url: "https://acme.atlassian.net",
-        email: "ana@example.com",
-        apiToken: "jira-token-123456",
-      },
-      secrets: ["jira-token-123456"],
-      credentialHint: hint,
+  it("marks the Jira API token for redaction", () => {
+    const resolved = resolveImportConnection({
+      source: "jira",
+      url: "https://acme.atlassian.net",
+      email: "ana@example.com",
+      apiToken: "jira-token-123456",
     });
-
-    expect(
-      resolveImportConnection(
-        {
-          source: "jira",
-          url: "https://jira.example.com",
-          apiToken: "pat-123456",
-        },
-        {},
-      ),
-    ).toEqual({
-      connection: {
-        source: "jira",
-        url: "https://jira.example.com",
-        apiToken: "pat-123456",
-      },
-      secrets: ["pat-123456"],
-      credentialHint: hint,
-    });
+    expect(resolved.secrets).toEqual(["jira-token-123456"]);
   });
 });

@@ -1,44 +1,28 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { handleGitlabNoteCreated } from "../../../../../apps/api/src/plugins/gitlab/webhooks/note-created";
 
-const mocks = vi.hoisted(() => {
-  const insertedActivities: Array<Record<string, unknown>> = [];
-
-  return {
-    insertedActivities,
-    findAllIntegrationsByGitlabProject: vi.fn(),
-    findExternalLink: vi.fn(),
-    db: {
-      insert: () => ({
-        values: (values: Record<string, unknown>) => {
-          insertedActivities.push(values);
-          return { onConflictDoNothing: async () => undefined };
-        },
-      }),
-    },
-  };
-});
-
-vi.mock("../../../../../apps/api/src/database", () => ({ default: mocks.db }));
-
+const mocks = vi.hoisted(() => ({
+  values: vi.fn(() => ({ onConflictDoNothing: async () => undefined })),
+  findExternalLink: vi.fn(),
+}));
+vi.mock("../../../../../apps/api/src/database", () => ({
+  default: { insert: () => ({ values: mocks.values }) },
+}));
 vi.mock(
   "../../../../../apps/api/src/plugins/github/services/link-manager",
   () => ({
-    findExternalLink: (...args: unknown[]) => mocks.findExternalLink(...args),
+    findExternalLink: mocks.findExternalLink,
   }),
 );
-
 vi.mock(
   "../../../../../apps/api/src/plugins/gitlab/services/integration-lookup",
   () => ({
-    findAllIntegrationsByGitlabProject: (...args: unknown[]) =>
-      mocks.findAllIntegrationsByGitlabProject(...args),
+    findAllIntegrationsByGitlabProject: async () => [{ id: "integration-1" }],
   }),
 );
 
 function notePayload(
   overrides: {
-    id?: number;
     internal?: boolean;
     system?: boolean;
     eventType?: string;
@@ -48,7 +32,7 @@ function notePayload(
     event_type: overrides.eventType ?? "note",
     user: { username: "octocat" },
     object_attributes: {
-      id: overrides.id ?? 10,
+      id: 10,
       note: "Reproduced on Firefox too.",
       noteable_type: "Issue",
       url: "https://gitlab.com/acme/web/-/issues/3#note_10",
@@ -66,10 +50,6 @@ function notePayload(
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.insertedActivities.length = 0;
-  mocks.findAllIntegrationsByGitlabProject.mockResolvedValue([
-    { id: "integration-1" },
-  ]);
   mocks.findExternalLink.mockResolvedValue({
     id: "link-1",
     taskId: "task-1",
@@ -81,32 +61,22 @@ describe("handleGitlabNoteCreated", () => {
   it("copies a comment into the task activity", async () => {
     await handleGitlabNoteCreated(notePayload());
 
-    expect(mocks.insertedActivities).toHaveLength(1);
-    expect(mocks.insertedActivities[0]).toMatchObject({
-      taskId: "task-1",
-      externalSource: "gitlab",
-      content: "Reproduced on Firefox too.",
-    });
-  });
-
-  it("keeps an internal note out of the workspace", async () => {
-    await handleGitlabNoteCreated(notePayload({ internal: true }));
-
-    expect(mocks.insertedActivities).toHaveLength(0);
-  });
-
-  it("keeps a comment on a confidential issue out of the workspace", async () => {
-    await handleGitlabNoteCreated(
-      notePayload({ eventType: "confidential_note" }),
+    expect(mocks.values).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        taskId: "task-1",
+        externalSource: "gitlab",
+        content: "Reproduced on Firefox too.",
+      }),
     );
-
-    expect(mocks.insertedActivities).toHaveLength(0);
   });
 
-  it("skips system notes", async () => {
-    await handleGitlabNoteCreated(notePayload({ system: true }));
-
-    expect(mocks.insertedActivities).toHaveLength(0);
+  it.each([
+    { internal: true },
+    { eventType: "confidential_note" },
+    { system: true },
+  ])("excludes restricted or system notes (%o)", async (flags) => {
+    await handleGitlabNoteCreated(notePayload(flags));
+    expect(mocks.values).not.toHaveBeenCalled();
   });
 
   it("skips a note Kaneo posted itself", async () => {
@@ -116,9 +86,9 @@ describe("handleGitlabNoteCreated", () => {
       metadata: JSON.stringify({ syncedNoteIds: [10] }),
     });
 
-    await handleGitlabNoteCreated(notePayload({ id: 10 }));
+    await handleGitlabNoteCreated(notePayload());
 
-    expect(mocks.insertedActivities).toHaveLength(0);
+    expect(mocks.values).not.toHaveBeenCalled();
   });
 });
 
@@ -130,18 +100,14 @@ vi.mock(
       _integration: unknown,
       apply: (
         database: unknown,
-        afterCommit: (effect: () => Promise<void>) => void,
+        afterCommit: unknown,
         link: unknown,
       ) => Promise<unknown>,
-    ) => {
-      const effects: Array<() => Promise<void>> = [];
-      const result = await apply(
-        mocks.db,
-        (effect) => effects.push(effect),
+    ) =>
+      apply(
+        (await import("../../../../../apps/api/src/database")).default,
+        () => {},
         link,
-      );
-      for (const effect of effects) await effect();
-      return result;
-    },
+      ),
   }),
 );

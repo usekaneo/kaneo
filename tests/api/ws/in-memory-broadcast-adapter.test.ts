@@ -1,49 +1,26 @@
-import { describe, expect, it } from "vite-plus/test";
-import type {
-  BroadcastMessage,
-  UserBroadcast,
-} from "../../../apps/api/src/ws/broadcast-adapter";
+import { expect, it, vi } from "vite-plus/test";
 import { InMemoryBroadcastAdapter } from "../../../apps/api/src/ws/in-memory-broadcast-adapter";
 
-describe("InMemoryBroadcastAdapter", () => {
-  it("stops delivering messages after shutdown", async () => {
-    const adapter = new InMemoryBroadcastAdapter();
-    const received: BroadcastMessage[] = [];
+it("keeps user broadcasts separate and detaches both handlers at shutdown", async () => {
+  const adapter = new InMemoryBroadcastAdapter();
+  const project = vi.fn();
+  const user = vi.fn();
+  await adapter.subscribe(project);
+  await adapter.subscribeToUser(user);
+  const notification = {
+    userId: "user-1",
+    message: { type: "NOTIFICATION_CREATED" },
+  };
+  await adapter.publishToUser(notification);
+  expect(user).toHaveBeenCalledExactlyOnceWith(notification);
+  expect(project).not.toHaveBeenCalled();
 
-    await adapter.subscribe((msg) => {
-      received.push(msg);
-    });
-
-    await adapter.shutdown();
-
-    await adapter.publish({
-      projectId: "p1",
-      message: { type: "TASK_DELETED", projectId: "p1" },
-    });
-
-    expect(received).toHaveLength(0);
+  await adapter.shutdown();
+  await adapter.publish({
+    projectId: "p1",
+    message: { type: "TASK_DELETED", projectId: "p1" },
   });
-
-  it("delivers user-targeted messages to the user handler only", async () => {
-    const adapter = new InMemoryBroadcastAdapter();
-    const projectMessages: BroadcastMessage[] = [];
-    const userMessages: UserBroadcast[] = [];
-
-    await adapter.subscribe((msg) => {
-      projectMessages.push(msg);
-    });
-    await adapter.subscribeToUser((msg) => {
-      userMessages.push(msg);
-    });
-
-    await adapter.publishToUser({
-      userId: "user-1",
-      message: { type: "NOTIFICATION_CREATED" },
-    });
-
-    expect(userMessages).toEqual([
-      { userId: "user-1", message: { type: "NOTIFICATION_CREATED" } },
-    ]);
-    expect(projectMessages).toHaveLength(0);
-  });
+  await adapter.publishToUser(notification);
+  expect(project).not.toHaveBeenCalled();
+  expect(user).toHaveBeenCalledOnce();
 });

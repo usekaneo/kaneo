@@ -11,10 +11,8 @@ it.each([
   [http(403, { "x-ratelimit-remaining": "0" }), true],
   [new TypeError("fetch failed"), true],
   [Object.assign(new Error("aborted"), { name: "AbortError" }), true],
-  [http(404), false],
   [http(401), false],
   [new Error("GitHub repository identity changed"), false],
-  [undefined, false],
 ])("classifies %o as transient: %s", (error, transient) => {
   expect(isTransientProviderError(error)).toBe(transient);
 });

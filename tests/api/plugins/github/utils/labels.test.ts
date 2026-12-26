@@ -48,28 +48,11 @@ describe("github labels helpers", () => {
       name: "priority:high",
       color: "F97316",
     });
-  });
-
-  it("adds labels after ensuring they exist", async () => {
-    const octokit = createOctokitMock();
-    octokit.rest.issues.getLabel.mockResolvedValue({});
-
-    await addLabelsToIssue(
-      octokit as never,
-      "usekaneo",
-      "kaneo",
-      12,
-      ["priority:low", "status:done"],
-      write,
-    );
-
-    expect(octokit.rest.issues.getLabel).toHaveBeenCalledTimes(2);
-    expect(octokit.rest.issues.createLabel).not.toHaveBeenCalled();
     expect(octokit.rest.issues.addLabels).toHaveBeenCalledWith({
       owner: "usekaneo",
       repo: "kaneo",
       issue_number: 12,
-      labels: ["priority:low", "status:done"],
+      labels: ["status:done", "priority:high"],
     });
   });
 

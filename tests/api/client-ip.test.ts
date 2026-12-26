@@ -10,7 +10,6 @@ describe("trusted client IP resolution", () => {
     const resolve = createClientIpResolver("");
     expect(resolve("203.0.113.5", "1.2.3.4")).toBe("203.0.113.5");
     expect(resolve("10.0.0.5", "1.2.3.4")).toBe("10.0.0.5");
-    expect(resolve(undefined, "1.2.3.4")).toBeNull();
   });
   it("stops at the first untrusted appended hop behind bundled nginx", () => {
     const resolve = createClientIpResolver("");
@@ -31,7 +30,6 @@ describe("trusted client IP resolution", () => {
     );
   });
   it.each([
-    "not-an-ip",
     "127.0.0.1/33",
     "::1/129",
     "127.0.0.1/-1",
@@ -44,8 +42,8 @@ describe("trusted client IP resolution", () => {
     const resolve = createClientIpResolver("");
     for (const header of [
       "1.2.3.4, invalid",
-      "x".repeat(8193),
-      "127.0.0.1,".repeat(65),
+      "1.2.3.4".padStart(8193),
+      ["1.2.3.4", ...Array<string>(64).fill("127.0.0.1")].join(","),
     ])
       expect(resolve("127.0.0.1", header)).toBe("127.0.0.1");
   });

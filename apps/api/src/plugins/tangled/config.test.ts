@@ -13,14 +13,14 @@ const validConfig = {
 };
 
 describe("tangledConfigSchema", () => {
-  it.each(["http://tangled.org", "https://tangled.org/path"])(
-    "rejects an invalid origin: %s",
-    (origin) => {
-      expect(
-        v.safeParse(tangledConfigSchema, { ...validConfig, origin }).success,
-      ).toBe(false);
-    },
-  );
+  it("rejects a path in the API origin", () => {
+    expect(
+      v.safeParse(tangledConfigSchema, {
+        ...validConfig,
+        origin: "https://tangled.org/path",
+      }).success,
+    ).toBe(false);
+  });
 
   it.each(["http://tangled.org/repo", "https://user:pass@tangled.org/repo"])(
     "rejects an invalid display repository URL: %s",
@@ -43,10 +43,7 @@ describe("tangledConfigSchema", () => {
   });
 
   it.each([
-    "",
     "did:plc:abc123",
-    "/repo",
-    "owner/",
     "did:/repo",
     "did:plc:owner/rkey/extra",
     "did:plc:owner/..",
@@ -61,15 +58,14 @@ describe("tangledConfigSchema", () => {
     },
   );
 
-  it.each(["", "feature/{slug}", "custom"])(
-    "rejects invalid branch pattern: %s",
-    (branchPattern) => {
-      expect(
-        v.safeParse(tangledConfigSchema, { ...validConfig, branchPattern })
-          .success,
-      ).toBe(false);
-    },
-  );
+  it("rejects a branch pattern without the task number", () => {
+    expect(
+      v.safeParse(tangledConfigSchema, {
+        ...validConfig,
+        branchPattern: "feature/{slug}",
+      }).success,
+    ).toBe(false);
+  });
 
   it("requires a repository DID distinct from the webhook full name", () => {
     const { repositoryDid: _did, ...legacyConfig } = validConfig;

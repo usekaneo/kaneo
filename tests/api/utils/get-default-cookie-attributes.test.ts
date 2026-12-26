@@ -18,8 +18,8 @@ describe("getDefaultCookieAttributes", () => {
 
   it("uses cross-subdomain attributes for HTTPS deployments", () => {
     const attributes = getDefaultCookieAttributes({
-      apiUrl: "https://api.example.com",
-      clientUrl: "https://app.example.com",
+      apiUrl: "HTTPS://api.example.com",
+      clientUrl: "HTTPS://app.example.com",
       cookieDomain: ".example.com",
     });
 
@@ -41,20 +41,6 @@ describe("getDefaultCookieAttributes", () => {
       sameSite: "lax",
       secure: false,
       partitioned: false,
-      domain: undefined,
-    });
-  });
-
-  it("handles uppercase HTTPS schemes", () => {
-    const attributes = getDefaultCookieAttributes({
-      apiUrl: "HTTPS://api.example.com",
-      clientUrl: "HTTPS://app.example.com",
-    });
-
-    expect(attributes).toEqual({
-      sameSite: "none",
-      secure: true,
-      partitioned: true,
       domain: undefined,
     });
   });

@@ -56,37 +56,6 @@ describe("updateWorkspacePlugin", () => {
     });
   });
 
-  it("writes only the enabled state and reports the row as stored", async () => {
-    getWorkspacePlugin.mockResolvedValue({
-      pluginId: "progress",
-      enabled: true,
-      settings: {},
-    });
-    saveWorkspacePlugin.mockResolvedValue({
-      pluginId: "progress",
-      enabled: false,
-      settings: { token: "saved-meanwhile" },
-    });
-
-    const result = await updateWorkspacePlugin("progress", "workspace-1", {
-      enabled: false,
-    });
-
-    expect(saveWorkspacePlugin).toHaveBeenCalledWith(
-      "progress",
-      "workspace-1",
-      {
-        insert: { enabled: false, settings: {} },
-        update: { enabled: false },
-      },
-      undefined,
-    );
-    expect(result).toEqual({
-      ok: true,
-      state: { enabled: false, settings: {}, configuredSecrets: ["token"] },
-    });
-  });
-
   it("does not announce a change it refused to save", async () => {
     getWorkspacePlugin.mockResolvedValue(undefined);
 

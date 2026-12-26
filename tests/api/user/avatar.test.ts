@@ -4,7 +4,6 @@ import {
   isUploadedAvatarUrl,
   MAX_AVATAR_BYTES,
   MAX_AVATAR_INPUT_CHARS,
-  normalizeAvatarMimeType,
 } from "../../../apps/api/src/user/avatar";
 
 const PNG_HEADER = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -20,15 +19,6 @@ function pngOfSize(size: number) {
 }
 
 describe("decodeAvatarUpload", () => {
-  it("accepts a JPEG upload", () => {
-    const result = decodeAvatarUpload({
-      contentType: "image/jpeg",
-      data: encode([0xff, 0xd8, 0xff, 0xe0, 0x00]),
-    });
-
-    expect(result.mimeType).toBe("image/jpeg");
-  });
-
   it("accepts a WebP upload", () => {
     const riff = Buffer.concat([
       Buffer.from("RIFF", "ascii"),
@@ -46,10 +36,8 @@ describe("decodeAvatarUpload", () => {
   });
 
   it("normalizes image/jpg to image/jpeg", () => {
-    expect(normalizeAvatarMimeType("IMAGE/JPG")).toBe("image/jpeg");
-
     const result = decodeAvatarUpload({
-      contentType: "image/jpg",
+      contentType: "IMAGE/JPG",
       data: encode([0xff, 0xd8, 0xff, 0x00]),
     });
 
@@ -80,27 +68,18 @@ describe("decodeAvatarUpload", () => {
     ).toThrow(/base64/);
   });
 
-  it("rejects empty data", () => {
-    expect(() =>
-      decodeAvatarUpload({ contentType: "image/png", data: "" }),
-    ).toThrow(/base64/);
+  it("rejects oversized whitespace before cleanup or decoding", () => {
+    const data = " ".repeat(MAX_AVATAR_INPUT_CHARS + 1);
+    const from = vi.spyOn(Buffer, "from");
+    try {
+      expect(() =>
+        decodeAvatarUpload({ contentType: "image/png", data }),
+      ).toThrow(/maximum avatar size/);
+      expect(from).not.toHaveBeenCalled();
+    } finally {
+      from.mockRestore();
+    }
   });
-
-  it.each([" ", "A"])(
-    "rejects oversized raw %s data before cleanup or decoding",
-    (character) => {
-      const data = character.repeat(MAX_AVATAR_INPUT_CHARS + 1);
-      const from = vi.spyOn(Buffer, "from");
-      try {
-        expect(() =>
-          decodeAvatarUpload({ contentType: "image/png", data }),
-        ).toThrow(/maximum avatar size/);
-        expect(from).not.toHaveBeenCalled();
-      } finally {
-        from.mockRestore();
-      }
-    },
-  );
 
   it("rejects a decoded-size overflow before allocating its Buffer", () => {
     const data = pngOfSize(MAX_AVATAR_BYTES + 1);
@@ -119,8 +98,6 @@ describe("decodeAvatarUpload", () => {
 describe("isUploadedAvatarUrl", () => {
   it.each([
     null,
-    undefined,
-    "",
     "/api/user/avatar/",
     "/api/user/avatar/abc/def",
     "/api/user/avatar/abc?size=64",

@@ -102,40 +102,20 @@ describe("publishEvent / subscribeToEvent", () => {
     await shutdownEventBus();
   });
 
-  it("attaches initiatorId from eventContext store", async () => {
-    const received: Array<{ initiatorId?: string }> = [];
-
-    await subscribeToEvent<{ initiatorId?: string }>(
-      "test.initiator",
-      async (data) => {
-        received.push(data);
-      },
-    );
+  it("keeps the initiator scoped to the publishing context", async () => {
+    const received: unknown[] = [];
+    await subscribeToEvent("test.initiator", async (data) => {
+      received.push(data);
+    });
 
     await eventContext.run({ initiatorId: "user-abc" }, async () => {
       await publishEvent("test.initiator", { taskId: "t1" });
     });
+    await publishEvent("test.initiator", { taskId: "t2" });
 
-    expect(received).toHaveLength(1);
-    expect(received[0]).toMatchObject({
-      taskId: "t1",
-      initiatorId: "user-abc",
-    });
-  });
-
-  it("sets initiatorId to undefined when no eventContext store exists", async () => {
-    const received: Array<{ initiatorId?: string }> = [];
-
-    await subscribeToEvent<{ initiatorId?: string }>(
-      "test.no-context",
-      async (data) => {
-        received.push(data);
-      },
-    );
-
-    await publishEvent("test.no-context", { taskId: "t2" });
-
-    expect(received).toHaveLength(1);
-    expect(received[0]?.initiatorId).toBeUndefined();
+    expect(received).toEqual([
+      { taskId: "t1", initiatorId: "user-abc" },
+      { taskId: "t2", initiatorId: undefined },
+    ]);
   });
 });

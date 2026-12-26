@@ -14,16 +14,7 @@ describe("github format helpers", () => {
 <sub>Task: task_123</sub>`);
   });
 
-  it("keeps issue descriptions without a task footer", () => {
-    expect(formatTaskDescriptionFromIssue("Issue body")).toBe("Issue body");
-    expect(formatTaskDescriptionFromIssue(null)).toBe("");
-  });
-
-  it.each([
-    "",
-    "  whitespace around text  ",
-    "Details\n\n---\nA manual separator",
-  ])(
+  it.each(["", "  Details\n\n---\nA manual separator  "])(
     "round trips generated footers without changing description content: %s",
     (description) => {
       expect(
@@ -36,6 +27,7 @@ describe("github format helpers", () => {
   );
 
   it("preserves arbitrary imports and Task mentions inside a description", () => {
+    expect(formatTaskDescriptionFromIssue(null)).toBe("");
     const body = "Text\n\n---\n<sub>Task: task_123</sub>\nMore text";
     expect(formatTaskDescriptionFromIssue(body, "task_123")).toBe(body);
     expect(

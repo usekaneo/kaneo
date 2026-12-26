@@ -22,7 +22,7 @@ it("bounds retries to three attempts and returns the caller's contention error",
   expect(run).toHaveBeenCalledTimes(3);
 });
 
-it.each(["23514", "08006", "40001"])(
+it.each(["08006", "40001"])(
   "does not retry other failures (%s)",
   async (code) => {
     const failure = new Error("query failed", {

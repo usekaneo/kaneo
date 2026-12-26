@@ -62,10 +62,7 @@ export type GenericWebhookEventKey = keyof NonNullable<
   GenericWebhookConfig["events"]
 >;
 
-export const defaultGenericWebhookEvents: Record<
-  GenericWebhookEventKey,
-  boolean
-> = {
+const defaultGenericWebhookEvents: Record<GenericWebhookEventKey, boolean> = {
   ...defaultNotificationEvents,
   taskDeleted: false,
   taskMoved: false,

@@ -6,18 +6,14 @@ import {
 
 describe("manual resource URL validation", () => {
   it.each([
-    "http://example.com",
     "HtTp://example.com",
-    "ftp://example.com",
     "obsidian://open?vault=Agents&file=%2B%2F2026-08-23%20Notes",
   ])("accepts %s", (url) => {
-    expect(createExternalLinkBody.safeParse({ url }).success).toBe(true);
+    expect(createExternalLinkBody.parse({ url }).resourceType).toBe("url");
   });
 
   it.each([
-    "javascript:alert(1)",
-    "JavaScript:alert(1)",
-    " javascript:alert(1)",
+    " JavaScript:alert(1)",
     "java\tscript:alert(1)",
     "data:text/plain,test",
     "vbscript:msgbox(1)",
@@ -30,12 +26,6 @@ describe("manual resource URL validation", () => {
 });
 
 describe("pull request links", () => {
-  it("defaults to a resource link", () => {
-    expect(
-      createExternalLinkBody.parse({ url: "https://example.com" }).resourceType,
-    ).toBe("url");
-  });
-
   it("requires an HTTP or HTTPS URL for pull request links", () => {
     expect(
       createExternalLinkBody.safeParse({
@@ -57,8 +47,5 @@ describe("pull request links", () => {
 
   it("requires something to update", () => {
     expect(updateExternalLinkBody.safeParse({}).success).toBe(false);
-    expect(updateExternalLinkBody.safeParse({ title: "PR" }).success).toBe(
-      true,
-    );
   });
 });

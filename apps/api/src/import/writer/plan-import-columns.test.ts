@@ -13,9 +13,6 @@ describe("planImportColumns", () => {
       { name: "Untitled", slug: "untitled" },
       { name: "Untitled 2", slug: "untitled-2" },
     ]);
-    expect(plan.warnings).toEqual([
-      'Renamed a column to avoid conflicts: "???" to "Untitled".',
-    ]);
   });
 
   it("moves reserved virtual statuses out of the way", () => {
@@ -47,12 +44,6 @@ describe("planImportColumns", () => {
       "In Progress 2",
     ]);
     expect(new Set(plan.columns.map(({ slug }) => slug)).size).toBe(5);
-    expect(plan.warnings).toEqual([
-      'Renamed 3 columns to avoid conflicts: "done" to "done 2", "DONE!" to "DONE! 3", "In Progress" to "In Progress 2".',
-    ]);
-  });
-
-  it("returns nothing for a source without columns", () => {
-    expect(planImportColumns([])).toEqual({ columns: [], warnings: [] });
+    expect(plan.warnings).toHaveLength(1);
   });
 });

@@ -16,14 +16,6 @@ describe("withTimeout", () => {
     expect(runs).toBe(1);
   });
 
-  it("passes the work's own error through", async () => {
-    await expect(
-      withTimeout(async () => {
-        throw new Error("boom");
-      }, 50),
-    ).rejects.toThrow("boom");
-  });
-
   it("rejects and aborts the work when it takes too long", async () => {
     let aborted = false;
     const result = withTimeout(

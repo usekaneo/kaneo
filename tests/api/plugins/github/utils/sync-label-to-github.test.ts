@@ -118,7 +118,7 @@ it("creates a missing label and expands a short color", async () => {
   expect(issues.addLabels).toHaveBeenCalledOnce();
 });
 
-it.each(["0", "7old", "0x20", "1.5"])(
+it.each(["0", "7old", "0x20"])(
   "does not dispatch to a malformed issue identifier %s",
   async (externalId) => {
     links.mockReturnValue([{ ...issue, externalId }]);

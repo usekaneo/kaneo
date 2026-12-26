@@ -14,59 +14,36 @@ vi.mock("../../../apps/api/src/redis", () => ({
   closeRedis: async () => {},
 }));
 
-it("retains the link-refresh flag when receiving a Redis project broadcast", async () => {
-  const adapter = new RedisBroadcastAdapter();
-  const receive = vi.fn();
-  await adapter.subscribe(receive);
-  const handle = mocks.on.mock.calls.find(
-    ([event]) => event === "pmessage",
-  )![1];
-  handle(
-    "kaneo:ws:*:broadcast",
-    "kaneo:ws:project:broadcast",
-    JSON.stringify({
-      projectId: "project",
-      message: {
-        type: "PROJECT_UPDATED",
-        projectId: "project",
-        linksChanged: true,
-        taskTitleChanged: true,
-      },
-    }),
-  );
-  expect(receive).toHaveBeenCalledWith(
-    expect.objectContaining({
-      message: expect.objectContaining({
-        linksChanged: true,
-        taskTitleChanged: true,
-      }),
-    }),
-  );
-  await adapter.shutdown();
-});
-
-it("delivers reorder payloads without dropping legacy null positions", async () => {
-  const adapter = new RedisBroadcastAdapter();
-  const receive = vi.fn();
-  await adapter.subscribe(receive);
-  const handle = mocks.on.mock.calls.findLast(
-    ([event]) => event === "pmessage",
-  )![1];
-  const broadcast = {
+it.each([
+  {
+    type: "PROJECT_UPDATED",
     projectId: "project",
-    message: {
-      type: "TASKS_REORDERED",
-      projectId: "project",
-      tasks: [{ id: "task", position: null, status: "planned" }],
-    },
-  };
-  handle(
-    "kaneo:ws:*:broadcast",
-    "kaneo:ws:project:broadcast",
-    JSON.stringify(broadcast),
-  );
-  expect(receive).toHaveBeenCalledExactlyOnceWith(broadcast);
-  await adapter.shutdown();
+    linksChanged: true,
+    taskTitleChanged: true,
+  },
+  {
+    type: "TASKS_REORDERED",
+    projectId: "project",
+    tasks: [{ id: "task", position: null, status: "planned" }],
+  },
+])("preserves refresh hints and legacy positions on $type", async (message) => {
+  const adapter = new RedisBroadcastAdapter();
+  const receive = vi.fn();
+  await adapter.subscribe(receive);
+  try {
+    const handle = mocks.on.mock.calls.findLast(
+      ([event]) => event === "pmessage",
+    )![1];
+    const broadcast = { projectId: "project", message };
+    handle(
+      "kaneo:ws:*:broadcast",
+      "kaneo:ws:project:broadcast",
+      JSON.stringify(broadcast),
+    );
+    expect(receive).toHaveBeenCalledExactlyOnceWith(broadcast);
+  } finally {
+    await adapter.shutdown();
+  }
 });
 
 it("delivers only task and project IDs on the matching Redis channel for a custom field change", async () => {

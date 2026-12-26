@@ -7,26 +7,21 @@ import {
 const mocks = vi.hoisted(() => ({
   externalLinkFindMany: vi.fn(),
   createGitlabClient: vi.fn(),
-  client: {
-    listLabels: vi.fn(),
-    createLabel: vi.fn(),
-    getIssue: vi.fn(),
-    updateIssue: vi.fn(),
-  },
+  updateIssue: vi.fn(),
 }));
 
 vi.mock("../../../../../apps/api/src/database", () => ({
   default: {
     query: {
       externalLinkTable: {
-        findMany: (...args: unknown[]) => mocks.externalLinkFindMany(...args),
+        findMany: mocks.externalLinkFindMany,
       },
     },
   },
 }));
 
 vi.mock("../../../../../apps/api/src/plugins/gitlab/utils/gitlab-api", () => ({
-  createGitlabClient: (...args: unknown[]) => mocks.createGitlabClient(...args),
+  createGitlabClient: mocks.createGitlabClient,
 }));
 
 function issueLink(isActive: boolean | null) {
@@ -50,21 +45,24 @@ function issueLink(isActive: boolean | null) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.createGitlabClient.mockReturnValue(mocks.client);
-  mocks.client.listLabels.mockResolvedValue([{ id: 1, name: "bug" }]);
-  mocks.client.getIssue.mockResolvedValue({ iid: 3, labels: [] });
-  mocks.client.updateIssue.mockResolvedValue({ iid: 3 });
+  mocks.createGitlabClient.mockReturnValue({
+    listLabels: async () => [{ id: 1, name: "bug" }],
+    getIssue: async () => ({ iid: 3, labels: [] }),
+    updateIssue: mocks.updateIssue,
+  });
 });
 
 describe("GitLab label sync", () => {
-  it("adds a label to the issue of an active integration", async () => {
+  it("adds and removes an ordinary label on the linked GitLab issue", async () => {
     mocks.externalLinkFindMany.mockResolvedValue([issueLink(true)]);
 
     await syncLabelToGitlab("task-1", "bug", "#EF4444");
 
-    expect(mocks.client.updateIssue).toHaveBeenCalledWith("acme/web", 3, {
-      add_labels: "bug",
-    });
+    await removeLabelFromGitlab("task-1", "bug");
+    expect(mocks.updateIssue.mock.calls).toEqual([
+      ["acme/web", 3, { add_labels: "bug" }],
+      ["acme/web", 3, { remove_labels: "bug" }],
+    ]);
   });
 
   it("leaves GitLab alone when the integration is disabled", async () => {
@@ -74,33 +72,18 @@ describe("GitLab label sync", () => {
     await removeLabelFromGitlab("task-1", "bug");
 
     expect(mocks.createGitlabClient).not.toHaveBeenCalled();
-    expect(mocks.client.updateIssue).not.toHaveBeenCalled();
   });
 });
 
-it.each([
-  "priority:urgent",
-  "status:done",
-  "bug,priority:urgent",
-  "bug, status:done",
-])(
+it.each(["priority:urgent", "status:done", "bug, status:done"])(
   "does not add or remove task-field label %s with ordinary label permissions",
   async (name) => {
     mocks.externalLinkFindMany.mockResolvedValue([issueLink(true)]);
     await syncLabelToGitlab("task-1", name, "red");
     await removeLabelFromGitlab("task-1", name);
     expect(mocks.createGitlabClient).not.toHaveBeenCalled();
-    expect(mocks.client.updateIssue).not.toHaveBeenCalled();
   },
 );
-
-it("still removes ordinary labels", async () => {
-  mocks.externalLinkFindMany.mockResolvedValue([issueLink(true)]);
-  await removeLabelFromGitlab("task-1", "bug");
-  expect(mocks.client.updateIssue).toHaveBeenCalledWith("acme/web", 3, {
-    remove_labels: "bug",
-  });
-});
 
 // Policy enforcement is covered by the PostgreSQL sync-rules integration tests.
 vi.mock("../../../../../apps/api/src/plugins/sync/eligibility", () => ({

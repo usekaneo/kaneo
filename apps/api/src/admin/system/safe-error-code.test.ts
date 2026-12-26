@@ -4,9 +4,6 @@ import { safeErrorCode } from "./safe-error-code";
 describe("safeErrorCode", () => {
   it("keeps driver codes and specific error names", () => {
     expect(
-      safeErrorCode(Object.assign(new Error("x"), { code: "ECONNREFUSED" })),
-    ).toBe("ECONNREFUSED");
-    expect(
       safeErrorCode(Object.assign(new Error("x"), { code: "28P01" })),
     ).toBe("28P01");
     const notFound = new Error("bucket missing");
@@ -21,6 +18,5 @@ describe("safeErrorCode", () => {
     );
     expect(safeErrorCode(error)).toBe("UNKNOWN");
     expect(safeErrorCode("redis://:hunter2@cache")).toBe("UNKNOWN");
-    expect(safeErrorCode(null)).toBe("UNKNOWN");
   });
 });

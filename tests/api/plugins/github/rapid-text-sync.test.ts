@@ -83,27 +83,6 @@ describe("rapid github text edits", () => {
     );
     expect(m.update).not.toHaveBeenCalled();
   });
-  it("sends a second local description immediately after the first sync", async () => {
-    m.current.description = "Second description";
-    m.links.mockResolvedValue([
-      link("description", "kaneo", "First description"),
-    ]);
-    await handleTaskDescriptionChanged(
-      {
-        taskId: "task",
-        projectId: "project",
-        userId: "user",
-        oldDescription: "First description",
-        newDescription: "Second description",
-      },
-      context,
-    );
-    expect(m.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        body: expect.stringContaining("Second description"),
-      }),
-    );
-  });
 });
 
 it("does not send a queued title after a newer task edit", async () => {
@@ -143,27 +122,21 @@ it.each([
   ["github", "description"],
   ["gitea", "title"],
   ["gitea", "description"],
-])(
+] as const)(
   "repairs %s %s when an older request completes after the latest edit",
   async (provider, field) => {
-    let finishOld!: () => void;
-    let oldStarted!: () => void;
-    const started = new Promise<void>((resolve) => {
-      oldStarted = resolve;
-    });
-    const delayed = new Promise<void>((resolve) => {
-      finishOld = resolve;
-    });
+    const started = Promise.withResolvers<void>();
+    const delayed = Promise.withResolvers<void>();
     let remote = "";
-    m.current.title = "A";
-    m.current.description = "A";
+    m.current = { title: "", description: "" };
+    m.current[field] = "A";
     m.links.mockResolvedValue([link(field, "kaneo", "Before")]);
     m.update.mockImplementation(async (input) => {
       const value =
         field === "title" ? input.title : input.body.split("\n\n---")[0];
       if (value === "A") {
-        oldStarted();
-        await delayed;
+        started.resolve();
+        await delayed.promise;
       }
       remote = value;
       return {
@@ -202,12 +175,11 @@ it.each([
       };
     }
     const first = handler(event("A"), config);
-    await started;
-    m.current.title = "B";
-    m.current.description = "B";
+    await started.promise;
+    m.current[field] = "B";
     await handler(event("B"), config);
     expect(remote).toBe("B");
-    finishOld();
+    delayed.resolve();
     await first;
     expect(remote).toBe("B");
     expect(m.update).toHaveBeenCalledTimes(3);

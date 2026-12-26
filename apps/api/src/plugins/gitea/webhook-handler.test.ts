@@ -32,16 +32,13 @@ function deliver(action: string, key = secret) {
   return handleGiteaWebhookRequest("integration-1", body, signature, "issues");
 }
 
-it.each(["closed", "reopened"])(
-  "routes a signed %s to its integration",
-  async (action) => {
-    expect(await deliver(action)).toEqual({ success: true });
-    expect(handleGiteaIssueStateChanged).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ action }),
-      "integration-1",
-    );
-  },
-);
+it("delivers a signed close once", async () => {
+  expect(await deliver("closed")).toEqual({ success: true });
+  expect(handleGiteaIssueStateChanged).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ action: "closed" }),
+    "integration-1",
+  );
+});
 
 it("rejects a delivery signed with another secret", async () => {
   expect(await deliver("reopened", "other-secret")).toEqual({
@@ -61,6 +58,10 @@ it("reports a failed task update as a server error without leaking its contents"
     error: "Webhook handler failed",
     status: 500,
   });
+  expect(handleGiteaIssueStateChanged).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ action: "reopened" }),
+    "integration-1",
+  );
   expect(log).toHaveBeenCalledWith(expect.any(String), {
     integrationId: "integration-1",
   });

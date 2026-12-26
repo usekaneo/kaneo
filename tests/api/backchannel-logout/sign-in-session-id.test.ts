@@ -26,15 +26,7 @@ function idToken(claims: Record<string, unknown>) {
 }
 
 describe("sign-in session ID", () => {
-  it("hands the ID token's sid of a custom provider callback over once", () => {
-    const ctx = endpointContext();
-    rememberSignInSessionId(idToken({ sid: "kc-session-1" }), ctx);
-
-    expect(takeSignInSessionId(ctx)).toBe("kc-session-1");
-    expect(takeSignInSessionId(ctx)).toBeUndefined();
-  });
-
-  it("keeps the sids of concurrent callbacks apart", () => {
+  it("keeps concurrent callbacks apart and consumes each sid once", () => {
     const first = endpointContext();
     const second = endpointContext();
     rememberSignInSessionId(idToken({ sid: "kc-session-1" }), first);
@@ -42,6 +34,7 @@ describe("sign-in session ID", () => {
 
     expect(takeSignInSessionId(second)).toBe("kc-session-2");
     expect(takeSignInSessionId(first)).toBe("kc-session-1");
+    expect(takeSignInSessionId(first)).toBeUndefined();
   });
 
   it.each([
@@ -51,7 +44,6 @@ describe("sign-in session ID", () => {
       "/oauth2/callback/:providerId",
       "custom",
     ],
-    ["an email sign-in", "/sign-in/email", "custom"],
   ])("ignores %s", (_name, path, providerId) => {
     const context = {};
     const other = endpointContext(context, path, providerId);

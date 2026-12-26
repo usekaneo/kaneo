@@ -28,13 +28,13 @@ const mocks = vi.hoisted(() => {
   };
 
   const tx = {
-    select: vi.fn(() => ({
+    select: () => ({
       from: (table: unknown) => {
         if (table === projectTable) {
           return {
             innerJoin: () => ({
               where: () => ({
-                for: async () => (state.task ? [state.task] : []),
+                for: async () => [state.task],
               }),
             }),
           };
@@ -45,23 +45,23 @@ const mocks = vi.hoisted(() => {
               if (state.failUserLookup) {
                 throw new Error("connection terminated");
               }
-              return state.user ? [state.user] : [];
+              return [state.user];
             },
           };
         }
         throw new Error("Unexpected table selected inside transaction");
       },
-    })),
-    insert: vi.fn((table: unknown) => {
+    }),
+    insert: (table: unknown) => {
       if (table !== activityTable) {
         throw new Error("Unexpected table inserted inside transaction");
       }
       return {
-        values: () => ({
-          returning: async () => [state.activity],
+        values: ({ content }: { content: string }) => ({
+          returning: async () => [{ ...state.activity, content }],
         }),
       };
-    }),
+    },
   };
 
   const db = {
@@ -75,16 +75,13 @@ const mocks = vi.hoisted(() => {
 
   return {
     state,
-    tx,
     db,
     publishEvent: vi.fn(),
     createNotification: vi.fn(),
-    findInaccessibleProjectIds: vi.fn(),
-    parseMentionIds: vi.fn(),
   };
 });
 
-vi.mock("../../database", async () => ({
+vi.mock("../../database", () => ({
   default: mocks.db,
 }));
 
@@ -96,22 +93,12 @@ vi.mock("../../notification/controllers/create-notification", () => ({
   default: mocks.createNotification,
 }));
 
-vi.mock("../../project-access/find-inaccessible-project-ids", () => ({
-  findInaccessibleProjectIds: mocks.findInaccessibleProjectIds,
-}));
-
-vi.mock("../../utils/parse-mentions", () => ({
-  parseMentionIds: mocks.parseMentionIds,
-}));
-
 import createComment from "./create-comment";
 
 beforeEach(() => {
   mocks.state.failUserLookup = false;
   mocks.publishEvent.mockResolvedValue(undefined);
   mocks.createNotification.mockResolvedValue(undefined);
-  mocks.findInaccessibleProjectIds.mockResolvedValue([]);
-  mocks.parseMentionIds.mockReturnValue([]);
 });
 
 afterEach(() => {
@@ -150,19 +137,14 @@ describe("createComment", () => {
 
   it("returns the committed comment and logs when post-commit publishEvent or notifications fail", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    mocks.parseMentionIds.mockReturnValue(["mentioned-1"]);
     mocks.publishEvent.mockRejectedValueOnce(new Error("bus down"));
     mocks.createNotification
       .mockRejectedValueOnce(new Error("mention failed"))
       .mockRejectedValueOnce(new Error("assignee failed"));
 
-    const result = await createComment(
-      "task-1",
-      "author-1",
-      "Hey @[mentioned-1]",
-    );
-
-    expect(result).toEqual(mocks.state.activity);
+    const content = 'Hey <kaneo-mention id="mentioned-1">@Mira</kaneo-mention>';
+    const result = await createComment("task-1", "author-1", content);
+    expect(result).toEqual({ ...mocks.state.activity, content });
     expect(mocks.createNotification).toHaveBeenCalledTimes(2);
     expect(errorSpy.mock.calls).toEqual([
       ["Failed to publish comment.created event"],

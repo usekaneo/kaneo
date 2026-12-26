@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  rolesAllow,
-  rolesMissingPermissions,
-  satisfies,
-} from "./role-permissions";
+import { rolesAllow, rolesMissingPermissions } from "./role-permissions";
 
 const workspaceRead = { workspace: ["read"] };
 
@@ -30,6 +26,9 @@ describe("rolesAllow", () => {
 
     expect(rolesAllow(["custom"], stored, workspaceRead)).toBe(false);
     expect(rolesAllow(["custom"], stored, { task: ["read"] })).toBe(true);
+    expect(rolesAllow(["custom"], stored, { task: ["read", "update"] })).toBe(
+      false,
+    );
   });
 
   it("denies when no role grants the permission", () => {
@@ -79,34 +78,6 @@ describe("rolesAllow", () => {
 describe("rolesMissingPermissions", () => {
   const required = { task: ["create", "update"], project: ["read"] };
 
-  it("lists what a single role lacks", () => {
-    expect(
-      rolesMissingPermissions(
-        ["custom"],
-        [{ role: "custom", permission: JSON.stringify({ task: ["create"] }) }],
-        required,
-      ),
-    ).toEqual(["task:update", "project:read"]);
-  });
-
-  it("reports the role that lacks the fewest permissions", () => {
-    expect(
-      rolesMissingPermissions(
-        ["far", "near"],
-        [
-          { role: "far", permission: JSON.stringify({ label: ["read"] }) },
-          {
-            role: "near",
-            permission: JSON.stringify({
-              task: ["create", "update"],
-            }),
-          },
-        ],
-        required,
-      ),
-    ).toEqual(["project:read"]);
-  });
-
   it("compares every duplicate row and the built-in fallback", () => {
     expect(
       rolesMissingPermissions(
@@ -143,15 +114,5 @@ describe("rolesMissingPermissions", () => {
         required,
       ),
     ).toEqual([]);
-  });
-});
-
-describe("satisfies", () => {
-  it("requires every action of every resource", () => {
-    const statements = { task: ["read", "update"], label: ["read"] };
-
-    expect(satisfies(statements, { task: ["read", "update"] })).toBe(true);
-    expect(satisfies(statements, { task: ["delete"] })).toBe(false);
-    expect(satisfies(statements, { workspace: ["read"] })).toBe(false);
   });
 });

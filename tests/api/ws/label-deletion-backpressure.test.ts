@@ -33,41 +33,24 @@ describe("awaited label deletion broadcasts", () => {
   it("delivers immediately through the real in-memory adapter and excludes the initiator", async () => {
     m.redis = false;
     await initializeWebSocketAdapter();
-    const observer = { send: vi.fn() };
-    const initiator = { send: vi.fn() };
-    const foreign = { send: vi.fn() };
-    const connections = [
-      [
-        "project",
+    const connections: Array<[string, ReturnType<typeof addConnection>]> = [];
+    function connect(projectId: string, userId: string, initiatorId: string) {
+      const ws = { send: vi.fn() };
+      connections.push([
+        projectId,
         addConnection(
-          "project",
-          observer as unknown as WSContext,
-          "observer",
-          "other",
+          projectId,
+          ws as unknown as WSContext,
+          userId,
+          initiatorId,
           "workspace",
         ),
-      ],
-      [
-        "project",
-        addConnection(
-          "project",
-          initiator as unknown as WSContext,
-          "initiator",
-          "self",
-          "workspace",
-        ),
-      ],
-      [
-        "foreign",
-        addConnection(
-          "foreign",
-          foreign as unknown as WSContext,
-          "foreign",
-          "another",
-          "workspace",
-        ),
-      ],
-    ] as const;
+      ]);
+      return ws;
+    }
+    const observer = connect("project", "observer", "other");
+    const initiator = connect("project", "initiator", "self");
+    const foreign = connect("foreign", "foreign", "another");
     try {
       await eventContext.run({ initiatorId: "self" }, () =>
         publishEvent(
@@ -77,7 +60,7 @@ describe("awaited label deletion broadcasts", () => {
         ),
       );
       expect(observer.send).toHaveBeenCalledTimes(1);
-      expect(JSON.parse(observer.send.mock.calls[0][0])).toEqual({
+      expect(JSON.parse(observer.send.mock.calls[0]?.[0])).toEqual({
         type: "TASK_LABEL_UPDATED",
         projectId: "project",
         taskId: "task",
@@ -92,11 +75,12 @@ describe("awaited label deletion broadcasts", () => {
 
   it("does not complete the event while the real Redis adapter is awaiting publication", async () => {
     m.redis = true;
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
+    const publishing = Promise.withResolvers<void>();
+    const gate = Promise.withResolvers<void>();
+    m.publish.mockImplementation(() => {
+      publishing.resolve();
+      return gate.promise;
     });
-    m.publish.mockImplementation(() => gate);
     await initializeWebSocketAdapter();
     let completed = false;
     const operation = publishEvent(
@@ -107,15 +91,19 @@ describe("awaited label deletion broadcasts", () => {
       completed = true;
     });
     try {
-      await vi.waitFor(() => expect(m.publish).toHaveBeenCalledTimes(1));
+      await publishing.promise;
+      expect(m.publish).toHaveBeenCalledOnce();
       expect(completed).toBe(false);
-      expect(m.publish.mock.calls[0][0]).toBe("kaneo:ws:project:broadcast");
-      expect(JSON.parse(m.publish.mock.calls[0][1])).toMatchObject({
+      expect(m.publish).toHaveBeenCalledWith(
+        "kaneo:ws:project:broadcast",
+        expect.any(String),
+      );
+      expect(JSON.parse(m.publish.mock.calls[0]?.[1])).toMatchObject({
         projectId: "project",
         message: { type: "TASK_LABEL_UPDATED", taskId: "task" },
       });
     } finally {
-      release();
+      gate.resolve();
     }
     await operation;
     expect(completed).toBe(true);
@@ -147,15 +135,8 @@ vi.mock("../../../apps/api/src/database", () => ({
 }));
 
 vi.mock("../../../apps/api/src/ws/project-read-access", () => ({
-  getProjectReadAccess: async (
-    _workspaceId: string,
-    recipients: Array<{ userId: string; apiKeyId?: string }>,
-  ) => ({
-    readers: new Set(recipients.map((conn) => conn.userId)),
-    apiKeys: new Map(
-      recipients.flatMap((conn) =>
-        conn.apiKeyId ? [[conn.apiKeyId, conn.userId] as const] : [],
-      ),
-    ),
+  getProjectReadAccess: async () => ({
+    readers: new Set(["observer", "initiator", "foreign"]),
+    apiKeys: new Map(),
   }),
 }));

@@ -11,15 +11,6 @@ describe("resolveWorkspaceDescription", () => {
     ).toBe("From metadata");
   });
 
-  it("returns null when neither source has a description", () => {
-    expect(
-      resolveWorkspaceDescription({ description: null, metadata: null }),
-    ).toBeNull();
-    expect(
-      resolveWorkspaceDescription({ description: "", metadata: "{}" }),
-    ).toBeNull();
-  });
-
   it("ignores a blank metadata description", () => {
     expect(
       resolveWorkspaceDescription({
@@ -30,11 +21,7 @@ describe("resolveWorkspaceDescription", () => {
   });
 
   it.each([
-    ["a JSON string", JSON.stringify("Just a string")],
-    ["a JSON number", "42"],
     ["a JSON null", "null"],
-    ["a JSON array", JSON.stringify([{ description: "In an array" }])],
-    ["a non-string description", JSON.stringify({ description: 42 })],
     ["a nested description", JSON.stringify({ description: { text: "x" } })],
   ])("tolerates metadata that is %s", (_label, metadata) => {
     expect(

@@ -1,35 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   enabledInAnyWorkspace,
-  enabledPluginIds,
   enabledWorkspaceIds,
 } from "../../../apps/api/src/plugin-host/enablement/resolve-enabled";
 
 const official = { id: "gantt", official: true };
 const thirdParty = { id: "progress", official: false };
-
-describe("enabledPluginIds", () => {
-  it("resolves every loaded plugin against the workspace rows", () => {
-    const other = { id: "reports", official: false };
-    expect(
-      enabledPluginIds(
-        [official, thirdParty, other],
-        [
-          { pluginId: "progress", enabled: true },
-          { pluginId: "reports", enabled: false },
-          { pluginId: "uninstalled", enabled: true },
-        ],
-      ),
-    ).toEqual(new Set(["gantt", "progress"]));
-
-    expect(
-      enabledPluginIds(
-        [official, thirdParty],
-        [{ pluginId: "gantt", enabled: false }],
-      ),
-    ).toEqual(new Set());
-  });
-});
 
 describe("enabledInAnyWorkspace", () => {
   it("includes each plugin once when it is on in any of the workspaces", () => {
@@ -38,7 +14,11 @@ describe("enabledInAnyWorkspace", () => {
       enabledInAnyWorkspace(
         [official, thirdParty, other],
         [
-          [{ pluginId: "progress", enabled: true }],
+          [
+            { pluginId: "progress", enabled: true },
+            { pluginId: "reports", enabled: false },
+            { pluginId: "uninstalled", enabled: true },
+          ],
           [
             { pluginId: "progress", enabled: true },
             { pluginId: "gantt", enabled: false },

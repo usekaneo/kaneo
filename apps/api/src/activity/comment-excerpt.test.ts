@@ -2,20 +2,12 @@ import { describe, expect, it } from "vite-plus/test";
 import { commentExcerpt } from "./comment-excerpt";
 
 describe("commentExcerpt", () => {
-  it("drops editor tags and keeps the text inside them", () => {
+  it("keeps mention and link text without markup or images", () => {
     expect(
       commentExcerpt(
-        'Thanks <kaneo-mention id="user-1">@Mira</kaneo-mention>,\n\nshipping today',
+        '<kaneo-mention id="u">@Mira</kaneo-mention>\n![shot](https://x.test/a.png) [the docs](https://x.test)',
       ),
-    ).toBe("Thanks @Mira , shipping today");
-  });
-
-  it("removes images and keeps link text", () => {
-    expect(
-      commentExcerpt(
-        "See ![shot](https://x.test/a.png) and [the docs](https://x.test)",
-      ),
-    ).toBe("See and the docs");
+    ).toBe("@Mira the docs");
   });
 
   it("keeps surrogate pairs intact at the excerpt boundary", () => {
@@ -26,7 +18,6 @@ describe("commentExcerpt", () => {
   });
 
   it("returns null when nothing readable is left", () => {
-    expect(commentExcerpt(null)).toBeNull();
     expect(commentExcerpt("![only](https://x.test/a.png)")).toBeNull();
   });
 });

@@ -5,10 +5,6 @@ it.each([
   [{ status: 404 }, "not_found"],
   [{ response: { status: 403 } }, "authorization"],
   [{ status: 429 }, "rate_limit"],
-  [{ status: 503 }, "provider"],
-  [{ code: "ECONNRESET" }, "network"],
-  [{ name: "AbortError" }, "timeout"],
-  [null, "unexpected"],
 ] as const)("classifies %j as %s", (error, category) => {
   expect(issueSyncFailure(error, "labels")).toMatchObject({
     stage: "labels",

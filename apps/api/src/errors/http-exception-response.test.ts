@@ -5,17 +5,15 @@ import { httpExceptionResponse } from "./http-exception-response";
 describe("httpExceptionResponse", () => {
   it("standardizes a JSON response that carries a message", async () => {
     const response = await httpExceptionResponse(
-      new HTTPException(400, {
-        res: Response.json(
-          { message: "Use the comment endpoint" },
-          { status: 400 },
-        ),
+      new HTTPException(403, {
+        res: Response.json({ message: "Access denied" }, { status: 403 }),
       }),
     );
 
+    expect(response.status).toBe(403);
     expect(await response.json()).toEqual({
-      message: "Use the comment endpoint",
-      code: "BAD_REQUEST",
+      message: "Access denied",
+      code: "FORBIDDEN",
     });
   });
 
@@ -28,7 +26,8 @@ describe("httpExceptionResponse", () => {
       new HTTPException(429, { res: original }),
     );
 
-    expect(response).toBe(original);
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("60");
     expect(await response.json()).toEqual({
       error: "temporarily_unavailable",
       error_description: "Retry later",

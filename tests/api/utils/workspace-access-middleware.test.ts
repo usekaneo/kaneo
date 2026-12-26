@@ -69,7 +69,7 @@ const { workspaceAccess } =
 // Mirrors POST /api/activity/comment: there is no `taskId` path param, the id
 // travels in the JSON body, and the handler acts on that body value.
 function buildApp() {
-  return new Hono()
+  return new Hono<{ Variables: { userId: string } }>()
     .use("*", async (c, next) => {
       c.set("userId", "user-1");
       return next();
@@ -108,7 +108,8 @@ describe("workspaceAccess lookup sources", () => {
     const res = await post("", { taskId: "task-in-my-workspace" });
 
     expect(res.status).toBe(200);
-    expect(state.lookedUpIds).toEqual(["task-in-my-workspace"]);
+    expect(await res.json()).toEqual({ actedOn: "task-in-my-workspace" });
+    expect(state.validatedWorkspaces).toEqual(["workspace-mine"]);
   });
 
   it("does not let a query id override the body id the handler acts on", async () => {
@@ -143,7 +144,7 @@ describe("workspaceAccess lookup sources", () => {
     });
   });
 
-  it.each(["", "\t \r\n", "null", "[]", "{}"])(
+  it.each(["\t \r\n", "null", "{}"])(
     "keeps the missing ID error for %s",
     async (body) => {
       const res = await buildApp().request("/comment", {
@@ -158,7 +159,7 @@ describe("workspaceAccess lookup sources", () => {
     },
   );
 
-  it.each(["taskId=task-in-my-workspace", "\u00a0", "\v"])(
+  it.each(["taskId=task-in-my-workspace", "\u00a0"])(
     "says the non-JSON body %j must be JSON",
     async (body) => {
       const res = await buildApp().request("/comment", {

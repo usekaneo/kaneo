@@ -10,31 +10,21 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("waits for pending delivery without delaying the HTTP callback", async () => {
-  const delivery = Promise.withResolvers<void>();
-  expect(trackPasswordResetDelivery(delivery.promise)).toBeUndefined();
+it("registers without blocking and drains deliveries added while waiting", async () => {
+  const first = Promise.withResolvers<void>();
+  const second = Promise.withResolvers<void>();
+  expect(trackPasswordResetDelivery(first.promise)).toBeUndefined();
   const drained = vi.fn();
   const drain = drainPasswordResetDeliveries().then(drained);
   await vi.advanceTimersByTimeAsync(1);
   expect(drained).not.toHaveBeenCalled();
-  delivery.resolve();
-  await drain;
-  expect(drained).toHaveBeenCalledOnce();
-  expect(vi.getTimerCount()).toBe(0);
-});
-
-it("also drains deliveries registered while waiting", async () => {
-  const first = Promise.withResolvers<void>();
-  const second = Promise.withResolvers<void>();
-  trackPasswordResetDelivery(first.promise);
-  const drained = vi.fn();
-  const drain = drainPasswordResetDeliveries().then(drained);
   trackPasswordResetDelivery(second.promise);
   first.resolve();
   await vi.advanceTimersByTimeAsync(1);
   expect(drained).not.toHaveBeenCalled();
   second.resolve();
   await drain;
+  expect(vi.getTimerCount()).toBe(0);
 });
 
 it("bounds shutdown when the mail server does not respond", async () => {

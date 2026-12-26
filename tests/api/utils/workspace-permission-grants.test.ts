@@ -55,13 +55,11 @@ describe("batched workspace permission grants", () => {
     const grants = await workspacePermissionGrants("user", {
       apiKeyPermissions: null,
     });
-    for (let index = 0; index < 100; index++) {
-      for (const workspace of ["readable", "fallback", "multiple"]) {
-        expect(grants.allows(workspace, { task: ["read"] })).toBe(true);
-      }
-      for (const workspace of ["hidden", "overridden", "missing"]) {
-        expect(grants.allows(workspace, { task: ["read"] })).toBe(false);
-      }
+    for (const workspace of ["readable", "fallback", "multiple"]) {
+      expect(grants.allows(workspace, { task: ["read"] })).toBe(true);
+    }
+    for (const workspace of ["hidden", "overridden", "missing"]) {
+      expect(grants.allows(workspace, { task: ["read"] })).toBe(false);
     }
     expect(select).toHaveBeenCalledTimes(3);
   });

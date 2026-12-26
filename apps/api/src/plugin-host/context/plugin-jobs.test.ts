@@ -152,27 +152,26 @@ describe("schedulePluginJob", () => {
     finish();
   });
 
-  it("warns when the lease can no longer be renewed", async () => {
+  it("reports lease loss and stops renewing on job failure", async () => {
     leaderLock.renewJobLease.mockResolvedValue(false);
     const log = createLog();
-    let finish = () => {};
-    schedulePluginJob(
-      "progress",
-      "sync",
-      "0 0 * * *",
-      () =>
-        new Promise<void>((resolve) => {
-          finish = resolve;
-        }),
-      log,
-    );
+    let fail!: (error: Error) => void;
+    const run = new Promise<void>((_, reject) => {
+      fail = reject;
+    });
+    schedulePluginJob("progress", "sync", "0 0 * * *", () => run, log);
 
     await vi.advanceTimersByTimeAsync(1000 + 5 * MINUTE);
     expect(log.warn).toHaveBeenCalledWith(
-      'Scheduled job "sync" lost its lease. A later occurrence may start on another instance.',
+      expect.stringContaining("lost its lease"),
     );
 
-    finish();
-    await vi.advanceTimersByTimeAsync(0);
+    const error = new Error("sync failed");
+    fail(error);
+    await vi.advanceTimersByTimeAsync(10 * MINUTE);
+    expect(log.error).toHaveBeenCalledWith(expect.any(String), error);
+    expect(leaderLock.renewJobLease).toHaveBeenCalledOnce();
+    stopPluginJobs();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

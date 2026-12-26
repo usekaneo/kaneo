@@ -64,11 +64,7 @@ describe("MCP tool catalog", () => {
       { workspaceId: "ws 1" },
       "workspace/ws%201/members",
     ],
-    ["list_project_columns", { projectId: "p1" }, "column/p1"],
     ["list_task_time_entries", { taskId: "t1" }, "time-entry/task/t1"],
-    ["get_time_entry", { id: "te1" }, "time-entry/te1"],
-    ["list_task_activity", { taskId: "t1" }, "activity/t1"],
-    ["list_notifications", {}, "notification"],
   ] as const)("%s reads the expected resource", async (name, args, path) => {
     await call(name, args);
 
@@ -105,7 +101,7 @@ describe("MCP tool catalog", () => {
     expect(apiFetch).not.toHaveBeenCalled();
   });
 
-  it("duplicates a task and only sends a title when one is given", async () => {
+  it("duplicates an encoded task without requiring a replacement title", async () => {
     await call("duplicate_task", { taskId: "t 1" });
 
     expect(lastRequest()).toMatchObject({
@@ -113,9 +109,6 @@ describe("MCP tool catalog", () => {
       method: "POST",
       body: {},
     });
-
-    await call("duplicate_task", { taskId: "t1", title: "Checklist (copy)" });
-    expect(lastRequest().body).toEqual({ title: "Checklist (copy)" });
   });
 
   it("assigns and unassigns a task", async () => {

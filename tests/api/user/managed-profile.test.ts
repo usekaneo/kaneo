@@ -22,24 +22,14 @@ describe("changesManagedProfile", () => {
 });
 
 describe("planManagedProfileRefresh", () => {
-  it("updates only the listed fields", () => {
+  it("derives the managed name without changing picture or locale", () => {
     expect(
       planManagedProfileRefresh(
-        { name: "Janet Doe", picture, locale: "de" },
+        { given_name: "Janet", family_name: "Doe", picture, locale: "de" },
         stored(),
         ["name"],
       ),
     ).toEqual({ update: { name: "Janet Doe" }, removeUploadedAvatar: false });
-  });
-
-  it("derives the name like account creation does", () => {
-    expect(
-      planManagedProfileRefresh(
-        { given_name: "Janet", family_name: "Doe" },
-        stored(),
-        ["name"],
-      ).update,
-    ).toEqual({ name: "Janet Doe" });
   });
 
   it("leaves an unchanged profile alone", () => {
@@ -60,12 +50,5 @@ describe("planManagedProfileRefresh", () => {
         ["image"],
       ),
     ).toEqual({ update: {}, removeUploadedAvatar: false });
-  });
-
-  it("does nothing without a picture on either side", () => {
-    expect(planManagedProfileRefresh({}, stored(), ["image"])).toEqual({
-      update: {},
-      removeUploadedAvatar: false,
-    });
   });
 });

@@ -50,22 +50,20 @@ describe("isEchoOf", () => {
 describe("parseLinkSyncMetadata", () => {
   const context = { externalLinkId: "link-1", field: "title" };
 
-  it("returns an empty object for a row with no metadata", () => {
-    expect(parseLinkSyncMetadata(null, context)).toEqual({});
-    expect(parseLinkSyncMetadata(undefined, context)).toEqual({});
-  });
-
   it("ignores metadata that parses to something other than an object", () => {
     expect(parseLinkSyncMetadata("null", context)).toEqual({});
     expect(parseLinkSyncMetadata('"kaneo"', context)).toEqual({});
-    expect(parseLinkSyncMetadata("[1,2]", context)).toEqual({});
   });
 });
 
 describe("withLastSync", () => {
   it("records the field without dropping the rest of the metadata", () => {
     const result = withLastSync(
-      { state: "open", syncedNoteIds: [1] },
+      {
+        state: "open",
+        syncedNoteIds: [1],
+        lastSync: { description: writtenAgo(0, "body") },
+      },
       "title",
       "kaneo",
       "Fix login",
@@ -77,17 +75,6 @@ describe("withLastSync", () => {
       source: "kaneo",
       value: "Fix login",
     });
-  });
-
-  it("leaves the other field's state alone", () => {
-    const result = withLastSync(
-      { lastSync: { description: writtenAgo(0, "body") } },
-      "title",
-      "gitlab",
-      "Fix login",
-    );
-
     expect(result.lastSync?.description?.value).toBe("body");
-    expect(result.lastSync?.title?.value).toBe("Fix login");
   });
 });

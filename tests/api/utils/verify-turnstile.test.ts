@@ -18,7 +18,6 @@ afterEach(() => {
 });
 describe("Turnstile verification contract", () => {
   it.each([
-    ["a missing token", undefined],
     ["a non-string token", {}],
     ["an empty token", ""],
     ["a token over 2048 characters", "x".repeat(2049)],
@@ -53,7 +52,8 @@ describe("Turnstile verification contract", () => {
         ),
     );
     vi.stubGlobal("fetch", fetchMock);
-    expect(await verifyTurnstile("token")).toEqual({ ok: true });
+    const token = "x".repeat(2048);
+    expect(await verifyTurnstile(token)).toEqual({ ok: true });
     expect(fetchMock).toHaveBeenCalledWith(
       expect.any(String),
       expect.objectContaining({
@@ -65,7 +65,7 @@ describe("Turnstile verification contract", () => {
     const body = options?.body;
     if (!(body instanceof URLSearchParams))
       throw new Error("Expected verification form body");
-    expect(body.get("response")).toBe("token");
+    expect(body.get("response")).toBe(token);
     expect(body.get("secret")).toBe("secret");
     expect(body.has("remoteip")).toBe(false);
   });

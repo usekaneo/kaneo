@@ -93,17 +93,18 @@ describe("secrets read from _FILE variables", () => {
     expect(resolveGithubPrivateKey()).toBe("pem");
   });
 
-  it("reads GitHub sign-in client secrets from files", () => {
+  it("prefers complete GitHub OAuth credentials and falls back to legacy files", () => {
+    process.env.GITHUB_CLIENT_ID = "legacy-id";
+    secretFile("GITHUB_CLIENT_SECRET", "legacy-secret");
     process.env.GITHUB_OAUTH_CLIENT_ID = "oauth-id";
     secretFile("GITHUB_OAUTH_CLIENT_SECRET", "oauth-secret");
     expect(getGithubSsoOAuthCredentials()).toEqual({
       clientId: "oauth-id",
       clientSecret: "oauth-secret",
     });
+    expect(getSettings().hasGithubSignIn).toBe(true);
 
-    delete process.env.GITHUB_OAUTH_CLIENT_ID;
-    process.env.GITHUB_CLIENT_ID = "legacy-id";
-    secretFile("GITHUB_CLIENT_SECRET", "legacy-secret");
+    delete process.env.GITHUB_OAUTH_CLIENT_SECRET_FILE;
     expect(getGithubSsoOAuthCredentials()).toEqual({
       clientId: "legacy-id",
       clientSecret: "legacy-secret",
@@ -173,6 +174,7 @@ describe("secrets read from _FILE variables", () => {
       clientId: "",
       clientSecret: "",
     });
+    expect(getSettings().hasGithubSignIn).toBe(false);
   });
 
   it("keeps settings available when a billing secret file is broken", () => {

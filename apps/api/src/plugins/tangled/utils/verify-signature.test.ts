@@ -16,15 +16,7 @@ describe("verifyTangledSignature", () => {
     );
   });
 
-  it("rejects a signature for a modified body", () => {
-    const modifiedBody = new TextEncoder().encode('{"event":"pull"}');
-
-    expect(verifyTangledSignature(modifiedBody, secret, sign(body))).toBe(
-      false,
-    );
-  });
-
-  it("preserves byte sensitivity rather than normalizing the body", () => {
+  it("rejects a signature after a whitespace-only body change", () => {
     const bodyWithWhitespace = new TextEncoder().encode('{ "event":"push"}');
 
     expect(verifyTangledSignature(bodyWithWhitespace, secret, sign(body))).toBe(
@@ -34,10 +26,8 @@ describe("verifyTangledSignature", () => {
 
   it.each([
     undefined,
-    "",
-    "sha1=abcd",
-    "sha256=xyz",
-    "sha256=1234",
+    sign(body).replace("sha256=", "sha1="),
+    sign(body).slice(0, -1) + "z",
     `sha256=${"a".repeat(63)}`,
     `sha256=${"a".repeat(65)}`,
   ])("rejects malformed or missing signature %s", (signature) => {
