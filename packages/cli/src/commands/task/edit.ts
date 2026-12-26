@@ -19,6 +19,7 @@ import {
 import { emit } from "../../output/emit.js";
 import { withSpinner } from "../../output/spinner.js";
 import { checkDateRange } from "../../tasks/date-range.js";
+import { calendarDueDate } from "../../tasks/due-date.js";
 import { parseDateChange } from "../../tasks/parse-date.js";
 import { renderTaskChange } from "../../tasks/render-task-change.js";
 import { resolveTask } from "../../tasks/resolve-task.js";
@@ -79,6 +80,7 @@ export const runTaskEdit = Effect.fn("command.task.edit")(function* (options: {
       checkDateRange(
         Option.getOrElse(start, () => resolved.task.startDate),
         Option.getOrElse(due, () => resolved.task.dueDate),
+        Option.isNone(due) ? resolved.task.dueDateTimeZone : undefined,
       ),
     );
   }
@@ -111,7 +113,10 @@ export const runTaskEdit = Effect.fn("command.task.edit")(function* (options: {
         changed.push("priority");
       }
       if (Option.isSome(due)) {
-        yield* updateTaskDueDate(id, due.value);
+        yield* updateTaskDueDate(
+          id,
+          due.value ? calendarDueDate(due.value) : {},
+        );
         changed.push("due date");
       }
       if (Option.isSome(start)) {

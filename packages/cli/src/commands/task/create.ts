@@ -30,6 +30,7 @@ import {
 import { Session } from "../../services/session.js";
 import { createStatus, FALLBACK_STATUS } from "../../tasks/create-status.js";
 import { checkDateRange } from "../../tasks/date-range.js";
+import { calendarDueDate, dueDateFields } from "../../tasks/due-date.js";
 import { parseDateInput } from "../../tasks/parse-date.js";
 import { renderTaskChange } from "../../tasks/render-task-change.js";
 import { resolveAssignee } from "../../tasks/resolve-assignee.js";
@@ -143,7 +144,7 @@ export const runTaskCreate = Effect.fn("command.task.create")(
       priority: options.priority,
       status: column?.slug ?? FALLBACK_STATUS,
       ...(assignee ? { userId: assignee.id } : {}),
-      ...(dueDate ? { dueDate } : {}),
+      ...(dueDate ? calendarDueDate(dueDate) : {}),
       ...(startDate ? { startDate } : {}),
     };
     const created = yield* withSpinner("Creating task")(
@@ -184,7 +185,7 @@ export const runTaskCreate = Effect.fn("command.task.create")(
         status: created.status,
         priority: created.priority,
         startDate: created.startDate,
-        dueDate: created.dueDate,
+        ...dueDateFields(created),
         createdAt: created.createdAt,
         assigneeId: created.userId,
         assigneeName: created.userId ? (assignee?.name ?? null) : null,

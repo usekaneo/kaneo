@@ -148,6 +148,25 @@ describe("client filters", () => {
 });
 
 describe("sortTasks", () => {
+  it("orders calendar picks by local midnight and legacy timestamps by instant", () => {
+    const instant = "2026-10-07T10:00:00.000Z";
+    const tasks = [
+      task({
+        id: "a",
+        dueDate: instant,
+        dueDateTimeZone: "Pacific/Kiritimati",
+      }),
+      task({ id: "b", dueDate: instant, dueDateTimeZone: "Pacific/Honolulu" }),
+      task({ id: "c", dueDate: new Date(2026, 9, 8, 1).toISOString() }),
+      task({ id: "d", dueDate: new Date(2026, 9, 7, 23).toISOString() }),
+    ];
+    expect(
+      sortTasks(tasks, { sortBy: "dueDate", sortOrder: "asc" }).map(
+        ({ id }) => id,
+      ),
+    ).toEqual(["b", "d", "a", "c"]);
+  });
+
   it("orders by priority rank, not by name", () => {
     const tasks = [
       task({ id: "a", priority: "low" }),

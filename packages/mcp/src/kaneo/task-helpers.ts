@@ -15,6 +15,7 @@ export type TaskUpdatePatch = {
   position?: number;
   startDate?: string | null;
   dueDate?: string | null;
+  dueDateTimeZone?: string;
   userId?: string | null;
 };
 
@@ -108,6 +109,11 @@ export function buildFullTaskUpdateBody(
   }
   if (dueDate !== undefined) {
     body.dueDate = dueDate;
+    const zone =
+      patch.dueDate === undefined
+        ? existing.dueDateTimeZone
+        : patch.dueDateTimeZone;
+    if (typeof zone === "string") body.dueDateTimeZone = zone;
   }
   if (userId !== undefined) {
     body.userId = userId;

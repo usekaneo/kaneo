@@ -64,6 +64,9 @@ export function planImport(
       ...(candidate.dueDate === undefined
         ? {}
         : { dueDate: candidate.dueDate }),
+      ...(candidate.dueDateTimeZone === undefined
+        ? {}
+        : { dueDateTimeZone: candidate.dueDateTimeZone }),
       ...(candidate.userId === undefined ? {} : { userId: candidate.userId }),
     };
   });

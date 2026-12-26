@@ -1,8 +1,9 @@
 import { Result } from "effect";
 import { InvalidArgument } from "../errors/errors.js";
+import { displayDueDate } from "./due-date.js";
 
-function localDay(value: string): number | null {
-  const date = new Date(value);
+function localDay(value: string, timeZone?: string | null): number | null {
+  const date = displayDueDate(value, timeZone);
   if (Number.isNaN(date.getTime())) return null;
   return date.getFullYear() * 10_000 + date.getMonth() * 100 + date.getDate();
 }
@@ -10,9 +11,10 @@ function localDay(value: string): number | null {
 export function checkDateRange(
   start: string | null | undefined,
   due: string | null | undefined,
+  timeZone?: string | null,
 ): Result.Result<void, InvalidArgument> {
-  const startDay = start ? localDay(start) : null;
-  const dueDay = due ? localDay(due) : null;
+  const startDay = start ? localDay(start, timeZone) : null;
+  const dueDay = due ? localDay(due, timeZone) : null;
   if (startDay !== null && dueDay !== null && startDay > dueDay) {
     return Result.fail(
       new InvalidArgument({

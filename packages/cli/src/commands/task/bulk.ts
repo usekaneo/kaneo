@@ -21,6 +21,7 @@ import { emit } from "../../output/emit.js";
 import { withSpinner } from "../../output/spinner.js";
 import { confirmDestructive } from "../../prompts/confirm-destructive.js";
 import { resolveAssignee } from "../../tasks/resolve-assignee.js";
+import { calendarDueDate } from "../../tasks/due-date.js";
 import { ApiLayer } from "../api-layer.js";
 
 const PRIORITIES = ["no-priority", "low", "medium", "high", "urgent"] as const;
@@ -28,6 +29,7 @@ const PRIORITIES = ["no-priority", "low", "medium", "high", "urgent"] as const;
 type Plan = {
   readonly operation: BulkOperation;
   readonly value?: string | null;
+  readonly dueDateTimeZone?: string;
   readonly applied: AppliedChange;
 };
 
@@ -88,12 +90,15 @@ const planChange = Effect.fnUntraced(function* (
         value: null,
         applied: { kind: "unassign" },
       } satisfies Plan;
-    case "due":
+    case "due": {
+      const selected = change.dueDate ? calendarDueDate(change.dueDate) : null;
       return {
         operation: "updateDueDate",
-        value: change.dueDate,
+        value: selected?.dueDate ?? null,
+        ...(selected && { dueDateTimeZone: selected.dueDateTimeZone }),
         applied: { kind: "due", dueDate: change.dueDate },
       } satisfies Plan;
+    }
     case "addLabel": {
       const [label] = yield* resolveLabels(workspaceId, [change.name]);
       if (!label) {
@@ -160,6 +165,7 @@ export const runTaskBulk = Effect.fn("command.task.bulk")(function* (options: {
       taskIds: tasks.map((task) => task.id),
       operation: plan.operation,
       ...(plan.value === undefined ? {} : { value: plan.value }),
+      ...(plan.dueDateTimeZone && { dueDateTimeZone: plan.dueDateTimeZone }),
     }),
   );
 

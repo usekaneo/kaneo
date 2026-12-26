@@ -1,7 +1,8 @@
 import type { ProjectSummary } from "../api/project-summaries.js";
 import { projectUrl } from "../render/links.js";
+import { type DueDate, dueDateFields } from "../tasks/due-date.js";
 
-export type ProjectJson = {
+export type ProjectJson = DueDate & {
   readonly id: string;
   readonly key: string;
   readonly name: string;
@@ -10,7 +11,6 @@ export type ProjectJson = {
   readonly archived: boolean;
   readonly totalTasks: number;
   readonly completion: number;
-  readonly dueDate: string | null;
   readonly url: string;
 };
 
@@ -27,7 +27,7 @@ export function toProjectJson(
     archived: project.archivedAt !== null,
     totalTasks: project.statistics.totalTasks,
     completion: project.statistics.completionPercentage,
-    dueDate: project.statistics.dueDate,
+    ...dueDateFields(project.statistics),
     url: projectUrl(webUrl, project),
   };
 }

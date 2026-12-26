@@ -9,6 +9,7 @@ export const ExportedTask = Schema.Struct({
   status: Schema.String,
   priority: Schema.String,
   dueDate: NullableString,
+  dueDateTimeZone: Schema.optionalKey(NullableString),
   startDate: NullableString,
   userId: NullableString,
   labels: Schema.Array(
@@ -35,6 +36,7 @@ export type ImportTaskBody = {
   readonly priority?: string;
   readonly startDate?: string | null;
   readonly dueDate?: string | null;
+  readonly dueDateTimeZone?: string | null;
   readonly userId?: string | null;
 };
 

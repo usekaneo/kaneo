@@ -247,6 +247,33 @@ describe("registerTools", () => {
     );
   });
 
+  it("passes a calendar day and zone through both due-date tools", async () => {
+    const { server, tools } = createServerMock();
+    const client = { json: vi.fn().mockResolvedValue({ id: "task-1" }) };
+    registerTools(server as never, { client: client as never });
+    const due = { dueDate: "2026-03-08", dueDateTimeZone: "America/New_York" };
+    await tools.get("create_task")?.handler({
+      projectId: "project-1",
+      title: "Test",
+      description: "",
+      priority: "low",
+      status: "open",
+      ...due,
+    });
+    await tools
+      .get("update_task_due_date")
+      ?.handler({ taskId: "task-1", ...due });
+    expect(client.json).toHaveBeenCalledTimes(2);
+    for (const [, init] of client.json.mock.calls) {
+      expect(JSON.parse(init.body)).toMatchObject(due);
+    }
+    const invalid = await tools
+      .get("update_task_due_date")
+      ?.handler({ taskId: "task-1", dueDateTimeZone: "UTC" });
+    expect(invalid?.isError).toBe(true);
+    expect(client.json).toHaveBeenCalledTimes(2);
+  });
+
   it("fetches the current task and sends a full body for update_task", async () => {
     const { server, tools } = createServerMock();
     const client = {
@@ -255,6 +282,8 @@ describe("registerTools", () => {
         .mockResolvedValueOnce({
           title: "Draft spec",
           description: "Write docs",
+          dueDate: "2026-04-05T17:00:00Z",
+          dueDateTimeZone: "Asia/Bangkok",
           status: "open",
           priority: "medium",
           projectId: "project-1",
@@ -282,6 +311,8 @@ describe("registerTools", () => {
       expect.objectContaining({
         title: "Draft spec",
         description: "Write docs",
+        dueDate: "2026-04-05T17:00:00Z",
+        dueDateTimeZone: "Asia/Bangkok",
         status: "done",
         priority: "medium",
         projectId: "project-1",

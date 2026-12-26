@@ -204,7 +204,13 @@ describe("MCP tool catalog", () => {
     expect(lastRequest().body).toEqual({});
   });
 
-  it("rejects a due date that is not an ISO date-time", async () => {
+  it("forwards the selected calendar day without converting it to a timestamp", async () => {
+    const due = { dueDate: "2026-11-01", dueDateTimeZone: "America/New_York" };
+    await call("update_task_due_date", { taskId: "t1", ...due });
+    expect(lastRequest().body).toEqual(due);
+  });
+
+  it("rejects a due date that is not an ISO date or date-time", async () => {
     const result = await call("update_task_due_date", {
       taskId: "t1",
       dueDate: "next tuesday",
