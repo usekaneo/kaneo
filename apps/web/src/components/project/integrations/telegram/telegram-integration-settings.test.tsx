@@ -24,8 +24,7 @@ const mocks = vi.hoisted(() => ({
     refetch: vi.fn(),
     isRefetching: false,
   },
-  createIntegration: vi.fn(),
-  updateIntegration: vi.fn(),
+  saveIntegration: vi.fn(),
   deleteIntegration: vi.fn(),
 }));
 
@@ -38,23 +37,14 @@ vi.mock(
   () => ({ default: () => mocks.query }),
 );
 
-vi.mock(
-  "@/hooks/mutations/telegram-integration/use-telegram-integration",
-  () => ({
-    useCreateTelegramIntegration: () => ({
-      mutateAsync: mocks.createIntegration,
-      isPending: false,
-    }),
-    useUpdateTelegramIntegration: () => ({
-      mutateAsync: mocks.updateIntegration,
-      isPending: false,
-    }),
-    useDeleteTelegramIntegration: () => ({
-      mutateAsync: mocks.deleteIntegration,
-      isPending: false,
-    }),
+vi.mock("@/hooks/mutations/use-delivery-actions", () => ({
+  useDeliveryActions: () => ({
+    saveIntegration: mocks.saveIntegration,
+    deleteIntegration: mocks.deleteIntegration,
+    isBusy: false,
+    isDeleting: false,
   }),
-);
+}));
 
 vi.mock("@/lib/toast", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
@@ -71,8 +61,7 @@ describe("TelegramIntegrationSettings", () => {
       refetch: vi.fn(),
       isRefetching: false,
     };
-    mocks.createIntegration.mockReset().mockResolvedValue(undefined);
-    mocks.updateIntegration.mockReset().mockResolvedValue(undefined);
+    mocks.saveIntegration.mockReset().mockResolvedValue(undefined);
     mocks.deleteIntegration.mockReset().mockResolvedValue(undefined);
   });
 
@@ -84,7 +73,9 @@ describe("TelegramIntegrationSettings", () => {
       screen.getByText("settings:telegramIntegration.loadError"),
     ).toBeTruthy();
     fireEvent.click(
-      screen.getByRole("button", { name: "settings:chatIntegrations.retry" }),
+      screen.getByRole("button", {
+        name: "settings:projectIntegrations.retry",
+      }),
     );
     expect(mocks.query.refetch).toHaveBeenCalledTimes(1);
   });
@@ -103,7 +94,7 @@ describe("TelegramIntegrationSettings", () => {
         "settings:telegramIntegration.validation.chatIdRequired",
       ),
     ).toBeTruthy();
-    expect(mocks.createIntegration).not.toHaveBeenCalled();
+    expect(mocks.saveIntegration).not.toHaveBeenCalled();
   });
 
   it("keeps the saved bot token when the field is left empty", async () => {
@@ -135,8 +126,8 @@ describe("TelegramIntegrationSettings", () => {
     );
 
     await waitFor(() =>
-      expect(mocks.updateIntegration).toHaveBeenCalledWith({
-        projectId: "project-1",
+      expect(mocks.saveIntegration).toHaveBeenCalledWith({
+        kind: "update",
         json: {
           botToken: undefined,
           chatId: "-1001234567890",

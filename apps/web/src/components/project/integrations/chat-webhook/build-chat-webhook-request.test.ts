@@ -2,14 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
 import { buildChatWebhookRequest } from "./build-chat-webhook-request";
 import { toChatEvents } from "./chat-events";
 
-const slack = {
-  webhookUrlPattern: /^https:\/\/hooks\.slack\.com\/services\/\w+\/\w+\/\w+$/,
-  emptyChannelName: undefined,
-};
-const mattermost = {
-  webhookUrlPattern: /^https:\/\/.+/,
-  emptyChannelName: null,
-};
+import { slackChatProvider as slack } from "./chat-webhook-providers";
+
 const slackUrl = "https://hooks.slack.com/services/T000/B000/XXXX";
 const events = toChatEvents();
 
@@ -40,7 +34,7 @@ describe("buildChatWebhookRequest", () => {
       ),
     ).toEqual({
       kind: "create",
-      data: { webhookUrl: slackUrl, channelName: undefined, events },
+      json: { webhookUrl: slackUrl, channelName: undefined, events },
     });
   });
 
@@ -67,14 +61,11 @@ describe("buildChatWebhookRequest", () => {
     ).toEqual({ kind: "invalid" });
   });
 
-  it("uses the provider value for a cleared channel", () => {
+  it("clears a saved channel without sending a webhook URL", () => {
     const values = { webhookUrl: "", channelName: "", events };
 
     expect(buildChatWebhookRequest(values, true, slack)).toMatchObject({
-      json: { channelName: undefined },
-    });
-    expect(buildChatWebhookRequest(values, true, mattermost)).toMatchObject({
-      json: { channelName: null },
+      json: { webhookUrl: undefined, channelName: null },
     });
   });
 });

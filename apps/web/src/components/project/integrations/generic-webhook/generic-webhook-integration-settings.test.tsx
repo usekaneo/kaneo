@@ -19,8 +19,7 @@ import { GenericWebhookIntegrationSettings } from "./generic-webhook-integration
 
 const mocks = vi.hoisted(() => ({
   integration: null as unknown,
-  createIntegration: vi.fn(),
-  updateIntegration: vi.fn(),
+  saveIntegration: vi.fn(),
   deleteIntegration: vi.fn(),
 }));
 
@@ -35,23 +34,14 @@ vi.mock(
   }),
 );
 
-vi.mock(
-  "@/hooks/mutations/generic-webhook-integration/use-generic-webhook-integration",
-  () => ({
-    useCreateGenericWebhookIntegration: () => ({
-      mutateAsync: mocks.createIntegration,
-      isPending: false,
-    }),
-    useUpdateGenericWebhookIntegration: () => ({
-      mutateAsync: mocks.updateIntegration,
-      isPending: false,
-    }),
-    useDeleteGenericWebhookIntegration: () => ({
-      mutateAsync: mocks.deleteIntegration,
-      isPending: false,
-    }),
+vi.mock("@/hooks/mutations/use-delivery-actions", () => ({
+  useDeliveryActions: () => ({
+    saveIntegration: mocks.saveIntegration,
+    deleteIntegration: mocks.deleteIntegration,
+    isBusy: false,
+    isDeleting: false,
   }),
-);
+}));
 
 vi.mock("@/lib/toast", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
@@ -95,8 +85,7 @@ describe("GenericWebhookIntegrationSettings", () => {
 
   beforeEach(() => {
     mocks.integration = null;
-    mocks.createIntegration.mockReset().mockResolvedValue(undefined);
-    mocks.updateIntegration.mockReset().mockResolvedValue(undefined);
+    mocks.saveIntegration.mockReset().mockResolvedValue(undefined);
     mocks.deleteIntegration.mockReset().mockResolvedValue(undefined);
   });
 
@@ -134,9 +123,9 @@ describe("GenericWebhookIntegrationSettings", () => {
     );
 
     await waitFor(() =>
-      expect(mocks.createIntegration).toHaveBeenCalledWith({
-        projectId: "project-1",
-        data: expect.objectContaining({
+      expect(mocks.saveIntegration).toHaveBeenCalledWith({
+        kind: "create",
+        json: expect.objectContaining({
           webhookUrl: "https://example.com/hooks/kaneo",
           dueDateReminderLeadTimeMinutes: 2880,
           events: expect.objectContaining({
@@ -172,9 +161,9 @@ describe("GenericWebhookIntegrationSettings", () => {
     );
 
     await waitFor(() =>
-      expect(mocks.createIntegration).toHaveBeenCalledWith({
-        projectId: "project-1",
-        data: expect.objectContaining({
+      expect(mocks.saveIntegration).toHaveBeenCalledWith({
+        kind: "create",
+        json: expect.objectContaining({
           events: expect.objectContaining({
             taskDeleted: true,
             taskMoved: true,
@@ -204,7 +193,7 @@ describe("GenericWebhookIntegrationSettings", () => {
         "settings:genericWebhookIntegration.validation.leadTimeRange",
       ),
     ).toBeTruthy();
-    expect(mocks.createIntegration).not.toHaveBeenCalled();
+    expect(mocks.saveIntegration).not.toHaveBeenCalled();
   });
 
   it("submits other webhook settings after an invalid reminder time is disabled", async () => {
@@ -221,15 +210,15 @@ describe("GenericWebhookIntegrationSettings", () => {
     );
 
     await waitFor(() =>
-      expect(mocks.createIntegration).toHaveBeenCalledWith({
-        projectId: "project-1",
-        data: expect.objectContaining({
+      expect(mocks.saveIntegration).toHaveBeenCalledWith({
+        kind: "create",
+        json: expect.objectContaining({
           webhookUrl: "https://example.com/hooks/kaneo",
           events: expect.objectContaining({ dueDateReminder: false }),
         }),
       }),
     );
-    expect(mocks.createIntegration.mock.calls[0]?.[0].data).not.toHaveProperty(
+    expect(mocks.saveIntegration.mock.calls[0]?.[0].json).not.toHaveProperty(
       "dueDateReminderLeadTimeMinutes",
     );
   });
@@ -256,8 +245,8 @@ describe("GenericWebhookIntegrationSettings", () => {
     );
 
     await waitFor(() =>
-      expect(mocks.updateIntegration).toHaveBeenCalledWith({
-        projectId: "project-1",
+      expect(mocks.saveIntegration).toHaveBeenCalledWith({
+        kind: "update",
         json: {
           webhookUrl: undefined,
           secret: undefined,
@@ -288,5 +277,22 @@ describe("GenericWebhookIntegrationSettings", () => {
     await waitFor(() =>
       expect(mocks.deleteIntegration).toHaveBeenCalledWith("project-1"),
     );
+  });
+
+  it("keeps an edited endpoint while the saved settings refresh", () => {
+    mocks.integration = connectedIntegration;
+    const { rerender } = render(
+      <GenericWebhookIntegrationSettings projectId="p1" />,
+    );
+    setEndpoint("https://example.test/changed");
+    mocks.integration = { ...connectedIntegration, isActive: false };
+    rerender(<GenericWebhookIntegrationSettings projectId="p1" />);
+    expect(
+      screen.getByLabelText("settings:genericWebhookIntegration.webhookLabel"),
+    ).toHaveValue("https://example.test/changed");
+    rerender(<GenericWebhookIntegrationSettings projectId="p2" />);
+    expect(
+      screen.getByLabelText("settings:genericWebhookIntegration.webhookLabel"),
+    ).toHaveValue("");
   });
 });

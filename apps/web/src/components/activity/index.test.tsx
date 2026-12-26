@@ -2,7 +2,6 @@ import english from "@i18n/en-US.json";
 import { cleanup, render, screen } from "@testing-library/react";
 import { createInstance } from "i18next";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { Timeline } from "../ui/timeline";
 import Activity from ".";
 
 afterEach(cleanup);
@@ -50,22 +49,19 @@ function renderStatusChange(actor: {
   externalUserName?: string;
 }) {
   return render(
-    <Timeline>
-      <Activity
-        step={1}
-        activity={{
-          id: "activity-1",
-          taskId: "task-1",
-          type: "status_changed",
-          content: null,
-          createdAt: "2026-04-05T09:38:50.000Z",
-          eventData: { oldStatus: "in-progress", newStatus: "in-review" },
-          userId: actor.userId ?? null,
-          externalUserName: actor.externalUserName ?? null,
-          externalSource: actor.externalUserName ? "github" : null,
-        }}
-      />
-    </Timeline>,
+    <Activity
+      activity={{
+        id: "activity-1",
+        taskId: "task-1",
+        type: "status_changed",
+        content: null,
+        createdAt: "2026-04-05T09:38:50.000Z",
+        eventData: { oldStatus: "in-progress", newStatus: "in-review" },
+        userId: actor.userId ?? null,
+        externalUserName: actor.externalUserName ?? null,
+        externalSource: actor.externalUserName ? "github" : null,
+      }}
+    />,
   );
 }
 
@@ -95,26 +91,23 @@ describe("Activity", () => {
 
   it("renders field names and values as literal text beside the actor", () => {
     const { container } = render(
-      <Timeline>
-        <Activity
-          step={1}
-          activity={{
-            id: "activity-1",
-            taskId: "task-1",
-            type: "custom_field_changed",
-            content: "fallback",
-            createdAt: "2026-04-05T09:38:50.000Z",
-            userId: "user-1",
-            eventData: {
-              fieldId: "field-1",
-              fieldName: "R&D <team>",
-              fieldType: "text",
-              oldValue: 'A "quote" to B',
-              newValue: "<b>{{from}}</b> $100 & 10%",
-            },
-          }}
-        />
-      </Timeline>,
+      <Activity
+        activity={{
+          id: "activity-1",
+          taskId: "task-1",
+          type: "custom_field_changed",
+          content: "fallback",
+          createdAt: "2026-04-05T09:38:50.000Z",
+          userId: "user-1",
+          eventData: {
+            fieldId: "field-1",
+            fieldName: "R&D <team>",
+            fieldType: "text",
+            oldValue: 'A "quote" to B',
+            newValue: "<b>{{from}}</b> $100 & 10%",
+          },
+        }}
+      />,
     );
 
     expect(container).toHaveTextContent(

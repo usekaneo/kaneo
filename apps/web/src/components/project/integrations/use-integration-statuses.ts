@@ -1,18 +1,26 @@
+import { useChatWebhook } from "@/hooks/queries/use-chat-webhook";
 import {
   formatChannel,
   formatRepository,
   getIntegrationStatus,
 } from "@/components/project/integrations/get-integration-status";
 import type { IntegrationId } from "@/components/project/integrations/integration-definitions";
-import useGetDiscordIntegration from "@/hooks/queries/discord-integration/use-get-discord-integration";
 import useGetGenericWebhookIntegration from "@/hooks/queries/generic-webhook-integration/use-get-generic-webhook-integration";
 import useGetGiteaIntegration from "@/hooks/queries/gitea-integration/use-get-gitea-integration";
 import useGetGithubIntegration from "@/hooks/queries/github-integration/use-get-github-integration";
 import useGetGitlabIntegration from "@/hooks/queries/gitlab-integration/use-get-gitlab-integration";
-import useGetMattermostIntegration from "@/hooks/queries/mattermost-integration/use-get-mattermost-integration";
-import useGetSlackIntegration from "@/hooks/queries/slack-integration/use-get-slack-integration";
 import useGetTelegramIntegration from "@/hooks/queries/telegram-integration/use-get-telegram-integration";
 import { useTangledIntegration } from "@/hooks/queries/tangled-integration/use-tangled-integration";
+
+function chatStatus({ status, data }: ReturnType<typeof useChatWebhook>) {
+  return getIntegrationStatus({
+    queryStatus: status,
+    hasData: data !== undefined,
+    configured: Boolean(data?.webhookConfigured),
+    isActive: data?.isActive,
+    detail: formatChannel(data?.channelName),
+  });
+}
 
 // Shares query keys with the per-integration settings panels, so opening a
 // panel reuses what the list already loaded.
@@ -20,9 +28,9 @@ export function useIntegrationStatuses(projectId: string) {
   const github = useGetGithubIntegration(projectId);
   const gitea = useGetGiteaIntegration(projectId);
   const gitlab = useGetGitlabIntegration(projectId);
-  const slack = useGetSlackIntegration(projectId);
-  const discord = useGetDiscordIntegration(projectId);
-  const mattermost = useGetMattermostIntegration(projectId);
+  const slack = useChatWebhook("slack", projectId);
+  const discord = useChatWebhook("discord", projectId);
+  const mattermost = useChatWebhook("mattermost", projectId);
   const telegram = useGetTelegramIntegration(projectId);
   const webhook = useGetGenericWebhookIntegration(projectId);
   const tangled = useTangledIntegration(projectId);
@@ -62,27 +70,9 @@ export function useIntegrationStatuses(projectId: string) {
       isActive: gitlab.data?.isActive,
       detail: gitlab.data?.projectPath,
     }),
-    slack: getIntegrationStatus({
-      queryStatus: slack.status,
-      hasData: slack.data !== undefined,
-      configured: Boolean(slack.data?.webhookConfigured),
-      isActive: slack.data?.isActive,
-      detail: formatChannel(slack.data?.channelName),
-    }),
-    discord: getIntegrationStatus({
-      queryStatus: discord.status,
-      hasData: discord.data !== undefined,
-      configured: Boolean(discord.data?.webhookConfigured),
-      isActive: discord.data?.isActive,
-      detail: formatChannel(discord.data?.channelName),
-    }),
-    mattermost: getIntegrationStatus({
-      queryStatus: mattermost.status,
-      hasData: mattermost.data !== undefined,
-      configured: Boolean(mattermost.data?.webhookConfigured),
-      isActive: mattermost.data?.isActive,
-      detail: formatChannel(mattermost.data?.channelName),
-    }),
+    slack: chatStatus(slack),
+    discord: chatStatus(discord),
+    mattermost: chatStatus(mattermost),
     telegram: getIntegrationStatus({
       queryStatus: telegram.status,
       hasData: telegram.data !== undefined,

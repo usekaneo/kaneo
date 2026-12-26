@@ -1220,7 +1220,9 @@
 			"configure": "Configura",
 			"done": "Fatto",
 			"turnedOffByAdmin": "Turned off by an administrator",
-			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status."
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status.",
+			"loadError": "Impossibile caricare questa integrazione.",
+			"retry": "Riprova"
 		},
 		"projectVisibility": {
 			"pageTitle": "Visibilità Progetto",
@@ -2532,7 +2534,6 @@
 			},
 			"optional": "Opzionale",
 			"postWhen": "Pubblica quando",
-			"retry": "Riprova",
 			"saveChanges": "Salva modifiche",
 			"savedUrlPlaceholder": "Salvato. Incolla un nuovo URL per sostituirlo.",
 			"webhookUrlLabel": "URL webhook"
@@ -2560,14 +2561,12 @@
 			"importTitle": "Importa issue aperte",
 			"issuesSection": "Issue",
 			"lastImport": "Ultima importazione: {{imported}} create, {{updated}} aggiornate, {{skipped}} saltate.",
-			"loadError": "Impossibile caricare questa integrazione.",
 			"pausedHint": "La sincronizzazione è in pausa. Ricollega per riprenderla.",
 			"projectSection": "Progetto",
 			"reconnect": "Ricollega",
 			"repositoryPathInvalid": "Inserisci il repository nel formato owner/name.",
 			"repositoryPathLabel": "Repository",
 			"repositorySection": "Repository",
-			"retry": "Riprova",
 			"saveToken": "Salva token",
 			"showSecret": "Mostra segreto",
 			"signInDescription": "Usa un token in grado di leggere il progetto e le sue issue.",
@@ -4085,6 +4084,8 @@
 		},
 		"pageTitle": "Inviti",
 		"pendingInvitations": "Inviti in Sospeso",
+		"accept": "Accetta",
+		"decline": "Rifiuta",
 		"acceptSubtitle": "Accetta inviti per unirti ai workspace",
 		"noPendingTitle": "Nessun invito in sospeso",
 		"noPendingDescription": "Al momento non hai inviti in sospeso per workspace.",

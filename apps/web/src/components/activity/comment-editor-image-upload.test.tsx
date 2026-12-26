@@ -354,6 +354,29 @@ describe("CommentEditor image upload insertion", () => {
     expect(props.onChange).not.toHaveBeenCalled();
   });
 
+  it("clears file drag feedback when the browser hides the items on leave or drop", () => {
+    const { container, rerender } = render(<CommentEditor taskId="task-1" />);
+    const shell = container.querySelector(".kaneo-comment-editor-shell")!;
+    const files = { dataTransfer: { items: [{ kind: "file" }] } };
+
+    fireEvent.dragEnter(shell, files);
+    fireEvent.dragEnter(shell, files);
+    fireEvent.dragLeave(shell);
+    expect(shell.classList.contains("is-drag-active")).toBe(true);
+    fireEvent.dragLeave(shell);
+    expect(shell.classList.contains("is-drag-active")).toBe(false);
+
+    fireEvent.dragEnter(shell, files);
+    fireEvent.drop(shell);
+    expect(shell.classList.contains("is-drag-active")).toBe(false);
+    fireEvent.dragEnter(shell, files);
+    rerender(<CommentEditor taskId="task-1" readOnly />);
+    expect(shell.classList.contains("is-drag-active")).toBe(false);
+    fireEvent.dragEnter(shell, files);
+    expect(shell.classList.contains("is-drag-active")).toBe(false);
+    expect(uploadMock).not.toHaveBeenCalled();
+  });
+
   it("inserts into the current editor when it is recreated mid-upload", async () => {
     const resolveUpload = deferredUpload();
     const onChange = vi.fn();

@@ -1,4 +1,4 @@
-export type TaskActionName =
+type TaskActionName =
   | "status"
   | "priority"
   | "assignee"

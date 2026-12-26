@@ -47,7 +47,6 @@ vi.mock("@/lib/auth-client", () => ({
     }),
   },
 }));
-vi.mock("@kaneo/libs", () => ({ windowId: "local-test" }));
 vi.mock("@/lib/evict-project-cache", () => ({ evictProjectCache }));
 
 class TestSocket {

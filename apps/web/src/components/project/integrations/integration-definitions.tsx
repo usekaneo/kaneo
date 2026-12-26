@@ -1,3 +1,10 @@
+import {
+  slackChatProvider,
+  discordChatProvider,
+  mattermostChatProvider,
+} from "./chat-webhook/chat-webhook-providers";
+import { ChatWebhookSettings } from "./chat-webhook/chat-webhook-settings";
+import type { ChatWebhookId } from "@/fetchers/chat-webhook-integration";
 import { Webhook } from "lucide-react";
 import type { ComponentType, SVGProps } from "react";
 import { DiscordIcon } from "@/components/icons/discord-icon";
@@ -8,14 +15,11 @@ import { MattermostIcon } from "@/components/icons/mattermost-icon";
 import { SlackIcon } from "@/components/icons/slack-icon";
 import { TelegramIcon } from "@/components/icons/telegram-icon";
 import { TangledIcon } from "@/components/icons/tangled-icon";
-import { DiscordIntegrationSettings } from "@/components/project/discord-integration-settings";
-import { GenericWebhookIntegrationSettings } from "@/components/project/generic-webhook-integration-settings";
+import { GenericWebhookIntegrationSettings } from "./generic-webhook/generic-webhook-integration-settings";
 import { GiteaIntegrationSettings } from "@/components/project/gitea-integration/gitea-integration-settings";
 import { GitHubIntegrationSettings } from "@/components/project/github-integration/github-integration-settings";
 import { GitlabIntegrationSettings } from "@/components/project/gitlab-integration/gitlab-integration-settings";
-import { MattermostIntegrationSettings } from "@/components/project/mattermost-integration-settings";
-import { SlackIntegrationSettings } from "@/components/project/slack-integration-settings";
-import { TelegramIntegrationSettings } from "@/components/project/telegram-integration-settings";
+import { TelegramIntegrationSettings } from "./telegram/telegram-integration-settings";
 import { TangledIntegrationSettings } from "@/components/project/tangled-integration/tangled-integration-settings";
 
 export type IntegrationId =
@@ -23,9 +27,7 @@ export type IntegrationId =
   | "gitea"
   | "gitlab"
   | "tangled"
-  | "slack"
-  | "discord"
-  | "mattermost"
+  | ChatWebhookId
   | "telegram"
   | "webhook";
 
@@ -77,31 +79,43 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
     Settings: GitlabIntegrationSettings,
   },
   {
-    id: "slack",
+    id: slackChatProvider.id,
     category: "chat",
-    name: "Slack",
+    name: slackChatProvider.name,
     descriptionKey: "settings:projectIntegrations.slackSectionSubtitle",
     icon: SlackIcon,
     iconClassName: "",
-    Settings: SlackIntegrationSettings,
+    Settings: ({ projectId }) => (
+      <ChatWebhookSettings projectId={projectId} provider={slackChatProvider} />
+    ),
   },
   {
-    id: "discord",
+    id: discordChatProvider.id,
     category: "chat",
-    name: "Discord",
+    name: discordChatProvider.name,
     descriptionKey: "settings:projectIntegrations.discordSectionSubtitle",
     icon: DiscordIcon,
     iconClassName: "text-[#5865F2]",
-    Settings: DiscordIntegrationSettings,
+    Settings: ({ projectId }) => (
+      <ChatWebhookSettings
+        projectId={projectId}
+        provider={discordChatProvider}
+      />
+    ),
   },
   {
-    id: "mattermost",
+    id: mattermostChatProvider.id,
     category: "chat",
-    name: "Mattermost",
+    name: mattermostChatProvider.name,
     descriptionKey: "settings:projectIntegrations.mattermostSectionSubtitle",
     icon: MattermostIcon,
     iconClassName: "text-[#0058CC] dark:text-[#5C9DFF]",
-    Settings: MattermostIntegrationSettings,
+    Settings: ({ projectId }) => (
+      <ChatWebhookSettings
+        projectId={projectId}
+        provider={mattermostChatProvider}
+      />
+    ),
   },
   {
     id: "telegram",

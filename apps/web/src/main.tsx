@@ -8,7 +8,7 @@ import { createRoot } from "react-dom/client";
 import { useTranslation } from "react-i18next";
 import queryClient from "@/query-client";
 import "@/index.css";
-import { useAuth } from "@/components/providers/auth-provider/hooks/use-auth";
+import useAuth from "@/components/providers/auth-provider/hooks/use-auth";
 import { SequenceHint } from "./components/shortcuts/sequence-hint";
 import { ShortcutsPanel } from "./components/shortcuts/shortcuts-panel";
 import { BootFrame } from "./components/common/boot-frame";

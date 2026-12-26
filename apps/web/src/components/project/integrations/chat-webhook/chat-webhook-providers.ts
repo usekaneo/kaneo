@@ -1,28 +1,10 @@
-import {
-  useCreateDiscordIntegration,
-  useDeleteDiscordIntegration,
-  useUpdateDiscordIntegration,
-} from "@/hooks/mutations/discord-integration/use-discord-integration";
-import {
-  useCreateMattermostIntegration,
-  useDeleteMattermostIntegration,
-  useUpdateMattermostIntegration,
-} from "@/hooks/mutations/mattermost-integration/use-mattermost-integration";
-import {
-  useCreateSlackIntegration,
-  useDeleteSlackIntegration,
-  useUpdateSlackIntegration,
-} from "@/hooks/mutations/slack-integration/use-slack-integration";
-import useGetDiscordIntegration from "@/hooks/queries/discord-integration/use-get-discord-integration";
-import useGetMattermostIntegration from "@/hooks/queries/mattermost-integration/use-get-mattermost-integration";
-import useGetSlackIntegration from "@/hooks/queries/slack-integration/use-get-slack-integration";
 import type { ChatWebhookProvider } from "./chat-webhook-provider";
 
 export const slackChatProvider: ChatWebhookProvider = {
+  id: "slack",
   name: "Slack",
   webhookUrlPattern:
     /^https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9]+\/[A-Za-z0-9]+\/[A-Za-z0-9]+$/i,
-  emptyChannelName: undefined,
   keys: {
     webhookPlaceholder: "settings:slackIntegration.webhookPlaceholder",
     webhookHint: "settings:slackIntegration.webhookHint",
@@ -36,17 +18,13 @@ export const slackChatProvider: ChatWebhookProvider = {
     removed: "settings:slackIntegration.toast.removed",
     removeError: "settings:slackIntegration.toast.removeError",
   },
-  useIntegration: useGetSlackIntegration,
-  useCreateIntegration: useCreateSlackIntegration,
-  useUpdateIntegration: useUpdateSlackIntegration,
-  useDeleteIntegration: useDeleteSlackIntegration,
 };
 
 export const discordChatProvider: ChatWebhookProvider = {
+  id: "discord",
   name: "Discord",
   webhookUrlPattern:
     /^https:\/\/(?:discord\.com|discordapp\.com)\/api\/webhooks\/[^/]+\/[^/\s]+$/i,
-  emptyChannelName: undefined,
   keys: {
     webhookPlaceholder: "settings:discordIntegration.webhookPlaceholder",
     webhookHint: "settings:discordIntegration.webhookHint",
@@ -60,16 +38,12 @@ export const discordChatProvider: ChatWebhookProvider = {
     removed: "settings:discordIntegration.toast.removed",
     removeError: "settings:discordIntegration.toast.removeError",
   },
-  useIntegration: useGetDiscordIntegration,
-  useCreateIntegration: useCreateDiscordIntegration,
-  useUpdateIntegration: useUpdateDiscordIntegration,
-  useDeleteIntegration: useDeleteDiscordIntegration,
 };
 
 export const mattermostChatProvider: ChatWebhookProvider = {
+  id: "mattermost",
   name: "Mattermost",
   webhookUrlPattern: /^https:\/\/.+/,
-  emptyChannelName: null,
   keys: {
     webhookPlaceholder: "settings:mattermostIntegration.webhookPlaceholder",
     webhookHint: "settings:mattermostIntegration.webhookHint",
@@ -83,8 +57,4 @@ export const mattermostChatProvider: ChatWebhookProvider = {
     removed: "settings:mattermostIntegration.toast.removed",
     removeError: "settings:mattermostIntegration.toast.removeError",
   },
-  useIntegration: useGetMattermostIntegration,
-  useCreateIntegration: useCreateMattermostIntegration,
-  useUpdateIntegration: useUpdateMattermostIntegration,
-  useDeleteIntegration: useDeleteMattermostIntegration,
 };

@@ -21,6 +21,12 @@ describe("buildGenericWebhookRequest", () => {
       buildGenericWebhookRequest(values({ webhookUrl: "" }), false),
     ).toEqual({ kind: "invalid" });
     expect(
+      buildGenericWebhookRequest(
+        values({ webhookUrl: "ftp://host.test" }),
+        false,
+      ),
+    ).toEqual({ kind: "invalid" });
+    expect(
       buildGenericWebhookRequest(values({ webhookUrl: "not a url" }), true),
     ).toEqual({ kind: "invalid" });
   });
@@ -48,7 +54,7 @@ describe("buildGenericWebhookRequest", () => {
       ),
     ).toEqual({
       kind: "create",
-      data: {
+      json: {
         webhookUrl: "https://example.com/hooks/kaneo",
         secret: "s",
         events,
@@ -57,7 +63,7 @@ describe("buildGenericWebhookRequest", () => {
     });
     expect(buildGenericWebhookRequest(values(), false)).toEqual({
       kind: "create",
-      data: {
+      json: {
         webhookUrl: "https://example.com/hooks/kaneo",
         secret: undefined,
         events: toGenericWebhookEvents(),

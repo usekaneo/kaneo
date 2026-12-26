@@ -448,7 +448,9 @@ describe("advanced sync settings", () => {
     ).toBeVisible();
     expect(screen.queryByText("settings:syncRules.tasksLabelled")).toBeNull();
     fireEvent.click(
-      screen.getByRole("button", { name: "settings:codeHosting.retry" }),
+      screen.getByRole("button", {
+        name: "settings:projectIntegrations.retry",
+      }),
     );
     expect(
       await screen.findByText("settings:syncRules.tasksLabelled"),

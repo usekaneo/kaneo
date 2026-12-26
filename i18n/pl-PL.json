@@ -1161,6 +1161,8 @@
 		},
 		"pageTitle": "Zaproszenia",
 		"pendingInvitations": "Oczekujące zaproszenia",
+		"accept": "Przyjmij",
+		"decline": "Odrzuć",
 		"acceptSubtitle": "Akceptuj zaproszenia, aby dołączać do obszarów roboczych",
 		"noPendingTitle": "Brak oczekujących zaproszeń",
 		"noPendingDescription": "Nie masz obecnie żadnych oczekujących zaproszeń do obszarów roboczych.",
@@ -1826,7 +1828,9 @@
 			"configure": "Konfiguruj",
 			"done": "Gotowe",
 			"turnedOffByAdmin": "Turned off by an administrator",
-			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status."
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status.",
+			"loadError": "Nie udało się wczytać tej integracji.",
+			"retry": "Spróbuj ponownie"
 		},
 		"projectSwitcher": {
 			"noProjects": "Brak projektów",
@@ -3290,7 +3294,6 @@
 			},
 			"optional": "Opcjonalne",
 			"postWhen": "Publikuj, gdy",
-			"retry": "Spróbuj ponownie",
 			"saveChanges": "Zapisz zmiany",
 			"savedUrlPlaceholder": "Zapisano. Wklej nowy adres URL, aby go zastąpić.",
 			"webhookUrlLabel": "Adres URL webhooka"
@@ -3318,14 +3321,12 @@
 			"importTitle": "Importuj otwarte zgłoszenia",
 			"issuesSection": "Zgłoszenia",
 			"lastImport": "Ostatni import: utworzono {{imported}}, zaktualizowano {{updated}}, pominięto {{skipped}}.",
-			"loadError": "Nie udało się wczytać tej integracji.",
 			"pausedHint": "Synchronizacja jest wstrzymana. Połącz ponownie, aby ją wznowić.",
 			"projectSection": "Projekt",
 			"reconnect": "Połącz ponownie",
 			"repositoryPathInvalid": "Podaj repozytorium w formacie owner/name.",
 			"repositoryPathLabel": "Repozytorium",
 			"repositorySection": "Repozytorium",
-			"retry": "Spróbuj ponownie",
 			"saveToken": "Zapisz token",
 			"showSecret": "Pokaż sekret",
 			"signInDescription": "Użyj tokenu, który może odczytać projekt i jego zgłoszenia.",

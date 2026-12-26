@@ -16,7 +16,8 @@ import {
   it,
   vi,
 } from "vite-plus/test";
-import { TaskLabels } from "@/components/kanban-board/task-labels";
+import { LabelChips } from "@/components/task-chips/label-chips";
+import type Task from "@/types/task";
 import { localeCompareSort } from "@/lib/format";
 import { i18n } from "@/lib/i18n";
 import useGetLabelsByTask from "./use-get-labels-by-task";
@@ -27,6 +28,9 @@ const { getTaskLabels, getWorkspaceLabels } = vi.hoisted(() => ({
   getWorkspaceLabels: vi.fn(),
 }));
 
+vi.mock("@/components/task/task-labels-popover", () => ({
+  default: ({ children }: { children: ReactNode }) => children,
+}));
 vi.mock("@/fetchers/label/get-labels-by-task", () => ({
   default: getTaskLabels,
 }));
@@ -136,11 +140,18 @@ describe("label sorting", () => {
   );
 
   it("reorders task badges when the app language changes with the same labels", async () => {
-    const { container } = render(<TaskLabels labels={[...labels]} />, {
-      wrapper: Wrapper,
-    });
+    const { container } = render(
+      <LabelChips
+        task={{ labels: [...labels] } as Task}
+        workspaceId="workspace"
+        max={3}
+      />,
+      {
+        wrapper: Wrapper,
+      },
+    );
     const displayedNames = () =>
-      [...container.querySelectorAll("span[title]")].map(
+      [...container.querySelectorAll("button > span")].map(
         (label) => label.textContent,
       );
     expect(displayedNames()).toEqual(["Äpple", "Apple", "Zebra"]);

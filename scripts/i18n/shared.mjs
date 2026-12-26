@@ -5,11 +5,11 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export const repoRoot = path.resolve(__dirname, "../..");
-export const i18nDir = path.join(repoRoot, "i18n");
+const i18nDir = path.join(repoRoot, "i18n");
 export const defaultLocale = "en-US";
 export const schemaPath = path.join(i18nDir, "schema.json");
 
-export async function getLocaleFiles() {
+async function getLocaleFiles() {
   const entries = await fs.readdir(i18nDir, { withFileTypes: true });
 
   return entries
@@ -26,10 +26,6 @@ export async function getLocaleFiles() {
     .sort((a, b) => a.locale.localeCompare(b.locale));
 }
 
-export async function readJson(filePath) {
-  return JSON.parse(await fs.readFile(filePath, "utf8"));
-}
-
 export async function writeJson(filePath, value) {
   await fs.writeFile(filePath, `${JSON.stringify(value, null, "\t")}\n`);
 }
@@ -40,7 +36,7 @@ export async function loadLocales() {
     localeFiles.map(async ({ locale, path: filePath }) => ({
       locale,
       path: filePath,
-      data: await readJson(filePath),
+      data: JSON.parse(await fs.readFile(filePath, "utf8")),
     })),
   );
 
@@ -64,11 +60,6 @@ export function flattenLocale(localeData) {
 }
 
 function collectKeys(value, prefix, keys) {
-  if (typeof value === "string") {
-    keys.add(prefix.slice(0, -1));
-    return;
-  }
-
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     keys.add(prefix.slice(0, -1));
     return;
@@ -114,93 +105,30 @@ export function setValueAtKey(localeData, translationKey, value) {
 
 export const PLURAL_CATEGORIES = ["zero", "one", "two", "few", "many", "other"];
 
-// A locale supplies the plural categories its own language needs, so _few and
-// _many have no en-US counterpart. Pruning purely against the reference key set
-// would delete them.
-function isAllowedKey(key, allowedKeys, referenceData) {
-  if (allowedKeys.has(key)) {
-    return true;
-  }
-
+export function pluralBase(key) {
   for (const category of PLURAL_CATEGORIES) {
     const suffix = `_${category}`;
-    if (!key.endsWith(suffix)) {
-      continue;
-    }
-
-    const base = key.slice(0, -suffix.length);
-
-    // A reference family the locale extends with its own categories.
-    if (
-      PLURAL_CATEGORIES.some((other) => allowedKeys.has(`${base}_${other}`))
-    ) {
-      return true;
-    }
-
-    // A plain reference key may only gain plural forms if it interpolates a
-    // count; otherwise the suffix is a typo and should be pruned.
-    if (allowedKeys.has(base) && isCountBearing(referenceData, base)) {
-      return true;
+    if (key.endsWith(suffix)) {
+      return key.slice(0, -suffix.length);
     }
   }
-
-  return false;
+  return null;
 }
 
-function isCountBearing(referenceData, key) {
-  if (!referenceData) {
-    return false;
+export function pluralFallback(localeData, key) {
+  const base = pluralBase(key);
+  if (!base) {
+    return undefined;
   }
-  const value = getValueAtKey(referenceData, key);
-  return typeof value === "string" && value.includes("{{count}}");
-}
 
-export function pruneLocale(localeData, allowedKeys, referenceData) {
-  const nextLocale = {};
-
-  for (const [namespace, value] of Object.entries(localeData)) {
-    const nextValue = pruneNamespace(
-      value,
-      `${namespace}:`,
-      allowedKeys,
-      referenceData,
-    );
-    if (nextValue !== undefined) {
-      nextLocale[namespace] = nextValue;
+  for (const candidate of [`${base}_other`, base, `${base}_one`]) {
+    const value = getValueAtKey(localeData, candidate);
+    if (value !== undefined) {
+      return value;
     }
   }
 
-  return nextLocale;
-}
-
-function pruneNamespace(value, prefix, allowedKeys, referenceData) {
-  if (typeof value === "string") {
-    return isAllowedKey(prefix.slice(0, -1), allowedKeys, referenceData)
-      ? value
-      : undefined;
-  }
-
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return isAllowedKey(prefix.slice(0, -1), allowedKeys, referenceData)
-      ? value
-      : undefined;
-  }
-
-  const nextValue = {};
-
-  for (const [childKey, childValue] of Object.entries(value)) {
-    const pruned = pruneNamespace(
-      childValue,
-      `${prefix}${childKey}.`,
-      allowedKeys,
-      referenceData,
-    );
-    if (pruned !== undefined) {
-      nextValue[childKey] = pruned;
-    }
-  }
-
-  return Object.keys(nextValue).length > 0 ? nextValue : undefined;
+  return undefined;
 }
 
 export function formatKeyList(keys) {

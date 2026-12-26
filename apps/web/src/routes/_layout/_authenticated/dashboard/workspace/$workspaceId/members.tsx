@@ -19,7 +19,7 @@ export const Route = createFileRoute(
 function RouteComponent() {
   const { t } = useTranslation();
   const { workspaceId } = Route.useParams();
-  const { data: workspace } = useGetFullWorkspace({ workspaceId });
+  const { data: workspace } = useGetFullWorkspace(workspaceId);
   const { canInviteUsers } = useWorkspacePermission();
   const canInvite = Boolean(canInviteUsers());
   const [isInviteOpen, setIsInviteOpen] = useState(false);

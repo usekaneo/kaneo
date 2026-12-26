@@ -956,7 +956,9 @@
 			"configure": "구성",
 			"done": "완료",
 			"turnedOffByAdmin": "Turned off by an administrator",
-			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status."
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status.",
+			"loadError": "이 연동을 불러오지 못했습니다.",
+			"retry": "다시 시도"
 		},
 		"projectVisibility": {
 			"pageTitle": "프로젝트 공개 설정",
@@ -2448,7 +2450,6 @@
 			},
 			"optional": "선택 사항",
 			"postWhen": "게시 조건",
-			"retry": "다시 시도",
 			"saveChanges": "변경 사항 저장",
 			"savedUrlPlaceholder": "저장되었습니다. 교체하려면 새 URL을 붙여넣으세요.",
 			"webhookUrlLabel": "웹훅 URL"
@@ -2476,14 +2477,12 @@
 			"importTitle": "열린 이슈 가져오기",
 			"issuesSection": "이슈",
 			"lastImport": "마지막 가져오기: {{imported}}개 생성, {{updated}}개 업데이트, {{skipped}}개 건너뜀.",
-			"loadError": "이 연동을 불러오지 못했습니다.",
 			"pausedHint": "동기화가 일시 중지되었습니다. 재개하려면 다시 연결하세요.",
 			"projectSection": "프로젝트",
 			"reconnect": "다시 연결",
 			"repositoryPathInvalid": "저장소를 owner/name 형식으로 입력하세요.",
 			"repositoryPathLabel": "저장소",
 			"repositorySection": "저장소",
-			"retry": "다시 시도",
 			"saveToken": "토큰 저장",
 			"showSecret": "시크릿 표시",
 			"signInDescription": "프로젝트와 이슈를 읽을 수 있는 토큰을 사용하세요.",
@@ -3939,6 +3938,8 @@
 		},
 		"pageTitle": "초대",
 		"pendingInvitations": "대기 중인 초대",
+		"accept": "수락",
+		"decline": "거절",
 		"acceptSubtitle": "워크스페이스에 참여하려면 초대를 수락하세요",
 		"noPendingTitle": "대기 중인 초대가 없습니다",
 		"noPendingDescription": "현재 대기 중인 워크스페이스 초대가 없습니다.",

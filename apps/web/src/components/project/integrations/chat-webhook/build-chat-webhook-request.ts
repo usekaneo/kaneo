@@ -1,21 +1,13 @@
 import type { ChatWebhookFormValues } from "./chat-webhook-form-values";
-import type {
-  ChatWebhookCreateRequest,
-  ChatWebhookProvider,
-  ChatWebhookUpdateRequest,
-} from "./chat-webhook-provider";
+import type { ChatWebhookRequest } from "@/fetchers/chat-webhook-integration";
+import type { ChatWebhookProvider } from "./chat-webhook-provider";
 import { isValidChatWebhookUrl } from "./is-valid-chat-webhook-url";
-
-export type ChatWebhookRequest =
-  | { kind: "invalid" }
-  | { kind: "create"; data: ChatWebhookCreateRequest }
-  | { kind: "update"; json: ChatWebhookUpdateRequest };
 
 export function buildChatWebhookRequest(
   values: ChatWebhookFormValues,
   connected: boolean,
-  provider: Pick<ChatWebhookProvider, "webhookUrlPattern" | "emptyChannelName">,
-): ChatWebhookRequest {
+  provider: Pick<ChatWebhookProvider, "webhookUrlPattern">,
+): ChatWebhookRequest | { kind: "invalid" } {
   const webhookUrl = values.webhookUrl.trim();
   const channelName = values.channelName.trim();
   const validUrl = isValidChatWebhookUrl(
@@ -30,7 +22,7 @@ export function buildChatWebhookRequest(
 
     return {
       kind: "create",
-      data: {
+      json: {
         webhookUrl,
         channelName: channelName || undefined,
         events: values.events,
@@ -46,7 +38,7 @@ export function buildChatWebhookRequest(
     kind: "update",
     json: {
       webhookUrl: webhookUrl || undefined,
-      channelName: channelName || provider.emptyChannelName,
+      channelName: channelName || null,
       events: values.events,
     },
   };

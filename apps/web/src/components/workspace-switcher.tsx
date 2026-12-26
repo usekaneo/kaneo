@@ -26,11 +26,15 @@ import useGetWorkspaces from "@/hooks/queries/workspace/use-get-workspaces";
 import { Kbd } from "@/components/ui/kbd";
 import { getModifierKeyText } from "@/lib/shortcuts/platform";
 import { useShortcut } from "@/lib/shortcuts/use-shortcut";
+import { setActiveWorkspace } from "@/fetchers/workspace/set-active-workspace";
 import { authClient } from "@/lib/auth-client";
 import { localeCompareSort } from "@/lib/format";
+import { toast } from "@/lib/toast";
 import { hasInstanceAdminRole } from "@/lib/instance-admin";
 import type { Workspace } from "@/types/workspace";
 import CreateWorkspaceModal from "./shared/modals/create-workspace-modal";
+
+const WORKSPACE_SHORTCUTS = [..."123456789"];
 
 export function WorkspaceSwitcher() {
   const { t, i18n } = useTranslation();
@@ -58,44 +62,37 @@ export function WorkspaceSwitcher() {
   const handleWorkspaceChange = React.useCallback(
     async (selectedWorkspace: Workspace) => {
       if (isSwitching) return;
-
+      setIsOpen(false);
+      if (selectedWorkspace.id === workspace?.id) return;
       setIsSwitching(true);
       try {
-        await authClient.organization.setActive({
-          organizationId: selectedWorkspace.id,
+        await setActiveWorkspace(selectedWorkspace.id);
+        await navigate({
+          to: "/dashboard/workspace/$workspaceId",
+          params: { workspaceId: selectedWorkspace.id },
         });
-
-        setTimeout(() => {
-          navigate({
-            to: "/dashboard/workspace/$workspaceId",
-            params: { workspaceId: selectedWorkspace.id },
-          });
-        }, 50);
       } catch (error) {
-        console.error("Failed to switch workspace:", error);
+        toast.error(
+          error instanceof Error && error.message
+            ? error.message
+            : t("common:error.messages.unknown"),
+        );
       } finally {
-        setTimeout(() => setIsSwitching(false), 100);
+        setIsSwitching(false);
       }
     },
-    [navigate, isSwitching],
+    [navigate, isSwitching, workspace?.id, t],
   );
 
   React.useEffect(() => {
     if (!isOpen) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (
-        (event.metaKey || event.ctrlKey) &&
-        event.key >= "1" &&
-        event.key <= "9"
-      ) {
-        const index = Number.parseInt(event.key, 10) - 1;
-        if (index < workspaces.length) {
-          event.preventDefault();
-          handleWorkspaceChange(workspaces[index]);
-          setIsOpen(false);
-        }
-      }
+      if (!event.metaKey && !event.ctrlKey) return;
+      const selected = workspaces[WORKSPACE_SHORTCUTS.indexOf(event.key)];
+      if (!selected) return;
+      event.preventDefault();
+      void handleWorkspaceChange(selected);
     };
 
     window.addEventListener("keydown", handleKeyDown);
@@ -154,12 +151,7 @@ export function WorkspaceSwitcher() {
                 {workspaces.map((ws, index) => (
                   <DropdownMenuItem
                     key={ws.id}
-                    onClick={() => {
-                      if (!isSwitching && ws.id !== workspace.id) {
-                        handleWorkspaceChange(ws);
-                        setIsOpen(false);
-                      }
-                    }}
+                    onClick={() => void handleWorkspaceChange(ws)}
                     disabled={isSwitching || ws.id === workspace.id}
                     className="h-7 text-sm data-highlighted:bg-sidebar-accent data-highlighted:text-sidebar-accent-foreground"
                   >
@@ -168,10 +160,10 @@ export function WorkspaceSwitcher() {
                         ? t("navigation:workspaceSwitcher.switching")
                         : ws.name}
                     </span>
-                    {index < 9 && (
+                    {WORKSPACE_SHORTCUTS[index] && (
                       <DropdownMenuShortcut className="gap-0.5">
                         <Kbd tone="muted">{getModifierKeyText()}</Kbd>
-                        <Kbd tone="muted">{index + 1}</Kbd>
+                        <Kbd tone="muted">{WORKSPACE_SHORTCUTS[index]}</Kbd>
                       </DropdownMenuShortcut>
                     )}
                   </DropdownMenuItem>

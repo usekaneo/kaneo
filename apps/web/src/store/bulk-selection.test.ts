@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import useBacklogBulkSelectionStore from "./backlog-bulk-selection";
-import useBulkSelectionStore from "./bulk-selection";
+import useBulkSelectionStore, {
+  useBacklogBulkSelectionStore,
+} from "./bulk-selection";
 
 const stores = [
   ["board and list", useBulkSelectionStore],
@@ -105,6 +106,30 @@ describe("board selection switch", () => {
   beforeEach(() => {
     useBulkSelectionStore.setState(useBulkSelectionStore.getInitialState());
     useBulkSelectionStore.getState().setAvailableTasks(["a", "b", "c"]);
+  });
+
+  it("keeps backlog selections independent from the board", () => {
+    useBacklogBulkSelectionStore.setState(
+      useBacklogBulkSelectionStore.getInitialState(),
+    );
+    useBulkSelectionStore.getState().selectTask("a");
+    useBacklogBulkSelectionStore.getState().selectTask("b");
+    useBulkSelectionStore.getState().setSelectionEnabled(false);
+    expect([
+      ...useBacklogBulkSelectionStore.getState().selectedTaskIds,
+    ]).toEqual(["b"]);
+  });
+
+  it("forgets range anchors while selection is disabled", () => {
+    const store = useBulkSelectionStore.getState();
+    store.selectTask("a");
+    store.setSelectionEnabled(false);
+    store.setSelectionAnchor("b");
+    store.setSelectionEnabled(true);
+    store.selectRange("c");
+    expect([...useBulkSelectionStore.getState().selectedTaskIds]).toEqual([
+      "c",
+    ]);
   });
 
   it("ignores every way of selecting while switched off", () => {

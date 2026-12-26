@@ -1,4 +1,4 @@
-export type DayPart = "morning" | "afternoon" | "evening";
+type DayPart = "morning" | "afternoon" | "evening";
 
 export function getDayPart(date = new Date()): DayPart {
   const hour = date.getHours();

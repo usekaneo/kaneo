@@ -1,3 +1,4 @@
+import { isRecord } from "@/lib/value-guards";
 import { HttpError } from "@/lib/http-error";
 
 export class PluginApiError extends HttpError {
@@ -15,10 +16,6 @@ export class PluginApiError extends HttpError {
     this.body = body;
     this.fieldErrors = fieldErrors;
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export function parseResponseText(text: string): unknown {

@@ -33,22 +33,16 @@ vi.mock("@/fetchers/gitea-integration/get-gitea-integration", () => ({
 vi.mock("@/fetchers/gitlab-integration/get-gitlab-integration", () => ({
   default: fetchers.gitlab,
 }));
-vi.mock("@/fetchers/slack-integration/get-slack-integration", () => ({
-  default: fetchers.slack,
+vi.mock("@/fetchers/chat-webhook-integration", () => ({
+  getChatWebhook: (id: "slack" | "discord" | "mattermost", projectId: string) =>
+    fetchers[id](projectId),
 }));
-vi.mock("@/fetchers/discord-integration/get-discord-integration", () => ({
-  default: fetchers.discord,
+vi.mock("@/fetchers/telegram-integration", () => ({
+  getTelegramIntegration: fetchers.telegram,
 }));
-vi.mock("@/fetchers/mattermost-integration/get-mattermost-integration", () => ({
-  default: fetchers.mattermost,
+vi.mock("@/fetchers/generic-webhook-integration", () => ({
+  getGenericWebhookIntegration: fetchers.webhook,
 }));
-vi.mock("@/fetchers/telegram-integration/get-telegram-integration", () => ({
-  default: fetchers.telegram,
-}));
-vi.mock(
-  "@/fetchers/generic-webhook-integration/get-generic-webhook-integration",
-  () => ({ default: fetchers.webhook }),
-);
 
 let client: QueryClient;
 function wrapper({ children }: { children: ReactNode }) {

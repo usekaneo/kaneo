@@ -16,7 +16,7 @@ import {
   it,
   vi,
 } from "vite-plus/test";
-import useBacklogBulkSelectionStore from "@/store/backlog-bulk-selection";
+import { useBacklogBulkSelectionStore } from "@/store/bulk-selection";
 import type { ProjectWithTasks } from "@/types/project";
 import type Task from "@/types/task";
 import BacklogTaskRow from "./backlog-task-row";

@@ -19,7 +19,6 @@ const mocks = vi.hoisted(() => ({
   save: vi.fn(),
   navigate: vi.fn(),
 }));
-vi.mock("@kaneo/libs", () => ({ windowId: "test" }));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => mocks.navigate,
 }));

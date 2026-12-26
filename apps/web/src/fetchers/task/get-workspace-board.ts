@@ -12,7 +12,7 @@ export type WorkspaceBoardQuery = Omit<
   "workspaceId" | "page" | "limit"
 >;
 
-export type WorkspaceBoardResponse = InferResponseType<
+type WorkspaceBoardResponse = InferResponseType<
   (typeof client)["task"]["workspace-board"]["$get"],
   200
 >;
@@ -23,7 +23,7 @@ export type WorkspaceBoard = WorkspaceBoardResponse["data"] & {
 };
 
 // Keep the merged board bounded; the toolbar tells the user to narrow filters.
-export const WORKSPACE_BOARD_MAX_PAGES = 10;
+const WORKSPACE_BOARD_MAX_PAGES = 10;
 
 // Requests in flight at once after the first page.
 export const WORKSPACE_BOARD_PARALLEL_PAGES = 3;

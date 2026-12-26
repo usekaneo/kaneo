@@ -47,7 +47,7 @@ describe("buildTelegramRequest", () => {
   it("creates with optional fields left out", () => {
     expect(buildTelegramRequest(values({ threadId: "42" }), false)).toEqual({
       kind: "create",
-      data: {
+      json: {
         botToken: token,
         chatId: "-1001234567890",
         threadId: 42,
@@ -90,7 +90,7 @@ describe("buildTelegramRequest", () => {
       ),
     ).toMatchObject({
       kind: "create",
-      data: { serverUrl: "https://tg.example.com/proxy" },
+      json: { serverUrl: "https://tg.example.com/proxy" },
     });
   });
 
@@ -136,4 +136,24 @@ describe("buildTelegramRequest", () => {
       json: { serverUrl: null, expectedServerUrl: "https://tg.example.com" },
     });
   });
+});
+
+it.each([
+  "https://name:password@tg.example.com",
+  "https://tg.example.com?key=value",
+  "https://tg.example.com/#fragment",
+])(
+  "rejects a Bot API server with credentials, a query, or a fragment (%s)",
+  (serverUrl) => {
+    expect(buildTelegramRequest(values({ serverUrl }), false)).toMatchObject({
+      kind: "invalid",
+      field: "serverUrl",
+    });
+  },
+);
+
+it("rejects a thread ID too large to send exactly", () => {
+  expect(
+    buildTelegramRequest(values({ threadId: "9007199254740993" }), false),
+  ).toMatchObject({ kind: "invalid", field: "threadId" });
 });

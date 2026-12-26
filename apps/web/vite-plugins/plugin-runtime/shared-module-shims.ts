@@ -1,4 +1,4 @@
-export const PLUGIN_RUNTIME_DIRECTORY = "plugin-runtime";
+const PLUGIN_RUNTIME_DIRECTORY = "plugin-runtime";
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 

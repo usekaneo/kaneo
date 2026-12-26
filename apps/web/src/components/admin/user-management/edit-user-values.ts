@@ -1,7 +1,7 @@
 import type { AdminUser } from "@/hooks/queries/admin/use-admin-users";
 import { getPrimaryInstanceRole } from "./get-primary-instance-role";
 
-export type EditUserValues = {
+type EditUserValues = {
   name: string;
   email: string;
   role: string;

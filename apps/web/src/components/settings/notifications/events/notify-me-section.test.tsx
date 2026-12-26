@@ -127,6 +127,27 @@ describe("NotifyMeSection", () => {
     expect(updatePreferences).not.toHaveBeenCalled();
   });
 
+  it("keeps a valid lead time when reminders are toggled before autosave", () => {
+    vi.useFakeTimers();
+    render(<NotifyMeSection preferences={preferences} />);
+    const toggle = screen.getByRole("switch", {
+      name: "settings:notificationsPage.eventDueDateReminders",
+    });
+
+    fireEvent.change(leadTimeInput(), { target: { value: "2" } });
+    fireEvent.click(toggle);
+    fireEvent.click(toggle);
+    act(() => {
+      vi.advanceTimersByTime(LEAD_TIME_SAVE_DELAY_MS);
+    });
+
+    expect(updatePreferences.mock.calls).toEqual([
+      [{ dueDateReminderEnabled: false, dueDateReminderLeadTimeMinutes: 2880 }],
+      [{ dueDateReminderEnabled: true }],
+    ]);
+    expect(leadTimeInput()).toHaveProperty("value", "2");
+  });
+
   it("turns reminders off without validating the retained lead time", () => {
     vi.useFakeTimers();
     render(<NotifyMeSection preferences={preferences} />);
@@ -149,6 +170,55 @@ describe("NotifyMeSection", () => {
       screen.queryByText("settings:notificationsPage.reminderLeadTimeInvalid"),
     ).toBeNull();
     expect(leadTimeInput()).toHaveProperty("disabled", true);
+  });
+
+  it("restores both fields when saving a switch and lead time fails", async () => {
+    updatePreferences.mockRejectedValueOnce(new Error("offline"));
+    render(<NotifyMeSection preferences={preferences} />);
+    const toggle = screen.getByRole("switch", {
+      name: "settings:notificationsPage.eventDueDateReminders",
+    });
+    fireEvent.change(leadTimeInput(), { target: { value: "2" } });
+    await act(async () => {
+      fireEvent.click(toggle);
+    });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    expect(leadTimeInput()).toHaveProperty("value", "1");
+  });
+
+  it("does not undo a newer lead time after an earlier save fails", async () => {
+    vi.useFakeTimers();
+    let reject!: (e: Error) => void;
+    updatePreferences.mockReturnValueOnce(
+      new Promise((_, fail) => {
+        reject = fail;
+      }),
+    );
+    render(<NotifyMeSection preferences={preferences} />);
+    fireEvent.change(leadTimeInput(), { target: { value: "2" } });
+    act(() => {
+      vi.advanceTimersByTime(LEAD_TIME_SAVE_DELAY_MS);
+    });
+    fireEvent.change(leadTimeInput(), { target: { value: "3" } });
+    await act(async () => {
+      reject(new Error("failed"));
+    });
+    expect(leadTimeInput()).toHaveProperty("value", "3");
+  });
+
+  it("restores the latest saved lead time if a later autosave fails", async () => {
+    vi.useFakeTimers();
+    render(<NotifyMeSection preferences={preferences} />);
+    fireEvent.change(leadTimeInput(), { target: { value: "2" } });
+    await act(async () => {
+      vi.advanceTimersByTime(LEAD_TIME_SAVE_DELAY_MS);
+    });
+    updatePreferences.mockRejectedValueOnce(new Error("failed"));
+    fireEvent.change(leadTimeInput(), { target: { value: "3" } });
+    await act(async () => {
+      vi.advanceTimersByTime(LEAD_TIME_SAVE_DELAY_MS);
+    });
+    expect(leadTimeInput()).toHaveProperty("value", "2");
   });
 
   it("saves a pending lead time when the page closes", () => {

@@ -1,3 +1,4 @@
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import {
   afterEach,
@@ -9,17 +10,20 @@ import {
 } from "vite-plus/test";
 import { useUserWebSocket } from "./use-user-websocket";
 
-const { client, auth, navigate, evictProject } = vi.hoisted(() => ({
-  client: {
-    invalidateQueries: vi.fn(),
-    cancelQueries: vi.fn(),
-    clear: vi.fn(),
-    getQueryCache: () => ({ getAll: () => [] }),
-    getQueryData: vi.fn(),
-    fetchQuery: vi.fn(),
-    removeQueries: vi.fn(),
-    resetQueries: vi.fn(),
-  },
+const cache = new QueryClient({
+  defaultOptions: { queries: { gcTime: Infinity } },
+});
+const client = {
+  invalidateQueries: vi.fn(cache.invalidateQueries.bind(cache)),
+  cancelQueries: vi.fn(cache.cancelQueries.bind(cache)),
+  clear: vi.fn(cache.clear.bind(cache)),
+  getQueryCache: () => cache.getQueryCache(),
+  getQueryData: cache.getQueryData.bind(cache),
+  fetchQuery: vi.fn(),
+  removeQueries: vi.fn(cache.removeQueries.bind(cache)),
+  resetQueries: vi.fn(cache.resetQueries.bind(cache)),
+};
+const { auth, navigate, evictProject } = vi.hoisted(() => ({
   navigate: vi.fn(),
   evictProject: vi.fn(),
   auth: {
@@ -37,7 +41,10 @@ vi.mock("@tanstack/react-router", () => ({
   useLocation: () =>
     auth.pathname || `/dashboard/workspace/${auth.workspaceId}`,
 }));
-vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => client }));
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
+  useQueryClient: () => client,
+}));
 vi.mock("@/lib/auth-client", () => ({
   authClient: {
     $store: { notify: auth.notify },
@@ -56,7 +63,6 @@ vi.mock("@/lib/auth-client", () => ({
     }),
   },
 }));
-vi.mock("@kaneo/libs", () => ({ windowId: "local-test" }));
 vi.mock("@/lib/evict-project-cache", () => ({
   evictProjectCache: evictProject,
 }));
@@ -111,6 +117,7 @@ describe("user WebSocket lifecycle", () => {
   });
   afterEach(() => {
     cleanup();
+    cache.clear();
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
@@ -137,10 +144,6 @@ describe("user WebSocket lifecycle", () => {
       queryKey: ["labels", "workspace", "calendar", "project"],
     },
   ])("restarts a pending initial $kind label request", async ({ queryKey }) => {
-    const { QueryClient, QueryObserver } = await vi.importActual<
-      typeof import("@tanstack/react-query")
-    >("@tanstack/react-query");
-    const cache = new QueryClient();
     const untouched = ["labels", "other", "calendar", "project"];
     cache.setQueryData(untouched, ["unchanged"]);
     const cached = ["labels", "workspace", "calendar", "second"];
@@ -153,12 +156,6 @@ describe("user WebSocket lifecycle", () => {
     const unsubscribe = observer.subscribe(() => {});
     try {
       expect(queryFn).toHaveBeenCalledOnce();
-      client.resetQueries.mockImplementationOnce(
-        cache.resetQueries.bind(cache),
-      );
-      client.invalidateQueries.mockImplementationOnce(
-        cache.invalidateQueries.bind(cache),
-      );
       renderHook(useUserWebSocket);
       act(() =>
         TestSocket.instances[0].onmessage?.({
@@ -176,9 +173,6 @@ describe("user WebSocket lifecycle", () => {
       expect(observer.getCurrentResult().data).toEqual(["latest"]);
     } finally {
       unsubscribe();
-      cache.clear();
-      client.resetQueries.mockReset();
-      client.invalidateQueries.mockReset();
     }
   });
 
@@ -229,6 +223,8 @@ describe("user WebSocket lifecycle", () => {
     expect(navigate).toHaveBeenCalledWith({ to: "/dashboard" });
   });
   it("clears revoked workspace data from the global user connection", () => {
+    const revoked = ["workspace-board", "workspace"];
+    cache.setQueryData(revoked, { title: "Private" });
     renderHook(() => useUserWebSocket());
     act(() =>
       TestSocket.instances[0].onmessage?.({
@@ -241,6 +237,7 @@ describe("user WebSocket lifecycle", () => {
     );
     expect(client.cancelQueries).toHaveBeenCalledOnce();
     expect(client.removeQueries).toHaveBeenCalledOnce();
+    expect(cache.getQueryData(revoked)).toBeUndefined();
     expect(navigate).toHaveBeenCalledWith({ to: "/dashboard" });
   });
 
@@ -443,6 +440,10 @@ describe("user WebSocket lifecycle", () => {
 
   it("keeps users in their current workspace when an inactive membership is revoked", () => {
     auth.workspaceId = "other-workspace";
+    const revoked = ["workspace-activity", "workspace"];
+    const active = ["workspace-activity", auth.workspaceId];
+    cache.setQueryData(revoked, ["private"]);
+    cache.setQueryData(active, ["visible"]);
     renderHook(() => useUserWebSocket());
     TestSocket.instances[0].onmessage?.({
       data: JSON.stringify({
@@ -453,6 +454,8 @@ describe("user WebSocket lifecycle", () => {
     });
     expect(navigate).not.toHaveBeenCalled();
     expect(client.removeQueries).toHaveBeenCalledOnce();
+    expect(cache.getQueryData(revoked)).toBeUndefined();
+    expect(cache.getQueryData(active)).toEqual(["visible"]);
     expect(auth.notify).toHaveBeenCalledWith("$listOrg");
     expect(auth.notify).toHaveBeenCalledWith("$activeOrgSignal");
     expect(auth.notify).toHaveBeenCalledWith("$sessionSignal");
@@ -536,6 +539,8 @@ describe("user WebSocket lifecycle", () => {
   });
 
   it("redirects after a reconnect snapshot reveals a missed workspace revocation", () => {
+    const revoked = ["assigned-tasks", "workspace"];
+    cache.setQueryData(revoked, ["private"]);
     renderHook(useUserWebSocket);
     act(() =>
       TestSocket.instances[0].onmessage?.({
@@ -547,6 +552,7 @@ describe("user WebSocket lifecycle", () => {
     );
     expect(navigate).toHaveBeenCalledWith({ to: "/dashboard" });
     expect(client.removeQueries).toHaveBeenCalledOnce();
+    expect(cache.getQueryData(revoked)).toBeUndefined();
     expect(auth.notify).toHaveBeenCalledWith("$listOrg");
     expect(auth.notify).toHaveBeenCalledWith("$activeOrgSignal");
   });

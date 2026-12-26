@@ -1979,7 +1979,9 @@
 			"statusPaused": "Sat på pause",
 			"connect": "Forbind",
 			"configure": "Konfigurér",
-			"done": "Færdig"
+			"done": "Færdig",
+			"loadError": "Kunne ikke indlæse denne integration.",
+			"retry": "Prøv igen"
 		},
 		"projectVisibility": {
 			"pageTitle": "Projektsynlighed",
@@ -2623,8 +2625,7 @@
 			"disconnect": "Afbryd forbindelse",
 			"disconnecting": "Afbryder…",
 			"disconnectTitle": "Afbryd {{provider}}?",
-			"disconnectDescription": "Kaneo stopper med at sende til {{provider}} og fjerner de gemte indstillinger.",
-			"retry": "Prøv igen"
+			"disconnectDescription": "Kaneo stopper med at sende til {{provider}} og fjerner de gemte indstillinger."
 		},
 		"codeHosting": {
 			"browse": "Gennemse",
@@ -2649,14 +2650,12 @@
 			"importing": "Importerer…",
 			"issuesSection": "Issues",
 			"lastImport": "Seneste import: {{imported}} oprettet, {{updated}} opdateret, {{skipped}} sprunget over.",
-			"loadError": "Kunne ikke indlæse denne integration.",
 			"pausedHint": "Synkronisering er sat på pause. Forbind igen for at genoptage.",
 			"projectSection": "Projekt",
 			"reconnect": "Forbind igen",
 			"repositoryPathInvalid": "Angiv repositoryet som ejer/navn.",
 			"repositoryPathLabel": "Repository",
 			"repositorySection": "Repository",
-			"retry": "Prøv igen",
 			"saveToken": "Gem token",
 			"showSecret": "Vis secret",
 			"signInDescription": "Brug et token, der kan læse projektet og dets issues.",
@@ -4012,6 +4011,8 @@
 		},
 		"pageTitle": "Invitationer",
 		"pendingInvitations": "Afventende invitationer",
+		"accept": "Acceptér",
+		"decline": "Afvis",
 		"acceptSubtitle": "Acceptér invitationer for at blive medlem af arbejdsområder",
 		"noPendingTitle": "Ingen afventende invitationer",
 		"noPendingDescription": "Du har ingen afventende invitationer til arbejdsområder lige nu.",

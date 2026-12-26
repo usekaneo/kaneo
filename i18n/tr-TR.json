@@ -964,7 +964,9 @@
 			"configure": "Yapılandır",
 			"done": "Bitti",
 			"turnedOffByAdmin": "Bir yönetici tarafından kapatıldı",
-			"tangledSectionSubtitle": "Tangled dallarını taleplere bağlayın ve talep durumunu otomatikleştirin."
+			"tangledSectionSubtitle": "Tangled dallarını taleplere bağlayın ve talep durumunu otomatikleştirin.",
+			"loadError": "Bu entegrasyon yüklenemedi.",
+			"retry": "Tekrar dene"
 		},
 		"projectVisibility": {
 			"pageTitle": "Proje Görünürlüğü",
@@ -2490,7 +2492,6 @@
 			},
 			"optional": "İsteğe bağlı",
 			"postWhen": "Şu durumlarda paylaş",
-			"retry": "Tekrar dene",
 			"saveChanges": "Değişiklikleri kaydet",
 			"savedUrlPlaceholder": "Kaydedildi. Değiştirmek için yeni bir URL yapıştırın.",
 			"webhookUrlLabel": "Webhook URL'si"
@@ -2518,14 +2519,12 @@
 			"importTitle": "Açık sorunları içe aktar",
 			"issuesSection": "Sorunlar",
 			"lastImport": "Son içe aktarma: {{imported}} oluşturuldu, {{updated}} güncellendi, {{skipped}} atlandı.",
-			"loadError": "Bu entegrasyon yüklenemedi.",
 			"pausedHint": "Senkronizasyon duraklatıldı. Devam etmek için yeniden bağlanın.",
 			"projectSection": "Proje",
 			"reconnect": "Yeniden bağlan",
 			"repositoryPathInvalid": "Depoyu owner/name biçiminde girin.",
 			"repositoryPathLabel": "Depo",
 			"repositorySection": "Depo",
-			"retry": "Tekrar dene",
 			"saveToken": "Belirteci kaydet",
 			"showSecret": "Gizli anahtarı göster",
 			"signInDescription": "Projeyi ve sorunlarını okuyabilen bir belirteç kullanın.",
@@ -3995,6 +3994,8 @@
 	"invitations": {
 		"pageTitle": "Davetler",
 		"pendingInvitations": "Bekleyen Davetler",
+		"accept": "Kabul et",
+		"decline": "Reddet",
 		"acceptSubtitle": "Çalışma alanlarına katılmak için davetleri kabul edin",
 		"noPendingTitle": "Bekleyen davet yok",
 		"noPendingDescription": "Şu anda bekleyen çalışma alanı davetiniz yok.",

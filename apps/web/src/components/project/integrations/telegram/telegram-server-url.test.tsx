@@ -6,13 +6,12 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import type { TelegramIntegration } from "@/fetchers/telegram-integration/get-telegram-integration";
+import type { TelegramIntegration } from "@/fetchers/telegram-integration";
 import { TelegramIntegrationSettings } from "./telegram-integration-settings";
 
-const { state, createIntegration, updateIntegration } = vi.hoisted(() => ({
+const { state, saveIntegration } = vi.hoisted(() => ({
   state: { integration: null as TelegramIntegration },
-  createIntegration: vi.fn(),
-  updateIntegration: vi.fn(),
+  saveIntegration: vi.fn(),
 }));
 
 vi.mock("react-i18next", () => ({
@@ -24,23 +23,15 @@ vi.mock(
     default: () => ({ data: state.integration, isLoading: false }),
   }),
 );
-vi.mock(
-  "@/hooks/mutations/telegram-integration/use-telegram-integration",
-  () => ({
-    useCreateTelegramIntegration: () => ({
-      mutateAsync: createIntegration,
-      isPending: false,
-    }),
-    useUpdateTelegramIntegration: () => ({
-      mutateAsync: updateIntegration,
-      isPending: false,
-    }),
-    useDeleteTelegramIntegration: () => ({
-      mutateAsync: vi.fn(),
-      isPending: false,
-    }),
+vi.mock("@/hooks/mutations/use-delivery-actions", () => ({
+  useDeliveryActions: () => ({
+    saveIntegration,
+    deleteIntegration: vi.fn(),
+    isBusy: false,
+    isDeleting: false,
   }),
-);
+}));
+
 vi.mock("@/lib/toast", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
@@ -108,15 +99,15 @@ describe("Telegram server URL", () => {
         "settings:telegramIntegration.validation.serverUrlInvalid",
       ),
     ).toBeInTheDocument();
-    expect(createIntegration).not.toHaveBeenCalled();
+    expect(saveIntegration).not.toHaveBeenCalled();
 
     type("serverUrlLabel", "https://tg.example.com/proxy/");
     submit("connect");
 
     await waitFor(() =>
-      expect(createIntegration).toHaveBeenCalledWith({
-        projectId: "project-1",
-        data: expect.objectContaining({
+      expect(saveIntegration).toHaveBeenCalledWith({
+        kind: "create",
+        json: expect.objectContaining({
           botToken: token,
           serverUrl: "https://tg.example.com/proxy",
         }),
@@ -135,7 +126,7 @@ describe("Telegram server URL", () => {
         "settings:telegramIntegration.validation.botTokenRequiredForServer",
       ),
     ).toBeInTheDocument();
-    expect(updateIntegration).not.toHaveBeenCalled();
+    expect(saveIntegration).not.toHaveBeenCalled();
   });
 
   it("binds a token rotation to the server displayed by a dirty form after a refetch", async () => {
@@ -156,15 +147,15 @@ describe("Telegram server URL", () => {
     submit("saveChanges");
 
     await waitFor(() =>
-      expect(updateIntegration).toHaveBeenCalledWith({
-        projectId: "project-1",
+      expect(saveIntegration).toHaveBeenCalledWith({
+        kind: "update",
         json: expect.objectContaining({
           botToken: token,
           expectedServerUrl: connected.serverUrl,
         }),
       }),
     );
-    expect(updateIntegration.mock.calls[0][0].json).not.toHaveProperty(
+    expect(saveIntegration.mock.calls[0][0].json).not.toHaveProperty(
       "serverUrl",
     );
   });
@@ -177,8 +168,8 @@ describe("Telegram server URL", () => {
     submit("saveChanges");
 
     await waitFor(() =>
-      expect(updateIntegration).toHaveBeenCalledWith({
-        projectId: "project-1",
+      expect(saveIntegration).toHaveBeenCalledWith({
+        kind: "update",
         json: expect.objectContaining({ botToken: token, serverUrl: null }),
       }),
     );
@@ -191,15 +182,15 @@ describe("Telegram server URL", () => {
     submit("saveChanges");
 
     await waitFor(() =>
-      expect(updateIntegration).toHaveBeenCalledWith({
-        projectId: "project-1",
+      expect(saveIntegration).toHaveBeenCalledWith({
+        kind: "update",
         json: expect.objectContaining({
           botToken: undefined,
           chatId: "other-chat",
         }),
       }),
     );
-    expect(updateIntegration.mock.calls[0][0].json).not.toHaveProperty(
+    expect(saveIntegration.mock.calls[0][0].json).not.toHaveProperty(
       "serverUrl",
     );
   });

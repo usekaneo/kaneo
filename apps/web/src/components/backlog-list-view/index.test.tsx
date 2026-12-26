@@ -19,7 +19,7 @@ import {
 } from "vite-plus/test";
 import { rollbackBoardReorder } from "@/components/kanban-board/apply-reorder";
 import { ShortcutTestWrapper } from "@/lib/shortcuts/shortcut-test-wrapper";
-import useBacklogBulkSelectionStore from "@/store/backlog-bulk-selection";
+import { useBacklogBulkSelectionStore } from "@/store/bulk-selection";
 import type { ProjectWithTasks } from "@/types/project";
 import type Task from "@/types/task";
 import { HttpError } from "@/lib/http-error";
@@ -91,7 +91,7 @@ vi.mock("../shared/modals/create-task-modal", () => ({
   default: ({ open, status }: { open: boolean; status: string }) =>
     open ? <div role="dialog">{status}</div> : null,
 }));
-vi.mock("../bulk-selection/backlog-bulk-toolbar", () => ({
+vi.mock("../bulk-selection/bulk-toolbar", () => ({
   default: () => null,
 }));
 vi.mock("react-i18next", () => ({

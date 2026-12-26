@@ -1,6 +1,6 @@
 import type { CreateAdminUserRequest } from "@/fetchers/admin/types";
 
-export type CreateUserValues = CreateAdminUserRequest;
+type CreateUserValues = CreateAdminUserRequest;
 
 export const EMPTY_CREATE_USER_VALUES: CreateUserValues = {
   name: "",

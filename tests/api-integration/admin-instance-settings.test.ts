@@ -492,6 +492,27 @@ describe("email verification", () => {
 });
 
 describe("workspace creation", () => {
+  it("activates a new workspace in the creating browser session", async () => {
+    const { app, admin } = await setUp();
+    const body = { name: "Team", slug: "my-team" };
+    const create = () =>
+      authPost(app, "/organization/create", body, admin.cookies);
+    const created = await create();
+    expect(created.status).toBe(200);
+    const { id } = await created.json();
+    const session = await app.request("/api/auth/get-session", {
+      headers: { cookie: admin.cookies },
+    });
+    expect(await session.json()).toMatchObject({
+      session: { activeOrganizationId: id },
+    });
+
+    const duplicate = await create();
+    expect(await duplicate.json()).toMatchObject({
+      code: "ORGANIZATION_ALREADY_EXISTS",
+    });
+  });
+
   it("restricts creating workspaces to administrators", async () => {
     const { app, admin } = await setUp();
     await admin.api("/settings", {

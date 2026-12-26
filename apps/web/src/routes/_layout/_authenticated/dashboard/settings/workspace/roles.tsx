@@ -608,7 +608,7 @@ export function PermissionList({
   );
 }
 
-export function DraftEditor({
+function DraftEditor({
   workspaceId,
   existingNames,
   onCreated,

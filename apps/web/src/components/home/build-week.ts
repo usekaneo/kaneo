@@ -3,7 +3,7 @@ import type { AssignedTask } from "@/fetchers/task/get-assigned-tasks";
 import { displayDueDate } from "@/lib/display-due-date";
 import { parseTaskDate } from "@/lib/task-schedule";
 
-export type WeekDay = {
+type WeekDay = {
   date: Date;
   isToday: boolean;
   isPast: boolean;

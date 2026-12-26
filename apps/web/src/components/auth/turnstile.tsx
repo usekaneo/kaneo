@@ -57,7 +57,7 @@ function loadScript(): Promise<void> {
   return scriptPromise;
 }
 
-export type TurnstileProps = {
+type TurnstileProps = {
   siteKey: string;
   onVerify: (token: string) => void;
   onExpire?: () => void;

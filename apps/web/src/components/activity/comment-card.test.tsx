@@ -26,7 +26,7 @@ vi.mock("@/components/activity/comment-editor", () => ({
 }));
 
 vi.mock("@/components/providers/auth-provider/hooks/use-auth", () => ({
-  useAuth: () => ({ user: mocks.user }),
+  default: () => ({ user: mocks.user }),
 }));
 
 vi.mock("@/fetchers/comment/delete-comment", () => ({

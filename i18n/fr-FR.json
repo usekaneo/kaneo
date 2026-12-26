@@ -972,7 +972,9 @@
 			"configure": "Configurer",
 			"done": "Terminé",
 			"turnedOffByAdmin": "Turned off by an administrator",
-			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status."
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status.",
+			"loadError": "Impossible de charger cette intégration.",
+			"retry": "Réessayer"
 		},
 		"projectVisibility": {
 			"pageTitle": "Visibilité du projet",
@@ -2532,7 +2534,6 @@
 			},
 			"optional": "Facultatif",
 			"postWhen": "Publier quand",
-			"retry": "Réessayer",
 			"saveChanges": "Enregistrer les modifications",
 			"savedUrlPlaceholder": "Enregistrée. Collez une nouvelle URL pour la remplacer.",
 			"webhookUrlLabel": "URL du webhook"
@@ -2560,14 +2561,12 @@
 			"importTitle": "Importer les issues ouvertes",
 			"issuesSection": "Tickets",
 			"lastImport": "Dernière importation : {{imported}} créées, {{updated}} mises à jour, {{skipped}} ignorées.",
-			"loadError": "Impossible de charger cette intégration.",
 			"pausedHint": "La synchronisation est en pause. Reconnectez l'intégration pour la reprendre.",
 			"projectSection": "Projet",
 			"reconnect": "Reconnecter",
 			"repositoryPathInvalid": "Entrez le dépôt au format owner/name.",
 			"repositoryPathLabel": "Dépôt",
 			"repositorySection": "Dépôt",
-			"retry": "Réessayer",
 			"saveToken": "Enregistrer le jeton",
 			"showSecret": "Afficher le secret",
 			"signInDescription": "Utilisez un jeton qui peut lire le projet et ses issues.",
@@ -4085,6 +4084,8 @@
 		},
 		"pageTitle": "Invitations",
 		"pendingInvitations": "Invitations en attente",
+		"accept": "Accepter",
+		"decline": "Refuser",
 		"acceptSubtitle": "Acceptez les invitations pour rejoindre les workspaces",
 		"noPendingTitle": "Aucune invitation en attente",
 		"noPendingDescription": "Vous n'avez aucune invitation de workspace en attente pour le moment.",

@@ -35,11 +35,11 @@ vi.mock("react-i18next", async (importOriginal) => ({
         : key,
   }),
 }));
-vi.mock("@/hooks/queries/workspace/use-active-workspace", () => ({
-  default: () => ({ data: { id: "workspace" } }),
-}));
 vi.mock("@/hooks/use-workspace-permission", () => ({
-  useWorkspacePermission: () => ({ canInviteUsers: () => true }),
+  useWorkspacePermission: () => ({
+    workspace: { id: "workspace" },
+    canInviteUsers: () => true,
+  }),
 }));
 vi.mock("@/hooks/queries/project/use-get-projects", () => ({
   default: () => ({
@@ -99,7 +99,8 @@ describe("invitation email delivery errors", () => {
         resend,
       });
       expect(invalidate).toHaveBeenCalledWith({
-        queryKey: ["workspace-invites", "workspace"],
+        queryKey: ["workspace", "full", "workspace"],
+        refetchType: "all",
       });
     },
   );

@@ -1,7 +1,8 @@
 import { ImportIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { ImportIssuesSection } from "@/components/project/code-hosting/import-issues-section";
-import useImportGitlabIssues from "@/hooks/mutations/gitlab-integration/use-import-gitlab-issues";
+import importGitlabIssues from "@/fetchers/gitlab-integration/import-gitlab-issues";
+import { useImportIssues } from "@/hooks/mutations/import/use-import-issues";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { toast } from "@/lib/toast";
 
@@ -15,8 +16,12 @@ export function GitlabIssuesSection({
   isConnected,
 }: GitlabIssuesSectionProps) {
   const { t } = useTranslation();
-  const { canCreateTasks, canUpdateTasks } = useWorkspacePermission();
-  const { mutateAsync: importIssues, isPending } = useImportGitlabIssues();
+  const { canCreateTasks, canUpdateTasks, workspace } =
+    useWorkspacePermission();
+  const { mutateAsync: importIssues, isPending } = useImportIssues(
+    importGitlabIssues,
+    workspace?.id,
+  );
   const hasImportPermission = canCreateTasks() && canUpdateTasks();
   const canImport = hasImportPermission && isConnected;
 

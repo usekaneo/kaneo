@@ -9,6 +9,7 @@ import getTask from "@/fetchers/task/get-task";
 import getLabelsByTask from "@/fetchers/label/get-labels-by-task";
 import getExternalLinks from "@/fetchers/external-link/get-external-links";
 import type { ResumePreview } from "@/fetchers/integration-sync/types";
+import { hasProjectBoardTask } from "@/lib/board-task";
 import { patchBoardTask } from "@/lib/patch-board-task";
 import { isPerTaskRelationQuery } from "@/lib/relation-query-keys";
 import { invalidateTaskRelations } from "@/lib/invalidate-task-relations";
@@ -161,16 +162,12 @@ export function createProjectMessageHandler({
         reconcileBurst();
         return;
       }
-      if (
-        ![
-          ...board.columns.flatMap((column) => column.tasks),
-          ...board.plannedTasks,
-          ...board.archivedTasks,
-        ].some((task) => task.id === taskId)
-      )
-        return;
-      markBoardCacheChanged(queryClient, projectId, taskId);
-      const boardVersion = getBoardCacheVersion(queryClient, projectId, taskId);
+      if (!hasProjectBoardTask(board, taskId)) return;
+      const boardVersion = markBoardCacheChanged(
+        queryClient,
+        projectId,
+        taskId,
+      );
       const batch = indicatorBatch;
       const isCurrentIndicator = () =>
         isCurrent() && batch === indicatorBatch && !isReconcilePending();
@@ -185,26 +182,15 @@ export function createProjectMessageHandler({
             void queryClient.invalidateQueries({ queryKey: key });
             return;
           }
-          queryClient.setQueryData<ProjectWithTasks>(key, (board) => {
-            if (!board) return board;
-            const update = (item: ProjectWithTasks["plannedTasks"][number]) =>
-              item.id === taskId
-                ? {
-                    ...item,
-                    isSubtask: task.isSubtask,
-                    subtaskParents: task.subtaskParents,
-                  }
-                : item;
-            return {
-              ...board,
-              columns: board.columns.map((column) => ({
-                ...column,
-                tasks: column.tasks.map(update),
-              })),
-              plannedTasks: board.plannedTasks.map(update),
-              archivedTasks: board.archivedTasks.map(update),
-            };
-          });
+          queryClient.setQueryData<ProjectWithTasks>(key, (board) =>
+            board
+              ? (patchBoardTask(board, taskId, {
+                  projectId,
+                  isSubtask: task.isSubtask,
+                  subtaskParents: task.subtaskParents,
+                }) ?? board)
+              : board,
+          );
         })
         .catch(() => {
           if (isCurrentIndicator())
@@ -440,8 +426,7 @@ export function createProjectMessageHandler({
         const sequence = ++requestSequence;
         const version = (taskVersions.get(taskId) ?? 0) + 1;
         taskVersions.set(taskId, version);
-        markBoardCacheChanged(queryClient, projectId, taskId);
-        const boardVersion = getBoardCacheVersion(
+        const boardVersion = markBoardCacheChanged(
           queryClient,
           projectId,
           taskId,

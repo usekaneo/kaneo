@@ -1,19 +1,26 @@
-import useBulkSelectionStore from "@/store/bulk-selection";
+import { useStore } from "zustand";
+import useBulkSelectionStore, {
+  useBacklogBulkSelectionStore,
+} from "@/store/bulk-selection";
 import { useTaskActionShortcuts } from "@/components/project/task-view-keys/use-task-action-shortcuts";
 import { BulkBar } from "./bulk-bar";
 
-function BulkToolbar() {
-  const { selectionTokens, clearSelection, removeFromSelection, selectAll } =
-    useBulkSelectionStore();
-  useTaskActionShortcuts(useBulkSelectionStore);
+function BulkToolbar({ variant = "board" }: { variant?: "board" | "backlog" }) {
+  const store =
+    variant === "backlog"
+      ? useBacklogBulkSelectionStore
+      : useBulkSelectionStore;
+  const selectionTokens = useStore(store, (state) => state.selectionTokens);
+  const { clearSelection, removeFromSelection, selectAll } = store.getState();
+  useTaskActionShortcuts(store);
   return (
     <BulkBar
-      variant="board"
+      variant={variant}
       selectionTokens={selectionTokens}
       clearSelection={clearSelection}
       removeFromSelection={removeFromSelection}
       selectAll={selectAll}
-      getFocusedTaskId={() => useBulkSelectionStore.getState().focusedTaskId}
+      getFocusedTaskId={() => store.getState().focusedTaskId}
     />
   );
 }

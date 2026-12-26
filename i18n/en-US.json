@@ -1979,7 +1979,9 @@
 			"statusPaused": "Paused",
 			"connect": "Connect",
 			"configure": "Configure",
-			"done": "Done"
+			"done": "Done",
+			"loadError": "Couldn't load this integration.",
+			"retry": "Retry"
 		},
 		"projectVisibility": {
 			"pageTitle": "Project Visibility",
@@ -2623,8 +2625,7 @@
 			"disconnect": "Disconnect",
 			"disconnecting": "Disconnecting…",
 			"disconnectTitle": "Disconnect {{provider}}?",
-			"disconnectDescription": "Kaneo stops posting to {{provider}} and removes the saved settings.",
-			"retry": "Retry"
+			"disconnectDescription": "Kaneo stops posting to {{provider}} and removes the saved settings."
 		},
 		"codeHosting": {
 			"browse": "Browse",
@@ -2649,14 +2650,12 @@
 			"importing": "Importing…",
 			"issuesSection": "Issues",
 			"lastImport": "Last import: {{imported}} created, {{updated}} updated, {{skipped}} skipped.",
-			"loadError": "Couldn't load this integration.",
 			"pausedHint": "Syncing is paused. Reconnect to resume.",
 			"projectSection": "Project",
 			"reconnect": "Reconnect",
 			"repositoryPathInvalid": "Enter the repository as owner/name.",
 			"repositoryPathLabel": "Repository",
 			"repositorySection": "Repository",
-			"retry": "Retry",
 			"saveToken": "Save token",
 			"showSecret": "Show secret",
 			"signInDescription": "Use a token that can read the project and its issues.",
@@ -4012,6 +4011,8 @@
 		},
 		"pageTitle": "Invitations",
 		"pendingInvitations": "Pending Invitations",
+		"accept": "Accept",
+		"decline": "Decline",
 		"acceptSubtitle": "Accept invitations to join workspaces",
 		"noPendingTitle": "No pending invitations",
 		"noPendingDescription": "You don't have any pending workspace invitations at the moment.",

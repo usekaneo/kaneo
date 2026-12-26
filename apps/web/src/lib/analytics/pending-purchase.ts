@@ -4,7 +4,7 @@ const KEY = "kaneo:pending-purchase";
 const PLANS = new Set<string>(["personal", "team"]);
 const INTERVALS = new Set<string>(["monthly", "annual"]);
 
-export type PendingPurchase = {
+type PendingPurchase = {
   plan: BillingPlanKey;
   interval: BillingIntervalKey;
 };

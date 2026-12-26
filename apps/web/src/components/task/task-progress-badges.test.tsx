@@ -12,7 +12,8 @@ import { TaskProgressBadges } from "./task-progress-badges";
 
 const preferences = vi.hoisted(() => ({ showTaskItemCounts: true }));
 vi.mock("@/store/user-preferences", () => ({
-  useUserPreferencesStore: () => preferences,
+  useUserPreferencesStore: (select: (state: typeof preferences) => boolean) =>
+    select(preferences),
 }));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({

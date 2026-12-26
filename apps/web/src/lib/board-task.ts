@@ -14,6 +14,14 @@ export function findBoardTask(
   return undefined;
 }
 
+export function hasProjectBoardTask(board: ProjectWithTasks, taskId: string) {
+  return (
+    !!findBoardTask(board, taskId) ||
+    board.plannedTasks.some((task) => task.id === taskId) ||
+    board.archivedTasks.some((task) => task.id === taskId)
+  );
+}
+
 /** The project a task belongs to; on a workspace board that is not the board. */
 export function boardTaskProject(
   board: Pick<ProjectWithTasks, "columns" | "workspaceId"> | undefined,

@@ -4,7 +4,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { useCompactBar } from "./use-compact-bar";
+import { useMediaQuery } from "@/hooks/use-media-query";
 
 type BarTooltipProps = {
   label: string;
@@ -12,7 +12,7 @@ type BarTooltipProps = {
 };
 
 export function BarTooltip({ label, children }: BarTooltipProps) {
-  const compact = useCompactBar();
+  const compact = useMediaQuery("(max-width: 1023px)");
   if (!compact) return children;
   return (
     <Tooltip>

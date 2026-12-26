@@ -16,7 +16,6 @@ import { prefetchBoard } from "@/hooks/queries/task/prefetch-board";
 import useCreateWorkspace from "@/hooks/queries/workspace/use-create-workspace";
 import useWorkspaceCreationAccess from "@/hooks/use-workspace-creation-access";
 import { track } from "@/lib/analytics/track";
-import { authClient } from "@/lib/auth-client";
 import {
   getTrialState,
   recommendedPlanFor,
@@ -24,10 +23,7 @@ import {
 } from "@/lib/billing";
 import { clearCheckoutIntent, readCheckoutIntent } from "@/lib/checkout-intent";
 import generateProjectSlug from "@/lib/generate-project-id";
-import {
-  createStarterProject,
-  FALLBACK_PROJECT_SLUG,
-} from "@/lib/onboarding/create-starter-project";
+import { createStarterProject } from "@/lib/onboarding/create-starter-project";
 import { starterTasks } from "@/lib/onboarding/starter-tasks";
 import { toast } from "@/lib/toast";
 import { InviteStep } from "./invite-step";
@@ -46,7 +42,11 @@ import { ReadyStep } from "./ready-step";
 import { UsageStep } from "./usage-step";
 import { WorkspaceStep } from "./workspace-step";
 
-type CreatedWorkspace = { workspaceId: string; projectId: string | null };
+type CreatedWorkspace = {
+  workspaceId: string;
+  projectId: string | null;
+  taskCount: number | null;
+};
 
 export function OnboardingFlow() {
   const { t } = useTranslation();
@@ -82,18 +82,21 @@ export function OnboardingFlow() {
     : isCloud && config?.billingEnabled === true;
   const steps = getOnboardingSteps({ usage, canInvite, offersPlan });
   const name = workspaceName.trim();
-  const projectKey = generateProjectSlug(projectName) || FALLBACK_PROJECT_SLUG;
+  const projectKey = generateProjectSlug(projectName) || "PRJ";
   const stepIndex = steps.indexOf(step);
-  const reachedProject = stepIndex >= steps.indexOf("project");
-  const tasks = useMemo(
-    () =>
-      starterTasks(t, usage).map((task, position) => ({
-        id: `task-${position}`,
-        ticket: `${projectKey}-${position + 1}`,
-        title: task.title,
-      })),
-    [t, usage, projectKey],
-  );
+  const previewName =
+    stepIndex >= steps.indexOf("project") && (!created || created.projectId)
+      ? projectName.trim() || null
+      : null;
+  const tasks = useMemo(() => starterTasks(t, usage), [t, usage]);
+  const previewTasks =
+    previewName && (!created || created.taskCount === tasks.length)
+      ? tasks.map((task, position) => ({
+          id: `task-${position}`,
+          ticket: `${projectKey}-${position + 1}`,
+          title: task.title,
+        }))
+      : null;
 
   const goToWorkspace = useCallback(() => {
     if (!created) return;
@@ -118,26 +121,33 @@ export function OnboardingFlow() {
   const createWorkspaceAndProject = async () => {
     setIsCreating(true);
     try {
-      const workspace = await createWorkspace({
-        name,
-        description: "",
-        userId: user?.id,
-      });
+      const workspace = await createWorkspace({ name });
       track("Workspace Created", { props: { usage } });
-      await authClient.organization.setActive({ organizationId: workspace.id });
-      const projectId = await createStarterProject({
+      const project = await createStarterProject({
         workspaceId: workspace.id,
         name: projectName.trim(),
-        tasks: starterTasks(t, usage),
+        slug: projectKey,
+        tasks,
       }).catch(() => null);
-      if (projectId) {
+      if (!project) {
+        toast.error(t("common:modals.createProject.errorToast"));
+      } else {
+        if (!project.results) {
+          toast.error(t("settings:tasksImportExport.importError"));
+        } else if (project.results.failed > 0) {
+          toast.error(
+            t("settings:tasksImportExport.importPartialError", {
+              count: project.results.failed,
+            }),
+          );
+        }
         void router
           .preloadRoute({
             to: "/dashboard/workspace/$workspaceId/project/$projectId/board",
-            params: { workspaceId: workspace.id, projectId },
+            params: { workspaceId: workspace.id, projectId: project.id },
           })
           .catch(() => undefined);
-        void prefetchBoard(queryClient, projectId);
+        void prefetchBoard(queryClient, project.id);
       }
       await queryClient.invalidateQueries({ queryKey: ["projects"] });
 
@@ -152,7 +162,11 @@ export function OnboardingFlow() {
         } catch {}
       }
 
-      setCreated({ workspaceId: workspace.id, projectId });
+      setCreated({
+        workspaceId: workspace.id,
+        projectId: project?.id ?? null,
+        taskCount: project?.results?.successful ?? null,
+      });
       setTrial(trialState);
       setStep(
         getNextStep(
@@ -260,8 +274,8 @@ export function OnboardingFlow() {
         return (
           <ReadyStep
             workspaceName={name}
-            projectName={projectName.trim()}
-            taskCount={tasks.length}
+            projectName={previewName}
+            taskCount={created?.taskCount ?? null}
             invitedCount={invitedCount}
             opening={opening}
             onOpen={() => setOpening(true)}
@@ -321,8 +335,8 @@ export function OnboardingFlow() {
       preview={
         <WorkspacePreview
           workspaceName={name || t("auth:onboarding.preview.untitled")}
-          projectName={reachedProject ? projectName.trim() || null : null}
-          tasks={reachedProject ? tasks : null}
+          projectName={previewName}
+          tasks={previewTasks}
         />
       }
     >

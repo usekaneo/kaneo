@@ -23,7 +23,8 @@ const m = vi.hoisted(() => ({
   preloadRoute: vi.fn(() => Promise.resolve()),
   prefetchBoard: vi.fn(),
   createWorkspace: vi.fn(),
-  createStarterProject: vi.fn(),
+  createProject: vi.fn(),
+  importTasks: vi.fn(),
   config: vi.fn(),
   authUser: vi.fn(),
   getSession: vi.fn(),
@@ -54,7 +55,7 @@ vi.mock("@/lib/toast", () => ({
 }));
 vi.mock("@/lib/auth-client", () => ({
   authClient: {
-    organization: { setActive: vi.fn() },
+    organization: { create: m.createWorkspace },
     getSession: (options: unknown) => m.getSession(options),
     signOut: () => m.signOut(),
   },
@@ -68,25 +69,31 @@ vi.mock("@/hooks/mutations/billing/use-billing-actions", () => ({
 vi.mock("@/hooks/mutations/workspace-user/use-invite-workspace-user", () => ({
   default: () => ({ mutateAsync: m.inviteMember }),
 }));
-vi.mock("@/hooks/queries/workspace/use-create-workspace", () => ({
-  default: () => ({ mutateAsync: m.createWorkspace, isPending: false }),
+vi.mock("@/fetchers/project/create-project", () => ({
+  default: m.createProject,
 }));
-vi.mock("@/lib/onboarding/create-starter-project", () => ({
-  FALLBACK_PROJECT_SLUG: "PRJ",
-  createStarterProject: (input: unknown) => m.createStarterProject(input),
-}));
+vi.mock("@/fetchers/task/import-tasks", () => ({ default: m.importTasks }));
 vi.mock("@/components/providers/auth-provider/hooks/use-auth", () => ({
   default: () => ({ user: m.authUser(), refetchUser: vi.fn() }),
 }));
 vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({
+    t: (key: string, args?: { count: number }) =>
+      key === "auth:onboarding.ready.projectValue"
+        ? `${key} ${args?.count}`
+        : key,
+  }),
   Trans: ({ i18nKey }: { i18nKey: string }) => i18nKey,
   initReactI18next: { type: "3rdParty", init: vi.fn() },
 }));
 
 beforeEach(() => {
-  m.createWorkspace.mockResolvedValue({ id: "workspace-1" });
-  m.createStarterProject.mockResolvedValue("project-1");
+  m.createWorkspace.mockResolvedValue({
+    data: { id: "workspace-1" },
+    error: null,
+  });
+  m.createProject.mockResolvedValue({ id: "project-1" });
+  m.importTasks.mockResolvedValue({ results: { successful: 5, failed: 0 } });
   m.authUser.mockReturnValue({
     id: "u1",
     name: "Sam Lee",
@@ -207,19 +214,96 @@ describe("OnboardingFlow steps", () => {
       await screen.findByText("auth:onboarding.ready.title"),
     ).toBeInTheDocument();
     expect(m.createWorkspace).toHaveBeenCalledTimes(1);
-    expect(m.createWorkspace).toHaveBeenCalledWith({
-      name: "Acme",
-      description: "",
-      userId: "u1",
-    });
-    expect(m.createStarterProject).toHaveBeenCalledWith(
+    expect(m.createWorkspace).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Acme", slug: "acme" }),
+    );
+    expect(m.createProject).toHaveBeenCalledWith(
       expect.objectContaining({
         workspaceId: "workspace-1",
         name: "auth:onboarding.projectNameDefault",
       }),
     );
+    expect(
+      screen.getByText("auth:onboarding.ready.projectValue 5"),
+    ).toBeInTheDocument();
     expect(m.navigate).not.toHaveBeenCalled();
 
+    fireEvent.click(
+      screen.getByRole("button", { name: "auth:onboarding.ready.open" }),
+    );
+    await waitFor(() => expect(m.navigate).toHaveBeenCalledWith(toBoard));
+  });
+
+  it("uses another slug only when the server reports a collision", async () => {
+    m.createWorkspace.mockResolvedValueOnce({
+      error: { code: "ORGANIZATION_ALREADY_EXISTS", message: "Already in use" },
+    });
+    await createWorkspace();
+    expect(m.createWorkspace).toHaveBeenCalledTimes(2);
+    expect(m.createWorkspace.mock.calls[1][0].slug).toMatch(
+      /^acme-[a-f0-9]{12}$/,
+    );
+    expect(m.createProject).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not retry a rejected slug format", async () => {
+    m.createWorkspace.mockResolvedValueOnce({
+      error: { code: "BAD_REQUEST", message: "Invalid slug format" },
+    });
+    await createWorkspace();
+    expect(m.createWorkspace).toHaveBeenCalledTimes(1);
+    expect(m.toastError).toHaveBeenCalledWith("Invalid slug format");
+    expect(m.createProject).not.toHaveBeenCalled();
+  });
+
+  it("opens the new workspace without claiming a failed project was created", async () => {
+    m.createProject.mockRejectedValueOnce(new Error("quota"));
+    await createWorkspace();
+    await screen.findByText("auth:onboarding.ready.title");
+    expect(m.toastError).toHaveBeenCalledWith(
+      "common:modals.createProject.errorToast",
+    );
+    expect(screen.queryByText("auth:onboarding.ready.project")).toBeNull();
+    expect(screen.queryByText("auth:onboarding.projectNameDefault")).toBeNull();
+    expect(m.importTasks).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "auth:onboarding.ready.open" }),
+    );
+    await waitFor(() =>
+      expect(m.navigate).toHaveBeenCalledWith({
+        to: "/dashboard/workspace/$workspaceId",
+        params: { workspaceId: "workspace-1" },
+        replace: true,
+      }),
+    );
+  });
+
+  it("reports only the starter tasks that imported successfully", async () => {
+    m.importTasks.mockResolvedValueOnce({
+      results: { successful: 3, failed: 2 },
+    });
+    await createWorkspace();
+    expect(
+      await screen.findByText("auth:onboarding.ready.projectValue 3"),
+    ).toBeInTheDocument();
+    expect(m.toastError).toHaveBeenCalledWith(
+      "settings:tasksImportExport.importPartialError",
+    );
+    expect(
+      screen.queryByText("auth:onboarding.starterTasks.create.title"),
+    ).toBeNull();
+  });
+
+  it("keeps the project when importing tasks fails and leaves the count unknown", async () => {
+    m.importTasks.mockRejectedValueOnce(new Error("offline"));
+    await createWorkspace();
+    expect(m.toastError).toHaveBeenCalledWith(
+      "settings:tasksImportExport.importError",
+    );
+    expect(
+      await screen.findByText("auth:onboarding.ready.project"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/auth:onboarding.ready.projectValue/)).toBeNull();
     fireEvent.click(
       screen.getByRole("button", { name: "auth:onboarding.ready.open" }),
     );
@@ -242,7 +326,7 @@ describe("OnboardingFlow steps", () => {
     expect(
       screen.getByText("auth:onboarding.project.title"),
     ).toBeInTheDocument();
-    expect(m.createStarterProject).not.toHaveBeenCalled();
+    expect(m.createProject).not.toHaveBeenCalled();
   });
 
   it("signs out from the footer", async () => {

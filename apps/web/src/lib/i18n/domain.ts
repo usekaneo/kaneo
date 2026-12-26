@@ -29,7 +29,7 @@ export function getPriorityLabel(priority: string) {
   });
 }
 
-function toDisplayCase(value: string) {
+export function toDisplayCase(value: string) {
   return value
     .replace(/[-_]/g, " ")
     .split(" ")

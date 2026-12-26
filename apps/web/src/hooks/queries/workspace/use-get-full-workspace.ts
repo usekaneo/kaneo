@@ -1,26 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { authClient } from "@/lib/auth-client";
 
-type GetFullWorkspaceRequest = {
-  workspaceId?: string;
-  workspaceSlug?: string;
-  membersLimit?: number;
-};
-
-function useGetFullWorkspace({
-  workspaceId,
-  workspaceSlug,
-  membersLimit = 100,
-}: GetFullWorkspaceRequest) {
+function useGetFullWorkspace(workspaceId: string | undefined) {
   return useQuery({
-    queryKey: ["workspace", "full", workspaceId || workspaceSlug],
-    enabled: !!(workspaceId || workspaceSlug),
+    queryKey: ["workspace", "full", workspaceId],
+    enabled: !!workspaceId,
     queryFn: async () => {
       const { data, error } = await authClient.organization.getFullOrganization(
         {
           query: {
             organizationId: workspaceId,
-            membersLimit,
+            membersLimit: 100,
           },
         },
       );

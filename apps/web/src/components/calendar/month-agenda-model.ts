@@ -8,7 +8,7 @@ import {
 } from "date-fns";
 import type { PackableTask } from "./month-grid-model";
 
-export type AgendaDay<TTask extends PackableTask> = {
+type AgendaDay<TTask extends PackableTask> = {
   day: Date;
   tasks: TTask[];
 };

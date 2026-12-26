@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import type { BoardFilters } from "@/lib/task-filters/board-filters";
 import { taskMatchesFilters } from "@/lib/task-filters/task-matches-filters";
 import type Task from "@/types/task";
@@ -60,6 +60,22 @@ describe("toWorkspaceBoardQuery", () => {
     expect(query.dueBefore).toBe(
       new Date(2026, 9, 18, 23, 59, 59, 999).toISOString(),
     );
+  });
+
+  it("keeps week filtering on the client when the browser reports no zone", () => {
+    const options = Intl.DateTimeFormat().resolvedOptions();
+    const resolved = vi
+      .spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions")
+      .mockReturnValue({ ...options, timeZone: "" });
+    try {
+      const query = toWorkspaceBoardQuery(
+        { ...empty, project: ["p"], dueDate: ["dueThisWeek"] },
+        false,
+      );
+      expect(query).toEqual({ projectIds: "p", includeCompleted: "false" });
+    } finally {
+      resolved.mockRestore();
+    }
   });
 
   it("checks the exact week again after a zone change on the same instant", () => {

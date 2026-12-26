@@ -12,14 +12,11 @@ export function isWeekStartDay(value: number): value is WeekStartDay {
 
 export type TaskLayout = "board" | "list" | "calendar" | PluginLayoutId;
 
-export type PriorityIconStyle = "marks" | "classic";
+type PriorityIconStyle = "marks" | "classic";
 
 type UserPreferencesStore = {
   theme: "light" | "dark" | "system";
-  setTheme: (
-    theme: "light" | "dark" | "system",
-    coordinates?: { x: number; y: number },
-  ) => void;
+  setTheme: (theme: "light" | "dark" | "system") => void;
 
   viewMode: "board" | "list";
   setViewMode: (mode: "board" | "list") => void;
@@ -27,32 +24,23 @@ type UserPreferencesStore = {
   taskLayout: TaskLayout;
   setTaskLayout: (layout: TaskLayout) => void;
 
-  compactMode: boolean;
-  setCompactMode: (compact: boolean) => void;
-
   advancedSettings: boolean;
   setAdvancedSettings: (enabled: boolean) => void;
 
   showTaskNumbers: boolean;
   setShowTaskNumbers: (show: boolean) => void;
-  toggleTaskNumbers: () => void;
   showAssignees: boolean;
   setShowAssignees: (show: boolean) => void;
-  toggleAssignees: () => void;
   showDueDates: boolean;
   setShowDueDates: (show: boolean) => void;
-  toggleDueDates: () => void;
   showLabels: boolean;
   setShowLabels: (show: boolean) => void;
-  toggleLabels: () => void;
   showPriority: boolean;
   setShowPriority: (show: boolean) => void;
-  togglePriority: () => void;
   showProjectBackgrounds: boolean;
   setShowProjectBackgrounds: (show: boolean) => void;
   showTaskItemCounts: boolean;
   setShowTaskItemCounts: (show: boolean) => void;
-  toggleTaskItemCounts: () => void;
   hiddenCardFieldIds: string[];
   toggleCardFieldHidden: (fieldId: string) => void;
   resetDisplayPreferences: () => void;
@@ -75,24 +63,7 @@ export const useUserPreferencesStore = create<UserPreferencesStore>()(
   persist(
     (set) => ({
       theme: "dark",
-      setTheme: (
-        theme: "light" | "dark" | "system",
-        coordinates?: { x: number; y: number },
-      ) => {
-        if (coordinates) {
-          document.documentElement.style.setProperty(
-            "--x",
-            `${coordinates.x}%`,
-          );
-          document.documentElement.style.setProperty(
-            "--y",
-            `${coordinates.y}%`,
-          );
-        } else {
-          document.documentElement.style.removeProperty("--x");
-          document.documentElement.style.removeProperty("--y");
-        }
-
+      setTheme: (theme) => {
         if ("startViewTransition" in document) {
           document.startViewTransition(() => {
             set({ theme });
@@ -108,38 +79,24 @@ export const useUserPreferencesStore = create<UserPreferencesStore>()(
       taskLayout: "board",
       setTaskLayout: (layout) => set({ taskLayout: layout }),
 
-      compactMode: false,
-      setCompactMode: (compact) => set({ compactMode: compact }),
-
       advancedSettings: false,
       setAdvancedSettings: (enabled) => set({ advancedSettings: enabled }),
 
       showTaskNumbers: true,
       setShowTaskNumbers: (show) => set({ showTaskNumbers: show }),
-      toggleTaskNumbers: () =>
-        set((state) => ({ showTaskNumbers: !state.showTaskNumbers })),
       showAssignees: true,
       setShowAssignees: (show) => set({ showAssignees: show }),
-      toggleAssignees: () =>
-        set((state) => ({ showAssignees: !state.showAssignees })),
       showDueDates: true,
       setShowDueDates: (show) => set({ showDueDates: show }),
-      toggleDueDates: () =>
-        set((state) => ({ showDueDates: !state.showDueDates })),
       showLabels: true,
       setShowLabels: (show) => set({ showLabels: show }),
-      toggleLabels: () => set((state) => ({ showLabels: !state.showLabels })),
       showPriority: true,
       setShowPriority: (show) => set({ showPriority: show }),
-      togglePriority: () =>
-        set((state) => ({ showPriority: !state.showPriority })),
       showProjectBackgrounds: true,
       setShowProjectBackgrounds: (show) =>
         set({ showProjectBackgrounds: show }),
       showTaskItemCounts: true,
       setShowTaskItemCounts: (show) => set({ showTaskItemCounts: show }),
-      toggleTaskItemCounts: () =>
-        set((state) => ({ showTaskItemCounts: !state.showTaskItemCounts })),
       hiddenCardFieldIds: [],
       toggleCardFieldHidden: (fieldId) =>
         set((state) => ({

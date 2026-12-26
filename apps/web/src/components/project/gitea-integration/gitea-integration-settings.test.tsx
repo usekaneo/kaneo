@@ -67,8 +67,8 @@ vi.mock(
     useUpdateGiteaIntegration: () => ({ mutateAsync: vi.fn() }),
   }),
 );
-vi.mock("@/hooks/mutations/gitea-integration/use-import-gitea-issues", () => ({
-  default: () => ({ mutateAsync: m.importIssues }),
+vi.mock("@/hooks/mutations/import/use-import-issues", () => ({
+  useImportIssues: () => ({ mutateAsync: m.importIssues }),
 }));
 vi.mock(
   "@/components/project/gitea-integration/gitea-repository-picker",

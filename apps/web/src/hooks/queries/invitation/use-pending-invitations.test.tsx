@@ -88,6 +88,20 @@ describe("pending invitation polling", () => {
     expect(handleUnauthorized).not.toHaveBeenCalled();
   });
 
+  it("uses the same lowercase email as the pending invitation response", async () => {
+    auth.email = "Member@Example.test";
+    vi.mocked(getPendingInvitations).mockResolvedValue([]);
+    renderHook(usePendingInvitations, { wrapper });
+    await advance(1);
+    expect(
+      queryClient.getQueryData([
+        "invitations",
+        "pending",
+        "member@example.test",
+      ]),
+    ).toEqual([]);
+  });
+
   it("does not poll without a session email", async () => {
     auth.email = undefined;
     renderHook(usePendingInvitations, { wrapper });

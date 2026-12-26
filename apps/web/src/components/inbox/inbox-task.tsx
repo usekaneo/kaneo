@@ -7,7 +7,6 @@ import { DueDateText } from "@/components/my-work/due-date-text";
 import { Button } from "@/components/ui/button";
 import { HttpError } from "@/lib/http-error";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Timeline } from "@/components/ui/timeline";
 import useGetActivitiesByTaskId from "@/hooks/queries/activity/use-get-activities-by-task-id";
 import { useGetColumns } from "@/hooks/queries/column/use-get-columns";
 import useGetTask from "@/hooks/queries/task/use-get-task";
@@ -189,15 +188,11 @@ export function InboxTask({ taskId, workspaceId }: InboxTaskProps) {
           </p>
         ) : (
           recent.length > 0 && (
-            <Timeline>
-              {recent.map((activity, index) => (
-                <Activity
-                  key={activity.id}
-                  activity={activity}
-                  step={recent.length - index}
-                />
+            <div className="flex flex-col" data-slot="timeline">
+              {recent.map((activity) => (
+                <Activity key={activity.id} activity={activity} />
               ))}
-            </Timeline>
+            </div>
           )
         )}
         {canUpdateTasks() && (

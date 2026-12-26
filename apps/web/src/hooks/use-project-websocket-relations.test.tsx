@@ -8,10 +8,6 @@ import {
   vi,
 } from "vite-plus/test";
 
-vi.mock("@kaneo/libs", () => ({
-  windowId: "test-window-id",
-}));
-
 vi.mock("@/lib/auth-client", () => ({
   authClient: {
     useSession: () => ({ data: { user: { id: "user-1" } } }),

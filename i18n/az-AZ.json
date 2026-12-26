@@ -1211,7 +1211,9 @@
 			"configure": "Tənzimlə",
 			"done": "Hazır",
 			"turnedOffByAdmin": "Turned off by an administrator",
-			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status."
+			"tangledSectionSubtitle": "Link Tangled branches to tasks and automate task status.",
+			"loadError": "Bu inteqrasiyanı yükləmək alınmadı.",
+			"retry": "Yenidən cəhd et"
 		},
 		"projectVisibility": {
 			"pageTitle": "Layihənin görünürlüğü",
@@ -2490,7 +2492,6 @@
 			},
 			"optional": "İstəyə bağlı",
 			"postWhen": "Bu hallarda paylaş",
-			"retry": "Yenidən cəhd et",
 			"saveChanges": "Dəyişiklikləri yadda saxla",
 			"savedUrlPlaceholder": "Yadda saxlanılıb. Əvəzləmək üçün yeni URL yapışdırın.",
 			"webhookUrlLabel": "Webhook URL-i"
@@ -2518,14 +2519,12 @@
 			"importTitle": "Açıq məsələləri idxal et",
 			"issuesSection": "Məsələlər",
 			"lastImport": "Son idxal: {{imported}} yaradıldı, {{updated}} yeniləndi, {{skipped}} buraxıldı.",
-			"loadError": "Bu inteqrasiyanı yükləmək alınmadı.",
 			"pausedHint": "Sinxronlaşdırma dayandırılıb. Davam etdirmək üçün yenidən qoşun.",
 			"projectSection": "Layihə",
 			"reconnect": "Yenidən qoş",
 			"repositoryPathInvalid": "Repozitoriyanı owner/name formatında daxil edin.",
 			"repositoryPathLabel": "Repozitoriya",
 			"repositorySection": "Repozitoriya",
-			"retry": "Yenidən cəhd et",
 			"saveToken": "Giriş nişanını yadda saxla",
 			"showSecret": "Sirri göstər",
 			"signInDescription": "Layihəni və onun məsələlərini oxuya bilən giriş nişanından istifadə edin.",
@@ -4012,6 +4011,8 @@
 		},
 		"pageTitle": "Dəvətlər",
 		"pendingInvitations": "Gözləyən dəvətlər",
+		"accept": "Qəbul et",
+		"decline": "Rədd et",
 		"acceptSubtitle": "İş sahələrinə qoşulmaq üçün dəvətləri qəbul edin",
 		"noPendingTitle": "Gözləyən dəvət yoxdur",
 		"noPendingDescription": "Hazırda gözləyən iş sahəsi dəvətiniz yoxdur.",

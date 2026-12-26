@@ -50,7 +50,7 @@ async function createFixture(t, webSource) {
 
   const scriptsDir = path.join(root, "scripts/i18n");
   await mkdir(scriptsDir, { recursive: true });
-  for (const name of ["report.mjs", "shared.mjs"]) {
+  for (const name of ["check.mjs", "report.mjs", "shared.mjs"]) {
     await copyFile(new URL(name, import.meta.url), path.join(scriptsDir, name));
   }
   return root;
@@ -79,6 +79,33 @@ const webSource = 't("web:welcome");\nt("web:taskCount", { count: 2 });';
 const dynamicSource =
   'const key = ["mobile", "home.title"].join(":");\nt(key);';
 
+test("check --fix adds missing keys and still fails for remaining extra keys", async (t) => {
+  const root = await createFixture(t, webSource);
+  const file = path.join(root, "i18n/pl-PL.json");
+  const locale = JSON.parse(catalogs["i18n/pl-PL.json"]);
+  delete locale.web.taskCount_few;
+  locale.web.unused = "Nie usuwaj";
+  await writeFile(file, JSON.stringify(locale));
+
+  const check = () =>
+    spawnSync(process.execPath, ["scripts/i18n/check.mjs", "--fix"], {
+      cwd: root,
+      encoding: "utf8",
+    });
+  const result = check();
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stdout, /web:unused/u);
+  const updated = JSON.parse(await readFile(file, "utf8"));
+  assert.equal(updated.web.unused, locale.web.unused);
+  assert.equal(updated.web.taskCount_few, locale.web.taskCount_other);
+
+  delete updated.web.unused;
+  delete updated.web.welcome;
+  await writeFile(file, JSON.stringify(updated));
+  assert.equal(check().status, 0);
+  assert.equal(JSON.parse(await readFile(file, "utf8")).web.welcome, "Welcome");
+});
+
 test("reports keys without a detected web reference as advisory", async (t) => {
   const root = await createFixture(t, webSource);
   const result = runReport(root);
@@ -96,6 +123,20 @@ test("reports keys without a detected web reference as advisory", async (t) => {
       "    - web:welcome\n",
   );
   await assertCatalogsUnchanged(root);
+});
+
+test("test fixtures do not count as calls in the shipped app", async (t) => {
+  const root = await createFixture(t, webSource);
+  for (const name of ["example.test.ts", "example.spec.tsx"]) {
+    await writeFile(
+      path.join(root, "apps/web/src", name),
+      't("web:fakeKey"); t("mobile:home.title"); t(testKey);',
+    );
+  }
+  const result = runReport(root);
+  assert.equal(result.status, 0, result.stdout);
+  assert.match(result.stdout, /mobile:home.title/u);
+  assert.doesNotMatch(result.stdout, /fakeKey|testKey/u);
 });
 
 for (const { name, source, diagnostic } of [

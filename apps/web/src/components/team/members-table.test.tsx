@@ -117,7 +117,7 @@ vi.mock("@/hooks/use-workspace-permission", () => ({
 }));
 
 vi.mock("../providers/auth-provider/hooks/use-auth", () => ({
-  useAuth: () => ({ user: { id: "current-user" } }),
+  default: () => ({ user: { id: "current-user" } }),
 }));
 
 beforeEach(() => {

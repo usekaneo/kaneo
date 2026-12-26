@@ -1,7 +1,7 @@
 import { client } from "@kaneo/libs";
 
 import { HttpError } from "@/lib/http-error";
-export type InvitationDetails = {
+type InvitationDetails = {
   id: string;
   email: string;
   workspaceName: string;
@@ -11,7 +11,7 @@ export type InvitationDetails = {
   expired: boolean;
 };
 
-export type GetInvitationDetailsResponse = {
+type GetInvitationDetailsResponse = {
   valid: boolean;
   invitation?: InvitationDetails;
   error?: string;

@@ -14,6 +14,7 @@ import {
   it,
   vi,
 } from "vite-plus/test";
+import { toast } from "@/lib/toast";
 import queryClient from "@/query-client";
 import { Route } from "./accept.$inviteId";
 
@@ -91,6 +92,7 @@ beforeEach(() => {
     error: null,
   });
   m.signOut.mockResolvedValue({});
+  m.setActive.mockResolvedValue({ error: null });
 });
 afterEach(() => {
   cleanup();
@@ -165,9 +167,29 @@ describe("signed-in invitee", () => {
     expect(m.setActive).toHaveBeenCalledWith({ organizationId: "workspace-1" });
   });
 
-  it("refreshes only the recipient's pending invitations after joining by link", async () => {
+  it("does not navigate to a workspace that failed to activate", async () => {
     m.session = {
       data: { user: { email: invitation.email, name: "Invitee" } },
+      isPending: false,
+    };
+    m.setActive.mockResolvedValue({
+      error: { message: "Workspace unavailable" },
+    });
+    render(<AcceptInvitation />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "auth:invitation.join" }),
+    );
+    await waitFor(() => expect(m.setActive).toHaveBeenCalled());
+    expect(m.navigate).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith("Workspace unavailable");
+  });
+
+  it("refreshes only the recipient's pending invitations after joining by link", async () => {
+    m.session = {
+      data: {
+        user: { email: invitation.email.toUpperCase(), name: "Invitee" },
+      },
       isPending: false,
     };
     const queryKey = ["invitations", "pending", invitation.email];

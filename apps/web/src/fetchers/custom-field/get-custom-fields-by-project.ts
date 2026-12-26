@@ -1,8 +1,6 @@
 import { client } from "@kaneo/libs";
-import {
-  isStringList,
-  requireRecordList,
-} from "@/fetchers/require-record-list";
+import { requireRecordList } from "@/fetchers/require-record-list";
+import { isStringList } from "@/lib/value-guards";
 import { HttpError } from "@/lib/http-error";
 
 async function getCustomFieldsByProject({ projectId }: { projectId: string }) {

@@ -14,8 +14,6 @@ import {
   parseWorkspaceBoardScope,
 } from "./workspace-board-scope";
 
-export type WorkspaceTaskView = ReturnType<typeof useWorkspaceTaskView>;
-
 /**
  * Filters, the server query they translate to, the merged board and the
  * filter subjects for one workspace, or every workspace of the user. The

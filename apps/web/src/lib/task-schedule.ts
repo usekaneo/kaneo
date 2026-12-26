@@ -12,7 +12,7 @@ export type SchedulableTask = {
   dueDateTimeZone?: string | null;
 };
 
-export type Scheduled<TTask> = TTask & {
+type Scheduled<TTask> = TTask & {
   scheduleStart: Date;
   scheduleEnd: Date;
 };

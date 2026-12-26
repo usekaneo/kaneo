@@ -30,7 +30,6 @@ vi.mock("@/lib/auth-client", () => ({
     }),
   },
 }));
-vi.mock("@kaneo/libs", () => ({ windowId: "local-test" }));
 
 class TestSocket {
   static OPEN = 1;

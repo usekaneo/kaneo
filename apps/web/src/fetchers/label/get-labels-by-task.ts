@@ -4,7 +4,7 @@ import type { InferRequestType } from "hono/client";
 import { HttpError } from "@/lib/http-error";
 import { isLabel } from "./is-label";
 
-export type GetLabelsByTaskRequest = InferRequestType<
+type GetLabelsByTaskRequest = InferRequestType<
   (typeof client)["label"]["task"][":taskId"]["$get"]
 >["param"];
 

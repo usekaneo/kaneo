@@ -10,16 +10,14 @@ export function patchBoardTask(
 ) {
   const patch = boundBoardDescription(update);
   const isTask = (task: Task) => task.id === taskId;
-  const sourceIndex = board.columns.findIndex((column) =>
-    column.tasks.some(isTask),
-  );
+  const source = board.columns.find((column) => column.tasks.some(isTask));
   const existing =
-    board.columns[sourceIndex]?.tasks.find(isTask) ??
+    source?.tasks.find(isTask) ??
     board.plannedTasks.find(isTask) ??
     board.archivedTasks.find(isTask);
-  const belongs = patch && patch.projectId === board.id;
+  if (!existing && (!patch?.id || patch.projectId !== board.id)) return board;
   const task =
-    belongs && patch
+    patch && patch.projectId === board.id
       ? ({
           ...existing,
           ...patch,
@@ -29,38 +27,60 @@ export function patchBoardTask(
               : (existing?.assigneeId ?? null),
         } as Task)
       : undefined;
-  const columns = board.columns.map((column) => ({
-    ...column,
-    tasks: column.tasks.filter((task) => task.id !== taskId),
-  }));
-  const plannedTasks = board.plannedTasks.filter((task) => task.id !== taskId);
-  const archivedTasks = board.archivedTasks.filter(
-    (task) => task.id !== taskId,
-  );
+
+  let target:
+    | ProjectWithTasks["columns"][number]
+    | "planned"
+    | "archived"
+    | undefined;
   if (task) {
-    let target: Task[];
     if (task.status === "planned" || task.status === "archived") {
-      target = task.status === "planned" ? plannedTasks : archivedTasks;
+      target = task.status;
       task.columnId = null;
     } else if (
       patch?.columnId === undefined &&
-      sourceIndex !== -1 &&
-      columns[sourceIndex].slug === task.status
+      source &&
+      (patch?.status === undefined || source.slug === task.status)
     ) {
-      // Partial edits have no column ID. The cached bucket is already exact.
-      target = columns[sourceIndex].tasks;
+      // A partial edit keeps its column, even when multiple columns share a slug.
+      target = source;
     } else {
-      const matches = columns.filter(
+      const matches = board.columns.filter(
         (column) =>
           column.slug === task.status &&
           (patch?.columnId == null || column.columnId === patch.columnId),
       );
       if (matches.length !== 1) return null;
-      target = matches[0].tasks;
-      if (patch?.columnId === undefined) task.columnId = matches[0].columnId;
+      target = matches[0];
+      if (patch?.columnId === undefined) task.columnId = target.columnId;
     }
-    target.push(task);
-    target.sort((left, right) => (left.position ?? 0) - (right.position ?? 0));
   }
-  return { ...board, columns, plannedTasks, archivedTasks };
+
+  function updateList(tasks: Task[], destination: boolean) {
+    const index = tasks.findIndex(isTask);
+    if (index === -1 && !destination) return tasks;
+    const next = tasks.filter((item) => item.id !== taskId);
+    if (destination && task) {
+      // A field edit must preserve the order of tasks with equal positions.
+      if (index !== -1 && tasks[index].position === task.position) {
+        next.splice(index, 0, task);
+      } else {
+        next.push(task);
+        next.sort(
+          (left, right) => (left.position ?? 0) - (right.position ?? 0),
+        );
+      }
+    }
+    return next;
+  }
+
+  return {
+    ...board,
+    columns: board.columns.map((column) => {
+      const tasks = updateList(column.tasks, column === target);
+      return tasks === column.tasks ? column : { ...column, tasks };
+    }),
+    plannedTasks: updateList(board.plannedTasks, target === "planned"),
+    archivedTasks: updateList(board.archivedTasks, target === "archived"),
+  };
 }

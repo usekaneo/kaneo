@@ -26,7 +26,7 @@ import { toast } from "@/lib/toast";
 
 type ProfileSetupStep = "profile" | "success";
 
-export type ProfileFormValues = {
+type ProfileFormValues = {
   name: string;
 };
 

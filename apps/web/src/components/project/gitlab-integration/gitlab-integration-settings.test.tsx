@@ -70,12 +70,9 @@ vi.mock(
     useUpdateGitlabIntegration: () => ({ mutateAsync: vi.fn() }),
   }),
 );
-vi.mock(
-  "@/hooks/mutations/gitlab-integration/use-import-gitlab-issues",
-  () => ({
-    default: () => ({ mutateAsync: m.importIssues }),
-  }),
-);
+vi.mock("@/hooks/mutations/import/use-import-issues", () => ({
+  useImportIssues: () => ({ mutateAsync: m.importIssues }),
+}));
 vi.mock("./gitlab-project-picker", () => ({
   GitlabProjectPicker: () => null,
 }));
@@ -157,7 +154,9 @@ describe("GitLab setup", () => {
     render(<GitlabIntegrationSettings projectId="project" />);
     expect(screen.getByText("Unavailable")).toBeInTheDocument();
     fireEvent.click(
-      screen.getByRole("button", { name: "settings:codeHosting.retry" }),
+      screen.getByRole("button", {
+        name: "settings:projectIntegrations.retry",
+      }),
     );
     expect(m.refetch).toHaveBeenCalled();
   });

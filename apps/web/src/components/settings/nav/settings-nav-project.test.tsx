@@ -13,8 +13,6 @@ vi.mock("@tanstack/react-router", () => ({
   ),
 }));
 
-vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
-
 const [project] = buildSettingsNav({
   t: (key) => key,
   billingEnabled: false,

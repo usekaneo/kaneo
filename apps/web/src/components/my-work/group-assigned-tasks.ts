@@ -3,7 +3,7 @@ import { displayDueDate } from "@/lib/display-due-date";
 import { calendarDay } from "@/lib/calendar-day";
 import { DUE_BUCKETS, type DueBucket, getDueBucket } from "./due-bucket";
 
-export type AssignedTaskGroup = {
+type AssignedTaskGroup = {
   id: string;
   // Set for due-date groups; project groups are labelled by `title`.
   bucket?: DueBucket;

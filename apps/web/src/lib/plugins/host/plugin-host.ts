@@ -52,7 +52,7 @@ function usePluginNavigate(): (to: string) => void {
   return useCallback((to: string) => void navigate({ to }), [navigate]);
 }
 
-export const pluginHost: PluginHost = {
+const pluginHost: PluginHost = {
   usePlugin: usePluginScope,
   usePluginApi,
   useKaneoApi,

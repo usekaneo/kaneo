@@ -1,5 +1,5 @@
 import { client } from "@kaneo/libs";
-import { isStringList } from "@/fetchers/require-record-list";
+import { isStringList } from "@/lib/value-guards";
 import { HttpError } from "@/lib/http-error";
 
 export async function getAdminWorkspaceRoles(workspaceId: string) {

@@ -1,34 +1,23 @@
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { useUserPreferencesStore } from "@/store/user-preferences";
+import { ResolvedTheme } from "./resolved-theme";
 
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const { theme } = useUserPreferencesStore();
+export function ThemeProvider({ children }: { children: ReactNode }) {
+  const preference = useUserPreferencesStore((state) => state.theme);
+  const dark = useMediaQuery(
+    preference === "system" ? "(prefers-color-scheme: dark)" : null,
+  );
+  const theme =
+    preference === "system" ? (dark ? "dark" : "light") : preference;
 
   useEffect(() => {
     const root = document.documentElement;
     root.classList.remove("light", "dark");
-
-    if (theme === "system") {
-      const systemTheme = window.matchMedia("(prefers-color-scheme: dark)")
-        .matches
-        ? "dark"
-        : "light";
-      root.classList.add(systemTheme);
-    } else {
-      root.classList.add(theme);
-    }
-
-    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-    const handleChange = (e: MediaQueryListEvent) => {
-      if (theme === "system") {
-        root.classList.remove("light", "dark");
-        root.classList.add(e.matches ? "dark" : "light");
-      }
-    };
-
-    mediaQuery.addEventListener("change", handleChange);
-    return () => mediaQuery.removeEventListener("change", handleChange);
+    root.classList.add(theme);
   }, [theme]);
 
-  return <>{children}</>;
+  return (
+    <ResolvedTheme.Provider value={theme}>{children}</ResolvedTheme.Provider>
+  );
 }

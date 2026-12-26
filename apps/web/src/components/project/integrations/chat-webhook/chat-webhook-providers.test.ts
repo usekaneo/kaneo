@@ -44,18 +44,13 @@ describe("chat webhook providers", () => {
     ).toBe(true);
   });
 
-  it("only clears the Mattermost channel with null", () => {
-    expect(slackChatProvider.emptyChannelName).toBeUndefined();
-    expect(discordChatProvider.emptyChannelName).toBeUndefined();
-    expect(mattermostChatProvider.emptyChannelName).toBeNull();
-  });
-
   it("points every provider at its own copy", () => {
     for (const [provider, namespace] of [
       [slackChatProvider, "slackIntegration"],
       [discordChatProvider, "discordIntegration"],
       [mattermostChatProvider, "mattermostIntegration"],
     ] as const) {
+      expect(namespace).toBe(`${provider.id}Integration`);
       for (const key of Object.values(provider.keys)) {
         expect(key.startsWith(`settings:${namespace}.`)).toBe(true);
       }

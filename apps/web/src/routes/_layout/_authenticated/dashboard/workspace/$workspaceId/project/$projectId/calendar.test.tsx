@@ -88,7 +88,10 @@ vi.mock("@/hooks/queries/task-relation/use-get-project-task-relations", () => ({
     isError: state.relationsError,
   }),
 }));
-vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => state.mobile }));
+vi.mock("@/hooks/use-media-query", () => ({
+  MOBILE_QUERY: "mobile",
+  useMediaQuery: () => state.mobile,
+}));
 vi.mock("@/store/user-preferences", () => ({
   useUserPreferencesStore: (
     selector: (value: { weekStartsOn: number }) => unknown,

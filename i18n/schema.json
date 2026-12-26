@@ -8046,6 +8046,12 @@
 						},
 						"done": {
 							"type": "string"
+						},
+						"loadError": {
+							"type": "string"
+						},
+						"retry": {
+							"type": "string"
 						}
 					},
 					"required": [
@@ -8076,7 +8082,9 @@
 						"statusPaused",
 						"connect",
 						"configure",
-						"done"
+						"done",
+						"loadError",
+						"retry"
 					]
 				},
 				"projectVisibility": {
@@ -10687,9 +10695,6 @@
 						},
 						"disconnectDescription": {
 							"type": "string"
-						},
-						"retry": {
-							"type": "string"
 						}
 					},
 					"required": [
@@ -10707,8 +10712,7 @@
 						"disconnect",
 						"disconnecting",
 						"disconnectTitle",
-						"disconnectDescription",
-						"retry"
+						"disconnectDescription"
 					]
 				},
 				"codeHosting": {
@@ -10781,9 +10785,6 @@
 						"lastImport": {
 							"type": "string"
 						},
-						"loadError": {
-							"type": "string"
-						},
 						"pausedHint": {
 							"type": "string"
 						},
@@ -10800,9 +10801,6 @@
 							"type": "string"
 						},
 						"repositorySection": {
-							"type": "string"
-						},
-						"retry": {
 							"type": "string"
 						},
 						"saveToken": {
@@ -10856,14 +10854,12 @@
 						"importing",
 						"issuesSection",
 						"lastImport",
-						"loadError",
 						"pausedHint",
 						"projectSection",
 						"reconnect",
 						"repositoryPathInvalid",
 						"repositoryPathLabel",
 						"repositorySection",
-						"retry",
 						"saveToken",
 						"showSecret",
 						"signInDescription",
@@ -13856,6 +13852,19 @@
 						"addDescription": {
 							"type": "string"
 						},
+						"description": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"showMore": {
+									"type": "string"
+								},
+								"collapse": {
+									"type": "string"
+								}
+							},
+							"required": ["showMore", "collapse"]
+						},
 						"editor": {
 							"type": "object",
 							"additionalProperties": false,
@@ -14288,6 +14297,7 @@
 						"openInFullPage",
 						"titlePlaceholder",
 						"addDescription",
+						"description",
 						"editor"
 					]
 				},
@@ -16731,6 +16741,12 @@
 				"pendingInvitations": {
 					"type": "string"
 				},
+				"accept": {
+					"type": "string"
+				},
+				"decline": {
+					"type": "string"
+				},
 				"acceptSubtitle": {
 					"type": "string"
 				},
@@ -16791,6 +16807,8 @@
 				"email",
 				"pageTitle",
 				"pendingInvitations",
+				"accept",
+				"decline",
 				"acceptSubtitle",
 				"noPendingTitle",
 				"noPendingDescription",

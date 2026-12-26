@@ -1,13 +1,12 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Building2, SquarePlusIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import PageTitle from "@/components/page-title";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import useCreateWorkspace from "@/hooks/queries/workspace/use-create-workspace";
-import { authClient } from "@/lib/auth-client";
 import { toast } from "@/lib/toast";
 
 export const Route = createFileRoute(
@@ -20,30 +19,17 @@ function RouteComponent() {
   const { t } = useTranslation();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { mutateAsync } = useCreateWorkspace();
 
-  useEffect(() => {
-    if (inputRef.current) {
-      setTimeout(() => {
-        inputRef.current?.focus();
-      }, 100);
-    }
-  }, []);
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || isSubmitting) return;
 
     setIsSubmitting(true);
     try {
       const createdWorkspace = await mutateAsync({ name, description });
-
-      await authClient.organization.setActive({
-        organizationId: createdWorkspace.id,
-      });
 
       await navigate({
         to: "/dashboard/workspace/$workspaceId",
@@ -91,10 +77,10 @@ function RouteComponent() {
                       htmlFor="workspace-name"
                       className="block text-sm font-medium text-foreground mb-2"
                     >
-                      Workspace Name
+                      {t("workspace:create.nameLabel")}
                     </label>
                     <Input
-                      ref={inputRef}
+                      autoFocus
                       id="workspace-name"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
