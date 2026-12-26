@@ -75,6 +75,7 @@ type CommentEditorProps = {
   ensureTaskId?: () => Promise<string | null>;
   uploadAsset?: (
     file: File,
+    signal: AbortSignal,
   ) => Promise<Awaited<ReturnType<typeof uploadTaskImage>>>;
   showQuickAttachButton?: boolean;
   onAttachActionChange?: (attach: (() => void) | null) => void;

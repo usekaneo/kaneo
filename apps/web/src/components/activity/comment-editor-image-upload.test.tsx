@@ -148,6 +148,58 @@ beforeEach(() => {
 });
 
 describe("CommentEditor image upload insertion", () => {
+  it("shares the four upload slots and insertion order across rapid selections", async () => {
+    const finish: Array<() => void> = [];
+    uploadMock.mockImplementation(async ({ file }) => {
+      await new Promise<void>((resolve) => finish.push(resolve));
+      return { ...asset, url: `/api/asset/${file.name}`, filename: file.name };
+    });
+    render(<CommentEditor taskId="task-1" onChange={vi.fn()} />);
+    await waitFor(() => expect(latestEditor()).toBeDefined());
+    const editor = latestEditor();
+    for (const names of [
+      ["a", "b", "c"],
+      ["d", "e"],
+    ]) {
+      const files = names.map(
+        (name) => new File(["bytes"], name + ".png", { type: "image/png" }),
+      );
+      fireEvent.paste(editor.view.dom, {
+        clipboardData: { files, getData: () => "" },
+      });
+    }
+    expect(uploadMock).toHaveBeenCalledTimes(4);
+    await act(async () => finish[3]());
+    expect(uploadMock).toHaveBeenCalledTimes(5);
+    await act(async () => finish[4]());
+    expect(editor.getHTML()).not.toContain("d.png");
+    await act(async () => {
+      finish[0]();
+      finish[2]();
+      finish[1]();
+    });
+    expect(editor.getHTML()).toMatch(/a\.png.*b\.png.*c\.png.*d\.png.*e\.png/);
+  });
+
+  it("inserts completed files while a later file is still uploading", async () => {
+    const finish = deferredUpload();
+    uploadMock.mockResolvedValueOnce({ ...asset, url: "/api/asset/first.png" });
+    render(<CommentEditor taskId="task-1" onChange={vi.fn()} />);
+    await waitFor(() => expect(latestEditor()).toBeDefined());
+    const editor = latestEditor();
+    const files = ["first.png", "slow.png"].map(
+      (name) => new File(["bytes"], name, { type: "image/png" }),
+    );
+    fireEvent.paste(editor.view.dom, {
+      clipboardData: { files, getData: () => "" },
+    });
+    await act(async () => {});
+    expect(editor.getHTML()).toContain("/api/asset/first.png");
+    expect(editor.getHTML()).not.toContain(asset.url);
+    await act(async () => finish());
+    expect(editor.getHTML()).toContain(asset.url);
+  });
+
   it.each(["paste", "picker", "drop"])(
     "keeps %s order for PDFs and images and names the failed file",
     async (source) => {
