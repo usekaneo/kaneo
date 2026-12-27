@@ -43,8 +43,11 @@ import { api } from "@/lib/api/endpoints";
 import { ticketId } from "@/lib/format";
 import { useMembers } from "@/lib/hooks";
 import { loadAssetImage } from "@/lib/load-asset-image";
-import { createTaskEventHandler } from "@/lib/project-events";
-import { useAction } from "@/lib/query";
+import {
+  createTaskEventHandler,
+  refreshProjectQuery,
+} from "@/lib/project-events";
+import { qk, useAction } from "@/lib/query";
 import { useRealtime } from "@/lib/realtime";
 import { sessionStore, useRequiredSession } from "@/lib/session";
 import { createTaskImageCache } from "@/lib/task-image-cache";
@@ -94,7 +97,9 @@ export default function TaskScreen() {
 
   useRealtime(
     task ? `api/ws/${task.projectId}` : null,
-    createTaskEventHandler(taskId, detail.refetch, extras.refetch),
+    createTaskEventHandler(taskId, detail.refetch, () =>
+      refreshProjectQuery(client, qk.taskExtras(taskId)),
+    ),
   );
 
   if (detail.isLoading) {

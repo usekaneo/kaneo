@@ -1,8 +1,10 @@
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import {
   createBoardEventHandler,
   createTaskEventHandler,
+  refreshProjectQuery,
 } from "./project-events";
 
 beforeEach(() => {
@@ -45,6 +47,7 @@ it("keeps the board deadline when extras change during a burst", () => {
   vi.advanceTimersByTime(399);
   board({ type: "COMMENT_UPDATED", taskId: "a" });
   board({ type: "TASK_CUSTOM_FIELD_UPDATED", taskId: "b" });
+  board({ type: "COMMENT_UPDATED", taskId: "a" }, true);
   expect(reload).not.toHaveBeenCalled();
   vi.advanceTimersByTime(1);
   expect(reload).toHaveBeenCalledOnce();
@@ -84,4 +87,33 @@ it("reloads the board but leaves another task's queries alone", () => {
   expect(reload).toHaveBeenCalledOnce();
   expect(detail).not.toHaveBeenCalled();
   expect(extras).not.toHaveBeenCalled();
+});
+
+it("catches up on the first comment after a reconnect", () => {
+  const { board, task, reload, detail, extras } = setup();
+  board({ type: "TASK_UPDATED", taskId: "a" });
+  vi.advanceTimersByTime(400);
+  expect(reload).toHaveBeenCalledOnce();
+  const event = { type: "COMMENT_UPDATED", taskId: "b" };
+  board(event, true);
+  task(event, true);
+  vi.advanceTimersByTime(400);
+  expect(reload).toHaveBeenCalledTimes(2);
+  expect(detail).toHaveBeenCalledOnce();
+  expect(extras).toHaveBeenCalledOnce();
+});
+
+it("replaces a pending initial read that predates an event", async () => {
+  const client = new QueryClient();
+  const queryKey = ["board", "p"];
+  const queryFn = vi.fn().mockResolvedValueOnce("old").mockResolvedValue("new");
+  const observer = new QueryObserver(client, { queryKey, queryFn });
+  const stop = observer.subscribe(() => {});
+  try {
+    await refreshProjectQuery(client, queryKey);
+    expect(observer.getCurrentResult().data).toBe("new");
+  } finally {
+    stop();
+    client.clear();
+  }
 });

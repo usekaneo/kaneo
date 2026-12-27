@@ -60,7 +60,10 @@ import {
   useWorkspaceLabels,
   useWorkspaces,
 } from "@/lib/hooks";
-import { createBoardEventHandler } from "@/lib/project-events";
+import {
+  createBoardEventHandler,
+  refreshProjectQuery,
+} from "@/lib/project-events";
 import { qk, useAction } from "@/lib/query";
 import { useRealtime } from "@/lib/realtime";
 import { useRequiredSession } from "@/lib/session";
@@ -111,7 +114,7 @@ export default function BoardScreen() {
   const onBoardEvent = useMemo(
     () =>
       createBoardEventHandler(
-        () => void client.invalidateQueries({ queryKey: qk.board(projectId) }),
+        () => void refreshProjectQuery(client, qk.board(projectId)),
       ),
     [client, projectId],
   );
