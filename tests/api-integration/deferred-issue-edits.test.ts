@@ -165,24 +165,25 @@ it("durably acknowledges an orphaned delivery and later recovers every changed f
       name: "repo",
       full_name: "owner/repo",
     },
-  }).then(
-    () => null,
-    (error: unknown) => error,
-  );
+  });
+  const now = Date.now;
+  const clock = vi.spyOn(Date, "now");
   try {
-    // Let PostgreSQL record the delivery before expiring the confirmation wait.
-    await vi.waitFor(
+    const observed = vi.waitFor(
       async () => {
         const stamp = (await metadata(link.id)).lastSync.title;
         expect(stamp.outbound[0].observedUpdatedAt).toBe(version);
+        // Jump past confirmation only once the write is durable. Keep time moving.
+        clock.mockImplementation(() => now() + 60_000);
       },
       { timeout: 3000 },
     );
-    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 5_001 });
-    expect(await delivery).toBeNull();
+    const results = await Promise.allSettled([delivery, observed]);
+    for (const result of results) {
+      if (result.status === "rejected") throw result.reason;
+    }
   } finally {
-    vi.useRealTimers();
-    await delivery;
+    clock.mockRestore();
   }
   const queued = await metadata(link.id);
   expect(queued.deferredIssueEdit.fields).toEqual(["title", "description"]);
