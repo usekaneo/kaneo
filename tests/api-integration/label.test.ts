@@ -16,6 +16,74 @@ describe("API integration: labels", () => {
     await resetTestDatabase();
   });
 
+  it("can list just the workspace definitions, including pending deletions", async () => {
+    const { user, workspace } = await createWorkspaceMember({ role: "admin" });
+    const { workspace: other } = await createWorkspaceMember();
+    const { project } = await createProjectFixture({
+      workspaceId: workspace.id,
+    });
+    const task = await insertFixture(schema.taskTable, {
+      projectId: project.id,
+      title: "Labeled task",
+    });
+    const shared = { workspaceId: workspace.id, name: "Bug", color: "red" };
+    const pending = new Date();
+    await db.insert(schema.labelTable).values([
+      { ...shared, id: "definition" },
+      { ...shared, id: "pending", name: "Old", deletionStartedAt: pending },
+      {
+        ...shared,
+        id: "copy",
+        taskId: task.id,
+        workspaceLabelId: "definition",
+      },
+      { ...shared, id: "imported", taskId: task.id, name: "Provider only" },
+      { ...shared, id: "foreign", workspaceId: other.id },
+    ]);
+
+    mockAuthenticatedSession(user);
+    const { app } = createApp();
+    const path = `/api/label/workspace/${workspace.id}`;
+    const list = async (query: string) => {
+      const response = await app.request(path + query);
+      expect(response.status).toBe(200);
+      const rows = (await response.json()) as {
+        id: string;
+        taskId: string | null;
+      }[];
+      return rows.sort((a, b) => a.id.localeCompare(b.id));
+    };
+
+    const all = await list("");
+    expect(all.map((row) => row.id)).toEqual([
+      "copy",
+      "definition",
+      "imported",
+      "pending",
+    ]);
+    expect(await list("?definitionsOnly=false")).toEqual(all);
+    const definitions = await list("?definitionsOnly=true");
+    expect(definitions).toEqual(all.filter((row) => row.taskId === null));
+    expect(definitions).toMatchObject([
+      { id: "definition", deletionStartedAt: null },
+      { id: "pending", deletionStartedAt: pending.toISOString() },
+    ]);
+    expect(
+      (await app.request("/api/label/pending", { method: "DELETE" })).status,
+    ).toBe(200);
+    expect(await list("?definitionsOnly=true")).toEqual([definitions[0]]);
+    expect((await app.request(`${path}?definitionsOnly=invalid`)).status).toBe(
+      400,
+    );
+    expect(
+      (
+        await app.request(
+          `/api/label/workspace/${other.id}?definitionsOnly=true`,
+        )
+      ).status,
+    ).toBe(404);
+  });
+
   it("reserves workspace label changes for users with full project access", async () => {
     const { user, workspace } = await createWorkspaceMember({ role: "admin" });
     await db.insert(schema.workspaceMemberAccessTable).values({
@@ -31,6 +99,10 @@ describe("API integration: labels", () => {
 
     mockAuthenticatedSession(user);
     const { app } = createApp();
+    const definitions = await app.request(
+      `/api/label/workspace/${workspace.id}?definitionsOnly=true`,
+    );
+    expect(await definitions.json()).toMatchObject([{ id: label.id }]);
     const path = `/api/label/${label.id}`;
     const update = {
       method: "PUT",

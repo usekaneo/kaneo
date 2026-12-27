@@ -112,8 +112,10 @@ describe("user WebSocket lifecycle", () => {
   it("restarts a pending calendar label request and keeps the cached catalog visible", async () => {
     const untouched = ["labels", "other", "calendar", "project"];
     const catalog = ["labels", "workspace"];
+    const definitions = [...catalog, "definitions"];
     cache.setQueryData(untouched, ["unchanged"]);
     cache.setQueryData(catalog, ["previous"]);
+    cache.setQueryData(definitions, ["previous definition"]);
     const queryFn = vi
       .fn()
       .mockImplementationOnce(() => new Promise(() => {}))
@@ -132,6 +134,8 @@ describe("user WebSocket lifecycle", () => {
     expect(queryFn).toHaveBeenCalledTimes(2);
     expect(cache.getQueryState(catalog)?.isInvalidated).toBe(true);
     expect(cache.getQueryData(catalog)).toEqual(["previous"]);
+    expect(cache.getQueryState(definitions)?.isInvalidated).toBe(true);
+    expect(cache.getQueryData(definitions)).toEqual(["previous definition"]);
     expect(cache.getQueryState(untouched)?.isInvalidated).toBe(false);
     expect(observer.getCurrentResult().data).toEqual(["latest"]);
     unsubscribe();

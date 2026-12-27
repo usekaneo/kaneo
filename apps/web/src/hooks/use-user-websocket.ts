@@ -9,6 +9,7 @@ import {
   evictWorkspaceCache,
 } from "@/lib/evict-workspace-cache";
 import { authClient } from "@/lib/auth-client";
+import { invalidateLabels } from "@/lib/invalidate-labels";
 import { reconcileProjectAccess } from "@/lib/reconcile-project-access";
 import { refreshParentIndicators } from "@/lib/refresh-parent-indicators";
 
@@ -202,15 +203,7 @@ export function useUserWebSocket() {
             typeof message.workspaceId === "string" &&
             message.workspaceId
           ) {
-            const queryKey = ["labels", message.workspaceId];
-            // Calendar pickers share the workspace prefix. Invalidation alone
-            // would reuse initial requests started before the label changed.
-            void queryClient.resetQueries({
-              queryKey,
-              predicate: ({ state }) =>
-                state.fetchStatus === "fetching" && state.data === undefined,
-            });
-            void queryClient.invalidateQueries({ queryKey });
+            invalidateLabels(queryClient, message.workspaceId);
           }
           if (message.type === "NOTIFICATION_CREATED") {
             queryClient.invalidateQueries({ queryKey: ["notifications"] });

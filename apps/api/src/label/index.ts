@@ -31,6 +31,7 @@ import {
   taskIdParam,
   updateLabelBody,
   workspaceIdParam,
+  workspaceLabelsQuery,
 } from "./schema";
 
 const getTaskLabelsRoute = createRoute({
@@ -58,14 +59,15 @@ const getWorkspaceLabelsRoute = createRoute({
   path: "/workspace/{workspaceId}",
   tags: ["Labels"],
   summary: "Get workspace labels",
-  description: "Get all labels for a specific workspace",
+  description: "List workspace label definitions and visible task assignments.",
   middleware: [
     workspaceAccess.fromParam(),
     requireWorkspacePermission({ label: ["read"] }),
   ] as const,
-  request: { params: workspaceIdParam },
+  request: { params: workspaceIdParam, query: workspaceLabelsQuery },
   responses: {
     200: jsonResponse("List of labels in the workspace", labelListSchema),
+    400: errorResponse("Invalid query parameters"),
     403: errorResponse("Missing read permission"),
     404: errorResponse("Workspace not found"),
   },
@@ -246,8 +248,13 @@ const label = apiRouter<BaseVariables & { workspaceId: string }>()
   })
   .openapi(getWorkspaceLabelsRoute, async (c) => {
     const { workspaceId } = c.req.valid("param");
+    const { definitionsOnly } = c.req.valid("query");
     return c.json(
-      await getLabelsByWorkspaceId(workspaceId, c.get("userId")),
+      await getLabelsByWorkspaceId(
+        workspaceId,
+        c.get("userId"),
+        definitionsOnly === "true",
+      ),
       200,
     );
   })
