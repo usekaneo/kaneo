@@ -190,47 +190,55 @@ describe("pending label deletion reserves the assignment", () => {
       });
       await control.connect();
       await control.query("BEGIN");
-      await control.query("SELECT pg_advisory_xact_lock(2167, 76)");
+      const gate = await control.query<{ pid: number }>(
+        "SELECT pg_backend_pid() AS pid, pg_advisory_xact_lock(2167, 76)",
+      );
       let gateHeld = true;
       let updating: Promise<Response> | undefined;
       let deleting: Promise<Response> | undefined;
-      await db.execute(sql`CREATE FUNCTION pause_label_update() RETURNS trigger LANGUAGE plpgsql AS $$
-      BEGIN PERFORM pg_advisory_xact_lock(2167, 76); RETURN NEW; END $$`);
-      // The executor already owns the label row here. Pause before the real
-      // guard takes the task lock, then let DELETE take task -> label.
-      await db.execute(sql`CREATE TRIGGER aaa_pause_label_update BEFORE UPDATE ON label
-      FOR EACH ROW WHEN (OLD.task_id IS NOT NULL) EXECUTE FUNCTION pause_label_update()`);
-      try {
-        updating = request(
+      // Pause the intended victim between locks. The UPDATE row trigger
+      // runs with the label locked. The DELETE statement trigger runs with
+      // the task locked, before DELETE can acquire the label.
+      const trigger =
+        victim === "update"
+          ? sql`BEFORE UPDATE ON label FOR EACH ROW WHEN (OLD.task_id IS NOT NULL)`
+          : sql`BEFORE DELETE ON label FOR EACH STATEMENT`;
+      await db.execute(sql`CREATE FUNCTION pause_label_write() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        PERFORM pg_advisory_xact_lock(2167, 76);
+        SET LOCAL deadlock_timeout = '1ms';
+        RETURN NEW;
+      END $$`);
+      await db.execute(sql`CREATE TRIGGER aaa_pause_label_write ${trigger}
+        EXECUTE FUNCTION pause_label_write()`);
+      const update = () =>
+        request(
           `/api/label/${scope === "workspace" ? root.id : copy.id}`,
           "PUT",
           { name, color: "green" },
         );
-        await vi.waitFor(async () => {
-          await control.query("SELECT pg_stat_clear_snapshot()");
-          const result = await control.query(
-            "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event = 'advisory' AND query LIKE 'update \"label\"%'",
-          );
-          expect(result.rowCount).toBe(1);
-        });
-        deleting = request(`/api/label/${copy.id}`, "DELETE");
-        await vi.waitFor(async () => {
-          await control.query("SELECT pg_stat_clear_snapshot()");
-          const result = await control.query(
-            "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE 'delete from \"label\"%'",
-          );
-          expect(result.rowCount).toBe(1);
-        });
-        if (victim === "update") {
-          // Let DELETE's deadlock check finish before there is a cycle, so
-          // UPDATE detects the cycle and becomes the victim after release.
-          const timeout = await control.query(
-            "SELECT setting::int AS milliseconds FROM pg_settings WHERE name = 'deadlock_timeout'",
-          );
-          await new Promise((resolve) =>
-            setTimeout(resolve, timeout.rows[0].milliseconds + 100),
-          );
-        }
+      const deleteCopy = () => request(`/api/label/${copy.id}`, "DELETE");
+      const blockedBy = (pid: number) =>
+        vi.waitFor(
+          async () => {
+            await control.query("SELECT pg_stat_clear_snapshot()");
+            const result = await control.query<{ pid: number }>(
+              "SELECT pid FROM pg_stat_activity WHERE datname = current_database() AND $1 = ANY(pg_blocking_pids(pid))",
+              [pid],
+            );
+            expect(result.rows).toHaveLength(1);
+            return result.rows[0]!.pid;
+          },
+          { interval: 10, timeout: 3000 },
+        );
+      try {
+        if (victim === "update") updating = update();
+        else deleting = deleteCopy();
+        const victimPid = await blockedBy(gate.rows[0]!.pid);
+        updating ??= update();
+        deleting ??= deleteCopy();
+        await blockedBy(victimPid);
+        // Closing the cycle starts the victim's transaction-local detector.
         await control.query("COMMIT");
         gateHeld = false;
         const [updated, deleted] = await Promise.all([updating, deleting]);
@@ -255,8 +263,8 @@ describe("pending label deletion reserves the assignment", () => {
       } finally {
         if (gateHeld) await control.query("ROLLBACK");
         await Promise.allSettled([updating, deleting]);
-        await db.execute(sql`DROP TRIGGER aaa_pause_label_update ON label`);
-        await db.execute(sql`DROP FUNCTION pause_label_update()`);
+        await db.execute(sql`DROP TRIGGER aaa_pause_label_write ON label`);
+        await db.execute(sql`DROP FUNCTION pause_label_write()`);
         await control.end();
       }
     },
