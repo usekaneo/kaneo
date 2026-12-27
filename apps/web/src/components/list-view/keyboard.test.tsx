@@ -151,8 +151,11 @@ function mount({
 const press = (key: string, code: string, altKey = false) =>
   fireEvent.keyDown(document.body, { key, code, altKey });
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  // Keyboard moves restore focus on the next frame. Let that callback finish
+  // before another fixture mounts rows with the same IDs.
+  await new Promise((resolve) => requestAnimationFrame(resolve));
   shortcutRegistry.reset();
   localStorage.clear();
   useBulkSelectionStore.getState().clearFocus();
