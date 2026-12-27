@@ -6,7 +6,7 @@
     "build": "vp run -r compile",
     "dev": "vp run build:dependencies && vp run --filter @kaneo/api --filter @kaneo/web --parallel dev",
     "dev:api": "vp run build:dependencies && vp run --filter @kaneo/api dev",
-    "dev:web": "vp run build:dependencies && vp run --filter @kaneo/web dev",
+    "dev:web": "vp run @kaneo/web#serve",
     "dev:mcp": "vp run --filter @kaneo/mcp dev",
     "dev:site": "vp run --filter @kaneo/site dev",
     "dev:email": "vp run --filter @kaneo/email dev",

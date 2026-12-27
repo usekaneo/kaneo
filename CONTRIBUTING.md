@@ -220,7 +220,8 @@ Press Ctrl-C once to stop both. You can also run each service in its own termina
 | `pnpm dev:site` | Public site and docs on http://localhost:3001 |
 | `pnpm dev:email` | Email template previews on http://localhost:3002 |
 
-`dev:api` and `dev:web` build the workspace packages first. To try the CLI,
+`dev:web` builds only the web app's workspace dependencies. `dev:api` builds all
+workspace packages and plugins before starting the API. To try the CLI,
 start the API and run `pnpm --filter @kaneo/cli dev login`. The development CLI
 keeps a separate login and reads `KANEO_API_URL` from the root `.env`.
 It defaults to `http://localhost:1337`.
