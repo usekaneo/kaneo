@@ -4,8 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "vp run -r compile",
-    "dev": "vp run build:dependencies && vp run --filter @kaneo/api --filter @kaneo/web --parallel dev",
-    "dev:api": "vp run build:dependencies && vp run --filter @kaneo/api dev",
+    "dev": "vp run --filter @kaneo/api --filter @kaneo/web serve",
+    "dev:api": "vp run @kaneo/api#serve",
     "dev:web": "vp run @kaneo/web#serve",
     "dev:mcp": "vp run --filter @kaneo/mcp dev",
     "dev:site": "vp run --filter @kaneo/site dev",

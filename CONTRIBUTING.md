@@ -209,7 +209,7 @@ workspace dependencies before compiling, testing, or checking types. Build and
 typecheck results are cached; tests and development servers always run. Web builds
 always run too, so a cached build cannot skip a Sentry source-map upload.
 
-`pnpm dev` builds the workspace packages, then starts the API and the web app.
+`pnpm dev` starts the API and the web app as their dependencies finish building.
 Press Ctrl-C once to stop both. You can also run each service in its own terminal.
 
 | Command | Starts |
@@ -220,8 +220,8 @@ Press Ctrl-C once to stop both. You can also run each service in its own termina
 | `pnpm dev:site` | Public site and docs on http://localhost:3001 |
 | `pnpm dev:email` | Email template previews on http://localhost:3002 |
 
-`dev:web` builds only the web app's workspace dependencies. `dev:api` builds all
-workspace packages and plugins before starting the API. To try the CLI,
+`dev:api` and `dev:web` build only their own workspace dependencies. Run
+`pnpm build:dependencies` to build every package and plugin. To try the CLI,
 start the API and run `pnpm --filter @kaneo/cli dev login`. The development CLI
 keeps a separate login and reads `KANEO_API_URL` from the root `.env`.
 It defaults to `http://localhost:1337`.
