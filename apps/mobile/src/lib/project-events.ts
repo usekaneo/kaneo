@@ -2,6 +2,8 @@ import type { QueryClient, QueryKey } from "@tanstack/react-query";
 
 import type { RealtimeEvent } from "./realtime-connection";
 
+const BOARD_REFRESH_DELAY_MS = 400;
+
 function changesOnlyTaskExtras(event: RealtimeEvent) {
   return (
     event.type === "COMMENT_UPDATED" ||
@@ -27,10 +29,14 @@ export function createBoardEventHandlers(reload: () => void) {
       timer = setTimeout(() => {
         timer = null;
         reload();
-      }, 400);
+      }, BOARD_REFRESH_DELAY_MS);
     },
     // A scheduled reload will start after the socket opens and cover the gap.
-    reconnect: { refresh: reload, isScheduled: () => timer !== null },
+    reconnect: {
+      refresh: reload,
+      isScheduled: () => timer !== null,
+      hintDelayMs: BOARD_REFRESH_DELAY_MS,
+    },
   };
 }
 

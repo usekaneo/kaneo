@@ -23,6 +23,7 @@ export function useRealtime(
   const session = useSession();
   const handlers = useRef({ onEvent, reconnect });
   const refreshOnReconnect = !!reconnect;
+  const hintDelayMs = reconnect?.hintDelayMs;
   useEffect(() => {
     handlers.current = { onEvent, reconnect };
   });
@@ -46,6 +47,7 @@ export function useRealtime(
       (event) => handlers.current.onEvent(event),
       refreshOnReconnect
         ? {
+            hintDelayMs,
             refresh: () => handlers.current.reconnect?.refresh(),
             isScheduled: () =>
               handlers.current.reconnect?.isScheduled?.() ?? false,
@@ -67,5 +69,5 @@ export function useRealtime(
       sub.remove();
       connection.stop();
     };
-  }, [session, path, refreshOnReconnect]);
+  }, [session, path, refreshOnReconnect, hintDelayMs]);
 }

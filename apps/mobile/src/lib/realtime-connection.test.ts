@@ -10,6 +10,7 @@ import {
 import { createBoardEventHandlers } from "./project-events";
 import {
   createRealtimeConnection,
+  type RealtimeEvent,
   type RealtimeSocket,
   type ReconnectRefresh,
 } from "./realtime-connection";
@@ -29,7 +30,10 @@ class FakeSocket implements RealtimeSocket {
   }
 }
 
-function setup(reconnect?: ReconnectRefresh) {
+function setup(
+  reconnect?: ReconnectRefresh,
+  onEvent?: (event: RealtimeEvent) => void,
+) {
   const sockets: FakeSocket[] = [];
   const events: unknown[] = [];
   const connection = createRealtimeConnection(
@@ -38,10 +42,25 @@ function setup(reconnect?: ReconnectRefresh) {
       sockets.push(socket);
       return socket;
     },
-    (event) => events.push(event),
+    (event) => {
+      events.push(event);
+      onEvent?.(event);
+    },
     reconnect,
   );
   return { sockets, events, connection };
+}
+
+function reconnectBoard() {
+  const reload = vi.fn();
+  const board = createBoardEventHandlers(reload);
+  const { connection, sockets } = setup(board.reconnect, board.onEvent);
+  connection.start();
+  sockets[0].onopen?.();
+  connection.stop();
+  connection.start();
+  sockets[1].onopen?.();
+  return { connection, socket: sockets[1], reload };
 }
 
 beforeEach(() => {
@@ -176,6 +195,60 @@ describe("createRealtimeConnection", () => {
     expect(reload).toHaveBeenCalledOnce();
     vi.advanceTimersByTime(1_000);
     expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    { delay: 30, statusChangeId: undefined },
+    { delay: 510, statusChangeId: "change-1" },
+  ])("coalesces board hints at $delay ms", ({ delay, statusChangeId }) => {
+    const { socket, reload } = reconnectBoard();
+    vi.advanceTimersByTime(delay);
+    socket.onmessage?.({
+      data: JSON.stringify({
+        type: "TASK_UPDATED",
+        taskId: "a",
+        statusChangeId,
+      }),
+    });
+    socket.onmessage?.({
+      data: JSON.stringify({
+        type: "TASK_RELATION_UPDATED",
+        taskId: statusChangeId ? "a" : "",
+        statusChangeId,
+      }),
+    });
+    vi.advanceTimersByTime(399);
+    socket.onmessage?.({ data: '{"type":"PROJECT_UPDATED"}' });
+    expect(reload).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(reload).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(1_000);
+    expect(reload).toHaveBeenCalledOnce();
+
+    socket.onmessage?.({ data: '{"type":"TASK_UPDATED"}' });
+    vi.advanceTimersByTime(400);
+    expect(reload).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the quiet deadline when a late comment is the first hint", () => {
+    const { socket, reload } = reconnectBoard();
+    vi.advanceTimersByTime(890);
+    socket.onmessage?.({ data: '{"type":"COMMENT_UPDATED","taskId":"b"}' });
+    vi.advanceTimersByTime(109);
+    expect(reload).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(reload).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(400);
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("cancels both board deadlines when stopped during a burst", () => {
+    const { connection, socket, reload } = reconnectBoard();
+    socket.onmessage?.({ data: '{"type":"TASK_UPDATED"}' });
+    connection.stop();
+    vi.advanceTimersByTime(2_000);
+    expect(reload).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("keeps every event for subscribers without a reconnect refresh", () => {
