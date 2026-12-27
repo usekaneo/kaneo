@@ -188,6 +188,8 @@ jobs:
           SCOPE: ${{ matrix.scope }}
         run: |
           if [[ "$SCOPE" == web ]]; then
+            # The typed client reads API sources, which need their built packages.
+            pnpm exec vp run --fail-if-no-match --filter '@kaneo/api^...' compile
             pnpm exec vp run --fail-if-no-match --filter @kaneo/web check:types
           else
             pnpm exec vp run --fail-if-no-match --filter '!@kaneo/web' check:types
