@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import db, { getDatabasePool, schema } from "../../apps/api/src/database";
+import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
 import {
   BOARD_DESCRIPTION_MAX_BYTES,
@@ -9,6 +9,7 @@ import {
 } from "../../apps/api/src/task/description-pages";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
+import { expectTaskReadTimeout } from "./helpers/expect-task-read-timeout";
 import {
   insertFixture,
   createProjectFixture,
@@ -307,20 +308,10 @@ describe("large task descriptions", () => {
   });
   it("bounds description database work and returns a retryable error after a statement timeout", async () => {
     const { task } = await fixture("body");
-    const lock = await getDatabasePool().connect();
-    try {
-      await lock.query("BEGIN");
-      await lock.query('LOCK TABLE "task" IN ACCESS EXCLUSIVE MODE');
-      await expect(
-        getDescriptionPage(task.id, { offset: 0 }),
-      ).rejects.toMatchObject({
-        status: 503,
-        message: "Description request took too long; retry later",
-      });
-    } finally {
-      await lock.query("ROLLBACK");
-      lock.release();
-    }
+    await expectTaskReadTimeout(
+      () => getDescriptionPage(task.id, { offset: 0 }),
+      "Description request took too long; retry later",
+    );
   });
   it("validates offsets, versions and search length, including the public route", async () => {
     const { app, project, task } = await fixture(null, true);
