@@ -79,9 +79,24 @@ function recipients() {
 }
 
 describe("trial reminder emails", () => {
+  const sendsBeforePause: number[] = [];
+
   beforeEach(async () => {
     await resetTestDatabase();
     sendTrialReminderEmail.mockClear();
+    sendsBeforePause.length = 0;
+
+    // Skip only the SMTP delay. Record when it finishes so a missing await fails.
+    const schedule = globalThis.setTimeout;
+    vi.spyOn(globalThis, "setTimeout").mockImplementation(
+      (callback, ms, ...args) => {
+        if (ms !== 600) return schedule(callback, ms, ...args);
+        return schedule(() => {
+          sendsBeforePause.push(sendTrialReminderEmail.mock.calls.length);
+          callback(...args);
+        }, 0);
+      },
+    );
   });
 
   it("warns the owner before the trial ends", async () => {
@@ -152,6 +167,7 @@ describe("trial reminder emails", () => {
     await checkTrialReminders();
     expect(sendTrialReminderEmail).toHaveBeenCalledTimes(4);
     expect(new Set(recipients()).size).toBe(4);
+    expect(sendsBeforePause).toEqual([1, 3]);
     expect(
       await db.select().from(schema.billingReminderSentTable),
     ).toHaveLength(4);
@@ -179,6 +195,7 @@ describe("trial reminder emails", () => {
     try {
       expect(await checkTrialReminders()).toEqual({ degraded: true });
       expect(recipients()).toHaveLength(2);
+      expect(sendsBeforePause).toEqual([1]);
       expect(log).toHaveBeenCalledWith("Sent 1 trial reminder email(s)");
       expect(await checkTrialReminders()).toEqual({ degraded: false });
       expect(recipients()).toHaveLength(3);
