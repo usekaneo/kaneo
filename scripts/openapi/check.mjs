@@ -38,7 +38,15 @@ function pnpm(args) {
 }
 
 function generate(into) {
-  pnpm(["exec", "vp", "run", "--filter", "@kaneo/api^...", "build"]);
+  pnpm([
+    "exec",
+    "vp",
+    "run",
+    "--fail-if-no-match",
+    "--filter",
+    "@kaneo/api^...",
+    "compile",
+  ]);
   pnpm([
     "--filter",
     "@kaneo/api",
