@@ -44,7 +44,7 @@ import { ticketId } from "@/lib/format";
 import { useMembers } from "@/lib/hooks";
 import { loadAssetImage } from "@/lib/load-asset-image";
 import {
-  createTaskEventHandler,
+  createTaskEventHandlers,
   refreshProjectQuery,
 } from "@/lib/project-events";
 import { qk, useAction } from "@/lib/query";
@@ -95,11 +95,13 @@ export default function TaskScreen() {
   const caret = useCaretFollow(description.focused, description.formats);
   const [moveTargets, setMoveTargets] = useState<Option<string>[]>([]);
 
+  const taskEvents = createTaskEventHandlers(taskId, detail.refetch, () =>
+    refreshProjectQuery(client, qk.taskExtras(taskId)),
+  );
   useRealtime(
     task ? `api/ws/${task.projectId}` : null,
-    createTaskEventHandler(taskId, detail.refetch, () =>
-      refreshProjectQuery(client, qk.taskExtras(taskId)),
-    ),
+    taskEvents.onEvent,
+    taskEvents.reconnect,
   );
 
   if (detail.isLoading) {

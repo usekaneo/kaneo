@@ -61,7 +61,7 @@ import {
   useWorkspaces,
 } from "@/lib/hooks";
 import {
-  createBoardEventHandler,
+  createBoardEventHandlers,
   refreshProjectQuery,
 } from "@/lib/project-events";
 import { qk, useAction } from "@/lib/query";
@@ -111,14 +111,18 @@ export default function BoardScreen() {
     workspaces.data?.find((w) => w.id === workspaceId)?.name ??
     t("mobile:board.projects");
 
-  const onBoardEvent = useMemo(
+  const boardEvents = useMemo(
     () =>
-      createBoardEventHandler(
+      createBoardEventHandlers(
         () => void refreshProjectQuery(client, qk.board(projectId)),
       ),
     [client, projectId],
   );
-  useRealtime(`api/ws/${projectId}`, onBoardEvent);
+  useRealtime(
+    `api/ws/${projectId}`,
+    boardEvents.onEvent,
+    boardEvents.reconnect,
+  );
 
   const lanes = useMemo(
     () =>

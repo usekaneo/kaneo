@@ -6,6 +6,7 @@ import {
   createRealtimeConnection,
   type RealtimeEvent,
   type RealtimeSocket,
+  type ReconnectRefresh,
 } from "./realtime-connection";
 import { useSession } from "./session";
 
@@ -16,24 +17,20 @@ import { useSession } from "./session";
  */
 export function useRealtime(
   path: string | null,
-  onEvent: (event: RealtimeEvent, afterReconnect: boolean) => void,
+  onEvent: (event: RealtimeEvent) => void,
+  reconnect?: ReconnectRefresh,
 ) {
   const session = useSession();
-  const handler = useRef(onEvent);
+  const handlers = useRef({ onEvent, reconnect });
+  const refreshOnReconnect = !!reconnect;
   useEffect(() => {
-    handler.current = onEvent;
+    handlers.current = { onEvent, reconnect };
   });
 
   useEffect(() => {
     if (!session || !path) return;
-    let firstSocket = true;
-    let afterReconnect = false;
     const connection = createRealtimeConnection(
       () => {
-        // The server does not replay missed edits. Let subscribers catch up
-        // on the first real event after a retry or a return to the foreground.
-        afterReconnect = !firstSocket;
-        firstSocket = false;
         // A per-connection windowId stops the server from treating this socket as the origin of
         // changes made by the same account elsewhere, which it would otherwise not echo.
         const windowId = `mobile-${Math.random().toString(36).slice(2)}`;
@@ -46,10 +43,14 @@ export function useRealtime(
         ) => RealtimeSocket;
         return new Ctor(url, null, { headers: credentialHeaders(session) });
       },
-      (event) => {
-        handler.current(event, afterReconnect);
-        afterReconnect = false;
-      },
+      (event) => handlers.current.onEvent(event),
+      refreshOnReconnect
+        ? {
+            refresh: () => handlers.current.reconnect?.refresh(),
+            isScheduled: () =>
+              handlers.current.reconnect?.isScheduled?.() ?? false,
+          }
+        : undefined,
     );
     let running = true;
     connection.start();
@@ -66,5 +67,5 @@ export function useRealtime(
       sub.remove();
       connection.stop();
     };
-  }, [session, path]);
+  }, [session, path, refreshOnReconnect]);
 }

@@ -5,6 +5,11 @@ export type RealtimeEvent = {
   taskId?: string;
 };
 
+export type ReconnectRefresh = {
+  refresh: () => void;
+  isScheduled?: () => boolean;
+};
+
 /** The part of WebSocket the connection uses, so tests can pass a fake. */
 export type RealtimeSocket = {
   onopen: (() => void) | null;
@@ -31,34 +36,54 @@ function parseEvent(data: unknown): RealtimeEvent | null {
  * Keeps one socket open between `start()` and `stop()`, reconnecting with backoff. Each socket
  * owns its keepalive, and `stop()` detaches its handlers, so a close event that arrives late
  * (common on iOS after a quick app switch) cannot touch the next socket or open a second one.
+ * Opt into a reconnect refresh only for hints where it covers any early event.
  */
 export function createRealtimeConnection(
   openSocket: () => RealtimeSocket,
   onEvent: (event: RealtimeEvent) => void,
+  reconnect?: ReconnectRefresh,
 ) {
   let current: { socket: RealtimeSocket; dispose: () => void } | null = null;
   let retry: ReturnType<typeof setTimeout> | null = null;
   let attempt = 0;
+  let firstSocket = true;
 
   const connect = () => {
     const socket = openSocket();
+    const replacement = !firstSocket;
+    firstSocket = false;
     let keepAlive: ReturnType<typeof setInterval> | null = null;
+    let pending: ReturnType<typeof setTimeout> | null = null;
+    const catchUp = () => {
+      if (pending === null) return;
+      clearTimeout(pending);
+      pending = null;
+      reconnect?.refresh();
+    };
     const dispose = () => {
-      if (keepAlive) clearInterval(keepAlive);
+      if (pending !== null) clearTimeout(pending);
+      pending = null;
+      if (keepAlive !== null) clearInterval(keepAlive);
       keepAlive = null;
       socket.onopen = socket.onmessage = socket.onclose = socket.onerror = null;
     };
     current = { socket, dispose };
     socket.onopen = () => {
-      if (current?.socket !== socket) return;
+      if (current?.socket !== socket || keepAlive !== null) return;
       attempt = 0;
       // The server only accepts this exact text keepalive.
       keepAlive = setInterval(() => socket.send('{"type":"ping"}'), 30_000);
+      // The server doesn't replay missed edits. Give rapid app switches and
+      // incoming changes a second to settle before refreshing a quiet project.
+      if (replacement && reconnect && !reconnect.isScheduled?.())
+        pending = setTimeout(catchUp, 1_000);
     };
     socket.onmessage = (message) => {
       if (current?.socket !== socket) return;
       const event = parseEvent(message.data);
-      if (event) onEvent(event);
+      if (!event) return;
+      if (pending !== null) catchUp();
+      else onEvent(event);
     };
     socket.onclose = () => {
       dispose();

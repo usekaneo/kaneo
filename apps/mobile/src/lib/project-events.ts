@@ -18,29 +18,37 @@ export function refreshProjectQuery(client: QueryClient, queryKey: QueryKey) {
   return client.invalidateQueries(filters);
 }
 
-export function createBoardEventHandler(reload: () => void) {
+export function createBoardEventHandlers(reload: () => void) {
   let timer: ReturnType<typeof setTimeout> | null = null;
-  return (event: RealtimeEvent, afterReconnect = false) => {
-    // A pending reload already covers any changes missed during a disconnect.
-    if (changesOnlyTaskExtras(event) && (!afterReconnect || timer !== null))
-      return;
-    if (timer !== null) clearTimeout(timer);
-    timer = setTimeout(() => {
-      timer = null;
-      reload();
-    }, 400);
+  return {
+    onEvent(event: RealtimeEvent) {
+      if (changesOnlyTaskExtras(event)) return;
+      if (timer !== null) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        reload();
+      }, 400);
+    },
+    // A scheduled reload will start after the socket opens and cover the gap.
+    reconnect: { refresh: reload, isScheduled: () => timer !== null },
   };
 }
 
-export function createTaskEventHandler(
+export function createTaskEventHandlers(
   taskId: string,
   refetchDetail: () => Promise<unknown>,
   refetchExtras: () => Promise<unknown>,
 ) {
-  return (event: RealtimeEvent, afterReconnect = false) => {
-    if (!afterReconnect && event.taskId && event.taskId !== taskId) return;
-    if (afterReconnect || !event.taskId || !changesOnlyTaskExtras(event))
-      void refetchDetail();
+  const refresh = () => {
+    void refetchDetail();
     void refetchExtras();
+  };
+  return {
+    onEvent(event: RealtimeEvent) {
+      if (event.taskId && event.taskId !== taskId) return;
+      if (event.taskId && changesOnlyTaskExtras(event)) void refetchExtras();
+      else refresh();
+    },
+    reconnect: { refresh },
   };
 }
