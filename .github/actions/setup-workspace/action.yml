@@ -28,10 +28,10 @@ runs:
         path: |
           ~/setup-pnpm
           ${{ runner.tool_cache }}/node/${{ inputs.node-version }}
-        # Keep the Node version, pnpm manifest and install directory fixed.
+        # Keep the Node version, pnpm manifests and install directory fixed.
         # A previous lockfile can seed the store. The frozen install still runs.
-        key: workspace-${{ runner.os }}-${{ runner.arch }}-node-${{ inputs.node-version }}-${{ inputs.directory }}-${{ hashFiles('package.json') }}-${{ hashFiles(format('{0}/pnpm-lock.yaml', inputs.directory)) }}
-        restore-keys: workspace-${{ runner.os }}-${{ runner.arch }}-node-${{ inputs.node-version }}-${{ inputs.directory }}-${{ hashFiles('package.json') }}-
+        key: workspace-${{ runner.os }}-${{ runner.arch }}-node-${{ inputs.node-version }}-${{ inputs.directory }}-${{ hashFiles('package.json', format('{0}/package.json', inputs.directory)) }}-${{ hashFiles(format('{0}/pnpm-lock.yaml', inputs.directory)) }}
+        restore-keys: workspace-${{ runner.os }}-${{ runner.arch }}-node-${{ inputs.node-version }}-${{ inputs.directory }}-${{ hashFiles('package.json', format('{0}/package.json', inputs.directory)) }}-
 
     - name: Install pnpm
       if: steps.cache.outputs.cache-matched-key == ''
