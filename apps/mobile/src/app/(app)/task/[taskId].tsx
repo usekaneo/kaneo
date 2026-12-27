@@ -43,6 +43,7 @@ import { api } from "@/lib/api/endpoints";
 import { ticketId } from "@/lib/format";
 import { useMembers } from "@/lib/hooks";
 import { loadAssetImage } from "@/lib/load-asset-image";
+import { createTaskEventHandler } from "@/lib/project-events";
 import { useAction } from "@/lib/query";
 import { useRealtime } from "@/lib/realtime";
 import { sessionStore, useRequiredSession } from "@/lib/session";
@@ -91,12 +92,10 @@ export default function TaskScreen() {
   const caret = useCaretFollow(description.focused, description.formats);
   const [moveTargets, setMoveTargets] = useState<Option<string>[]>([]);
 
-  useRealtime(task ? `api/ws/${task.projectId}` : null, (event) => {
-    if (!event.taskId || event.taskId === taskId) {
-      void detail.refetch();
-      void extras.refetch();
-    }
-  });
+  useRealtime(
+    task ? `api/ws/${task.projectId}` : null,
+    createTaskEventHandler(taskId, detail.refetch, extras.refetch),
+  );
 
   if (detail.isLoading) {
     return (
