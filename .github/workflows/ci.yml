@@ -170,10 +170,6 @@ jobs:
   typecheck:
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        scope: [web, packages]
     steps:
       - name: Checkout repository
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
@@ -184,16 +180,7 @@ jobs:
         uses: ./.github/actions/setup-workspace
 
       - name: Run typecheck
-        env:
-          SCOPE: ${{ matrix.scope }}
-        run: |
-          if [[ "$SCOPE" == web ]]; then
-            # The typed client reads API sources, which need their built packages.
-            pnpm exec vp run --fail-if-no-match --filter '@kaneo/api^...' compile
-            pnpm exec vp run --fail-if-no-match --filter @kaneo/web check:types
-          else
-            pnpm exec vp run --fail-if-no-match --filter '!@kaneo/web' check:types
-          fi
+        run: pnpm typecheck
 
   unit:
     runs-on: blacksmith-4vcpu-ubuntu-2404

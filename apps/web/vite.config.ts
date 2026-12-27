@@ -27,6 +27,8 @@ export default defineConfig({
         command:
           "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
         dependsOn: [
+          // The typed client reads API sources, including their package declarations.
+          "@kaneo/api#compile",
           { task: "compile", from: ["dependencies", "devDependencies"] },
         ],
         // Typechecks read sources across the workspace and `auto` can't trace
