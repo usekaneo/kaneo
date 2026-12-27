@@ -201,8 +201,8 @@ export const api = {
     get<BoardResponse>(`api/task/tasks/${projectId}`, {
       page,
       relatedPage,
-      limit: 100,
       includeDescriptions: "false",
+      limit: 100,
     }),
   assignedTasks: (workspaceId: string) =>
     get<AssignedTasks>("api/task/assigned", { workspaceId }),
