@@ -229,6 +229,19 @@ It defaults to `http://localhost:1337`.
 builds. `pnpm exec vp test run` runs the unit-test projects directly; PostgreSQL
 integration tests remain behind `pnpm test:integration`.
 
+To run one API unit test file and build its dependencies, run this from the
+repository root. The path is relative to `apps/api`.
+
+```bash
+pnpm --filter @kaneo/api exec vp run test:run ../../tests/api/client-ip.test.ts
+```
+
+With dependencies built, you can also use
+`pnpm exec vp test run tests/api/client-ip.test.ts` from the root.
+Passing a filename to `pnpm test` or `pnpm --filter @kaneo/api test` still
+runs the full unit suite in scope. Both scripts pass the filename to the
+final MCP check.
+
 Vite+ built-ins and package scripts are distinct: `vp build` builds a Vite app,
 while `vp run build` runs the package's build script. The API still uses esbuild,
 the site uses Next.js, and libraries use TypeScript to preserve their output.
