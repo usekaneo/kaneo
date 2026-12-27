@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { getApiUrl } from "@/fetchers/get-api-url";
 import { authClient } from "@/lib/auth-client";
 import { evictProjectCache } from "@/lib/evict-project-cache";
-import { reconcileProjectFields } from "@/lib/invalidate-project-field-values";
+import { reconcileTaskFieldDetails } from "@/lib/invalidate-project-field-values";
 import { createProjectMessageHandler } from "./project-message-handler";
 
 function getWsUrl(projectId: string) {
@@ -121,6 +121,8 @@ export function useProjectWebSocket(projectId: string) {
           healthyTimeout = null;
         }
         activeSocket = null;
+        if (event?.code === 4001 || event?.code === 1008)
+          messages.projectReads.cancel();
 
         // The provider ended this socket's session. Reconnect if another tab signed in again.
         if (event?.code === 4001) {
@@ -192,10 +194,9 @@ export function useProjectWebSocket(projectId: string) {
           void queryClient.invalidateQueries({
             queryKey: ["tasks", projectId],
           });
-          reconcileProjectFields(queryClient, projectId);
-          void queryClient.invalidateQueries({
-            queryKey: ["task-relations", "project", projectId],
-          });
+          messages.projectReads.fields("reconcile");
+          reconcileTaskFieldDetails(queryClient, projectId);
+          messages.projectReads.hierarchy("reconcile");
         }, 30_000);
         flushPending();
       }
@@ -221,7 +222,8 @@ export function useProjectWebSocket(projectId: string) {
           return;
         if (needsFieldReconcile) {
           needsFieldReconcile = false;
-          reconcileProjectFields(queryClient, projectId);
+          messages.projectReads.fields("reconcile");
+          reconcileTaskFieldDetails(queryClient, projectId);
         }
         if (needsReconcile) {
           needsReconcile = false;
@@ -231,9 +233,7 @@ export function useProjectWebSocket(projectId: string) {
           });
           // A relation change missed while the socket was down reaches the
           // list's hierarchy through no message, so it is refetched too.
-          void queryClient.invalidateQueries({
-            queryKey: ["task-relations", "project", projectId],
-          });
+          messages.projectReads.hierarchy("reconcile");
         }
         const pending = Array.from(messages.pendingMessages.values());
         messages.pendingMessages.clear();
@@ -261,6 +261,7 @@ export function useProjectWebSocket(projectId: string) {
       unsubscribe();
       if (healthyTimeout !== null) clearTimeout(healthyTimeout);
       messages.pendingMessages.clear();
+      messages.projectReads.cancel();
       if (burstReconcileTimer !== null) clearTimeout(burstReconcileTimer);
       disposed = true;
       clearPing();
