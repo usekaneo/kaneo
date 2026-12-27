@@ -2,9 +2,9 @@ import type { Query, QueryClient } from "@tanstack/react-query";
 import type Task from "@/types/task";
 import { invalidateAfterFetch } from "./invalidate-after-fetch";
 import { isPerTaskRelationQuery } from "./relation-query-keys";
+import { whenQuerySettles } from "./when-query-settles";
 
-// A missed status event also stales open task and linked-task views.
-// Neither reads its status from the board or the project's edge list.
+// Task details and linked tasks store their own copies of status.
 export function reconcileProjectTaskDetails(
   client: QueryClient,
   projectId: string,
@@ -23,13 +23,27 @@ export function reconcileProjectTaskDetails(
       )
     );
   };
-  // A first load can still be in flight when the socket reconnects.
-  for (const query of client.getQueryCache().findAll({
-    type: "active",
+  // Closed relation lists do not refetch on mount. Drop just the affected
+  // lists so reopening loads them without issuing requests on reconnect.
+  client.removeQueries({
+    queryKey: ["task-relations"],
+    type: "inactive",
+    predicate: affected,
+  });
+
+  const cache = client.getQueryCache();
+  for (const query of cache.findAll({
     fetchStatus: "fetching",
     predicate: (query) =>
-      query.queryKey[0] === "task" || isPerTaskRelationQuery(query),
-  }))
+      (query.queryKey[0] === "task" && query.isActive()) ||
+      isPerTaskRelationQuery(query),
+  })) {
+    // A pre-disconnect request can reveal its project after the list closes.
+    if (isPerTaskRelationQuery(query) && !affected(query))
+      whenQuerySettles(client, query, () => {
+        if (!query.isActive() && affected(query)) cache.remove(query);
+      });
     invalidateAfterFetch(client, query, "active", affected);
+  }
   void client.invalidateQueries({ type: "active", predicate: affected });
 }
