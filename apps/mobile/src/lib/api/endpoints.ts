@@ -197,11 +197,15 @@ export const api = {
     put<unknown>(`api/project/${id}/move`, { workspaceId }),
 
   // --- Tasks ---
-  board: (projectId: string, page?: number, relatedPage?: number) =>
-    get<BoardResponse>(`api/task/tasks/${projectId}`, {
-      page,
-      relatedPage,
-      limit: 100,
+  board: (
+    projectId: string,
+    page?: number,
+    relatedPage?: number,
+    signal?: AbortSignal,
+  ) =>
+    request<BoardResponse>(`api/task/tasks/${projectId}`, {
+      query: { page, relatedPage, limit: 100 },
+      signal,
     }),
   assignedTasks: (workspaceId: string) =>
     get<AssignedTasks>("api/task/assigned", { workspaceId }),

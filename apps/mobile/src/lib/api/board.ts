@@ -23,8 +23,15 @@ function appendTo(target: Map<string, BoardTask>, tasks: BoardTask[] = []) {
  * Loads every page of a board. The API pages tasks (100 at most) and, per task page, pages the
  * related labels separately; both are followed to completion and merged by id.
  */
-export async function loadFullBoard(projectId: string): Promise<BoardData> {
-  const first = await api.board(projectId, 1);
+export async function loadFullBoard(
+  projectId: string,
+  signal: AbortSignal,
+): Promise<BoardData> {
+  const loadPage = (page: number, relatedPage?: number) => {
+    signal.throwIfAborted();
+    return api.board(projectId, page, relatedPage, signal);
+  };
+  const first = await loadPage(1);
   const columns = new Map<
     string,
     { metadata: Omit<BoardColumn, "tasks">; tasks: Map<string, BoardTask> }
@@ -48,17 +55,18 @@ export async function loadFullBoard(projectId: string): Promise<BoardData> {
 
   const loadRelated = async (page: number, relatedTotal = 1) => {
     for (let related = 2; related <= relatedTotal; related++)
-      merge((await api.board(projectId, page, related)).data);
+      merge((await loadPage(page, related)).data);
   };
 
   merge(first.data);
   await loadRelated(1, first.pagination?.relatedTotalPages);
   for (let page = 2; page <= (first.pagination?.totalPages ?? 1); page++) {
-    const next = await api.board(projectId, page);
+    const next = await loadPage(page);
     merge(next.data);
     await loadRelated(page, next.pagination?.relatedTotalPages);
   }
 
+  signal.throwIfAborted();
   const byPosition = (a: BoardTask, b: BoardTask) =>
     (a.position ?? Number.MAX_VALUE) - (b.position ?? Number.MAX_VALUE);
   return {
