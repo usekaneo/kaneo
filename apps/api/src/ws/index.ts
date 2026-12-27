@@ -935,7 +935,16 @@ export function broadcastToProject(
     projectBroadcastQueues.set(projectId, new Map());
   }
 
-  const messageKey = `${message.type === "TASKS_REORDERED" ? `${message.type}:${crypto.randomUUID()}` : message.type}:${message.taskId ?? ""}:${message.sourceTaskId ?? ""}:${message.targetTaskId ?? ""}:${message.parentIndicatorOnly ? "parent-indicator" : ""}`;
+  // A scoped status change must never replace a full refresh or its recipients.
+  const messageKey = [
+    message.type,
+    message.type === "TASKS_REORDERED" ? randomUUID() : "",
+    message.taskId,
+    message.sourceTaskId,
+    message.targetTaskId,
+    message.parentIndicatorOnly ? "parent-indicator" : "",
+    message.statusChangeId ? "status" : "",
+  ].join(":");
   const previous = projectBroadcastQueues.get(projectId)?.get(messageKey);
   projectBroadcastQueues.get(projectId)?.set(messageKey, {
     message: {
@@ -1008,6 +1017,7 @@ async function publishRequiredProjectBroadcast(
 
 type TaskEvent = {
   titleChanged?: boolean;
+  statusChangeId?: string;
   skipSubtaskParentRefresh?: boolean;
   id: string | undefined;
   projectId: string;
@@ -1133,6 +1143,8 @@ subscribeToEvent<{
   projectId: string;
   userId: string;
   initiatorId?: string;
+  taskId?: string;
+  statusChangeId?: string;
 }>("task-relation.refresh", async (data) => {
   const { projectId, initiatorId } = data;
   if (!projectId) return;
@@ -1142,9 +1154,9 @@ subscribeToEvent<{
     {
       type: "TASK_RELATION_UPDATED",
       projectId,
-      taskId: "",
-      sourceTaskId: undefined,
-      targetTaskId: undefined,
+      ...(data.statusChangeId && data.taskId
+        ? { taskId: data.taskId, statusChangeId: data.statusChangeId }
+        : { taskId: "" }),
     },
     initiatorId,
   );
@@ -1305,6 +1317,8 @@ for (const eventName of taskUpdateEvents) {
       taskId,
       sourceTaskId: data.sourceTaskId,
       targetTaskId: data.targetTaskId,
+      ...(eventName === "task.status_changed" &&
+        data.statusChangeId && { statusChangeId: data.statusChangeId }),
       ...(eventName === "task.title_changed" || data.titleChanged
         ? { taskTitleChanged: true }
         : {}),

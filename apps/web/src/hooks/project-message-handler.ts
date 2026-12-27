@@ -44,6 +44,7 @@ export function createProjectMessageHandler({
   const refreshingIndicators = new Set<string>();
   let indicatorBatch = 0;
   let requestSequence = 0;
+  let lastStatusChangeId: string | undefined;
 
   function invalidateDetails(message: ProjectBroadcastMessage) {
     if (["PROJECT_UPDATED", "TASK_LABEL_UPDATED"].includes(message.type)) {
@@ -123,9 +124,29 @@ export function createProjectMessageHandler({
   }
 
   function dispatch(
-    message: ProjectBroadcastMessage,
+    incoming: ProjectBroadcastMessage,
     isCurrent: () => boolean,
   ) {
+    if (incoming.statusChangeId && incoming.projectId !== projectId) return;
+    // Older clients need both messages. Either one is sufficient here, even
+    // when the other is dropped. An unmarked relation can affect the whole board.
+    const statusTaskId =
+      (incoming.type === "TASK_UPDATED" ||
+        incoming.type === "TASK_RELATION_UPDATED") &&
+      incoming.statusChangeId &&
+      !incoming.parentIndicatorOnly &&
+      !incoming.sourceTaskId &&
+      !incoming.targetTaskId
+        ? incoming.taskId
+        : undefined;
+    if (statusTaskId) {
+      if (lastStatusChangeId === incoming.statusChangeId) return;
+      lastStatusChangeId = incoming.statusChangeId;
+      void invalidateTaskRelations(queryClient, statusTaskId);
+    }
+    const message = statusTaskId
+      ? { ...incoming, type: "TASK_UPDATED" as const }
+      : incoming;
     if (message.type === "TASK_CUSTOM_FIELD_UPDATED") {
       if (
         message.projectId === projectId &&
@@ -283,11 +304,8 @@ export function createProjectMessageHandler({
     // belong to the project qualify: an edit, a label or a comment
     // leaves the edge set alone and would cost every mounted list a
     // refetch. Creating a linked subtask emits a separate relation
-    // event even when both writes share a transaction. TASK_RELATION_UPDATED also carries
-    // `task-relation.refresh`, which the API publishes on every status
-    // change with no endpoint ids; that changes the per-task responses,
-    // which embed task status, but not the project response, which is
-    // edges only.
+    // event even when both writes share a transaction. A status refresh
+    // has no edge endpoints and only affects the per-task responses.
     //
     // This sits ahead of the branching below because several of those
     // paths return before reaching invalidateDetails.
@@ -309,11 +327,10 @@ export function createProjectMessageHandler({
       });
     }
 
-    const boardIsLoading =
-      queryClient.getQueryState(["tasks", projectId])?.fetchStatus ===
-      "fetching";
-    if (boardIsLoading) {
+    const boardState = queryClient.getQueryState(["tasks", projectId]);
+    if (boardState?.fetchStatus === "fetching") {
       if (
+        statusTaskId ||
         [
           "TASK_CREATED",
           "TASK_DELETED",
@@ -321,8 +338,8 @@ export function createProjectMessageHandler({
           "TASKS_REORDERED",
         ].includes(message.type)
       ) {
-        // Offset pages can skip unrelated boundary tasks when membership
-        // or positions change. Reconcile after this fetch completes.
+        // Pages can span different snapshots of a child and its parent
+        // counts, or skip boundary tasks when membership or order changes.
         requestReconcile();
         markBoardCacheChanged(queryClient, projectId);
         const ids =
@@ -335,7 +352,7 @@ export function createProjectMessageHandler({
               : [];
         for (const id of ids) {
           queryClient.invalidateQueries({ queryKey: ["task", id] });
-          if (message.type === "TASK_MOVED")
+          if (message.type === "TASK_MOVED" || statusTaskId)
             queryClient.invalidateQueries({
               queryKey: ["external-links", id],
             });
@@ -396,6 +413,10 @@ export function createProjectMessageHandler({
         ["tasks", projectId],
         applyBoardReorder(board, message.tasks),
       );
+      // The reorder supersedes in-flight card reads without supplying their
+      // other fields, including parent progress after a status change.
+      if (message.tasks.some(({ id }) => refreshingTasks.has(id)))
+        reconcileBurst();
       return;
     }
     if (
@@ -410,7 +431,9 @@ export function createProjectMessageHandler({
     ) {
       if (
         message.type === "PROJECT_UPDATED" ||
-        message.type === "TASK_RELATION_UPDATED"
+        message.type === "TASK_RELATION_UPDATED" ||
+        // Patching an inactive board would clear its pending full refresh.
+        (statusTaskId && boardState?.isInvalidated)
       ) {
         markBoardCacheChanged(queryClient, projectId);
         void queryClient.invalidateQueries({
@@ -457,7 +480,11 @@ export function createProjectMessageHandler({
               if (!isCurrent() || taskVersions.get(taskId) !== version) return;
               if (
                 getBoardCacheVersion(queryClient, projectId, taskId) !==
-                boardVersion
+                  boardVersion ||
+                (statusTaskId &&
+                  (task.projectId !== projectId ||
+                    task.id !== statusTaskId ||
+                    (task.isSubtask && !task.parentSubtaskCounts)))
               ) {
                 void queryClient.invalidateQueries({
                   queryKey: ["tasks", projectId],

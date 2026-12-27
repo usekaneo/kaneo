@@ -15,6 +15,12 @@ vi.mock("../../../apps/api/src/redis", () => ({
 }));
 
 it.each([
+  ...["TASK_UPDATED", "TASK_RELATION_UPDATED"].map((type) => ({
+    type,
+    projectId: "project",
+    taskId: "task",
+    statusChangeId: "change",
+  })),
   {
     type: "PROJECT_UPDATED",
     projectId: "project",

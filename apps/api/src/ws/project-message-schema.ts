@@ -7,6 +7,7 @@ const projectMessageFields = v.object({
   targetTaskId: v.optional(v.string()),
   linksChanged: v.optional(v.boolean()),
   taskTitleChanged: v.optional(v.boolean()),
+  statusChangeId: v.optional(v.string()),
   parentIndicatorOnly: v.optional(v.boolean()),
 });
 
