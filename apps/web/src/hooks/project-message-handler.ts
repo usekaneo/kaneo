@@ -42,9 +42,9 @@ export function createProjectMessageHandler({
   const refreshingTasks = new Set<string>();
   const parentCountVersions = new Map<string, number>();
   const refreshingIndicators = new Set<string>();
+  const recentStatusChanges: string[] = [];
   let indicatorBatch = 0;
   let requestSequence = 0;
-  let lastStatusChangeId: string | undefined;
 
   function invalidateDetails(message: ProjectBroadcastMessage) {
     if (["PROJECT_UPDATED", "TASK_LABEL_UPDATED"].includes(message.type)) {
@@ -139,9 +139,21 @@ export function createProjectMessageHandler({
       !incoming.targetTaskId
         ? incoming.taskId
         : undefined;
-    if (statusTaskId) {
-      if (lastStatusChangeId === incoming.statusChangeId) return;
-      lastStatusChangeId = incoming.statusChangeId;
+    if (statusTaskId && incoming.statusChangeId) {
+      // The two frames can straddle other edits. Bound the history even
+      // when a companion frame never arrives.
+      if (recentStatusChanges.includes(incoming.statusChangeId)) return;
+      recentStatusChanges.push(incoming.statusChangeId);
+      if (recentStatusChanges.length > 32) recentStatusChanges.shift();
+      // Invalidation alone reuses a pre-edit first load of an open task.
+      const queryKey = ["task", statusTaskId];
+      const detail = queryClient.getQueryState(queryKey);
+      if (detail?.fetchStatus === "fetching" && detail.data === undefined)
+        void queryClient.cancelQueries({
+          queryKey,
+          type: "active",
+          exact: true,
+        });
       void invalidateTaskRelations(queryClient, statusTaskId);
     }
     const message = statusTaskId
@@ -478,6 +490,7 @@ export function createProjectMessageHandler({
           ])
             .then(([task, labels, externalLinks]) => {
               if (!isCurrent() || taskVersions.get(taskId) !== version) return;
+              const queryKey = ["tasks", projectId];
               if (
                 getBoardCacheVersion(queryClient, projectId, taskId) !==
                   boardVersion ||
@@ -486,23 +499,20 @@ export function createProjectMessageHandler({
                     task.id !== statusTaskId ||
                     (task.isSubtask && !task.parentSubtaskCounts)))
               ) {
-                void queryClient.invalidateQueries({
-                  queryKey: ["tasks", projectId],
-                });
+                void queryClient.invalidateQueries({ queryKey });
                 return;
               }
-              const staleOwnCounts =
+              let staleCounts =
                 (parentCountVersions.get(taskId) ?? 0) > sequence;
               if (task.projectId === projectId)
                 patchSyncTaskTitles(queryClient, projectId, taskId, task.title);
               const { subtaskCounts, ...taskFields } = task;
-              const queryKey = ["tasks", projectId];
-              const board =
-                queryClient.getQueryData<ProjectWithTasks>(queryKey);
-              if (!board) return;
-              const updated = patchBoardTask(board, taskId, {
+              const snapshot =
+                queryClient.getQueryState<ProjectWithTasks>(queryKey);
+              if (!snapshot?.data) return;
+              const updated = patchBoardTask(snapshot.data, taskId, {
                 ...taskFields,
-                ...(!staleOwnCounts ? { subtaskCounts } : {}),
+                ...(!staleCounts ? { subtaskCounts } : {}),
                 labels,
                 externalLinks: externalLinks.map((link) => ({
                   ...link,
@@ -520,16 +530,12 @@ export function createProjectMessageHandler({
                 return;
               }
               queryClient.setQueryData(queryKey, updated);
-              if (staleOwnCounts)
-                void queryClient.invalidateQueries({ queryKey });
-              else parentCountVersions.set(taskId, sequence);
+              if (!staleCounts) parentCountVersions.set(taskId, sequence);
               for (const progress of task.parentSubtaskCounts ?? []) {
                 if (
                   (parentCountVersions.get(progress.taskId) ?? 0) > sequence
                 ) {
-                  void queryClient.invalidateQueries({
-                    queryKey: ["tasks", projectId],
-                  });
+                  staleCounts = true;
                   continue;
                 }
                 parentCountVersions.set(progress.taskId, sequence);
@@ -547,6 +553,10 @@ export function createProjectMessageHandler({
                       : board,
                 );
               }
+              // Every setQueryData clears invalidation. Keep a pending board
+              // refresh across unmounts and apply it after the last parent.
+              if (staleCounts || snapshot.isInvalidated)
+                void queryClient.invalidateQueries({ queryKey });
             })
             .catch(() => {
               if (isCurrent() && taskVersions.get(taskId) === version)

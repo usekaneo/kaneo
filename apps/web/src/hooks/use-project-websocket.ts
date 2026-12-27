@@ -7,6 +7,7 @@ import { getApiUrl } from "@/fetchers/get-api-url";
 import { authClient } from "@/lib/auth-client";
 import { evictProjectCache } from "@/lib/evict-project-cache";
 import { reconcileProjectFields } from "@/lib/invalidate-project-field-values";
+import { reconcileProjectTaskDetails } from "@/lib/reconcile-project-task-details";
 import { createProjectMessageHandler } from "./project-message-handler";
 
 function getWsUrl(projectId: string) {
@@ -72,7 +73,7 @@ export function useProjectWebSocket(projectId: string) {
       }
     }
 
-    function connect() {
+    function connect(reconnecting = false) {
       if (disposed) return;
       retryTimeout = null;
       const url = getWsUrl(projectId);
@@ -83,6 +84,7 @@ export function useProjectWebSocket(projectId: string) {
         if (disposed || activeSocket !== ws) return;
         needsReconcile = true;
         needsFieldReconcile = true;
+        if (reconnecting) reconcileProjectTaskDetails(queryClient, projectId);
         flushPending();
         if (healthyTimeout !== null) clearTimeout(healthyTimeout);
         healthyTimeout = setTimeout(() => {
@@ -129,7 +131,7 @@ export function useProjectWebSocket(projectId: string) {
             .then(({ data, error }) => {
               if (disposed) return;
               if (error && error.status !== 401) throw error;
-              if (data?.user.id === userId) connect();
+              if (data?.user.id === userId) connect(true);
               else disposed = true;
             })
             .catch(() => {
@@ -185,7 +187,7 @@ export function useProjectWebSocket(projectId: string) {
       if (retries < MAX_RETRIES) {
         const delay = BASE_DELAY * 2 ** retries; // 1s, 2s, 4s, 8s, 16s
         retries += 1;
-        retryTimeout = setTimeout(connect, delay);
+        retryTimeout = setTimeout(() => connect(true), delay);
       } else if (fallbackInterval === null) {
         // Refresh only when realtime delivery could not reconnect.
         fallbackInterval = setInterval(() => {
@@ -193,6 +195,7 @@ export function useProjectWebSocket(projectId: string) {
             queryKey: ["tasks", projectId],
           });
           reconcileProjectFields(queryClient, projectId);
+          reconcileProjectTaskDetails(queryClient, projectId);
           void queryClient.invalidateQueries({
             queryKey: ["task-relations", "project", projectId],
           });
