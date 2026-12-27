@@ -4,10 +4,12 @@ import type { RealtimeEvent } from "./realtime-connection";
 
 const BOARD_REFRESH_DELAY_MS = 400;
 
-function changesOnlyTaskExtras(event: RealtimeEvent) {
+function canLimitRefreshToExtras(event: RealtimeEvent) {
+  // Older servers can miss project events while the phone stays connected.
   return (
-    event.type === "COMMENT_UPDATED" ||
-    event.type === "TASK_CUSTOM_FIELD_UPDATED"
+    event.projectResync === true &&
+    (event.type === "COMMENT_UPDATED" ||
+      event.type === "TASK_CUSTOM_FIELD_UPDATED")
   );
 }
 
@@ -24,7 +26,7 @@ export function createBoardEventHandlers(reload: () => void) {
   let timer: ReturnType<typeof setTimeout> | null = null;
   return {
     onEvent(event: RealtimeEvent) {
-      if (changesOnlyTaskExtras(event)) return;
+      if (canLimitRefreshToExtras(event)) return;
       if (timer !== null) clearTimeout(timer);
       timer = setTimeout(() => {
         timer = null;
@@ -52,7 +54,7 @@ export function createTaskEventHandlers(
   return {
     onEvent(event: RealtimeEvent) {
       if (event.taskId && event.taskId !== taskId) return;
-      if (event.taskId && changesOnlyTaskExtras(event)) void refetchExtras();
+      if (event.taskId && canLimitRefreshToExtras(event)) void refetchExtras();
       else refresh();
     },
     reconnect: { refresh },

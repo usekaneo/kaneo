@@ -80,6 +80,26 @@ describe("createRealtimeConnection", () => {
     expect(events).toEqual([{ type: "task.updated", taskId: "t1" }]);
   });
 
+  it.each([
+    { projectResync: "true" },
+    { projectResync: 1 },
+    { projectResync: {} },
+    { projectResync: [true] },
+    { payload: { projectResync: true } },
+  ])("keeps a board refresh for malformed resync flags %j", (fields) => {
+    const reload = vi.fn();
+    const board = createBoardEventHandlers(reload);
+    const { connection, sockets } = setup(board.reconnect, board.onEvent);
+    connection.start();
+    sockets[0].onopen?.();
+    sockets[0].onmessage?.({
+      data: JSON.stringify({ type: "COMMENT_UPDATED", taskId: "a", ...fields }),
+    });
+    vi.advanceTimersByTime(400);
+    expect(reload).toHaveBeenCalledOnce();
+    connection.stop();
+  });
+
   it("does not start a keepalive when a stopped socket opens late", () => {
     const { sockets, connection } = setup();
     connection.start();

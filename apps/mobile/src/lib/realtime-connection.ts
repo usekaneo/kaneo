@@ -2,6 +2,7 @@ export type RealtimeEvent = {
   type: string;
   workspaceId?: string;
   projectId?: string;
+  projectResync?: boolean;
   taskId?: string;
 };
 
