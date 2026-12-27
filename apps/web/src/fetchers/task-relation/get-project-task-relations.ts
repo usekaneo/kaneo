@@ -1,5 +1,6 @@
 import { client } from "@kaneo/libs";
 import { requireRecordList } from "@/fetchers/require-record-list";
+import { HttpError } from "@/lib/http-error";
 
 async function getProjectTaskRelations(
   projectId: string,
@@ -11,8 +12,7 @@ async function getProjectTaskRelations(
   );
 
   if (!response.ok) {
-    const error = await response.text();
-    throw new Error(error);
+    throw await HttpError.fromResponse(response);
   }
 
   return requireRecordList(await response.json());

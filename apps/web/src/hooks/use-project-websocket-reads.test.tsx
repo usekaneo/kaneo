@@ -260,6 +260,85 @@ it("does not restart or cancel a newer local refresh", async () => {
   values.stop();
 });
 
+async function overlapLocalRead() {
+  const edges = observe(hierarchy);
+  const socket = connect();
+  Socket.current.sendChange("a");
+  Socket.current.sendChange("b");
+  await vi.advanceTimersByTimeAsync(28);
+  const local = client.refetchQueries({ queryKey: hierarchy });
+  await vi.advanceTimersByTimeAsync(126);
+  expect(edges.respond).toHaveLength(2);
+  return { edges, socket, local };
+}
+
+it.each(["success", "failure"])(
+  "runs the missing refresh once after an overlapping local read fails (final %s)",
+  async (outcome) => {
+    const { edges, local } = await overlapLocalRead();
+    edges.respond[1](new Error("Local read failed"));
+    await local;
+    expect(edges.respond).toHaveLength(3);
+    const latest = [{ sourceTaskId: "new-parent", targetTaskId: "child" }];
+    const success = outcome === "success";
+    edges.respond[2](success ? latest : new Error("Still offline"));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(edges.respond).toHaveLength(3);
+    expect(edges.data()).toEqual(success ? latest : [{ id: "cached" }]);
+    expect(client.getQueryState(hierarchy)?.isInvalidated).toBe(!success);
+    edges.stop();
+  },
+);
+
+it.each(["success", "unmount", "inactive", "session ended"])(
+  "drops the waiting refresh on %s during an overlapping local read",
+  async (action) => {
+    const { edges, socket, local } = await overlapLocalRead();
+    if (action === "unmount") socket.unmount();
+    if (action === "inactive") edges.stop();
+    if (action === "session ended") Socket.current.onclose?.({ code: 4001 });
+    const latest = [{ id: "local" }];
+    edges.respond[1](action === "success" ? latest : new Error("Offline"));
+    await local;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(edges.respond).toHaveLength(2);
+    if (action === "success") expect(edges.data()).toEqual(latest);
+    edges.stop();
+  },
+);
+
+it.each([401, 403, 404])(
+  "keeps a local hierarchy HTTP %i without another read",
+  async (status) => {
+    let respond!: (result: Response) => void;
+    const request = vi.fn<typeof fetch>(
+      () =>
+        new Promise((resolve) => {
+          respond = resolve;
+        }),
+    );
+    vi.stubGlobal("fetch", request);
+    client.setQueryData(hierarchy, []);
+    renderHook(
+      () => {
+        useProjectWebSocket("p");
+        useGetProjectTaskRelations("p");
+      },
+      { wrapper },
+    );
+    await act(async () => {
+      Socket.current.sendChange("a");
+      Socket.current.sendChange("b");
+      const local = client.refetchQueries({ queryKey: hierarchy });
+      await vi.advanceTimersByTimeAsync(150);
+      respond(Response.json({ message: "Denied" }, { status }));
+      await local;
+    });
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(client.getQueryState(hierarchy)?.error).toMatchObject({ status });
+  },
+);
+
 it("does not run a queued refresh against a new cache entry with the same key", async () => {
   const old = observe(filters);
   connect();

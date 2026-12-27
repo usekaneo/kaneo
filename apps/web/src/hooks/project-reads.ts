@@ -11,25 +11,49 @@ export function createProjectReads(client: QueryClient, projectId: string) {
   function createRefresh(queryKey: QueryKey) {
     const { queryHash } = client.defaultQueryOptions({ queryKey });
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let stopWaiting: (() => void) | undefined;
     let lastChange = -Infinity;
     let lastRead = -Infinity;
+
+    function clearPending() {
+      clearTimeout(timer);
+      stopWaiting?.();
+      stopWaiting = undefined;
+    }
 
     function refetch(query: Query) {
       // A remount, a local edit, or a cache eviction can supersede the timer.
       if (
         cache.get(queryHash) !== query ||
         !query.state.isInvalidated ||
-        query.state.fetchStatus !== "idle" ||
         !query.isActive()
       )
         return;
+      if (query.state.fetchStatus !== "idle") {
+        // A local refresh can satisfy the queued read. Wait for its result
+        // and unsubscribe before starting our own, even if that one fails.
+        if (query.promise && requests.has(query.promise)) return;
+        stopWaiting = cache.subscribe((event) => {
+          if (event.query !== query) return;
+          if (event.type === "removed" || !query.isActive())
+            return clearPending();
+          if (event.type !== "updated" || query.state.fetchStatus !== "idle")
+            return;
+          clearPending();
+          if (event.action.type !== "error") return;
+          const status = event.action.error?.status;
+          if (status !== 401 && status !== 403 && status !== 404)
+            refetch(query);
+        });
+        return;
+      }
       lastRead = performance.now();
       void client.refetchQueries({ queryKey, type: "active", exact: true });
       if (query.promise) requests.add(query.promise);
     }
 
     function invalidate(reason: "event" | "reconcile" = "event") {
-      clearTimeout(timer);
+      clearPending();
       const query = cache.get(queryHash);
       if (!query) return;
 
@@ -56,7 +80,7 @@ export function createProjectReads(client: QueryClient, projectId: string) {
     }
 
     function cancel() {
-      clearTimeout(timer);
+      clearPending();
       lastChange = -Infinity;
       const query = cache.get(queryHash);
       // Do not cancel a newer request started by a different view or mutation.
