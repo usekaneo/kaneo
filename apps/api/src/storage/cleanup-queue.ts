@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { HTTPException } from "hono/http-exception";
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, eq, exists, gt, notExists, or, sql } from "drizzle-orm";
 import db from "../database";
 import {
   assetTable,
@@ -34,11 +34,16 @@ export async function queueStorageCleanup(
       .onConflictDoNothing();
 }
 
-async function isVerifying(tx: Transaction, objectKey: string) {
-  const verification = await tx.query.jobLeaseTable.findFirst({
-    where: eq(jobLeaseTable.name, `storage-verification:${objectKey}`),
-  });
-  return verification && verification.expiresAt > new Date();
+function activeVerification(tx: Transaction, objectKey: string) {
+  return tx
+    .select({ name: jobLeaseTable.name })
+    .from(jobLeaseTable)
+    .where(
+      and(
+        eq(jobLeaseTable.name, `storage-verification:${objectKey}`),
+        gt(jobLeaseTable.expiresAt, new Date()),
+      ),
+    );
 }
 
 export async function retryStorageCleanup(): Promise<{ degraded: boolean }> {
@@ -51,7 +56,8 @@ export async function retryStorageCleanup(): Promise<{ degraded: boolean }> {
   for (const candidate of candidates) {
     try {
       await withStorageObject(candidate.objectKey, async (tx) => {
-        if (await isVerifying(tx, candidate.objectKey)) return;
+        const [verifying] = await activeVerification(tx, candidate.objectKey);
+        if (verifying) return;
         if (await deleteOrphanedAsset(tx, candidate))
           await queueStorageCleanup(tx, [candidate.objectKey]);
       });
@@ -79,22 +85,30 @@ export async function retryStorageCleanup(): Promise<{ degraded: boolean }> {
     .limit(100);
   for (const item of pending) {
     await withStorageObject(item.objectKey, async (tx) => {
-      const queued = await tx.query.storageCleanupTable.findFirst({
-        where: eq(storageCleanupTable.objectKey, item.objectKey),
-      });
-      if (!queued) return;
-      if (await isVerifying(tx, item.objectKey)) return;
-      const [asset] = await tx
+      const asset = tx
         .select({ id: assetTable.id })
         .from(assetTable)
-        .where(eq(assetTable.objectKey, item.objectKey))
+        .where(eq(assetTable.objectKey, storageCleanupTable.objectKey))
         .for("key share");
+      const [queued] = await tx
+        .select({ hasAsset: exists(asset) })
+        .from(storageCleanupTable)
+        .where(
+          and(
+            eq(storageCleanupTable.objectKey, item.objectKey),
+            notExists(activeVerification(tx, item.objectKey)),
+          ),
+        );
+      if (!queued) return;
+
+      // Background updates can bypass the object lock. Take a fresh snapshot
+      // after any wait for the asset row.
       const [background] = await tx
         .select({ id: projectTable.id })
         .from(projectTable)
         .where(eq(projectTable.backgroundObjectKey, item.objectKey))
         .for("key share");
-      if (asset || background) {
+      if (queued.hasAsset || background) {
         await tx
           .delete(storageCleanupTable)
           .where(eq(storageCleanupTable.objectKey, item.objectKey));
