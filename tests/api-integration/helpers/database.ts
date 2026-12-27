@@ -91,55 +91,32 @@ export async function ensureTestDatabaseMigrated() {
   }
 }
 
-// Ponytail: query Postgres directly. The catalog is the canonical source of
-// what tables actually exist after migrations run. Reflecting on the schema
-// object in apps/api/src/database misses any table that is not exported from
-// the index.ts registry (for example mcp_oauth_state and task_reminder_sent).
-async function listPublicTableNames(): Promise<string[]> {
-  const result = await db.execute<{ table_name: string }>(sql`
-    SELECT table_name
-    FROM information_schema.tables
-    WHERE table_schema = 'public'
-      AND table_type = 'BASE TABLE'
-    ORDER BY table_name
-  `);
-
-  return result.rows.map((row) => row.table_name);
-}
-
 export async function resetTestDatabase() {
-  // Notification handlers can still be reading several tables after a request
-  // returns. Let them finish before TRUNCATE takes exclusive locks.
+  // Let notification handlers finish before taking exclusive locks.
   await drainEventWork();
   await ensureTestDatabaseMigrated();
 
-  const tableNames = await listPublicTableNames();
+  // Discover ordinary and partitioned tables on every reset, including tables
+  // outside the schema registry. One statement keeps all locks through DELETE
+  // and scopes the foreign-key bypass to this reset (requires a superuser).
+  await db.execute(sql`
+    DO $$
+    DECLARE
+      targets text[];
+    BEGIN
+      SELECT array_agg(format('public.%I', relname) ORDER BY relname)
+        INTO targets
+        FROM pg_catalog.pg_class
+        WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p');
 
-  if (tableNames.length === 0) {
-    throw new Error(
-      "resetTestDatabase found no tables to truncate. Did migrations run?",
-    );
-  }
+      IF targets IS NULL THEN
+        RAISE EXCEPTION 'resetTestDatabase found no public tables. Did migrations run?';
+      END IF;
 
-  const quotedTableNames = tableNames.map(quoteIdentifier);
-
-  // TRUNCATE rewrites every table's files, about 70 ms per test, while deleting
-  // the few rows a test leaves takes about 1 ms. Lock first, as TRUNCATE does, so
-  // a write still in flight from the previous test cannot survive the reset. The
-  // replica role skips foreign keys, so order does not matter (needs superuser).
-  await db.transaction(async (tx) => {
-    await tx.execute(
-      sql.raw(
-        `LOCK TABLE ${quotedTableNames.join(", ")} IN ACCESS EXCLUSIVE MODE`,
-      ),
-    );
-    await tx.execute(
-      sql.raw(
-        [
-          "SET LOCAL session_replication_role = replica",
-          ...quotedTableNames.map((name) => `DELETE FROM ${name}`),
-        ].join("; "),
-      ),
-    );
-  });
+      -- Wait for any earlier write before clearing the few rows left by a test.
+      EXECUTE 'LOCK TABLE ' || array_to_string(targets, ', ') || ' IN ACCESS EXCLUSIVE MODE';
+      SET LOCAL session_replication_role = replica;
+      EXECUTE 'DELETE FROM ' || array_to_string(targets, '; DELETE FROM ');
+    END $$;
+  `);
 }
