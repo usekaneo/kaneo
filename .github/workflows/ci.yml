@@ -201,7 +201,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [api-1, api-2, cli, packages]
+        suite: [api-unit, cli, packages]
     steps:
       - name: Checkout repository
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
@@ -216,11 +216,7 @@ jobs:
           SUITE: ${{ matrix.suite }}
         run: |
           case "$SUITE" in
-            api-1)
-              pnpm --filter @kaneo/api exec vp run test:run --shard=1/2
-              pnpm --filter @kaneo/api test:mcp
-              ;;
-            api-2) pnpm --filter @kaneo/api exec vp run test:run --shard=2/2 ;;
+            api-unit) pnpm --filter @kaneo/api test ;;
             cli) pnpm --filter @kaneo/cli test ;;
             packages)
               # Everything without its own suite, so new packages run by default.
