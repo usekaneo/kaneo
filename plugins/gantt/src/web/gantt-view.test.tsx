@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import type { ButtonProps } from "@kaneo/plugin-sdk/ui";
 import type { PluginTask } from "@kaneo/plugin-sdk/web";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { PLUGIN_HOST_GLOBAL } from "@kaneo/plugin-sdk";
 import type { PluginTask } from "@kaneo/plugin-sdk/web";
 import { cleanup, render } from "@testing-library/react";
