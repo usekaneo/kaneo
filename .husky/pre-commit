@@ -1,2 +1,9 @@
 set -e
-pnpm lint
+
+# A tooling or ignore-rule change can affect files outside the commit.
+git diff --cached --quiet -- \
+  vite.config.ts package.json pnpm-workspace.yaml pnpm-lock.yaml \
+  ':(glob)**/.gitignore' || exec pnpm lint
+
+git diff --cached --name-only --diff-filter=ACMRT -z |
+  xargs -0 pnpm exec vp check --no-error-on-unmatched-pattern --
