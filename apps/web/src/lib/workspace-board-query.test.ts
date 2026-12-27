@@ -108,18 +108,22 @@ describe("toWorkspaceBoardQuery", () => {
     ).toEqual({ projectIds: "p1", includeCompleted: "false" });
   });
 
-  it("sends one label id per selected label group", () => {
+  it("sends one representative per selected group in workspace order", () => {
     const labels = [
       { id: "w1", name: "Bug", color: "red" },
-      { id: "t1", name: "Bug", color: "red" },
-      { id: "t2", name: "Bug", color: "red" },
       { id: "w2", name: "Docs", color: "blue" },
+      { id: "t1", name: "Bug", color: "RED" },
+      { id: "t2", name: "Bug", color: "red" },
     ];
+    const filters = { ...empty, labels: ["w2", "t1", "t2", "deleted"] };
+    expect(toWorkspaceBoardQuery(filters, false, { labels }).labelIds).toBe(
+      "w1,w2",
+    );
     expect(
-      toWorkspaceBoardQuery({ ...empty, labels: ["w1", "t1", "t2"] }, false, {
+      toWorkspaceBoardQuery({ ...filters, negated: ["labels"] }, false, {
         labels,
       }).labelIds,
-    ).toBe("w1");
+    ).toBeUndefined();
   });
 
   it("keeps a week next to a custom date condition a client-side filter", () => {
