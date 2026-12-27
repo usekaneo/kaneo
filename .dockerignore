@@ -17,3 +17,7 @@
 **/*.test.ts
 **/*.test.tsx
 **/vitest*.config.ts
+**/__snapshots__
+apps/web/src/test
+packages/cli/src/testing
+packages/plugin-loader/src/testing
