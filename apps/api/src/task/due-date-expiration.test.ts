@@ -8,6 +8,7 @@ it.each(["America/Los_Angeles", "Asia/Bangkok"])(
   "finds the first instant of the next day on a %s server",
   (host) => {
     vi.stubEnv("TZ", host);
+    expect(new Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(host);
     // The next day in Nuuk skips 23:00. Advancing at that hour first would skip a day.
     expect(
       dueDateExpiration(new Date("2026-03-28T01:00:00Z"), "America/Nuuk"),
