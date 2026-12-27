@@ -1,4 +1,5 @@
 import { markBoardCacheChanged } from "@/lib/board-cache-version";
+import { reconcileProjectTaskDetails } from "@/lib/reconcile-project-task-details";
 import { windowId, type ProjectBroadcastMessage } from "@kaneo/libs";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -7,7 +8,6 @@ import { getApiUrl } from "@/fetchers/get-api-url";
 import { authClient } from "@/lib/auth-client";
 import { evictProjectCache } from "@/lib/evict-project-cache";
 import { reconcileProjectFields } from "@/lib/invalidate-project-field-values";
-import { reconcileProjectTaskDetails } from "@/lib/reconcile-project-task-details";
 import { createProjectMessageHandler } from "./project-message-handler";
 
 function getWsUrl(projectId: string) {
@@ -191,11 +191,11 @@ export function useProjectWebSocket(projectId: string) {
       } else if (fallbackInterval === null) {
         // Refresh only when realtime delivery could not reconnect.
         fallbackInterval = setInterval(() => {
+          reconcileProjectTaskDetails(queryClient, projectId);
           void queryClient.invalidateQueries({
             queryKey: ["tasks", projectId],
           });
           reconcileProjectFields(queryClient, projectId);
-          reconcileProjectTaskDetails(queryClient, projectId);
           void queryClient.invalidateQueries({
             queryKey: ["task-relations", "project", projectId],
           });
