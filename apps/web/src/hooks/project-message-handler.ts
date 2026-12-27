@@ -137,7 +137,9 @@ export function createProjectMessageHandler({
       !incoming.parentIndicatorOnly &&
       !incoming.sourceTaskId &&
       !incoming.targetTaskId
-        ? incoming.taskId
+        ? incoming.type === "TASK_RELATION_UPDATED"
+          ? (incoming.statusTaskId ?? incoming.taskId)
+          : incoming.taskId
         : undefined;
     if (statusTaskId && incoming.statusChangeId) {
       // The two frames can straddle other edits. Bound the history even
@@ -157,7 +159,7 @@ export function createProjectMessageHandler({
       void invalidateTaskRelations(queryClient, statusTaskId);
     }
     const message = statusTaskId
-      ? { ...incoming, type: "TASK_UPDATED" as const }
+      ? { ...incoming, type: "TASK_UPDATED" as const, taskId: statusTaskId }
       : incoming;
     if (message.type === "TASK_CUSTOM_FIELD_UPDATED") {
       if (

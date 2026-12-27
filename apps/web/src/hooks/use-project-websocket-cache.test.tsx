@@ -106,6 +106,11 @@ function startBoardLoad() {
 }
 
 const statusChange = { taskId: "a", statusChangeId: "edit-1" };
+const statusRelation = {
+  taskId: "",
+  statusTaskId: statusChange.taskId,
+  statusChangeId: statusChange.statusChangeId,
+};
 
 function observe(queryKey: string[], queryFn: () => Promise<unknown>) {
   return new QueryObserver(client, {
@@ -298,6 +303,33 @@ it.each([
   },
 );
 
+it("lets slow task and relation reads finish between fallback polls", async () => {
+  vi.useFakeTimers();
+  const task = { id: "a", projectId: "p", status: "todo" };
+  const detail = ["task", "a"];
+  const linked = ["task-relations", "parent"];
+  client.setQueryData(detail, task);
+  client.setQueryData(linked, [{ targetTask: task }]);
+  const fresh = { ...task, status: "doing" };
+  const slow = () => new Promise((resolve) => setTimeout(resolve, 35_000));
+  const loadTask = vi.fn(() => slow().then(() => fresh));
+  const loadLinks = vi.fn(() => slow().then(() => [{ targetTask: fresh }]));
+  const stop = [observe(detail, loadTask), observe(linked, loadLinks)];
+  connect();
+  for (const delay of [1000, 2000, 4000, 8000, 16000]) {
+    Socket.current.onclose?.();
+    await vi.advanceTimersByTimeAsync(delay);
+  }
+  Socket.current.onclose?.();
+  await vi.advanceTimersByTimeAsync(30_000 + 119_000);
+  expect(client.getQueryData(detail)).toEqual(fresh);
+  expect(client.getQueryData(linked)).toEqual([{ targetTask: fresh }]);
+  expect(loadTask).toHaveBeenCalledTimes(2);
+  expect(loadLinks).toHaveBeenCalledTimes(2);
+  expect(client.isFetching()).toBe(0);
+  for (const unsubscribe of stop) unsubscribe();
+});
+
 it("recovers a quiet board once when Redis reconnects under an open socket", async () => {
   vi.useFakeTimers();
   const board = client.getQueryData<ProjectWithTasks>(boardKey)!;
@@ -390,10 +422,11 @@ it.each([
     const linked = ["task-relations", parent.id];
     const edge = { sourceTaskId: parent.id, targetTaskId: "a" };
     client.setQueryData(hierarchy, [edge]);
-    client.setQueryDefaults(linked, {
-      queryFn: async () => [{ ...edge, targetTask: { status: "doing" } }],
-    });
     client.setQueryData(linked, [{ ...edge, targetTask: { status: "todo" } }]);
+    const loadLinks = vi.fn(async () => [
+      { ...edge, targetTask: { status: "doing" } },
+    ]);
+    const stopLinks = observe(linked, loadLinks);
     getTask.mockResolvedValue({
       ...board.columns[0].tasks[0],
       status: "doing",
@@ -401,7 +434,11 @@ it.each([
     });
     connect();
     await act(async () => {
-      for (const type of types) Socket.current.message(type, statusChange);
+      for (const type of types)
+        Socket.current.message(
+          type,
+          type === "TASK_UPDATED" ? statusChange : statusRelation,
+        );
     });
     expect(getTask).toHaveBeenCalledExactlyOnceWith("a", "board");
     expect(load).not.toHaveBeenCalled();
@@ -419,8 +456,20 @@ it.each([
     expect(client.getQueryData(linked)).toMatchObject([
       { targetTask: { status: "doing" } },
     ]);
+    expect(loadLinks).toHaveBeenCalledOnce();
     expect(client.getQueryState(hierarchy)?.isInvalidated).toBe(false);
+    stopLinks();
     stop();
+  },
+);
+
+it.each([{ statusChangeId: "edit" }, { statusTaskId: "a" }])(
+  "keeps a full refresh for an incomplete relation hint %o",
+  (hint) => {
+    connect();
+    Socket.current.message("TASK_RELATION_UPDATED", { taskId: "", ...hint });
+    expect(getTask).not.toHaveBeenCalled();
+    expect(client.getQueryState(boardKey)?.isInvalidated).toBe(true);
   },
 );
 
@@ -438,7 +487,7 @@ it("reconciles once after a status change during pagination", async () => {
   };
   load.mockResolvedValueOnce(fresh);
   Socket.current.message("TASK_UPDATED", statusChange);
-  Socket.current.message("TASK_RELATION_UPDATED", statusChange);
+  Socket.current.message("TASK_RELATION_UPDATED", statusRelation);
   expect(load).toHaveBeenCalledOnce();
   await act(async () => finish());
   expect(load).toHaveBeenCalledTimes(2);
@@ -455,9 +504,9 @@ it.each(["before", "after"])(
     const { load, finish, stop } = startBoardLoad();
     connect();
     const legacy = () =>
-      Socket.current.message("TASK_RELATION_UPDATED", { taskId: "a" });
+      Socket.current.message("TASK_RELATION_UPDATED", { taskId: "" });
     if (order === "before") legacy();
-    Socket.current.message("TASK_RELATION_UPDATED", statusChange);
+    Socket.current.message("TASK_RELATION_UPDATED", statusRelation);
     if (order === "after") legacy();
     expect(load).toHaveBeenCalledOnce();
     await act(async () => finish());

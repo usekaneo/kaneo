@@ -134,20 +134,46 @@ it.each(["before", "after"])(
     };
     expect(initiator).toEqual([refresh]);
     expect(parent).toEqual([{ ...refresh, projectId: "parent" }]);
-    const pair = observer.filter((message) => message.taskId === task.id);
+    const pair = observer.filter((message) => message.statusChangeId);
     const statusChangeId = pair[0]?.statusChangeId;
     expect(statusChangeId).toBeTruthy();
-    expect(pair).toEqual(
-      ["TASK_UPDATED", "TASK_RELATION_UPDATED"].map((type) => ({
-        type,
+    expect(pair).toEqual([
+      {
+        type: "TASK_UPDATED",
         projectId: task.projectId,
         taskId: task.id,
         statusChangeId,
-      })),
-    );
+      },
+      { ...refresh, statusTaskId: task.id, statusChangeId },
+    ]);
     expect(observer).toContainEqual(refresh);
   },
 );
+
+it("keeps a separate relation hint for each child edited in one flush", async () => {
+  const observer = connect();
+  for (const id of ["child-a", "child-b"]) {
+    await publishTaskMutation(
+      { ...task, id },
+      { ...task, id, status: "done", columnId: "last" },
+      "user",
+      { workspaceId: "workspace", fields: ["status"] },
+    );
+  }
+  await vi.advanceTimersByTimeAsync(100);
+  expect(observer).toHaveLength(4);
+  for (const id of ["child-a", "child-b"]) {
+    const update = observer.find((message) => message.taskId === id);
+    expect(update?.statusChangeId).toBeTruthy();
+    expect(observer).toContainEqual({
+      type: "TASK_RELATION_UPDATED",
+      projectId: "project",
+      taskId: "",
+      statusTaskId: id,
+      statusChangeId: update?.statusChangeId,
+    });
+  }
+});
 
 it("keeps column repairs and batched edits on the full refresh path", async () => {
   const observer = connect();

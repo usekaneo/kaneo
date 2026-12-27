@@ -946,7 +946,14 @@ async function deliverToLocalConnections(
     // A newer recovery replaces stale in-flight snapshots with a full refresh.
     if (!allowed.length || adapter?.recovery !== recovery) return;
     if (recovering && started !== recovery) return;
-    const payload = JSON.stringify(message);
+    // Only the API serving this socket can promise a refresh after a Redis gap.
+    // A publisher may be newer than the subscriber during a rolling upgrade.
+    const payload = JSON.stringify(
+      message.type === "COMMENT_UPDATED" ||
+        message.type === "TASK_CUSTOM_FIELD_UPDATED"
+        ? { ...message, projectResync: true }
+        : message,
+    );
     for (const conn of allowed) {
       // Membership or the whole project may have changed while waiting.
       if (!projectConnections.get(projectId)?.has(conn)) continue;
@@ -1014,7 +1021,7 @@ export function broadcastToProject(
   const messageKey = [
     message.type,
     message.type === "TASKS_REORDERED" ? randomUUID() : "",
-    message.taskId,
+    message.statusTaskId ?? message.taskId,
     message.sourceTaskId,
     message.targetTaskId,
     message.parentIndicatorOnly ? "parent-indicator" : "",
@@ -1229,9 +1236,13 @@ subscribeToEvent<{
     {
       type: "TASK_RELATION_UPDATED",
       projectId,
-      ...(data.statusChangeId && data.taskId
-        ? { taskId: data.taskId, statusChangeId: data.statusChangeId }
-        : { taskId: "" }),
+      // Mobile refreshes open parents only when this relation hint has no task filter.
+      taskId: "",
+      ...(data.statusChangeId &&
+        data.taskId && {
+          statusTaskId: data.taskId,
+          statusChangeId: data.statusChangeId,
+        }),
     },
     initiatorId,
   );

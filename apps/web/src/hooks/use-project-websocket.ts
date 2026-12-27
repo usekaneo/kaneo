@@ -215,7 +215,7 @@ export function useProjectWebSocket(projectId: string) {
       } else if (fallbackInterval === null) {
         // Refresh only when realtime delivery could not reconnect.
         fallbackInterval = setInterval(() => {
-          reconcileProjectTaskDetails(queryClient, projectId);
+          reconcileProjectTaskDetails(queryClient, projectId, "poll");
           void queryClient.invalidateQueries({
             queryKey: ["tasks", projectId],
           });

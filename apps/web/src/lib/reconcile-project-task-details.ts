@@ -8,6 +8,7 @@ import { whenQuerySettles } from "./when-query-settles";
 export function reconcileProjectTaskDetails(
   client: QueryClient,
   projectId: string,
+  mode: "recovery" | "poll" = "recovery",
 ) {
   const affected = (query: Query) => {
     const data = query.state.data;
@@ -30,6 +31,17 @@ export function reconcileProjectTaskDetails(
     type: "inactive",
     predicate: affected,
   });
+
+  // A slow read can span several polls. Only recovery needs to supersede
+  // a request that may have started before a missed edit.
+  if (mode === "poll") {
+    void client.invalidateQueries({
+      type: "active",
+      fetchStatus: "idle",
+      predicate: affected,
+    });
+    return;
+  }
 
   const cache = client.getQueryCache();
   for (const query of cache.findAll({

@@ -650,6 +650,40 @@ function redisStatus(statusChangeId: string, excludeInitiatorId?: string) {
     );
 }
 
+it.each([false, true])(
+  "advertises recovery only on authorized comment and field deliveries with Redis enabled = %s",
+  async (redis) => {
+    vi.useFakeTimers();
+    m.redis = redis;
+    await initializeWebSocketAdapter();
+    const viewer = connect();
+    const editor = connect("project", "old", "user", "editor");
+    const denied = connect("project", "old", "denied");
+    m.members.mockResolvedValue([{ userId: "user" }, { userId: "denied" }]);
+    const comment = { ...update, type: "COMMENT_UPDATED" } as const;
+    const field = { ...update, type: "TASK_CUSTOM_FIELD_UPDATED" } as const;
+    for (const message of [comment, field, update])
+      broadcastToProject("project", message, "editor");
+    await vi.advanceTimersByTimeAsync(100);
+    if (redis) {
+      expect(
+        m.publish.mock.calls.map(([, raw]) => JSON.parse(raw).message),
+      ).toEqual([comment, field, update]);
+      for (const [channel, raw] of m.publish.mock.calls)
+        subscriber.emit("pmessage", "kaneo:ws:*:broadcast", channel, raw);
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    expect(messages(viewer)).toEqual([
+      { ...comment, projectResync: true },
+      { ...field, projectResync: true },
+      update,
+    ]);
+    expect(editor.send).not.toHaveBeenCalled();
+    expect(denied.send).not.toHaveBeenCalled();
+    expect(denied.close).toHaveBeenCalledWith(1008, "Project access revoked");
+  },
+);
+
 it("refreshes quiet sockets once per Redis recovery and keeps later status pairs scoped", async () => {
   vi.useFakeTimers();
   m.redis = true;
