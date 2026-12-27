@@ -148,14 +148,15 @@ async function current(taskId: string) {
 }
 it("durably acknowledges an orphaned delivery and later recovers every changed field", async () => {
   const { task, integration, link } = await seed();
-  await handleIssueEdited({
+  const version = "2026-09-30T00:00:03Z";
+  const delivery = handleIssueEdited({
     action: "edited",
     issue: {
       number: 1,
       title: "A",
       body: "recovered body",
       html_url: link.url,
-      updated_at: "2026-09-30T00:00:03Z",
+      updated_at: version,
     },
     changes: { title: { from: "B" }, body: { from: "old body" } },
     repository: {
@@ -164,7 +165,25 @@ it("durably acknowledges an orphaned delivery and later recovers every changed f
       name: "repo",
       full_name: "owner/repo",
     },
-  });
+  }).then(
+    () => null,
+    (error: unknown) => error,
+  );
+  try {
+    // Let PostgreSQL record the delivery before expiring the confirmation wait.
+    await vi.waitFor(
+      async () => {
+        const stamp = (await metadata(link.id)).lastSync.title;
+        expect(stamp.outbound[0].observedUpdatedAt).toBe(version);
+      },
+      { timeout: 3000 },
+    );
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 5_001 });
+    expect(await delivery).toBeNull();
+  } finally {
+    vi.useRealTimers();
+    await delivery;
+  }
   const queued = await metadata(link.id);
   expect(queued.deferredIssueEdit.fields).toEqual(["title", "description"]);
   expect(JSON.stringify(queued)).not.toContain("test-secret-never-metadata");
