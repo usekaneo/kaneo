@@ -30,14 +30,10 @@ import type {
   WorkspaceMember,
 } from "./types";
 
-const getWithSignal =
-  (signal?: AbortSignal) =>
-  <T>(
-    path: string,
-    query?: Record<string, string | number | null | undefined>,
-  ) =>
-    request<T>(path, { query, signal });
-const get = getWithSignal();
+const get = <T>(
+  path: string,
+  query?: Record<string, string | number | null | undefined>,
+) => request<T>(path, { query });
 const post = <T>(path: string, body?: unknown) =>
   request<T>(path, { method: "POST", body: body ?? {} });
 const put = <T>(path: string, body?: unknown) =>
@@ -206,12 +202,17 @@ export const api = {
     page?: number,
     relatedPage?: number,
     signal?: AbortSignal,
-  ) =>
-    getWithSignal(signal)<BoardResponse>(`api/task/tasks/${projectId}`, {
+  ) => {
+    const query = {
       page,
       relatedPage,
       limit: 100,
-    }),
+    };
+    return request<BoardResponse>(`api/task/tasks/${projectId}`, {
+      query,
+      signal,
+    });
+  },
   assignedTasks: (workspaceId: string) =>
     get<AssignedTasks>("api/task/assigned", { workspaceId }),
   task: (id: string) => get<Task>(`api/task/${id}`, { view: "detail" }),
