@@ -236,6 +236,10 @@ repository root. The path is relative to `apps/api`.
 pnpm --filter @kaneo/api exec vp run test:run ../../tests/api/client-ip.test.ts
 ```
 
+For related tests, replace the filename with a directory such as
+`../../tests/api/ws` to share startup and dependency builds. If memory is
+limited, prefix the command with `VITEST_MAX_WORKERS=1` to run one file at a time.
+
 With dependencies built, you can also use
 `pnpm exec vp test run tests/api/client-ip.test.ts` from the root.
 Passing a filename to `pnpm test` or `pnpm --filter @kaneo/api test` still
