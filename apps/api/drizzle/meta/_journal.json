@@ -589,6 +589,13 @@
       "when": 1798256298200,
       "tag": "0083_calendar_due_dates",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1798388599448,
+      "tag": "0084_bounded_read_indexes",
+      "breakpoints": true
     }
   ]
 }

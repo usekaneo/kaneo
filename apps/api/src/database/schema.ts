@@ -732,6 +732,11 @@ export const taskTable = pgTable(
   },
   (table) => [
     index("task_projectId_idx").on(table.projectId),
+    index("task_project_position_id_idx").on(
+      table.projectId,
+      table.position,
+      table.id,
+    ),
     index("task_project_scheduled_id_idx")
       .on(table.projectId, table.id)
       .where(
@@ -1063,7 +1068,10 @@ export const notificationTable = pgTable(
       .$onUpdate(() => new Date())
       .notNull(),
   },
-  (table) => [index("notification_userId_idx").on(table.userId)],
+  (table) => [
+    index("notification_userId_idx").on(table.userId),
+    index("notification_user_created_at_idx").on(table.userId, table.createdAt),
+  ],
 );
 
 export const userNotificationPreferenceTable = pgTable(
@@ -1466,6 +1474,12 @@ export const externalLinkTable = pgTable(
       .on(table.id)
       .where(
         sql`${table.resourceType} = 'issue' AND ${table.metadata} LIKE '%"deferredIssueEdit":%'`,
+      ),
+    // Match replayDeferredLabelFields exactly. Cleared markers stay in metadata as null.
+    index("external_link_deferred_label_fields_idx")
+      .on(table.id)
+      .where(
+        sql`${table.resourceType} = 'issue' AND ${table.metadata} LIKE '%"syncLabelFieldsDeferred":"%'`,
       ),
   ],
 );
