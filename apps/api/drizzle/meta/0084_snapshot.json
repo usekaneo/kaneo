@@ -1,5 +1,5 @@
 {
-  "id": "e8cc0678-32e6-4f28-a569-0ddcfa67535c",
+  "id": "1397f29d-53c8-443a-8725-f2d148c8cb8c",
   "prevId": "8e27e949-012f-4a9c-bc15-4aa561321710",
   "version": "7",
   "dialect": "postgresql",
@@ -3605,27 +3605,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "notification_user_created_at_idx": {
-          "name": "notification_user_created_at_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -4781,33 +4760,6 @@
           "columns": [
             {
               "expression": "project_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "task_project_position_id_idx": {
-          "name": "task_project_position_id_idx",
-          "columns": [
-            {
-              "expression": "project_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "position",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

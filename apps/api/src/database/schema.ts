@@ -732,11 +732,6 @@ export const taskTable = pgTable(
   },
   (table) => [
     index("task_projectId_idx").on(table.projectId),
-    index("task_project_position_id_idx").on(
-      table.projectId,
-      table.position,
-      table.id,
-    ),
     index("task_project_scheduled_id_idx")
       .on(table.projectId, table.id)
       .where(
@@ -1068,10 +1063,7 @@ export const notificationTable = pgTable(
       .$onUpdate(() => new Date())
       .notNull(),
   },
-  (table) => [
-    index("notification_userId_idx").on(table.userId),
-    index("notification_user_created_at_idx").on(table.userId, table.createdAt),
-  ],
+  (table) => [index("notification_userId_idx").on(table.userId)],
 );
 
 export const userNotificationPreferenceTable = pgTable(

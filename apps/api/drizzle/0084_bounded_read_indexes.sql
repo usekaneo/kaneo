@@ -1,3 +1,0 @@
-CREATE INDEX "external_link_deferred_label_fields_idx" ON "external_link" USING btree ("id") WHERE "external_link"."resource_type" = 'issue' AND "external_link"."metadata" LIKE '%"syncLabelFieldsDeferred":"%';--> statement-breakpoint
-CREATE INDEX "notification_user_created_at_idx" ON "notification" USING btree ("user_id","created_at");--> statement-breakpoint
-CREATE INDEX "task_project_position_id_idx" ON "task" USING btree ("project_id","position","id");
