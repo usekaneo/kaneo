@@ -13,7 +13,7 @@ import {
 } from "@dnd-kit/core";
 import { snapCenterToCursor } from "@dnd-kit/modifiers";
 import { Flag } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useReducedMotion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import {
@@ -47,6 +47,8 @@ import ListColumnSection from "./list-column-section";
 type ListTask = ProjectWithTasks["columns"][number]["tasks"][number];
 type ListColumn = ProjectWithTasks["columns"][number];
 
+const VIRTUALIZE_AFTER = 60;
+
 type ListViewProps = {
   project: ProjectWithTasks;
   /** Where nested subtasks are looked up; defaults to `project`. */
@@ -79,6 +81,16 @@ function ListView({
     (state) => state.setAvailableTasks,
   );
   const clearFocus = useBulkSelectionStore((state) => state.clearFocus);
+  // Keep the offset available when a short list grows, without a second
+  // render on every short list just to register the scroll container.
+  const shortScrollRef = useRef<HTMLDivElement>(null);
+  const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(
+    null,
+  );
+  const getScrollElement = useCallback(
+    () => scrollElement ?? shortScrollRef.current,
+    [scrollElement],
+  );
   const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
   const [overColumnId, setOverColumnId] = useState<string | null>(null);
   const { isExpanded, toggleSection, toggleAllSections } = useCollapsedSections(
@@ -183,6 +195,11 @@ function ListView({
       ),
     [project?.columns, subtaskChildren, tasksById, expandedTasks, activeId],
   );
+
+  // Several short sections can add up to a long list in the same viewport.
+  const windowed =
+    [...rowsByColumn.values()].reduce((count, rows) => count + rows.length, 0) >
+    VIRTUALIZE_AFTER;
 
   // Bulk actions stay per task, even when the list renders several rows for
   // it. Shift-click ranges use the first appearance in display order.
@@ -337,7 +354,10 @@ function ListView({
       onDragCancel={handleDragCancel}
       modifiers={[snapCenterToCursor]}
     >
-      <div className="w-full h-full overflow-auto bg-muted/20">
+      <div
+        ref={windowed ? setScrollElement : shortScrollRef}
+        className="w-full h-full overflow-auto bg-muted/20"
+      >
         {relationsFailed && (
           // Without relations every task renders as a top-level row, which
           // reads exactly like a project with no subtasks; this says it isn't.
@@ -359,6 +379,8 @@ function ListView({
           {project.columns.map((column) => (
             <ListColumnSection
               key={columnKey(column)}
+              windowed={windowed}
+              getScrollElement={getScrollElement}
               sectionId={sectionId(column)}
               disableDragDrop={disableDragDrop || ambiguous.has(column.slug)}
               column={column}

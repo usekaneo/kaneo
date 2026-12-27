@@ -10,7 +10,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
-import type { DragEndEvent } from "@dnd-kit/core";
+import type { DragEndEvent, DragStartEvent } from "@dnd-kit/core";
 import type { ProjectWithTasks } from "@/types/project";
 import ListView from "./index";
 
@@ -25,6 +25,8 @@ const m = vi.hoisted(() => ({
   props: {} as {
     sensors?: unknown[];
     onDragEnd?: (event: DragEndEvent) => void;
+    onDragStart?: (event: DragStartEvent) => void;
+    onDragCancel?: () => void;
   },
   archive: {} as {
     onClose?: () => void;
@@ -76,6 +78,7 @@ afterEach(() => {
   cleanup();
   queryClient.clear();
   vi.clearAllMocks();
+  vi.restoreAllMocks();
   m.relations = { data: [], isLoading: false, isError: false };
   window.localStorage.clear();
 });
@@ -415,5 +418,36 @@ it("only changes the status on status-only boards", () => {
     } as DragEndEvent),
   );
   expect(onTaskStatusChange).toHaveBeenCalledTimes(1);
+  expect(m.reorder).not.toHaveBeenCalled();
+});
+
+it("keeps the active drag source mounted until cancellation after scrolling", () => {
+  vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(410);
+  const project = {
+    id: "p",
+    workspaceId: "w",
+    columns: [
+      {
+        id: "todo",
+        slug: "todo",
+        name: "To do",
+        tasks: Array.from({ length: 300 }, (_, i) => ({ id: "task-" + i })),
+      },
+    ],
+  } as unknown as ProjectWithTasks;
+  render(<ListView project={project} />, { wrapper: Providers });
+  const scroll = screen
+    .getByRole("button", { name: /^To do/ })
+    .closest(".h-full")!;
+  const source = screen.getByText("task-4");
+  act(() =>
+    m.props.onDragStart?.({ active: { id: "task-4" } } as DragStartEvent),
+  );
+  fireEvent.scroll(scroll, { target: { scrollTop: 41 * 155 } });
+  expect(screen.getByText("task-155")).toBeInTheDocument();
+  expect(screen.queryByText("task-12")).toBeNull();
+  expect(source).toBeInTheDocument();
+  act(() => m.props.onDragCancel?.());
+  expect(source).not.toBeInTheDocument();
   expect(m.reorder).not.toHaveBeenCalled();
 });

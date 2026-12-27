@@ -3,16 +3,15 @@ import {
   SortableContext,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { AnimatePresence, motion } from "motion/react";
 import { Archive, ChevronRight, Plus } from "lucide-react";
 import { memo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import { getColumnIcon } from "@/lib/column";
-import { EASE_OUT } from "@/lib/motion";
 import type { SubtaskRow } from "@/lib/subtask-tree";
 import type { ProjectWithTasks } from "@/types/project";
 import { columnKey } from "../kanban-board/column-key";
+import { ListTaskRows } from "./list-task-rows";
 import TaskRow from "./task-row";
 
 type Column = ProjectWithTasks["columns"][number];
@@ -20,6 +19,8 @@ type ColumnTask = Column["tasks"][number];
 
 type ListColumnSectionProps = {
   column: Column;
+  windowed: boolean;
+  getScrollElement: () => HTMLDivElement | null;
   sectionId: string;
   disableDragDrop: boolean;
   projectSlug: string;
@@ -42,6 +43,8 @@ type ListColumnSectionProps = {
 
 const ListColumnSection = memo(function ListColumnSection({
   column,
+  windowed,
+  getScrollElement,
   sectionId,
   disableDragDrop,
   projectSlug,
@@ -148,30 +151,28 @@ const ListColumnSection = memo(function ListColumnSection({
             items={column.tasks}
             strategy={verticalListSortingStrategy}
           >
-            <AnimatePresence initial={false} mode="popLayout">
-              {rows.map((row) => (
-                <motion.div
-                  key={row.rowId}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.15, ease: EASE_OUT }}
-                >
-                  <TaskRow
-                    task={row.task}
-                    disableDragDrop={disableDragDrop}
-                    projectSlug={row.task.projectSlug ?? projectSlug}
-                    depth={row.depth}
-                    rowId={row.rowId}
-                    childCount={row.childCount}
-                    isExpanded={row.isExpanded}
-                    onToggleExpanded={onToggleTaskExpanded}
-                    reserveToggleSpace={groupHasSubtasks}
-                    isTaskDragging={draggingTaskId === row.task.id}
-                  />
-                </motion.div>
-              ))}
-            </AnimatePresence>
+            <ListTaskRows
+              rows={rows}
+              label={column.name}
+              windowed={windowed && rows.length > 0}
+              draggingTaskId={draggingTaskId}
+              getScrollElement={getScrollElement}
+            >
+              {(row) => (
+                <TaskRow
+                  task={row.task}
+                  disableDragDrop={disableDragDrop}
+                  projectSlug={row.task.projectSlug ?? projectSlug}
+                  depth={row.depth}
+                  rowId={row.rowId}
+                  childCount={row.childCount}
+                  isExpanded={row.isExpanded}
+                  onToggleExpanded={onToggleTaskExpanded}
+                  reserveToggleSpace={groupHasSubtasks}
+                  isTaskDragging={draggingTaskId === row.task.id}
+                />
+              )}
+            </ListTaskRows>
           </SortableContext>
 
           {column.tasks.length === 0 && (
