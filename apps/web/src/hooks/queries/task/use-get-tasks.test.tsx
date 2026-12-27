@@ -134,6 +134,29 @@ describe("useGetTasks", () => {
   });
 });
 
+it.each([
+  { kind: "private", useBoard: useGetTasks, fetcher: getTasks },
+  { kind: "public", useBoard: useGetPublicProject, fetcher: getPublicProject },
+])(
+  "requests progress only while the $kind board is uncached",
+  async ({ useBoard, fetcher }) => {
+    fetcher.mockImplementation(async () => ({
+      id: "board",
+      columns: [{ id: "todo", tasks: [{ id: "task" }] }],
+    }));
+    const { result } = renderHook(() => useBoard("board"), {
+      wrapper: Wrapper,
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(fetcher.mock.calls[0][2]).toBeTypeOf("function");
+
+    const board = result.current.data;
+    const refreshed = await result.current.refetch();
+    expect(fetcher.mock.calls[1][2]).toBeUndefined();
+    expect(refreshed.data).toBe(board);
+  },
+);
+
 it.each(["private", "public"])(
   "does not cache incomplete %s pagination after failure and supports retry",
   async (kind) => {
