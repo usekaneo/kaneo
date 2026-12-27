@@ -43,6 +43,7 @@ export type GetTasksOptions = {
   dueAfter?: string;
   dueBefore?: string;
   dueDateFilterTimeZone?: string;
+  includeDescriptions?: boolean;
   limit?: number;
   page?: number;
   relatedPage?: number;
@@ -183,6 +184,8 @@ async function getTasksPage(
       asc(columnTable.id),
     )
     .limit(1);
+  const omitDescriptions =
+    !options.publicOnly && options.includeDescriptions === false;
   const taskSelection = {
     boardColumnId: sql<string | null>`case
       when ${taskTable.status} in ('planned', 'archived') then null
@@ -191,8 +194,10 @@ async function getTasksPage(
     isSubtask: options.publicOnly ? sql<boolean>`false` : isSubtask,
     title: taskTable.title,
     number: taskTable.number,
-    description: boardDescription,
-    descriptionDeferred,
+    description: omitDescriptions ? sql<null>`null::text` : boardDescription,
+    descriptionDeferred: omitDescriptions
+      ? sql<boolean>`coalesce(octet_length(${taskTable.description}) > 0, false)`
+      : descriptionDeferred,
     status: taskTable.status,
     priority: taskTable.priority,
     startDate: taskTable.startDate,

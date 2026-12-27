@@ -202,6 +202,7 @@ export const api = {
       page,
       relatedPage,
       limit: 100,
+      includeDescriptions: "false",
     }),
   assignedTasks: (workspaceId: string) =>
     get<AssignedTasks>("api/task/assigned", { workspaceId }),
