@@ -182,8 +182,6 @@ jobs:
 
       - name: Set up workspace
         uses: ./.github/actions/setup-workspace
-        with:
-          package: ${{ matrix.scope == 'web' && '@kaneo/web' || '' }}
 
       - name: Run typecheck
         env:
