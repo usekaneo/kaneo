@@ -1,11 +1,30 @@
 import { resolve } from "node:path";
-import { defineConfig } from "vite-plus";
+import { defaultExclude, defineConfig } from "vite-plus";
 import { BalancedSequencer } from "../../tests/api-integration/sharding/balanced-sequencer";
+
+// The lease test changes the process time zone. Threads inherit their host clock.
+const timeZoneTests = ["../../tests/api-integration/leader-lock.test.ts"];
 
 export default defineConfig({
   test: {
     environment: "node",
-    include: ["../../tests/api-integration/**/*.test.ts"],
+    projects: [
+      {
+        test: {
+          name: "integration",
+          pool: "threads",
+          include: ["../../tests/api-integration/**/*.test.ts"],
+          exclude: [...defaultExclude, ...timeZoneTests],
+        },
+      },
+      {
+        test: {
+          name: "integration-timezone",
+          pool: "forks",
+          include: timeZoneTests,
+        },
+      },
+    ],
     setupFiles: ["../../tests/api-integration/setup.ts"],
     // setup.ts gives each worker its own database.
     maxWorkers: 4,
