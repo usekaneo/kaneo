@@ -348,21 +348,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [runtime, redis, upgrade]
+        # Share the runtime image between both realtime modes. Keep the release token on its own runner.
+        suite: [runtime, upgrade]
+    env:
+      SUITE: ${{ matrix.suite }}
+      KANEO_CI_PROJECT: kaneo-ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.suite }}
     steps:
       - name: Checkout repository
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
+        with:
+          persist-credentials: false
 
-      # Pull and start these beside the image build. The later "up" waits for
-      # them, or starts them itself if this failed.
+      # Each suite starts its own services. Its later "up" also handles a cold start.
       - name: Start databases and storage in the background
-        env:
-          SUITE: ${{ matrix.suite }}
-        run: |
-          services=(postgres minio)
-          if [[ "$SUITE" == redis ]]; then services+=(redis); fi
-          docker compose --env-file /dev/null -p kaneo-ci -f scripts/ci/compose.yml \
-            up -d "${services[@]}" > "$RUNNER_TEMP/services.log" 2>&1 &
+        run: bash scripts/ci/docker-suites.sh start > "$RUNNER_TEMP/services.log" 2>&1 &
 
       - name: Setup Blacksmith Builder
         uses: useblacksmith/setup-docker-builder@9657a6e02ca6445e6d6ce5ffaf370f4828dea50d # v2.4.0
@@ -379,32 +378,12 @@ jobs:
           load: true
           tags: kaneo:ci
 
-      # These scripts use only Node built-ins, so the runner's own Node is enough.
-      - run: npm ci --ignore-scripts
+      - name: Run browser regression, realtime without Redis and Redis fan-out
         if: matrix.suite == 'runtime'
-        working-directory: scripts/ui-review-bot
-      # The runner image already has Chromium's libraries, so skip the slow apt step.
-      - run: scripts/ui-review-bot/node_modules/.bin/playwright install --only-shell chromium
-        if: matrix.suite == 'runtime'
-      - name: Allocate runtime test ports
+        run: bash scripts/ci/docker-suites.sh test
+      - name: Allocate upgrade test ports
+        if: matrix.suite == 'upgrade'
         run: bash scripts/ci/gateway-env.sh >> "$GITHUB_ENV"
-      - name: Start bundled image without Redis
-        if: matrix.suite == 'runtime'
-        run: docker compose --env-file /dev/null -p kaneo-ci -f scripts/ci/compose.yml up -d --wait --wait-timeout 120 postgres minio app
-      - name: Browser regression and workspace isolation
-        if: matrix.suite == 'runtime'
-        run: node scripts/ci/browser.mjs "$KANEO_CI_APP_ORIGIN"
-      - name: Verify realtime without Redis
-        if: matrix.suite == 'runtime'
-        run: node scripts/ci/realtime.mjs "$KANEO_CI_APP_ORIGIN"
-      - name: Start two API instances with Redis
-        if: matrix.suite == 'redis'
-        env:
-          KANEO_CI_REDIS_URL: redis://redis:6379
-        run: docker compose --env-file /dev/null -p kaneo-ci -f scripts/ci/compose.yml --profile realtime up -d --wait --wait-timeout 120 app second redis
-      - name: Verify Redis fan-out
-        if: matrix.suite == 'redis'
-        run: node scripts/ci/realtime.mjs "$KANEO_CI_APP_ORIGIN" "$KANEO_CI_SECOND_ORIGIN"
       - name: Upgrade from the latest release for this branch
         if: matrix.suite == 'upgrade'
         env:
@@ -412,9 +391,10 @@ jobs:
         run: bash scripts/ci/upgrade.sh
       - name: Save container logs
         if: always()
-        run: |
-          mkdir -p .cache/ci-results
-          docker compose --env-file /dev/null -p kaneo-ci -f scripts/ci/compose.yml --profile realtime --profile upgrade logs --no-color > .cache/ci-results/containers.log
+        run: bash scripts/ci/docker-suites.sh logs
+      - name: Remove disposable test services and data
+        if: always()
+        run: bash scripts/ci/docker-suites.sh down
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: failure()
         with:
@@ -422,9 +402,6 @@ jobs:
           path: .cache/ci-results/
           include-hidden-files: true
           retention-days: 7
-      - name: Remove disposable test services and data
-        if: always()
-        run: docker compose --env-file /dev/null -p kaneo-ci -f scripts/ci/compose.yml --profile realtime --profile upgrade down -v --timeout 1
 
   workflows:
     runs-on: blacksmith-4vcpu-ubuntu-2404
