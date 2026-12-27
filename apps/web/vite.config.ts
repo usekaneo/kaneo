@@ -24,8 +24,9 @@ export default defineConfig({
         cache: false,
       },
       "check:types": {
+        // More checkers duplicate type instantiations across the web and API graph.
         command:
-          "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
+          "tsc --noEmit --incremental --checkers 2 -p tsconfig.app.json && tsc --noEmit --incremental -p tsconfig.node.json",
         dependsOn: [
           { task: "compile", from: ["dependencies", "devDependencies"] },
         ],
