@@ -28,14 +28,17 @@ runs:
         path: |
           ~/setup-pnpm
           ${{ runner.tool_cache }}/node/${{ inputs.node-version }}
-        key: workspace-${{ runner.os }}-${{ runner.arch }}-node-${{ inputs.node-version }}-${{ hashFiles(format('{0}/pnpm-lock.yaml', inputs.directory), 'package.json') }}
+        # Keep the Node version, pnpm manifest and install directory fixed.
+        # A previous lockfile can seed the store. The frozen install still runs.
+        key: workspace-${{ runner.os }}-${{ runner.arch }}-node-${{ inputs.node-version }}-${{ inputs.directory }}-${{ hashFiles('package.json') }}-${{ hashFiles(format('{0}/pnpm-lock.yaml', inputs.directory)) }}
+        restore-keys: workspace-${{ runner.os }}-${{ runner.arch }}-node-${{ inputs.node-version }}-${{ inputs.directory }}-${{ hashFiles('package.json') }}-
 
     - name: Install pnpm
-      if: steps.cache.outputs.cache-hit != 'true'
+      if: steps.cache.outputs.cache-matched-key == ''
       uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
     - name: Use cached pnpm
-      if: steps.cache.outputs.cache-hit == 'true'
+      if: steps.cache.outputs.cache-matched-key != ''
       shell: bash
       run: |
         bin="$HOME/setup-pnpm/node_modules/.bin"
