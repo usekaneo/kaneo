@@ -311,14 +311,7 @@ export async function initializeWebSocketAdapter() {
   });
   receivedRevocations = retryReceived;
   try {
-    await nextAdapter.subscribe((msg: BroadcastMessage) => {
-      return deliverToLocalConnections(
-        msg.projectId,
-        msg.message,
-        msg.excludeInitiatorId,
-        msg.authorizationBatch,
-      );
-    });
+    await nextAdapter.subscribe(deliverToLocalConnections);
     await nextAdapter.subscribeToUser(
       async (msg: UserBroadcast) => {
         if (msg.origin === INSTANCE_ID) {
@@ -351,14 +344,26 @@ export async function initializeWebSocketAdapter() {
         deliverToLocalUserConnections(msg.userId, msg.message);
       },
       async () => {
+        const recovery = adapter?.recovery;
+        const affected = new Map(
+          [...projectConnections].map(([id, sockets]) => [id, [...sockets]]),
+        );
+        await Promise.all([recheckLocalSessions(), recheckLocalApiKeys()]);
         await Promise.all([
           ...[...userConnections].flatMap(([userId, connections]) =>
             [...connections].map(({ ws }) => syncWorkspaceAccess(userId, ws)),
           ),
           recheckLocalProjectAccess(),
-          recheckLocalSessions(),
-          recheckLocalApiKeys(),
         ]);
+        // Redis doesn't replay missed edits. Only the sockets that lived
+        // through this gap need a refresh, including on quiet projects.
+        if (recovery) {
+          void trackEventWork(
+            recovery.then(() => refreshRecoveredProjects(affected, recovery)),
+          ).catch((error) =>
+            console.error("Failed to refresh project sockets:", error),
+          );
+        }
       },
     );
   } catch (err) {
@@ -539,17 +544,11 @@ async function recheckLocalSessions() {
     ...sessionIds,
   ]);
   if (ids.length === 0) return;
-  let existing: Set<string>;
-  try {
-    const rows = await db
-      .select({ id: sessionTable.id })
-      .from(sessionTable)
-      .where(inArray(sessionTable.id, ids));
-    existing = new Set(rows.map((row) => row.id));
-  } catch (error) {
-    console.error("Failed to verify realtime sessions:", error);
-    return;
-  }
+  const rows = await db
+    .select({ id: sessionTable.id })
+    .from(sessionTable)
+    .where(inArray(sessionTable.id, ids));
+  const existing = new Set(rows.map((row) => row.id));
   for (const [userId, sessionIds] of sessionsByUser) {
     const ended = new Set([...sessionIds].filter((id) => !existing.has(id)));
     if (ended.size > 0) closeLocalSessionConnections(userId, ended);
@@ -569,17 +568,11 @@ async function recheckLocalApiKeys() {
     for (const conn of connections) note(conn.userId, conn.apiKeyId);
   const ids = [...keysByUser.values()].flatMap((keyIds) => [...keyIds]);
   if (ids.length === 0) return;
-  let existing: Set<string>;
-  try {
-    const rows = await db
-      .select({ id: apikeyTable.id })
-      .from(apikeyTable)
-      .where(inArray(apikeyTable.id, ids));
-    existing = new Set(rows.map((row) => row.id));
-  } catch (error) {
-    console.error("Failed to verify realtime API keys:", error);
-    return;
-  }
+  const rows = await db
+    .select({ id: apikeyTable.id })
+    .from(apikeyTable)
+    .where(inArray(apikeyTable.id, ids));
+  const existing = new Set(rows.map((row) => row.id));
   for (const [userId, keyIds] of keysByUser) {
     const revoked = new Set([...keyIds].filter((id) => !existing.has(id)));
     if (revoked.size > 0) closeLocalApiKeyConnections(userId, revoked);
@@ -688,6 +681,17 @@ async function readBroadcastAccess(
   projectId: string,
   recipients: ProjectConnection[],
 ) {
+  // Wait within the broadcast deadline. A second interruption can supersede
+  // a check in progress, and a failed subscription cannot authorize delivery.
+  let recovery: Promise<void> | undefined;
+  while (adapter?.recovery && adapter.recovery !== recovery) {
+    recovery = adapter.recovery;
+    try {
+      await recovery;
+    } catch {
+      if (adapter?.recovery === recovery) return null;
+    }
+  }
   const userIds = [...new Set(recipients.map((conn) => conn.userId))];
   let workspaceId: string | null;
   let archived: boolean;
@@ -754,7 +758,15 @@ async function readBroadcastAccess(
       return null;
     }
   }
-  return { workspaceId, archived, members, restricted, readers, apiKeys };
+  return {
+    workspaceId,
+    archived,
+    members,
+    restricted,
+    readers,
+    apiKeys,
+    recovery,
+  };
 }
 
 // Only identical recipients in the same flush may share access. A move,
@@ -763,6 +775,22 @@ const accessChecks = new WeakMap<
   Set<ProjectConnection>,
   Map<string, ReturnType<typeof readBroadcastAccess>>
 >();
+
+function reconnectProjectSockets(
+  projectId: string,
+  recipients: ProjectConnection[],
+  reason: string,
+) {
+  for (const conn of recipients) {
+    if (!projectConnections.get(projectId)?.has(conn)) continue;
+    removeConnection(projectId, conn);
+    try {
+      conn.ws.close(1011, reason);
+    } catch {
+      /* Already closed. */
+    }
+  }
+}
 
 function currentBroadcastAccess(
   projectId: string,
@@ -782,15 +810,11 @@ function currentBroadcastAccess(
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<null>((resolve) => {
     timer = setTimeout(() => {
-      for (const conn of recipients) {
-        if (!projectConnections.get(projectId)?.has(conn)) continue;
-        removeConnection(projectId, conn);
-        try {
-          conn.ws.close(1011, "Broadcast access check timed out");
-        } catch {
-          /* Already closed. */
-        }
-      }
+      reconnectProjectSockets(
+        projectId,
+        recipients,
+        "Broadcast access check timed out",
+      );
       resolve(null);
     }, 5_000);
     timer.unref?.();
@@ -812,7 +836,7 @@ function allowedRecipients(
   access: Awaited<ReturnType<typeof readBroadcastAccess>>,
   excludeInitiatorId?: string,
 ) {
-  if (!access) return [];
+  if (!access || access.recovery !== adapter?.recovery) return [];
   const { workspaceId, archived, members, restricted, readers, apiKeys } =
     access;
   const allowed: ProjectConnection[] = [];
@@ -847,11 +871,42 @@ function allowedRecipients(
   return allowed;
 }
 
+async function refreshRecoveredProjects(
+  affected: Map<string, ProjectConnection[]>,
+  recovery: Promise<void>,
+) {
+  // Limit how many clients start paginating their boards at the same time.
+  const batchSize = 16;
+  let remaining = batchSize;
+  for (const [projectId, sockets] of affected) {
+    for (let i = 0; i < sockets.length;) {
+      if (!remaining) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        remaining = batchSize;
+      }
+      if (adapter?.recovery !== recovery) return;
+      const recipients = sockets.slice(i, i + remaining);
+      i += recipients.length;
+      remaining -= recipients.length;
+      await deliverToLocalConnections(
+        {
+          projectId,
+          message: { type: "PROJECT_UPDATED", projectId, resync: true },
+        },
+        recipients,
+      );
+    }
+  }
+}
+
 async function deliverToLocalConnections(
-  projectId: string,
-  message: ProjectBroadcastMessage,
-  excludeInitiatorId?: string,
-  authorizationBatch: string = randomUUID(),
+  {
+    projectId,
+    message,
+    excludeInitiatorId,
+    authorizationBatch = randomUUID(),
+  }: BroadcastMessage,
+  recovering?: ProjectConnection[],
 ) {
   if (message.type === "PROJECT_MOVED") {
     closeLocalProjectConnections(projectId);
@@ -859,18 +914,38 @@ async function deliverToLocalConnections(
   }
   const connections = projectConnections.get(projectId);
   if (!connections) return;
-  const recipients = [...connections];
+  const started = adapter?.recovery;
+  const recipients = recovering
+    ? recovering.filter((conn) => connections.has(conn))
+    : [...connections];
+  if (!recipients.length) return;
   const ready = currentBroadcastAccess(
     projectId,
     connections,
     recipients,
     authorizationBatch,
-  ).then((access) =>
-    allowedRecipients(projectId, recipients, access, excludeInitiatorId),
-  );
+  ).then((access) => {
+    if (recovering && !access && started === adapter?.recovery)
+      reconnectProjectSockets(
+        projectId,
+        recipients,
+        "Broadcast access check failed",
+      );
+    return {
+      allowed: allowedRecipients(
+        projectId,
+        recipients,
+        access,
+        excludeInitiatorId,
+      ),
+      recovery: access?.recovery,
+    };
+  });
 
-  return deliverInOrder(connections, ready, (allowed) => {
-    if (!allowed.length) return;
+  return deliverInOrder(connections, ready, ({ allowed, recovery }) => {
+    // A newer recovery replaces stale in-flight snapshots with a full refresh.
+    if (!allowed.length || adapter?.recovery !== recovery) return;
+    if (recovering && started !== recovery) return;
     const payload = JSON.stringify(message);
     for (const conn of allowed) {
       // Membership or the whole project may have changed while waiting.

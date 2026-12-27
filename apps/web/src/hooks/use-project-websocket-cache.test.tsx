@@ -168,9 +168,14 @@ it.each([
   },
 );
 
-it.each(["a second edit", "a disconnect and a missed edit"])(
+it.each([
+  ["a second edit", true, "none"],
+  ["a disconnect and a missed edit", false, "socket"],
+  ["a Redis recovery during a task read", false, "redis"],
+  ["a Redis recovery during a burst", true, "redis"],
+] as const)(
   "keeps the board, open task and linked details current after %s",
-  async (scenario) => {
+  async (_, secondEdit, recovery) => {
     vi.useFakeTimers();
     const board = client.getQueryData<ProjectWithTasks>(boardKey)!;
     const [original] = board.columns[0].tasks;
@@ -207,17 +212,19 @@ it.each(["a second edit", "a disconnect and a missed edit"])(
     connect();
     Socket.current.message("TASK_UPDATED", statusChange);
     current = latest;
-    if (scenario === "a second edit") {
+    if (secondEdit) {
       const second = { taskId: "a", statusChangeId: "edit-2" };
       Socket.current.message("TASK_RELATION_UPDATED", second);
       Socket.current.message("TASK_UPDATED", second);
-      await vi.advanceTimersByTimeAsync(200);
-    } else {
+    }
+    if (recovery === "redis")
+      Socket.current.message("PROJECT_UPDATED", { resync: true });
+    if (recovery === "socket") {
       Socket.current.onclose?.();
       await vi.advanceTimersByTimeAsync(1000);
       Socket.current.onopen?.();
-      await vi.advanceTimersByTimeAsync(0);
     }
+    await vi.advanceTimersByTimeAsync(200);
     release();
     finish(first);
     await vi.advanceTimersByTimeAsync(0);
@@ -229,9 +236,14 @@ it.each(["a second edit", "a disconnect and a missed edit"])(
   },
 );
 
-it.each(["reconnect", "reconnect during first load", "fallback polling"])(
+it.each([
+  ["reconnect", false],
+  ["reconnect during first load", true],
+  ["Redis recovery during first load", true],
+  ["fallback polling", false],
+] as const)(
   "recovers a missed edit in the affected project only on %s",
-  async (mode) => {
+  async (mode, firstLoad) => {
     vi.useFakeTimers();
     const task = { id: "a", projectId: "p", status: "todo" };
     const changed = { ...task, status: "doing" };
@@ -243,7 +255,7 @@ it.each(["reconnect", "reconnect during first load", "fallback polling"])(
     const loadTask = vi.fn().mockResolvedValue(changed);
     const loadLinks = vi.fn().mockResolvedValue([{ targetTask: changed }]);
     let release: (() => void) | undefined;
-    if (mode === "reconnect during first load") {
+    if (firstLoad) {
       const pending = new Promise<void>((resolve) => {
         release = resolve;
       });
@@ -263,15 +275,19 @@ it.each(["reconnect", "reconnect during first load", "fallback polling"])(
       observe(peer, untouched),
     ];
     connect();
-    for (const delay of [1000, 2000, 4000, 8000, 16000]) {
-      Socket.current.onclose?.();
-      await vi.advanceTimersByTimeAsync(delay);
-      if (mode !== "fallback polling") break;
-    }
-    if (mode !== "fallback polling") Socket.current.onopen?.();
-    else {
-      Socket.current.onclose?.();
-      await vi.advanceTimersByTimeAsync(30000);
+    if (mode === "Redis recovery during first load") {
+      Socket.current.message("PROJECT_UPDATED", { resync: true });
+    } else {
+      for (const delay of [1000, 2000, 4000, 8000, 16000]) {
+        Socket.current.onclose?.();
+        await vi.advanceTimersByTimeAsync(delay);
+        if (mode !== "fallback polling") break;
+      }
+      if (mode !== "fallback polling") Socket.current.onopen?.();
+      else {
+        Socket.current.onclose?.();
+        await vi.advanceTimersByTimeAsync(30000);
+      }
     }
     release?.();
     await vi.advanceTimersByTimeAsync(0);
@@ -281,6 +297,48 @@ it.each(["reconnect", "reconnect during first load", "fallback polling"])(
     for (const unsubscribe of stop) unsubscribe();
   },
 );
+
+it("recovers a quiet board once when Redis reconnects under an open socket", async () => {
+  vi.useFakeTimers();
+  const board = client.getQueryData<ProjectWithTasks>(boardKey)!;
+  const [todo, doing] = board.columns;
+  const task = { ...todo.tasks[0], status: "doing" };
+  const refreshed = {
+    ...board,
+    columns: [
+      { ...todo, tasks: [] },
+      { ...doing, tasks: [task] },
+    ],
+  };
+  const fields = ["custom-field-values", "p"];
+  const detail = ["task", "a"];
+  client.setQueryData(detail, todo.tasks[0]);
+  client.setQueryData(fields, []);
+  client.setQueryData(hierarchy, []);
+  const load = vi.fn(async () => refreshed);
+  const loadTask = vi.fn(async () => task);
+  const loadFields = vi.fn(async () => []);
+  const loadHierarchy = vi.fn(async () => []);
+  const stop = [
+    observe(boardKey, load),
+    observe(detail, loadTask),
+    observe(fields, loadFields),
+    observe(hierarchy, loadHierarchy),
+  ];
+  connect();
+  const socket = Socket.current;
+  socket.message("PROJECT_UPDATED", { resync: true, projectId: "other" });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(load).not.toHaveBeenCalled();
+  socket.message("PROJECT_UPDATED", { resync: true });
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(Socket.current).toBe(socket);
+  expect(client.getQueryData(boardKey)).toEqual(refreshed);
+  expect(client.getQueryData(detail)).toEqual(task);
+  for (const read of [load, loadTask, loadFields, loadHierarchy])
+    expect(read).toHaveBeenCalledOnce();
+  for (const unsubscribe of stop) unsubscribe();
+});
 
 it.each([
   ["marked", statusChange],
@@ -683,19 +741,23 @@ it("coalesces duplicate edits until pagination finishes without restarting it", 
   stop();
 });
 
-it("reconciles the board and hierarchy once after a handshake during pagination", async () => {
-  client.setQueryData(hierarchy, []);
-  const { load, finish, stop } = startBoardLoad();
-  connect();
-  Socket.current.onopen?.();
-  await Promise.resolve();
-  expect(load).toHaveBeenCalledOnce();
-  expect(client.getQueryState(hierarchy)?.isInvalidated).toBe(false);
-  await act(async () => finish());
-  expect(load).toHaveBeenCalledTimes(2);
-  expect(client.getQueryState(hierarchy)?.isInvalidated).toBe(true);
-  stop();
-});
+it.each(["handshake", "Redis recovery"])(
+  "reconciles the board and hierarchy once after %s during pagination",
+  async (mode) => {
+    client.setQueryData(hierarchy, []);
+    const { load, finish, stop } = startBoardLoad();
+    connect();
+    if (mode === "handshake") Socket.current.onopen?.();
+    else Socket.current.message("PROJECT_UPDATED", { resync: true });
+    await Promise.resolve();
+    expect(load).toHaveBeenCalledOnce();
+    expect(client.getQueryState(hierarchy)?.isInvalidated).toBe(false);
+    await act(async () => finish());
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(client.getQueryState(hierarchy)?.isInvalidated).toBe(true);
+    stop();
+  },
+);
 
 it("preserves separate effects across pagination and a disconnect before replay", async () => {
   vi.useFakeTimers();
