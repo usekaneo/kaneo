@@ -25,10 +25,10 @@ function appendTo(target: Map<string, BoardTask>, tasks: BoardTask[] = []) {
  */
 export async function loadFullBoard(
   projectId: string,
-  signal: AbortSignal,
+  signal?: AbortSignal,
 ): Promise<BoardData> {
   const loadPage = (page: number, relatedPage?: number) => {
-    signal.throwIfAborted();
+    signal?.throwIfAborted();
     return api.board(projectId, page, relatedPage, signal);
   };
   const first = await loadPage(1);
@@ -66,7 +66,7 @@ export async function loadFullBoard(
     await loadRelated(page, next.pagination?.relatedTotalPages);
   }
 
-  signal.throwIfAborted();
+  signal?.throwIfAborted();
   const byPosition = (a: BoardTask, b: BoardTask) =>
     (a.position ?? Number.MAX_VALUE) - (b.position ?? Number.MAX_VALUE);
   return {

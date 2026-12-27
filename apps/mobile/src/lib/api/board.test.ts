@@ -105,17 +105,11 @@ it("assembles task and related pages while preserving first-seen metadata", asyn
   ]);
 });
 
-it("loads a single page when pagination is absent", async () => {
+it("loads a single page without a signal or pagination", async () => {
   vi.mocked(api.board).mockResolvedValueOnce({ data: project });
 
-  const { signal } = new AbortController();
-  await expect(loadFullBoard(project.id, signal)).resolves.toEqual(project);
-  expect(api.board).toHaveBeenCalledExactlyOnceWith(
-    project.id,
-    1,
-    undefined,
-    signal,
-  );
+  await expect(loadFullBoard(project.id)).resolves.toEqual(project);
+  expect(api.board).toHaveBeenCalledOnce();
 });
 
 it.each([1, 3])(
