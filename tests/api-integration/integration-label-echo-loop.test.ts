@@ -9,6 +9,7 @@ import {
   broadcastTaskStatusChanged,
   registerPlugin,
 } from "../../apps/api/src/plugins/registry";
+import { BUDGET_MS } from "../../apps/api/src/plugins/sync/label-read-budget";
 import { replayDeferredLabelFields } from "../../apps/api/src/plugins/sync/replay-deferred-label-fields";
 import type { TaskStatusChangedEvent } from "../../apps/api/src/plugins/types";
 import { resetTestDatabase } from "./helpers/database";
@@ -513,9 +514,14 @@ it("github shares one delivery budget across integrations", async () => {
   const first = await setup("github");
   const second = await setup("github");
   const gate = Promise.withResolvers<void>();
-  const read = vi.fn(() => gate.promise);
+  const read = vi.fn().mockImplementationOnce(() => {
+    // The provider stays blocked as the shared delivery deadline expires.
+    vi.advanceTimersByTime(BUDGET_MS);
+    return gate.promise;
+  });
   mocks.onRead = read;
   change("labeled", "status:in-review");
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
   try {
     await first.receive(mocks.deliveries.shift()!);
     expect(read).toHaveBeenCalledOnce();
@@ -524,6 +530,7 @@ it("github shares one delivery budget across integrations", async () => {
         expect.any(String),
       );
   } finally {
+    vi.useRealTimers();
     gate.resolve();
   }
   // The webhook query has no ordering, so either link could have started first.
