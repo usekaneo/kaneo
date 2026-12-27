@@ -54,6 +54,9 @@ jobs:
           # Always read the latest policy, including when an older run is queued.
           ref: main
           persist-credentials: false
+          sparse-checkout: |
+            .github
+            scripts/contribution-eligibility
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7

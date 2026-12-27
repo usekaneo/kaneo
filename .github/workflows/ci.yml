@@ -95,6 +95,9 @@ jobs:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
         with:
           persist-credentials: false
+          sparse-checkout: |
+            .github/actions/setup-workspace
+            tests/e2e
       - uses: ./.github/actions/setup-workspace
         with:
           directory: tests/e2e
@@ -111,6 +114,7 @@ jobs:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
         with:
           persist-credentials: false
+          sparse-checkout: scripts/ui-review-bot
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24.24.0
@@ -127,6 +131,7 @@ jobs:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
         with:
           persist-credentials: false
+          sparse-checkout: scripts/slop-labeler
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24.24.0
