@@ -2,9 +2,10 @@ import { lazy, Suspense } from "react";
 import { PlainTextDescription } from "./plain-text-description";
 
 const CommentEditor = lazy(() =>
-  import("@/components/activity/comment-editor").catch(() => ({
-    default: PlainTextDescription,
-  })),
+  import("@/components/activity/comment-editor").catch(() => {
+    console.error("Failed to load the public task editor. Showing plain text.");
+    return { default: PlainTextDescription };
+  }),
 );
 
 type MarkdownRendererProps = {

@@ -7,6 +7,7 @@ vi.mock("react-i18next", () => ({
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.doUnmock("@/components/activity/comment-editor");
   vi.resetModules();
 });
@@ -50,22 +51,30 @@ it("keeps the current text visible until the read-only editor loads", async () =
   });
 });
 
-it("preserves the full description as inert text if the chunk fails", async () => {
+it("logs one safe error and keeps descriptions inert if the chunk fails", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
   vi.doMock("@/components/activity/comment-editor", () => {
-    throw new Error("Editor unavailable");
+    throw new Error("Failed to load https://example.invalid/editor.js");
   });
   const { MarkdownRenderer } = await import("./markdown-renderer");
   const content = '  **Note**\n<img src="/tracker"> <a href="/">Link</a> 💡';
   const view = render(<MarkdownRenderer content={content} />);
 
   await act(async () => vi.dynamicImportSettled());
+  expect(log).toHaveBeenCalledExactlyOnceWith(
+    "Failed to load the public task editor. Showing plain text.",
+  );
   const description = screen.getByRole("region", {
     name: "activity:comment.editor.ariaCommentContent",
   });
   expect(description.textContent).toBe(content);
   expect(description.querySelector("img, a")).toBeNull();
 
-  view.rerender(<MarkdownRenderer content="Another task" />);
-  expect(screen.getByText("Another task")).toBeVisible();
-  expect(view.container.textContent).not.toContain("Note");
+  view.unmount();
+  const next = 'Another task <a href="/">Link</a>';
+  render(<MarkdownRenderer content={next} />);
+  await act(async () => vi.dynamicImportSettled());
+  expect(screen.getByText(next)).toBeVisible();
+  expect(screen.queryByRole("link")).toBeNull();
+  expect(log).toHaveBeenCalledTimes(1);
 });
