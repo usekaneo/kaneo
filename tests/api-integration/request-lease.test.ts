@@ -108,21 +108,22 @@ describe.each([
   });
 
   it("treats renewal errors as terminal even if the database later recovers", async () => {
+    const cause = new Error("database unavailable");
     await expect(
       withLock("id", async (lease) => {
-        const connect = vi
-          .spyOn(getDatabasePool(), "connect")
-          .mockRejectedValueOnce(new Error("database unavailable"));
+        const query = vi
+          .spyOn(getDatabasePool(), "query")
+          .mockRejectedValueOnce(cause);
         try {
-          await expect(lease.check()).rejects.toThrow("database unavailable");
+          await expect(lease.check()).rejects.toMatchObject({ cause });
         } finally {
-          connect.mockRestore();
+          query.mockRestore();
         }
         await lease.transaction(async () => {
           throw new Error("must not run");
         });
       }),
-    ).rejects.toThrow("database unavailable");
+    ).rejects.toMatchObject({ cause });
     expect(await db.query.jobLeaseTable.findMany()).toEqual([]);
   });
 
@@ -149,6 +150,51 @@ describe("shared request lease lifecycle", () => {
   const busy = () => new Error("busy");
   const resource = `request:${scope}:resource:id`;
   const slot = `request:${scope}:slot:0`;
+
+  it.each([
+    [
+      "resource expires",
+      resource,
+      sql`UPDATE job_lease SET expires_at = timezone('UTC', clock_timestamp()) WHERE name = ${resource}`,
+    ],
+    [
+      "slot is replaced with the same owner",
+      slot,
+      sql`WITH removed AS (
+            DELETE FROM job_lease WHERE name = ${slot} RETURNING name, owner, expires_at
+          )
+          INSERT INTO job_lease (name, owner, expires_at) SELECT * FROM removed`,
+    ],
+  ] as const)(
+    "renews neither row if the %s during a lock wait",
+    async (_, name, change) => {
+      const write = vi.fn(async () => {});
+      await expect(
+        withRequestLease(scope, "id", 2, busy, async (lease) => {
+          const pair = sql`SELECT name, owner, expires_at FROM job_lease ORDER BY name`;
+          let rejected!: Promise<void>;
+          const expected = await db.transaction(async (tx) => {
+            await tx.execute(
+              sql`SELECT name FROM job_lease WHERE name = ${name} FOR UPDATE`,
+            );
+            rejected = expect(lease.check()).rejects.toThrow("busy");
+            await vi.waitFor(async () => {
+              const waiting = await tx.execute(sql`SELECT 1 FROM pg_locks
+              WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`);
+              expect(waiting.rowCount).toBe(1);
+            });
+            await tx.execute(change);
+            return tx.execute(pair);
+          });
+          await rejected;
+          // Check before release can hide a partial renewal of the surviving row.
+          expect((await db.execute(pair)).rows).toEqual(expected.rows);
+          await lease.transaction(write);
+        }),
+      ).rejects.toThrow("busy");
+      expect(write).not.toHaveBeenCalled();
+    },
+  );
 
   it("takes over an expired resource and slot using a fresh execution owner", async () => {
     await db.insert(schema.jobLeaseTable).values(
@@ -229,9 +275,14 @@ describe("shared request lease lifecycle", () => {
   });
 
   it("preserves a completed result on cleanup failure and recovers expired capacity", async () => {
-    const cleanup = vi
-      .spyOn(getDatabasePool(), "query")
-      .mockRejectedValueOnce(new Error("cleanup unavailable"));
+    const pool = getDatabasePool();
+    const query = pool.query.bind(pool);
+    const cleanup = vi.spyOn(pool, "query").mockImplementation((...args) => {
+      const text = typeof args[0] === "string" ? args[0] : args[0].text;
+      if (/^\s*DELETE FROM job_lease/i.test(text))
+        throw new Error("cleanup unavailable");
+      return Reflect.apply(query, pool, args);
+    });
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       await expect(

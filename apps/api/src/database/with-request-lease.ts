@@ -3,7 +3,6 @@ import { sql } from "drizzle-orm";
 import db from ".";
 import { claimRequestLease } from "./claim-request-lease";
 import {
-  type LeaseTransaction,
   type RequestLease,
   REQUEST_LEASE_MS,
   REQUEST_LEASE_RENEWAL_MS,
@@ -56,27 +55,29 @@ export async function withRequestLease<T>(
     if (performance.now() >= deadline) failure ??= busy();
     if (failure) throw failure;
   };
-  const renew = async (tx: LeaseTransaction) => {
-    // Use the same resource-before-slot order as acquisition. Recheck expiry
-    // after taking row locks, so time spent waiting cannot revive a stale lease.
-    await tx.execute(sql`
-      SELECT name FROM job_lease
-      WHERE name IN (${sql.join(
-        names.map((name) => sql`${name}`),
-        sql`, `,
-      )})
-      ORDER BY name FOR UPDATE
-    `);
+  const renew = async (tx: Pick<typeof db, "execute">) => {
+    const keys = sql.join(
+      names.map((name) => sql`${name}`),
+      sql`, `,
+    );
+    // Lock the resource before the slot, as in acquisition. Aggregating the
+    // locked rows delays the clock read until both waits have finished.
+    // A standalone check must update both rows or neither in this statement.
     const result = await tx.execute(sql`
+      WITH locked AS MATERIALIZED (
+        SELECT owner, expires_at FROM job_lease
+        WHERE name IN (${keys})
+        ORDER BY (name = ${resource}) DESC FOR UPDATE
+      ), pair AS (
+        SELECT min(expires_at) AS expires_at, timezone('UTC', clock_timestamp()) AS checked_at
+        FROM locked
+        WHERE owner = ${owner}
+        HAVING count(*) = ${names.length}
+      )
       UPDATE job_lease
-      SET expires_at = timezone('UTC', clock_timestamp()) + ${REQUEST_LEASE_MS} * interval '1 millisecond'
-      WHERE name IN (${sql.join(
-        names.map((name) => sql`${name}`),
-        sql`, `,
-      )})
-        AND owner = ${owner}
-        AND expires_at > timezone('UTC', clock_timestamp())
-      RETURNING name
+      SET expires_at = pair.checked_at + ${REQUEST_LEASE_MS} * interval '1 millisecond'
+      FROM pair
+      WHERE name IN (${keys}) AND pair.expires_at > pair.checked_at
     `);
     if (result.rowCount !== names.length) {
       failure ??= busy();
@@ -88,8 +89,7 @@ export async function withRequestLease<T>(
       assertLive();
       if (!renewal) {
         const started = performance.now();
-        renewal = db
-          .transaction(renew)
+        renewal = renew(db)
           .then(() => {
             assertLive();
             deadline = Math.max(deadline, started + REQUEST_LEASE_MS);
