@@ -141,7 +141,10 @@ async function getTasksPage(
   const relatedOffset = (relatedPage - 1) * relatedPageSize;
 
   const sort = sortValue(options);
-  const orderByClause = (options.sortOrder === "desc" ? desc : asc)(sort);
+  const taskOrder = [
+    (options.sortOrder === "desc" ? desc : asc)(sort),
+    asc(taskTable.id),
+  ];
 
   const taskCountQuery = db
     .select({
@@ -165,6 +168,16 @@ async function getTasksPage(
   ).where(whereClause);
 
   const total = Number(taskCount?.count ?? 0);
+
+  // Keep card data out of the page sort. The joins can reorder the selected IDs.
+  const pageIds = db
+    .select({ id: taskTable.id })
+    .from(taskTable)
+    .where(whereClause)
+    .orderBy(...taskOrder)
+    .limit(pageSize)
+    .offset(offset)
+    .as("page_ids");
 
   // Legacy statuses can name more than one column. Prefer the saved link.
   // With no valid link, choose one open column before a final one.
@@ -208,9 +221,13 @@ async function getTasksPage(
     projectId: taskTable.projectId,
   };
 
-  const query = db
-    .select(taskSelection)
-    .from(taskTable)
+  const query = db.select(taskSelection).from(taskTable);
+  // When every match fits, avoid looking up the same tasks a second time.
+  const paginatedTasks = await (
+    total <= pageSize
+      ? query.where(whereClause).limit(pageSize).offset(offset)
+      : query.innerJoin(pageIds, eq(taskTable.id, pageIds.id))
+  )
     .leftJoin(
       columnTable,
       and(
@@ -220,11 +237,7 @@ async function getTasksPage(
       ),
     )
     .leftJoin(userTable, eq(taskTable.userId, userTable.id))
-    .leftJoin(projectTable, eq(taskTable.projectId, projectTable.id))
-    .where(whereClause)
-    .orderBy(orderByClause, asc(taskTable.id));
-
-  const paginatedTasks = await query.limit(pageSize).offset(offset);
+    .orderBy(...taskOrder);
 
   const taskIds = paginatedTasks.map((task) => task.id);
 
