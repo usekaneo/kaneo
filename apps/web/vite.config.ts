@@ -16,6 +16,13 @@ const uploadSourceMaps = Boolean(sentryAuthToken && sentryOrg && sentryProject);
 export default defineConfig({
   run: {
     tasks: {
+      serve: {
+        command: "vp run dev",
+        dependsOn: [
+          { task: "compile", from: ["dependencies", "devDependencies"] },
+        ],
+        cache: false,
+      },
       compile: {
         command: "vp build",
         dependsOn: [
@@ -27,6 +34,8 @@ export default defineConfig({
         command:
           "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
         dependsOn: [
+          // The typed client reads API sources, including their package declarations.
+          "@kaneo/api#compile",
           { task: "compile", from: ["dependencies", "devDependencies"] },
         ],
         // Typechecks read sources across the workspace and `auto` can't trace

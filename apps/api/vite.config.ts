@@ -3,6 +3,13 @@ import { defineConfig } from "vite-plus";
 export default defineConfig({
   run: {
     tasks: {
+      serve: {
+        command: "vp run dev",
+        dependsOn: [
+          { task: "compile", from: ["dependencies", "devDependencies"] },
+        ],
+        cache: false,
+      },
       compile: {
         command:
           "esbuild src/index.ts --bundle --platform=node --outdir=dist --format=esm --packages=external",
