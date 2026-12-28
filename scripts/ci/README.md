@@ -48,6 +48,11 @@ Node, pnpm, and the pnpm store from one cache. Only `quality` checks the lockfil
 against the supply-chain policies and saves that cache, so keep `primary` there.
 The browser tests have their own lockfile and cache, which `smoke-dependencies` saves because it also runs on main.
 
+The UI review bot and slop labeler tests share that job's checkout and Node setup.
+They install with their own lockfiles. Both run after an ordinary test failure.
+A failure in any suite fails `smoke-dependencies` and the final gate.
+Replace external checks for `peekareq-tests` and `slop-labeler-tests` with `smoke-dependencies`.
+
 The three quality checks share one job setup and dependency installation.
 Each check has its own step and runs after ordinary check failures, provided installation succeeded and the job was not cancelled.
 Any failed check fails `quality`, and `ci-result` remains the final CI gate.

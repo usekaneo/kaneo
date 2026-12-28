@@ -78,7 +78,8 @@ jobs:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-workspace
+      - id: install
+        uses: ./.github/actions/setup-workspace
         with:
           directory: tests/e2e
           install-args: --ignore-scripts
@@ -87,37 +88,19 @@ jobs:
       - name: Check browser-test dependency security regressions
         run: pnpm --dir tests/e2e test:security
 
-  peekareq-tests:
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    timeout-minutes: 5
-    steps:
-      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: 24.24.0
-          package-manager-cache: false
-      - run: npm ci --ignore-scripts
+      - name: Test the UI review bot
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         working-directory: scripts/ui-review-bot
-      - run: npm test
-        working-directory: scripts/ui-review-bot
+        run: |
+          npm ci --ignore-scripts
+          npm test
 
-  slop-labeler-tests:
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    timeout-minutes: 5
-    steps:
-      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: 24.24.0
-          package-manager-cache: false
-      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Test the slop labeler
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         working-directory: scripts/slop-labeler
-      - run: npm test
-        working-directory: scripts/slop-labeler
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
 
   quality:
     runs-on: blacksmith-4vcpu-ubuntu-2404
@@ -581,7 +564,7 @@ jobs:
 
   ci-result:
     if: ${{ always() }}
-    needs: [smoke, smoke-dependencies, peekareq-tests, slop-labeler-tests, quality, typecheck, unit, unit-web, build, release-controls, integration, docker-build, workflows, storage, split-images, secret-scan]
+    needs: [smoke, smoke-dependencies, quality, typecheck, unit, unit-web, build, release-controls, integration, docker-build, workflows, storage, split-images, secret-scan]
     runs-on: blacksmith-4vcpu-ubuntu-2404
     steps:
       # Every PR waits for this job, so fetch only the gate script.
@@ -593,5 +576,5 @@ jobs:
       # The gate has no dependencies, so the runner's own Node is enough.
       - name: Reject failed, cancelled, and unexpected skipped checks
         env:
-          CI_GATE_JOBS: '{"smoke":"${{ needs.smoke.result }}","smoke-dependencies":"${{ needs.smoke-dependencies.result }}","peekareq-tests":"${{ needs.peekareq-tests.result }}","slop-labeler-tests":"${{ needs.slop-labeler-tests.result }}","quality":"${{ needs.quality.result }}","typecheck":"${{ needs.typecheck.result }}","unit":"${{ needs.unit.result }}","unit-web":"${{ needs.unit-web.result }}","build":"${{ needs.build.result }}","release-controls":"${{ needs.release-controls.result }}","integration":"${{ needs.integration.result }}","docker-build":"${{ needs.docker-build.result }}","workflows":"${{ needs.workflows.result }}","storage":"${{ needs.storage.result }}","split-images":"${{ needs.split-images.result }}","secret-scan":"${{ needs.secret-scan.result }}"}'
+          CI_GATE_JOBS: '{"smoke":"${{ needs.smoke.result }}","smoke-dependencies":"${{ needs.smoke-dependencies.result }}","quality":"${{ needs.quality.result }}","typecheck":"${{ needs.typecheck.result }}","unit":"${{ needs.unit.result }}","unit-web":"${{ needs.unit-web.result }}","build":"${{ needs.build.result }}","release-controls":"${{ needs.release-controls.result }}","integration":"${{ needs.integration.result }}","docker-build":"${{ needs.docker-build.result }}","workflows":"${{ needs.workflows.result }}","storage":"${{ needs.storage.result }}","split-images":"${{ needs.split-images.result }}","secret-scan":"${{ needs.secret-scan.result }}"}'
         run: node scripts/ci/ci-gate.mjs
