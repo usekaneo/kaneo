@@ -5,8 +5,11 @@ import Markdown, {
   renderRules,
 } from "react-native-markdown-display";
 
+import { instanceAssetUrl } from "@/lib/instance-asset";
 import { toDisplayMarkdown } from "@/lib/markdown";
+import { useAction } from "@/lib/query";
 import { useSession } from "@/lib/session";
+import { shareAttachment } from "@/lib/share-attachment";
 import { stripTaskMarker, taskItemState } from "@/lib/task-item";
 import { font, radius, useColors } from "@/theme";
 
@@ -26,6 +29,7 @@ export function MarkdownText({
 }) {
   const c = useColors();
   const session = useSession();
+  const { run, busy } = useAction();
   const text = toDisplayMarkdown(children, session?.serverUrl ?? "");
   const lineHeight = Math.round(size * 1.6);
   const ink = color ?? c.body;
@@ -54,6 +58,14 @@ export function MarkdownText({
   return (
     <Markdown
       onLinkPress={(url) => {
+        if (session && instanceAssetUrl(url, session.serverUrl)) {
+          if (!busy) {
+            void run(() => shareAttachment(url, session), {
+              refresh: false,
+            });
+          }
+          return false;
+        }
         void WebBrowser.openBrowserAsync(url);
         return false;
       }}
