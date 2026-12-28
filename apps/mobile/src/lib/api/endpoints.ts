@@ -316,8 +316,10 @@ export const api = {
     del<unknown>("api/activity/comment", { activityId }),
 
   // --- Labels ---
-  workspaceLabels: (workspaceId: string) =>
-    get<Label[]>(`api/label/workspace/${workspaceId}`),
+  workspaceLabels: (
+    workspaceId: string,
+    query?: { definitionsOnly?: "true" | "false" },
+  ) => get<Label[]>(`api/label/workspace/${workspaceId}`, query),
   taskLabels: (taskId: string) => get<Label[]>(`api/label/task/${taskId}`),
   createLabel: (body: {
     name: string;

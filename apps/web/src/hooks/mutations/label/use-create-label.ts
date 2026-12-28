@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { CreateLabelRequest } from "@/fetchers/label/create-label";
 import createLabel from "@/fetchers/label/create-label";
+import { invalidateLabels } from "@/lib/invalidate-labels";
 import { addLabelToTaskInTasksCache } from "./sync-task-labels-cache";
 
 function useCreateLabel() {
@@ -12,7 +13,7 @@ function useCreateLabel() {
       queryClient.setQueryData(
         ["labels", variables.workspaceId],
         (existingLabels: Array<typeof createdLabel> | undefined) => {
-          if (!existingLabels) return [createdLabel];
+          if (!existingLabels) return undefined;
 
           const alreadyExists = existingLabels.some(
             (label) => label.id === createdLabel.id,
@@ -47,9 +48,7 @@ function useCreateLabel() {
         });
       }
 
-      void queryClient.invalidateQueries({
-        queryKey: ["labels", variables.workspaceId],
-      });
+      invalidateLabels(queryClient, variables.workspaceId);
 
       if (createdLabel.taskId) {
         void queryClient.invalidateQueries({

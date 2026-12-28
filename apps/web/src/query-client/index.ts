@@ -92,4 +92,12 @@ const queryClient = new QueryClient({
   },
 });
 
+// Settings and boards share a workspace prefix. Multi-workspace boards also
+// read the full list directly through useQueries, bypassing the label hook.
+queryClient.setQueryDefaults(["labels"], {
+  refetchOnMount: ({ queryKey, state }) =>
+    state.isInvalidated &&
+    (queryKey.length === 2 || queryKey[2] === "definitions"),
+});
+
 export default queryClient;

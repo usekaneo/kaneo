@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import deleteLabel from "@/fetchers/label/delete-label";
+import { invalidateLabels } from "@/lib/invalidate-labels";
 import { removeLabelFromTaskInTasksCache } from "./sync-task-labels-cache";
 
 function useDeleteLabel() {
@@ -9,14 +10,14 @@ function useDeleteLabel() {
     mutationFn: deleteLabel,
     onError: () => {
       // A preceding batch may have succeeded before the connection failed.
-      void queryClient.invalidateQueries({ queryKey: ["labels"] });
+      invalidateLabels(queryClient);
       void queryClient.invalidateQueries({ queryKey: ["tasks"] });
     },
     onSuccess: (deletedLabel) => {
       queryClient.setQueryData(
         ["labels", deletedLabel.workspaceId],
         (existingLabels: Array<typeof deletedLabel> | undefined) =>
-          existingLabels?.filter((label) => label.id !== deletedLabel.id) ?? [],
+          existingLabels?.filter((label) => label.id !== deletedLabel.id),
       );
 
       if (deletedLabel.taskId) {
@@ -32,20 +33,14 @@ function useDeleteLabel() {
           deletedLabel.taskId,
           deletedLabel.id,
         );
-      }
-
-      void queryClient.invalidateQueries({
-        queryKey: ["labels", deletedLabel.workspaceId],
-      });
-
-      if (deletedLabel.taskId) {
+        void queryClient.invalidateQueries({
+          queryKey: ["labels", deletedLabel.workspaceId],
+        });
         void queryClient.invalidateQueries({
           queryKey: ["labels", deletedLabel.taskId],
         });
       } else {
-        void queryClient.invalidateQueries({
-          queryKey: ["labels"],
-        });
+        invalidateLabels(queryClient);
         void queryClient.invalidateQueries({
           queryKey: ["tasks"],
         });

@@ -17904,7 +17904,7 @@
           "Labels"
         ],
         "summary": "Get workspace labels",
-        "description": "Get all labels for a specific workspace",
+        "description": "List workspace label definitions and visible task assignments.",
         "parameters": [
           {
             "schema": {
@@ -17913,6 +17913,20 @@
             "required": true,
             "name": "workspaceId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "Return only workspace label definitions, including those pending deletion. By default, visible task assignments are also included."
+            },
+            "required": false,
+            "description": "Return only workspace label definitions, including those pending deletion. By default, visible task assignments are also included.",
+            "name": "definitionsOnly",
+            "in": "query"
           }
         ],
         "responses": {
@@ -17925,6 +17939,16 @@
                   "items": {
                     "$ref": "#/components/schemas/Label"
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
