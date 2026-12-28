@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { useTranslation } from "react-i18next";
 import { boardColumnKeys } from "@/lib/board-column-keys";
 import { getColumnIcon } from "@/lib/column";
@@ -10,7 +11,7 @@ type PublicKanbanViewProps = {
   onTaskClick: (task: Task) => void;
 };
 
-export function PublicKanbanView({
+export const PublicKanbanView = memo(function PublicKanbanView({
   project,
   onTaskClick,
 }: PublicKanbanViewProps) {
@@ -71,4 +72,4 @@ export function PublicKanbanView({
       </div>
     </div>
   );
-}
+});
