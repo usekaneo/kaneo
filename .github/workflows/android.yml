@@ -50,9 +50,28 @@ jobs:
           package-manager-cache: false
           cache: ${{ github.event_name == 'pull_request' && 'pnpm' || '' }}
 
-      - &install
-        name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      # setup-java also searches for Gradle wrappers. Do this before pnpm
+      # populates node_modules, and key the cache on Expo's native inputs.
+      - &setup_java
+        name: Setup Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: ${{ github.event_name == 'pull_request' && 'gradle' || '' }}
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            pnpm-workspace.yaml
+            patches/**
+            apps/mobile/package.json
+            apps/mobile/app.json
+            apps/mobile/plugins/**
+          cache-path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+
+      - name: Install mobile dependencies
+        run: pnpm install --frozen-lockfile --filter=kaneo --filter=@kaneo/mobile...
 
       - &build_editor
         name: Build the shared editor
@@ -61,15 +80,6 @@ jobs:
       - &prebuild
         name: Generate the Android project
         run: pnpm --filter @kaneo/mobile exec expo prebuild --platform android --clean --no-install
-
-      # After prebuild, so the Gradle cache can key on the generated build files.
-      - &setup_java
-        name: Setup Java
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 25
-          cache: ${{ github.event_name == 'pull_request' && 'gradle' || '' }}
 
       - &setup_android
         name: Setup Android SDK
@@ -123,7 +133,8 @@ jobs:
       - *checkout
       - *setup_pnpm
       - *setup_node
-      - *install
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
       - *build_editor
       - *prebuild
       - *setup_java
