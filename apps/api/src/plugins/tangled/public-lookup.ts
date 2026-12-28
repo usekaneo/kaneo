@@ -11,7 +11,8 @@ function isPublicAddress(address: string): boolean {
   const [first = "", second = "0"] = normalized.split(":");
   const prefix = Number.parseInt(first, 16);
   const subnet = Number.parseInt(second || "0", 16);
-  // Refuse prefixes that carry an IPv4 destination, even a public one.
+  // Stricter than the shared check: refuse prefixes that can carry an IPv4
+  // destination, even a public one, and all of 3fff::/16.
   return (
     prefix >= 0x2000 &&
     prefix < 0x3fff &&

@@ -16,8 +16,8 @@ async function validateDestination(url: string) {
   }
 }
 
-// Omitted fields keep their saved values. Turning a channel off contacts
-// nothing, so its saved address is not checked again. A disabled channel may also be
+// Omitted fields keep their saved values. A disabled channel contacts nothing,
+// so its address is only checked when it changes. A disabled channel may also be
 // disconnected by explicitly clearing its destination and credentials.
 export async function validateChannels(
   patch: UpdateNotificationPreferenceInput,

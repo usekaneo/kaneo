@@ -42,5 +42,10 @@ it.each([
     expect(await save({ [enabled]: false, [address]: url })).toBe(200);
     expect(await save({ [enabled]: true })).toBe(400);
     expect(await save({ [enabled]: false, [address]: other })).toBe(400);
+    const saved = await app.request("/api/notification-preferences");
+    expect(await saved.json()).toMatchObject({
+      [enabled]: false,
+      [address]: url,
+    });
   },
 );
