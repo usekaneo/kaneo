@@ -10,10 +10,18 @@ function mergeLabels(a: TaskLabel[] = [], b: TaskLabel[] = []): TaskLabel[] {
 function appendTo(target: Map<string, BoardTask>, tasks: BoardTask[] = []) {
   for (const task of tasks) {
     const prior = target.get(task.id);
+    if (prior) {
+      target.set(task.id, {
+        ...prior,
+        labels: mergeLabels(prior.labels, task.labels),
+      });
+      continue;
+    }
+    // Older servers ignore includeDescriptions. Keep their notes out of the board cache.
     target.set(
       task.id,
-      prior
-        ? { ...prior, labels: mergeLabels(prior.labels, task.labels) }
+      task.description
+        ? { ...task, description: null, descriptionDeferred: true }
         : task,
     );
   }

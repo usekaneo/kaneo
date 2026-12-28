@@ -121,7 +121,7 @@ export const boardTaskSchema = z
     description: z.string().nullable(),
     descriptionDeferred: z.boolean().optional().openapi({
       description:
-        "True when the list omits a large description; load the task detail or description pages to read it. Do not replace stored text with this null summary.",
+        "True when the board omits nonempty text. Read the task detail or description pages for the full text. Do not replace stored text with this null summary.",
     }),
     status: z.string(),
     priority: z.string().openapi({ description: priorityDescription }),

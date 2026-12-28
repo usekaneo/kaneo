@@ -219,7 +219,7 @@
           },
           "descriptionDeferred": {
             "type": "boolean",
-            "description": "True when the list omits a large description; load the task detail or description pages to read it. Do not replace stored text with this null summary."
+            "description": "True when the board omits nonempty text. Read the task detail or description pages for the full text. Do not replace stored text with this null summary."
           },
           "status": {
             "type": "string"
@@ -13281,7 +13281,7 @@
           "Tasks"
         ],
         "summary": "List tasks",
-        "description": "Get a project's board: its columns, each with the tasks in it, plus the archived and planned buckets. Responses always contain at most 100 tasks (50 by default). Continue through pagination.totalPages for the whole board, and for each task page follow relatedPage through pagination.relatedTotalPages for all labels, links and column metadata. Filters and sorting apply before pagination. Descriptions larger than 64 KiB are omitted with descriptionDeferred=true; read the task detail or description pages for full text.",
+        "description": "Get a project's board: its columns, each with the tasks in it, plus the archived and planned buckets. Responses always contain at most 100 tasks (50 by default). Continue through pagination.totalPages for the whole board, and for each task page follow relatedPage through pagination.relatedTotalPages for all labels, links and column metadata. Filters and sorting apply before pagination. Task descriptions larger than 64 KiB are always omitted. Set includeDescriptions=false to omit smaller ones too. When descriptionDeferred=true, read the task detail or description pages for the full text.",
         "parameters": [
           {
             "schema": {
@@ -13399,6 +13399,21 @@
             "description": "IANA viewer time zone. When set, filters and sorting compare calendar due dates at midnight in this zone. Timestamps without a recorded zone keep their exact instant.",
             "name": "dueDateFilterTimeZone",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "default": "true",
+              "description": "Set to false to return null for all task descriptions and mark nonempty ones with descriptionDeferred=true. The project description is unchanged."
+            },
+            "required": false,
+            "description": "Set to false to return null for all task descriptions and mark nonempty ones with descriptionDeferred=true. The project description is unchanged.",
+            "name": "includeDescriptions",
+            "in": "query"
           }
         ],
         "responses": {
@@ -13408,6 +13423,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BoardResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid pagination, filters, or description option",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }

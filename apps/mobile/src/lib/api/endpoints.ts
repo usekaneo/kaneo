@@ -206,6 +206,7 @@ export const api = {
     const query = {
       page,
       relatedPage,
+      includeDescriptions: "false",
       limit: 100,
     };
     return request<BoardResponse>(`api/task/tasks/${projectId}`, {
