@@ -45,17 +45,29 @@ async function publicConfig(app: App) {
   return (await response.json()) as {
     hasSmtp: boolean;
     disableEmailOtpSignIn: boolean;
+    hasPasswordFallback: boolean;
   };
 }
 
-function requestCode(app: App, address: string) {
-  return app.request("/api/auth/email-otp/send-verification-otp", {
+function markTested() {
+  return db.update(schema.instanceEmailTable).set({ testedAt: new Date() });
+}
+
+function authPost(app: App, path: string, body: unknown) {
+  return app.request(`/api/auth${path}`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
       origin: "http://localhost:5173",
     },
-    body: JSON.stringify({ email: address, type: "sign-in" }),
+    body: JSON.stringify(body),
+  });
+}
+
+function requestCode(app: App, address: string) {
+  return authPost(app, "/email-otp/send-verification-otp", {
+    email: address,
+    type: "sign-in",
   });
 }
 
@@ -123,6 +135,33 @@ describe("saving", () => {
       requireTLS: true,
       auth: { user: "mailer", pass: PASSWORD },
     });
+  });
+
+  it("keeps the working server when the new one can't be used", async () => {
+    const { app, admin } = await setUp();
+    await admin.api("/email", { method: "PUT", body: settings });
+    await db
+      .update(schema.instanceEmailTable)
+      .set({ testedAt: new Date(), codeSignInEnabled: true });
+    invalidateSavedEmail();
+    const [before] = await db.select().from(schema.instanceEmailTable);
+    const check = vi.spyOn(email, "verifySmtpDelivery").mockResolvedValue({
+      status: "failed",
+      code: "EAUTH",
+      responseCode: 535,
+    });
+    const response = await admin.api("/email", {
+      method: "PUT",
+      body: { ...settings, host: "203.0.114.66", password: "typo" },
+    });
+    expect(response.status).toBe(400);
+    expect((await readErrorBody(response)).code).toBe("SMTP_CONNECTION_FAILED");
+    expect(check.mock.calls[0]?.[0].transport).toMatchObject({
+      host: "203.0.114.66",
+      auth: { pass: "typo" },
+    });
+    expect(await db.select().from(schema.instanceEmailTable)).toEqual([before]);
+    expect((await publicConfig(app)).disableEmailOtpSignIn).toBe(false);
   });
 
   it("encrypts a pasted ciphertext again instead of decrypting it later", async () => {
@@ -216,6 +255,10 @@ describe("sign-in", () => {
       disableEmailOtpSignIn: true,
     });
     expect((await requestCode(app, admin.email)).status).toBe(403);
+    const magicLink = await authPost(app, "/sign-in/magic-link", {
+      email: admin.email,
+    });
+    expect(magicLink.status).toBe(403);
     expect(sendOtp).not.toHaveBeenCalled();
 
     const turnOn = () =>
@@ -233,7 +276,13 @@ describe("sign-in", () => {
     ).toBe(200);
     expect((await turnOn()).status).toBe(200);
     expect((await publicConfig(app)).disableEmailOtpSignIn).toBe(false);
+    expect(await publicConfig(app)).toMatchObject({
+      hasPasswordFallback: true,
+    });
     expect((await requestCode(app, admin.email)).status).toBe(200);
+    await vi.waitFor(() => expect(sendOtp).toHaveBeenCalledOnce());
+    const [[, , sent]] = sendOtp.mock.calls as [[string, unknown, unknown]];
+    const { otp } = sent as { otp: string };
 
     // A later mistake falls back to passwords instead of locking people out.
     await admin.api("/email", {
@@ -242,6 +291,12 @@ describe("sign-in", () => {
     });
     expect((await publicConfig(app)).disableEmailOtpSignIn).toBe(true);
     expect((await turnOn()).status).toBe(409);
+    // A code sent before the change must not sign anyone in after it.
+    const redeemed = await authPost(app, "/sign-in/email-otp", {
+      email: admin.email,
+      otp,
+    });
+    expect(redeemed.status).toBe(403);
   });
 
   it("lets other roles send a test without vouching for the settings", async () => {
@@ -281,6 +336,7 @@ describe("environment settings", () => {
     expect(await publicConfig(app)).toMatchObject({
       hasSmtp: true,
       disableEmailOtpSignIn: false,
+      hasPasswordFallback: false,
     });
     expect(await (await admin.api("/email")).json()).toMatchObject({
       lockedByEnv: true,
@@ -308,6 +364,7 @@ describe("removing", () => {
         body: { requireEmailVerification: false },
       });
       await admin.api("/email", { method: "PUT", body: settings });
+      await markTested();
       await Promise.all([
         admin.api("/email", { method: "DELETE" }),
         admin.api("/settings", {
@@ -342,6 +399,9 @@ describe("removing", () => {
         method: "PATCH",
         body: { requireEmailVerification },
       });
+    // An untested server could leave new sign-ups waiting forever.
+    expect((await requireVerification(true)).status).toBe(400);
+    await markTested();
     expect((await requireVerification(true)).status).toBe(200);
     expect((await admin.api("/email", { method: "DELETE" })).status).toBe(409);
     await requireVerification(false);

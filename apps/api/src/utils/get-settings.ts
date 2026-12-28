@@ -32,7 +32,11 @@ function getSettings(
     DEFAULT_STORED_SETTINGS,
     process.env,
   ),
-  email: EmailStatus = { configured: isSmtpConfigured(), codeSignIn: true },
+  email: EmailStatus = {
+    configured: isSmtpConfigured(),
+    codeSignIn: true,
+    passwordFallback: false,
+  },
 ) {
   return {
     isCloud: isCloud(),
@@ -41,6 +45,7 @@ function getSettings(
     disablePasswordRegistration: !instance.passwordRegistrationEnabled,
     disableEmailOtpSignIn:
       process.env.DISABLE_EMAIL_OTP_SIGN_IN === "true" || !email.codeSignIn,
+    hasPasswordFallback: email.passwordFallback,
     disableWorkspaceCreation: instance.workspaceCreationRestricted,
     disabledIntegrations: instance.disabledIntegrations,
     isDemoMode: process.env.DEMO_MODE === "true",

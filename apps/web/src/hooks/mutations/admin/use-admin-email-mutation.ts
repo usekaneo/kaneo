@@ -30,7 +30,7 @@ function useAdminEmailMutation<T>(
         ADMIN_SYSTEM_STATUS_QUERY_KEY,
         ADMIN_AUDIT_LOG_QUERY_KEY,
       ]) {
-        void queryClient.invalidateQueries({ queryKey });
+        void queryClient.invalidateQueries({ queryKey, refetchType: "all" });
       }
       toast.success(t("settings:adminSettings.toast.saved"));
     },

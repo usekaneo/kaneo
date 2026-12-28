@@ -66,6 +66,13 @@ export async function sendTestEmail(
   return { success: false, reason: "SMTP_NOT_CONFIGURED" };
 }
 
+export async function verifySmtpDelivery(
+  _delivery: SmtpDelivery,
+  _timeoutMs: number,
+): Promise<Exclude<SmtpVerification, { status: "not_configured" }>> {
+  return { status: "ok" };
+}
+
 export async function verifySmtpConnection(
   _timeoutMs: number,
 ): Promise<SmtpVerification> {

@@ -218,7 +218,9 @@
 				"opening": "{{provider}} wird geöffnet…",
 				"stuck": "Geht es nicht weiter?",
 				"continue": "Weiter zu {{provider}}"
-			}
+			},
+			"useCode": "Email me a code instead",
+			"usePassword": "Use a password instead"
 		},
 		"providers": {
 			"google": "Google",
@@ -2937,10 +2939,10 @@
 		},
 		"adminEmail": {
 			"codeSignIn": "Sign in with email codes",
-			"codeSignInDescription": "Replaces the password form with a code sent by email",
+			"codeSignInDescription": "Sends a code by email. People with a password can still use it.",
 			"codeSignInNeedsTest": "Send a test email first",
 			"confirmAction": "It arrived, turn on",
-			"confirmDescription": "Everyone will need a code from their inbox to sign in. If email isn't arriving, nobody can sign in with an email address.",
+			"confirmDescription": "People will be asked for a code from their inbox. Anyone without a password can only sign in while email works.",
 			"confirmTitle": "Did the test email arrive?",
 			"edit": "Edit",
 			"fields": {
@@ -2956,7 +2958,7 @@
 			"notTested": "Not tested with these settings",
 			"passwordKept": "Saved. Leave empty to keep it",
 			"remove": "Remove",
-			"removeDescription": "Kaneo stops sending email and deletes the saved password.",
+			"removeDescription": "Kaneo stops sending email and deletes the saved password. People who never set a password can't sign in until email works again.",
 			"removeTitle": "Remove the mail server?",
 			"saveTurnsOffCodes": "Saving turns off email code sign-in until you send another test email.",
 			"server": "Mail server",

@@ -856,6 +856,12 @@
 								}
 							},
 							"required": ["title", "subtitle", "opening", "stuck", "continue"]
+						},
+						"usePassword": {
+							"type": "string"
+						},
+						"useCode": {
+							"type": "string"
 						}
 					},
 					"required": [
@@ -869,7 +875,9 @@
 						"submitPassword",
 						"invitation",
 						"footer",
-						"autoLogin"
+						"autoLogin",
+						"usePassword",
+						"useCode"
 					]
 				},
 				"providers": {

@@ -7,14 +7,36 @@ import { invalidateSavedEmail } from "../../instance-email/get-saved-email";
 import {
   INSTANCE_EMAIL_ID,
   readSavedEmail,
+  type SavedEmail,
 } from "../../instance-email/read-saved-email";
+import { decryptSecret } from "../../notification-preferences/secrets";
 import type { AdminAuditRequest } from "../audit/admin-audit-request";
 import { recordAdminAction } from "../audit/record-admin-action";
-import { assertSmtpHostAllowed } from "../email/assert-smtp-host-allowed";
+import { assertMailServerWorks } from "../email/assert-mail-server-works";
 import { emailLockedError } from "../email/email-locked-error";
 import { encryptSmtpPassword } from "../email/encrypt-smtp-password";
 import { readEmailSettings } from "../email/read-email-settings";
 import type { UpdateEmailInput } from "../email/schema";
+
+/**
+ * The saved password to reuse when none was entered. A different server or
+ * username must not receive the password saved for another one.
+ */
+function keptPassword(input: UpdateEmailInput, current: SavedEmail | null) {
+  if (input.username === null || input.password !== undefined) return null;
+  if (
+    current?.passwordEncrypted &&
+    current.host === input.host &&
+    current.port === input.port &&
+    current.username === input.username
+  ) {
+    return current.passwordEncrypted;
+  }
+  throw new ApiError(400, {
+    code: "SMTP_PASSWORD_REQUIRED",
+    message: "Enter the password for this mail server.",
+  });
+}
 
 /**
  * Save SMTP settings. Every save needs a new test email before sign-in codes
@@ -31,32 +53,24 @@ async function updateEmailSettings(
       message: "Enter the username for this password.",
     });
   }
-  await assertSmtpHostAllowed(input.host);
   const newPassword =
     input.password === undefined ? null : encryptSmtpPassword(input.password);
+  await assertMailServerWorks({
+    ...input,
+    password:
+      input.password ??
+      decryptSecret(keptPassword(input, await readSavedEmail())) ??
+      null,
+  });
 
   await db.transaction(async (tx) => {
     const current = await readSavedEmail(tx);
-    const sameAccount =
-      current !== null &&
-      current.host === input.host &&
-      current.port === input.port &&
-      current.username === input.username;
-    // Otherwise a new host would receive the password saved for the old one.
-    if (input.username !== null && !newPassword && !sameAccount) {
-      throw new ApiError(400, {
-        code: "SMTP_PASSWORD_REQUIRED",
-        message: "Enter the password for this mail server.",
-      });
-    }
-
     const values = {
       host: input.host,
       port: input.port,
       secure: input.secure,
       username: input.username,
-      passwordEncrypted:
-        newPassword ?? (input.username ? current?.passwordEncrypted : null),
+      passwordEncrypted: newPassword ?? keptPassword(input, current),
       fromAddress: input.from,
       revision: randomUUID(),
       testedAt: null,

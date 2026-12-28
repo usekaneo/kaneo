@@ -46,7 +46,7 @@ const updateRoute = createRoute({
   operationId: "updateInstanceEmailSettings",
   path: "/",
   summary: "Save email settings",
-  description: `Replace the saved SMTP settings. Sign-in codes turn off until a test email succeeds and an administrator turns them on again. ${access}`,
+  description: `Connect and sign in to the mail server, then replace the saved SMTP settings. Nothing is saved when that fails. Sign-in codes turn off until a test email succeeds and an administrator turns them on again. ${access}`,
   request: {
     body: {
       required: true,
@@ -56,7 +56,7 @@ const updateRoute = createRoute({
   responses: {
     200: jsonResponse("The saved settings", emailSettingsSchema),
     400: errorResponse(
-      "Invalid value, a host that is unknown or not public, or a missing password for a new server or username",
+      "Invalid value, a host that is unknown or not public, a missing password for a new server or username, or a mail server Kaneo can't connect and sign in to",
     ),
     403: forbidden,
     409: errorResponse(

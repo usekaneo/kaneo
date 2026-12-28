@@ -19,6 +19,7 @@ export { getSmtpErrorDetails } from "./smtp-error-details";
 export {
   type SmtpVerification,
   verifySmtpConnection,
+  verifySmtpDelivery,
 } from "./verify-smtp-connection";
 export type { BoardColumnIcon } from "./components/board-column";
 export type {

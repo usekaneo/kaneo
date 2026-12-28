@@ -64,7 +64,11 @@ export function describeAuth(
     DEFAULT_STORED_SETTINGS,
     process.env,
   ),
-  email: EmailStatus = { configured: isSmtpConfigured(), codeSignIn: true },
+  email: EmailStatus = {
+    configured: isSmtpConfigured(),
+    codeSignIn: true,
+    passwordFallback: false,
+  },
 ) {
   const disableLoginForm = process.env.DISABLE_LOGIN_FORM === "true";
   const disableRegistration = !instance.registrationEnabled;

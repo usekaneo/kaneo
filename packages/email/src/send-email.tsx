@@ -5,8 +5,8 @@ import * as nodemailer from "nodemailer";
 import { type EmailSubject, loadBrandName } from "./brand";
 import { BrandNameContext } from "./components/brand-name-context";
 import { instanceHost } from "./components/instance-host";
-import { getSmtpTransportOptions } from "./smtp-config";
-import { loadSmtpDelivery, type SmtpDelivery } from "./smtp-delivery";
+import { getSmtpTransportOptions, isSmtpConfigured } from "./smtp-config";
+import { loadSavedSmtpDelivery, loadSmtpDelivery } from "./smtp-delivery";
 import { getSmtpErrorDetails } from "./smtp-error-details";
 import AccountPasswordEmail, {
   type AccountPasswordEmailProps,
@@ -34,8 +34,28 @@ import WorkspaceInvitationEmail, {
 
 config();
 
-// Refuse to start with SMTP variables that can never work.
-getSmtpTransportOptions();
+// Built once, so a password file is only needed at startup.
+const environmentTransport = nodemailer.createTransport(
+  getSmtpTransportOptions(),
+);
+
+type Sender = { from: string; transport: nodemailer.Transporter };
+
+async function loadSender(): Promise<Sender | null> {
+  if (isSmtpConfigured()) {
+    return {
+      from: process.env.SMTP_FROM ?? "",
+      transport: environmentTransport,
+    };
+  }
+  const saved = await loadSavedSmtpDelivery();
+  return (
+    saved && {
+      from: saved.from,
+      transport: nodemailer.createTransport(saved.transport),
+    }
+  );
+}
 
 export type EmailResult = {
   success: boolean;
@@ -63,14 +83,14 @@ async function message(
 }
 
 async function deliver(
-  delivery: SmtpDelivery,
+  sender: Sender,
   to: string,
   subject: EmailSubject,
   template: ReactElement,
 ) {
-  await nodemailer
-    .createTransport(delivery.transport)
-    .sendMail(await message(delivery.from, to, subject, template));
+  await sender.transport.sendMail(
+    await message(sender.from, to, subject, template),
+  );
 }
 
 // Background sign-in requests must give the same response regardless of delivery.
@@ -81,9 +101,9 @@ async function sendSignInEmail(
   template: ReactElement,
 ) {
   try {
-    const delivery = await loadSmtpDelivery();
-    if (!delivery) return;
-    await deliver(delivery, to, subject, template);
+    const sender = await loadSender();
+    if (!sender) return;
+    await deliver(sender, to, subject, template);
   } catch (error) {
     console.error(`Error sending ${kind} email`, getSmtpErrorDetails(error));
   }
@@ -96,9 +116,9 @@ async function sendEmail(
   template: ReactElement,
 ): Promise<EmailResult> {
   try {
-    const delivery = await loadSmtpDelivery();
-    if (!delivery) return { success: false, reason: "SMTP_NOT_CONFIGURED" };
-    await deliver(delivery, to, subject, template);
+    const sender = await loadSender();
+    if (!sender) return { success: false, reason: "SMTP_NOT_CONFIGURED" };
+    await deliver(sender, to, subject, template);
     return { success: true };
   } catch (error) {
     console.error(`Error sending ${kind} email`, getSmtpErrorDetails(error));

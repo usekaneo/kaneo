@@ -659,6 +659,10 @@
           "disableEmailOtpSignIn": {
             "type": "boolean"
           },
+          "hasPasswordFallback": {
+            "type": "boolean",
+            "description": "Whether to offer password sign-in next to email codes, so a mail server problem can't lock everyone out."
+          },
           "disableWorkspaceCreation": {
             "type": "boolean"
           },
@@ -742,6 +746,7 @@
           "disableRegistration",
           "disablePasswordRegistration",
           "disableEmailOtpSignIn",
+          "hasPasswordFallback",
           "disableWorkspaceCreation",
           "disabledIntegrations",
           "isDemoMode",
@@ -30798,7 +30803,7 @@
         ],
         "operationId": "updateInstanceEmailSettings",
         "summary": "Save email settings",
-        "description": "Replace the saved SMTP settings. Sign-in codes turn off until a test email succeeds and an administrator turns them on again. Requires the built-in administrator role, because whoever controls the mail server can read password reset links. API keys are rejected.",
+        "description": "Connect and sign in to the mail server, then replace the saved SMTP settings. Nothing is saved when that fails. Sign-in codes turn off until a test email succeeds and an administrator turns them on again. Requires the built-in administrator role, because whoever controls the mail server can read password reset links. API keys are rejected.",
         "requestBody": {
           "required": true,
           "content": {
@@ -30861,7 +30866,7 @@
             }
           },
           "400": {
-            "description": "Invalid value, a host that is unknown or not public, or a missing password for a new server or username",
+            "description": "Invalid value, a host that is unknown or not public, a missing password for a new server or username, or a mail server Kaneo can't connect and sign in to",
             "content": {
               "application/json": {
                 "schema": {

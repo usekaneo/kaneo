@@ -7,7 +7,7 @@ export function encryptSmtpPassword(password: string) {
     throw new ApiError(409, {
       code: "ENCRYPTION_KEY_MISSING",
       message:
-        "Set NOTIFICATION_SECRET_ENCRYPTION_KEY to save an SMTP password.",
+        "This server can't store passwords yet. Ask whoever runs it to set NOTIFICATION_SECRET_ENCRYPTION_KEY.",
     });
   }
   return encryptPlaintext(password);

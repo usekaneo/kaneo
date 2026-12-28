@@ -60,7 +60,10 @@ import {
   emailVerificationContext,
   signUpNeedsVerification,
 } from "./instance-settings/email-verification-gate";
-import { assertEmailSignInAvailable } from "./instance-email/assert-email-sign-in-available";
+import {
+  assertEmailSignInAvailable,
+  isEmailSignInRequest,
+} from "./instance-email/assert-email-sign-in-available";
 import { getEmailStatus } from "./instance-email/get-email-status";
 import { isEmailConfigured } from "./instance-email/is-email-configured";
 import { resolveSavedDelivery } from "./instance-email/resolve-saved-delivery";
@@ -1024,12 +1027,14 @@ export const auth = betterAuth({
             });
         }
 
+        if (isEmailSignInRequest(ctx.path, ctx.body?.type)) {
+          await assertEmailSignInAvailable();
+        }
         if (
           (ctx.path === "/email-otp/send-verification-otp" &&
             ctx.body?.type === "sign-in") ||
           ctx.path === "/sign-in/magic-link"
         ) {
-          await assertEmailSignInAvailable();
           await assertEmailCodeRecipientAllowed(ctx.body?.email);
         }
 

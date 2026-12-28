@@ -73,11 +73,11 @@ async function updateAdminSettings(
     if (
       input.requireEmailVerification === true &&
       !isSmtpConfigured() &&
-      !(await readSavedEmail(tx))
+      !(await readSavedEmail(tx))?.testedAt
     ) {
       throw badRequest(
         "EMAIL_DELIVERY_NOT_CONFIGURED",
-        "Email verification needs SMTP to be configured.",
+        "Email verification needs a mail server. Set one up and send a test email first.",
       );
     }
     const current = await readStoredSettings(tx);

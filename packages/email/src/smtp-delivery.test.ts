@@ -1,3 +1,6 @@
+import { mkdtempSync, unlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { sendNotificationEmail } from "./send-email";
 import { setSavedSmtpResolver } from "./smtp-delivery";
@@ -40,17 +43,27 @@ it("sends with saved settings as soon as they exist", async () => {
   }
 });
 
-it("never reads saved settings while the environment sets SMTP", async () => {
+it("uses environment SMTP from startup, even if its password file goes away", async () => {
   const relay = await createPlaintextRelay();
-  const resolver = vi.fn(async () => saved(1));
-  setSavedSmtpResolver(resolver);
+  const directory = mkdtempSync(join(tmpdir(), "kaneo-smtp-"));
+  const passwordFile = join(directory, "password");
+  writeFileSync(passwordFile, "startup-password");
+  vi.stubEnv("SMTP_USER", "mailer");
+  vi.stubEnv("SMTP_PASSWORD_FILE", passwordFile);
   vi.stubEnv("SMTP_HOST", "127.0.0.1");
   vi.stubEnv("SMTP_PORT", String(relay.port));
   vi.stubEnv("SMTP_FROM", "env@example.test");
   vi.stubEnv("SMTP_SECURE", "false");
   vi.stubEnv("SMTP_REQUIRE_TLS", "false");
   try {
-    await sendNotificationEmail("a@example.test", "Hi", data);
+    vi.resetModules();
+    const fresh = await import("./send-email");
+    const resolver = vi.fn(async () => saved(1));
+    (await import("./smtp-delivery")).setSavedSmtpResolver(resolver);
+    unlinkSync(passwordFile);
+    expect(
+      await fresh.sendNotificationEmail("a@example.test", "Hi", data),
+    ).toEqual({ success: true });
     expect(relay.commands.join("\n")).toContain("env@example.test");
     expect(resolver).not.toHaveBeenCalled();
   } finally {
