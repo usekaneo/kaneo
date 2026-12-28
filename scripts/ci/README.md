@@ -4,7 +4,7 @@
 It checks formatting, translations, OpenAPI, types, unit/integration tests, site links, workflow syntax, real S3 uploads, and all three Dockerfiles.
 The bundled image runs against disposable PostgreSQL and MinIO services for browser, realtime, and upgrade tests.
 Runtime failures retain container logs, a browser screenshot, and a Playwright trace for seven days.
-PRs also run browser smoke tests in two `smoke` shards; **Chromium smoke tests** reports their combined result.
+On PRs, **Chromium smoke tests** runs the full suite with four workers against one disposable instance.
 BrowserStack runs separately for main pushes, manual runs on main, and daily at 05:43 UTC.
 `browserstack-change-classification.mjs` skips Docker/cloud work only for proven runtime-neutral changes since a successful full validation less than 24 hours old.
 Skipped runs do not refresh that clock.
