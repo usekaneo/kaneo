@@ -40,7 +40,8 @@ checks on `pg_stat_activity` must filter on `current_database()`.
 `docker-build` runs its browser, Redis, and upgrade tests on separate runners.
 Web unit tests run in `unit-web`, in two shards. `unit` runs the API, the CLI, and the
 remaining packages separately; a new package joins the `packages` suite by default.
-`typecheck` checks the web app beside all other packages, and `build` builds the site beside them.
+`typecheck` runs `pnpm typecheck` once so the web app and other packages share compiled dependencies.
+`build` builds the site separately.
 `release-controls` validates the plugin catalog and tests the repository scripts.
 
 Jobs that need the workspace use `.github/actions/setup-workspace`. It restores
