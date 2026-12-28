@@ -8,6 +8,8 @@ import type { PackableTask, WeekSegment } from "./month-grid-model";
 export type CalendarTask = PackableTask & {
   title: string;
   number: number | null;
+  /** Set on cross-project calendars. */
+  projectSlug?: string | null;
   status: string;
   hasSubtasks?: boolean;
   subtasks?: readonly { id: string; title: string }[];
@@ -62,8 +64,8 @@ export default function CalendarTaskBar({
   } = segment;
 
   const taskKey =
-    projectSlug && task.number != null
-      ? `${projectSlug}-${task.number}`
+    (task.projectSlug ?? projectSlug) && task.number != null
+      ? `${task.projectSlug ?? projectSlug}-${task.number}`
       : undefined;
 
   const range = `${formatDateShort(task.scheduleStart)} – ${formatDateShort(

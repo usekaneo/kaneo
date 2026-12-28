@@ -81,8 +81,8 @@ export default function MonthAgenda({
             <ul className="flex flex-col gap-1.5 px-3 pb-3">
               {dayTasks.map((task) => {
                 const taskKey =
-                  projectSlug && task.number != null
-                    ? `${projectSlug}-${task.number}`
+                  (task.projectSlug ?? projectSlug) && task.number != null
+                    ? `${task.projectSlug ?? projectSlug}-${task.number}`
                     : undefined;
                 const range = `${formatDateShort(task.scheduleStart)} – ${formatDateShort(task.scheduleEnd)}`;
                 return (

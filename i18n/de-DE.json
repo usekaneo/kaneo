@@ -4138,6 +4138,21 @@
 		"tasks": {
 			"pageTitle": "Aufgaben",
 			"showCompleted": "Erledigte Aufgaben anzeigen",
+			"viewLabel": "View",
+			"views": {
+				"status": "Status",
+				"person": "Person",
+				"project": "Project",
+				"calendar": "Calendar"
+			},
+			"periodLabel": "Due",
+			"periods": {
+				"all": "All dates",
+				"overdue": "Overdue",
+				"today": "Today",
+				"week": "This week",
+				"month": "This month"
+			},
 			"allWorkspaces": "Alle Workspaces",
 			"empty": "Keine offenen Aufgaben",
 			"emptyDescription": "Hier erscheinen die Aufgaben aller Projekte, die du in diesem Workspace sehen kannst.",
