@@ -502,6 +502,63 @@ describe("registerTools", () => {
     }
   });
 
+  it("normalizes parameterized image content types before uploading", async () => {
+    client.json
+      .mockResolvedValueOnce({
+        key: "kaneo/shot.png",
+        uploadUrl: "https://storage.example/put?sig=1",
+        headers: {},
+      })
+      .mockResolvedValueOnce({
+        id: "asset-1",
+        url: "https://kaneo.example/api/asset/asset-1",
+      });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const fileBytes = Buffer.from("fake png bytes");
+      const result = await tools.get("attach_file_to_task")?.({
+        taskId: "task-1",
+        filename: "shot.png",
+        contentType: "IMAGE/PNG; charset=utf-8",
+        contentBase64: fileBytes.toString("base64"),
+      });
+
+      expect(result?.isError).toBe(false);
+      const expectedBody = {
+        filename: "shot.png",
+        contentType: "image/png",
+        size: fileBytes.length,
+        surface: "description",
+      };
+      expect(client.json).toHaveBeenNthCalledWith(
+        1,
+        "/api/task/image-upload/task-1",
+        { method: "PUT", body: JSON.stringify(expectedBody) },
+      );
+      expect(client.json).toHaveBeenNthCalledWith(
+        2,
+        "/api/task/image-upload/task-1/finalize",
+        {
+          method: "POST",
+          body: JSON.stringify({ key: "kaneo/shot.png", ...expectedBody }),
+        },
+      );
+      const uploadHeaders = fetchMock.mock.calls[0]?.[1]?.headers;
+      expect(uploadHeaders?.get("content-type")).toBe("image/png");
+      const payload = JSON.parse(result?.content[0]?.text ?? "{}");
+      expect(payload).toMatchObject({
+        contentType: "image/png",
+        kind: "image",
+        markdown: "![shot.png](https://kaneo.example/api/asset/asset-1)",
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("surfaces object storage upload failures from attach_file_to_task", async () => {
     client.json.mockResolvedValueOnce({
       key: "kaneo/shot.png",

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   decodeBase64Payload,
   formatAttachmentMarkdown,
+  isImageContentType,
 } from "./task-attachments.js";
 
 describe("task attachments", () => {
@@ -38,5 +39,15 @@ describe("task attachments", () => {
     expect(formatAttachmentMarkdown("shot.PNG", "IMAGE/PNG", url)).toBe(
       "![shot.PNG](https://kaneo.example/api/asset/1)",
     );
+  });
+
+  it("ignores content type parameters and casing for image detection", () => {
+    const url = "https://kaneo.example/api/asset/1";
+    expect(isImageContentType("image/png; charset=utf-8")).toBe(true);
+    expect(isImageContentType("IMAGE/JPEG ; q=0.9")).toBe(true);
+    expect(isImageContentType("application/pdf; charset=utf-8")).toBe(false);
+    expect(
+      formatAttachmentMarkdown("shot.png", "image/png; charset=utf-8", url),
+    ).toBe("![shot.png](https://kaneo.example/api/asset/1)");
   });
 });

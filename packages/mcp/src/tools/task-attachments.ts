@@ -39,8 +39,18 @@ const IMAGE_MIME_TYPES = new Set([
 
 const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
 
+export function normalizeContentType(contentType: string) {
+  return (contentType.split(";")[0] ?? "").trim().toLowerCase();
+}
+
 export function isImageContentType(contentType: string) {
-  return IMAGE_MIME_TYPES.has(contentType.trim().toLowerCase());
+  return IMAGE_MIME_TYPES.has(normalizeContentType(contentType));
+}
+
+function uploadContentType(contentType: string) {
+  return isImageContentType(contentType)
+    ? normalizeContentType(contentType)
+    : contentType;
 }
 
 export function decodeBase64Payload(contentBase64: string): Buffer {
@@ -77,6 +87,7 @@ export async function uploadTaskAttachment(
   input: UploadTaskAttachmentInput,
 ): Promise<UploadedTaskAttachment> {
   const bytes = decodeBase64Payload(input.contentBase64);
+  const contentType = uploadContentType(input.contentType);
   const uploadPath = `/api/task/image-upload/${encodeURIComponent(input.taskId)}`;
 
   const staged = await client.json<{
@@ -87,7 +98,7 @@ export async function uploadTaskAttachment(
     method: "PUT",
     body: JSON.stringify({
       filename: input.filename,
-      contentType: input.contentType,
+      contentType,
       size: bytes.length,
       surface: input.surface,
     }),
@@ -95,7 +106,7 @@ export async function uploadTaskAttachment(
 
   const uploadHeaders = new Headers(staged.headers);
   if (!uploadHeaders.has("content-type")) {
-    uploadHeaders.set("content-type", input.contentType);
+    uploadHeaders.set("content-type", contentType);
   }
   const upload = await fetch(staged.uploadUrl, {
     method: "PUT",
@@ -116,27 +127,27 @@ export async function uploadTaskAttachment(
       body: JSON.stringify({
         key: staged.key,
         filename: input.filename,
-        contentType: input.contentType,
+        contentType,
         size: bytes.length,
         surface: input.surface,
       }),
     },
   );
 
-  const kind: TaskAttachmentKind = isImageContentType(input.contentType)
+  const kind: TaskAttachmentKind = isImageContentType(contentType)
     ? "image"
     : "attachment";
   return {
     assetId: finalized.id,
     url: finalized.url,
     filename: input.filename,
-    contentType: input.contentType,
+    contentType,
     size: bytes.length,
     kind,
     surface: input.surface,
     markdown: formatAttachmentMarkdown(
       input.filename,
-      input.contentType,
+      contentType,
       finalized.url,
     ),
     note:
