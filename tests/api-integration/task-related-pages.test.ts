@@ -1,10 +1,11 @@
 import { eq } from "drizzle-orm";
 import { assert, beforeEach, describe, expect, it } from "vite-plus/test";
-import db, { getDatabasePool, schema } from "../../apps/api/src/database";
+import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
 import getTasks from "../../apps/api/src/task/controllers/get-tasks";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
+import { expectTaskReadTimeout } from "./helpers/expect-task-read-timeout";
 import {
   insertFixture,
   createProjectFixture,
@@ -261,18 +262,10 @@ describe("bounded board related pages", () => {
   });
   it("limits expensive list queries with a retryable database timeout", async () => {
     const { project } = await fixture();
-    const lock = await getDatabasePool().connect();
-    try {
-      await lock.query("BEGIN");
-      await lock.query('LOCK TABLE "task" IN ACCESS EXCLUSIVE MODE');
-      await expect(getTasks(project.id)).rejects.toMatchObject({
-        status: 503,
-        message: "Task list request took too long; retry later",
-      });
-    } finally {
-      await lock.query("ROLLBACK");
-      lock.release();
-    }
+    await expectTaskReadTimeout(
+      () => getTasks(project.id),
+      "Task list request took too long; retry later",
+    );
   });
 });
 
