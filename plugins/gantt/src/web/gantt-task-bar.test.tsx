@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { addDays, parseISO } from "date-fns";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
