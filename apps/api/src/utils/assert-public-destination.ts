@@ -100,11 +100,14 @@ function isDisallowedIpv6(ip: string): boolean {
     );
   }
 
-  // Only 2000::/3 is global unicast. 2001:db8::/32 and 3fff::/20 inside it are
-  // for documentation.
+  // Only 2000::/3 is global unicast. Inside it, 2001::/23 is for protocols
+  // (Teredo returned above), and 2001:db8::/32 and 3fff::/20 for documentation.
   const [first, second] = words as [number, number];
   return (
-    first < 0x2000 || first >= 0x3fff || (first === 0x2001 && second === 0xdb8)
+    first < 0x2000 ||
+    first > 0x3fff ||
+    (first === 0x2001 && (second < 0x200 || second === 0xdb8)) ||
+    (first === 0x3fff && second < 0x1000)
   );
 }
 

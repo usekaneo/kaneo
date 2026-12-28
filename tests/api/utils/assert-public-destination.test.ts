@@ -41,7 +41,11 @@ describe("isDisallowedAddress", () => {
     "ff02::1",
     "fec0::1",
     "2001:db8::1",
+    "2001:2::1",
+    "2001:20::1",
     "3fff::1",
+    "3fff:fff::1",
+    "4000::1",
   ])("blocks the reserved address %s", (address) => {
     expect(isDisallowedAddress(address)).toBe(true);
   });
@@ -54,7 +58,9 @@ describe("isDisallowedAddress", () => {
     "198.51.99.1",
     "203.0.112.1",
     "223.255.255.255",
+    "2001:200::1",
     "2001:4860:4860::8888",
+    "3fff:1000::1",
     "2a00:1450:4001::1",
   ])("leaves the public neighbor %s alone", (address) => {
     expect(isDisallowedAddress(address)).toBe(false);

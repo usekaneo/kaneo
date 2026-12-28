@@ -14,6 +14,7 @@ function isPublicAddress(address: string): boolean {
   // Refuse prefixes that carry an IPv4 destination, even a public one.
   return (
     prefix >= 0x2000 &&
+    prefix < 0x3fff &&
     prefix !== 0x2002 &&
     !(prefix === 0x2001 && subnet < 0x200)
   );
