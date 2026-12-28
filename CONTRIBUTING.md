@@ -205,9 +205,10 @@ safe lint fixes. Install the recommended Vite Plus extension pack for editor sup
 
 The existing `pnpm build`, `pnpm dev`, `pnpm test`, and `pnpm test:integration`
 commands use the Vite+ task runner. Package tasks in `vite.config.ts` build their
-workspace dependencies before compiling, testing, or checking types. Build and
-typecheck results are cached; tests and development servers always run. Web builds
-always run too, so a cached build cannot skip a Sentry source-map upload.
+workspace dependencies before compiling, testing, or checking types. Vite+ can
+reuse package builds. Type checks always invoke TypeScript, which can reuse
+unchanged work from local `.tsbuildinfo` files. Tests and development servers
+always run. Web builds bypass the cache so Sentry source maps still upload.
 
 `pnpm dev` starts the API and the web app as their dependencies finish building.
 Press Ctrl-C once to stop both. You can also run each service in its own terminal.
