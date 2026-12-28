@@ -11,6 +11,7 @@ import {
 } from "vite-plus/test";
 import db, { getDatabasePool } from "../../../apps/api/src/database";
 import {
+  jobLeaseTable,
   mcpOauthStateTable,
   taskReminderSentTable,
 } from "../../../apps/api/src/database/schema";
@@ -65,6 +66,35 @@ describe("resetTestDatabase", () => {
     expect(await rowExists("mcp_oauth_state", id)).toBe(false);
   });
 
+  it("clears a write that commits while the reset waits for locks", async () => {
+    let reset: Promise<void> | undefined;
+    try {
+      await db.transaction(async (tx) => {
+        await tx.insert(jobLeaseTable).values({
+          name: "reset-probe",
+          owner: "writer",
+          expiresAt: new Date(),
+        });
+        reset = resetTestDatabase();
+        await vi.waitFor(
+          async () => {
+            const locks = await tx.execute(sql`
+              SELECT 1 FROM pg_locks
+              WHERE relation = 'job_lease'::regclass AND NOT granted
+                AND mode = 'AccessExclusiveLock'
+                AND pg_backend_pid() = ANY(pg_blocking_pids(pid))
+            `);
+            expect(locks.rowCount).toBe(1);
+          },
+          { timeout: 3000 },
+        );
+      });
+    } finally {
+      await reset;
+    }
+    expect(await db.query.jobLeaseTable.findMany()).toEqual([]);
+  });
+
   it("clears reminders linked to a task", async () => {
     const { user, workspace } = await createWorkspaceMember({ role: "admin" });
     const project = await createProjectFixture({ workspaceId: workspace.id });
@@ -86,7 +116,8 @@ describe("resetTestDatabase", () => {
     // If resetTestDatabase ever reverts to deriving its list from the schema
     // registry, this table will not appear in the reset list and the row
     // below will survive the reset.
-    const tableName = `test_only_unregistered_${randomUUID().replaceAll("-", "")}`;
+    // The semicolon belongs to the identifier, even inside the DELETE list.
+    const tableName = `unregistered; ${randomUUID()}`;
     const id = `row-${randomUUID()}`;
     const quoted = `"${tableName}"`;
 
