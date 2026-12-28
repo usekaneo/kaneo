@@ -25,7 +25,6 @@ RUN pnpm install --frozen-lockfile
 
 COPY packages/typescript-config ./packages/typescript-config
 COPY packages/email ./packages/email
-COPY packages/libs ./packages/libs
 COPY packages/calendar ./packages/calendar
 COPY packages/permissions ./packages/permissions
 COPY packages/importers ./packages/importers
@@ -34,10 +33,16 @@ COPY packages/plugin-sdk ./packages/plugin-sdk
 COPY packages/plugin-loader ./packages/plugin-loader
 COPY packages/cli ./packages/cli
 COPY plugins/gantt ./plugins/gantt
-COPY i18n ./i18n
-COPY apps/api ./apps/api
 
-RUN pnpm exec vp run --fail-if-no-match --filter @kaneo/api --filter @kaneo/cli compile
+# Compile API dependencies with the CLI so app and translation edits can reuse them.
+RUN pnpm exec vp run --fail-if-no-match --filter '@kaneo/api^...' --filter @kaneo/cli compile
+
+COPY i18n ./i18n
+COPY apps/api/tsconfig.json apps/api/vite.config.ts ./apps/api/
+COPY apps/api/src ./apps/api/src
+RUN pnpm exec vp run --fail-if-no-match --filter @kaneo/api --ignore-depends-on compile
+
+COPY apps/api/drizzle ./apps/api/drizzle
 
 # Build production dependencies natively. This requires portable JS dependencies.
 FROM --platform=$BUILDPLATFORM node:24.22.2-alpine AS prod-deps
@@ -74,8 +79,6 @@ ENV NODE_ENV=production
 
 COPY --from=prod-deps --chown=appuser:appuser /app ./
 
-COPY --from=builder --chown=appuser:appuser /app/apps/api/dist ./apps/api/dist
-COPY --from=builder --chown=appuser:appuser /app/apps/api/drizzle ./apps/api/drizzle
 COPY --from=builder --chown=appuser:appuser /app/packages/email/dist ./packages/email/dist
 COPY --from=builder --chown=appuser:appuser /app/packages/calendar/dist ./packages/calendar/dist
 COPY --from=builder --chown=appuser:appuser /app/packages/permissions/dist ./packages/permissions/dist
@@ -85,6 +88,8 @@ COPY --from=builder --chown=appuser:appuser /app/packages/plugin-sdk/dist ./pack
 COPY --from=builder --chown=appuser:appuser /app/plugins/gantt/dist ./plugins/gantt/dist
 COPY --from=builder --chown=appuser:appuser /app/packages/plugin-loader/dist ./packages/plugin-loader/dist
 COPY --from=builder --chown=appuser:appuser /app/packages/cli/dist ./packages/cli/dist
+COPY --from=builder --chown=appuser:appuser /app/apps/api/dist ./apps/api/dist
+COPY --from=builder --chown=appuser:appuser /app/apps/api/drizzle ./apps/api/drizzle
 
 RUN --mount=type=bind,source=apps/api/scripts/check-runtime.mjs,target=/app/apps/api/scripts/check-runtime.mjs \
   node apps/api/scripts/check-runtime.mjs
