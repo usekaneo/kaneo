@@ -1,13 +1,14 @@
-import CalendarSubtasks from "./calendar-subtasks";
-import { type JSX, useState } from "react";
+import type { PopoverRootActions } from "@base-ui/react/popover";
+import { type JSX, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { formatDate, formatDateShort } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import type { CalendarTask } from "./calendar-task-bar";
+import DayOverflowTaskList from "./day-overflow-task-list";
 
 type DayOverflowPopoverProps = {
   day: Date;
@@ -26,7 +27,8 @@ export default function DayOverflowPopover({
   onOpenTask,
 }: DayOverflowPopoverProps): JSX.Element {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  // Let Base UI close the popup without rebuilding the rows for its exit transition.
+  const actionsRef = useRef<PopoverRootActions>(null);
 
   const dayLabel = formatDate(day, {
     weekday: "long",
@@ -35,12 +37,12 @@ export default function DayOverflowPopover({
   });
 
   const handleSelectTask = (taskId: string) => {
-    setOpen(false);
+    actionsRef.current?.close();
     onOpenTask(taskId);
   };
 
   return (
-    <Popover onOpenChange={setOpen} open={open}>
+    <Popover actionsRef={actionsRef}>
       <PopoverTrigger
         aria-label={t("tasks:calendar.dayTasksAriaLabel", { date: dayLabel })}
         className="touch-hitbox relative w-full truncate rounded-sm px-1.5 pb-1 text-left text-[10px] leading-tight text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -52,30 +54,11 @@ export default function DayOverflowPopover({
           <p className="px-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             {dayLabel}
           </p>
-          <div className="max-h-64 space-y-0.5 overflow-y-auto">
-            {tasks.map((task) => (
-              <button
-                key={task.id}
-                type="button"
-                onClick={() => handleSelectTask(task.id)}
-                className="flex w-full min-w-0 flex-col items-start gap-0.5 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {projectSlug && task.number != null ? (
-                  <span className="truncate text-[10px] text-muted-foreground">
-                    {projectSlug}-{task.number}
-                  </span>
-                ) : null}
-                <span className="w-full truncate text-xs font-medium text-foreground">
-                  {task.title}
-                </span>
-                <span className="w-full truncate text-[11px] text-muted-foreground">
-                  {formatDateShort(task.scheduleStart)} –{" "}
-                  {formatDateShort(task.scheduleEnd)}
-                </span>
-                <CalendarSubtasks subtasks={task.subtasks} />
-              </button>
-            ))}
-          </div>
+          <DayOverflowTaskList
+            tasks={tasks}
+            projectSlug={projectSlug}
+            onSelectTask={handleSelectTask}
+          />
         </div>
       </PopoverContent>
     </Popover>
