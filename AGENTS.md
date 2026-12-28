@@ -47,6 +47,10 @@ The common mistake is finishing one path while leaving another stale. Check the 
 
 ## Verifying
 
+When agents share a machine, run focused checks for each change and assign one owner for repo-wide checks of the same revision. If heavy jobs queue, group related short checks in one turn through the queue.
+
+For simultaneous integration runs, set `DATABASE_URL` to a distinct disposable database for each run, such as `kaneo_a_test` and `kaneo_b_test`. The harness inserts `_w<worker>` before `_test`. Workers with the same number and base name can clear each other's tables.
+
 Use the smallest proof that covers the behavior. Focused tests and the affected package's typecheck usually suffice; use integration tests for routing, authorization, PostgreSQL, and migrations. For realtime changes, check the event-to-WebSocket-to-cache path. Use a real browser for user-visible flows when requested or when it is the only meaningful proof. Run repo-wide checks for broad cross-package changes or before a requested commit or pull request. Report what ran.
 
 Keep comments for constraints and surprising decisions. Update this guide only when a recurring failure shows that an agent needs a durable rule.

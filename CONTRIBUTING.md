@@ -227,6 +227,10 @@ start the API and run `pnpm --filter @kaneo/cli dev login`. The development CLI
 keeps a separate login and reads `KANEO_API_URL` from the root `.env`.
 It defaults to `http://localhost:1337`.
 
+`pnpm test` runs up to two packages at a time. Each Vitest suite chooses
+its own worker count. On a shared machine, set `VITEST_MAX_WORKERS=2` to
+limit each package to two test workers, or run just the affected package.
+
 `pnpm exec vp run --filter @kaneo/api test` runs API unit tests with dependency
 builds. `pnpm exec vp test run` runs the unit-test projects directly; PostgreSQL
 integration tests remain behind `pnpm test:integration`.
