@@ -1,0 +1,295 @@
+import * as email from "@kaneo/email";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
+import db, { schema } from "../../apps/api/src/database";
+import { createApp } from "../../apps/api/src/index";
+import { invalidateSavedEmail } from "../../apps/api/src/instance-email/get-saved-email";
+import { resolveSavedDelivery } from "../../apps/api/src/instance-email/resolve-saved-delivery";
+import { invalidateInstanceSettings } from "../../apps/api/src/instance-settings/get-instance-settings";
+import {
+  insertInstanceRole,
+  signInWithRole,
+} from "./helpers/admin/instance-roles";
+import { readAuditLog } from "./helpers/admin/read-audit-log";
+import { resetTestDatabase } from "./helpers/database";
+import { readErrorBody } from "./helpers/error-body";
+
+const PASSWORD = "smtp-password-for-tests";
+// A public literal address, so no test depends on DNS.
+const settings = {
+  host: "203.0.114.10",
+  port: 587,
+  secure: false,
+  username: "mailer",
+  password: PASSWORD,
+  from: "Kaneo <kaneo@example.com>",
+};
+const { password: _password, ...withoutPassword } = settings;
+
+type App = ReturnType<typeof createApp>["app"];
+
+async function setUp() {
+  const { app } = createApp();
+  return { app, admin: await signInWithRole(app, "admin") };
+}
+
+async function publicConfig(app: App) {
+  const response = await app.request("/api/config");
+  return (await response.json()) as {
+    hasSmtp: boolean;
+    disableEmailOtpSignIn: boolean;
+  };
+}
+
+function requestCode(app: App, address: string) {
+  return app.request("/api/auth/email-otp/send-verification-otp", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      origin: "http://localhost:5173",
+    },
+    body: JSON.stringify({ email: address, type: "sign-in" }),
+  });
+}
+
+beforeEach(async () => {
+  vi.stubEnv("NOTIFICATION_SECRET_ENCRYPTION_KEY", "test-encryption-key");
+  await resetTestDatabase();
+  invalidateInstanceSettings();
+  invalidateSavedEmail();
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+describe("access", () => {
+  it("refuses a custom role even with every permission it can hold", async () => {
+    const { app, admin } = await setUp();
+    await admin.api("/email", { method: "PUT", body: settings });
+    await insertInstanceRole("operator", ["instance:settings", "system:read"]);
+    const operator = await signInWithRole(app, "operator");
+    for (const [path, init] of [
+      ["/email", {}],
+      [
+        "/email",
+        { method: "PUT", body: { ...settings, host: "203.0.114.66" } },
+      ],
+      ["/email", { method: "DELETE" }],
+      ["/email/code-sign-in", { method: "PUT", body: { enabled: true } }],
+    ] as const) {
+      const response = await operator.api(path, init);
+      expect(response.status).toBe(403);
+    }
+    const [row] = await db.select().from(schema.instanceEmailTable);
+    expect(row?.host).toBe(settings.host);
+  });
+});
+
+describe("saving", () => {
+  it("encrypts the password and never returns or logs it", async () => {
+    const { admin } = await setUp();
+    const response = await admin.api("/email", {
+      method: "PUT",
+      body: settings,
+    });
+    const body = await response.text();
+    expect(response.status).toBe(200);
+    expect(JSON.parse(body).saved).toMatchObject({
+      host: settings.host,
+      passwordConfigured: true,
+      testedAt: null,
+      codeSignInEnabled: false,
+    });
+    const [row] = await db.select().from(schema.instanceEmailTable);
+    expect(row?.passwordEncrypted).toMatch(/^enc:v1:/);
+    const audit = JSON.stringify(
+      await db.select().from(schema.adminAuditLogTable),
+    );
+    expect(audit).toContain("instance.email_updated");
+    for (const text of [body, audit]) {
+      expect(text).not.toContain(PASSWORD);
+      expect(text).not.toContain("enc:v1:");
+    }
+    expect((await resolveSavedDelivery())?.transport).toMatchObject({
+      host: settings.host,
+      requireTLS: true,
+      auth: { user: "mailer", pass: PASSWORD },
+    });
+  });
+
+  it("keeps the password only for the same server and username", async () => {
+    const { admin } = await setUp();
+    await admin.api("/email", { method: "PUT", body: settings });
+    for (const change of [
+      { host: "203.0.114.66" },
+      { port: 465 },
+      { username: "other" },
+    ]) {
+      const response = await admin.api("/email", {
+        method: "PUT",
+        body: { ...withoutPassword, ...change },
+      });
+      expect(response.status).toBe(400);
+      expect((await readErrorBody(response)).code).toBe(
+        "SMTP_PASSWORD_REQUIRED",
+      );
+    }
+    const renamed = await admin.api("/email", {
+      method: "PUT",
+      body: { ...withoutPassword, from: "new@example.com" },
+    });
+    expect(renamed.status).toBe(200);
+    expect(await resolveSavedDelivery()).toMatchObject({
+      from: "new@example.com",
+      transport: { auth: { pass: PASSWORD } },
+    });
+  });
+
+  it.each([
+    [{ host: "127.0.0.1" }, "SMTP_HOST_NOT_PUBLIC"],
+    [{ host: "169.254.169.254" }, "SMTP_HOST_NOT_PUBLIC"],
+    [{ username: null }, "SMTP_USERNAME_REQUIRED"],
+  ])("rejects %o", async (change, code) => {
+    const { admin } = await setUp();
+    const response = await admin.api("/email", {
+      method: "PUT",
+      body: { ...settings, ...change },
+    });
+    expect(response.status).toBe(400);
+    expect((await readErrorBody(response)).code).toBe(code);
+    expect(await db.select().from(schema.instanceEmailTable)).toEqual([]);
+  });
+
+  it.each([
+    { host: "https://smtp.example.com" },
+    { host: "smtp.example.com:587" },
+    { from: "Kaneo" },
+    { from: "a@example.com\r\nBcc: b@example.com" },
+  ])("rejects malformed %o", async (change) => {
+    const { admin } = await setUp();
+    const response = await admin.api("/email", {
+      method: "PUT",
+      body: { ...settings, ...change },
+    });
+    expect(response.status).toBe(400);
+  });
+
+  it("needs an encryption key to store a password", async () => {
+    vi.stubEnv("NOTIFICATION_SECRET_ENCRYPTION_KEY", "");
+    const { admin } = await setUp();
+    const response = await admin.api("/email", {
+      method: "PUT",
+      body: settings,
+    });
+    expect(response.status).toBe(409);
+    expect((await readErrorBody(response)).code).toBe("ENCRYPTION_KEY_MISSING");
+  });
+});
+
+describe("sign-in", () => {
+  it("keeps passwords until a tested admin turns codes on", async () => {
+    const { app, admin } = await setUp();
+    const sendOtp = vi.spyOn(email, "sendOtpEmail");
+    await admin.api("/email", { method: "PUT", body: settings });
+    expect(await publicConfig(app)).toMatchObject({
+      hasSmtp: true,
+      disableEmailOtpSignIn: true,
+    });
+    expect((await requestCode(app, admin.email)).status).toBe(403);
+    expect(sendOtp).not.toHaveBeenCalled();
+
+    const turnOn = () =>
+      admin.api("/email/code-sign-in", {
+        method: "PUT",
+        body: { enabled: true },
+      });
+    const early = await turnOn();
+    expect(early.status).toBe(409);
+    expect((await readErrorBody(early)).code).toBe("SMTP_TEST_REQUIRED");
+
+    vi.spyOn(email, "sendTestEmail").mockResolvedValue({ success: true });
+    expect(
+      (await admin.api("/system/test-email", { method: "POST" })).status,
+    ).toBe(200);
+    expect((await turnOn()).status).toBe(200);
+    expect((await publicConfig(app)).disableEmailOtpSignIn).toBe(false);
+    expect((await requestCode(app, admin.email)).status).toBe(200);
+
+    // A later mistake falls back to passwords instead of locking people out.
+    await admin.api("/email", {
+      method: "PUT",
+      body: { ...settings, host: "203.0.114.66" },
+    });
+    expect((await publicConfig(app)).disableEmailOtpSignIn).toBe(true);
+    expect((await turnOn()).status).toBe(409);
+  });
+
+  it("does not credit a test to settings saved while it was sending", async () => {
+    const { admin } = await setUp();
+    await admin.api("/email", { method: "PUT", body: settings });
+    vi.spyOn(email, "sendTestEmail").mockImplementation(async () => {
+      await admin.api("/email", {
+        method: "PUT",
+        body: { ...settings, host: "203.0.114.66" },
+      });
+      return { success: true };
+    });
+    await admin.api("/system/test-email", { method: "POST" });
+    const [row] = await db.select().from(schema.instanceEmailTable);
+    expect(row).toMatchObject({ host: "203.0.114.66", testedAt: null });
+  });
+});
+
+describe("environment settings", () => {
+  it("win over saved settings, lock changes, and keep offering codes", async () => {
+    const { app, admin } = await setUp();
+    await admin.api("/email", { method: "PUT", body: settings });
+    vi.spyOn(email, "isSmtpConfigured").mockReturnValue(true);
+    expect(await publicConfig(app)).toMatchObject({
+      hasSmtp: true,
+      disableEmailOtpSignIn: false,
+    });
+    expect(await (await admin.api("/email")).json()).toMatchObject({
+      lockedByEnv: true,
+    });
+    for (const [path, body] of [
+      ["/email", settings],
+      ["/email/code-sign-in", { enabled: true }],
+    ] as const) {
+      const response = await admin.api(path, { method: "PUT", body });
+      expect(response.status).toBe(409);
+      expect((await readErrorBody(response)).code).toBe(
+        "SETTING_LOCKED_BY_ENV",
+      );
+    }
+    expect((await admin.api("/email", { method: "DELETE" })).status).toBe(200);
+  });
+});
+
+describe("removing", () => {
+  it("waits until email verification is off, then deletes the password", async () => {
+    const { app, admin } = await setUp();
+    await admin.api("/email", { method: "PUT", body: settings });
+    const requireVerification = (requireEmailVerification: boolean) =>
+      admin.api("/settings", {
+        method: "PATCH",
+        body: { requireEmailVerification },
+      });
+    expect((await requireVerification(true)).status).toBe(200);
+    expect((await admin.api("/email", { method: "DELETE" })).status).toBe(409);
+    await requireVerification(false);
+    expect((await admin.api("/email", { method: "DELETE" })).status).toBe(200);
+    expect(await db.select().from(schema.instanceEmailTable)).toEqual([]);
+    expect((await publicConfig(app)).hasSmtp).toBe(false);
+    expect(JSON.stringify(await readAuditLog())).toContain(
+      "instance.email_removed",
+    );
+  });
+});

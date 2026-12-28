@@ -743,7 +743,7 @@
 				"actionError": "Brugerens status kunne ikke opdateres",
 				"createdLinkSent": "Bruger oprettet. Link til adgangskode sendt til {{email}}.",
 				"createdForSso": "Bruger oprettet til single sign-on.",
-				"createdNoSmtp": "Bruger oprettet. Angiv SMTP_HOST for at sende et link til adgangskode.",
+				"createdNoSmtp": "Bruger oprettet. Konfigurér e-mail for at sende et link til adgangskode.",
 				"createdLinkFailed": "Bruger oprettet. E-mailen med adgangskode kunne ikke sendes; prøv “Send link til nulstilling af adgangskode” igen.",
 				"createError": "Brugeren kunne ikke oprettes",
 				"passwordResetSent": "Link til nulstilling af adgangskode sendt til {{email}}",
@@ -774,7 +774,7 @@
 				"nameRequired": "Indtast et navn",
 				"submit": "Opret bruger",
 				"creating": "Opretter…",
-				"hintNoEmail": "Angiv SMTP_HOST for at sende links til adgangskode."
+				"hintNoEmail": "Konfigurér e-mail for at sende links til adgangskode."
 			},
 			"details": {
 				"emailStatus": "E-mail",
@@ -990,7 +990,10 @@
 				"webhookCreated": "Oprettede webhook",
 				"webhookUpdated": "Opdaterede webhook",
 				"webhookDeleted": "Slettede webhook",
-				"webhookSecretRotated": "Udskiftede webhook-secret"
+				"webhookSecretRotated": "Udskiftede webhook-secret",
+				"instanceEmailCodeSignInUpdated": "Changed email code sign-in",
+				"instanceEmailRemoved": "Removed email settings",
+				"instanceEmailUpdated": "Updated email settings"
 			},
 			"fields": {
 				"name": "navn",
@@ -2750,7 +2753,7 @@
 			"email": {
 				"title": "E-mail",
 				"smtp": "SMTP",
-				"notConfigured": "Angiv SMTP_HOST og SMTP_FROM for at slå e-mail til.",
+				"notConfigured": "Konfigurér en mailserver i Indstillinger for at slå e-mail til.",
 				"ok": "Forbundet til mailserveren",
 				"down": "Kan ikke forbinde til mailserveren ({{code}})",
 				"sendTest": "Test-e-mail",
@@ -2805,12 +2808,12 @@
 			"noActions": "Ingen administrative handlinger",
 			"loadError": "Kunne ikke indlæse oversigten.",
 			"warnings": {
-				"smtpNotConfigured": "E-mail er ikke konfigureret. Angiv SMTP_HOST og SMTP_FROM.",
+				"smtpNotConfigured": "E-mail er ikke konfigureret. Tilføj en mailserver i Indstillinger.",
 				"smtpUnreachable": "E-mail er ikke tilgængelig. Tjek SMTP-indstillingerne.",
 				"redisUnreachable": "Redis er ikke tilgængelig. Tjek forbindelsen.",
 				"storageIncomplete": "Opsætningen af lager er ufuldstændig. Tjek S3-indstillingerne.",
 				"storageUnreachable": "Lageret kræver opmærksomhed. Tjek S3-adgangen.",
-				"registrationWithoutEmail": "Registrering er åben uden e-mail. Konfigurér SMTP, eller angiv DISABLE_REGISTRATION=true.",
+				"registrationWithoutEmail": "Registrering er åben uden e-mail. Konfigurér en mailserver, eller luk registrering i Indstillinger.",
 				"noSecondAdmin": "Kun én administrator har adgang. Tildel en ekstra administrator under Brugeradministration."
 			}
 		},
@@ -2931,6 +2934,35 @@
 				"response": "Ugyldigt svar"
 			},
 			"save": "Gem"
+		},
+		"adminEmail": {
+			"codeSignIn": "Sign in with email codes",
+			"codeSignInDescription": "Replaces the password form with a code sent by email",
+			"codeSignInNeedsTest": "Send a test email first",
+			"confirmAction": "It arrived, turn on",
+			"confirmDescription": "Everyone will need a code from their inbox to sign in. If email isn't arriving, nobody can sign in with an email address.",
+			"confirmTitle": "Did the test email arrive?",
+			"edit": "Edit",
+			"fields": {
+				"from": "Sender address",
+				"host": "Host",
+				"password": "Password",
+				"port": "Port",
+				"security": "Security",
+				"username": "Username"
+			},
+			"loadError": "Couldn't load email settings.",
+			"notSetUp": "Not set up. Password resets, invitations, and notifications aren't emailed.",
+			"notTested": "Not tested with these settings",
+			"passwordKept": "Saved. Leave empty to keep it",
+			"remove": "Remove",
+			"removeDescription": "Kaneo stops sending email and deletes the saved password.",
+			"removeTitle": "Remove the mail server?",
+			"saveTurnsOffCodes": "Saving turns off email code sign-in until you send another test email.",
+			"server": "Mail server",
+			"setUp": "Set up",
+			"tested": "Last accepted {{date}}",
+			"title": "Email"
 		}
 	},
 	"navigation": {

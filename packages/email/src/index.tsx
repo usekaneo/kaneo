@@ -14,6 +14,7 @@ export {
   sendWorkspaceInvitationEmail,
 } from "./send-email";
 export { isSmtpConfigured } from "./smtp-config";
+export { setSavedSmtpResolver, type SmtpDelivery } from "./smtp-delivery";
 export { getSmtpErrorDetails } from "./smtp-error-details";
 export {
   type SmtpVerification,

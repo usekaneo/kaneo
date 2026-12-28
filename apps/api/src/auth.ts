@@ -8,9 +8,9 @@ import {
 } from "./ws";
 import { apiKey } from "@better-auth/api-key";
 import {
-  isSmtpConfigured,
   OTP_EXPIRY_SECONDS,
   setBrandNameResolver,
+  setSavedSmtpResolver,
   sendMagicLinkEmail,
   sendOtpEmail,
   sendPasswordResetEmail,
@@ -60,6 +60,10 @@ import {
   emailVerificationContext,
   signUpNeedsVerification,
 } from "./instance-settings/email-verification-gate";
+import { assertEmailSignInAvailable } from "./instance-email/assert-email-sign-in-available";
+import { getEmailStatus } from "./instance-email/get-email-status";
+import { isEmailConfigured } from "./instance-email/is-email-configured";
+import { resolveSavedDelivery } from "./instance-email/resolve-saved-delivery";
 import { getInstanceSettings } from "./instance-settings/get-instance-settings";
 import { readStoredSettings } from "./instance-settings/read-stored-settings";
 import { lockedSessionRevocation } from "./utils/locked-session-revocation";
@@ -148,6 +152,7 @@ import { authCaptchaPaths, verifyTurnstile } from "./utils/verify-turnstile";
 config();
 
 setBrandNameResolver(async () => (await getInstanceSettings()).instanceName);
+setSavedSmtpResolver(resolveSavedDelivery);
 
 const githubSso = getGithubSsoOAuthCredentials();
 
@@ -211,10 +216,10 @@ async function getUserLocale(email: string) {
   return matches.length === 1 ? (matches[0]?.locale ?? null) : null;
 }
 
-function isEmailCodeSignInAvailable() {
-  return (
-    isSmtpConfigured() && !isEmailOtpSignInDisabled && !isLoginFormDisabled
-  );
+async function isEmailCodeSignInAvailable() {
+  if (isEmailOtpSignInDisabled || isLoginFormDisabled) return false;
+  const { configured, codeSignIn } = await getEmailStatus();
+  return configured && codeSignIn;
 }
 
 // Reads settings at call time (not module scope) so tests can change them.
@@ -982,7 +987,10 @@ export const auth = betterAuth({
           });
         }
 
-        if (ctx.path === "/request-password-reset" && !isSmtpConfigured()) {
+        if (
+          ctx.path === "/request-password-reset" &&
+          !(await isEmailConfigured())
+        ) {
           throw new APIError("FORBIDDEN", {
             code: "EMAIL_DELIVERY_NOT_CONFIGURED",
             message: "Password reset requires email delivery to be configured.",
@@ -1021,6 +1029,7 @@ export const auth = betterAuth({
             ctx.body?.type === "sign-in") ||
           ctx.path === "/sign-in/magic-link"
         ) {
+          await assertEmailSignInAvailable();
           await assertEmailCodeRecipientAllowed(ctx.body?.email);
         }
 
@@ -1080,7 +1089,7 @@ export const auth = betterAuth({
           if (
             isCloud() &&
             !isInstanceAdminSetup &&
-            isEmailCodeSignInAvailable()
+            (await isEmailCodeSignInAvailable())
           ) {
             throw new APIError("FORBIDDEN", {
               code: "EMAIL_CODE_REGISTRATION_REQUIRED",

@@ -1738,7 +1738,7 @@
 				"createdForSso": "Пользователь создан для единого входа.",
 				"createdLinkFailed": "Пользователь создан. Не удалось отправить письмо со ссылкой для установки пароля. Повторите действие «Отправить ссылку для сброса пароля».",
 				"createdLinkSent": "Пользователь создан. Ссылка для установки пароля отправлена на {{email}}.",
-				"createdNoSmtp": "Пользователь создан. Задайте SMTP_HOST, чтобы отправить ссылку для установки пароля.",
+				"createdNoSmtp": "Пользователь создан. Настройте почту, чтобы отправить ссылку для установки пароля.",
 				"createError": "Не удалось создать пользователя",
 				"emailError": "Не удалось отправить письмо",
 				"emailVerified": "Адрес электронной почты отмечен как подтверждённый",
@@ -1752,7 +1752,7 @@
 				"submit": "Создать пользователя",
 				"title": "Создать пользователя",
 				"nameRequired": "Введите имя",
-				"hintNoEmail": "Задайте SMTP_HOST, чтобы отправлять ссылки для установки пароля."
+				"hintNoEmail": "Настройте почту, чтобы отправлять ссылки для установки пароля."
 			},
 			"details": {
 				"emailStatus": "Адрес электронной почты",
@@ -2673,7 +2673,10 @@
 				"webhookCreated": "Вебхук создан",
 				"webhookDeleted": "Вебхук удалён",
 				"webhookSecretRotated": "Секрет подписи вебхука заменён",
-				"webhookUpdated": "Вебхук обновлён"
+				"webhookUpdated": "Вебхук обновлён",
+				"instanceEmailCodeSignInUpdated": "Changed email code sign-in",
+				"instanceEmailRemoved": "Removed email settings",
+				"instanceEmailUpdated": "Updated email settings"
 			},
 			"categories": {
 				"all": "Все действия",
@@ -2754,7 +2757,7 @@
 			"checkedAt": "Проверено: {{time}}",
 			"email": {
 				"down": "Не удалось подключиться к почтовому серверу ({{code}})",
-				"notConfigured": "Задайте SMTP_HOST и SMTP_FROM, чтобы включить отправку писем.",
+				"notConfigured": "Настройте почтовый сервер в настройках, чтобы включить отправку писем.",
 				"ok": "Подключение к почтовому серверу установлено",
 				"send": "Отправить тестовое письмо",
 				"sending": "Отправляем…",
@@ -2869,8 +2872,8 @@
 			"warnings": {
 				"noSecondAdmin": "Доступ есть только у одного администратора. Назначьте второго администратора в разделе управления пользователями.",
 				"redisUnreachable": "Redis недоступен. Проверьте подключение.",
-				"registrationWithoutEmail": "Открытая регистрация работает без отправки писем. Настройте SMTP или задайте DISABLE_REGISTRATION=true.",
-				"smtpNotConfigured": "Электронная почта не настроена. Задайте SMTP_HOST и SMTP_FROM.",
+				"registrationWithoutEmail": "Открытая регистрация работает без отправки писем. Настройте почтовый сервер или закройте регистрацию в настройках.",
+				"smtpNotConfigured": "Электронная почта не настроена. Добавьте почтовый сервер в настройках.",
 				"smtpUnreachable": "Электронная почта недоступна. Проверьте настройки SMTP.",
 				"storageIncomplete": "Хранилище настроено не полностью. Проверьте настройки S3.",
 				"storageUnreachable": "Возникла проблема с хранилищем. Проверьте доступ к S3."
@@ -3037,6 +3040,35 @@
 			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
 			"webhookUrl": "Webhook URL",
 			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
+		},
+		"adminEmail": {
+			"codeSignIn": "Sign in with email codes",
+			"codeSignInDescription": "Replaces the password form with a code sent by email",
+			"codeSignInNeedsTest": "Send a test email first",
+			"confirmAction": "It arrived, turn on",
+			"confirmDescription": "Everyone will need a code from their inbox to sign in. If email isn't arriving, nobody can sign in with an email address.",
+			"confirmTitle": "Did the test email arrive?",
+			"edit": "Edit",
+			"fields": {
+				"from": "Sender address",
+				"host": "Host",
+				"password": "Password",
+				"port": "Port",
+				"security": "Security",
+				"username": "Username"
+			},
+			"loadError": "Couldn't load email settings.",
+			"notSetUp": "Not set up. Password resets, invitations, and notifications aren't emailed.",
+			"notTested": "Not tested with these settings",
+			"passwordKept": "Saved. Leave empty to keep it",
+			"remove": "Remove",
+			"removeDescription": "Kaneo stops sending email and deletes the saved password.",
+			"removeTitle": "Remove the mail server?",
+			"saveTurnsOffCodes": "Saving turns off email code sign-in until you send another test email.",
+			"server": "Mail server",
+			"setUp": "Set up",
+			"tested": "Last accepted {{date}}",
+			"title": "Email"
 		}
 	},
 	"navigation": {

@@ -1,7 +1,7 @@
-import { isSmtpConfigured } from "@kaneo/email";
 import { asc } from "drizzle-orm";
 import db from "../../database";
 import { instanceRoleTable } from "../../database/schema";
+import { isEmailConfigured } from "../../instance-email/is-email-configured";
 import { readStoredSettings } from "../../instance-settings/read-stored-settings";
 import { resolveInstanceSettings } from "../../instance-settings/resolve-instance-settings";
 import { integrationPlugins } from "../../plugins";
@@ -30,7 +30,7 @@ export async function readAdminSettings() {
     workspaceCreationRestricted: effective.workspaceCreationRestricted,
     disabledIntegrations: effective.disabledIntegrations,
     lockedByEnv: effective.lockedByEnv,
-    emailDeliveryConfigured: isSmtpConfigured(),
+    emailDeliveryConfigured: await isEmailConfigured(),
     roles: roles.map((role) => role.name),
     integrationProviders: integrationPlugins.map(({ type, name }) => ({
       type,

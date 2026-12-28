@@ -1,5 +1,5 @@
 import * as nodemailer from "nodemailer";
-import { getSmtpTransportOptions, isSmtpConfigured } from "./smtp-config";
+import { loadSmtpDelivery } from "./smtp-delivery";
 import { getSmtpErrorDetails } from "./smtp-error-details";
 
 export type SmtpVerification =
@@ -17,14 +17,12 @@ export async function verifySmtpConnection(
   timeoutMs: number,
   env: Record<string, string | undefined> = process.env,
 ): Promise<SmtpVerification> {
-  if (!isSmtpConfigured(env)) {
-    return { status: "not_configured" };
-  }
-
   let transport: nodemailer.Transporter | undefined;
   try {
+    const delivery = await loadSmtpDelivery(env);
+    if (!delivery) return { status: "not_configured" };
     transport = nodemailer.createTransport({
-      ...getSmtpTransportOptions(env),
+      ...delivery.transport,
       connectionTimeout: timeoutMs,
       greetingTimeout: timeoutMs,
       socketTimeout: timeoutMs,

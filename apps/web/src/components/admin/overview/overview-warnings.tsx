@@ -16,6 +16,17 @@ const WARNING_KEYS = {
   no_second_admin: "settings:adminOverview.warnings.noSecondAdmin",
 } as const;
 
+const WARNING_PAGES: Partial<
+  Record<
+    keyof typeof WARNING_KEYS,
+    "/dashboard/settings/admin/users" | "/dashboard/settings/admin/settings"
+  >
+> = {
+  no_second_admin: "/dashboard/settings/admin/users",
+  smtp_not_configured: "/dashboard/settings/admin/settings",
+  registration_without_email: "/dashboard/settings/admin/settings",
+};
+
 export function OverviewWarnings({
   warnings,
 }: {
@@ -31,9 +42,7 @@ export function OverviewWarnings({
             <li key={warning}>
               <Link
                 to={
-                  warning === "no_second_admin"
-                    ? "/dashboard/settings/admin/users"
-                    : "/dashboard/settings/admin/system"
+                  WARNING_PAGES[warning] ?? "/dashboard/settings/admin/system"
                 }
                 className="flex items-start gap-3 px-4 py-3 text-sm hover:bg-accent"
               >

@@ -5,6 +5,11 @@ import {
 } from "@kaneo/email";
 import { HTTPException } from "hono/http-exception";
 import { ApiError } from "../../errors/api-error";
+import {
+  getSavedEmail,
+  invalidateSavedEmail,
+} from "../../instance-email/get-saved-email";
+import { markEmailTested } from "../../instance-email/mark-email-tested";
 import type { AdminAuditRequest } from "../audit/admin-audit-request";
 import { recordAdminAction } from "../audit/record-admin-action";
 import { safeErrorCode } from "../system/safe-error-code";
@@ -18,7 +23,7 @@ const testEmailLimiter = createAttemptLimiter({
 function notConfigured() {
   return new ApiError(409, {
     message:
-      "Email is not configured on this instance. Set SMTP_HOST and SMTP_FROM, then restart Kaneo.",
+      "Email is not configured on this instance. Add a mail server in Settings.",
     code: "SMTP_NOT_CONFIGURED",
   });
 }
@@ -36,7 +41,10 @@ async function sendAdminTestEmail(
   { userId, email }: SendTestEmailInput,
   audit: AdminAuditRequest,
 ) {
-  if (!isSmtpConfigured()) throw notConfigured();
+  // Read past the cache so the test uses, and vouches for, the latest save.
+  invalidateSavedEmail();
+  const saved = isSmtpConfigured() ? null : await getSavedEmail();
+  if (!isSmtpConfigured() && !saved) throw notConfigured();
 
   const decision = testEmailLimiter.take(userId);
   if (!decision.allowed) {
@@ -73,6 +81,7 @@ async function sendAdminTestEmail(
   }
 
   if (!result.success) throw notConfigured();
+  if (saved) await markEmailTested(saved.revision);
 
   try {
     await recordAdminAction({

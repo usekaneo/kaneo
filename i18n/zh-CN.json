@@ -1710,7 +1710,7 @@
 				"createdForSso": "已为单点登录创建用户。",
 				"createdLinkFailed": "用户已创建。密码邮件发送失败；请重试“发送密码重置链接”。",
 				"createdLinkSent": "用户已创建。密码链接已发送至 {{email}}。",
-				"createdNoSmtp": "用户已创建。请设置 SMTP_HOST 以发送密码链接。",
+				"createdNoSmtp": "用户已创建。请配置邮件以发送密码链接。",
 				"createError": "创建用户失败",
 				"emailError": "邮件无法发送",
 				"emailVerified": "邮箱已标记为已验证",
@@ -1724,7 +1724,7 @@
 				"submit": "创建用户",
 				"title": "创建用户",
 				"nameRequired": "请输入名称",
-				"hintNoEmail": "设置 SMTP_HOST 以发送密码链接。"
+				"hintNoEmail": "配置邮件以发送密码链接。"
 			},
 			"details": {
 				"emailStatus": "邮箱",
@@ -2581,7 +2581,10 @@
 				"webhookCreated": "创建了 Webhook",
 				"webhookDeleted": "删除了 Webhook",
 				"webhookSecretRotated": "轮换了 Webhook 密钥",
-				"webhookUpdated": "更新了 Webhook"
+				"webhookUpdated": "更新了 Webhook",
+				"instanceEmailCodeSignInUpdated": "Changed email code sign-in",
+				"instanceEmailRemoved": "Removed email settings",
+				"instanceEmailUpdated": "Updated email settings"
 			},
 			"categories": {
 				"all": "所有操作",
@@ -2660,7 +2663,7 @@
 			"checkedAt": "检查于 {{time}}",
 			"email": {
 				"down": "无法连接邮件服务器（{{code}}）",
-				"notConfigured": "设置 SMTP_HOST 和 SMTP_FROM 以启用电子邮件。",
+				"notConfigured": "在设置中配置邮件服务器以启用电子邮件。",
 				"ok": "已连接到邮件服务器",
 				"send": "发送测试邮件",
 				"sending": "发送中…",
@@ -2769,8 +2772,8 @@
 			"warnings": {
 				"noSecondAdmin": "仅有一位管理员可访问。请在用户管理中指定第二位管理员。",
 				"redisUnreachable": "Redis 不可用。请检查连接。",
-				"registrationWithoutEmail": "注册已开放但未配置邮件。请配置 SMTP 或设置 DISABLE_REGISTRATION=true。",
-				"smtpNotConfigured": "邮件未配置。请设置 SMTP_HOST 和 SMTP_FROM。",
+				"registrationWithoutEmail": "注册已开放但未配置邮件。请在设置中配置邮件服务器或关闭注册。",
+				"smtpNotConfigured": "邮件未配置。请在设置中添加邮件服务器。",
 				"smtpUnreachable": "邮件服务不可用。请检查 SMTP 设置。",
 				"storageIncomplete": "存储设置不完整。请检查 S3 设置。",
 				"storageUnreachable": "存储需要处理。请检查 S3 访问权限。"
@@ -2931,6 +2934,35 @@
 			"secretHint": "留空则保留当前密钥。Tangled 中需填写相同的密钥。",
 			"webhookUrl": "Webhook 地址",
 			"repositoryDidHint": "如需更改仓库 DID，请断开并重新连接 Tangled。"
+		},
+		"adminEmail": {
+			"codeSignIn": "Sign in with email codes",
+			"codeSignInDescription": "Replaces the password form with a code sent by email",
+			"codeSignInNeedsTest": "Send a test email first",
+			"confirmAction": "It arrived, turn on",
+			"confirmDescription": "Everyone will need a code from their inbox to sign in. If email isn't arriving, nobody can sign in with an email address.",
+			"confirmTitle": "Did the test email arrive?",
+			"edit": "Edit",
+			"fields": {
+				"from": "Sender address",
+				"host": "Host",
+				"password": "Password",
+				"port": "Port",
+				"security": "Security",
+				"username": "Username"
+			},
+			"loadError": "Couldn't load email settings.",
+			"notSetUp": "Not set up. Password resets, invitations, and notifications aren't emailed.",
+			"notTested": "Not tested with these settings",
+			"passwordKept": "Saved. Leave empty to keep it",
+			"remove": "Remove",
+			"removeDescription": "Kaneo stops sending email and deletes the saved password.",
+			"removeTitle": "Remove the mail server?",
+			"saveTurnsOffCodes": "Saving turns off email code sign-in until you send another test email.",
+			"server": "Mail server",
+			"setUp": "Set up",
+			"tested": "Last accepted {{date}}",
+			"title": "Email"
 		}
 	},
 	"navigation": {

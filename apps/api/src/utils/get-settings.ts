@@ -1,6 +1,7 @@
 import { isSmtpConfigured } from "@kaneo/email";
 import { config } from "dotenv-mono";
 import { isBillingEnabled } from "../billing/config";
+import type { EmailStatus } from "../instance-email/get-email-status";
 import {
   DEFAULT_STORED_SETTINGS,
   type InstanceSettings,
@@ -31,17 +32,19 @@ function getSettings(
     DEFAULT_STORED_SETTINGS,
     process.env,
   ),
+  email: EmailStatus = { configured: isSmtpConfigured(), codeSignIn: true },
 ) {
   return {
     isCloud: isCloud(),
     instanceName: instance.instanceName,
     disableRegistration: !instance.registrationEnabled,
     disablePasswordRegistration: !instance.passwordRegistrationEnabled,
-    disableEmailOtpSignIn: process.env.DISABLE_EMAIL_OTP_SIGN_IN === "true",
+    disableEmailOtpSignIn:
+      process.env.DISABLE_EMAIL_OTP_SIGN_IN === "true" || !email.codeSignIn,
     disableWorkspaceCreation: instance.workspaceCreationRestricted,
     disabledIntegrations: instance.disabledIntegrations,
     isDemoMode: process.env.DEMO_MODE === "true",
-    hasSmtp: isSmtpConfigured(),
+    hasSmtp: email.configured,
     hasImageUploads: isStorageConfigured(),
     hasGithubSignIn: isGithubSsoConfigured(),
     hasGoogleSignIn:

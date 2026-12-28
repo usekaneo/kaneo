@@ -3901,6 +3901,15 @@
 								},
 								"webhookSecretRotated": {
 									"type": "string"
+								},
+								"instanceEmailUpdated": {
+									"type": "string"
+								},
+								"instanceEmailRemoved": {
+									"type": "string"
+								},
+								"instanceEmailCodeSignInUpdated": {
+									"type": "string"
 								}
 							},
 							"required": [
@@ -3936,7 +3945,10 @@
 								"webhookCreated",
 								"webhookUpdated",
 								"webhookDeleted",
-								"webhookSecretRotated"
+								"webhookSecretRotated",
+								"instanceEmailUpdated",
+								"instanceEmailRemoved",
+								"instanceEmailCodeSignInUpdated"
 							]
 						},
 						"fields": {
@@ -11974,6 +11986,123 @@
 						"errors",
 						"save"
 					]
+				},
+				"adminEmail": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"title": {
+							"type": "string"
+						},
+						"loadError": {
+							"type": "string"
+						},
+						"server": {
+							"type": "string"
+						},
+						"notSetUp": {
+							"type": "string"
+						},
+						"setUp": {
+							"type": "string"
+						},
+						"edit": {
+							"type": "string"
+						},
+						"remove": {
+							"type": "string"
+						},
+						"removeTitle": {
+							"type": "string"
+						},
+						"removeDescription": {
+							"type": "string"
+						},
+						"tested": {
+							"type": "string"
+						},
+						"notTested": {
+							"type": "string"
+						},
+						"codeSignIn": {
+							"type": "string"
+						},
+						"codeSignInDescription": {
+							"type": "string"
+						},
+						"codeSignInNeedsTest": {
+							"type": "string"
+						},
+						"confirmTitle": {
+							"type": "string"
+						},
+						"confirmDescription": {
+							"type": "string"
+						},
+						"confirmAction": {
+							"type": "string"
+						},
+						"saveTurnsOffCodes": {
+							"type": "string"
+						},
+						"passwordKept": {
+							"type": "string"
+						},
+						"fields": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"host": {
+									"type": "string"
+								},
+								"port": {
+									"type": "string"
+								},
+								"security": {
+									"type": "string"
+								},
+								"username": {
+									"type": "string"
+								},
+								"password": {
+									"type": "string"
+								},
+								"from": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"host",
+								"port",
+								"security",
+								"username",
+								"password",
+								"from"
+							]
+						}
+					},
+					"required": [
+						"title",
+						"loadError",
+						"server",
+						"notSetUp",
+						"setUp",
+						"edit",
+						"remove",
+						"removeTitle",
+						"removeDescription",
+						"tested",
+						"notTested",
+						"codeSignIn",
+						"codeSignInDescription",
+						"codeSignInNeedsTest",
+						"confirmTitle",
+						"confirmDescription",
+						"confirmAction",
+						"saveTurnsOffCodes",
+						"passwordKept",
+						"fields"
+					]
 				}
 			},
 			"required": [
@@ -12035,7 +12164,8 @@
 				"adminOverview",
 				"adminRoles",
 				"adminSettings",
-				"adminWebhooks"
+				"adminWebhooks",
+				"adminEmail"
 			]
 		},
 		"navigation": {

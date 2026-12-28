@@ -1,4 +1,3 @@
-import { isSmtpConfigured } from "@kaneo/email";
 import { eq } from "drizzle-orm";
 import db from "../../database";
 import {
@@ -6,6 +5,7 @@ import {
   instanceSettingsTable,
 } from "../../database/schema";
 import { ApiError } from "../../errors/api-error";
+import { isEmailConfigured } from "../../instance-email/is-email-configured";
 import { invalidateInstanceSettings } from "../../instance-settings/get-instance-settings";
 import {
   INSTANCE_SETTINGS_ID,
@@ -52,7 +52,7 @@ async function updateAdminSettings(
       });
     }
   }
-  if (input.requireEmailVerification === true && !isSmtpConfigured()) {
+  if (input.requireEmailVerification === true && !(await isEmailConfigured())) {
     throw badRequest(
       "EMAIL_DELIVERY_NOT_CONFIGURED",
       "Email verification needs SMTP to be configured.",

@@ -1710,7 +1710,7 @@
 				"createdForSso": "Kullanıcı tek oturum açma (SSO) için oluşturuldu.",
 				"createdLinkFailed": "Kullanıcı oluşturuldu. Şifre e-postası gönderilemedi; \"Şifre sıfırlama bağlantısı gönder\" seçeneğini tekrar deneyin.",
 				"createdLinkSent": "Kullanıcı oluşturuldu. Şifre bağlantısı {{email}} adresine gönderildi.",
-				"createdNoSmtp": "Kullanıcı oluşturuldu. Şifre bağlantısı göndermek için SMTP_HOST ayarlayın.",
+				"createdNoSmtp": "Kullanıcı oluşturuldu. Şifre bağlantısı göndermek için e-postayı yapılandırın.",
 				"createError": "Kullanıcı oluşturulamadı",
 				"emailError": "E-posta gönderilemedi",
 				"emailVerified": "E-posta doğrulanmış olarak işaretlendi",
@@ -1724,7 +1724,7 @@
 				"submit": "Kullanıcı oluştur",
 				"title": "Kullanıcı oluştur",
 				"nameRequired": "Bir ad girin",
-				"hintNoEmail": "Şifre bağlantısı göndermek için SMTP_HOST ayarlayın."
+				"hintNoEmail": "Şifre bağlantısı göndermek için e-postayı yapılandırın."
 			},
 			"details": {
 				"emailStatus": "E-posta",
@@ -2581,7 +2581,10 @@
 				"webhookCreated": "Webhook oluşturuldu",
 				"webhookDeleted": "Webhook silindi",
 				"webhookSecretRotated": "Webhook gizli anahtarı yenilendi",
-				"webhookUpdated": "Webhook güncellendi"
+				"webhookUpdated": "Webhook güncellendi",
+				"instanceEmailCodeSignInUpdated": "Changed email code sign-in",
+				"instanceEmailRemoved": "Removed email settings",
+				"instanceEmailUpdated": "Updated email settings"
 			},
 			"categories": {
 				"all": "Tüm işlemler",
@@ -2660,7 +2663,7 @@
 			"checkedAt": "{{time}} kontrol edildi",
 			"email": {
 				"down": "Posta sunucusuna bağlanılamıyor ({{code}})",
-				"notConfigured": "E-postayı etkinleştirmek için SMTP_HOST ve SMTP_FROM ayarlayın.",
+				"notConfigured": "E-postayı etkinleştirmek için Ayarlar'da bir posta sunucusu yapılandırın.",
 				"ok": "Posta sunucusuna bağlandı",
 				"send": "Test e-postası gönder",
 				"sending": "Gönderiliyor…",
@@ -2769,8 +2772,8 @@
 			"warnings": {
 				"noSecondAdmin": "Yalnızca bir yöneticinin erişimi var. Kullanıcı yönetiminden ikinci bir yönetici atayın.",
 				"redisUnreachable": "Redis kullanılamıyor. Bağlantıyı kontrol edin.",
-				"registrationWithoutEmail": "Kayıt e-posta olmadan açık. SMTP yapılandırın veya DISABLE_REGISTRATION=true ayarlayın.",
-				"smtpNotConfigured": "E-posta yapılandırılmamış. SMTP_HOST ve SMTP_FROM ayarlayın.",
+				"registrationWithoutEmail": "Kayıt e-posta olmadan açık. Ayarlar'da bir posta sunucusu yapılandırın veya kaydı kapatın.",
+				"smtpNotConfigured": "E-posta yapılandırılmamış. Ayarlar'da bir posta sunucusu ekleyin.",
 				"smtpUnreachable": "E-posta kullanılamıyor. SMTP ayarlarını kontrol edin.",
 				"storageIncomplete": "Depolama kurulumu eksik. S3 ayarlarını kontrol edin.",
 				"storageUnreachable": "Depolama dikkat gerektiriyor. S3 erişimini kontrol edin."
@@ -2931,6 +2934,35 @@
 			"secretHint": "Mevcut gizli anahtarı korumak için boş bırakın. Tangled'da aynı gizli anahtarı kullanın.",
 			"webhookUrl": "Webhook URL'si",
 			"repositoryDidHint": "Depo DID değerini değiştirmek için Tangled bağlantısını kesip yeniden bağlayın."
+		},
+		"adminEmail": {
+			"codeSignIn": "Sign in with email codes",
+			"codeSignInDescription": "Replaces the password form with a code sent by email",
+			"codeSignInNeedsTest": "Send a test email first",
+			"confirmAction": "It arrived, turn on",
+			"confirmDescription": "Everyone will need a code from their inbox to sign in. If email isn't arriving, nobody can sign in with an email address.",
+			"confirmTitle": "Did the test email arrive?",
+			"edit": "Edit",
+			"fields": {
+				"from": "Sender address",
+				"host": "Host",
+				"password": "Password",
+				"port": "Port",
+				"security": "Security",
+				"username": "Username"
+			},
+			"loadError": "Couldn't load email settings.",
+			"notSetUp": "Not set up. Password resets, invitations, and notifications aren't emailed.",
+			"notTested": "Not tested with these settings",
+			"passwordKept": "Saved. Leave empty to keep it",
+			"remove": "Remove",
+			"removeDescription": "Kaneo stops sending email and deletes the saved password.",
+			"removeTitle": "Remove the mail server?",
+			"saveTurnsOffCodes": "Saving turns off email code sign-in until you send another test email.",
+			"server": "Mail server",
+			"setUp": "Set up",
+			"tested": "Last accepted {{date}}",
+			"title": "Email"
 		}
 	},
 	"navigation": {
