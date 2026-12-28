@@ -193,6 +193,24 @@ describe("user WebSocket lifecycle", () => {
     expect(navigate).toHaveBeenCalledWith({ to: "/dashboard" });
   });
 
+  it("refreshes cached label lists after a lost connection", () => {
+    const keys = [
+      ["labels", "workspace"],
+      ["labels", "other", "definitions"],
+    ];
+    for (const key of keys) cache.setQueryData(key, []);
+    connect();
+    const first = TestSocket.instances[0];
+    first.open();
+    for (const key of keys)
+      expect(cache.getQueryState(key)?.isInvalidated).toBe(false);
+    first.onclose?.();
+    vi.advanceTimersByTime(1000);
+    TestSocket.instances[1].open();
+    for (const key of keys)
+      expect(cache.getQueryState(key)?.isInvalidated).toBe(true);
+  });
+
   it("refreshes plugins for one workspace on edits and all workspaces on reconnect", () => {
     const here = ["plugins", "workspace"];
     const other = ["plugins", "other"];

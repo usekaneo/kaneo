@@ -104,6 +104,7 @@ export function useUserWebSocket() {
       ws.onopen = () => {
         if (disposed || activeSocket !== ws) return;
         if (hasConnected) {
+          invalidateLabels(queryClient);
           void queryClient.invalidateQueries({ queryKey: ["plugins"] });
         }
         hasConnected = true;
