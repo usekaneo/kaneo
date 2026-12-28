@@ -66,6 +66,15 @@ export function encryptSecret(
     return value;
   }
 
+  return encryptPlaintext(value);
+}
+
+/**
+ * Encrypts anything, including text that is already ciphertext. Use it for
+ * values people type: passing ciphertext through would let someone holding a
+ * stored secret have it decrypted and sent to a server they choose.
+ */
+export function encryptPlaintext(value: string): string {
   const iv = randomBytes(SECRET_IV_BYTES);
   const cipher = createCipheriv(
     SECRET_ALGORITHM,

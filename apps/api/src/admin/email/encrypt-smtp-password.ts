@@ -1,5 +1,5 @@
 import { ApiError } from "../../errors/api-error";
-import { encryptSecret } from "../../notification-preferences/secrets";
+import { encryptPlaintext } from "../../notification-preferences/secrets";
 import { resolveFileSecret } from "../../utils/file-secret";
 
 export function encryptSmtpPassword(password: string) {
@@ -10,5 +10,5 @@ export function encryptSmtpPassword(password: string) {
         "Set NOTIFICATION_SECRET_ENCRYPTION_KEY to save an SMTP password.",
     });
   }
-  return encryptSecret(password) ?? null;
+  return encryptPlaintext(password);
 }

@@ -12,6 +12,7 @@ import {
 import { markEmailTested } from "../../instance-email/mark-email-tested";
 import type { AdminAuditRequest } from "../audit/admin-audit-request";
 import { recordAdminAction } from "../audit/record-admin-action";
+import { getUserAccess } from "../roles/get-instance-access";
 import { safeErrorCode } from "../system/safe-error-code";
 import { createAttemptLimiter } from "../system/attempt-limiter";
 
@@ -81,7 +82,11 @@ async function sendAdminTestEmail(
   }
 
   if (!result.success) throw notConfigured();
-  if (saved) await markEmailTested(saved.revision);
+  // Anyone who can read system status may test, but only an administrator's
+  // test unlocks sign-in codes.
+  if (saved && (await getUserAccess(userId)).isAdmin) {
+    await markEmailTested(saved.revision);
+  }
 
   try {
     await recordAdminAction({

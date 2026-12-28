@@ -17,6 +17,7 @@ import {
   signInWithRole,
 } from "./helpers/admin/instance-roles";
 import { readAuditLog } from "./helpers/admin/read-audit-log";
+import { encryptSecret } from "../../apps/api/src/notification-preferences/secrets";
 import { resetTestDatabase } from "./helpers/database";
 import { readErrorBody } from "./helpers/error-body";
 
@@ -121,6 +122,18 @@ describe("saving", () => {
       host: settings.host,
       requireTLS: true,
       auth: { user: "mailer", pass: PASSWORD },
+    });
+  });
+
+  it("encrypts a pasted ciphertext again instead of decrypting it later", async () => {
+    const { admin } = await setUp();
+    const stolen = encryptSecret("another user's token") ?? "";
+    await admin.api("/email", {
+      method: "PUT",
+      body: { ...settings, password: stolen },
+    });
+    expect((await resolveSavedDelivery())?.transport.auth).toMatchObject({
+      pass: stolen,
     });
   });
 
@@ -231,6 +244,19 @@ describe("sign-in", () => {
     expect((await turnOn()).status).toBe(409);
   });
 
+  it("lets other roles send a test without vouching for the settings", async () => {
+    const { app, admin } = await setUp();
+    await admin.api("/email", { method: "PUT", body: settings });
+    await insertInstanceRole("monitor", ["system:read"]);
+    const monitor = await signInWithRole(app, "monitor");
+    vi.spyOn(email, "sendTestEmail").mockResolvedValue({ success: true });
+    expect(
+      (await monitor.api("/system/test-email", { method: "POST" })).status,
+    ).toBe(200);
+    const [row] = await db.select().from(schema.instanceEmailTable);
+    expect(row?.testedAt).toBeNull();
+  });
+
   it("does not credit a test to settings saved while it was sending", async () => {
     const { admin } = await setUp();
     await admin.api("/email", { method: "PUT", body: settings });
@@ -274,6 +300,40 @@ describe("environment settings", () => {
 });
 
 describe("removing", () => {
+  it("never leaves verification required without a mail server", async () => {
+    const { admin } = await setUp();
+    for (let round = 0; round < 8; round++) {
+      await admin.api("/settings", {
+        method: "PATCH",
+        body: { requireEmailVerification: false },
+      });
+      await admin.api("/email", { method: "PUT", body: settings });
+      await Promise.all([
+        admin.api("/email", { method: "DELETE" }),
+        admin.api("/settings", {
+          method: "PATCH",
+          body: { requireEmailVerification: true },
+        }),
+      ]);
+      const [mail] = await db.select().from(schema.instanceEmailTable);
+      const [instance] = await db.select().from(schema.instanceSettingsTable);
+      expect(Boolean(instance?.requireEmailVerification) && !mail).toBe(false);
+    }
+  });
+
+  it("ignores a cached mail server when requiring verification", async () => {
+    const { app, admin } = await setUp();
+    await admin.api("/email", { method: "PUT", body: settings });
+    await publicConfig(app);
+    // Another API instance removed it, so this one still has it cached.
+    await db.delete(schema.instanceEmailTable);
+    const response = await admin.api("/settings", {
+      method: "PATCH",
+      body: { requireEmailVerification: true },
+    });
+    expect(response.status).toBe(400);
+  });
+
   it("waits until email verification is off, then deletes the password", async () => {
     const { app, admin } = await setUp();
     await admin.api("/email", { method: "PUT", body: settings });

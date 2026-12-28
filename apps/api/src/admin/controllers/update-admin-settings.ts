@@ -1,3 +1,4 @@
+import { isSmtpConfigured } from "@kaneo/email";
 import { eq } from "drizzle-orm";
 import db from "../../database";
 import {
@@ -5,8 +6,9 @@ import {
   instanceSettingsTable,
 } from "../../database/schema";
 import { ApiError } from "../../errors/api-error";
-import { isEmailConfigured } from "../../instance-email/is-email-configured";
+import { readSavedEmail } from "../../instance-email/read-saved-email";
 import { invalidateInstanceSettings } from "../../instance-settings/get-instance-settings";
+import { lockInstanceSettings } from "../../instance-settings/lock-instance-settings";
 import {
   INSTANCE_SETTINGS_ID,
   readStoredSettings,
@@ -52,12 +54,6 @@ async function updateAdminSettings(
       });
     }
   }
-  if (input.requireEmailVerification === true && !(await isEmailConfigured())) {
-    throw badRequest(
-      "EMAIL_DELIVERY_NOT_CONFIGURED",
-      "Email verification needs SMTP to be configured.",
-    );
-  }
   if (input.defaultRole === "admin") {
     throw badRequest(
       "ADMIN_DEFAULT_ROLE",
@@ -73,15 +69,17 @@ async function updateAdminSettings(
 
   const actor = await getUserAccess(audit.actorUserId ?? "");
   await db.transaction(async (tx) => {
-    await tx
-      .insert(instanceSettingsTable)
-      .values({ id: INSTANCE_SETTINGS_ID })
-      .onConflictDoNothing();
-    await tx
-      .select({ id: instanceSettingsTable.id })
-      .from(instanceSettingsTable)
-      .where(eq(instanceSettingsTable.id, INSTANCE_SETTINGS_ID))
-      .for("update");
+    await lockInstanceSettings(tx);
+    if (
+      input.requireEmailVerification === true &&
+      !isSmtpConfigured() &&
+      !(await readSavedEmail(tx))
+    ) {
+      throw badRequest(
+        "EMAIL_DELIVERY_NOT_CONFIGURED",
+        "Email verification needs SMTP to be configured.",
+      );
+    }
     const current = await readStoredSettings(tx);
 
     let defaultRoleId: string | null | undefined;
