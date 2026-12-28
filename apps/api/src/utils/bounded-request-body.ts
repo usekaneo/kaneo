@@ -1,5 +1,6 @@
 import type { MiddlewareHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
+import { readBoundedBytes } from "./read-bounded-bytes";
 
 /** Bound actual bytes before any JSON/form parser, even for misleading headers. */
 export function boundedRequestBody(
@@ -19,26 +20,8 @@ export function boundedRequestBody(
     const reader = body.getReader();
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
-      const read = async () => {
-        // A fixed buffer also bounds memory for adversarial one-byte chunks.
-        const bytes = new Uint8Array(maxBytes);
-        let size = 0;
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          if (size + value.byteLength > maxBytes) {
-            void reader.cancel().catch(() => {});
-            throw new HTTPException(413, {
-              message: "Request body is too large",
-            });
-          }
-          bytes.set(value, size);
-          size += value.byteLength;
-        }
-        return bytes.subarray(0, size);
-      };
       const bytes = await Promise.race([
-        read(),
+        readBoundedBytes(reader, maxBytes),
         new Promise<never>((_, reject) => {
           timeout = setTimeout(() => {
             reject(
@@ -48,6 +31,10 @@ export function boundedRequestBody(
           }, timeoutMs);
         }),
       ]);
+      if (!bytes) {
+        void reader.cancel().catch(() => {});
+        throw new HTTPException(413, { message: "Request body is too large" });
+      }
       const headers = new Headers(c.req.raw.headers);
       headers.set("content-length", String(bytes.byteLength));
       headers.delete("transfer-encoding");
