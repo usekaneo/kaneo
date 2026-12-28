@@ -19,8 +19,19 @@ vi.mock("@kaneo/email", () => ({
 }));
 
 const { default: db, schema } = await import("../../apps/api/src/database");
+const sendsBeforePause: number[] = [];
+// Only the scheduler imports this substitute. Leave global timers and the
+// database clock alone, and observe the send count after an async boundary.
+vi.doMock("node:timers/promises", () => ({
+  setTimeout: async (ms: number) => {
+    expect(ms).toBe(600);
+    await Promise.resolve();
+    sendsBeforePause.push(sendTrialReminderEmail.mock.calls.length);
+  },
+}));
 const { checkTrialReminders } =
   await import("../../apps/api/src/scheduler/trial-reminders");
+vi.doUnmock("node:timers/promises");
 const { resetTestDatabase } = await import("./helpers/database");
 const { createWorkspaceMember } = await import("./helpers/fixtures");
 
@@ -79,24 +90,10 @@ function recipients() {
 }
 
 describe("trial reminder emails", () => {
-  const sendsBeforePause: number[] = [];
-
   beforeEach(async () => {
     await resetTestDatabase();
     sendTrialReminderEmail.mockClear();
     sendsBeforePause.length = 0;
-
-    // Skip only the SMTP delay. Record when it finishes so a missing await fails.
-    const schedule = globalThis.setTimeout;
-    vi.spyOn(globalThis, "setTimeout").mockImplementation(
-      (callback, ms, ...args) => {
-        if (ms !== 600) return schedule(callback, ms, ...args);
-        return schedule(() => {
-          sendsBeforePause.push(sendTrialReminderEmail.mock.calls.length);
-          callback(...args);
-        }, 0);
-      },
-    );
   });
 
   it("warns the owner before the trial ends", async () => {
