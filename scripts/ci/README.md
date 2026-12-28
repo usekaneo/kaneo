@@ -37,6 +37,12 @@ Workflow changes do not configure GitHub branch rules.
 Integration tests run in six shards, balanced by test file size. Within a shard, four workers run files in
 parallel, each against its own database (`kaneo_w1_test` and so on), so lock
 checks on `pg_stat_activity` must filter on `current_database()`.
+
+`docker-build (runtime)` tests the same image in parallel with and without
+Redis. Each suite has its own Compose project, ports, data and container logs.
+Both finish even if one fails. Rerunning the job repeats both. Upgrades
+still have their own runner. A separate `docker-build (redis)` check
+identifies the older layout, where
 `docker-build` runs its browser, Redis, and upgrade tests on separate runners.
 Web unit tests run in `unit-web`, in two shards. `unit` runs the API, the CLI, and the
 remaining packages separately; a new package joins the `packages` suite by default.
