@@ -11,7 +11,7 @@ export default defineConfig({
     // that set process.env.TZ need a real process.
     pool: "vmForks",
     // VM contexts can leak, so replace workers before they exhaust a CI runner.
-    vmMemoryLimit: "1GB",
+    vmMemoryLimit: "640MB",
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.test.{ts,tsx}", "vite-plugins/**/*.test.ts"],
     coverage: {
