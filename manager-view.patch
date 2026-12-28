@@ -1,0 +1,1281 @@
+diff --git a/apps/web/src/components/calendar/calendar-task-bar.tsx b/apps/web/src/components/calendar/calendar-task-bar.tsx
+index 017c189f7..b7e5494ea 100644
+--- a/apps/web/src/components/calendar/calendar-task-bar.tsx
++++ b/apps/web/src/components/calendar/calendar-task-bar.tsx
+@@ -8,6 +8,8 @@ import type { PackableTask, WeekSegment } from "./month-grid-model";
+ export type CalendarTask = PackableTask & {
+   title: string;
+   number: number | null;
++  /** Set on cross-project calendars. */
++  projectSlug?: string | null;
+   status: string;
+   hasSubtasks?: boolean;
+   subtasks?: readonly { id: string; title: string }[];
+@@ -62,8 +64,8 @@ export default function CalendarTaskBar({
+   } = segment;
+ 
+   const taskKey =
+-    projectSlug && task.number != null
+-      ? `${projectSlug}-${task.number}`
++    (task.projectSlug ?? projectSlug) && task.number != null
++      ? `${task.projectSlug ?? projectSlug}-${task.number}`
+       : undefined;
+ 
+   const range = `${formatDateShort(task.scheduleStart)} – ${formatDateShort(
+diff --git a/apps/web/src/components/calendar/day-overflow-task-list.tsx b/apps/web/src/components/calendar/day-overflow-task-list.tsx
+index c91254d4c..b26adc414 100644
+--- a/apps/web/src/components/calendar/day-overflow-task-list.tsx
++++ b/apps/web/src/components/calendar/day-overflow-task-list.tsx
+@@ -22,9 +22,9 @@ export default function DayOverflowTaskList({
+           onClick={() => onSelectTask(task.id)}
+           className="flex w-full min-w-0 flex-col items-start gap-0.5 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+         >
+-          {projectSlug && task.number != null ? (
++          {(task.projectSlug ?? projectSlug) && task.number != null ? (
+             <span className="truncate text-[10px] text-muted-foreground">
+-              {projectSlug}-{task.number}
++              {task.projectSlug ?? projectSlug}-{task.number}
+             </span>
+           ) : null}
+           <span className="w-full truncate text-xs font-medium text-foreground">
+diff --git a/apps/web/src/components/calendar/month-agenda.tsx b/apps/web/src/components/calendar/month-agenda.tsx
+index 1d8553592..6fd6a06f3 100644
+--- a/apps/web/src/components/calendar/month-agenda.tsx
++++ b/apps/web/src/components/calendar/month-agenda.tsx
+@@ -81,8 +81,8 @@ export default function MonthAgenda({
+             <ul className="flex flex-col gap-1.5 px-3 pb-3">
+               {dayTasks.map((task) => {
+                 const taskKey =
+-                  projectSlug && task.number != null
+-                    ? `${projectSlug}-${task.number}`
++                  (task.projectSlug ?? projectSlug) && task.number != null
++                    ? `${task.projectSlug ?? projectSlug}-${task.number}`
+                     : undefined;
+                 const range = `${formatDateShort(task.scheduleStart)} – ${formatDateShort(task.scheduleEnd)}`;
+                 return (
+diff --git a/apps/web/src/components/workspace-tasks/group-board.tsx b/apps/web/src/components/workspace-tasks/group-board.tsx
+new file mode 100644
+index 000000000..8a4c0cea4
+--- /dev/null
++++ b/apps/web/src/components/workspace-tasks/group-board.tsx
+@@ -0,0 +1,109 @@
++import { LayoutGrid } from "lucide-react";
++import { type KeyboardEvent, useMemo } from "react";
++import { useTranslation } from "react-i18next";
++import TaskCardContent from "@/components/kanban-board/task-card/task-card-content";
++import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
++import { getInitials } from "@/lib/get-initials";
++import type { ProjectWithTasks } from "@/types/project";
++import { type GroupBy, groupTasks } from "./group-tasks";
++
++type GroupBoardProps = {
++  columns: ProjectWithTasks["columns"];
++  groupBy: GroupBy;
++  currentUserId?: string;
++  projectNames: Map<string, string>;
++};
++
++// The card only handles clicks; Enter is otherwise a board shortcut.
++function openOnEnter(event: KeyboardEvent<HTMLDivElement>) {
++  const target = event.target as HTMLElement;
++  if (event.key !== "Enter" || event.shiftKey) return;
++  if (!target.hasAttribute("data-task-id")) return;
++  event.preventDefault();
++  target.click();
++}
++
++const cardAttributes = {
++  role: "button",
++  tabIndex: 0,
++  "aria-disabled": false,
++  "aria-pressed": undefined,
++  "aria-roledescription": "task",
++  "aria-describedby": "",
++};
++
++/** One column per person or project. Cards are not draggable here. */
++export default function GroupBoard({
++  columns,
++  groupBy,
++  currentUserId,
++  projectNames,
++}: GroupBoardProps) {
++  const { t } = useTranslation();
++  const groups = useMemo(
++    () => groupTasks(columns, groupBy, { currentUserId, projectNames }),
++    [columns, groupBy, currentUserId, projectNames],
++  );
++
++  return (
++    <div className="h-full w-full overflow-x-auto">
++      <div className="flex h-full min-w-max gap-x-4 px-4 py-4 md:px-5">
++        {groups.map((group) => {
++          const name =
++            group.key === null
++              ? t("tasks:boardFilters.unassigned")
++              : group.name || t("common:people.unknown");
++          return (
++            <section
++              key={group.key ?? "unassigned"}
++              aria-label={name}
++              className="flex h-full min-h-0 w-80 shrink-0 flex-col rounded-xl bg-board-lane"
++            >
++              <div className="flex h-9 shrink-0 items-center gap-2 px-3 pt-1">
++                {groupBy === "person" ? (
++                  <Avatar className="size-5">
++                    <AvatarImage src={group.image ?? ""} alt="" />
++                    <AvatarFallback className="text-[9px] font-medium">
++                      {getInitials(name)}
++                    </AvatarFallback>
++                  </Avatar>
++                ) : (
++                  <LayoutGrid className="size-4 text-chip-icon" />
++                )}
++                <span className="truncate font-medium text-[13px] text-board-title">
++                  {name}
++                </span>
++                <span className="text-board-id text-xs tabular-nums">
++                  {group.total}
++                </span>
++              </div>
++              <div
++                role="presentation"
++                className="min-h-0 flex-1 overflow-y-auto px-1.5 py-1.5"
++                onKeyDown={openOnEnter}
++              >
++                {group.statuses.map(({ column, tasks }) => (
++                  <div key={column.id} className="mb-3 flex flex-col gap-1.5">
++                    <h3 className="px-1.5 text-board-id text-xs">
++                      {column.name} · {tasks.length}
++                    </h3>
++                    {tasks.map((task) => (
++                      <TaskCardContent
++                        key={task.id}
++                        task={task}
++                        attributes={cardAttributes}
++                        isFinalColumn={column.isFinal}
++                        disableDragDrop
++                        isDragging={false}
++                      />
++                    ))}
++                  </div>
++                ))}
++              </div>
++            </section>
++          );
++        })}
++      </div>
++    </div>
++  );
++}
+diff --git a/apps/web/src/components/workspace-tasks/group-tasks.test.ts b/apps/web/src/components/workspace-tasks/group-tasks.test.ts
+new file mode 100644
+index 000000000..ff7cd752f
+--- /dev/null
++++ b/apps/web/src/components/workspace-tasks/group-tasks.test.ts
+@@ -0,0 +1,53 @@
++import { describe, expect, it } from "vite-plus/test";
++import { groupTasks } from "./group-tasks";
++
++const task = (
++  id: string,
++  userId: string | null,
++  assigneeName: string | null,
++  projectId: string,
++) => ({ id, userId, assigneeName, projectId }) as never;
++
++const columns = [
++  {
++    id: "to-do",
++    name: "To Do",
++    tasks: [task("1", "b", "Bina", "web"), task("2", null, null, "app")],
++  },
++  {
++    id: "done",
++    name: "Done",
++    tasks: [task("3", "a", "Arun", "web"), task("4", "b", "Bina", "app")],
++  },
++] as never;
++
++describe("groupTasks", () => {
++  it("orders people by name and puts unassigned last", () => {
++    expect(groupTasks(columns, "person").map((group) => group.name)).toEqual([
++      "Arun",
++      "Bina",
++      null,
++    ]);
++  });
++
++  it("puts the viewer first", () => {
++    const groups = groupTasks(columns, "person", { currentUserId: "b" });
++    expect(groups[0]?.name).toBe("Bina");
++  });
++
++  it("groups by project in the board's status order", () => {
++    const projectNames = new Map([
++      ["web", "Website"],
++      ["app", "App"],
++    ]);
++    const groups = groupTasks(columns, "project", { projectNames });
++    expect(groups.map((group) => [group.name, group.total])).toEqual([
++      ["App", 2],
++      ["Website", 2],
++    ]);
++    expect(groups[1]?.statuses.map((status) => status.column.name)).toEqual([
++      "To Do",
++      "Done",
++    ]);
++  });
++});
+diff --git a/apps/web/src/components/workspace-tasks/group-tasks.ts b/apps/web/src/components/workspace-tasks/group-tasks.ts
+new file mode 100644
+index 000000000..d00dba5a5
+--- /dev/null
++++ b/apps/web/src/components/workspace-tasks/group-tasks.ts
+@@ -0,0 +1,69 @@
++import type { ProjectWithTasks } from "@/types/project";
++import type Task from "@/types/task";
++
++type BoardColumn = ProjectWithTasks["columns"][number];
++
++export type GroupBy = "person" | "project";
++
++export type TaskGroup = {
++  /** A user id or project id; null holds unassigned tasks. */
++  key: string | null;
++  name: string | null;
++  image: string | null;
++  total: number;
++  statuses: Array<{ column: BoardColumn; tasks: Task[] }>;
++};
++
++/**
++ * Regroup a status board by assignee or project. Statuses keep the board's
++ * column order and tasks keep their order within a column. Groups sort by
++ * name, with the viewer first and unassigned tasks last.
++ */
++export function groupTasks(
++  columns: BoardColumn[],
++  groupBy: GroupBy,
++  options: {
++    currentUserId?: string;
++    projectNames?: Map<string, string>;
++  } = {},
++): TaskGroup[] {
++  const groups = new Map<string | null, TaskGroup>();
++
++  for (const column of columns) {
++    for (const task of column.tasks) {
++      const byPerson = groupBy === "person";
++      const key = byPerson ? task.userId || null : task.projectId;
++      let group = groups.get(key);
++      if (!group) {
++        group = {
++          key,
++          name: byPerson
++            ? task.assigneeName
++            : (options.projectNames?.get(task.projectId) ?? null),
++          image: byPerson ? (task.assigneeImage ?? null) : null,
++          total: 0,
++          statuses: [],
++        };
++        groups.set(key, group);
++      }
++      let status = group.statuses.at(-1);
++      if (status?.column !== column) {
++        status = { column, tasks: [] };
++        group.statuses.push(status);
++      }
++      status.tasks.push(task);
++      group.total += 1;
++    }
++  }
++
++  const rank = (group: TaskGroup) => {
++    if (group.key === null) return 2;
++    return group.key === options.currentUserId ? 0 : 1;
++  };
++
++  return [...groups.values()].sort(
++    (left, right) =>
++      rank(left) - rank(right) ||
++      (left.name ?? "").localeCompare(right.name ?? ""),
++  );
++}
+diff --git a/apps/web/src/components/workspace-tasks/period.test.ts b/apps/web/src/components/workspace-tasks/period.test.ts
+new file mode 100644
+index 000000000..606a7a7b2
+--- /dev/null
++++ b/apps/web/src/components/workspace-tasks/period.test.ts
+@@ -0,0 +1,27 @@
++import { describe, expect, it } from "vite-plus/test";
++import { matchesPeriod, parsePeriod } from "./period";
++
++const now = new Date(2026, 11, 30, 12);
++const noon = (month: number, date: number) =>
++  new Date(2026, month, date, 12).toISOString();
++
++describe("matchesPeriod", () => {
++  it("matches today and the week across a month end", () => {
++    expect(matchesPeriod(noon(11, 30), false, "today", { now })).toBe(true);
++    expect(matchesPeriod(noon(11, 29), false, "today", { now })).toBe(false);
++    expect(matchesPeriod(noon(12, 3), false, "week", { now })).toBe(true);
++    expect(matchesPeriod(noon(12, 3), false, "month", { now })).toBe(false);
++  });
++
++  it("counts only open past tasks as overdue", () => {
++    expect(matchesPeriod(noon(11, 1), false, "overdue", { now })).toBe(true);
++    expect(matchesPeriod(noon(11, 1), true, "overdue", { now })).toBe(false);
++    expect(matchesPeriod(noon(11, 30), false, "overdue", { now })).toBe(false);
++  });
++
++  it("leaves undated tasks to the all period", () => {
++    expect(matchesPeriod(null, false, "all", { now })).toBe(true);
++    expect(matchesPeriod(null, false, "week", { now })).toBe(false);
++    expect(parsePeriod("nonsense")).toBe("all");
++  });
++});
+diff --git a/apps/web/src/components/workspace-tasks/period.ts b/apps/web/src/components/workspace-tasks/period.ts
+new file mode 100644
+index 000000000..0d3fbb582
+--- /dev/null
++++ b/apps/web/src/components/workspace-tasks/period.ts
+@@ -0,0 +1,58 @@
++import {
++  endOfMonth,
++  endOfWeek,
++  format,
++  startOfMonth,
++  startOfWeek,
++} from "date-fns";
++import { matchesDateCondition } from "@/lib/task-filters/date-condition";
++
++export const PERIODS = ["all", "overdue", "today", "week", "month"] as const;
++
++export type Period = (typeof PERIODS)[number];
++
++export const parsePeriod = (raw: unknown): Period =>
++  PERIODS.find((period) => period === raw) ?? "all";
++
++/**
++ * Whether a due date falls in a period relative to now. The period is kept as
++ * a name, not as dates, so a remembered "today" is still today tomorrow.
++ */
++export function matchesPeriod(
++  dueDate: string | Date | null | undefined,
++  isCompleted: boolean,
++  period: Period,
++  options: { now?: Date; weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6 } = {},
++) {
++  if (period === "all") return true;
++  if (!dueDate) return false;
++
++  const now = options.now ?? new Date();
++  const day = (date: Date) => format(date, "yyyy-MM-dd");
++  const weekStartsOn = options.weekStartsOn ?? 1;
++
++  switch (period) {
++    case "overdue":
++      return (
++        !isCompleted &&
++        matchesDateCondition(dueDate, { operator: "before", date: day(now) })
++      );
++    case "today":
++      return matchesDateCondition(dueDate, {
++        operator: "exact",
++        date: day(now),
++      });
++    case "week":
++      return matchesDateCondition(dueDate, {
++        operator: "range",
++        date: day(startOfWeek(now, { weekStartsOn })),
++        end: day(endOfWeek(now, { weekStartsOn })),
++      });
++    case "month":
++      return matchesDateCondition(dueDate, {
++        operator: "range",
++        date: day(startOfMonth(now)),
++        end: day(endOfMonth(now)),
++      });
++  }
++}
+diff --git a/apps/web/src/components/workspace-tasks/view-bar.tsx b/apps/web/src/components/workspace-tasks/view-bar.tsx
+new file mode 100644
+index 000000000..3ed01cb68
+--- /dev/null
++++ b/apps/web/src/components/workspace-tasks/view-bar.tsx
+@@ -0,0 +1,86 @@
++import { useTranslation } from "react-i18next";
++import { cn } from "@/lib/cn";
++import { PERIODS, type Period } from "./period";
++
++export const TASK_VIEWS = ["status", "person", "project", "calendar"] as const;
++
++export type TaskView = (typeof TASK_VIEWS)[number];
++
++export const parseTaskView = (raw: unknown): TaskView =>
++  TASK_VIEWS.find((view) => view === raw) ?? "status";
++
++type SegmentsProps<T extends string> = {
++  label: string;
++  options: ReadonlyArray<{ value: T; label: string }>;
++  value: T;
++  onChange: (value: T) => void;
++};
++
++function Segments<T extends string>({
++  label,
++  options,
++  value,
++  onChange,
++}: SegmentsProps<T>) {
++  return (
++    <fieldset
++      aria-label={label}
++      className="flex h-7 min-w-0 max-w-full items-center gap-0.5 overflow-x-auto rounded-lg border border-border/80 bg-background p-0.5 dark:bg-input/32"
++    >
++      {options.map((option) => (
++        <button
++          key={option.value}
++          type="button"
++          aria-pressed={value === option.value}
++          onClick={() => onChange(option.value)}
++          className={cn(
++            "inline-flex h-6 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-[calc(var(--radius-lg)-3px)] px-2.5 text-[13px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
++            value === option.value
++              ? "bg-accent text-foreground shadow-xs/5"
++              : "text-muted-foreground hover:text-foreground",
++          )}
++        >
++          {option.label}
++        </button>
++      ))}
++    </fieldset>
++  );
++}
++
++type ViewBarProps = {
++  view: TaskView;
++  onViewChange: (view: TaskView) => void;
++  period: Period;
++  onPeriodChange: (period: Period) => void;
++};
++
++export default function ViewBar({
++  view,
++  onViewChange,
++  period,
++  onPeriodChange,
++}: ViewBarProps) {
++  const { t } = useTranslation();
++  return (
++    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-border/80 border-b px-2 py-1.5 sm:px-3">
++      <Segments
++        label={t("workspace:tasks.viewLabel")}
++        value={view}
++        onChange={onViewChange}
++        options={TASK_VIEWS.map((value) => ({
++          value,
++          label: t(`workspace:tasks.views.${value}`),
++        }))}
++      />
++      <Segments
++        label={t("workspace:tasks.periodLabel")}
++        value={period}
++        onChange={onPeriodChange}
++        options={PERIODS.map((value) => ({
++          value,
++          label: t(`workspace:tasks.periods.${value}`),
++        }))}
++      />
++    </div>
++  );
++}
+diff --git a/apps/web/src/components/workspace-tasks/workspace-calendar.tsx b/apps/web/src/components/workspace-tasks/workspace-calendar.tsx
+new file mode 100644
+index 000000000..a0edde603
+--- /dev/null
++++ b/apps/web/src/components/workspace-tasks/workspace-calendar.tsx
+@@ -0,0 +1,80 @@
++import { addMonths, startOfMonth, subMonths } from "date-fns";
++import { useMemo, useState } from "react";
++import CalendarToolbar from "@/components/calendar/calendar-toolbar";
++import MonthAgenda from "@/components/calendar/month-agenda";
++import MonthGrid from "@/components/calendar/month-grid";
++import { buildMonthWeeks } from "@/components/calendar/month-grid-model";
++import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
++import { toCalendarTasks } from "@/lib/calendar-tasks";
++import { useUserPreferencesStore } from "@/store/user-preferences";
++import type { ProjectWithTasks } from "@/types/project";
++
++type WorkspaceCalendarProps = {
++  board: ProjectWithTasks;
++  onOpenTask: (taskId: string) => void;
++};
++
++const NO_RELATIONS = [] as const;
++const MAX_LANES = 3;
++
++/** Every project's tasks on one month. Dates are changed from the task. */
++export default function WorkspaceCalendar({
++  board,
++  onOpenTask,
++}: WorkspaceCalendarProps) {
++  const isMobile = useMediaQuery(MOBILE_QUERY);
++  const weekStartsOn = useUserPreferencesStore((state) => state.weekStartsOn);
++  const wrapTaskTitles = useUserPreferencesStore(
++    (state) => state.calendarWrapTaskTitles,
++  );
++  const showAllTasks = useUserPreferencesStore(
++    (state) => state.calendarShowAllTasks,
++  );
++  const [visibleMonth, setVisibleMonth] = useState(() =>
++    startOfMonth(new Date()),
++  );
++  // A team calendar has to say whose task each bar is; the name leads so it
++  // survives truncation.
++  const tasks = useMemo(
++    () =>
++      toCalendarTasks(board, NO_RELATIONS).map((task) => {
++        const [firstName] = task.assigneeName?.split(" ") ?? [];
++        return firstName
++          ? { ...task, title: `${firstName}: ${task.title}` }
++          : task;
++      }),
++    [board],
++  );
++  const weeks = useMemo(
++    () => buildMonthWeeks(visibleMonth, weekStartsOn),
++    [visibleMonth, weekStartsOn],
++  );
++
++  return (
++    <div className="flex h-full min-h-0 w-full flex-col">
++      <CalendarToolbar
++        visibleMonth={visibleMonth}
++        onPreviousMonth={() => setVisibleMonth((month) => subMonths(month, 1))}
++        onNextMonth={() => setVisibleMonth((month) => addMonths(month, 1))}
++        onToday={() => setVisibleMonth(startOfMonth(new Date()))}
++      />
++      {isMobile ? (
++        <MonthAgenda
++          tasks={tasks}
++          visibleMonth={visibleMonth}
++          onOpenTask={onOpenTask}
++        />
++      ) : (
++        <MonthGrid
++          weeks={weeks}
++          tasks={tasks}
++          visibleMonth={visibleMonth}
++          maxLanes={MAX_LANES}
++          wrapTaskTitles={wrapTaskTitles}
++          showAllTasks={showAllTasks}
++          onOpenTask={onOpenTask}
++        />
++      )}
++    </div>
++  );
++}
+diff --git a/apps/web/src/routes/_layout/_authenticated/dashboard/workspace/$workspaceId/tasks.tsx b/apps/web/src/routes/_layout/_authenticated/dashboard/workspace/$workspaceId/tasks.tsx
+index 7ec29a800..6eceaa113 100644
+--- a/apps/web/src/routes/_layout/_authenticated/dashboard/workspace/$workspaceId/tasks.tsx
++++ b/apps/web/src/routes/_layout/_authenticated/dashboard/workspace/$workspaceId/tasks.tsx
+@@ -14,6 +14,13 @@ import useAuth from "@/components/providers/auth-provider/hooks/use-auth";
+ import TaskDetailsSheet from "@/components/task/task-details-sheet";
+ import AllWorkspacesToggle from "@/components/workspace-tasks/all-workspaces-toggle";
+ import AssigneeQuickFilter from "@/components/workspace-tasks/assignee-quick-filter";
++import GroupBoard from "@/components/workspace-tasks/group-board";
++import {
++  matchesPeriod,
++  parsePeriod,
++} from "@/components/workspace-tasks/period";
++import ViewBar, { parseTaskView } from "@/components/workspace-tasks/view-bar";
++import WorkspaceCalendar from "@/components/workspace-tasks/workspace-calendar";
+ import ShowCompletedToggle from "@/components/workspace-tasks/show-completed-toggle";
+ import {
+   quickFilterSelection,
+@@ -27,6 +34,7 @@ import WorkspaceTasksError from "@/components/workspace-tasks/workspace-tasks-er
+ import { BoardProjectContext } from "@/hooks/queries/task/board-project-context";
+ import useGetTask from "@/hooks/queries/task/use-get-task";
+ import { useBoardSort } from "@/hooks/use-board-sort";
++import { useStoredState } from "@/hooks/use-stored-state";
+ import { sortTasks } from "@/lib/sort-tasks";
+ import { countColumnTasks } from "@/lib/task-filters/count-tasks";
+ import { useUserPreferencesStore } from "@/store/user-preferences";
+@@ -53,20 +61,50 @@ function RouteComponent() {
+   const viewMode = useUserPreferencesStore((state) => state.viewMode);
+   const { sort, setSort } = useBoardSort(`workspace:${workspaceId}`);
+   const view = useWorkspaceTaskView(workspaceId);
++  const [taskView, setTaskView] = useStoredState(
++    "kaneo:workspace-tasks-view",
++    parseTaskView,
++    "status",
++  );
++  const [period, setPeriod] = useStoredState(
++    "kaneo:workspace-tasks-period",
++    parsePeriod,
++    "all",
++  );
++  const weekStartsOn = useUserPreferencesStore((state) => state.weekStartsOn);
+   const { board, filteredBoard, filters, isError, refetch } = view;
+   // Deep links and tasks filtered off the board still need their project.
+   const { data: openTask } = useGetTask(taskId ?? "");
+ 
+   const sortedBoard = useMemo(() => {
+-    if (!filteredBoard || sort.field === "position") return filteredBoard;
++    if (!filteredBoard) return filteredBoard;
+     return {
+       ...filteredBoard,
+-      columns: filteredBoard.columns.map((column) => ({
+-        ...column,
+-        tasks: sortTasks(column.tasks, sort),
+-      })),
++      columns: filteredBoard.columns.map((column) => {
++        const tasks = column.tasks.filter((task) =>
++          matchesPeriod(task.dueDate, column.isFinal, period, {
++            weekStartsOn,
++          }),
++        );
++        return {
++          ...column,
++          tasks: sort.field === "position" ? tasks : sortTasks(tasks, sort),
++        };
++      }),
+     };
+-  }, [filteredBoard, sort]);
++  }, [filteredBoard, sort, period, weekStartsOn]);
++
++  const projectNames = useMemo(
++    () => new Map(board?.projects?.map((p) => [p.id, p.name])),
++    [board?.projects],
++  );
++
++  const handleOpenTask = useCallback(
++    (nextTaskId: string) => {
++      navigate({ to: ".", search: { taskId: nextTaskId }, replace: true });
++    },
++    [navigate],
++  );
+ 
+   const handleCloseTaskSheet = useCallback(() => {
+     navigate({ to: ".", search: {}, replace: true });
+@@ -86,7 +124,10 @@ function RouteComponent() {
+   const loadedTaskCount = countColumnTasks(board);
+   const visibleTaskCount = countColumnTasks(sortedBoard);
+   const isInitialLoad = !sortedBoard && !isError;
+-  const isFiltered = filters.hasActiveFilters || view.search.trim().length > 0;
++  const isFiltered =
++    period !== "all" ||
++    filters.hasActiveFilters ||
++    view.search.trim().length > 0;
+   // Drops only change the column; within a column the chosen sort, or the
+   // server order by due date, stands.
+   const automaticSort = sort.field === "position" ? "dueDate" : sort.field;
+@@ -151,6 +192,13 @@ function RouteComponent() {
+         <div className="relative flex h-full min-h-0 flex-col overflow-hidden">
+           {isError && <WorkspaceTasksError onRetry={() => void refetch()} />}
+ 
++          <ViewBar
++            view={taskView}
++            onViewChange={setTaskView}
++            period={period}
++            onPeriodChange={setPeriod}
++          />
++
+           {board && board.total > loadedTaskCount && (
+             <p
+               role="status"
+@@ -170,7 +218,19 @@ function RouteComponent() {
+               ) : sortedBoard && visibleTaskCount === 0 ? (
+                 <WorkspaceTasksEmpty filtered={isFiltered} />
+               ) : sortedBoard ? (
+-                viewMode === "board" ? (
++                taskView === "calendar" ? (
++                  <WorkspaceCalendar
++                    board={sortedBoard}
++                    onOpenTask={handleOpenTask}
++                  />
++                ) : taskView !== "status" ? (
++                  <GroupBoard
++                    columns={sortedBoard.columns}
++                    groupBy={taskView}
++                    currentUserId={user?.id}
++                    projectNames={projectNames}
++                  />
++                ) : viewMode === "board" ? (
+                   <KanbanBoard
+                     project={sortedBoard}
+                     disableCollectionActions
+diff --git a/i18n/az-AZ.json b/i18n/az-AZ.json
+index 65ff11fdf..9ca3e0572 100644
+--- a/i18n/az-AZ.json
++++ b/i18n/az-AZ.json
+@@ -4163,6 +4163,21 @@
+ 			"pageTitle": "Tasks",
+ 			"retry": "Retry",
+ 			"showCompleted": "Show completed tasks",
++			"viewLabel": "View",
++			"views": {
++				"status": "Status",
++				"person": "Person",
++				"project": "Project",
++				"calendar": "Calendar"
++			},
++			"periodLabel": "Due",
++			"periods": {
++				"all": "All dates",
++				"overdue": "Overdue",
++				"today": "Today",
++				"week": "This week",
++				"month": "This month"
++			},
+ 			"allWorkspaces": "All workspaces",
+ 			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
+ 		}
+diff --git a/i18n/da-DK.json b/i18n/da-DK.json
+index a53ad0d0c..00bc629ed 100644
+--- a/i18n/da-DK.json
++++ b/i18n/da-DK.json
+@@ -4163,6 +4163,21 @@
+ 			"pageTitle": "Tasks",
+ 			"retry": "Retry",
+ 			"showCompleted": "Show completed tasks",
++			"viewLabel": "View",
++			"views": {
++				"status": "Status",
++				"person": "Person",
++				"project": "Project",
++				"calendar": "Calendar"
++			},
++			"periodLabel": "Due",
++			"periods": {
++				"all": "All dates",
++				"overdue": "Overdue",
++				"today": "Today",
++				"week": "This week",
++				"month": "This month"
++			},
+ 			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest.",
+ 			"allWorkspaces": "All workspaces"
+ 		}
+diff --git a/i18n/de-DE.json b/i18n/de-DE.json
+index bd735ecf9..394e67acc 100644
+--- a/i18n/de-DE.json
++++ b/i18n/de-DE.json
+@@ -4138,6 +4138,21 @@
+ 		"tasks": {
+ 			"pageTitle": "Aufgaben",
+ 			"showCompleted": "Erledigte Aufgaben anzeigen",
++			"viewLabel": "View",
++			"views": {
++				"status": "Status",
++				"person": "Person",
++				"project": "Project",
++				"calendar": "Calendar"
++			},
++			"periodLabel": "Due",
++			"periods": {
++				"all": "All dates",
++				"overdue": "Overdue",
++				"today": "Today",
++				"week": "This week",
++				"month": "This month"
++			},
+ 			"allWorkspaces": "Alle Workspaces",
+ 			"empty": "Keine offenen Aufgaben",
+ 			"emptyDescription": "Hier erscheinen die Aufgaben aller Projekte, die du in diesem Workspace sehen kannst.",
+diff --git a/i18n/el-GR.json b/i18n/el-GR.json
+index 191cbffb0..3ddd72b07 100644
+--- a/i18n/el-GR.json
++++ b/i18n/el-GR.json
+@@ -4163,6 +4163,21 @@
+ 			"pageTitle": "Tasks",
+ 			"retry": "Retry",
+ 			"showCompleted": "Show completed tasks",
++			"viewLabel": "View",
++			"views": {
++				"status": "Status",
++				"person": "Person",
++				"project": "Project",
++				"calendar": "Calendar"
++			},
++			"periodLabel": "Due",
++			"periods": {
++				"all": "All dates",
++				"overdue": "Overdue",
++				"today": "Today",
++				"week": "This week",
++				"month": "This month"
++			},
+ 			"allWorkspaces": "All workspaces",
+ 			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
+ 		}
+diff --git a/i18n/en-US.json b/i18n/en-US.json
+index c13cc6bea..11689c689 100644
+--- a/i18n/en-US.json
++++ b/i18n/en-US.json
+@@ -4156,6 +4156,21 @@
+ 		"tasks": {
+ 			"pageTitle": "Tasks",
+ 			"showCompleted": "Show completed tasks",
++			"viewLabel": "View",
++			"views": {
++				"status": "Status",
++				"person": "Person",
++				"project": "Project",
++				"calendar": "Calendar"
++			},
++			"periodLabel": "Due",
++			"periods": {
++				"all": "All dates",
++				"overdue": "Overdue",
++				"today": "Today",
++				"week": "This week",
++				"month": "This month"
++			},
+ 			"allWorkspaces": "All workspaces",
+ 			"empty": "No open tasks",
+ 			"emptyDescription": "Tasks from every project you can see in this workspace show up here.",
+diff --git a/i18n/es-ES.json b/i18n/es-ES.json
+index 5b21635e8..2ffaeeb81 100644
+--- a/i18n/es-ES.json
++++ b/i18n/es-ES.json
+@@ -4240,6 +4240,21 @@
+ 			"pageTitle": "Tasks",
+ 			"retry": "Retry",
+ 			"showCompleted": "Show completed tasks",
++			"viewLabel": "View",
++			"views": {
++				"status": "Status",
++				"person": "Person",
++				"project": "Project",
++				"calendar": "Calendar"
++			},
++			"periodLabel": "Due",
++			"periods": {
++				"all": "All dates",
++				"overdue": "Overdue",
++				"today": "Today",
++				"week": "This week",
++				"month": "This month"
++			},
+ 			"allWorkspaces": "All workspaces",
+ 			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
+ 		}
+diff --git a/i18n/fr-FR.json b/i18n/fr-FR.json
+index c044eb619..c7b4a01b6 100644
+--- a/i18n/fr-FR.json
++++ b/i18n/fr-FR.json
+@@ -4240,6 +4240,21 @@
+ 			"pageTitle": "Tasks",
+ 			"retry": "Retry",
+ 			"showCompleted": "Show completed tasks",
++			"viewLabel": "View",
++			"views": {
++				"status": "Status",
++				"person": "Person",
++				"project": "Project",
++				"calendar": "Calendar"
++			},
++			"periodLabel": "Due",
++			"periods": {
++				"all": "All dates",
++				"overdue": "Overdue",
++				"today": "Today",
++				"week": "This week",
++				"month": "This month"
++			},
+ 			"allWorkspaces": "All workspaces",
+ 			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
+ 		}
+diff --git a/i18n/hi-IN.json b/i18n/hi-IN.json
+index 9931f8155..b7dce7c9e 100644
+--- a/i18n/hi-IN.json
++++ b/i18n/hi-IN.json
+@@ -4163,6 +4163,21 @@
+ 			"pageTitle": "Tasks",
+ 			"retry": "Retry",
+ 			"showCompleted": "Show completed tasks",
++			"viewLabel": "View",
++			"views": {
++				"status": "Status",
++				"person": "Person",
++				"project": "Project",
++				"calendar": "Calendar"
++			},
++			"periodLabel": "Due",
++			"periods": {
++				"all": "All dates",
++				"overdue": "Overdue",
++				"today": "Today",
++				"week": "This week",
++				"month": "This month"
++			},
+ 			"allWorkspaces": "All workspaces",
+ 			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
+ 		}
+diff --git a/i18n/id-ID.json b/i18n/id-ID.json
+index c10f54516..186ff81fc 100644
+--- a/i18n/id-ID.json
++++ b/i18n/id-ID.json
+@@ -4086,6 +4086,21 @@
+ 			"pageTitle": "Tasks",
+ 			"retry": "Retry",
+ 			"showCompleted": "Show completed tasks",
++			"viewLabel": "View",
++			"views": {
++				"status": "Status",
++				"person": "Person",
++				"project": "Project",
++				"calendar": "Calendar"
++			},
++			"periodLabel": "Due",
++			"periods": {
++				"all": "All dates",
++				"overdue": "Overdue",
++				"today": "Today",
++				"week": "This week",
++				"month": "This month"
++			},
+ 			"allWorkspaces": "All workspaces",
+ 			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
+ 		}
+diff --git a/i18n/it-IT.json b/i18n/it-IT.json
+index c47fa098b..2a790ad40 100644
+--- a/i18n/it-IT.json
++++ b/i18n/it-IT.json
+@@ -4240,6 +4240,21 @@
+ 			"pageTitle": "Tasks",
+ 			"retry": "Retry",
+ 			"showCompleted": "Show completed tasks",
++			"viewLabel": "View",
++			"views": {
++				"status": "Status",
++				"person": "Person",
++				"project": "Project",
++				"calendar": "Calendar"
++			},
++			"periodLabel": "Due",
++			"periods": {
++				"all": "All dates",
++				"overdue": "Overdue",
++				"today": "Today",
++				"week": "This week",
++				"month": "This month"
++			},
+ 			"allWorkspaces": "All workspaces",
+ 			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
+ 		}
+diff --git a/i18n/ja-JP.json b/i18n/ja-JP.json
+index 1b782e9d0..e542f21ed 100644
+--- a/i18n/ja-JP.json
++++ b/i18n/ja-JP.json
+@@ -4086,6 +4086,21 @@
+ 			"pageTitle": "Tasks",
+ 			"retry": "Retry",
+ 			"showCompleted": "Show completed tasks",
++			"viewLabel": "View",
++			"views": {
++				"status": "Status",
++				"person": "Person",
++				"project": "Project",
++				"calendar": "Calendar"
++			},
++			"periodLabel": "Due",
++			"periods": {
++				"all": "All dates",
++				"overdue": "Overdue",
++				"today": "Today",
++				"week": "This week",
++				"month": "This month"
++			},
+ 			"allWorkspaces": "All workspaces",
+ 			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
+ 		}
+diff --git a/i18n/ko-KR.json b/i18n/ko-KR.json
+index 936adc3b5..fac919bcc 100644
+--- a/i18n/ko-KR.json
++++ b/i18n/ko-KR.json
+@@ -4086,6 +4086,21 @@
+ 			"pageTitle": "Tasks",
+ 			"retry": "Retry",
+ 			"showCompleted": "Show completed tasks",
++			"viewLabel": "View",
++			"views": {
++				"status": "Status",
++				"person": "Person",
++				"project": "Project",
++				"calendar": "Calendar"
++			},
++			"periodLabel": "Due",
++			"periods": {
++				"all": "All dates",
++				"overdue": "Overdue",
++				"today": "Today",
++				"week": "This week",
++				"month": "This month"
++			},
+ 			"allWorkspaces": "All workspaces",
+ 			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
+ 		}
+diff --git a/i18n/mk-MK.json b/i18n/mk-MK.json
+index d64dc9937..12be0acb1 100644
+--- a/i18n/mk-MK.json
++++ b/i18n/mk-MK.json
+@@ -4163,6 +4163,21 @@
+ 			"pageTitle": "Tasks",
+ 			"retry": "Retry",
+ 			"showCompleted": "Show completed tasks",
++			"viewLabel": "View",
++			"views": {
++				"status": "Status",
++				"person": "Person",
++				"project": "Project",
++				"calendar": "Calendar"
++			},
++			"periodLabel": "Due",
++			"periods": {
++				"all": "All dates",
++				"overdue": "Overdue",
++				"today": "Today",
++				"week": "This week",
++				"month": "This month"
++			},
+ 			"allWorkspaces": "All workspaces",
+ 			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
+ 		}
+diff --git a/i18n/nl-NL.json b/i18n/nl-NL.json
+index b30714c87..0182b100f 100644
+--- a/i18n/nl-NL.json
++++ b/i18n/nl-NL.json
+@@ -4163,6 +4163,21 @@
+ 			"pageTitle": "Tasks",
+ 			"retry": "Retry",
+ 			"showCompleted": "Show completed tasks",
++			"viewLabel": "View",
++			"views": {
++				"status": "Status",
++				"person": "Person",
++				"project": "Project",
++				"calendar": "Calendar"
++			},
++			"periodLabel": "Due",
++			"periods": {
++				"all": "All dates",
++				"overdue": "Overdue",
++				"today": "Today",
++				"week": "This week",
++				"month": "This month"
++			},
+ 			"allWorkspaces": "All workspaces",
+ 			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
+ 		}
+diff --git a/i18n/pl-PL.json b/i18n/pl-PL.json
+index da646e2b3..5c1a7f941 100644
+--- a/i18n/pl-PL.json
++++ b/i18n/pl-PL.json
+@@ -1018,6 +1018,21 @@
+ 			"pageTitle": "Tasks",
+ 			"retry": "Retry",
+ 			"showCompleted": "Show completed tasks",
++			"viewLabel": "View",
++			"views": {
++				"status": "Status",
++				"person": "Person",
++				"project": "Project",
++				"calendar": "Calendar"
++			},
++			"periodLabel": "Due",
++			"periods": {
++				"all": "All dates",
++				"overdue": "Overdue",
++				"today": "Today",
++				"week": "This week",
++				"month": "This month"
++			},
+ 			"allWorkspaces": "All workspaces",
+ 			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
+ 		}
+diff --git a/i18n/pt-BR.json b/i18n/pt-BR.json
+index c64122ccf..ce58fd82d 100644
+--- a/i18n/pt-BR.json
++++ b/i18n/pt-BR.json
+@@ -4240,6 +4240,21 @@
+ 			"pageTitle": "Tasks",
+ 			"retry": "Retry",
+ 			"showCompleted": "Show completed tasks",
++			"viewLabel": "View",
++			"views": {
++				"status": "Status",
++				"person": "Person",
++				"project": "Project",
++				"calendar": "Calendar"
++			},
++			"periodLabel": "Due",
++			"periods": {
++				"all": "All dates",
++				"overdue": "Overdue",
++				"today": "Today",
++				"week": "This week",
++				"month": "This month"
++			},
+ 			"allWorkspaces": "All workspaces",
+ 			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
+ 		}
+diff --git a/i18n/ru-RU.json b/i18n/ru-RU.json
+index 6400fcab9..e8959f3ec 100644
+--- a/i18n/ru-RU.json
++++ b/i18n/ru-RU.json
+@@ -4369,6 +4369,21 @@
+ 			"pageTitle": "Tasks",
+ 			"retry": "Retry",
+ 			"showCompleted": "Show completed tasks",
++			"viewLabel": "View",
++			"views": {
++				"status": "Status",
++				"person": "Person",
++				"project": "Project",
++				"calendar": "Calendar"
++			},
++			"periodLabel": "Due",
++			"periods": {
++				"all": "All dates",
++				"overdue": "Overdue",
++				"today": "Today",
++				"week": "This week",
++				"month": "This month"
++			},
+ 			"allWorkspaces": "All workspaces",
+ 			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
+ 		}
+diff --git a/i18n/tr-TR.json b/i18n/tr-TR.json
+index 3fac773e1..35577595b 100644
+--- a/i18n/tr-TR.json
++++ b/i18n/tr-TR.json
+@@ -4163,6 +4163,21 @@
+ 			"pageTitle": "Tasks",
+ 			"retry": "Retry",
+ 			"showCompleted": "Show completed tasks",
++			"viewLabel": "View",
++			"views": {
++				"status": "Status",
++				"person": "Person",
++				"project": "Project",
++				"calendar": "Calendar"
++			},
++			"periodLabel": "Due",
++			"periods": {
++				"all": "All dates",
++				"overdue": "Overdue",
++				"today": "Today",
++				"week": "This week",
++				"month": "This month"
++			},
+ 			"allWorkspaces": "All workspaces",
+ 			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
+ 		}
+diff --git a/i18n/uk-UA.json b/i18n/uk-UA.json
+index 102414d65..212191b5e 100644
+--- a/i18n/uk-UA.json
++++ b/i18n/uk-UA.json
+@@ -4317,6 +4317,21 @@
+ 			"pageTitle": "Tasks",
+ 			"retry": "Retry",
+ 			"showCompleted": "Show completed tasks",
++			"viewLabel": "View",
++			"views": {
++				"status": "Status",
++				"person": "Person",
++				"project": "Project",
++				"calendar": "Calendar"
++			},
++			"periodLabel": "Due",
++			"periods": {
++				"all": "All dates",
++				"overdue": "Overdue",
++				"today": "Today",
++				"week": "This week",
++				"month": "This month"
++			},
+ 			"allWorkspaces": "All workspaces",
+ 			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
+ 		}
+diff --git a/i18n/vi-VN.json b/i18n/vi-VN.json
+index 2fc26e941..33e539311 100644
+--- a/i18n/vi-VN.json
++++ b/i18n/vi-VN.json
+@@ -4163,6 +4163,21 @@
+ 			"pageTitle": "Tasks",
+ 			"retry": "Retry",
+ 			"showCompleted": "Show completed tasks",
++			"viewLabel": "View",
++			"views": {
++				"status": "Status",
++				"person": "Person",
++				"project": "Project",
++				"calendar": "Calendar"
++			},
++			"periodLabel": "Due",
++			"periods": {
++				"all": "All dates",
++				"overdue": "Overdue",
++				"today": "Today",
++				"week": "This week",
++				"month": "This month"
++			},
+ 			"allWorkspaces": "All workspaces",
+ 			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
+ 		}
+diff --git a/i18n/zh-CN.json b/i18n/zh-CN.json
+index 3795332e2..e4cb35576 100644
+--- a/i18n/zh-CN.json
++++ b/i18n/zh-CN.json
+@@ -4162,6 +4162,21 @@
+ 			"pageTitle": "Tasks",
+ 			"retry": "Retry",
+ 			"showCompleted": "Show completed tasks",
++			"viewLabel": "View",
++			"views": {
++				"status": "Status",
++				"person": "Person",
++				"project": "Project",
++				"calendar": "Calendar"
++			},
++			"periodLabel": "Due",
++			"periods": {
++				"all": "All dates",
++				"overdue": "Overdue",
++				"today": "Today",
++				"week": "This week",
++				"month": "This month"
++			},
+ 			"allWorkspaces": "All workspaces",
+ 			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
+ 		}
+diff --git a/i18n/zh-TW.json b/i18n/zh-TW.json
+index c377ac114..121e33eac 100644
+--- a/i18n/zh-TW.json
++++ b/i18n/zh-TW.json
+@@ -4086,6 +4086,21 @@
+ 			"pageTitle": "Tasks",
+ 			"retry": "Retry",
+ 			"showCompleted": "Show completed tasks",
++			"viewLabel": "View",
++			"views": {
++				"status": "Status",
++				"person": "Person",
++				"project": "Project",
++				"calendar": "Calendar"
++			},
++			"periodLabel": "Due",
++			"periods": {
++				"all": "All dates",
++				"overdue": "Overdue",
++				"today": "Today",
++				"week": "This week",
++				"month": "This month"
++			},
+ 			"allWorkspaces": "All workspaces",
+ 			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
+ 		}

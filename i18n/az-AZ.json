@@ -4163,6 +4163,21 @@
 			"pageTitle": "Tasks",
 			"retry": "Retry",
 			"showCompleted": "Show completed tasks",
+			"viewLabel": "View",
+			"views": {
+				"status": "Status",
+				"person": "Person",
+				"project": "Project",
+				"calendar": "Calendar"
+			},
+			"periodLabel": "Due",
+			"periods": {
+				"all": "All dates",
+				"overdue": "Overdue",
+				"today": "Today",
+				"week": "This week",
+				"month": "This month"
+			},
 			"allWorkspaces": "All workspaces",
 			"truncated": "Showing {{shown}} of {{total}} tasks. Narrow the filters to see the rest."
 		}
