@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { LinkIcon } from "lucide-react";
 import { useEffect } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { isInsidePopup } from "@/components/bulk-selection/use-bulk-selection-keys";
 import { prefetchTask } from "@/hooks/queries/task/prefetch-task";
@@ -75,7 +76,10 @@ export function useTaskViewShortcuts({
 
   const focus = (taskId: string | null, rowId?: string) => {
     if (!taskId) return;
-    selection.getState().setFocusedTask(taskId, rowId);
+    // Mount a virtual row before the shortcut looks up its DOM element.
+    const select = () => selection.getState().setFocusedTask(taskId, rowId);
+    if (rowId) flushSync(select);
+    else select();
     void prefetchTask(queryClient, taskId);
     const route = taskRoute(taskId);
     if (route) void router.preloadRoute(route).catch(() => undefined);

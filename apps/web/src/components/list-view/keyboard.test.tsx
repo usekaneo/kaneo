@@ -13,6 +13,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
+import { useRestoreTaskFocus } from "@/components/project/task-view-keys/use-restore-task-focus";
 import { writeExpandedRows } from "@/lib/expanded-rows-storage";
 import { shortcutRegistry } from "@/lib/shortcuts/registry";
 import { ShortcutTestWrapper } from "@/lib/shortcuts/shortcut-test-wrapper";
@@ -20,7 +21,7 @@ import useBulkSelectionStore from "@/store/bulk-selection";
 import type { ProjectWithTasks } from "@/types/project";
 import ListView from ".";
 
-const mocks = vi.hoisted(() => ({ reorder: vi.fn() }));
+const mocks = vi.hoisted(() => ({ reorder: vi.fn(), scroll: vi.fn() }));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
   useRouter: () => ({ preloadRoute: () => Promise.resolve() }),
@@ -48,23 +49,29 @@ vi.mock("@/hooks/queries/task-relation/use-get-project-task-relations", () => ({
   }),
 }));
 vi.mock("./task-row", () => ({
-  default: ({
+  default: function TaskRow({
     task,
     rowId,
   }: {
     task: { id: string; position: number };
     rowId: string;
-  }) => (
-    <button
-      type="button"
-      data-task-id={task.id}
-      data-task-position={task.position}
-      data-task-row-id={rowId}
-      onFocus={() =>
-        useBulkSelectionStore.getState().setFocusedTask(task.id, rowId)
-      }
-    />
-  ),
+  }) {
+    useRestoreTaskFocus(task.id, useBulkSelectionStore, rowId);
+    return (
+      <button
+        type="button"
+        ref={(node) => {
+          if (node && !node.scrollIntoView) node.scrollIntoView = mocks.scroll;
+        }}
+        data-task-id={task.id}
+        data-task-position={task.position}
+        data-task-row-id={rowId}
+        onFocus={() =>
+          useBulkSelectionStore.getState().setFocusedTask(task.id, rowId)
+        }
+      />
+    );
+  },
 }));
 vi.mock("../bulk-selection/bulk-toolbar", () => ({ default: () => null }));
 vi.mock("../shared/modals/create-task-modal", () => ({ default: () => null }));
@@ -397,11 +404,12 @@ it("keeps the scrolled viewport and focus when an incoming task makes the list l
   expect(focused).toHaveFocus();
 });
 
-it("follows a focused task into a single-row section after a live update", async () => {
+it("restores focus without scrolling after a live move to another section", async () => {
   const { queryClient, originalProject } = mountLongList();
   const previous = renderedRow("sibling")!;
   act(() => previous.focus());
 
+  mocks.scroll.mockClear();
   const [todo, doing] = originalProject.columns;
   const [parent, sibling, ...others] = todo.tasks;
   const moved = { ...sibling, status: "done", position: 0 };
@@ -417,6 +425,9 @@ it("follows a focused task into a single-row section after a live update", async
   );
   await waitFor(() => expect(previous).not.toBeInTheDocument());
   expect(renderedRow("sibling")).toHaveFocus();
+  expect(mocks.scroll).not.toHaveBeenCalled();
+  press("k", "KeyK");
+  expect(mocks.scroll).toHaveBeenCalled();
 });
 
 it("keeps the window anchored to its section when the first row moves to the end", async () => {
@@ -428,6 +439,9 @@ it("keeps the window anchored to its section when the first row moves to the end
   mountLongList();
   press("j", "KeyJ");
   const parent = renderedRow("parent")!;
+  const positions: Array<string | null> = [];
+  parent.scrollIntoView = () =>
+    positions.push(parent.closest("li")!.getAttribute("aria-posinset"));
   fireEvent.keyDown(parent, {
     key: "ArrowDown",
     code: "ArrowDown",
@@ -438,6 +452,7 @@ it("keeps the window anchored to its section when the first row moves to the end
     expect(parent.closest("li")).toHaveAttribute("aria-posinset", "252"),
   );
   expect(parent).toHaveFocus();
+  expect(positions).toContain("252");
   // jsdom never scrolls. A stale measurement from the moved row would
   // leave a gap even though the viewport is still at the top.
   expect(renderedRow("middle-9")).toBeInTheDocument();

@@ -2,9 +2,8 @@ export function focusTaskElement(
   taskId: string,
   moveFocus: boolean,
   rowId?: string | null,
-  root: ParentNode = document,
 ) {
-  const element = root.querySelector<HTMLElement>(
+  const element = document.querySelector<HTMLElement>(
     rowId
       ? `[data-task-id="${taskId}"][data-task-row-id="${rowId}"]`
       : `[data-task-id="${taskId}"]`,

@@ -8,7 +8,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { focusTaskElement } from "@/components/project/task-view-keys/focus-task-element";
 import { EASE_OUT } from "@/lib/motion";
 import type { SubtaskRow } from "@/lib/subtask-tree";
 import useBulkSelectionStore from "@/store/bulk-selection";
@@ -103,23 +102,24 @@ export function ListTaskRows({
     if (windowed) virtualizer.measure();
   }, [height, windowed, virtualizer]);
 
-  const task = focusedIndex === undefined ? undefined : rows[focusedIndex].task;
-  const taskId = task?.id;
+  const focusedRow = focusedIndex === undefined ? null : focused;
   useLayoutEffect(() => {
-    // A shortcut can target an unmounted row, e.g. stepping from a deep link
-    // while the sheet keeps DOM focus. Finish the scroll after it mounts or
-    // when an optimistic keyboard reorder moves the focused task.
-    if (!taskId || !focused || !listRef.current) return;
+    // The old section can still contain the outgoing row during a live move.
+    // Restore focus in this section without following the edit down the page.
+    if (!focusedRow || new URLSearchParams(location.search).has("taskId"))
+      return;
     const active = document.activeElement;
-    const peeking = new URLSearchParams(window.location.search).has("taskId");
     if (
-      !peeking &&
       active !== document.body &&
-      !active?.hasAttribute("data-task-row-id")
+      active?.getAttribute("data-task-row-id") !== focusedRow
     )
       return;
-    focusTaskElement(taskId, !peeking, focused, listRef.current);
-  }, [focused, taskId, task?.position]);
+    listRef.current
+      ?.querySelector<HTMLElement>(
+        `[data-task-row-id="${CSS.escape(focusedRow)}"]`,
+      )
+      ?.focus({ preventScroll: true });
+  }, [focusedRow]);
 
   // Keep the same keyed elements on both sides of the threshold. A live
   // update can change the section size while a control or its menu has focus.

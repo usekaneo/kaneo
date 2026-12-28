@@ -13,7 +13,14 @@ import {
 } from "@dnd-kit/core";
 import { snapCenterToCursor } from "@dnd-kit/modifiers";
 import { Flag } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useReducedMotion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import {
@@ -255,11 +262,26 @@ function ListView({
     setOverColumnId(target ? columnKey(target) : null);
   };
 
+  // The keyboard event can precede a queued move by several renders. Scroll
+  // once when the optimistic board arrives, never for a remote reorder.
+  const keyboardMove = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const id = keyboardMove.current;
+    keyboardMove.current = null;
+    if (!id || !windowed) return;
+    const active = document.activeElement;
+    if (active?.getAttribute("data-task-id") === id)
+      active.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [project.columns, windowed]);
+
   const { moveTask: reorderTask, withPendingMoves } = useListTaskMove({
     projectId,
     completeProject,
     disabled: disableDragDrop,
     move: moveBoardTask,
+    onKeyboardMove: (id) => {
+      keyboardMove.current = id;
+    },
   });
   const moveTask = (
     activeTaskId: string,
