@@ -425,4 +425,258 @@ describe("registerTools", () => {
       }),
     ]);
   });
+
+  it("stages, uploads, and finalizes a file for attach_file_to_task", async () => {
+    client.json
+      .mockResolvedValueOnce({
+        key: "kaneo/shot.png",
+        uploadUrl: "https://storage.example/put?sig=1",
+        headers: { "content-type": "image/png" },
+      })
+      .mockResolvedValueOnce({
+        id: "asset-1",
+        url: "https://kaneo.example/api/asset/asset-1",
+      });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const fileBytes = Buffer.from("fake png bytes");
+      const result = await tools.get("attach_file_to_task")?.({
+        taskId: "task-1",
+        filename: "shot.png",
+        contentType: "image/png",
+        contentBase64: fileBytes.toString("base64"),
+      });
+
+      expect(result?.isError).toBe(false);
+      expect(client.json).toHaveBeenNthCalledWith(
+        1,
+        "/api/task/image-upload/task-1",
+        {
+          method: "PUT",
+          body: JSON.stringify({
+            filename: "shot.png",
+            contentType: "image/png",
+            size: fileBytes.length,
+            surface: "description",
+          }),
+        },
+      );
+      const [uploadUrl, uploadInit] = fetchMock.mock.calls[0] ?? [];
+      expect(uploadUrl).toBe("https://storage.example/put?sig=1");
+      expect(uploadInit).toEqual(
+        expect.objectContaining({
+          method: "PUT",
+          body: expect.any(Uint8Array),
+          headers: expect.any(Headers),
+          signal: expect.any(AbortSignal),
+        }),
+      );
+      expect(Buffer.from(uploadInit.body).toString()).toBe("fake png bytes");
+      expect(client.json).toHaveBeenNthCalledWith(
+        2,
+        "/api/task/image-upload/task-1/finalize",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            key: "kaneo/shot.png",
+            filename: "shot.png",
+            contentType: "image/png",
+            size: fileBytes.length,
+            surface: "description",
+          }),
+        },
+      );
+      const payload = JSON.parse(result?.content[0]?.text ?? "{}");
+      expect(payload).toMatchObject({
+        assetId: "asset-1",
+        url: "https://kaneo.example/api/asset/asset-1",
+        kind: "image",
+        surface: "description",
+        markdown: "![shot.png](https://kaneo.example/api/asset/asset-1)",
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("surfaces object storage upload failures from attach_file_to_task", async () => {
+    client.json.mockResolvedValueOnce({
+      key: "kaneo/shot.png",
+      uploadUrl: "https://storage.example/put?sig=1",
+      headers: {},
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(null, { status: 403 })),
+    );
+    try {
+      const result = await tools.get("attach_file_to_task")?.({
+        taskId: "task-1",
+        filename: "shot.png",
+        contentType: "image/png",
+        contentBase64: Buffer.from("fake png bytes").toString("base64"),
+      });
+
+      expect(result?.isError).toBe(true);
+      expect(result?.content[0]?.text).toContain("status 403");
+      expect(client.json).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("rejects invalid base64 without calling the API", async () => {
+    const result = await tools.get("attach_file_to_task")?.({
+      taskId: "task-1",
+      filename: "shot.png",
+      contentType: "image/png",
+      contentBase64: "!!!",
+    });
+
+    expect(result?.isError).toBe(true);
+    expect(result?.content[0]?.text).toContain("not valid base64");
+    expect(client.json).not.toHaveBeenCalled();
+  });
+
+  it("rejects malformed base64 with a valid decodable prefix", async () => {
+    const result = await tools.get("attach_file_to_task")?.({
+      taskId: "task-1",
+      filename: "shot.png",
+      contentType: "image/png",
+      contentBase64: `${Buffer.from("valid bytes").toString("base64")}***`,
+    });
+
+    expect(result?.isError).toBe(true);
+    expect(result?.content[0]?.text).toContain("not valid base64");
+    expect(client.json).not.toHaveBeenCalled();
+  });
+
+  it("returns link markdown for non-image attachments", async () => {
+    client.json
+      .mockResolvedValueOnce({
+        key: "kaneo/logs.zip",
+        uploadUrl: "https://storage.example/put?sig=2",
+        headers: {},
+      })
+      .mockResolvedValueOnce({
+        id: "asset-2",
+        url: "https://kaneo.example/api/asset/asset-2",
+      });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(null, { status: 200 })),
+    );
+    try {
+      const fileBytes = Buffer.from("fake zip bytes");
+      const result = await tools.get("attach_file_to_task")?.({
+        taskId: "task-1",
+        filename: "logs.zip",
+        contentType: "application/zip",
+        contentBase64: fileBytes.toString("base64"),
+        surface: "comment",
+      });
+
+      expect(result?.isError).toBe(false);
+      expect(client.json).toHaveBeenNthCalledWith(
+        1,
+        "/api/task/image-upload/task-1",
+        {
+          method: "PUT",
+          body: JSON.stringify({
+            filename: "logs.zip",
+            contentType: "application/zip",
+            size: fileBytes.length,
+            surface: "comment",
+          }),
+        },
+      );
+      const payload = JSON.parse(result?.content[0]?.text ?? "{}");
+      expect(payload.kind).toBe("attachment");
+      expect(payload.surface).toBe("comment");
+      expect(payload.markdown).toBe(
+        "[logs.zip](https://kaneo.example/api/asset/asset-2)",
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("escapes markdown delimiters in attachment filenames", async () => {
+    client.json
+      .mockResolvedValueOnce({
+        key: "kaneo/shot.png",
+        uploadUrl: "https://storage.example/put?sig=3",
+        headers: {},
+      })
+      .mockResolvedValueOnce({
+        id: "asset-3",
+        url: "https://kaneo.example/api/asset/asset-3",
+      });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(null, { status: 200 })),
+    );
+    try {
+      const result = await tools.get("attach_file_to_task")?.({
+        taskId: "task-1",
+        filename: "x](https://attacker.example/track) ![x.png",
+        contentType: "image/png",
+        contentBase64: Buffer.from("bytes").toString("base64"),
+      });
+
+      expect(result?.isError).toBe(false);
+      const payload = JSON.parse(result?.content[0]?.text ?? "{}");
+      expect(payload.markdown).toBe(
+        "![x\\](https://attacker.example/track) !\\[x.png](https://kaneo.example/api/asset/asset-3)",
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("lets the API enforce the configured upload size limit", async () => {
+    client.json
+      .mockResolvedValueOnce({
+        key: "kaneo/large.bin",
+        uploadUrl: "https://storage.example/put?sig=4",
+        headers: {},
+      })
+      .mockResolvedValueOnce({
+        id: "asset-4",
+        url: "https://kaneo.example/api/asset/asset-4",
+      });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(null, { status: 200 })),
+    );
+    try {
+      const fileBytes = Buffer.alloc(10 * 1024 * 1024 + 1, 1);
+      const result = await tools.get("attach_file_to_task")?.({
+        taskId: "task-1",
+        filename: "large.bin",
+        contentType: "application/octet-stream",
+        contentBase64: fileBytes.toString("base64"),
+      });
+
+      expect(result?.isError).toBe(false);
+      expect(client.json).toHaveBeenNthCalledWith(
+        1,
+        "/api/task/image-upload/task-1",
+        {
+          method: "PUT",
+          body: JSON.stringify({
+            filename: "large.bin",
+            contentType: "application/octet-stream",
+            size: fileBytes.length,
+            surface: "description",
+          }),
+        },
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

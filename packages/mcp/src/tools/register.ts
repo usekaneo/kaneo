@@ -5,6 +5,7 @@ import { buildFullTaskUpdateBody } from "../kaneo/task-helpers.js";
 import { errorResult, textResult } from "../utils/mcp-result.js";
 import { getCurrentUser } from "./get-current-user.js";
 import { withTaskPagination } from "./pagination.js";
+import { uploadTaskAttachment } from "./task-attachments.js";
 
 export type ToolClient = {
   readonly usingApiKey?: boolean;
@@ -392,6 +393,28 @@ export function registerTools(
         }),
       );
     },
+  );
+
+  registerTool(
+    "attach_file_to_task",
+    {
+      description:
+        "Upload a file attachment (image, archive, document, or any other file) to a task. " +
+        "Pass standard base64-encoded bytes, a filename, and a content type. Uses Kaneo's " +
+        "presigned object-storage flow; returns the private asset URL and ready-to-use " +
+        "markdown for the task description or a comment (inline image for supported image " +
+        "types, link for other files). The server's configured upload limit applies. Keep " +
+        "the base64 payload under ~750,000 characters on MCP HTTP transports, which cap " +
+        "request bodies at 1 MiB.",
+      inputSchema: z.object({
+        taskId: nonEmptyString,
+        filename: nonEmptyString,
+        contentType: nonEmptyString,
+        contentBase64: z.string().min(1),
+        surface: z.enum(["description", "comment"]).default("description"),
+      }),
+    },
+    async (args) => run(() => uploadTaskAttachment(client, args)),
   );
 
   const updateTaskSchema = z
