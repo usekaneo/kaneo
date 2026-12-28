@@ -176,6 +176,8 @@ jobs:
 
       - name: Set up workspace
         uses: ./.github/actions/setup-workspace
+        with:
+          package: ${{ startsWith(matrix.suite, 'api-') && '@kaneo/api' || matrix.suite == 'cli' && '@kaneo/cli' || '' }}
 
       - name: Run unit tests
         env:
@@ -207,6 +209,8 @@ jobs:
 
       - name: Set up workspace
         uses: ./.github/actions/setup-workspace
+        with:
+          package: "@kaneo/web"
 
       - name: Run web unit tests
         env:
@@ -227,6 +231,8 @@ jobs:
 
       - name: Set up workspace
         uses: ./.github/actions/setup-workspace
+        with:
+          package: ${{ matrix.scope == 'site' && '@kaneo/site' || '' }}
 
       - name: Build apps and packages
         if: matrix.scope == 'apps'
@@ -290,6 +296,8 @@ jobs:
 
       - name: Set up workspace
         uses: ./.github/actions/setup-workspace
+        with:
+          package: "@kaneo/api"
 
       - name: Wait for PostgreSQL
         run: |
@@ -425,6 +433,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-workspace
+        with:
+          package: "@kaneo/api"
       - name: Start disposable S3 storage
         run: |
           docker run -d --name kaneo-storage-ci \

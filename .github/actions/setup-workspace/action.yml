@@ -13,6 +13,9 @@ inputs:
   directory:
     description: Directory whose lockfile to install. Each has its own cache.
     default: "."
+  package:
+    description: Install only this package, its workspace dependencies and the root tooling.
+    default: ""
   install-args:
     description: Extra arguments for pnpm install.
     default: ""
@@ -54,9 +57,13 @@ runs:
       env:
         PRIMARY: ${{ inputs.primary }}
         DIRECTORY: ${{ inputs.directory }}
+        PACKAGE: ${{ inputs.package }}
         INSTALL_ARGS: ${{ inputs.install-args }}
       run: |
         read -ra args <<< "$INSTALL_ARGS"
+        if [[ -n "$PACKAGE" ]]; then
+          args+=(--filter=kaneo "--filter=${PACKAGE}...")
+        fi
         [[ "$PRIMARY" == true ]] || args+=(--trust-lockfile)
         pnpm --dir "$DIRECTORY" install --frozen-lockfile "${args[@]}"
 
