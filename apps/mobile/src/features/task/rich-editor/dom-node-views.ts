@@ -13,8 +13,9 @@ function resolve(serverUrl: string, src: string): string {
   return `${serverUrl.replace(/\/+$/, "")}/${src.replace(/^\/+/, "")}`;
 }
 
-function chip(label: string): HTMLSpanElement {
-  const dom = document.createElement("span");
+function chip(label: string, href?: string | null) {
+  const dom = document.createElement(href ? "a" : "span");
+  if (href) dom.setAttribute("href", href);
   dom.className = "kaneo-chip";
   dom.contentEditable = "false";
   dom.textContent = label;
@@ -30,9 +31,11 @@ export function domNodeViews(
   return {
     attachmentCard: AttachmentCard.extend({
       addNodeView() {
-        return ({ node }) => ({
-          dom: chip(String(node.attrs.filename || attachmentLabel)),
-        });
+        return ({ node }) => {
+          const label = String(node.attrs.filename || attachmentLabel);
+          const url = resolve(serverUrl, String(node.attrs.url ?? ""));
+          return { dom: chip(label, instanceAssetUrl(url, serverUrl)) };
+        };
       },
     }),
     kaneoIssueLink: KaneoIssueLink.extend({

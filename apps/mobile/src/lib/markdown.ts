@@ -45,8 +45,11 @@ export function toDisplayMarkdown(markdown: string, serverUrl: string): string {
     switch (tag) {
       case "img":
         return `![${a.alt ?? ""}](${resolveUrl(serverUrl, a.src) ?? ""})`;
-      case "kaneo-attachment":
-        return `[${a.filename ?? i18n.t("mobile:editor.attachment")}](${resolveUrl(serverUrl, a.url) ?? ""})`;
+      case "kaneo-attachment": {
+        const label = a.filename || i18n.t("mobile:editor.attachment");
+        const escaped = label.replace(/[\\[\]*_`~<>]/g, "\\$&");
+        return `[${escaped}](${resolveUrl(serverUrl, a.url) ?? ""})`;
+      }
       case "kaneo-issue-link":
         return `[${a["issue-key"] || a.url}](${a.url})`;
       case "kaneo-embed":
