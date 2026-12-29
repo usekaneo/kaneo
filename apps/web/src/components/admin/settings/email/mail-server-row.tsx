@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { deleteAdminEmailSettings } from "@/fetchers/admin/delete-admin-email-settings";
 import type { SavedAdminEmail } from "@/fetchers/admin/email-settings-types";
 import useAdminEmailMutation from "@/hooks/mutations/admin/use-admin-email-mutation";
-import { ConfirmDialog } from "./confirm-dialog";
+import { ConfirmDialog } from "../confirm-dialog";
 import { MailServerDialog } from "./mail-server-dialog";
 
 type MailServerRowProps = { saved: SavedAdminEmail | null };

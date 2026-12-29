@@ -136,7 +136,7 @@ Name | Description | Default |
 
 Name | Description | Default |
 --- | --- | --- |
-| `NOTIFICATION_SECRET_ENCRYPTION_KEY` | Required to store personal notification tokens, webhook signing secrets, and an SMTP password saved in the app. Generate a random value, keep it stable, and include it in protected configuration backups. Changing or losing it prevents decryption of existing secrets. | Unset |
+| `NOTIFICATION_SECRET_ENCRYPTION_KEY` | Required to store personal notification tokens, webhook signing secrets, and an SMTP password or GitHub App keys saved in the app. Generate a random value, keep it stable, and include it in protected configuration backups. Changing or losing it prevents decryption of existing secrets. | Unset |
 | `KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS` | Allow outbound notification destinations (ntfy, Gotify, generic webhooks), self-managed Gitea or GitLab instances, custom Telegram Bot API servers, and [import sources](/core/migrations) that resolve to private or non-routable addresses. Off by default to prevent SSRF; the `http`/`https` requirement still applies. Also lets GitLab and Telegram use plain `http`. Only enable on a trusted, isolated deployment. | `false` |
 
 ### Imports
@@ -159,6 +159,8 @@ Name | Description |
 | `GITHUB_CLIENT_SECRET` | Legacy fallback for OAuth client secret when `GITHUB_OAUTH_*` is not set.
 
 ### GitHub integration
+
+Administrators can also [create a GitHub App from Kaneo](/core/integrations/github/setup#create-the-app-from-kaneo) without these variables. They win when `GITHUB_APP_ID` is set.
 
 Repository sync and webhooks use a [GitHub App](https://docs.github.com/en/apps/creating-github-apps/about-creating-github-apps). Also configure [GitHub SSO](#github-sso) so users can link their GitHub account before connecting a repository. The account link is required even if they sign in to Kaneo another way.
 

@@ -25,7 +25,7 @@ export async function handleTaskStatusChanged(
   )
     return;
 
-  const githubApp = getGithubApp();
+  const githubApp = await getGithubApp();
   if (!githubApp) {
     return;
   }

@@ -1,5 +1,6 @@
 import { count, eq } from "drizzle-orm";
 import { integrationTable } from "../../database/schema";
+import { getSavedGithubApp } from "../../instance-github/get-saved-github-app";
 import { integrationPlugins } from "../../plugins";
 import { resolveGithubPrivateKey } from "../../plugins/github/utils/github-app";
 import { resolveFileSecret } from "../../utils/file-secret";
@@ -51,10 +52,14 @@ export async function listIntegrationProviders(
   timeoutMs: number,
 ): Promise<IntegrationProvider[]> {
   // Without the database the providers are still listed, with unknown counts.
-  const connected = await countConnectedProjects(timeoutMs);
+  const [connected, savedApp] = await Promise.all([
+    countConnectedProjects(timeoutMs),
+    getSavedGithubApp().catch(() => null),
+  ]);
 
   return integrationPlugins.map(({ type, name }) => {
-    const setup = instanceSetupStatus(type);
+    const setup =
+      type === "github" && savedApp ? "ok" : instanceSetupStatus(type);
     return {
       type,
       name,

@@ -165,6 +165,10 @@ Setting up a mail server doesn't change how people sign in. Saving any change tu
 - The host must resolve to a public address. For a private or unencrypted relay, use the [SMTP environment variables](/core/installation/environment-variables#smtp-configuration), or set `KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS=true` for a private server that supports TLS.
 - When `SMTP_HOST` and `SMTP_FROM` are set, they win and the section is locked.
 
+### GitHub
+
+Administrators can [create a GitHub App](/core/integrations/github/setup#create-the-app-from-kaneo) under **GitHub** on the same page, link their account, and choose whether people can sign in with GitHub. Only the built-in **Admin** role can see or change it. The App's keys are encrypted with `NOTIFICATION_SECRET_ENCRYPTION_KEY`. When `GITHUB_APP_ID` is set, the section is locked.
+
 ### Environment overrides
 
 Environment variables win. When `DISABLE_REGISTRATION`, `DISABLE_PASSWORD_REGISTRATION`, or `DISABLE_WORKSPACE_CREATION` is `true`, the matching setting is locked and shows which variable sets it. On a new instance, or one that never saved settings, everything behaves as before this page existed. Sign-in providers are listed on the [System](#check-system-status) page.

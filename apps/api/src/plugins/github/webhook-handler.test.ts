@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { App } from "octokit";
-import { afterEach, beforeAll, expect, it, vi } from "vite-plus/test";
-import { handleGitHubWebhook, setupWebhookHandlers } from "./webhook-handler";
+import { afterEach, expect, it, vi } from "vite-plus/test";
+import { handleGitHubWebhook } from "./webhook-handler";
 import { handleIssueStateChanged } from "./webhooks/issue-state-changed";
 
 const secret = "local-webhook-test";
@@ -15,7 +15,6 @@ vi.mock("./webhooks/issue-state-changed", () => ({
   handleIssueStateChanged: vi.fn(),
 }));
 
-beforeAll(() => setupWebhookHandlers());
 afterEach(() => {
   vi.clearAllMocks();
   vi.restoreAllMocks();

@@ -45,7 +45,7 @@ async function createTaskIssue(
   event: TaskCreatedEvent,
   context: PluginContext,
 ): Promise<void> {
-  const githubApp = getGithubApp();
+  const githubApp = await getGithubApp();
   if (!githubApp) {
     return;
   }

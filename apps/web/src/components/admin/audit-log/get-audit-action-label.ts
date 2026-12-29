@@ -57,6 +57,18 @@ const ACTION_LABEL_KEYS = new Map([
     "settings:adminAuditLog.actions.instanceSettingsUpdated",
   ],
   [
+    "instance.github_app_created",
+    "settings:adminAuditLog.actions.instanceGithubAppCreated",
+  ],
+  [
+    "instance.github_app_removed",
+    "settings:adminAuditLog.actions.instanceGithubAppRemoved",
+  ],
+  [
+    "instance.github_sign_in_updated",
+    "settings:adminAuditLog.actions.instanceGithubSignInUpdated",
+  ],
+  [
     "instance.email_updated",
     "settings:adminAuditLog.actions.instanceEmailUpdated",
   ],

@@ -13,7 +13,7 @@ const SEARCH_MAX_LIST_CALLS = 10;
 const SEARCH_MATCH_TARGET = 20;
 const PERMISSION_CHECK_CONCURRENCY = 4;
 
-type GithubApp = NonNullable<ReturnType<typeof getGithubApp>>;
+type GithubApp = NonNullable<Awaited<ReturnType<typeof getGithubApp>>>;
 type ListedInstallation = Awaited<
   ReturnType<GithubApp["octokit"]["rest"]["apps"]["listInstallations"]>
 >["data"][number];
@@ -152,7 +152,7 @@ async function listUserRepositories(
   search?: string,
 ) {
   const account = await getGithubAccount(userId);
-  const app = getGithubApp(true);
+  const app = await getGithubApp(true);
   if (!app)
     throw new HTTPException(503, {
       message: "GitHub integration is unavailable",

@@ -31,7 +31,7 @@ export async function handleTaskDescriptionChanged(
   )
     return;
 
-  const githubApp = getGithubApp();
+  const githubApp = await getGithubApp();
   if (!githubApp) {
     return;
   }

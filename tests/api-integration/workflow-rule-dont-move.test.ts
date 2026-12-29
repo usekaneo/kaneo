@@ -43,7 +43,7 @@ vi.mock("../../apps/api/src/plugins/github/utils/github-app", () => ({
       },
     },
   }),
-  getGithubApp: async () => null,
+  getGithubApp: async () => ({}),
 }));
 
 vi.mock("../../apps/api/src/plugins/gitea/utils/gitea-api", () => ({

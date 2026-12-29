@@ -7158,6 +7158,94 @@
           "saved"
         ]
       },
+      "GitHubAppSettings": {
+        "type": "object",
+        "properties": {
+          "lockedByEnv": {
+            "type": "boolean",
+            "description": "True when `GITHUB_APP_ID` is set. It wins over a saved App."
+          },
+          "signInLockedByEnv": {
+            "type": "boolean",
+            "description": "True when environment variables set GitHub sign-in."
+          },
+          "publicUrl": {
+            "type": "boolean",
+            "description": "False when GitHub can't reach this instance's address, so an App can't be created."
+          },
+          "connectedProjects": {
+            "type": "number",
+            "description": "Projects that stop syncing without the App."
+          },
+          "githubOnlyUsers": {
+            "type": "number",
+            "description": "People with no password and no other sign-in provider."
+          },
+          "app": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "owner": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "installUrl": {
+                "type": "string"
+              },
+              "signInEnabled": {
+                "type": "boolean"
+              },
+              "accountLinked": {
+                "type": "boolean",
+                "description": "Whether the caller has linked their GitHub account with this App, which sign-in needs first."
+              },
+              "createdAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "owner",
+              "url",
+              "installUrl",
+              "signInEnabled",
+              "accountLinked",
+              "createdAt"
+            ]
+          }
+        },
+        "required": [
+          "lockedByEnv",
+          "signInLockedByEnv",
+          "publicUrl",
+          "connectedProjects",
+          "githubOnlyUsers",
+          "app"
+        ]
+      },
+      "GitHubAppSetup": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Submit `manifest` to this GitHub page as a form POST."
+          },
+          "manifest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "manifest"
+        ]
+      },
       "InstanceWebhookList": {
         "type": "object",
         "properties": {
@@ -31023,6 +31111,359 @@
           },
           "409": {
             "description": "No successful test email (code SMTP_TEST_REQUIRED), or an environment variable decides this (code SETTING_LOCKED_BY_ENV)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/admin/github-app": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "getInstanceGitHubApp",
+        "summary": "Get the GitHub App",
+        "description": "Read the App created from Kaneo, without its credentials, and what depends on it. Requires the built-in administrator role. API keys are rejected.",
+        "responses": {
+          "200": {
+            "description": "GitHub App settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubAppSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is not an administrator or used an API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "deleteInstanceGitHubApp",
+        "summary": "Remove the GitHub App",
+        "description": "Delete the saved App and its credentials. Connected projects keep their links and stop syncing. The App stays on GitHub until someone deletes it there. Requires the built-in administrator role. API keys are rejected.",
+        "responses": {
+          "200": {
+            "description": "GitHub App settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubAppSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is not an administrator or used an API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/admin/github-app/setup": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "startInstanceGitHubAppSetup",
+        "summary": "Start creating a GitHub App",
+        "description": "Returns a form to submit to GitHub, where the administrator confirms the new App. The request works once, for this session, within an hour. Requires the built-in administrator role. API keys are rejected.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "organization": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[a-z\\d](?:-?[a-z\\d]){0,38}$/i",
+                    "description": "The GitHub organization that will own the App, or null for the administrator's personal account."
+                  },
+                  "allowOtherAccounts": {
+                    "type": "boolean",
+                    "description": "True lets other GitHub accounts install the App. False limits it to the owner."
+                  }
+                },
+                "required": [
+                  "organization",
+                  "allowOtherAccounts"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The form to submit to GitHub",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubAppSetup"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid organization name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is not an administrator or used an API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An App exists (code GITHUB_APP_EXISTS), the instance has no public address (code PUBLIC_URL_REQUIRED), environment variables set the App (code SETTING_LOCKED_BY_ENV), or secrets can't be stored (code ENCRYPTION_KEY_MISSING)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/admin/github-app/setup/finish": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "finishInstanceGitHubAppSetup",
+        "summary": "Finish creating a GitHub App",
+        "description": "Trades the code GitHub returned for the App's credentials and saves them encrypted. GitHub sign-in stays off. Requires the built-in administrator role. API keys are rejected.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{1,200}$"
+                  },
+                  "state": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{20,200}$"
+                  }
+                },
+                "required": [
+                  "code",
+                  "state"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "GitHub App settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubAppSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was used, expired, or started elsewhere",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is not an administrator or used an API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An App exists or environment variables set it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          },
+          "502": {
+            "description": "GitHub did not return the App",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/github-app/sign-in": {
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "updateInstanceGitHubSignIn",
+        "summary": "Turn GitHub sign-in on or off",
+        "description": "Offer GitHub on the sign-in page. The caller must first link their own GitHub account with the current App. Requires the built-in administrator role. API keys are rejected.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "GitHub App settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubAppSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is not an administrator or used an API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The caller has not linked their account (code GITHUB_LINK_REQUIRED), the App changed, or environment variables decide this",
             "content": {
               "application/json": {
                 "schema": {

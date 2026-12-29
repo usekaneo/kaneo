@@ -4,7 +4,7 @@ import type { SavedAdminEmail } from "@/fetchers/admin/email-settings-types";
 import { updateAdminEmailCodeSignIn } from "@/fetchers/admin/update-admin-email-code-sign-in";
 import useAdminEmailMutation from "@/hooks/mutations/admin/use-admin-email-mutation";
 import { SettingSwitchRow } from "../setting-switch-row";
-import { ConfirmDialog } from "./confirm-dialog";
+import { ConfirmDialog } from "../confirm-dialog";
 
 type CodeSignInRowProps = {
   saved: SavedAdminEmail;

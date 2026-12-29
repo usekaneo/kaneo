@@ -3,9 +3,11 @@ title: "Connect a GitHub repository"
 description: "Add the app credentials, connect a project, and verify synchronization."
 ---
 
-First [create and install a GitHub App](/core/integrations/github/setup). Repository sync uses the App credentials below, but each user who connects a repository must also link a GitHub account. That account link uses the separate [GitHub OAuth settings](/core/social-providers/github); configure them even if those users sign in to Kaneo with another method.
+First [create and install a GitHub App](/core/integrations/github/setup). If an administrator created it from Kaneo, go straight to [Connect the project](#connect-the-project).
 
 ## Add the instance credentials
+
+Only for a GitHub App set up with environment variables. Each user who connects a repository must also link a GitHub account, which then uses the separate [GitHub OAuth settings](/core/social-providers/github).
 
 For the bundled Compose deployment, add these values to `.env`:
 

@@ -11,11 +11,13 @@ Open [GitHub App installations](https://github.com/settings/installations) and c
 
 Confirm the owner and repository name in Kaneo. An organization owner may need to approve the installation or permission changes.
 
-## Kaneo asks an administrator to enable GitHub sign-in
+## Kaneo asks for an administrator to set up GitHub
 
-Repository verification requires a linked GitHub account, even when the user normally signs in with another provider. Set both `GITHUB_OAUTH_CLIENT_ID` and `GITHUB_OAUTH_CLIENT_SECRET` using the [GitHub OAuth setup](/core/social-providers/github), recreate Kaneo, and then use the account-link action in the GitHub integration settings. The GitHub App ID, private key, and webhook secret alone do not enable account linking.
+Repository verification requires a linked GitHub account, even when the user normally signs in with another provider. An administrator can [create a GitHub App from Kaneo](/core/integrations/github/setup#create-the-app-from-kaneo), which covers linking. With environment variables, set both `GITHUB_OAUTH_CLIENT_ID` and `GITHUB_OAUTH_CLIENT_SECRET` using the [GitHub OAuth setup](/core/social-providers/github), recreate Kaneo, and then use the account-link action in the GitHub integration settings. The GitHub App ID, private key, and webhook secret alone do not enable account linking.
 
 ## Credentials changed, but Kaneo still fails
+
+For an App created from Kaneo, remove it under **Settings → Administration → Settings** and create a new one. The rest of this section is for environment variables.
 
 Update the instance's [GitHub environment variables](/core/installation/environment-variables#github-integration), then recreate the application container:
 

@@ -3918,6 +3918,15 @@
 								},
 								"instanceEmailCodeSignInUpdated": {
 									"type": "string"
+								},
+								"instanceGithubAppCreated": {
+									"type": "string"
+								},
+								"instanceGithubAppRemoved": {
+									"type": "string"
+								},
+								"instanceGithubSignInUpdated": {
+									"type": "string"
 								}
 							},
 							"required": [
@@ -3956,7 +3965,10 @@
 								"webhookSecretRotated",
 								"instanceEmailUpdated",
 								"instanceEmailRemoved",
-								"instanceEmailCodeSignInUpdated"
+								"instanceEmailCodeSignInUpdated",
+								"instanceGithubAppCreated",
+								"instanceGithubAppRemoved",
+								"instanceGithubSignInUpdated"
 							]
 						},
 						"fields": {
@@ -12111,6 +12123,150 @@
 						"passwordKept",
 						"fields"
 					]
+				},
+				"adminGithub": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"title": {
+							"type": "string"
+						},
+						"loadError": {
+							"type": "string"
+						},
+						"app": {
+							"type": "string"
+						},
+						"notSetUp": {
+							"type": "string"
+						},
+						"needsPublicUrl": {
+							"type": "string"
+						},
+						"create": {
+							"type": "string"
+						},
+						"createDescription": {
+							"type": "string"
+						},
+						"organization": {
+							"type": "string"
+						},
+						"personalAccount": {
+							"type": "string"
+						},
+						"allowOtherAccounts": {
+							"type": "string"
+						},
+						"continue": {
+							"type": "string"
+						},
+						"install": {
+							"type": "string"
+						},
+						"remove": {
+							"type": "string"
+						},
+						"removeTitle": {
+							"type": "string"
+						},
+						"removeProjects_one": {
+							"type": "string"
+						},
+						"removeProjects_zero": {
+							"type": "string"
+						},
+						"removeProjects_two": {
+							"type": "string"
+						},
+						"removeProjects_few": {
+							"type": "string"
+						},
+						"removeProjects_many": {
+							"type": "string"
+						},
+						"removeProjects_other": {
+							"type": "string"
+						},
+						"removeOnGithub": {
+							"type": "string"
+						},
+						"yourAccount": {
+							"type": "string"
+						},
+						"linkDescription": {
+							"type": "string"
+						},
+						"signIn": {
+							"type": "string"
+						},
+						"signInDescription": {
+							"type": "string"
+						},
+						"signInNeedsLink": {
+							"type": "string"
+						},
+						"signInOffTitle": {
+							"type": "string"
+						},
+						"githubOnlyUsers_one": {
+							"type": "string"
+						},
+						"githubOnlyUsers_zero": {
+							"type": "string"
+						},
+						"githubOnlyUsers_two": {
+							"type": "string"
+						},
+						"githubOnlyUsers_few": {
+							"type": "string"
+						},
+						"githubOnlyUsers_many": {
+							"type": "string"
+						},
+						"githubOnlyUsers_other": {
+							"type": "string"
+						},
+						"turnOff": {
+							"type": "string"
+						},
+						"finishing": {
+							"type": "string"
+						},
+						"setupIncomplete": {
+							"type": "string"
+						},
+						"backToSettings": {
+							"type": "string"
+						}
+					},
+					"required": [
+						"title",
+						"loadError",
+						"app",
+						"notSetUp",
+						"needsPublicUrl",
+						"create",
+						"createDescription",
+						"organization",
+						"personalAccount",
+						"allowOtherAccounts",
+						"continue",
+						"install",
+						"remove",
+						"removeTitle",
+						"removeOnGithub",
+						"yourAccount",
+						"linkDescription",
+						"signIn",
+						"signInDescription",
+						"signInNeedsLink",
+						"signInOffTitle",
+						"turnOff",
+						"finishing",
+						"setupIncomplete",
+						"backToSettings"
+					]
 				}
 			},
 			"required": [
@@ -12173,7 +12329,8 @@
 				"adminRoles",
 				"adminSettings",
 				"adminWebhooks",
-				"adminEmail"
+				"adminEmail",
+				"adminGithub"
 			]
 		},
 		"navigation": {

@@ -1,7 +1,14 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
 import { probeStorage } from "../../apps/api/src/admin/system/probe-storage";
 import { newSigningSecret } from "../../apps/api/src/admin/webhooks/new-signing-secret";
 import {
@@ -17,6 +24,10 @@ import { getStorageConfig } from "../../apps/api/src/storage/s3";
 import getSettings from "../../apps/api/src/utils/get-settings";
 import { getGithubSsoOAuthCredentials } from "../../apps/api/src/utils/github-sso-env";
 import { verifyTurnstile } from "../../apps/api/src/utils/verify-turnstile";
+
+vi.mock("../../apps/api/src/instance-github/get-saved-github-app", () => ({
+  getSavedGithubApp: async () => null,
+}));
 
 const secretNames = [
   "GITHUB_PRIVATE_KEY",
@@ -153,10 +164,10 @@ describe("secrets read from _FILE variables", () => {
     expect(creemWebhookSecret()).toBe("creem-webhook");
   });
 
-  it("skips GitHub App secret files when the app is not configured", () => {
+  it("skips GitHub App secret files when the app is not configured", async () => {
     missingSecretFile("GITHUB_PRIVATE_KEY");
     missingSecretFile("GITHUB_WEBHOOK_SECRET");
-    expect(getGithubApp()).toBeNull();
+    expect(await getGithubApp()).toBeNull();
   });
 
   it("skips a GitHub sign-in secret file whose client ID is unset", () => {

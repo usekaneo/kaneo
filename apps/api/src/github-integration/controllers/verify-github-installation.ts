@@ -1,4 +1,5 @@
 import { HTTPException } from "hono/http-exception";
+import { getGithubAppSlug } from "../../instance-github/get-github-app-slug";
 import { getGithubApp } from "../../plugins/github/utils/github-app";
 
 type VerificationResult = {
@@ -19,15 +20,16 @@ function isGithubNotFound(error: unknown): boolean {
   return status === 404;
 }
 
-function appInstallUrl(): string | undefined {
-  return process.env.GITHUB_APP_NAME
-    ? `https://github.com/apps/${process.env.GITHUB_APP_NAME}`
-    : undefined;
+function appInstallUrl(slug: string | null): string | undefined {
+  return slug ? `https://github.com/apps/${slug}` : undefined;
 }
 
-function newInstallUrl(targetId?: number): string | undefined {
-  if (!process.env.GITHUB_APP_NAME) return undefined;
-  const base = `https://github.com/apps/${process.env.GITHUB_APP_NAME}/installations/new`;
+function newInstallUrl(
+  slug: string | null,
+  targetId?: number,
+): string | undefined {
+  if (!slug) return undefined;
+  const base = `https://github.com/apps/${slug}/installations/new`;
   return typeof targetId === "number" && Number.isFinite(targetId)
     ? `${base}/permissions?target_id=${targetId}`
     : `${base}/permissions`;
@@ -44,7 +46,8 @@ async function verifyGithubInstallation({
   repositoryOwner: string;
   repositoryName: string;
 }): Promise<VerificationResult> {
-  const githubApp = getGithubApp();
+  const githubApp = await getGithubApp();
+  const slug = await getGithubAppSlug();
 
   if (!githubApp) {
     throw new HTTPException(500, {
@@ -71,8 +74,8 @@ async function verifyGithubInstallation({
         missingPermissions: [],
         message:
           "GitHub App is not installed on this repository or the repository is not accessible",
-        installationUrl: newInstallUrl(),
-        settingsUrl: appInstallUrl(),
+        installationUrl: newInstallUrl(slug),
+        settingsUrl: appInstallUrl(slug),
       };
     }
 
@@ -108,7 +111,7 @@ async function verifyGithubInstallation({
         message:
           "GitHub App is installed but the repository is no longer accessible",
         settingsUrl: settingsUrlFor(installation.id),
-        installationUrl: appInstallUrl(),
+        installationUrl: appInstallUrl(slug),
       };
     }
 
@@ -139,7 +142,7 @@ async function verifyGithubInstallation({
       missingPermissions,
       message: `GitHub App is installed but missing required permissions: ${missingPermissions.join(", ")}`,
       settingsUrl: settingsUrlFor(installation.id),
-      installationUrl: newInstallUrl(accountId),
+      installationUrl: newInstallUrl(slug, accountId),
     };
   }
 
@@ -154,7 +157,7 @@ async function verifyGithubInstallation({
     message:
       "GitHub App is properly installed and has all required permissions",
     settingsUrl: settingsUrlFor(installation.id),
-    installationUrl: newInstallUrl(accountId),
+    installationUrl: newInstallUrl(slug, accountId),
   };
 }
 

@@ -14,6 +14,9 @@ const m = vi.hoisted(() => ({
   client: vi.fn(),
   repo: vi.fn(),
 }));
+vi.mock("../../../apps/api/src/instance-github/get-saved-github-app", () => ({
+  getSavedGithubApp: async () => null,
+}));
 vi.mock("../../../apps/api/src/plugins/github/utils/github-app", () => ({
   getGithubApp: m.app,
 }));

@@ -1,4 +1,5 @@
 import { getEmailStatus } from "../instance-email/get-email-status";
+import { getGithubStatus } from "../instance-github/get-github-status";
 import { getInstanceSettings } from "../instance-settings/get-instance-settings";
 import { apiRouter, createRoute, jsonResponse } from "../openapi";
 import getSettings from "../utils/get-settings";
@@ -23,7 +24,11 @@ const getConfigRoute = createRoute({
 const config = apiRouter().openapi(getConfigRoute, async (c) =>
   c.json(
     getSettings(
-      ...(await Promise.all([getInstanceSettings(), getEmailStatus()])),
+      ...(await Promise.all([
+        getInstanceSettings(),
+        getEmailStatus(),
+        getGithubStatus(),
+      ])),
     ),
     200,
   ),

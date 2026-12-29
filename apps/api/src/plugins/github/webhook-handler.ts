@@ -1,3 +1,5 @@
+import type { App } from "octokit";
+import { invalidateSavedGithubApp } from "../../instance-github/get-saved-github-app";
 import { getGithubApp } from "./utils/github-app";
 import { handleIssueStateChanged } from "./webhooks/issue-state-changed";
 import { handleIssueCommentCreated } from "./webhooks/issue-comment-created";
@@ -15,13 +17,16 @@ export async function handleGitHubWebhook(
   eventName: string,
   deliveryId: string,
 ): Promise<{ success: boolean; error?: string }> {
-  const githubApp = getGithubApp();
+  // Reads past the cache, so a removed App stops being trusted at once.
+  invalidateSavedGithubApp();
+  const githubApp = await getGithubApp();
 
   if (!githubApp) {
     console.error("[GitHub Webhook] GitHub App not configured");
     return { success: false, error: "GitHub integration not configured" };
   }
 
+  registerWebhookHandlers(githubApp);
   try {
     await githubApp.webhooks.verifyAndReceive({
       id: deliveryId,
@@ -46,10 +51,12 @@ export async function handleGitHubWebhook(
   }
 }
 
-export function setupWebhookHandlers() {
-  const githubApp = getGithubApp();
+const registered = new WeakSet<App>();
 
-  if (!githubApp) return;
+// An administrator can create or replace the App at any time.
+function registerWebhookHandlers(githubApp: App) {
+  if (registered.has(githubApp)) return;
+  registered.add(githubApp);
 
   const { webhooks } = githubApp;
   webhooks.on("issues.opened", ({ payload }) => handleIssueOpened(payload));

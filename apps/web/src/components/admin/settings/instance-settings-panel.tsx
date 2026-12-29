@@ -7,6 +7,7 @@ import useUpdateAdminSettings from "@/hooks/mutations/admin/use-update-admin-set
 import useAdminSettings from "@/hooks/queries/admin/use-admin-settings";
 import { EmailSection } from "./email/email-section";
 import { GeneralSection } from "./general-section";
+import { GithubSection } from "./github/github-section";
 import { IntegrationsSection } from "./integrations-section";
 import { RegistrationSection } from "./registration-section";
 import { WorkspacesSection } from "./workspaces-section";
@@ -40,6 +41,7 @@ function InstanceSettingsPanel() {
           <GeneralSection {...sectionProps} />
           <RegistrationSection {...sectionProps} />
           <EmailSection />
+          <GithubSection />
           <WorkspacesSection {...sectionProps} />
           <IntegrationsSection {...sectionProps} />
         </>

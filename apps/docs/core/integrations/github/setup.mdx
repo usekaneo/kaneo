@@ -3,11 +3,37 @@ title: Set up the GitHub integration
 description: Sync GitHub issues, comments, and pull requests with Kaneo projects by creating a GitHub App for your self-hosted instance.
 ---
 
+Kaneo connects to GitHub through a GitHub App that belongs to you. An administrator creates it from Kaneo in a few clicks, without a restart.
+
+## Create the App from Kaneo
+
+You need the built-in **Admin** role, and your Kaneo address must be public so GitHub can send updates to it.
+
+1. Open **Settings → Administration → Settings** and select **Create GitHub App** under **GitHub**.
+2. Enter the GitHub organization that will own the App, or leave it empty for your personal account. Turn on **Let other GitHub accounts install it** if your repositories belong to several accounts or organizations.
+3. Select **Continue to GitHub** and confirm the App there. GitHub sends you back, and Kaneo saves the App's keys encrypted.
+4. Select **Install on repositories** and choose the repositories to connect.
+5. [Connect a project](/core/integrations/github/configuration#connect-the-project).
+
+The App can read code, pull requests, and repository details, and read and write issues. It also covers linking GitHub accounts, so you don't need a separate OAuth App.
+
+Each setup works once, for the administrator who started it, within an hour. If something interrupts it, start again and delete the unused App in your [GitHub settings](https://github.com/settings/apps).
+
+### Let people sign in with GitHub
+
+Creating the App doesn't change who can sign in. To offer GitHub on the sign-in page, link your own GitHub account in the same section, then turn on **Sign in with GitHub**. While registration is open, anyone with a GitHub account can join.
+
+### Remove the App
+
+Connected projects keep their task links and stop syncing. Kaneo shows how many projects and people are affected first. A new App needs to be installed again, and each project reconnected. Delete the old App on GitHub yourself.
+
+## Set up with environment variables
+
 A self-hosted Kaneo instance uses a GitHub App for repository sync. Create the app once, install it on the repositories you need, then [connect each Kaneo project](/core/integrations/github/configuration).
 
 GitHub App credentials authenticate repository sync. Connecting a repository also requires the Kaneo user to link their GitHub account, which uses a separate OAuth App. Configure the [GitHub OAuth settings](/core/social-providers/github) even when users sign in to Kaneo with another method; otherwise the account-linking action is unavailable.
 
-## 1. Register the app
+### 1. Register the app
 
 Open [GitHub Developer Settings](https://github.com/settings/apps) and choose **New GitHub App**.
 
@@ -20,7 +46,7 @@ Open [GitHub Developer Settings](https://github.com/settings/apps) and choose **
 
 Keep webhooks active. GitHub must be able to reach the endpoint without signing in to your reverse proxy. Use your actual public API origin if you host it separately.
 
-## 2. Set permissions and events
+### 2. Set permissions and events
 
 Use these repository permissions:
 
@@ -35,19 +61,19 @@ Subscribe to **Issues**, **Issue comments**, **Pull requests**, and **Push**. If
 
 Create the app. GitHub’s [app registration guide](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app) explains the remaining platform settings.
 
-## 3. Save the credentials
+### 3. Save the credentials
 
 On the app’s settings page, record its **App ID** and app slug. Generate and download a private key from **Private keys**. Keep the webhook secret you chose earlier.
 
 Kaneo’s repository sync needs the App ID, private key, and webhook secret. These App credentials are different from the OAuth Client ID and Client Secret used to link a user’s GitHub account. Both pieces are required to connect a project: the App credentials authenticate sync, and the OAuth settings enable the account link checked during repository verification.
 
-## 4. Install on your repositories
+### 4. Install on your repositories
 
 Choose **Install App**, select your GitHub account or organization, and select the repositories to connect. You can change that selection later under [GitHub App installations](https://github.com/settings/installations).
 
 An organization may require an owner to approve the installation or permission changes. Finish that approval before verifying access in Kaneo.
 
-## 5. Connect Kaneo
+### 5. Connect Kaneo
 
 Follow [Connect a GitHub repository](/core/integrations/github/configuration) to add the instance credentials, connect a project, and import issues.
 

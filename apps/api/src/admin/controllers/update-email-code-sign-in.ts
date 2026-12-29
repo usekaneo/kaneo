@@ -6,9 +6,9 @@ import { ApiError } from "../../errors/api-error";
 import { invalidateSavedEmail } from "../../instance-email/get-saved-email";
 import { isCodeSignInDisabledByEnv } from "../../instance-email/is-code-sign-in-disabled-by-env";
 import { INSTANCE_EMAIL_ID } from "../../instance-email/read-saved-email";
+import { settingLockedError } from "../setting-locked-error";
 import type { AdminAuditRequest } from "../audit/admin-audit-request";
 import { recordAdminAction } from "../audit/record-admin-action";
-import { emailLockedError } from "../email/email-locked-error";
 import { readEmailSettings } from "../email/read-email-settings";
 
 async function updateEmailCodeSignIn(
@@ -16,7 +16,7 @@ async function updateEmailCodeSignIn(
   audit: AdminAuditRequest,
 ) {
   if (isSmtpConfigured() || isCodeSignInDisabledByEnv()) {
-    throw emailLockedError();
+    throw settingLockedError();
   }
   await db.transaction(async (tx) => {
     const [updated] = await tx

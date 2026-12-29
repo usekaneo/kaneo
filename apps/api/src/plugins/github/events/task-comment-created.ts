@@ -22,7 +22,7 @@ export async function handleTaskCommentCreated(
   )
     return;
 
-  const githubApp = getGithubApp();
+  const githubApp = await getGithubApp();
   if (!githubApp) {
     return;
   }

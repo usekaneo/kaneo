@@ -18,7 +18,8 @@ import {
   validateGitHubConfig,
 } from "../plugins/github/config";
 import { handleGitHubWebhook } from "../plugins/github/webhook-handler";
-import { isGithubSsoConfigured } from "../utils/github-sso-env";
+import { getGithubAppSlug } from "../instance-github/get-github-app-slug";
+import { getGithubStatus } from "../instance-github/get-github-status";
 import { requireUserSession } from "../utils/require-user-session";
 import { requireWorkspacePermission } from "../utils/require-workspace-permission";
 import { workspaceAccess } from "../utils/workspace-access-middleware";
@@ -269,9 +270,9 @@ const githubIntegration = apiRouter<BaseVariables & { workspaceId: string }>()
     });
     return c.json(
       {
-        appName: process.env.GITHUB_APP_NAME || null,
+        appName: await getGithubAppSlug(),
         accountConnected: Boolean(account),
-        accountLinkingAvailable: isGithubSsoConfigured(),
+        accountLinkingAvailable: (await getGithubStatus()).linking,
       },
       200,
     );

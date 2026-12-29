@@ -12,7 +12,7 @@ export async function verifyRepositoryOwner(
 ) {
   const account = await getGithubAccount(userId);
   const accountId = Number(account.accountId);
-  const app = getGithubApp();
+  const app = await getGithubApp();
   if (!app)
     throw new HTTPException(503, {
       message: "GitHub integration is unavailable",

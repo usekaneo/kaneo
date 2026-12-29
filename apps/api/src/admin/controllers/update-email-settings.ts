@@ -10,10 +10,10 @@ import {
   type SavedEmail,
 } from "../../instance-email/read-saved-email";
 import { decryptSecret } from "../../notification-preferences/secrets";
+import { settingLockedError } from "../setting-locked-error";
 import type { AdminAuditRequest } from "../audit/admin-audit-request";
 import { recordAdminAction } from "../audit/record-admin-action";
 import { assertMailServerWorks } from "../email/assert-mail-server-works";
-import { emailLockedError } from "../email/email-locked-error";
 import { encryptSmtpPassword } from "../email/encrypt-smtp-password";
 import { readEmailSettings } from "../email/read-email-settings";
 import type { UpdateEmailInput } from "../email/schema";
@@ -46,7 +46,7 @@ async function updateEmailSettings(
   input: UpdateEmailInput,
   audit: AdminAuditRequest,
 ) {
-  if (isSmtpConfigured()) throw emailLockedError();
+  if (isSmtpConfigured()) throw settingLockedError();
   if (input.password !== undefined && input.username === null) {
     throw new ApiError(400, {
       code: "SMTP_USERNAME_REQUIRED",

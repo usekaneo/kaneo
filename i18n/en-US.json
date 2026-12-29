@@ -995,7 +995,10 @@
 				"webhookSecretRotated": "Rotated webhook secret",
 				"instanceEmailUpdated": "Updated email settings",
 				"instanceEmailRemoved": "Removed email settings",
-				"instanceEmailCodeSignInUpdated": "Changed email code sign-in"
+				"instanceEmailCodeSignInUpdated": "Changed email code sign-in",
+				"instanceGithubAppCreated": "Added a GitHub App",
+				"instanceGithubAppRemoved": "Removed the GitHub App",
+				"instanceGithubSignInUpdated": "Changed GitHub sign-in"
 			},
 			"fields": {
 				"name": "name",
@@ -2131,7 +2134,7 @@
 			"importSectionHint": "Import the repository's open issues as tasks.",
 			"importDisabledHint": "Reconnect the repository to enable importing.",
 			"accountVerificationHint": "Connect your GitHub account to verify that you administer this repository.",
-			"enableGithubSignInHint": "Ask your instance administrator to enable GitHub sign-in.",
+			"enableGithubSignInHint": "Ask an administrator to set up GitHub in Administration settings.",
 			"reverifyHint": "Reconnect this repository to verify access and resume synchronization.",
 			"resumeImport": "Resume import",
 			"importPaused": "This import has saved progress. You can resume it.",
@@ -2965,6 +2968,37 @@
 				"password": "Password",
 				"from": "Sender address"
 			}
+		},
+		"adminGithub": {
+			"title": "GitHub",
+			"loadError": "Couldn't load GitHub settings.",
+			"app": "GitHub App",
+			"notSetUp": "Lets projects sync issues and pull requests with GitHub.",
+			"needsPublicUrl": "GitHub can't reach this instance. It needs a public address first.",
+			"create": "Create GitHub App",
+			"createDescription": "GitHub asks you to confirm the App, then sends you back here. Kaneo saves its keys for you.",
+			"organization": "GitHub organization",
+			"personalAccount": "Leave empty for your personal account",
+			"allowOtherAccounts": "Let other GitHub accounts install it",
+			"continue": "Continue to GitHub",
+			"install": "Install on repositories",
+			"remove": "Remove",
+			"removeTitle": "Remove the GitHub App?",
+			"removeProjects_one": "{{count}} connected project stops syncing and keeps its links.",
+			"removeProjects_other": "{{count}} connected projects stop syncing and keep their links.",
+			"removeOnGithub": "The App stays on GitHub until you delete it there.",
+			"yourAccount": "Your GitHub account",
+			"linkDescription": "Link it to check that the App works.",
+			"signIn": "Sign in with GitHub",
+			"signInDescription": "While registration is open, anyone with a GitHub account can join.",
+			"signInNeedsLink": "Link your GitHub account first",
+			"signInOffTitle": "Turn off GitHub sign-in?",
+			"githubOnlyUsers_one": "{{count}} person has no other way to sign in. They need a password from Forgot password.",
+			"githubOnlyUsers_other": "{{count}} people have no other way to sign in. They need a password from Forgot password.",
+			"turnOff": "Turn off",
+			"finishing": "Saving the GitHub App…",
+			"setupIncomplete": "GitHub didn't send everything needed. Start again from Settings.",
+			"backToSettings": "Back to Settings"
 		}
 	},
 	"navigation": {

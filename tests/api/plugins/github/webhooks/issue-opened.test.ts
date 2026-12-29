@@ -28,6 +28,12 @@ vi.mock("../../../../../apps/api/src/database", () => ({
 vi.mock("../../../../../apps/api/src/events", () => ({
   publishEvent: vi.fn(),
 }));
+vi.mock(
+  "../../../../../apps/api/src/instance-github/get-github-app-slug",
+  () => ({
+    getGithubAppSlug: async () => null,
+  }),
+);
 vi.mock("../../../../../apps/api/src/plugins/github/utils/github-app", () => ({
   getGithubApp: () => ({}),
 }));

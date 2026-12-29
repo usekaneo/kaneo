@@ -2586,7 +2586,10 @@
 				"webhookUpdated": "更新了 Webhook",
 				"instanceEmailCodeSignInUpdated": "Changed email code sign-in",
 				"instanceEmailRemoved": "Removed email settings",
-				"instanceEmailUpdated": "Updated email settings"
+				"instanceEmailUpdated": "Updated email settings",
+				"instanceGithubAppCreated": "Added a GitHub App",
+				"instanceGithubAppRemoved": "Removed the GitHub App",
+				"instanceGithubSignInUpdated": "Changed GitHub sign-in"
 			},
 			"categories": {
 				"all": "所有操作",
@@ -2965,6 +2968,35 @@
 			"setUp": "Set up",
 			"tested": "Last accepted {{date}}",
 			"title": "Email"
+		},
+		"adminGithub": {
+			"allowOtherAccounts": "Let other GitHub accounts install it",
+			"app": "GitHub App",
+			"backToSettings": "Back to Settings",
+			"continue": "Continue to GitHub",
+			"create": "Create GitHub App",
+			"createDescription": "GitHub asks you to confirm the App, then sends you back here. Kaneo saves its keys for you.",
+			"finishing": "Saving the GitHub App…",
+			"githubOnlyUsers_other": "{{count}} people have no other way to sign in. They need a password from Forgot password.",
+			"install": "Install on repositories",
+			"linkDescription": "Link it to check that the App works.",
+			"loadError": "Couldn't load GitHub settings.",
+			"needsPublicUrl": "GitHub can't reach this instance. It needs a public address first.",
+			"notSetUp": "Lets projects sync issues and pull requests with GitHub.",
+			"organization": "GitHub organization",
+			"personalAccount": "Leave empty for your personal account",
+			"remove": "Remove",
+			"removeOnGithub": "The App stays on GitHub until you delete it there.",
+			"removeProjects_other": "{{count}} connected projects stop syncing and keep their links.",
+			"removeTitle": "Remove the GitHub App?",
+			"setupIncomplete": "GitHub didn't send everything needed. Start again from Settings.",
+			"signIn": "Sign in with GitHub",
+			"signInDescription": "While registration is open, anyone with a GitHub account can join.",
+			"signInNeedsLink": "Link your GitHub account first",
+			"signInOffTitle": "Turn off GitHub sign-in?",
+			"title": "GitHub",
+			"turnOff": "Turn off",
+			"yourAccount": "Your GitHub account"
 		}
 	},
 	"navigation": {

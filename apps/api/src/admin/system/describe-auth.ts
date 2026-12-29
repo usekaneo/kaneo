@@ -1,4 +1,5 @@
 import { isSmtpConfigured } from "@kaneo/email";
+import type { GithubStatus } from "../../instance-github/get-github-status";
 import type { EmailStatus } from "../../instance-email/get-email-status";
 import {
   DEFAULT_STORED_SETTINGS,
@@ -6,7 +7,10 @@ import {
   resolveInstanceSettings,
 } from "../../instance-settings/resolve-instance-settings";
 import { resolveFileSecret } from "../../utils/file-secret";
-import { getGithubSsoOAuthCredentials } from "../../utils/github-sso-env";
+import {
+  getGithubSsoOAuthCredentials,
+  isGithubSsoConfigured,
+} from "../../utils/github-sso-env";
 import { credentialSetStatus } from "./credential-set-status";
 import type { ServiceStatus } from "./service-status";
 
@@ -69,6 +73,7 @@ export function describeAuth(
     codeSignIn: true,
     passwordFallback: false,
   },
+  github: Pick<GithubStatus, "signIn"> = { signIn: isGithubSsoConfigured() },
 ) {
   const disableLoginForm = process.env.DISABLE_LOGIN_FORM === "true";
   const disableRegistration = !instance.registrationEnabled;
@@ -78,7 +83,7 @@ export function describeAuth(
       id: "github",
       name: "GitHub",
       // Same resolution as sign-in, so a mixed pair isn't shown as usable.
-      status: githubStatus(),
+      status: github.signIn ? "ok" : githubStatus(),
     },
     {
       id: "google",

@@ -1,6 +1,9 @@
 import * as Sentry from "@sentry/node";
 import { config } from "dotenv-mono";
 import { App, Octokit } from "octokit";
+import { getSavedGithubApp } from "../../../instance-github/get-saved-github-app";
+import { isGithubAppSetByEnv } from "../../../instance-github/is-github-app-set-by-env";
+import { decryptSecret } from "../../../notification-preferences/secrets";
 import { boundedGithubFetch } from "../../../utils/bounded-github-fetch";
 import { resolveFileSecret } from "../../../utils/file-secret";
 import { type GitHubConfig, hasVerifiedGitHubBinding } from "../config";
@@ -32,23 +35,11 @@ export function resolveGithubPrivateKey(): string {
   return raw;
 }
 
-export function getGithubApp(boundedImport = false): App | null {
-  const existing = boundedImport ? githubImportAppInstance : githubAppInstance;
-  if (existing) {
-    return existing;
-  }
-
-  if (!process.env.GITHUB_APP_ID?.trim()) {
-    return null;
-  }
-
-  const privateKey = resolveGithubPrivateKey();
-  const webhookSecret = resolveFileSecret("GITHUB_WEBHOOK_SECRET");
-  if (!webhookSecret || !privateKey) {
-    return null;
-  }
-
-  const app = new App({
+function createGithubApp(
+  credentials: { appId: string; privateKey: string; webhookSecret: string },
+  boundedImport: boolean,
+): App {
+  return new App({
     ...(boundedImport
       ? {
           Octokit: Octokit.defaults({
@@ -58,23 +49,71 @@ export function getGithubApp(boundedImport = false): App | null {
           }),
         }
       : {}),
-    appId: process.env.GITHUB_APP_ID ?? "",
-    privateKey,
-    webhooks: {
-      secret: webhookSecret,
-    },
+    appId: credentials.appId,
+    privateKey: credentials.privateKey,
+    webhooks: { secret: credentials.webhookSecret },
   });
+}
 
+function getEnvironmentApp(boundedImport: boolean): App | null {
+  const existing = boundedImport ? githubImportAppInstance : githubAppInstance;
+  if (existing) return existing;
+
+  const privateKey = resolveGithubPrivateKey();
+  const webhookSecret = resolveFileSecret("GITHUB_WEBHOOK_SECRET");
+  if (!webhookSecret || !privateKey) return null;
+
+  const app = createGithubApp(
+    { appId: process.env.GITHUB_APP_ID ?? "", privateKey, webhookSecret },
+    boundedImport,
+  );
   if (boundedImport) githubImportAppInstance = app;
   else githubAppInstance = app;
   return app;
+}
+
+type SavedInstances = { appId: string; app?: App; importApp?: App };
+let savedInstances: SavedInstances | null = null;
+
+async function getSavedApp(boundedImport: boolean): Promise<App | null> {
+  const saved = await getSavedGithubApp();
+  if (!saved) return null;
+  // GitHub never reuses an App ID, so it identifies the credentials.
+  if (savedInstances?.appId !== saved.appId) {
+    savedInstances = { appId: saved.appId };
+  }
+  const key = boundedImport ? "importApp" : "app";
+  const existing = savedInstances[key];
+  if (existing) return existing;
+  try {
+    const app = createGithubApp(
+      {
+        appId: saved.appId,
+        privateKey: decryptSecret(saved.privateKeyEncrypted) ?? "",
+        webhookSecret: decryptSecret(saved.webhookSecretEncrypted) ?? "",
+      },
+      boundedImport,
+    );
+    savedInstances[key] = app;
+    return app;
+  } catch {
+    console.error("The saved GitHub App credentials could not be read");
+    return null;
+  }
+}
+
+/** The environment's App wins over the one an administrator created. */
+export async function getGithubApp(boundedImport = false): Promise<App | null> {
+  return isGithubAppSetByEnv()
+    ? getEnvironmentApp(boundedImport)
+    : getSavedApp(boundedImport);
 }
 
 async function getInstallationOctokit(
   installationId: number,
   boundedImport = false,
 ) {
-  const app = getGithubApp(boundedImport);
+  const app = await getGithubApp(boundedImport);
   if (!app) {
     throw new Error("GitHub App not configured");
   }

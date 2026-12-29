@@ -67,6 +67,12 @@ import {
 import { getEmailStatus } from "./instance-email/get-email-status";
 import { isEmailConfigured } from "./instance-email/is-email-configured";
 import { resolveSavedDelivery } from "./instance-email/resolve-saved-delivery";
+import { assertGithubSignInAvailable } from "./instance-github/assert-github-sign-in-available";
+import {
+  githubSsoOptions,
+  refreshGithubSso,
+} from "./instance-github/github-sso";
+import { isSocialProviderRequest } from "./instance-github/is-social-provider-request";
 import { getInstanceSettings } from "./instance-settings/get-instance-settings";
 import { readStoredSettings } from "./instance-settings/read-stored-settings";
 import { lockedSessionRevocation } from "./utils/locked-session-revocation";
@@ -133,7 +139,6 @@ import {
   getInvitationRoleLabel,
   getWorkspaceInvitationEmailCopy,
 } from "./utils/get-workspace-invitation-email-copy";
-import { getGithubSsoOAuthCredentials } from "./utils/github-sso-env";
 import { hasInstanceAdminRole } from "./utils/instance-admin-role";
 import {
   hasRegisteredUsers,
@@ -156,8 +161,6 @@ config();
 
 setBrandNameResolver(async () => (await getInstanceSettings()).instanceName);
 setSavedSmtpResolver(resolveSavedDelivery);
-
-const githubSso = getGithubSsoOAuthCredentials();
 
 // Only the environment can be read at startup. The database setting is
 // enforced when the user row is created (`assertUserRegistrationAllowed`).
@@ -351,11 +354,10 @@ export const auth = betterAuth({
     },
   },
   socialProviders: {
-    github: {
-      clientId: githubSso.clientId,
-      clientSecret: githubSso.clientSecret,
-      scope: ["user:email"],
-    },
+    github: Object.defineProperties(
+      { scope: ["user:email"] },
+      Object.getOwnPropertyDescriptors(githubSsoOptions),
+    ) as typeof githubSsoOptions & { scope: string[] },
     google: {
       clientId: process.env.GOOGLE_CLIENT_ID || "",
       clientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
@@ -1027,6 +1029,15 @@ export const auth = betterAuth({
             });
         }
 
+        if (isSocialProviderRequest(ctx.path)) {
+          if (
+            ctx.path === "/sign-in/social" &&
+            ctx.body?.provider === "github"
+          ) {
+            await assertGithubSignInAvailable();
+          }
+          await refreshGithubSso();
+        }
         if (isEmailSignInRequest(ctx.path, ctx.body?.type)) {
           await assertEmailSignInAvailable();
         }

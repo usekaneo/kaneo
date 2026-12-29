@@ -10,6 +10,7 @@ import {
 } from "../../sync/wait-for-issue-creation";
 import { and, eq } from "drizzle-orm";
 import db from "../../../database";
+import { getGithubAppSlug } from "../../../instance-github/get-github-app-slug";
 import { publishEvent } from "../../../events";
 import {
   columnTable,
@@ -57,14 +58,14 @@ export async function handleIssueOpened(
   integrationId?: string,
   deferred?: DeferredOpen,
 ) {
-  const githubApp = getGithubApp();
+  const githubApp = await getGithubApp();
   if (!githubApp) {
     return;
   }
 
   const { issue, repository } = payload;
 
-  const appName = process.env.GITHUB_APP_NAME;
+  const appName = await getGithubAppSlug();
   const ownApp = appName && issue.user?.login === `${appName}[bot]`;
   if (ownApp && !creationHint(issue.body)) {
     console.log(

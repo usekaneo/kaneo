@@ -1,6 +1,7 @@
 import { isSmtpConfigured } from "@kaneo/email";
 import { config } from "dotenv-mono";
 import { isBillingEnabled } from "../billing/config";
+import type { GithubStatus } from "../instance-github/get-github-status";
 import type { EmailStatus } from "../instance-email/get-email-status";
 import {
   DEFAULT_STORED_SETTINGS,
@@ -37,6 +38,7 @@ function getSettings(
     codeSignIn: true,
     passwordFallback: false,
   },
+  github: Pick<GithubStatus, "signIn"> = { signIn: isGithubSsoConfigured() },
 ) {
   return {
     isCloud: isCloud(),
@@ -51,7 +53,7 @@ function getSettings(
     isDemoMode: process.env.DEMO_MODE === "true",
     hasSmtp: email.configured,
     hasImageUploads: isStorageConfigured(),
-    hasGithubSignIn: isGithubSsoConfigured(),
+    hasGithubSignIn: github.signIn,
     hasGoogleSignIn:
       Boolean(process.env.GOOGLE_CLIENT_ID) &&
       Boolean(process.env.GOOGLE_CLIENT_SECRET),

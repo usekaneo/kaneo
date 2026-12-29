@@ -258,6 +258,23 @@ export const instanceRoleTable = pgTable("instance_role", {
     .notNull(),
 });
 
+// A single row (id "instance"). GitHub environment variables win over it.
+export const instanceGithubAppTable = pgTable("instance_github_app", {
+  id: text("id").primaryKey().default("instance"),
+  appId: text("app_id").notNull(),
+  slug: text("slug").notNull(),
+  name: text("name").notNull(),
+  owner: text("owner").notNull(),
+  clientId: text("client_id").notNull(),
+  clientSecretEncrypted: text("client_secret_encrypted").notNull(),
+  webhookSecretEncrypted: text("webhook_secret_encrypted").notNull(),
+  privateKeyEncrypted: text("private_key_encrypted").notNull(),
+  signInEnabled: boolean("sign_in_enabled").default(false).notNull(),
+  createdAt: timestamp("created_at", { mode: "date" })
+    .default(utcNow)
+    .notNull(),
+});
+
 // A single row (id "instance"). SMTP environment variables win over it.
 export const instanceEmailTable = pgTable("instance_email", {
   id: text("id").primaryKey().default("instance"),
