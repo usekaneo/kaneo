@@ -124,16 +124,27 @@ it.each([
   expect(shareAsync).toHaveBeenCalledWith(file.uri, { mimeType: "text/plain" });
 });
 
-it("keeps unknown file types available to the native chooser", async () => {
-  createFile.mockReturnValue({ ...file, type: "" });
-  respond(
-    new Response(body, {
-      headers: { "content-type": "application/octet-stream" },
-    }),
-  );
-  await shareAttachment(url, session);
-  expect(shareAsync).toHaveBeenCalledWith(file.uri, { mimeType: undefined });
-});
+it.each([
+  ["Quarterly report.PDF", "", "application/pdf"],
+  ["議事録.md", "application/octet-stream", "text/markdown"],
+  ["data.unknown", "", "application/octet-stream"],
+])(
+  "handles generic binary downloads of %s",
+  async (filename, type, expected) => {
+    createFile.mockReturnValue({ ...file, type });
+    respond(
+      new Response(body, {
+        headers: {
+          "content-type": "application/octet-stream",
+          "content-disposition":
+            "attachment; filename*=UTF-8''" + encodeURIComponent(filename),
+        },
+      }),
+    );
+    await shareAttachment(url, session);
+    expect(shareAsync).toHaveBeenCalledWith(file.uri, { mimeType: expected });
+  },
+);
 
 it("offers the native viewer when sharing is unavailable", async () => {
   vi.mocked(isAvailableAsync).mockResolvedValue(false);

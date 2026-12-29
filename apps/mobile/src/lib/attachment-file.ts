@@ -3,6 +3,27 @@ import { isAvailableAsync, shareAsync } from "expo-sharing";
 
 const CACHE_NAME = "kaneo-attachments";
 const HANDOFF_MS = 10 * 60 * 1000;
+const BINARY = "application/octet-stream";
+
+// Android's filename lookup can miss documents with spaces or non-ASCII names.
+const documentTypes = new Map([
+  ["pdf", "application/pdf"],
+  ["txt", "text/plain"],
+  ["md", "text/markdown"],
+  ["csv", "text/csv"],
+  ["doc", "application/msword"],
+  [
+    "docx",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ],
+  ["xls", "application/vnd.ms-excel"],
+  ["xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
+  ["ppt", "application/vnd.ms-powerpoint"],
+  [
+    "pptx",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  ],
+]);
 
 function remove(directory: Directory) {
   try {
@@ -42,21 +63,22 @@ export async function deliverAttachment(
       throw new Error("Incomplete attachment");
     }
 
-    // Kaneo serves documents as generic binary. Let the OS identify them by name.
     const type = response.headers
       .get("content-type")
       ?.split(";")[0]
       .trim()
       .toLowerCase();
+    const extension =
+      filename.match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase() ?? "";
     const mimeType =
-      type && type !== "application/octet-stream"
+      type && type !== BINARY
         ? type
-        : file.type || undefined;
-    if (await isAvailableAsync()) {
-      if (!current()) return;
+        : (documentTypes.get(extension) ?? (file.type || BINARY));
+    const canShare = await isAvailableAsync();
+    if (!current()) return;
+    if (canShare) {
       await shareAsync(file.uri, { mimeType });
     } else {
-      if (!current()) return;
       await file.preview({ mimeType });
     }
     shared = true;
