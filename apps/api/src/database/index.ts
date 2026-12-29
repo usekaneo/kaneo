@@ -206,6 +206,14 @@ export function getDatabasePool(): Pool {
       idleTimeoutMillis: 30_000,
       max: config.poolMax,
     });
+    pool.on("connect", (client) => {
+      // A disconnect rejects active queries and also emits an error on the client.
+      // The pool only listens on the client while it is idle.
+      client.on("error", () => {});
+    });
+    pool.on("error", (error) => {
+      console.warn("Idle PostgreSQL connection failed", { name: error.name });
+    });
   }
 
   return pool;
