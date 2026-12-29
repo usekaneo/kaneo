@@ -14,6 +14,7 @@ import startGithubAppSetup from "./controllers/start-github-app-setup";
 import updateGithubSignIn from "./controllers/update-github-sign-in";
 import { readGithubAppSettings } from "./github-app/read-github-app-settings";
 import {
+  appParam,
   finishSetupBody,
   githubAppSettingsSchema,
   setupSchema,
@@ -108,10 +109,15 @@ const deleteRoute = createRoute({
   ...common,
   method: "delete",
   operationId: "deleteInstanceGitHubApp",
-  path: "/",
+  path: "/{appId}",
   summary: "Remove the GitHub App",
-  description: `Delete the saved App and its credentials. Connected projects keep their links and stop syncing. The App stays on GitHub until someone deletes it there. ${access}`,
-  responses: { 200: settings, 403: forbidden },
+  description: `Delete the saved App and its credentials. Connected projects keep their links and stop syncing until someone reconnects them through a new App. The App stays on GitHub until someone deletes it there. ${access}`,
+  request: { params: appParam },
+  responses: {
+    200: settings,
+    403: forbidden,
+    409: errorResponse("This App was already removed or replaced"),
+  },
 });
 
 const adminGithubAppRoutes = apiRouter()
@@ -137,7 +143,7 @@ const adminGithubAppRoutes = apiRouter()
   .openapi(signInRoute, async (c) =>
     c.json(
       await updateGithubSignIn(
-        c.req.valid("json").enabled,
+        c.req.valid("json"),
         c.get("userId"),
         adminAuditRequest(c),
       ),
@@ -145,7 +151,14 @@ const adminGithubAppRoutes = apiRouter()
     ),
   )
   .openapi(deleteRoute, async (c) =>
-    c.json(await deleteGithubApp(c.get("userId"), adminAuditRequest(c)), 200),
+    c.json(
+      await deleteGithubApp(
+        c.req.valid("param").appId,
+        c.get("userId"),
+        adminAuditRequest(c),
+      ),
+      200,
+    ),
   );
 
 export default adminGithubAppRoutes;

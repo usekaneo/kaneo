@@ -3,6 +3,8 @@ import { HTTPException } from "hono/http-exception";
 import * as v from "valibot";
 import db from "../../database";
 import { integrationTable, projectTable } from "../../database/schema";
+import { assertGithubAppUnchanged } from "../../instance-github/assert-github-app-unchanged";
+import { getSavedGithubApp } from "../../instance-github/get-saved-github-app";
 import {
   defaultGitHubConfig,
   githubConfigSchema,
@@ -28,6 +30,7 @@ async function createGithubIntegration({
     throw new HTTPException(404, { message: "Project not found" });
   }
 
+  const githubApp = await getSavedGithubApp({ fresh: true });
   const binding = await verifyRepositoryOwner(
     userId,
     repositoryOwner,
@@ -72,20 +75,23 @@ async function createGithubIntegration({
   const config = { ...defaultGitHubConfig, ...previousConfig, ...binding };
 
   if (existingIntegration) {
-    const [updatedIntegration] = await db
-      .update(integrationTable)
-      .set({
-        config: JSON.stringify(config),
-        isActive: true,
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(integrationTable.id, existingIntegration.id),
-          eq(integrationTable.config, existingIntegration.config),
-        ),
-      )
-      .returning();
+    const [updatedIntegration] = await db.transaction(async (tx) => {
+      await assertGithubAppUnchanged(githubApp, tx);
+      return tx
+        .update(integrationTable)
+        .set({
+          config: JSON.stringify(config),
+          isActive: true,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(integrationTable.id, existingIntegration.id),
+            eq(integrationTable.config, existingIntegration.config),
+          ),
+        )
+        .returning();
+    });
 
     if (!updatedIntegration)
       throw new HTTPException(409, {
@@ -105,15 +111,18 @@ async function createGithubIntegration({
     };
   }
 
-  const [newIntegration] = await db
-    .insert(integrationTable)
-    .values({
-      projectId,
-      type: "github",
-      config: JSON.stringify(config),
-      isActive: true,
-    })
-    .returning();
+  const [newIntegration] = await db.transaction(async (tx) => {
+    await assertGithubAppUnchanged(githubApp, tx);
+    return tx
+      .insert(integrationTable)
+      .values({
+        projectId,
+        type: "github",
+        config: JSON.stringify(config),
+        isActive: true,
+      })
+      .returning();
+  });
 
   return {
     id: newIntegration?.id,

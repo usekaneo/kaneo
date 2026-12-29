@@ -28,7 +28,6 @@ async function finishGithubAppSetup(
     });
   }
   const app = await exchangeCode(code);
-  const owner = app.owner.login ?? app.owner.slug ?? "";
 
   await db.transaction(async (tx) => {
     const [saved] = await tx
@@ -38,7 +37,8 @@ async function finishGithubAppSetup(
         appId: String(app.id),
         slug: app.slug,
         name: app.name,
-        owner,
+        owner: app.owner.login,
+        ownedByOrganization: app.owner.type === "Organization",
         clientId: app.client_id,
         clientSecretEncrypted: encryptPlaintext(app.client_secret),
         webhookSecretEncrypted: encryptPlaintext(app.webhook_secret),
@@ -58,7 +58,7 @@ async function finishGithubAppSetup(
         action: "instance.github_app_created",
         targetType: "instance",
         targetLabel: app.slug,
-        metadata: { owner },
+        metadata: { owner: app.owner.login },
       },
       tx,
     );

@@ -6,17 +6,17 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { finishAdminGithubAppSetup } from "@/fetchers/admin/finish-admin-github-app-setup";
 import useAdminGithubAppMutation from "@/hooks/mutations/admin/use-admin-github-app-mutation";
-
-type FinishSetupPageProps = { code?: string; state?: string };
+import { setupReturn } from "./setup-return";
 
 /** Where GitHub sends the administrator after creating the App. */
-export function FinishSetupPage({ code, state }: FinishSetupPageProps) {
+export function FinishSetupPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { mutate, error } = useAdminGithubAppMutation(
     finishAdminGithubAppSetup,
   );
   const started = useRef(false);
+  const { code, state } = setupReturn;
   const incomplete = !code || !state;
 
   useEffect(() => {

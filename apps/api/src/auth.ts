@@ -69,9 +69,10 @@ import { isEmailConfigured } from "./instance-email/is-email-configured";
 import { resolveSavedDelivery } from "./instance-email/resolve-saved-delivery";
 import { assertGithubSignInAvailable } from "./instance-github/assert-github-sign-in-available";
 import {
-  githubSsoOptions,
-  refreshGithubSso,
-} from "./instance-github/github-sso";
+  assertGithubCallbackAllowed,
+  recordGithubLink,
+} from "./instance-github/github-callback";
+import { githubSsoOptions, loadGithubSso } from "./instance-github/github-sso";
 import { isSocialProviderRequest } from "./instance-github/is-social-provider-request";
 import { getInstanceSettings } from "./instance-settings/get-instance-settings";
 import { readStoredSettings } from "./instance-settings/read-stored-settings";
@@ -785,6 +786,7 @@ export const auth = betterAuth({
       },
       create: {
         before: async (user, ctx) => {
+          await assertGithubCallbackAllowed(ctx);
           await assertUserRegistrationAllowed(
             user as Partial<UserWithAnonymous> & { email: string },
             {
@@ -826,18 +828,27 @@ export const auth = betterAuth({
     account: {
       create: {
         before: async (account, ctx) => {
+          await assertGithubCallbackAllowed(ctx);
           rememberSignInSessionId(account.idToken, ctx);
+        },
+        after: async (account, ctx) => {
+          await recordGithubLink(account, ctx);
         },
       },
       update: {
         before: async (account, ctx) => {
+          await assertGithubCallbackAllowed(ctx);
           rememberSignInSessionId(account.idToken, ctx);
+        },
+        after: async (account, ctx) => {
+          await recordGithubLink(account, ctx);
         },
       },
     },
     session: {
       create: {
         before: async (_session, ctx) => {
+          await assertGithubCallbackAllowed(ctx);
           const oidcSid = takeSignInSessionId(ctx);
           if (oidcSid) return { data: { oidcSid } };
         },
@@ -1036,7 +1047,7 @@ export const auth = betterAuth({
           ) {
             await assertGithubSignInAvailable();
           }
-          await refreshGithubSso();
+          await loadGithubSso();
         }
         if (isEmailSignInRequest(ctx.path, ctx.body?.type)) {
           await assertEmailSignInAvailable();

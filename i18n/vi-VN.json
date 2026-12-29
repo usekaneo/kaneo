@@ -2977,17 +2977,17 @@
 			"create": "Create GitHub App",
 			"createDescription": "GitHub asks you to confirm the App, then sends you back here. Kaneo saves its keys for you.",
 			"finishing": "Saving the GitHub App…",
-			"githubOnlyUsers_other": "{{count}} people have no other way to sign in. They need a password from Forgot password.",
+			"githubOnlyUsers_other": "{{count}} people only sign in with GitHub. Give them another way in first, such as a password.",
 			"install": "Install on repositories",
 			"linkDescription": "Link it to check that the App works.",
 			"loadError": "Couldn't load GitHub settings.",
-			"needsPublicUrl": "GitHub can't reach this instance. It needs a public address first.",
+			"needsPublicUrl": "GitHub can't reach this instance. Ask whoever runs it to give it a public address.",
 			"notSetUp": "Lets projects sync issues and pull requests with GitHub.",
 			"organization": "GitHub organization",
 			"personalAccount": "Leave empty for your personal account",
 			"remove": "Remove",
 			"removeOnGithub": "The App stays on GitHub until you delete it there.",
-			"removeProjects_other": "{{count}} connected projects stop syncing and keep their links.",
+			"removeProjects_other": "{{count}} connected projects stop syncing until someone reconnects them. Their links stay.",
 			"removeTitle": "Remove the GitHub App?",
 			"setupIncomplete": "GitHub didn't send everything needed. Start again from Settings.",
 			"signIn": "Sign in with GitHub",
@@ -2996,7 +2996,11 @@
 			"signInOffTitle": "Turn off GitHub sign-in?",
 			"title": "GitHub",
 			"turnOff": "Turn off",
-			"yourAccount": "Your GitHub account"
+			"yourAccount": "Your GitHub account",
+			"addLogo": "Add logo",
+			"addLogoDescription": "GitHub only lets you upload it yourself. Download the logo, open the App on GitHub, and select Upload a logo under Display information.",
+			"downloadLogo": "Download logo",
+			"openOnGithub": "Open on GitHub"
 		}
 	},
 	"navigation": {

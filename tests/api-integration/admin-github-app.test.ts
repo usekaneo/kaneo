@@ -1,5 +1,5 @@
 import { createHmac, generateKeyPairSync } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import {
   afterEach,
   beforeEach,
@@ -10,6 +10,9 @@ import {
 } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
+import { assertGithubAppUnchanged } from "../../apps/api/src/instance-github/assert-github-app-unchanged";
+import { assertInstallationUsable } from "../../apps/api/src/instance-github/assert-installation-usable";
+import { getGithubAppSlug } from "../../apps/api/src/instance-github/get-github-app-slug";
 import { invalidateSavedGithubApp } from "../../apps/api/src/instance-github/get-saved-github-app";
 import { invalidateInstanceSettings } from "../../apps/api/src/instance-settings/get-instance-settings";
 import { getGithubApp } from "../../apps/api/src/plugins/github/utils/github-app";
@@ -18,6 +21,10 @@ import {
   signInWithRole,
 } from "./helpers/admin/instance-roles";
 import { resetTestDatabase } from "./helpers/database";
+import {
+  createProjectFixture,
+  createWorkspaceMember,
+} from "./helpers/fixtures";
 import { readErrorBody } from "./helpers/error-body";
 
 const { privateKey } = generateKeyPairSync("rsa", {
@@ -35,25 +42,56 @@ const origin = "http://localhost:5173";
 type App = ReturnType<typeof createApp>["app"];
 type Admin = Awaited<ReturnType<typeof signInWithRole>>;
 
-function mockGithub(id = 1001) {
-  return vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-    const url = String(input instanceof Request ? input.url : input);
-    if (!url.startsWith("https://api.github.com/app-manifests/")) {
+type GithubPerson = { id: number; email: string };
+
+function mockGithub(
+  id = 1001,
+  person: GithubPerson = { id: 77, email: "octo@example.com" },
+  beforeProfile: () => Promise<void> = async () => {},
+) {
+  return vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async (input, init) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (url.startsWith("https://api.github.com/app-manifests/")) {
+        if (url.includes("bad-code"))
+          return new Response("{}", { status: 404 });
+        return Response.json(
+          {
+            id,
+            slug: `kaneo-test-${id}`,
+            name: "Kaneo test",
+            owner: { login: "octo", type: "Organization" },
+            client_id: `Iv1.client${id}`,
+            ...secrets,
+          },
+          { status: 201 },
+        );
+      }
+      if (url === "https://github.com/login/oauth/access_token") {
+        const body = String(init?.body ?? "");
+        // Like GitHub, only honor a code for the App that asked for it.
+        const issuedFor = new URLSearchParams(body).get("code");
+        return new URLSearchParams(body).get("client_id") === issuedFor
+          ? Response.json({ access_token: "ghu_test", token_type: "bearer" })
+          : Response.json({ error: "bad_verification_code" });
+      }
+      if (url === "https://api.github.com/user") {
+        await beforeProfile();
+        return Response.json({
+          id: person.id,
+          login: "octo",
+          name: "Octo",
+          avatar_url: "",
+        });
+      }
+      if (url === "https://api.github.com/user/emails") {
+        return Response.json([
+          { email: person.email, primary: true, verified: true },
+        ]);
+      }
       throw new Error(`Unexpected request to ${url}`);
-    }
-    if (url.includes("bad-code")) return new Response("{}", { status: 404 });
-    return Response.json(
-      {
-        id,
-        slug: "kaneo-test",
-        name: "Kaneo test",
-        owner: { login: "octo" },
-        client_id: `Iv1.client${id}`,
-        ...secrets,
-      },
-      { status: 201 },
-    );
-  });
+    });
 }
 
 async function setUp() {
@@ -102,6 +140,63 @@ function authPost(app: App, path: string, body: unknown, cookie?: string) {
 
 const signIn = (app: App) =>
   authPost(app, "/sign-in/social", { provider: "github", callbackURL: "/" });
+
+/** Leave for GitHub, and return a function that comes back approved. */
+async function goToGithub(
+  app: App,
+  path: "/link-social" | "/sign-in/social",
+  cookies = "",
+) {
+  const response = await authPost(
+    app,
+    path,
+    { provider: "github", callbackURL: "/done", errorCallbackURL: "/failed" },
+    cookies,
+  );
+  expect(response.status).toBe(200);
+  const url = new URL(((await response.json()) as { url: string }).url);
+  const state = url.searchParams.get("state") ?? "";
+  const code = url.searchParams.get("client_id") ?? "";
+  const jar = [
+    cookies,
+    ...response.headers.getSetCookie().map((value) => value.split(";")[0]),
+  ]
+    .filter(Boolean)
+    .join("; ");
+  return async () => {
+    const back = await app.request(
+      `https://tasks.example.com/api/auth/callback/github?${new URLSearchParams({ code, state })}`,
+      { headers: { cookie: jar } },
+    );
+    return {
+      location: back.headers.get("location") ?? "",
+      signedIn: back.headers
+        .getSetCookie()
+        .some((value) => /session_token=[^;]+/.test(value)),
+    };
+  };
+}
+
+async function linkGithub(app: App, admin: Admin) {
+  const comeBack = await goToGithub(app, "/link-social", admin.cookies);
+  expect((await comeBack()).location).toContain("/done");
+}
+
+const turnSignIn = (admin: Admin, enabled: boolean, appId = "1001") =>
+  admin.api("/github-app/sign-in", {
+    method: "PUT",
+    body: { appId, enabled },
+  });
+
+async function currentAppId(admin: Admin) {
+  const body = (await (await admin.api("/github-app")).json()) as {
+    app: { appId: string };
+  };
+  return body.app.appId;
+}
+
+const removeApp = (admin: Admin, appId: string) =>
+  admin.api(`/github-app/${appId}`, { method: "DELETE" });
 
 async function clientId(response: Response) {
   const { url } = (await response.json()) as { url: string };
@@ -165,7 +260,9 @@ describe("setup", () => {
     expect(response.status).toBe(200);
     expect(JSON.parse(body).app).toMatchObject({
       owner: "octo",
-      installUrl: "https://github.com/apps/kaneo-test/installations/new",
+      settingsUrl:
+        "https://github.com/organizations/octo/settings/apps/kaneo-test-1001",
+      installUrl: "https://github.com/apps/kaneo-test-1001/installations/new",
       signInEnabled: false,
       accountLinked: false,
     });
@@ -262,8 +359,22 @@ describe("setup", () => {
     const operator = await signInWithRole(app, "operator");
     for (const [path, init] of [
       ["/github-app", {}],
-      ["/github-app", { method: "DELETE" }],
-      ["/github-app/sign-in", { method: "PUT", body: { enabled: true } }],
+      ["/github-app/1001", { method: "DELETE" }],
+      [
+        "/github-app/setup",
+        {
+          method: "POST",
+          body: { organization: null, allowOtherAccounts: false },
+        },
+      ],
+      [
+        "/github-app/setup/finish",
+        { method: "POST", body: { code: "c", state: "x".repeat(43) } },
+      ],
+      [
+        "/github-app/sign-in",
+        { method: "PUT", body: { appId: "1001", enabled: true } },
+      ],
     ] as const) {
       expect((await operator.api(path, init)).status).toBe(403);
     }
@@ -277,44 +388,166 @@ describe("account linking and sign-in", () => {
     const { app, admin } = await setUp();
     await createGithubApp(admin);
     expect(await offersGithub(app)).toBe(false);
-    const refused = await signIn(app);
-    expect(refused.status).toBe(403);
-
-    const link = await authPost(
-      app,
-      "/link-social",
-      { provider: "github", callbackURL: "/" },
-      admin.cookies,
-    );
-    expect(await clientId(link)).toBe("Iv1.client1001");
-
-    const turn = (enabled: boolean) =>
-      admin.api("/github-app/sign-in", { method: "PUT", body: { enabled } });
-    // A link made with an earlier App proves nothing about this one.
-    await db.insert(schema.accountTable).values({
-      accountId: "77",
-      providerId: "github",
-      userId: admin.userId,
-      updatedAt: new Date(0),
-    });
-    const early = await turn(true);
+    expect((await signIn(app)).status).toBe(403);
+    const early = await turnSignIn(admin, true);
     expect(early.status).toBe(409);
     expect((await readErrorBody(early)).code).toBe("GITHUB_LINK_REQUIRED");
 
-    await db
-      .update(schema.accountTable)
-      .set({ updatedAt: new Date(Date.now() + 1000) })
-      .where(
-        and(
-          eq(schema.accountTable.userId, admin.userId),
-          eq(schema.accountTable.providerId, "github"),
-        ),
-      );
-    expect((await turn(true)).status).toBe(200);
+    await linkGithub(app, admin);
+    expect((await turnSignIn(admin, true)).status).toBe(200);
     expect(await offersGithub(app)).toBe(true);
-    expect(await clientId(await signIn(app))).toBe("Iv1.client1001");
-    expect((await turn(false)).status).toBe(200);
+    const comeBack = await goToGithub(app, "/sign-in/social");
+    expect(await comeBack()).toMatchObject({ signedIn: true });
+    expect((await turnSignIn(admin, false)).status).toBe(200);
     expect((await signIn(app)).status).toBe(403);
+  });
+
+  describe.each(["turned off", "removed", "replaced by another App"])(
+    "a sign-in that comes back after GitHub was %s",
+    (change) => {
+      it.each([
+        ["a new person", { id: 88, email: "stranger@example.com" }],
+        [
+          "someone whose email matches an account",
+          { id: 89, email: "member@example.com" },
+        ],
+        ["someone already linked", { id: 77, email: "octo@example.com" }],
+      ])("changes nothing for %s", async (_, person) => {
+        const { app, admin } = await setUp();
+        mockGithub();
+        await createGithubApp(admin);
+        await linkGithub(app, admin);
+        await turnSignIn(admin, true);
+        await db.insert(schema.userTable).values({
+          id: "member",
+          name: "Member",
+          email: "member@example.com",
+          emailVerified: true,
+        });
+        vi.restoreAllMocks();
+        const applyChange = async () => {
+          if (change === "turned off") await turnSignIn(admin, false);
+          else await db.delete(schema.instanceGithubAppTable);
+          if (change !== "replaced by another App") return;
+          await db.insert(schema.instanceGithubAppTable).values({
+            appId: "2002",
+            slug: "other",
+            name: "Other",
+            owner: "octo",
+            ownedByOrganization: false,
+            clientId: "Iv1.client2002",
+            clientSecretEncrypted: "x",
+            webhookSecretEncrypted: "x",
+            privateKeyEncrypted: "x",
+            signInEnabled: true,
+          });
+        };
+        // The code is already exchanged when the change happens.
+        mockGithub(1001, person, applyChange);
+        const comeBack = await goToGithub(app, "/sign-in/social");
+        const everything = async () => ({
+          users: await db
+            .select()
+            .from(schema.userTable)
+            .orderBy(schema.userTable.id),
+          accounts: await db
+            .select()
+            .from(schema.accountTable)
+            .orderBy(schema.accountTable.id),
+          sessions: await db.$count(schema.sessionTable),
+        });
+        const before = await everything();
+        const result = await comeBack();
+        expect(result.location).toContain("GITHUB_SIGN_IN_DISABLED");
+        expect(result.signedIn).toBe(false);
+        expect(await everything()).toEqual(before);
+        const [current] = await savedApps();
+        if (change === "replaced by another App") {
+          expect(current?.linkedAccountIds).toEqual([]);
+        }
+      });
+    },
+  );
+
+  it("lets people sign in while GitHub is on", async () => {
+    mockGithub(1001, { id: 88, email: "newcomer@example.com" });
+    const { app, admin } = await setUp();
+    await createGithubApp(admin);
+    await db.update(schema.instanceGithubAppTable).set({ signInEnabled: true });
+    invalidateSavedGithubApp();
+    const comeBack = await goToGithub(app, "/sign-in/social");
+    expect(await comeBack()).toMatchObject({ signedIn: true });
+    // Signing in is not the link an administrator needs.
+    expect((await savedApps())[0]?.linkedAccountIds).toEqual([]);
+  });
+
+  it("stops counting a link once that account is unlinked", async () => {
+    mockGithub();
+    const { app, admin } = await setUp();
+    await createGithubApp(admin);
+    await db.insert(schema.accountTable).values({
+      accountId: "older",
+      providerId: "github",
+      userId: admin.userId,
+      updatedAt: new Date(),
+    });
+    await linkGithub(app, admin);
+    const [app1001] = await savedApps();
+    for (const id of app1001?.linkedAccountIds ?? []) {
+      await db
+        .delete(schema.accountTable)
+        .where(eq(schema.accountTable.id, id));
+    }
+    expect((await turnSignIn(admin, true)).status).toBe(409);
+  });
+
+  it("refuses to save a connection verified through a removed App", async () => {
+    mockGithub();
+    const { admin } = await setUp();
+    await createGithubApp(admin);
+    const [app1001] = await savedApps();
+    await db.transaction((tx) => assertGithubAppUnchanged(app1001 ?? null, tx));
+    await removeApp(admin, "1001");
+    await expect(
+      db.transaction((tx) => assertGithubAppUnchanged(app1001 ?? null, tx)),
+    ).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("does not accept a link made through another App", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mockGithub();
+    const { app, admin } = await setUp();
+    await createGithubApp(admin);
+    const comeBack = await goToGithub(app, "/link-social", admin.cookies);
+    await linkGithub(app, admin);
+    await removeApp(admin, "1001");
+    vi.restoreAllMocks();
+    mockGithub(2002);
+    await createGithubApp(admin);
+    // GitHub refuses the first App's code, and its old link doesn't count.
+    await comeBack();
+    expect((await turnSignIn(admin, true, "2002")).status).toBe(409);
+    expect((await turnSignIn(admin, true, "1001")).status).toBe(409);
+    await linkGithub(app, admin);
+    expect((await turnSignIn(admin, true, "2002")).status).toBe(200);
+  });
+
+  it("keeps other providers working when the saved credentials can't be read", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockGithub();
+    const { app, admin } = await setUp();
+    await createGithubApp(admin);
+    const google = async () => {
+      const response = await authPost(app, "/sign-in/social", {
+        provider: "google",
+        callbackURL: "/",
+      });
+      return { status: response.status, body: await response.text() };
+    };
+    const before = await google();
+    vi.stubEnv("NOTIFICATION_SECRET_ENCRYPTION_KEY", "a-different-key");
+    expect(await google()).toEqual(before);
+    expect(log.mock.calls.flat().join(" ")).toContain("could not be read");
   });
 
   it("uses a new App's credentials without a restart", async () => {
@@ -322,14 +555,14 @@ describe("account linking and sign-in", () => {
     const { app, admin } = await setUp();
     await createGithubApp(admin);
     const first = await getGithubApp();
-    expect((await admin.api("/github-app", { method: "DELETE" })).status).toBe(
-      200,
-    );
+    expect((await removeApp(admin, "1001")).status).toBe(200);
     expect(await getGithubApp()).toBeNull();
     vi.restoreAllMocks();
     mockGithub(2002);
     await createGithubApp(admin);
-    expect((await getGithubApp()) === first).toBe(false);
+    const second = await getGithubApp();
+    expect(second).not.toBeNull();
+    expect(second === first).toBe(false);
     const link = await authPost(
       app,
       "/link-social",
@@ -346,10 +579,10 @@ describe("account linking and sign-in", () => {
     vi.stubEnv("GITHUB_OAUTH_CLIENT_ID", "env-client");
     vi.stubEnv("GITHUB_OAUTH_CLIENT_SECRET", "env-secret");
     expect(await offersGithub(app)).toBe(true);
-    expect((await signIn(app)).status).toBe(200);
+    expect(await clientId(await signIn(app))).toBe("env-client");
     const response = await admin.api("/github-app/sign-in", {
       method: "PUT",
-      body: { enabled: false },
+      body: { appId: "1001", enabled: false },
     });
     expect((await readErrorBody(response)).code).toBe("SETTING_LOCKED_BY_ENV");
   });
@@ -412,5 +645,47 @@ describe("what depends on the App", () => {
     }
     const response = await admin.api("/github-app");
     expect(await response.json()).toMatchObject({ githubOnlyUsers: 1 });
+  });
+
+  it("pauses projects so they can reconnect with their links, and ignores an old page", async () => {
+    mockGithub();
+    const { admin } = await setUp();
+    await createGithubApp(admin);
+    const { workspace } = await createWorkspaceMember({ role: "owner" });
+    const { project } = await createProjectFixture({
+      workspaceId: workspace.id,
+    });
+    const [integration] = await db
+      .insert(schema.integrationTable)
+      .values({
+        projectId: project.id,
+        type: "github",
+        config: "{}",
+        isActive: true,
+      })
+      .returning();
+    expect(await (await admin.api("/github-app")).json()).toMatchObject({
+      connectedProjects: 1,
+    });
+    expect((await removeApp(admin, "999")).status).toBe(409);
+    expect(await savedApps()).toHaveLength(1);
+    expect((await removeApp(admin, await currentAppId(admin))).status).toBe(
+      200,
+    );
+    const [after] = await db.select().from(schema.integrationTable);
+    expect(after).toMatchObject({ id: integration?.id, isActive: false });
+    // Its installation belonged to the removed App.
+    await expect(
+      assertInstallationUsable(JSON.parse(after?.config ?? "{}")),
+    ).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("uses the saved App's name over a leftover environment name", async () => {
+    mockGithub();
+    const { admin } = await setUp();
+    vi.stubEnv("GITHUB_APP_NAME", "old-app");
+    expect(await getGithubAppSlug()).toBe("old-app");
+    await createGithubApp(admin);
+    expect(await getGithubAppSlug()).toBe("kaneo-test-1001");
   });
 });

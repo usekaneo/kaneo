@@ -1,13 +1,11 @@
-import { and, eq, gte } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import db from "../../database";
 import { accountTable } from "../../database/schema";
 import type { SavedGithubApp } from "../../instance-github/read-saved-github-app";
 
-/**
- * Linking after the App was created proves its credentials work. better-auth
- * updates the account each time someone links it again.
- */
+/** Whether this person's GitHub account is linked, through this App. */
 export async function hasLinkedCurrentApp(userId: string, app: SavedGithubApp) {
+  if (app.linkedAccountIds.length === 0) return false;
   const [account] = await db
     .select({ id: accountTable.id })
     .from(accountTable)
@@ -15,7 +13,7 @@ export async function hasLinkedCurrentApp(userId: string, app: SavedGithubApp) {
       and(
         eq(accountTable.userId, userId),
         eq(accountTable.providerId, "github"),
-        gte(accountTable.updatedAt, app.createdAt),
+        inArray(accountTable.id, app.linkedAccountIds),
       ),
     )
     .limit(1);

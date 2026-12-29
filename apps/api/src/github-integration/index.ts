@@ -19,6 +19,7 @@ import {
 } from "../plugins/github/config";
 import { handleGitHubWebhook } from "../plugins/github/webhook-handler";
 import { getGithubAppSlug } from "../instance-github/get-github-app-slug";
+import { assertInstallationUsable } from "../instance-github/assert-installation-usable";
 import { getGithubStatus } from "../instance-github/get-github-status";
 import { requireUserSession } from "../utils/require-user-session";
 import { requireWorkspacePermission } from "../utils/require-workspace-permission";
@@ -360,12 +361,16 @@ const githubIntegration = apiRouter<BaseVariables & { workspaceId: string }>()
       });
     }
 
+    if (body.isActive === true && !row.isActive) {
+      await assertInstallationUsable(config);
+    }
+
     const [saved] = await db
       .update(integrationTable)
       .set({
         config: JSON.stringify(config),
-        isActive:
-          body.isActive !== undefined ? body.isActive : (row.isActive ?? true),
+        // Left alone unless asked, so an edit can't undo a pause made meanwhile.
+        isActive: body.isActive,
         updatedAt: new Date(),
       })
       .where(

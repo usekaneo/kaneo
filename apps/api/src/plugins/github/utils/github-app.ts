@@ -55,7 +55,9 @@ function createGithubApp(
   });
 }
 
-function getEnvironmentApp(boundedImport: boolean): App | null {
+/** Throws when a configured secret file can't be read. */
+export function getEnvironmentApp(boundedImport = false): App | null {
+  if (!isGithubAppSetByEnv()) return null;
   const existing = boundedImport ? githubImportAppInstance : githubAppInstance;
   if (existing) return existing;
 

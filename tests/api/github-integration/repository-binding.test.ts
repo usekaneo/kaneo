@@ -11,8 +11,8 @@ const m = vi.hoisted(() => ({
   listInstallations: vi.fn(),
   listRepos: vi.fn(),
 }));
-vi.mock("../../../apps/api/src/database", () => ({
-  default: {
+vi.mock("../../../apps/api/src/database", () => {
+  const database = {
     query: {
       accountTable: { findFirst: m.account },
       projectTable: { findFirst: async () => ({ id: "project" }) },
@@ -29,8 +29,21 @@ vi.mock("../../../apps/api/src/database", () => ({
         };
       },
     }),
-  },
+  };
+  return {
+    default: {
+      ...database,
+      transaction: (run: (tx: typeof database) => unknown) => run(database),
+    },
+  };
+});
+vi.mock("../../../apps/api/src/instance-github/get-saved-github-app", () => ({
+  getSavedGithubApp: async () => null,
 }));
+vi.mock(
+  "../../../apps/api/src/instance-github/assert-github-app-unchanged",
+  () => ({ assertGithubAppUnchanged: async () => {} }),
+);
 vi.mock("../../../apps/api/src/plugins/github/utils/github-app", () => ({
   getGithubApp: () => ({
     octokit: {

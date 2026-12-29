@@ -1,5 +1,5 @@
 {
-  "id": "c954e576-bbff-4eb7-999e-f0f62ca448ec",
+  "id": "4a222b37-24f6-4239-8a2d-f5aa7c888de8",
   "prevId": "b380cd26-65d0-4bec-8d5f-ec6a8f5cd698",
   "version": "7",
   "dialect": "postgresql",
@@ -2498,6 +2498,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "owned_by_organization": {
+          "name": "owned_by_organization",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
         "client_id": {
           "name": "client_id",
           "type": "text",
@@ -2528,6 +2534,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "linked_account_ids": {
+          "name": "linked_account_ids",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
         },
         "created_at": {
           "name": "created_at",

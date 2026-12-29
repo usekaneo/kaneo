@@ -47,12 +47,16 @@ function GithubSettings() {
         {data && app ? (
           <>
             <GithubAppRow
+              key={app.appId}
               app={app}
               connectedProjects={data.connectedProjects}
               githubOnlyUsers={data.githubOnlyUsers}
             />
-            <LinkAccountRow linked={app.accountLinked} />
+            {data.signInLockedByEnv ? null : (
+              <LinkAccountRow linked={app.accountLinked} />
+            )}
             <GithubSignInRow
+              key={`sign-in-${app.appId}`}
               app={app}
               lockedByEnv={data.signInLockedByEnv}
               githubOnlyUsers={data.githubOnlyUsers}

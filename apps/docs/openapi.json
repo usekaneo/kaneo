@@ -7187,6 +7187,9 @@
               "null"
             ],
             "properties": {
+              "appId": {
+                "type": "string"
+              },
               "name": {
                 "type": "string"
               },
@@ -7195,6 +7198,10 @@
               },
               "url": {
                 "type": "string"
+              },
+              "settingsUrl": {
+                "type": "string",
+                "description": "Where the App's owner edits it on GitHub."
               },
               "installUrl": {
                 "type": "string"
@@ -7211,9 +7218,11 @@
               }
             },
             "required": [
+              "appId",
               "name",
               "owner",
               "url",
+              "settingsUrl",
               "installUrl",
               "signInEnabled",
               "accountLinked",
@@ -31168,49 +31177,6 @@
             "$ref": "#/components/responses/ApiKeyRateLimited"
           }
         }
-      },
-      "delete": {
-        "tags": [
-          "Admin"
-        ],
-        "operationId": "deleteInstanceGitHubApp",
-        "summary": "Remove the GitHub App",
-        "description": "Delete the saved App and its credentials. Connected projects keep their links and stop syncing. The App stays on GitHub until someone deletes it there. Requires the built-in administrator role. API keys are rejected.",
-        "responses": {
-          "200": {
-            "description": "GitHub App settings",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GitHubAppSettings"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller is not an administrator or used an API key",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "429": {
-            "$ref": "#/components/responses/ApiKeyRateLimited"
-          }
-        }
       }
     },
     "/admin/github-app/setup": {
@@ -31420,11 +31386,17 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "appId": {
+                    "type": "string",
+                    "pattern": "^\\d{1,20}$",
+                    "description": "The App to remove, so an old page can't remove its replacement."
+                  },
                   "enabled": {
                     "type": "boolean"
                   }
                 },
                 "required": [
+                  "appId",
                   "enabled"
                 ]
               }
@@ -31464,6 +31436,74 @@
           },
           "409": {
             "description": "The caller has not linked their account (code GITHUB_LINK_REQUIRED), the App changed, or environment variables decide this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/admin/github-app/{appId}": {
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "deleteInstanceGitHubApp",
+        "summary": "Remove the GitHub App",
+        "description": "Delete the saved App and its credentials. Connected projects keep their links and stop syncing until someone reconnects them through a new App. The App stays on GitHub until someone deletes it there. Requires the built-in administrator role. API keys are rejected.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,20}$",
+              "description": "The App to remove, so an old page can't remove its replacement."
+            },
+            "required": true,
+            "description": "The App to remove, so an old page can't remove its replacement.",
+            "name": "appId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "GitHub App settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubAppSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is not an administrator or used an API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This App was already removed or replaced",
             "content": {
               "application/json": {
                 "schema": {

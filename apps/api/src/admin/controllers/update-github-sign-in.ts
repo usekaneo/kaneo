@@ -8,12 +8,13 @@ import { readSavedGithubApp } from "../../instance-github/read-saved-github-app"
 import { isGithubSsoConfigured } from "../../utils/github-sso-env";
 import type { AdminAuditRequest } from "../audit/admin-audit-request";
 import { recordAdminAction } from "../audit/record-admin-action";
+import { appChangedError } from "../github-app/app-changed-error";
 import { hasLinkedCurrentApp } from "../github-app/has-linked-current-app";
 import { readGithubAppSettings } from "../github-app/read-github-app-settings";
 import { settingLockedError } from "../setting-locked-error";
 
 async function updateGithubSignIn(
-  enabled: boolean,
+  { appId, enabled }: { appId: string; enabled: boolean },
   userId: string,
   audit: AdminAuditRequest,
 ) {
@@ -21,6 +22,7 @@ async function updateGithubSignIn(
     throw settingLockedError();
   }
   const app = await readSavedGithubApp();
+  if (app && app.appId !== appId) throw appChangedError();
   if (!app || (enabled && !(await hasLinkedCurrentApp(userId, app)))) {
     throw new ApiError(409, {
       code: "GITHUB_LINK_REQUIRED",
@@ -32,14 +34,9 @@ async function updateGithubSignIn(
     const [updated] = await tx
       .update(instanceGithubAppTable)
       .set({ signInEnabled: enabled })
-      .where(eq(instanceGithubAppTable.appId, app.appId))
+      .where(eq(instanceGithubAppTable.appId, appId))
       .returning({ id: instanceGithubAppTable.id });
-    if (!updated) {
-      throw new ApiError(409, {
-        code: "GITHUB_APP_CHANGED",
-        message: "The GitHub App changed. Reload and try again.",
-      });
-    }
+    if (!updated) throw appChangedError();
     await recordAdminAction(
       {
         ...audit,

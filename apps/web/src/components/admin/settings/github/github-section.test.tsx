@@ -32,9 +32,11 @@ vi.mock("react-i18next", () => ({
 }));
 
 const app = {
+  appId: "1001",
   name: "Kaneo",
   owner: "octo",
   url: "https://github.com/apps/kaneo",
+  settingsUrl: "https://github.com/settings/apps/kaneo",
   installUrl: "https://github.com/apps/kaneo/installations/new",
   signInEnabled: false,
   accountLinked: false,
@@ -87,7 +89,25 @@ it("keeps sign-in off until the administrator links their account", () => {
   cleanup();
   show({ ...settings, app: { ...app, accountLinked: true } });
   fireEvent.click(screen.getByRole("switch"));
-  expect(state.mutate).toHaveBeenCalledWith(true);
+  expect(state.mutate).toHaveBeenCalledWith({
+    appId: "1001",
+    enabled: true,
+  });
+});
+
+it("helps add the logo GitHub only accepts by hand", () => {
+  show(settings);
+  fireEvent.click(
+    screen.getByRole("button", { name: "settings:adminGithub.addLogo" }),
+  );
+  expect(screen.getByText("settings:adminGithub.openOnGithub")).toHaveAttribute(
+    "href",
+    "https://github.com/settings/apps/kaneo",
+  );
+  expect(screen.getByText("settings:adminGithub.downloadLogo")).toHaveAttribute(
+    "download",
+    "kaneo-logo.png",
+  );
 });
 
 it("shows who and what is affected before removing or turning off", () => {
@@ -111,5 +131,8 @@ it("shows who and what is affected before removing or turning off", () => {
   fireEvent.click(
     screen.getByRole("button", { name: "settings:adminGithub.turnOff" }),
   );
-  expect(state.mutate).toHaveBeenCalledWith(false);
+  expect(state.mutate).toHaveBeenCalledWith({
+    appId: "1001",
+    enabled: false,
+  });
 });

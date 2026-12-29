@@ -2,6 +2,7 @@ import type { Context } from "hono";
 import { auth } from "../auth";
 import { withJsonNotFound } from "../errors/not-found-response";
 import { withJsonRateLimit } from "../errors/rate-limit-response";
+import { runWithGithubSso } from "../instance-github/github-sso";
 import { apiKeyRejection } from "./api-key-rejection";
 import { normalizeCustomOAuthRequest } from "./normalize-custom-oauth-request";
 import { apiKeyResponseHeaders } from "./rate-limit-headers";
@@ -31,12 +32,11 @@ export async function forwardAuthRequest(c: Context): Promise<Response> {
       if (!session?.session || !session.user) throw apiKeyRejection(null);
     }
   }
+  const request = await normalizeCustomOAuthRequest(
+    new Request(c.req.raw, { headers }),
+  );
   const response = await withJsonRateLimit(
-    await withJsonNotFound(
-      await auth.handler(
-        await normalizeCustomOAuthRequest(new Request(c.req.raw, { headers })),
-      ),
-    ),
+    await withJsonNotFound(await runWithGithubSso(() => auth.handler(request))),
   );
   if (bearerKey) {
     c.set(

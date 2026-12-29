@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/react";
+import { loadedAsSetupReturn } from "./components/admin/settings/github/setup-return";
 
 const dsn = import.meta.env.VITE_SENTRY_DSN;
 
@@ -40,10 +41,11 @@ if (dsn && !dsn.startsWith("KANEO_")) {
       if (event.tags?.area === "auth.session") return null;
       return event;
     },
-    integrations: [
-      Sentry.browserTracingIntegration(),
-      Sentry.replayIntegration(),
-    ],
+    // Both record the address the page was opened with, which holds a one-time
+    // code here.
+    integrations: loadedAsSetupReturn
+      ? []
+      : [Sentry.browserTracingIntegration(), Sentry.replayIntegration()],
     tracesSampleRate: 0.1,
     replaysSessionSampleRate: 0.1,
     replaysOnErrorSampleRate: 1.0,

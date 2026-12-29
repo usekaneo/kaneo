@@ -265,11 +265,17 @@ export const instanceGithubAppTable = pgTable("instance_github_app", {
   slug: text("slug").notNull(),
   name: text("name").notNull(),
   owner: text("owner").notNull(),
+  ownedByOrganization: boolean("owned_by_organization").notNull(),
   clientId: text("client_id").notNull(),
   clientSecretEncrypted: text("client_secret_encrypted").notNull(),
   webhookSecretEncrypted: text("webhook_secret_encrypted").notNull(),
   privateKeyEncrypted: text("private_key_encrypted").notNull(),
   signInEnabled: boolean("sign_in_enabled").default(false).notNull(),
+  // Accounts (`account.id`) people linked through this exact App.
+  linkedAccountIds: text("linked_account_ids")
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
   createdAt: timestamp("created_at", { mode: "date" })
     .default(utcNow)
     .notNull(),

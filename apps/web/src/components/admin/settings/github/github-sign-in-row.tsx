@@ -39,7 +39,7 @@ export function GithubSignInRow({
         disabled={lockedByEnv || needsLink || update.isPending}
         onCheckedChange={(enabled) => {
           if (!enabled && githubOnlyUsers > 0) setConfirming(true);
-          else update.mutate(enabled);
+          else update.mutate({ appId: app.appId, enabled });
         }}
       />
       <ConfirmDialog
@@ -50,7 +50,7 @@ export function GithubSignInRow({
           count: githubOnlyUsers,
         })}
         action={t("settings:adminGithub.turnOff")}
-        onConfirm={() => update.mutate(false)}
+        onConfirm={() => update.mutate({ appId: app.appId, enabled: false })}
         onOpenChange={setConfirming}
       />
     </>

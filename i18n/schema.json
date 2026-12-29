@@ -12238,6 +12238,18 @@
 						},
 						"backToSettings": {
 							"type": "string"
+						},
+						"addLogo": {
+							"type": "string"
+						},
+						"addLogoDescription": {
+							"type": "string"
+						},
+						"downloadLogo": {
+							"type": "string"
+						},
+						"openOnGithub": {
+							"type": "string"
 						}
 					},
 					"required": [
@@ -12265,7 +12277,11 @@
 						"turnOff",
 						"finishing",
 						"setupIncomplete",
-						"backToSettings"
+						"backToSettings",
+						"addLogo",
+						"addLogoDescription",
+						"downloadLogo",
+						"openOnGithub"
 					]
 				}
 			},

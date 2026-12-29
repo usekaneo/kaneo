@@ -4,6 +4,7 @@ import db from "../../database";
 import { accountTable, integrationTable } from "../../database/schema";
 import { isGithubAppSetByEnv } from "../../instance-github/is-github-app-set-by-env";
 import { readSavedGithubApp } from "../../instance-github/read-saved-github-app";
+import { activeIntegrationCondition } from "../../plugins/active-integration-condition";
 import { isGithubSsoConfigured } from "../../utils/github-sso-env";
 import { hasLinkedCurrentApp } from "./has-linked-current-app";
 import { publicUrls } from "./public-urls";
@@ -13,10 +14,7 @@ async function countConnectedProjects() {
     .select({ value: count() })
     .from(integrationTable)
     .where(
-      and(
-        eq(integrationTable.type, "github"),
-        eq(integrationTable.isActive, true),
-      ),
+      and(eq(integrationTable.type, "github"), activeIntegrationCondition()),
     );
   return row?.value ?? 0;
 }
@@ -62,9 +60,13 @@ export async function readGithubAppSettings(userId: string) {
     connectedProjects,
     githubOnlyUsers,
     app: app && {
+      appId: app.appId,
       name: app.name,
       owner: app.owner,
       url: `https://github.com/apps/${app.slug}`,
+      settingsUrl: app.ownedByOrganization
+        ? `https://github.com/organizations/${app.owner}/settings/apps/${app.slug}`
+        : `https://github.com/settings/apps/${app.slug}`,
       installUrl: `https://github.com/apps/${app.slug}/installations/new`,
       signInEnabled: app.signInEnabled,
       accountLinked: await hasLinkedCurrentApp(userId, app),

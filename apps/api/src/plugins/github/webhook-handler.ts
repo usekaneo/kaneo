@@ -1,6 +1,6 @@
 import type { App } from "octokit";
-import { invalidateSavedGithubApp } from "../../instance-github/get-saved-github-app";
-import { getGithubApp } from "./utils/github-app";
+import { getSavedGithubApp } from "../../instance-github/get-saved-github-app";
+import { getEnvironmentApp, getGithubApp } from "./utils/github-app";
 import { handleIssueStateChanged } from "./webhooks/issue-state-changed";
 import { handleIssueCommentCreated } from "./webhooks/issue-comment-created";
 import { handleIssueEdited } from "./webhooks/issue-edited";
@@ -18,7 +18,7 @@ export async function handleGitHubWebhook(
   deliveryId: string,
 ): Promise<{ success: boolean; error?: string }> {
   // Reads past the cache, so a removed App stops being trusted at once.
-  invalidateSavedGithubApp();
+  await getSavedGithubApp({ fresh: true });
   const githubApp = await getGithubApp();
 
   if (!githubApp) {
@@ -78,4 +78,10 @@ function registerWebhookHandlers(githubApp: App) {
   webhooks.on("issue_comment.created", ({ payload }) =>
     handleIssueCommentCreated(payload),
   );
+}
+
+/** Reports a broken environment setup at startup instead of on first use. */
+export function setupEnvironmentWebhooks() {
+  const githubApp = getEnvironmentApp();
+  if (githubApp) registerWebhookHandlers(githubApp);
 }

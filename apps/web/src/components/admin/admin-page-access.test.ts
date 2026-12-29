@@ -1,3 +1,5 @@
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { INSTANCE_PERMISSIONS } from "@kaneo/permissions";
 import { getAdminPageRedirect } from "./admin-page-access";
@@ -41,4 +43,20 @@ describe("admin page redirects", () => {
       "/dashboard/settings/account/information",
     );
   });
+});
+
+// A page missing from the list silently redirects everyone to Overview.
+const pages = readdirSync(
+  join(
+    import.meta.dirname,
+    "../../routes/_layout/_authenticated/dashboard/settings/admin",
+  ),
+)
+  .map((file) => file.replace(/\.tsx$/, ""))
+  .filter((page) => page !== "index");
+
+it.each(pages)("lets an administrator open the %s page", (page) => {
+  expect(
+    getAdminPageRedirect(`${root}/${page}`, INSTANCE_PERMISSIONS),
+  ).toBeNull();
 });

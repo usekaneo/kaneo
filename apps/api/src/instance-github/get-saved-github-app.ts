@@ -13,10 +13,12 @@ let cached: {
 } | null = null;
 
 /** The App an administrator created, or null while the environment sets one. */
-export async function getSavedGithubApp(): Promise<SavedGithubApp | null> {
+export async function getSavedGithubApp({
+  fresh = false,
+} = {}): Promise<SavedGithubApp | null> {
   if (isGithubAppSetByEnv()) return null;
   const now = Date.now();
-  if (!cached || cached.expiresAt <= now) {
+  if (fresh || !cached || cached.expiresAt <= now) {
     const value = readSavedGithubApp();
     cached = { expiresAt: now + CACHE_MS, value };
     // Don't keep a failed read around.
@@ -24,7 +26,7 @@ export async function getSavedGithubApp(): Promise<SavedGithubApp | null> {
       if (cached?.value === value) cached = null;
     });
   }
-  return cached.value;
+  return cached?.value ?? null;
 }
 
 export function invalidateSavedGithubApp() {

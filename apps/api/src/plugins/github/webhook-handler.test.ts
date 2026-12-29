@@ -10,7 +10,13 @@ const app = new App({
   privateKey: "unused-for-receiving-events",
   webhooks: { secret },
 });
-vi.mock("./utils/github-app", () => ({ getGithubApp: () => app }));
+vi.mock("../../instance-github/get-saved-github-app", () => ({
+  getSavedGithubApp: async () => null,
+}));
+vi.mock("./utils/github-app", () => ({
+  getEnvironmentApp: () => app,
+  getGithubApp: () => app,
+}));
 vi.mock("./webhooks/issue-state-changed", () => ({
   handleIssueStateChanged: vi.fn(),
 }));

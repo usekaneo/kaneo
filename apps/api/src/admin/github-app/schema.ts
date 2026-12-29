@@ -32,7 +32,20 @@ export const finishSetupBody = z.object({
 });
 export type FinishSetupInput = z.infer<typeof finishSetupBody>;
 
-export const signInBody = z.object({ enabled: z.boolean() });
+export const appParam = z.object({
+  appId: z
+    .string()
+    .regex(/^\d{1,20}$/)
+    .openapi({
+      description:
+        "The App to remove, so an old page can't remove its replacement.",
+    }),
+});
+
+export const signInBody = z.object({
+  appId: appParam.shape.appId,
+  enabled: z.boolean(),
+});
 
 export const githubAppSettingsSchema = z
   .object({
@@ -55,9 +68,13 @@ export const githubAppSettingsSchema = z
     }),
     app: z
       .object({
+        appId: z.string(),
         name: z.string(),
         owner: z.string(),
         url: z.string(),
+        settingsUrl: z.string().openapi({
+          description: "Where the App's owner edits it on GitHub.",
+        }),
         installUrl: z.string(),
         signInEnabled: z.boolean(),
         accountLinked: z.boolean().openapi({
