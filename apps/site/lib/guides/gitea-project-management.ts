@@ -68,7 +68,7 @@ export const giteaProjectManagement: Guide = {
     {
       question: "Does the Gitea integration work with Forgejo?",
       answer:
-        "Kaneo's integration is built and documented for Gitea. Forgejo serves its API at the same path and aims to stay compatible with Gitea's, but since its 2024 hard fork that is no longer guaranteed, so test the connection on a scratch repository before relying on it.",
+        "Yes, on Forgejo 16.0.6. Kaneo 2.46.2 was tested against a Forgejo 16.0.6 instance on the same Docker network: verifying access, browsing repositories, importing issues, two-way issue and comment sync, and branch, pull request, and merge events that move tasks. Forgejo sends the Gitea webhook headers alongside its own, so the Gitea setup works without a code change. A later Forgejo release can still drift, so check a scratch repository after you upgrade.",
     },
     {
       question: "Is Kaneo free to self-host next to Gitea?",
@@ -90,5 +90,5 @@ export const giteaProjectManagement: Guide = {
       href: "/guides/self-host-project-management-docker",
     },
   ],
-  updatedOn: "2026-10-02",
+  updatedOn: "2026-12-30",
 };
