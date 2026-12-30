@@ -3501,7 +3501,8 @@
 				"saved": "Gespeichert",
 				"saving": "Wird gespeichert…",
 				"saveFailed": "Speichern fehlgeschlagen",
-				"retrySave": "Erneut speichern"
+				"retrySave": "Erneut speichern",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "Einklappen",

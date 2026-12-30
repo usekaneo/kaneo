@@ -14264,6 +14264,9 @@
 								},
 								"retrySave": {
 									"type": "string"
+								},
+								"videoNotSupported": {
+									"type": "string"
 								}
 							},
 							"required": [
@@ -14286,7 +14289,8 @@
 								"saved",
 								"saving",
 								"saveFailed",
-								"retrySave"
+								"retrySave",
+								"videoNotSupported"
 							]
 						}
 					},

@@ -3488,7 +3488,8 @@
 				"saved": "Gemt",
 				"saving": "Gemmer…",
 				"saveFailed": "Ændringerne kunne ikke gemmes",
-				"retrySave": "Prøv igen"
+				"retrySave": "Prøv igen",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "Skjul",

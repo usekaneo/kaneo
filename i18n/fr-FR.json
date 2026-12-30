@@ -3555,7 +3555,8 @@
 				"saved": "Enregistré",
 				"saving": "Enregistrement…",
 				"saveFailed": "Impossible d'enregistrer les modifications",
-				"retrySave": "Réessayer"
+				"retrySave": "Réessayer",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "Réduire",

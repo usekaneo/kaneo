@@ -3555,7 +3555,8 @@
 				"saved": "Guardado",
 				"saving": "Guardando…",
 				"saveFailed": "No se pudieron guardar los cambios",
-				"retrySave": "Reintentar"
+				"retrySave": "Reintentar",
+				"videoNotSupported": "Your browser can't play this video. Download it to watch it."
 			},
 			"description": {
 				"collapse": "Contraer",
