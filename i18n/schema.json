@@ -9523,6 +9523,12 @@
 						"chatLabelPlaceholder": {
 							"type": "string"
 						},
+						"disableLinkPreviewLabel": {
+							"type": "string"
+						},
+						"disableLinkPreviewHint": {
+							"type": "string"
+						},
 						"connect": {
 							"type": "string"
 						},
@@ -9549,6 +9555,8 @@
 						"threadIdPlaceholder",
 						"chatLabelLabel",
 						"chatLabelPlaceholder",
+						"disableLinkPreviewLabel",
+						"disableLinkPreviewHint",
 						"connect",
 						"loadError",
 						"botTokenSavedPlaceholder"
