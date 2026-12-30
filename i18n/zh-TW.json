@@ -1115,7 +1115,11 @@
 			"rowActions": "{{name}} 的操作",
 			"sectionDescription": "重新命名標籤或變更顏色，會更新所有使用該標籤的任務。",
 			"sectionTitle": "工作區標籤",
-			"subtitleWithWorkspace": "標籤由 {{workspaceName}} 的所有專案共用。"
+			"subtitleWithWorkspace": "標籤由 {{workspaceName}} 的所有專案共用。",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color"
 		},
 		"projectGeneral": {
 			"pageTitle": "專案設定",

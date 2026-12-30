@@ -1125,7 +1125,11 @@
 			"rowActions": "{{name}} üçün əməliyyatlar",
 			"sectionDescription": "Etiketin adını və ya rəngini dəyişmək onu istifadə edən bütün tapşırıqları yeniləyir.",
 			"sectionTitle": "İş sahəsinin etiketləri",
-			"subtitleWithWorkspace": "Etiketlər {{workspaceName}} iş sahəsindəki bütün layihələr üçün ortaqdır."
+			"subtitleWithWorkspace": "Etiketlər {{workspaceName}} iş sahəsindəki bütün layihələr üçün ortaqdır.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color"
 		},
 		"projectGeneral": {
 			"pageTitle": "Layihə parametrləri",

@@ -1526,7 +1526,11 @@
 			"rowActions": "Ενέργειες για {{name}}",
 			"sectionDescription": "Η μετονομασία μιας ετικέτας ή η αλλαγή του χρώματός της ενημερώνει κάθε εργασία που τη χρησιμοποιεί.",
 			"sectionTitle": "Ετικέτες χώρου εργασίας",
-			"subtitleWithWorkspace": "Οι ετικέτες είναι κοινές για όλα τα έργα του {{workspaceName}}."
+			"subtitleWithWorkspace": "Οι ετικέτες είναι κοινές για όλα τα έργα του {{workspaceName}}.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color"
 		},
 		"mattermostIntegration": {
 			"connect": "Connect Mattermost",

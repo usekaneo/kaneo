@@ -2050,7 +2050,11 @@
 			"rowActions": "Akcje dla {{name}}",
 			"sectionDescription": "Zmiana nazwy lub koloru etykiety aktualizuje każde zadanie, które jej używa.",
 			"sectionTitle": "Etykiety obszaru roboczego",
-			"subtitleWithWorkspace": "Etykiety są wspólne dla wszystkich projektów w {{workspaceName}}."
+			"subtitleWithWorkspace": "Etykiety są wspólne dla wszystkich projektów w {{workspaceName}}.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color"
 		},
 		"workspaceRoles": {
 			"allChangesSaved": "Wszystkie zmiany zostały zapisane",

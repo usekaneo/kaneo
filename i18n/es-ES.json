@@ -1468,7 +1468,11 @@
 			"rowActions": "Acciones para {{name}}",
 			"sectionDescription": "Si cambias el nombre o el color de una etiqueta, se actualizan todas las tareas que la usan.",
 			"sectionTitle": "Etiquetas del espacio de trabajo",
-			"subtitleWithWorkspace": "Todos los proyectos de {{workspaceName}} comparten las etiquetas."
+			"subtitleWithWorkspace": "Todos los proyectos de {{workspaceName}} comparten las etiquetas.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color"
 		},
 		"giteaIntegration": {
 			"validation": {

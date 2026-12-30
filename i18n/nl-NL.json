@@ -1459,7 +1459,11 @@
 			"rowActions": "Acties voor {{name}}",
 			"sectionDescription": "Als je een label hernoemt of de kleur wijzigt, wordt elke taak met dat label bijgewerkt.",
 			"sectionTitle": "Werkruimtelabels",
-			"subtitleWithWorkspace": "Labels worden gedeeld door alle projecten in {{workspaceName}}."
+			"subtitleWithWorkspace": "Labels worden gedeeld door alle projecten in {{workspaceName}}.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color"
 		},
 		"giteaIntegration": {
 			"validation": {

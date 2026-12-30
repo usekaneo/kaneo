@@ -6120,6 +6120,18 @@
 						},
 						"loadError": {
 							"type": "string"
+						},
+						"pickColor": {
+							"type": "string"
+						},
+						"customColor": {
+							"type": "string"
+						},
+						"customColorPlaceholder": {
+							"type": "string"
+						},
+						"colorInvalid": {
+							"type": "string"
 						}
 					},
 					"required": [
@@ -6157,7 +6169,11 @@
 						"resume",
 						"emptyTitle",
 						"emptyDescription",
-						"loadError"
+						"loadError",
+						"pickColor",
+						"customColor",
+						"customColorPlaceholder",
+						"colorInvalid"
 					]
 				},
 				"workspacePlugins": {

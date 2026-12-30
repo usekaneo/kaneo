@@ -1134,7 +1134,11 @@
 			"rowActions": "Ações para {{name}}",
 			"sectionDescription": "Renomear uma etiqueta ou mudar a cor dela atualiza todas as tarefas que a usam.",
 			"sectionTitle": "Etiquetas do espaço de trabalho",
-			"subtitleWithWorkspace": "As etiquetas são compartilhadas por todos os projetos de {{workspaceName}}."
+			"subtitleWithWorkspace": "As etiquetas são compartilhadas por todos os projetos de {{workspaceName}}.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color"
 		},
 		"projectGeneral": {
 			"pageTitle": "Configurações do projeto",

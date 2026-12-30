@@ -1555,7 +1555,11 @@
 			"resume": "Resume",
 			"emptyTitle": "No labels yet",
 			"emptyDescription": "Add labels to sort and filter tasks across projects.",
-			"loadError": "Could not load labels. Please try again."
+			"loadError": "Could not load labels. Please try again.",
+			"pickColor": "Pick a custom color",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8"
 		},
 		"workspacePlugins": {
 			"pageTitle": "Plugin Settings",

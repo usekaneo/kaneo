@@ -1689,7 +1689,11 @@
 			"rowActions": "Aktionen für {{name}}",
 			"sectionDescription": "Wenn du ein Label umbenennst oder seine Farbe änderst, wird jede Aufgabe mit diesem Label aktualisiert.",
 			"sectionTitle": "Workspace-Labels",
-			"subtitleWithWorkspace": "Labels gelten für alle Projekte in {{workspaceName}}."
+			"subtitleWithWorkspace": "Labels gelten für alle Projekte in {{workspaceName}}.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color"
 		},
 		"mattermostIntegration": {
 			"connect": "Mattermost verbinden",

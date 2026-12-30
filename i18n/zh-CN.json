@@ -1125,7 +1125,11 @@
 			"rowActions": "{{name}} 的操作",
 			"sectionDescription": "重命名标签或更改颜色，会同步更新所有使用该标签的任务。",
 			"sectionTitle": "工作区标签",
-			"subtitleWithWorkspace": "标签由 {{workspaceName}} 中的所有项目共享。"
+			"subtitleWithWorkspace": "标签由 {{workspaceName}} 中的所有项目共享。",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color"
 		},
 		"projectGeneral": {
 			"pageTitle": "项目设置",

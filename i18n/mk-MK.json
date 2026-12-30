@@ -1526,7 +1526,11 @@
 			"rowActions": "Акции за {{name}}",
 			"sectionDescription": "Преименувањето на ознака или промената на нејзината боја ја ажурира секоја задача што ја користи.",
 			"sectionTitle": "Ознаки на работниот простор",
-			"subtitleWithWorkspace": "Ознаките се споделени меѓу сите проекти во {{workspaceName}}."
+			"subtitleWithWorkspace": "Ознаките се споделени меѓу сите проекти во {{workspaceName}}.",
+			"colorInvalid": "Enter a hex color, such as #1d4ed8",
+			"customColor": "Custom hex color",
+			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
+			"pickColor": "Pick a custom color"
 		},
 		"mattermostIntegration": {
 			"connect": "Connect Mattermost",
