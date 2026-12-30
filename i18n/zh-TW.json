@@ -1458,8 +1458,8 @@
 			"threadIdPlaceholder": "用於論壇主題",
 			"chatLabelLabel": "聊天名稱",
 			"chatLabelPlaceholder": "工程團隊動態",
-			"disableLinkPreviewLabel": "Hide link preview",
-			"disableLinkPreviewHint": "Telegram notifications won't show a preview of the Kaneo page.",
+			"disableLinkPreviewLabel": "隱藏連結預覽",
+			"disableLinkPreviewHint": "Telegram 通知將不會顯示 Kaneo 頁面的預覽。",
 			"connect": "連線 Telegram",
 			"botTokenSavedPlaceholder": "已儲存。貼上新的 Token 即可取代。",
 			"loadError": "無法載入 Telegram 設定。"

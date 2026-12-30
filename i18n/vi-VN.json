@@ -1450,8 +1450,8 @@
 			"threadIdPlaceholder": "Dành cho chủ đề diễn đàn",
 			"chatLabelLabel": "Tên cuộc trò chuyện",
 			"chatLabelPlaceholder": "Cập nhật kỹ thuật",
-			"disableLinkPreviewLabel": "Hide link preview",
-			"disableLinkPreviewHint": "Telegram notifications won't show a preview of the Kaneo page.",
+			"disableLinkPreviewLabel": "Ẩn bản xem trước liên kết",
+			"disableLinkPreviewHint": "Thông báo Telegram sẽ không hiển thị bản xem trước của trang Kaneo.",
 			"connect": "Kết nối Telegram",
 			"botTokenSavedPlaceholder": "Đã lưu. Dán token mới để thay thế.",
 			"loadError": "Không thể tải cài đặt Telegram."

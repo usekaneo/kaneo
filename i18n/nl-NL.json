@@ -1524,8 +1524,8 @@
 			"threadIdPlaceholder": "Voor forumtopics",
 			"chatLabelLabel": "Chatnaam",
 			"chatLabelPlaceholder": "Engineering-updates",
-			"disableLinkPreviewLabel": "Hide link preview",
-			"disableLinkPreviewHint": "Telegram notifications won't show a preview of the Kaneo page.",
+			"disableLinkPreviewLabel": "Linkvoorbeeld verbergen",
+			"disableLinkPreviewHint": "Telegram-meldingen tonen geen voorbeeld van de Kaneo-pagina.",
 			"connect": "Verbind Telegram",
 			"botTokenSavedPlaceholder": "Opgeslagen. Plak een nieuw token om het te vervangen.",
 			"loadError": "De Telegram-instellingen konden niet worden geladen."

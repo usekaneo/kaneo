@@ -1195,8 +1195,8 @@
 			"threadIdPlaceholder": "Untuk topik forum",
 			"chatLabelLabel": "Nama chat",
 			"chatLabelPlaceholder": "Engineering Updates",
-			"disableLinkPreviewLabel": "Hide link preview",
-			"disableLinkPreviewHint": "Telegram notifications won't show a preview of the Kaneo page.",
+			"disableLinkPreviewLabel": "Sembunyikan pratinjau tautan",
+			"disableLinkPreviewHint": "Notifikasi Telegram tidak akan menampilkan pratinjau halaman Kaneo.",
 			"connect": "Hubungkan Telegram",
 			"botTokenSavedPlaceholder": "Tersimpan. Tempel token baru untuk menggantinya.",
 			"loadError": "Tidak dapat memuat pengaturan Telegram."

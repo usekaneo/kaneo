@@ -4327,6 +4327,10 @@
             ],
             "description": "A human-readable name for the chat, shown in the UI."
           },
+          "disableLinkPreview": {
+            "type": "boolean",
+            "description": "When true, Telegram notifications do not show a link preview."
+          },
           "botTokenConfigured": {
             "type": "boolean"
           },
@@ -4358,6 +4362,7 @@
           "chatId",
           "threadId",
           "chatLabel",
+          "disableLinkPreview",
           "botTokenConfigured",
           "maskedBotToken",
           "events",
@@ -24603,6 +24608,9 @@
                   "chatLabel": {
                     "type": "string"
                   },
+                  "disableLinkPreview": {
+                    "type": "boolean"
+                  },
                   "events": {
                     "type": "object",
                     "properties": {
@@ -24748,6 +24756,9 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "disableLinkPreview": {
+                    "type": "boolean"
                   },
                   "isActive": {
                     "type": "boolean"

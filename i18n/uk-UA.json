@@ -1219,8 +1219,8 @@
 			"threadIdPlaceholder": "Для тем форуму",
 			"chatLabelLabel": "Назва чату",
 			"chatLabelPlaceholder": "Оновлення розробки",
-			"disableLinkPreviewLabel": "Hide link preview",
-			"disableLinkPreviewHint": "Telegram notifications won't show a preview of the Kaneo page.",
+			"disableLinkPreviewLabel": "Приховати попередній перегляд посилання",
+			"disableLinkPreviewHint": "Сповіщення Telegram не показуватимуть попередній перегляд сторінки Kaneo.",
 			"connect": "Підключити Telegram",
 			"botTokenSavedPlaceholder": "Збережено. Вставте новий токен, щоб замінити його.",
 			"loadError": "Не вдалося завантажити налаштування Telegram."

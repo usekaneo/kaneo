@@ -1203,8 +1203,8 @@
 			"threadIdPlaceholder": "За теми во форум",
 			"chatLabelLabel": "Име на разговорот",
 			"chatLabelPlaceholder": "Тимски ажурирања",
-			"disableLinkPreviewLabel": "Hide link preview",
-			"disableLinkPreviewHint": "Telegram notifications won't show a preview of the Kaneo page.",
+			"disableLinkPreviewLabel": "Сокриј преглед на врска",
+			"disableLinkPreviewHint": "Известувањата на Telegram нема да прикажуваат преглед на страницата на Kaneo.",
 			"connect": "Поврзи Telegram",
 			"botTokenSavedPlaceholder": "Зачувано. Залепи нов токен за да го замениш.",
 			"loadError": "Не може да се вчитаат поставките за Telegram."
