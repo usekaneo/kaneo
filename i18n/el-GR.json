@@ -1203,6 +1203,8 @@
 			"threadIdPlaceholder": "Για θέματα φόρουμ",
 			"chatLabelLabel": "Όνομα συνομιλίας",
 			"chatLabelPlaceholder": "Ενημερώσεις ομάδας μηχανικών",
+			"disableLinkPreviewLabel": "Hide link preview",
+			"disableLinkPreviewHint": "Telegram notifications won't show a preview of the Kaneo page.",
 			"connect": "Σύνδεση Telegram",
 			"botTokenSavedPlaceholder": "Αποθηκεύτηκε. Επικολλήστε νέο token για να το αντικαταστήσετε.",
 			"loadError": "Δεν ήταν δυνατή η φόρτωση των ρυθμίσεων Telegram."

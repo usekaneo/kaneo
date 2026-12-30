@@ -1468,6 +1468,8 @@
 			"threadIdPlaceholder": "用于论坛话题",
 			"chatLabelLabel": "聊天名称",
 			"chatLabelPlaceholder": "工程更新",
+			"disableLinkPreviewLabel": "Hide link preview",
+			"disableLinkPreviewHint": "Telegram notifications won't show a preview of the Kaneo page.",
 			"connect": "连接 Telegram",
 			"botTokenSavedPlaceholder": "已保存。粘贴新的令牌即可替换。",
 			"loadError": "无法加载 Telegram 设置。"

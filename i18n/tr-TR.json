@@ -1203,6 +1203,8 @@
 			"threadIdPlaceholder": "Forum konuları için",
 			"chatLabelLabel": "Sohbet adı",
 			"chatLabelPlaceholder": "Mühendislik Güncellemeleri",
+			"disableLinkPreviewLabel": "Hide link preview",
+			"disableLinkPreviewHint": "Telegram notifications won't show a preview of the Kaneo page.",
 			"connect": "Telegram bağla",
 			"botTokenSavedPlaceholder": "Kaydedildi. Değiştirmek için yeni bir belirteç yapıştırın.",
 			"loadError": "Telegram ayarları yüklenemedi."

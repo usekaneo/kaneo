@@ -1211,6 +1211,8 @@
 			"threadIdPlaceholder": "Pour les sujets de forum",
 			"chatLabelLabel": "Nom du chat",
 			"chatLabelPlaceholder": "Mises à jour engineering",
+			"disableLinkPreviewLabel": "Hide link preview",
+			"disableLinkPreviewHint": "Telegram notifications won't show a preview of the Kaneo page.",
 			"connect": "Connecter Telegram",
 			"botTokenSavedPlaceholder": "Enregistré. Collez un nouveau jeton pour le remplacer.",
 			"loadError": "Impossible de charger les paramètres Telegram."

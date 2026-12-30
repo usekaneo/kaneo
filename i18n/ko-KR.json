@@ -1195,6 +1195,8 @@
 			"threadIdPlaceholder": "포럼 토픽용",
 			"chatLabelLabel": "채팅 이름",
 			"chatLabelPlaceholder": "엔지니어링 업데이트",
+			"disableLinkPreviewLabel": "Hide link preview",
+			"disableLinkPreviewHint": "Telegram notifications won't show a preview of the Kaneo page.",
 			"connect": "Telegram 연결",
 			"botTokenSavedPlaceholder": "저장되었습니다. 교체하려면 새 토큰을 붙여넣으세요.",
 			"loadError": "Telegram 설정을 불러오지 못했습니다."

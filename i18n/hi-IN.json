@@ -1450,6 +1450,8 @@
 			"threadIdPlaceholder": "फ़ोरम टॉपिक के लिए",
 			"chatLabelLabel": "चैट का नाम",
 			"chatLabelPlaceholder": "इंजीनियरिंग अपडेट",
+			"disableLinkPreviewLabel": "Hide link preview",
+			"disableLinkPreviewHint": "Telegram notifications won't show a preview of the Kaneo page.",
 			"connect": "Telegram कनेक्ट करें",
 			"botTokenSavedPlaceholder": "सहेजा गया। बदलने के लिए नया टोकन चिपकाएँ।",
 			"loadError": "Telegram सेटिंग लोड नहीं हो सकीं।"

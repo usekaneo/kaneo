@@ -2346,6 +2346,8 @@
 			"threadIdPlaceholder": "Til forumemner",
 			"chatLabelLabel": "Chatnavn",
 			"chatLabelPlaceholder": "Udviklingsopdateringer",
+			"disableLinkPreviewLabel": "Hide link preview",
+			"disableLinkPreviewHint": "Telegram notifications won't show a preview of the Kaneo page.",
 			"connect": "Forbind Telegram",
 			"loadError": "Kunne ikke indlæse Telegram-indstillingerne.",
 			"botTokenSavedPlaceholder": "Gemt. Indsæt et nyt token for at erstatte det."

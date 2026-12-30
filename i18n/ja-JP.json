@@ -1441,6 +1441,8 @@
 			"threadIdPlaceholder": "フォーラムのトピック用",
 			"chatLabelLabel": "チャット名",
 			"chatLabelPlaceholder": "開発チームの更新",
+			"disableLinkPreviewLabel": "Hide link preview",
+			"disableLinkPreviewHint": "Telegram notifications won't show a preview of the Kaneo page.",
 			"connect": "Telegram に接続",
 			"botTokenSavedPlaceholder": "保存済みです。置き換えるには新しいトークンを貼り付けてください。",
 			"loadError": "Telegram の設定を読み込めませんでした。"

@@ -1459,6 +1459,8 @@
 			"threadIdPlaceholder": "Para tópicos de fórum",
 			"chatLabelLabel": "Nome do chat",
 			"chatLabelPlaceholder": "Atualizações de Engenharia",
+			"disableLinkPreviewLabel": "Hide link preview",
+			"disableLinkPreviewHint": "Telegram notifications won't show a preview of the Kaneo page.",
 			"connect": "Conectar Telegram",
 			"botTokenSavedPlaceholder": "Salvo. Cole um novo token para substituí-lo.",
 			"loadError": "Não foi possível carregar as configurações do Telegram."

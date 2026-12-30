@@ -1366,6 +1366,8 @@
 			"threadIdPlaceholder": "Für Forenthemen",
 			"chatLabelLabel": "Chatname",
 			"chatLabelPlaceholder": "Entwicklungsupdates",
+			"disableLinkPreviewLabel": "Hide link preview",
+			"disableLinkPreviewHint": "Telegram notifications won't show a preview of the Kaneo page.",
 			"connect": "Telegram verbinden",
 			"botTokenSavedPlaceholder": "Gespeichert. Füge einen neuen Token ein, um ihn zu ersetzen.",
 			"loadError": "Die Telegram-Einstellungen konnten nicht geladen werden."
