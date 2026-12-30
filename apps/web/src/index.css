@@ -8,7 +8,7 @@ input:-webkit-autofill:focus,
 input:-webkit-autofill:active {
   -webkit-text-fill-color: var(--foreground) !important;
   -webkit-box-shadow: 0 0 0 1000px transparent inset !important;
-  transition: background-color 5000s ease-in-out 0s;
+  background-clip: text;
 }
 
 @custom-variant dark (&:is(.dark *));
