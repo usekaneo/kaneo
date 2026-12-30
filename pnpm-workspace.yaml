@@ -70,7 +70,7 @@ allowBuilds:
 catalog:
   vite: npm:@voidzero-dev/vite-plus-core@1.6.0
   vitest: 5.1.0
-  vite-plus: 1.6.0
+  vite-plus: 1.12.0
   "@vitest/coverage-v8": 5.1.0
 peerDependencyRules:
   allowAny:
