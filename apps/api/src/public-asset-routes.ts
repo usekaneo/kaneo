@@ -93,6 +93,7 @@ export function registerPublicAssetRoutes(
           filename: schema.assetTable.filename,
           surface: schema.assetTable.surface,
           createdBy: schema.assetTable.createdBy,
+          size: schema.assetTable.size,
           workspaceId: schema.assetTable.workspaceId,
           projectId: schema.assetTable.projectId,
           isPublic: schema.projectTable.isPublic,
@@ -162,7 +163,13 @@ export function registerPublicAssetRoutes(
         });
       } catch (error) {
         if (error instanceof Error && error.name === "InvalidRange") {
-          throw new HTTPException(416, { message: "Range not satisfiable" });
+          throw new HTTPException(416, {
+            message: "Range not satisfiable",
+            res: new Response(null, {
+              status: 416,
+              headers: { "Content-Range": `bytes */${asset.size}` },
+            }),
+          });
         }
         console.error("Failed to stream asset:", error);
         throw new HTTPException(404, { message: "Asset object not found" });

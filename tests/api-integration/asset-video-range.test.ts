@@ -82,5 +82,8 @@ it("rejects a range outside the video", async () => {
     Object.assign(new Error("out of range"), { name: "InvalidRange" }),
   );
 
-  expect((await requestAsset("video/mp4", "bytes=99-")).status).toBe(416);
+  const response = await requestAsset("video/mp4", "bytes=99-");
+
+  expect(response.status).toBe(416);
+  expect(response.headers.get("content-range")).toBe("bytes */10");
 });

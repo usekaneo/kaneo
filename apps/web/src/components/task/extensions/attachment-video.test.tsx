@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { Editor } from "@tiptap/core";
 import { EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -70,5 +76,27 @@ it("keeps other files as a plain card", async () => {
   await renderAttachment("spec.pdf", "application/pdf");
 
   expect(screen.queryByLabelText("spec.pdf")).toBeNull();
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+it("shows the player again when the attachment changes to a playable video", async () => {
+  await renderAttachment("demo.avi", "video/x-msvideo");
+
+  act(() => {
+    editor?.commands.command(({ tr }) => {
+      tr.setNodeMarkup(1, undefined, {
+        url: "https://kaneo.test/api/asset/2",
+        filename: "demo.mp4",
+        mimeType: "video/mp4",
+        size: 10,
+      });
+      return true;
+    });
+  });
+
+  expect(await screen.findByLabelText("demo.mp4")).toHaveAttribute(
+    "src",
+    "https://kaneo.test/api/asset/2",
+  );
   expect(screen.queryByRole("status")).toBeNull();
 });

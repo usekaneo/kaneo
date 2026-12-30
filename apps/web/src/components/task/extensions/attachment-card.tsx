@@ -26,7 +26,12 @@ function AttachmentCardView({ node }: NodeViewProps) {
   return (
     <NodeViewWrapper as="span" className="kaneo-attachment-node">
       {url && mimeType.toLowerCase().startsWith("video/") && (
-        <AttachmentVideo url={url} filename={filename} mimeType={mimeType} />
+        <AttachmentVideo
+          key={`${url} ${mimeType}`}
+          url={url}
+          filename={filename}
+          mimeType={mimeType}
+        />
       )}
       <a
         href={url || undefined}
