@@ -1,6 +1,11 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
+import { HttpError } from "@/lib/http-error";
 import useBulkSelectionStore from "@/store/bulk-selection";
 import { useBulkMove } from "./use-bulk-move";
 
@@ -40,6 +45,7 @@ vi.mock("@/hooks/queries/task/use-cached-project", () => ({
       { tasks: [{ id: "second", status: "in-review" }] },
     ],
     plannedTasks: [{ id: "planned", status: "planned" }],
+    archivedTasks: [{ id: "archived", status: "archived" }],
   }),
 }));
 vi.mock("@/lib/toast", () => ({
@@ -71,7 +77,7 @@ function setup(selected: string[], columns: string[]) {
   const client = new QueryClient();
   client.setQueryData(["tasks", "from"], {});
   client.setQueryData(["tasks", "to"], {});
-  const { result } = renderHook(
+  const { result, unmount } = renderHook(
     () => {
       const { selectionTokens, removeFromSelection } = useBulkSelectionStore();
       return useBulkMove(selectionTokens, removeFromSelection);
@@ -82,7 +88,7 @@ function setup(selected: string[], columns: string[]) {
       ),
     },
   );
-  return { client, result };
+  return { client, result, unmount };
 }
 
 const selection = () => useBulkSelectionStore.getState().selectedTaskIds;
@@ -184,4 +190,97 @@ it("keeps the selection when the destination workflow cannot be loaded", async (
   expect(selection().size).toBe(1);
   expect(mocks.moveTask).not.toHaveBeenCalled();
   expect(mocks.error).toHaveBeenCalledOnce();
+});
+
+it("moves archived tasks to the picked status", async () => {
+  const { result } = setup(["archived"], ["to-do"]);
+  await act(() => result.current.pickProject("to"));
+  expect(result.current.status.open).toBe(true);
+  await act(() => result.current.status.pick("to-do"));
+  expect(mocks.moveTask).toHaveBeenCalledExactlyOnceWith({
+    taskId: "archived",
+    destinationStatus: "to-do",
+    destinationProjectId: "to",
+  });
+});
+
+it.each([
+  { change: "partly cleared", keep: ["first"], moved: ["first"] },
+  { change: "cleared", keep: [], moved: [] },
+])(
+  "moves only tasks still selected when the selection is $change while loading",
+  async ({ keep, moved }) => {
+    const { result } = setup(["first", "second"], []);
+    let load!: (columns: unknown) => void;
+    mocks.getColumns.mockReturnValueOnce(
+      new Promise((resolve) => {
+        load = resolve;
+      }),
+    );
+    let pick!: Promise<void>;
+    act(() => {
+      pick = result.current.pickProject("to");
+    });
+    act(() => {
+      const { selectionTokens, removeFromSelection } =
+        useBulkSelectionStore.getState();
+      removeFromSelection(
+        new Map([...selectionTokens].filter(([id]) => !keep.includes(id))),
+      );
+    });
+    await act(async () => {
+      load(["to-do", "in-review"].map(column));
+      await pick;
+    });
+    expect(mocks.moveTask.mock.calls.map(([move]) => move.taskId)).toEqual(
+      moved,
+    );
+    expect(result.current.status.open).toBe(false);
+    expect(mocks.error).not.toHaveBeenCalled();
+  },
+);
+
+it("shows an error when the destination project has no columns", async () => {
+  const { result } = setup(["planned"], []);
+  await act(() => result.current.pickProject("to"));
+  expect(result.current.status.open).toBe(false);
+  expect(mocks.moveTask).not.toHaveBeenCalled();
+  expect(mocks.error).toHaveBeenCalledOnce();
+});
+
+it("fails offline instead of moving tasks after reconnecting", async () => {
+  onlineManager.setOnline(false);
+  try {
+    const { result } = setup(["first"], ["to-do"]);
+    mocks.getColumns.mockRejectedValue(new TypeError("Failed to fetch"));
+    await act(async () => {
+      void result.current.pickProject("to");
+      await vi.waitFor(() => expect(mocks.error).toHaveBeenCalledOnce());
+    });
+    expect(mocks.moveTask).not.toHaveBeenCalled();
+  } finally {
+    onlineManager.setOnline(true);
+  }
+});
+
+it("stops at an expired session and reports it to the mutation cache", async () => {
+  const { client, result } = setup(["first", "second"], ["to-do", "in-review"]);
+  const expired = new HttpError(401, "Unauthorized");
+  mocks.moveTask.mockRejectedValue(expired);
+  await act(() => result.current.pickProject("to"));
+  expect(mocks.moveTask).toHaveBeenCalledOnce();
+  expect(client.getMutationCache().getAll()[0]?.state.error).toBe(expired);
+  expect(selection().size).toBe(2);
+  expect(mocks.dismiss).toHaveBeenCalledWith("progress");
+});
+
+it("does not move tasks when the page is left while loading", async () => {
+  const { result, unmount } = setup(["first"], ["to-do"]);
+  await act(async () => {
+    const pick = result.current.pickProject("to");
+    unmount();
+    await pick;
+  });
+  expect(mocks.getColumns).toHaveBeenCalledOnce();
+  expect(mocks.moveTask).not.toHaveBeenCalled();
 });

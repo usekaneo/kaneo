@@ -284,7 +284,8 @@ it("offers only labels on the selected tasks for removal", async () => {
   });
   board.project = {
     columns: [{ tasks: [task("a", "old"), task("c", "other")] }],
-    plannedTasks: [task("b", "old", "bug")],
+    plannedTasks: [task("b", "old")],
+    archivedTasks: [task("d", "bug")],
   };
   board.labels = ["bug", "old", "other", "unused"].map((name) => ({
     id: `workspace-${name}`,
@@ -292,7 +293,7 @@ it("offers only labels on the selected tasks for removal", async () => {
     color: "gray",
     taskId: null,
   }));
-  useBulkSelectionStore.getState().selectTasks(["a", "b"]);
+  useBulkSelectionStore.getState().selectTasks(["a", "b", "d"]);
   render(<BoardBulkBar />, { wrapper: TooltipProvider });
   fireEvent.click(
     screen.getByRole("button", { name: "tasks:bulk.moreActions" }),
@@ -308,7 +309,7 @@ it("offers only labels on the selected tasks for removal", async () => {
     expect(useBulkSelectionStore.getState().selectedTaskIds.size).toBe(0),
   );
   expect(bulkRemoveLabel).toHaveBeenCalledExactlyOnceWith({
-    taskIds: ["a", "b"],
+    taskIds: ["a", "b", "d"],
     labelId: "workspace-old",
   });
 });
@@ -318,6 +319,7 @@ it("hides label removal when the selected tasks have no labels", async () => {
   board.project = {
     columns: [{ tasks: [{ id: "a", labels: [] }] }],
     plannedTasks: [],
+    archivedTasks: [],
   };
   useBulkSelectionStore.getState().selectTask("a");
   render(<BoardBulkBar />, { wrapper: TooltipProvider });

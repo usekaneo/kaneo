@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import moveTask from "@/fetchers/task/move-task";
+import { isUnauthorizedError } from "@/lib/http-error";
 import { invalidateMovedTasks } from "./invalidate-moved-tasks";
 
 type BulkMove = {
@@ -20,7 +21,11 @@ export function useBulkMoveTasks() {
       // the tasks keep their order in the destination project.
       for (const task of tasks) {
         const result = await moveTask({ ...task, destinationProjectId }).catch(
-          () => null,
+          (error) => {
+            // Every later move would fail too, and the mutation cache redirects to sign-in.
+            if (isUnauthorizedError(error)) throw error;
+            return null;
+          },
         );
         if (!result) continue;
         moved.add(task.taskId);

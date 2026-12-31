@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { FolderInputIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { OptionMenuItem } from "@/components/common/option-menu/option-menu-item";
 import {
@@ -38,6 +38,14 @@ export function useBulkMove(
   const [destination, setDestination] = useState<Destination | null>(null);
   const [statusOpen, setStatusOpen] = useState(false);
   const busy = useRef(false);
+  const currentSelection = useRef(selectionTokens);
+
+  useEffect(() => {
+    currentSelection.current = selectionTokens;
+    return () => {
+      currentSelection.current = new Map();
+    };
+  }, [selectionTokens]);
 
   const move = async (
     { projectId, columns, selection }: Destination,
@@ -66,19 +74,39 @@ export function useBulkMove(
     });
   };
 
-  const pickProject = async (projectId: string) => {
+  const runOnce = async (count: number, action: () => Promise<void>) => {
     if (busy.current) return;
     busy.current = true;
     try {
+      await action();
+    } catch {
+      toast.error(t("tasks:bulk.moveToProjectError", { count }));
+    } finally {
+      busy.current = false;
+    }
+  };
+
+  const pickProject = (projectId: string) =>
+    runOnce(selectionTokens.size, async () => {
       const columns = await queryClient.fetchQuery({
         queryKey: ["columns", projectId],
         queryFn: () => getColumns(projectId),
+        // A paused request would move the tasks later, after reconnecting.
+        networkMode: "always",
         staleTime: 0,
       });
-      const next = { projectId, columns, selection: selectionTokens };
+      if (!columns.length) throw new Error("Project has no workflow");
+      // The selection can change while the columns load.
+      const selection = new Map(
+        [...selectionTokens].filter(
+          ([taskId, token]) => currentSelection.current.get(taskId) === token,
+        ),
+      );
+      if (!selection.size) return;
+      const next = { projectId, columns, selection };
       const slugs = new Set(columns.map((column) => column.slug));
       if (
-        getSelectedTasks(project, selectionTokens).every((task) =>
+        getSelectedTasks(project, selection).every((task) =>
           slugs.has(task.status),
         )
       ) {
@@ -87,23 +115,11 @@ export function useBulkMove(
       }
       setDestination(next);
       setStatusOpen(true);
-    } catch {
-      toast.error(
-        t("tasks:bulk.moveToProjectError", { count: selectionTokens.size }),
-      );
-    } finally {
-      busy.current = false;
-    }
-  };
+    });
 
   const pickStatus = async (status: string) => {
-    if (busy.current || !destination) return;
-    busy.current = true;
-    try {
-      await move(destination, status);
-    } finally {
-      busy.current = false;
-    }
+    if (!destination) return;
+    await runOnce(destination.selection.size, () => move(destination, status));
   };
 
   const projectOptions: OptionMenuItem[] = projects
