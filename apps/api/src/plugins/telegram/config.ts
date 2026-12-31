@@ -48,6 +48,8 @@ export const telegramConfigSchema = v.object({
   chatId: telegramChatIdSchema,
   threadId: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
   chatLabel: v.optional(v.string()),
+  // Off by default: a saved config from before this setting still shows the preview.
+  disableLinkPreview: v.optional(v.boolean()),
   events: v.optional(notificationEvents),
 });
 
@@ -64,6 +66,7 @@ export function normalizeTelegramConfig(
         ? config.threadId
         : undefined,
     chatLabel: config.chatLabel?.trim() || undefined,
+    disableLinkPreview: config.disableLinkPreview === true,
     events: {
       ...defaultNotificationEvents,
       ...config.events,

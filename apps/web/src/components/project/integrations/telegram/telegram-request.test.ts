@@ -12,6 +12,7 @@ function values(overrides: Partial<TelegramFormValues> = {}) {
     chatId: "-1001234567890",
     threadId: "",
     chatLabel: "",
+    disableLinkPreview: false,
     events: toChatEvents(),
     ...overrides,
   };
@@ -53,6 +54,7 @@ describe("buildTelegramRequest", () => {
         chatId: "-1001234567890",
         threadId: null,
         chatLabel: null,
+        disableLinkPreview: false,
         events: toChatEvents(),
       },
     });
@@ -76,6 +78,12 @@ it.each(["username", "password", "search", "hash"] as const)(
     ).toMatchObject({ kind: "invalid", field: "serverUrl" });
   },
 );
+
+it("sends the link-preview choice", () => {
+  expect(
+    buildTelegramRequest(values({ disableLinkPreview: true }), false),
+  ).toMatchObject({ kind: "create", json: { disableLinkPreview: true } });
+});
 
 it("rejects a thread ID too large to send exactly", () => {
   expect(

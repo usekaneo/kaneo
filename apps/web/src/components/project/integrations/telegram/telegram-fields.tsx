@@ -2,6 +2,7 @@ import type { Control } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { OptionalMarker } from "@/components/project/integrations/delivery-panel/optional-marker";
 import { SavedValueInput } from "@/components/project/integrations/delivery-panel/saved-value-input";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   FormControl,
   FormDescription,
@@ -145,6 +146,28 @@ export function TelegramFields({
               />
             </FormControl>
             <FormMessage className="text-xs" />
+          </FormItem>
+        )}
+      />
+      <FormField
+        control={control}
+        name="disableLinkPreview"
+        render={({ field }) => (
+          <FormItem className="flex items-start gap-2 space-y-0 sm:col-span-2">
+            <FormControl>
+              <Checkbox
+                checked={field.value}
+                onCheckedChange={(checked) => field.onChange(checked === true)}
+              />
+            </FormControl>
+            <div className="space-y-1">
+              <FormLabel>
+                {t("settings:telegramIntegration.disableLinkPreviewLabel")}
+              </FormLabel>
+              <FormDescription className="text-xs">
+                {t("settings:telegramIntegration.disableLinkPreviewHint")}
+              </FormDescription>
+            </div>
           </FormItem>
         )}
       />

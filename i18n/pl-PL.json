@@ -1940,6 +1940,8 @@
 			"chatIdPlaceholder": "-1001234567890 lub @team_updates",
 			"chatLabelLabel": "Nazwa czatu",
 			"chatLabelPlaceholder": "Aktualizacje zespołu",
+			"disableLinkPreviewLabel": "Ukryj podgląd linku",
+			"disableLinkPreviewHint": "Powiadomienia Telegram nie będą wyświetlać podglądu strony Kaneo.",
 			"connect": "Połącz Telegram",
 			"threadIdLabel": "ID tematu",
 			"threadIdPlaceholder": "Dla tematów na forum",
