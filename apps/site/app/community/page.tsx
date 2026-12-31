@@ -20,8 +20,8 @@ export const metadata: Metadata = withSocialMetadata({
 const starts = [
   {
     href: docsHref("/core/plugins/writing-plugins"),
-    label: "Plugins",
-    body: "Add views, task panels, pages, commands and server code to a Kaneo instance.",
+    label: "Kaneo 3 plugin preview",
+    body: "See how the upcoming release will let you add views, task panels, pages, commands and server code to a self-hosted instance.",
   },
   {
     href: docsHref("/api-reference/introduction"),

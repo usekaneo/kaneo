@@ -10,7 +10,7 @@ export function HomepageHero() {
   return (
     <div className="overflow-hidden bg-brand text-ink">
       <Navbar onBrand />
-      <div className="wrap grid h-[56rem] grid-cols-3 grid-rows-[auto_1fr] gap-x-2 sm:gap-x-4 max-lg:h-[62rem] max-sm:h-[54rem]">
+      <div className="wrap grid min-h-[54rem] grid-cols-3 grid-rows-[auto_1fr] gap-x-2 sm:min-h-[62rem] sm:gap-x-4 lg:min-h-[56rem]">
         <div className="col-span-3 pt-8 pb-10 md:pt-12 lg:col-span-2 lg:pt-16 lg:pb-10">
           <h1 className="display text-[clamp(2.5rem,5.35vw,4.9rem)] text-wrap">
             {hero.title} {hero.titleAccent.replace("'", "’")}
@@ -18,7 +18,7 @@ export function HomepageHero() {
           <p className="mt-6 max-w-[34rem] text-pretty text-lg leading-relaxed md:text-xl">
             Kaneo is an open-source kanban tool with a backlog, calendar, Gantt
             chart and GitHub sync. Use our cloud or run it on your own server.
-            New in version 3: plugins.
+            Plugins are coming in Kaneo 3.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <Action href={cloudSignUp} tone="ink">

@@ -15,21 +15,21 @@ export function HomepagePlugins() {
         <div className="grid items-center gap-14 lg:grid-cols-[1.35fr_1fr]">
           <div>
             <h2 className="display display-xl" id="plugins-heading">
-              Kaneo 3 has plugins
+              Plugins are coming in Kaneo 3
             </h2>
             <p className="mt-7 max-w-xl text-pretty text-lg text-white/75 leading-relaxed md:text-xl">
-              Some teams want estimates on every task. Others need a sign-off
-              step. We don’t want to build all of that into Kaneo, so now you
-              can add it yourself. A plugin is an npm package. It can add to the
-              interface and the API, and it can store its own data. Our Gantt
-              chart is a plugin too.
+              Need estimates on every task or a sign-off step? In Kaneo 3,
+              you’ll be able to add them with a plugin on your own server.
+              Plugins will extend the interface and the API and store their own
+              data. The Gantt chart you use today will ship as a built-in
+              plugin.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Action href="/plugins" tone="brand">
-                See how plugins work
+                Preview plugins
               </Action>
               <Action href={pluginLinks.writing} tone="outline">
-                Write a plugin
+                Read the developer guide
               </Action>
             </div>
           </div>
@@ -46,9 +46,8 @@ export function HomepagePlugins() {
         <div className="mt-20 border-white/15 border-t pt-14 md:mt-28">
           <PluginSteps />
           <p className="mt-10 max-w-2xl text-[0.9375rem] text-white/60 leading-relaxed">
-            Community plugins run on instances you host yourself. They have full
-            access to Kaneo, like any npm dependency, so only add ones you
-            trust.
+            Community plugins will have full access to your instance. Only
+            install packages you trust.
           </p>
         </div>
       </div>

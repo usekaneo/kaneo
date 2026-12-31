@@ -856,6 +856,10 @@ Marks notifications as read. Pass notification IDs or the short IDs from `kaneo 
 
 ## Plugins
 
+<Note>
+  Plugin commands are coming in Kaneo 3. They do not work with Kaneo 2.x.
+</Note>
+
 These commands manage [plugins](/core/plugins) on a self-hosted instance. `add` and `check` work on the project folder with your Kaneo config and need no login. They use `--project <dir>`, else `KANEO_PROJECT_DIR`, else `/kaneo` if it exists, else the current folder. They need the Kaneo version the plugins are for: `--kaneo-version`, else the Kaneo installation the CLI runs in, such as Kaneo's Docker image, else the version of `@kaneo/config` installed in the project.
 
 ### `kaneo plugin list`

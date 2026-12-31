@@ -13,7 +13,7 @@ const { navigation } = landing;
 
 export const primaryLinks = [
   { href: "/#product", label: navigation.product },
-  { href: "/plugins", label: "Plugins" },
+  { href: "/plugins", label: "Plugin preview" },
   { href: "/pricing", label: navigation.pricing },
   { href: docsHref("/core"), label: "Docs" },
   { href: "/guides", label: navigation.guides },
@@ -32,7 +32,7 @@ export const footerGroups = [
     title: navigation.product,
     links: [
       { href: "/#product", label: "Features" },
-      { href: "/plugins", label: "Plugins" },
+      { href: "/plugins", label: "Plugin preview" },
       { href: "/pricing", label: navigation.pricing },
       { href: cloudSignIn, label: "Kaneo Cloud" },
       { href: appStoreUrl, label: "iPhone and iPad app" },

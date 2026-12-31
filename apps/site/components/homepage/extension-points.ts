@@ -19,7 +19,7 @@ export const extensionPoints: {
     id: "view",
     title: "Project views",
     description:
-      "Another layout next to Board, List and Calendar. This is how the Gantt chart works.",
+      "Another layout next to Board, List and Calendar. In Kaneo 3, Gantt will be a built-in plugin.",
     Icon: LayoutDashboard,
   },
   {

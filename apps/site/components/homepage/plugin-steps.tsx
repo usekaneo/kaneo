@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 function Code({ children }: { children: ReactNode }) {
   return (
-    <pre className="overflow-x-auto rounded-xl bg-white/8 p-4 font-mono text-[0.8125rem] leading-relaxed">
+    <pre className="whitespace-pre-wrap break-words rounded-xl bg-white/8 p-4 font-mono text-[0.8125rem] leading-relaxed">
       <code>{children}</code>
     </pre>
   );
@@ -11,18 +11,17 @@ function Code({ children }: { children: ReactNode }) {
 const steps: { title: string; body: string; example: ReactNode }[] = [
   {
     title: "Install it",
-    body: "The command picks a release that works with your Kaneo version and adds it to your config.",
+    body: "The CLI will pick a compatible release of the npm package and add it to your config.",
     example: (
       <Code>
-        <span className="select-none text-white/45">$ </span>kaneo plugin add
-        {"\n"}
-        {"    "}kaneo-plugin-<span className="text-brand">yours</span>
+        <span className="select-none text-white/45">$ </span>kaneo plugin add{" "}
+        <span className="text-brand">kaneo-plugin-yours</span>
       </Code>
     ),
   },
   {
-    title: "Check and restart",
-    body: "The check tells you about problems before you deploy. Then restart Kaneo. You don’t have to compile anything.",
+    title: "Check and deploy",
+    body: "Check the config for errors, then deploy it with the installed packages and restart Kaneo.",
     example: (
       <Code>
         <span className="select-none text-white/45">$ </span>kaneo plugin check
@@ -33,7 +32,7 @@ const steps: { title: string; body: string; example: ReactNode }[] = [
   },
   {
     title: "Turn it on",
-    body: "A plugin stays off until a workspace turns it on. If you turn it off again, its data is kept.",
+    body: "Workspace admins will choose which community plugins to enable. Turning a plugin off will keep its data.",
     example: (
       <div className="flex min-h-[4.6rem] items-center justify-between gap-4 rounded-xl bg-white/8 px-4 text-[0.9375rem]">
         <span className="font-medium">Your plugin</span>
@@ -50,18 +49,24 @@ const steps: { title: string; body: string; example: ReactNode }[] = [
 
 export function PluginSteps() {
   return (
-    <ol className="grid gap-10 lg:grid-cols-3 lg:gap-8">
-      {steps.map(({ title, body, example }, index) => (
-        <li className="flex flex-col" key={title}>
-          <h3 className="display display-sm">
-            <span className="text-brand">{index + 1}.</span> {title}
-          </h3>
-          <p className="mt-2 mb-5 max-w-sm text-white/70 leading-relaxed">
-            {body}
-          </p>
-          <div className="mt-auto">{example}</div>
-        </li>
-      ))}
-    </ol>
+    <>
+      <p className="mb-8 max-w-2xl text-lg text-white/80 leading-relaxed">
+        This preview shows how you’ll install a community plugin with the
+        self-hosted Kaneo 3 image. These commands won’t work on Kaneo 2.x.
+      </p>
+      <ol className="grid gap-10 lg:grid-cols-3 lg:gap-8">
+        {steps.map(({ title, body, example }, index) => (
+          <li className="flex flex-col" key={title}>
+            <h3 className="display display-sm">
+              <span className="text-brand">{index + 1}.</span> {title}
+            </h3>
+            <p className="mt-2 mb-5 max-w-sm text-white/70 leading-relaxed">
+              {body}
+            </p>
+            <div className="mt-auto">{example}</div>
+          </li>
+        ))}
+      </ol>
+    </>
   );
 }

@@ -11,7 +11,7 @@ const cloud = [
 const own = [
   "Docker Compose or Helm",
   "Single sign-on included",
-  "Community plugins",
+  "Unlimited projects and tasks",
 ];
 
 function Points({ items }: { items: string[] }) {
@@ -38,8 +38,7 @@ export function HomepageHosting() {
         id="hosting-heading"
         title="Use our cloud or your own server"
       >
-        Kaneo is MIT licensed and has no enterprise edition. Community plugins
-        only run on your own server.
+        Kaneo is MIT licensed and has no enterprise edition.
       </SectionIntro>
       <div className="mt-10 grid gap-4 md:mt-14 lg:grid-cols-2">
         <article className="flex flex-col rounded-3xl bg-brand p-7 text-ink sm:p-12">

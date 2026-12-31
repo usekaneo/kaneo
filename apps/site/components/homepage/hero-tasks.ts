@@ -50,9 +50,9 @@ export const heroTasks: HeroTask[] = [
   },
   {
     id: "KAN-22",
-    title: "Turn Gantt into a plugin",
+    title: "Plan the Gantt update",
     assignee: "TR",
-    label: "Plugins",
+    label: "Planning",
     color: "bg-amber-500",
     column: "done",
   },

@@ -8,12 +8,11 @@ export function PluginCatalogEmpty() {
       <div>
         <h3 className="display display-md">No community plugins yet</h3>
         <p className="mt-3 max-w-xl text-lg text-muted-foreground leading-relaxed">
-          If you want to write one, start from the task progress example in the
-          plugin guide. Publish it to npm, then open a pull request that adds it
-          to this list.
+          Explore the task progress example in the Kaneo 3 developer guide to
+          see how a plugin can extend a task.
         </p>
         <div className="mt-7 flex flex-wrap gap-3">
-          <Action href={pluginLinks.writing}>Write a plugin</Action>
+          <Action href={pluginLinks.writing}>See the example</Action>
           <Action href={pluginLinks.getListed} tone="outline">
             How to get listed
           </Action>

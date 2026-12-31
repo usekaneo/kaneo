@@ -25,7 +25,7 @@ export function HeroBoard() {
   const [raised, setRaised] = useState<HeroColumnId | null>(null);
   const [announcement, setAnnouncement] = useState("");
 
-  function advance(id: string, viaPointer = true) {
+  function advance(id: string, interactive = true) {
     const root = board.current;
     if (!root) return;
     const cards = () =>
@@ -42,17 +42,17 @@ export function HeroBoard() {
     flushSync(() => {
       setTasks(next);
       setRaised(column);
-      if (viaPointer) {
+      if (interactive) {
         const name = heroColumns.find((entry) => entry.id === column)?.name;
         setAnnouncement(`${next[0].title} moved to ${name}`);
       }
     });
 
     // Changing columns remounts the card, so keep keyboard focus on it.
-    if (viaPointer) {
+    if (interactive) {
       cards()
         .find((card) => card.dataset.heroTask === id)
-        ?.focus({ preventScroll: true });
+        ?.focus();
     }
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
@@ -91,13 +91,19 @@ export function HeroBoard() {
   }, []);
 
   return (
-    <div className="contents" ref={board}>
+    <div
+      className="contents"
+      onFocus={() => {
+        touched.current = true;
+      }}
+      ref={board}
+    >
       {heroColumns.map((column, index) => {
         const nextColumn = heroColumns[(index + 1) % heroColumns.length].name;
         return (
           <section
             aria-label={column.name}
-            className={`mark-bar hero-bar min-h-[26rem] px-1.5 text-white [--bar-radius:0.75rem] sm:px-4 sm:[--bar-radius:1.5rem] lg:min-h-[30rem] ${placement[column.id]}`}
+            className={`mark-bar hero-bar min-h-[26rem] px-1.5 pb-4 text-white [--bar-radius:0.75rem] sm:px-4 sm:[--bar-radius:1.5rem] lg:min-h-[30rem] ${placement[column.id]}`}
             key={column.id}
             style={{
               zIndex: raised === column.id ? 2 : 1,

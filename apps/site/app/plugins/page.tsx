@@ -13,16 +13,16 @@ import { withSocialMetadata } from "@/lib/metadata";
 import { catalogPlugins, pluginLinks } from "@/lib/plugins";
 
 export const metadata: Metadata = withSocialMetadata({
-  title: "Plugins",
+  title: "Kaneo 3 plugin preview",
   description:
-    "Community plugins for self-hosted Kaneo. Add views, task panels, pages, and commands to your instance, or build a plugin and get it listed.",
+    "Preview community plugins coming to self-hosted Kaneo 3. See how they’ll add views, task panels, pages, commands and server code.",
   alternates: { canonical: "/plugins" },
 });
 
 const notes = [
   {
     title: "Turned on per workspace",
-    body: "Operators add plugins to their instance in one config file. Each workspace then decides which ones to turn on, and plugins stay off until it does.",
+    body: "In Kaneo 3, operators will add community plugins in one config file. Each workspace will decide which ones to turn on.",
   },
   {
     title: "Report a problem",
@@ -45,16 +45,16 @@ export default function PluginsPage() {
     <SitePage
       header={
         <PageIntro
-          description="Plugins are npm packages that add views, task panels, pages, commands and server code to the Kaneo you host. Our own Gantt chart is one of them."
+          description="You’ll be able to extend your self-hosted instance with npm packages. Gantt, already a standard view in Kaneo 2.53, will ship as a built-in plugin."
           size="xl"
-          title="Plugins for Kaneo"
+          title="Plugins are coming in Kaneo 3"
         >
           <div className="mt-9 flex flex-wrap gap-3">
             <Action href={pluginLinks.docs} tone="ink">
-              Read the plugin docs
+              Preview the plugin docs
             </Action>
             <Action href={pluginLinks.writing} tone="outline">
-              Write a plugin
+              Read the developer guide
             </Action>
           </div>
         </PageIntro>
@@ -69,8 +69,8 @@ export default function PluginsPage() {
       <PageSection
         description={
           <span className="text-white/70">
-            A plugin can use one of these or all five. When a workspace turns it
-            off, they disappear and the data is kept.
+            A plugin will be able to add any combination of these five features.
+            Turning it off will hide the features and keep the data.
           </span>
         }
         title="What a plugin can add"
@@ -83,14 +83,14 @@ export default function PluginsPage() {
       </PageSection>
 
       <PageSection
-        description="Listing is a light review, not a security audit. A Kaneo maintainer checks each entry and its npm package, not every line of code. Plugins run inside Kaneo with full access, so review a plugin before you add it."
+        description="A Kaneo maintainer checks each listing and its npm package. This review doesn’t cover every line of code. Community plugins will have full access to your self-hosted instance, so only install packages you trust."
         id="community-plugins"
         link={
           hasPlugins
             ? { href: pluginLinks.getListed, label: "Get your plugin listed" }
             : undefined
         }
-        title="Community plugins"
+        title="Community plugins for Kaneo 3"
       >
         {hasPlugins ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
