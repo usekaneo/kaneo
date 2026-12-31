@@ -12,7 +12,8 @@ export default defineConfig({
       {
         test: {
           name: "integration",
-          pool: "threads",
+          // Hosted shards have exited mid-run without a Vitest report in threads.
+          pool: process.env.CI ? "forks" : "threads",
           include: ["../../tests/api-integration/**/*.test.ts"],
           exclude: [...defaultExclude, ...timeZoneTests],
         },
