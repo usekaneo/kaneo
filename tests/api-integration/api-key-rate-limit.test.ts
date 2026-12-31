@@ -225,6 +225,41 @@ describe("API key rate limits", () => {
     },
   );
 
+  it("charges quota only once when a full legacy window resets at the exact boundary", async () => {
+    const now = new Date();
+    const lastRequest = new Date(now.getTime() - WINDOW);
+    const { key, row } = await seedKey({
+      rateLimitWindowStart: null,
+      lastRequest,
+      requestCount: LIMIT,
+      remaining: 2,
+    });
+    const verify = () => auth.api.verifyApiKey({ body: { key } });
+    vi.useFakeTimers({ toFake: ["Date"], now: now.getTime() - 1 });
+    try {
+      expect(await verify()).toMatchObject({
+        valid: false,
+        error: { code: "RATE_LIMITED" },
+      });
+      expect(await savedKey(row.id)).toMatchObject({
+        rateLimitWindowStart: null,
+        lastRequest,
+        requestCount: LIMIT,
+        remaining: 2,
+      });
+      vi.setSystemTime(now);
+      expect((await verify()).valid).toBe(true);
+      expect(await savedKey(row.id)).toMatchObject({
+        rateLimitWindowStart: now,
+        lastRequest: now,
+        requestCount: 1,
+        remaining: 1,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("limits simultaneous native and regular requests when the window rolls over", async () => {
     const now = new Date();
     const { key, row } = await seedKey({
