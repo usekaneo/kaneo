@@ -1188,7 +1188,15 @@
 			"moveDialogTitle": "移动到其他工作区？",
 			"moveTargetLabel": "工作区",
 			"moving": "正在移动...",
-			"tasksTitle": "任务"
+			"tasksTitle": "任务",
+			"archiveModalConfirm": "归档项目",
+			"archiveModalDescription": "“{{name}}” — 项目将从列表中隐藏，你可以稍后恢复。",
+			"archiveModalTitle": "归档项目？",
+			"archiveProject": "归档项目",
+			"archiveProjectDescription": "“{{name}}” — 项目将从列表中隐藏，你可以稍后恢复。",
+			"archiving": "正在归档…",
+			"toastArchived": "项目已归档",
+			"toastArchiveError": "无法归档项目"
 		},
 		"projectIntegrations": {
 			"pageTitle": "集成",
@@ -4098,7 +4106,13 @@
 				"noAccessTitle": "你没有访问此项目的权限",
 				"notFoundDescription": "此项目不存在或已被删除。",
 				"notFoundTitle": "没有找到项目"
-			}
+			},
+			"active": "进行中",
+			"archived": "已归档",
+			"noArchived": "没有已归档的项目",
+			"retry": "重试",
+			"restore": "恢复项目",
+			"restored": "项目已恢复"
 		},
 		"search": {
 			"pageTitle": "搜索",

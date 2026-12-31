@@ -1099,7 +1099,15 @@
 			"moveDialogTitle": "In anderen Workspace verschieben?",
 			"moveTargetLabel": "Workspace",
 			"moving": "Wird verschoben...",
-			"tasksTitle": "Aufgaben"
+			"tasksTitle": "Aufgaben",
+			"archiveModalConfirm": "Projekt archivieren",
+			"archiveModalDescription": "“{{name}}” — Es verschwindet aus der Projektliste. Du kannst es später wiederherstellen.",
+			"archiveModalTitle": "Projekt archivieren?",
+			"archiveProject": "Projekt archivieren",
+			"archiveProjectDescription": "“{{name}}” — Es verschwindet aus der Projektliste. Du kannst es später wiederherstellen.",
+			"archiving": "Wird archiviert…",
+			"toastArchived": "Projekt archiviert",
+			"toastArchiveError": "Projekt konnte nicht archiviert werden"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Integrationen",
@@ -4099,7 +4107,13 @@
 				"noAccessTitle": "Du hast keinen Zugriff auf dieses Projekt",
 				"notFoundDescription": "Dieses Projekt existiert nicht oder wurde gelöscht.",
 				"notFoundTitle": "Projekt nicht gefunden"
-			}
+			},
+			"active": "Aktiv",
+			"archived": "Archiviert",
+			"noArchived": "Keine archivierten Projekte",
+			"retry": "Erneut versuchen",
+			"restore": "Projekt wiederherstellen",
+			"restored": "Projekt wiederhergestellt"
 		},
 		"search": {
 			"pageTitle": "Suche",

@@ -936,7 +936,15 @@
 			"moveDialogTitle": "Başka bir çalışma alanına taşınsın mı?",
 			"moveTargetLabel": "Çalışma alanı",
 			"moving": "Taşınıyor...",
-			"tasksTitle": "Talepler"
+			"tasksTitle": "Talepler",
+			"archiveModalConfirm": "Projeyi arşivle",
+			"archiveModalDescription": "“{{name}}” — Proje listesinden kaybolur. Daha sonra geri yükleyebilirsiniz.",
+			"archiveModalTitle": "Proje arşivlensin mi?",
+			"archiveProject": "Projeyi arşivle",
+			"archiveProjectDescription": "“{{name}}” — Proje listesinden kaybolur. Daha sonra geri yükleyebilirsiniz.",
+			"archiving": "Arşivleniyor…",
+			"toastArchived": "Proje arşivlendi",
+			"toastArchiveError": "Proje arşivlenemedi"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Entegrasyonlar",
@@ -4099,7 +4107,13 @@
 				"noAccessTitle": "Bu projeye erişiminiz yok",
 				"notFoundDescription": "Bu proje mevcut değil veya silinmiş.",
 				"notFoundTitle": "Proje bulunamadı"
-			}
+			},
+			"active": "Aktif",
+			"archived": "Arşivlenmiş",
+			"noArchived": "Arşivlenmiş proje yok",
+			"retry": "Yeniden dene",
+			"restore": "Projeyi geri yükle",
+			"restored": "Proje geri yüklendi"
 		},
 		"search": {
 			"pageTitle": "Ara",

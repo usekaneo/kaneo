@@ -952,7 +952,15 @@
 			"moveDialogTitle": "Перемістити до іншого робочого простору?",
 			"moveTargetLabel": "Робочий простір",
 			"moving": "Переміщення...",
-			"tasksTitle": "Завдання"
+			"tasksTitle": "Завдання",
+			"archiveModalConfirm": "Архівувати проєкт",
+			"archiveModalDescription": "“{{name}}” — Він зникне зі списку проєктів. Пізніше його можна відновити.",
+			"archiveModalTitle": "Архівувати проєкт?",
+			"archiveProject": "Архівувати проєкт",
+			"archiveProjectDescription": "“{{name}}” — Він зникне зі списку проєктів. Пізніше його можна відновити.",
+			"archiving": "Архівування…",
+			"toastArchived": "Проєкт архівовано",
+			"toastArchiveError": "Не вдалося архівувати проєкт"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Інтеграції",
@@ -4245,7 +4253,13 @@
 				"noAccessTitle": "У вас немає доступу до цього проєкту",
 				"notFoundDescription": "Цей проєкт не існує або його видалено.",
 				"notFoundTitle": "Проєкт не знайдено"
-			}
+			},
+			"active": "Активні",
+			"archived": "Архівовані",
+			"noArchived": "Немає архівованих проєктів",
+			"retry": "Спробувати ще раз",
+			"restore": "Відновити проєкт",
+			"restored": "Проєкт відновлено"
 		},
 		"search": {
 			"pageTitle": "Пошук",

@@ -1188,7 +1188,15 @@
 			"moveDialogTitle": "Başqa iş sahəsinə köçürülsün?",
 			"moveTargetLabel": "İş sahəsi",
 			"moving": "Köçürülür...",
-			"tasksTitle": "Tapşırıqlar"
+			"tasksTitle": "Tapşırıqlar",
+			"archiveModalConfirm": "Layihəni arxivləşdir",
+			"archiveModalDescription": "“{{name}}” — Layihə siyahısından yox olur. Sonradan bərpa edə bilərsiniz.",
+			"archiveModalTitle": "Layihə arxivləşdirilsin?",
+			"archiveProject": "Layihəni arxivləşdir",
+			"archiveProjectDescription": "“{{name}}” — Layihə siyahısından yox olur. Sonradan bərpa edə bilərsiniz.",
+			"archiving": "Arxivləşdirilir…",
+			"toastArchived": "Layihə arxivləşdirildi",
+			"toastArchiveError": "Layihə arxivləşdirilə bilmədi"
 		},
 		"projectIntegrations": {
 			"pageTitle": "İnteqrasiyalar",
@@ -4099,7 +4107,13 @@
 				"noAccessTitle": "You don't have access to this project",
 				"notFoundDescription": "This project doesn't exist or has been deleted.",
 				"notFoundTitle": "Project not found"
-			}
+			},
+			"active": "Aktiv",
+			"archived": "Arxivləşdirilib",
+			"noArchived": "Arxivləşdirilmiş layihə yoxdur",
+			"retry": "Yenidən cəhd et",
+			"restore": "Layihəni bərpa et",
+			"restored": "Layihə bərpa edildi"
 		},
 		"search": {
 			"pageTitle": "Axtarış",

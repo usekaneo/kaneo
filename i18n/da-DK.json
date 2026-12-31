@@ -1922,7 +1922,15 @@
 			"moveTargetLabel": "Arbejdsområde",
 			"moveDialogTitle": "Flyt til et andet arbejdsområde?",
 			"moveDialogDescription": "Opgaver, der er tildelt personer uden for det nye arbejdsområde, mister deres tildeling, og abonnementer på notifikationer for dette projekt ryddes.",
-			"moving": "Flytter..."
+			"moving": "Flytter...",
+			"archiveProject": "Arkivér projekt",
+			"archiveModalTitle": "Arkivér projekt?",
+			"archiveModalConfirm": "Arkivér projekt",
+			"archiving": "Arkiverer…",
+			"toastArchived": "Projekt arkiveret",
+			"toastArchiveError": "Projektet kunne ikke arkiveres",
+			"archiveProjectDescription": "“{{name}}” — Det forsvinder fra projektlisten. Du kan gendanne det senere.",
+			"archiveModalDescription": "“{{name}}” — Det forsvinder fra projektlisten. Du kan gendanne det senere."
 		},
 		"tangledIntegration": {
 			"instructions": "Vælg en spindle i Tangled, og opret derefter en signeret webhook med URL'en nedenfor. Kaneo-API'et skal være offentligt tilgængeligt uden omdirigeringer. Pull request-hændelser linkes ikke automatisk.",
@@ -4099,7 +4107,13 @@
 				"notFoundTitle": "Projektet blev ikke fundet",
 				"notFoundDescription": "Dette projekt findes ikke eller er blevet slettet.",
 				"backToWorkspace": "Tilbage til arbejdsområdet"
-			}
+			},
+			"active": "Aktive",
+			"archived": "Arkiverede",
+			"noArchived": "Ingen arkiverede projekter",
+			"retry": "Prøv igen",
+			"restore": "Gendan projekt",
+			"restored": "Projekt gendannet"
 		},
 		"search": {
 			"pageTitle": "Søg",

@@ -936,7 +936,15 @@
 			"moveDialogTitle": "Μετακίνηση σε άλλο χώρο εργασίας;",
 			"moveTargetLabel": "Χώρος εργασίας",
 			"moving": "Γίνεται μετακίνηση...",
-			"tasksTitle": "Εργασίες"
+			"tasksTitle": "Εργασίες",
+			"archiveModalConfirm": "Αρχειοθέτηση έργου",
+			"archiveModalDescription": "“{{name}}” — Θα εξαφανιστεί από τη λίστα έργων. Μπορείτε να το επαναφέρετε αργότερα.",
+			"archiveModalTitle": "Αρχειοθέτηση έργου;",
+			"archiveProject": "Αρχειοθέτηση έργου",
+			"archiveProjectDescription": "“{{name}}” — Θα εξαφανιστεί από τη λίστα έργων. Μπορείτε να το επαναφέρετε αργότερα.",
+			"archiving": "Αρχειοθέτηση…",
+			"toastArchived": "Το έργο αρχειοθετήθηκε",
+			"toastArchiveError": "Η αρχειοθέτηση του έργου απέτυχε"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Ενσωματώσεις",
@@ -4099,7 +4107,13 @@
 				"noAccessTitle": "You don't have access to this project",
 				"notFoundDescription": "This project doesn't exist or has been deleted.",
 				"notFoundTitle": "Project not found"
-			}
+			},
+			"active": "Ενεργά",
+			"archived": "Αρχειοθετημένα",
+			"noArchived": "Δεν υπάρχουν αρχειοθετημένα έργα",
+			"retry": "Δοκιμή ξανά",
+			"restore": "Επαναφορά έργου",
+			"restored": "Το έργο επαναφέρθηκε"
 		},
 		"search": {
 			"pageTitle": "Αναζήτηση",

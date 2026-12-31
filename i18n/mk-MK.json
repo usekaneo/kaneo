@@ -936,7 +936,15 @@
 			"moveDialogTitle": "Да се премести во друг работен простор?",
 			"moveTargetLabel": "Работен простор",
 			"moving": "Се преместува...",
-			"tasksTitle": "Задачи"
+			"tasksTitle": "Задачи",
+			"archiveModalConfirm": "Архивирај проект",
+			"archiveModalDescription": "“{{name}}” — Ќе исчезне од листата на проекти. Можеш да го вратиш подоцна.",
+			"archiveModalTitle": "Да се архивира проектот?",
+			"archiveProject": "Архивирај проект",
+			"archiveProjectDescription": "“{{name}}” — Ќе исчезне од листата на проекти. Можеш да го вратиш подоцна.",
+			"archiving": "Архивирање…",
+			"toastArchived": "Проектот е архивиран",
+			"toastArchiveError": "Проектот не можеше да се архивира"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Интеграции",
@@ -4099,7 +4107,13 @@
 				"noAccessTitle": "You don't have access to this project",
 				"notFoundDescription": "This project doesn't exist or has been deleted.",
 				"notFoundTitle": "Project not found"
-			}
+			},
+			"active": "Активни",
+			"archived": "Архивирани",
+			"noArchived": "Нема архивирани проекти",
+			"retry": "Обиди се повторно",
+			"restore": "Врати проект",
+			"restored": "Проектот е вратен"
 		},
 		"search": {
 			"pageTitle": "Пребарување",

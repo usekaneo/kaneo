@@ -814,7 +814,15 @@
 			"moveDialogTitle": "Naar een andere werkruimte verplaatsen?",
 			"moveTargetLabel": "Werkruimte",
 			"moving": "Verplaatsen...",
-			"tasksTitle": "Taken"
+			"tasksTitle": "Taken",
+			"archiveModalConfirm": "Project archiveren",
+			"archiveModalDescription": "“{{name}}” — Het verdwijnt uit de projectenlijst. Je kunt het later herstellen.",
+			"archiveModalTitle": "Project archiveren?",
+			"archiveProject": "Project archiveren",
+			"archiveProjectDescription": "“{{name}}” — Het verdwijnt uit de projectenlijst. Je kunt het later herstellen.",
+			"archiving": "Archiveren…",
+			"toastArchived": "Project gearchiveerd",
+			"toastArchiveError": "Project archiveren is mislukt"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Integraties",
@@ -4099,7 +4107,13 @@
 				"noAccessTitle": "You don't have access to this project",
 				"notFoundDescription": "This project doesn't exist or has been deleted.",
 				"notFoundTitle": "Project not found"
-			}
+			},
+			"active": "Actief",
+			"archived": "Gearchiveerd",
+			"noArchived": "Geen gearchiveerde projecten",
+			"retry": "Opnieuw proberen",
+			"restore": "Project herstellen",
+			"restored": "Project hersteld"
 		},
 		"search": {
 			"pageTitle": "Zoeken",

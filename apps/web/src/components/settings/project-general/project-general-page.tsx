@@ -7,6 +7,7 @@ import { ProjectDetailsSection } from "@/components/settings/project-general/pro
 import { ProjectTasksSection } from "@/components/settings/project-general/project-tasks-section";
 import { useProjectAutosave } from "@/components/settings/project-general/use-project-autosave";
 import { SettingsPage } from "@/components/settings/settings-page";
+import useGetProjects from "@/hooks/queries/project/use-get-projects";
 import { useGetTasks } from "@/hooks/queries/task/use-get-tasks";
 import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
@@ -20,6 +21,11 @@ export function ProjectGeneralPage() {
   const isCurrentProject = project?.id === projectId;
   const { canUpdateProjects, canDeleteProjects } = useWorkspacePermission();
   const canEdit = isCurrentProject && canUpdateProjects();
+  const { data: activeProjects } = useGetProjects({
+    workspaceId: workspace?.id ?? "",
+  });
+  const canArchive =
+    canEdit && !!activeProjects?.some(({ id }) => id === projectId);
   const canDelete = canDeleteProjects();
   const { form, flushPendingSave } = useProjectAutosave({
     project,
@@ -51,11 +57,14 @@ export function ProjectGeneralPage() {
             flushPendingSave={flushPendingSave}
           />
         ) : null}
-        {canDelete ? (
+        {canArchive || canDelete ? (
           <ProjectDangerZone
             project={project}
             isCurrentProject={isCurrentProject}
             workspaceId={workspace?.id}
+            canArchive={canArchive}
+            flushPendingSave={flushPendingSave}
+            canDelete={canDelete}
           />
         ) : null}
       </SettingsPage>

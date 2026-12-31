@@ -1179,7 +1179,15 @@
 			"moveDialogTitle": "別のワークスペースに移動しますか？",
 			"moveTargetLabel": "ワークスペース",
 			"moving": "移動しています...",
-			"tasksTitle": "タスク"
+			"tasksTitle": "タスク",
+			"archiveModalConfirm": "プロジェクトをアーカイブ",
+			"archiveModalDescription": "“{{name}}” — プロジェクト一覧から非表示になります。後で復元できます。",
+			"archiveModalTitle": "プロジェクトをアーカイブしますか？",
+			"archiveProject": "プロジェクトをアーカイブ",
+			"archiveProjectDescription": "“{{name}}” — プロジェクト一覧から非表示になります。後で復元できます。",
+			"archiving": "アーカイブ中…",
+			"toastArchived": "プロジェクトをアーカイブしました",
+			"toastArchiveError": "プロジェクトをアーカイブできませんでした"
 		},
 		"projectIntegrations": {
 			"pageTitle": "連携",
@@ -4026,7 +4034,13 @@
 				"noAccessTitle": "You don't have access to this project",
 				"notFoundDescription": "This project doesn't exist or has been deleted.",
 				"notFoundTitle": "Project not found"
-			}
+			},
+			"active": "進行中",
+			"archived": "アーカイブ済み",
+			"noArchived": "アーカイブされたプロジェクトはありません",
+			"retry": "再試行",
+			"restore": "プロジェクトを復元",
+			"restored": "プロジェクトを復元しました"
 		},
 		"search": {
 			"pageTitle": "検索",

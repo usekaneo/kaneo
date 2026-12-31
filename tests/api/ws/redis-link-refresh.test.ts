@@ -30,6 +30,11 @@ it.each([
   },
   { type: "COMMENT_UPDATED", projectId: "project", taskId: "task" },
   {
+    type: "WORKSPACE_PROJECTS_CHANGED",
+    projectId: "project",
+    workspaceId: "workspace",
+  },
+  {
     type: "PROJECT_UPDATED",
     projectId: "project",
     linksChanged: true,

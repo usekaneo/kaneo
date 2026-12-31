@@ -15,6 +15,11 @@ const projectMessageFields = v.object({
 
 export const projectMessageSchema = v.union([
   v.object({
+    type: v.literal("WORKSPACE_PROJECTS_CHANGED"),
+    projectId: v.pipe(v.string(), v.nonEmpty()),
+    workspaceId: v.pipe(v.string(), v.nonEmpty()),
+  }),
+  v.object({
     type: v.literal("TASK_CUSTOM_FIELD_UPDATED"),
     projectId: v.pipe(v.string(), v.nonEmpty()),
     taskId: v.pipe(v.string(), v.nonEmpty()),

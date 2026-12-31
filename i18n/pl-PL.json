@@ -905,7 +905,13 @@
 				"noAccessTitle": "You don't have access to this project",
 				"notFoundDescription": "This project doesn't exist or has been deleted.",
 				"notFoundTitle": "Project not found"
-			}
+			},
+			"active": "Aktywne",
+			"archived": "Zarchiwizowane",
+			"noArchived": "Brak zarchiwizowanych projektów",
+			"retry": "Spróbuj ponownie",
+			"restore": "Przywróć projekt",
+			"restored": "Przywrócono projekt"
 		},
 		"search": {
 			"pageTitle": "Szukaj",
@@ -1800,7 +1806,15 @@
 			"moveDialogTitle": "Przenieść do innego obszaru roboczego?",
 			"moveTargetLabel": "Obszar roboczy",
 			"moving": "Przenoszenie...",
-			"tasksTitle": "Zadania"
+			"tasksTitle": "Zadania",
+			"archiveModalConfirm": "Archiwizuj projekt",
+			"archiveModalDescription": "“{{name}}” — Zniknie z listy projektów. Możesz go później przywrócić.",
+			"archiveModalTitle": "Zarchiwizować projekt?",
+			"archiveProject": "Archiwizuj projekt",
+			"archiveProjectDescription": "“{{name}}” — Zniknie z listy projektów. Możesz go później przywrócić.",
+			"archiving": "Archiwizowanie…",
+			"toastArchived": "Zarchiwizowano projekt",
+			"toastArchiveError": "Nie udało się zarchiwizować projektu"
 		},
 		"projectIntegrations": {
 			"discordSectionSubtitle": "Wysyłaj aktualizacje zadań projektu na kanał Discord za pomocą webhooka.",

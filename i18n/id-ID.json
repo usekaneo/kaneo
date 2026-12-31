@@ -928,7 +928,15 @@
 			"moveDialogTitle": "Pindahkan ke ruang kerja lain?",
 			"moveTargetLabel": "Ruang kerja",
 			"moving": "Memindahkan...",
-			"tasksTitle": "Tugas"
+			"tasksTitle": "Tugas",
+			"archiveModalConfirm": "Arsipkan proyek",
+			"archiveModalDescription": "“{{name}}” — Proyek akan hilang dari daftar proyek. Anda bisa memulihkannya nanti.",
+			"archiveModalTitle": "Arsipkan proyek?",
+			"archiveProject": "Arsipkan proyek",
+			"archiveProjectDescription": "“{{name}}” — Proyek akan hilang dari daftar proyek. Anda bisa memulihkannya nanti.",
+			"archiving": "Mengarsipkan…",
+			"toastArchived": "Proyek diarsipkan",
+			"toastArchiveError": "Gagal mengarsipkan proyek"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Integrasi",
@@ -4026,7 +4034,13 @@
 				"noAccessTitle": "You don't have access to this project",
 				"notFoundDescription": "This project doesn't exist or has been deleted.",
 				"notFoundTitle": "Project not found"
-			}
+			},
+			"active": "Aktif",
+			"archived": "Diarsipkan",
+			"noArchived": "Tidak ada proyek yang diarsipkan",
+			"retry": "Coba lagi",
+			"restore": "Pulihkan proyek",
+			"restored": "Proyek dipulihkan"
 		},
 		"search": {
 			"pageTitle": "Cari",

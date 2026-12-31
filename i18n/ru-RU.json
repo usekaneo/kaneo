@@ -952,7 +952,15 @@
 			"moveDialogTitle": "Переместить в другую рабочую область?",
 			"moveTargetLabel": "Рабочая область",
 			"moving": "Перемещение...",
-			"tasksTitle": "Задачи"
+			"tasksTitle": "Задачи",
+			"archiveModalConfirm": "Архивировать проект",
+			"archiveModalDescription": "“{{name}}” — Он исчезнет из списка проектов. Позже его можно будет восстановить.",
+			"archiveModalTitle": "Архивировать проект?",
+			"archiveProject": "Архивировать проект",
+			"archiveProjectDescription": "“{{name}}” — Он исчезнет из списка проектов. Позже его можно будет восстановить.",
+			"archiving": "Архивация…",
+			"toastArchived": "Проект архивирован",
+			"toastArchiveError": "Не удалось архивировать проект"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Интеграции",
@@ -4297,7 +4305,13 @@
 				"noAccessTitle": "У вас нет доступа к этому проекту",
 				"notFoundDescription": "Этот проект не существует или был удалён.",
 				"notFoundTitle": "Проект не найден"
-			}
+			},
+			"active": "Активные",
+			"archived": "В архиве",
+			"noArchived": "Нет архивных проектов",
+			"retry": "Повторить",
+			"restore": "Восстановить проект",
+			"restored": "Проект восстановлен"
 		},
 		"search": {
 			"pageTitle": "Поиск",

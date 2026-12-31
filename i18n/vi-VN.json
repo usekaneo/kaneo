@@ -1188,7 +1188,15 @@
 			"moveDialogTitle": "Chuyển sang không gian làm việc khác?",
 			"moveTargetLabel": "Không gian làm việc",
 			"moving": "Đang chuyển...",
-			"tasksTitle": "Công việc"
+			"tasksTitle": "Công việc",
+			"archiveModalConfirm": "Lưu trữ dự án",
+			"archiveModalDescription": "“{{name}}” — Dự án sẽ biến mất khỏi danh sách dự án. Bạn có thể khôi phục sau.",
+			"archiveModalTitle": "Lưu trữ dự án?",
+			"archiveProject": "Lưu trữ dự án",
+			"archiveProjectDescription": "“{{name}}” — Dự án sẽ biến mất khỏi danh sách dự án. Bạn có thể khôi phục sau.",
+			"archiving": "Đang lưu trữ…",
+			"toastArchived": "Đã lưu trữ dự án",
+			"toastArchiveError": "Không thể lưu trữ dự án"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Tích hợp",
@@ -4099,7 +4107,13 @@
 				"noAccessTitle": "You don't have access to this project",
 				"notFoundDescription": "This project doesn't exist or has been deleted.",
 				"notFoundTitle": "Project not found"
-			}
+			},
+			"active": "Đang hoạt động",
+			"archived": "Đã lưu trữ",
+			"noArchived": "Không có dự án đã lưu trữ",
+			"retry": "Thử lại",
+			"restore": "Khôi phục dự án",
+			"restored": "Đã khôi phục dự án"
 		},
 		"search": {
 			"pageTitle": "Tìm kiếm",

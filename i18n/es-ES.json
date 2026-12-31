@@ -819,7 +819,15 @@
 			"moveDialogTitle": "¿Mover a otro espacio de trabajo?",
 			"moveTargetLabel": "Espacio de trabajo",
 			"moving": "Moviendo...",
-			"tasksTitle": "Tareas"
+			"tasksTitle": "Tareas",
+			"archiveModalConfirm": "Archivar proyecto",
+			"archiveModalDescription": "{{name}} pasará a la sección Archivados de Proyectos. Se conservarán todas las tareas y el historial.",
+			"archiveModalTitle": "¿Archivar el proyecto?",
+			"archiveProject": "Archivar proyecto",
+			"archiveProjectDescription": "Oculta {{name}} de la lista de proyectos. Sus tareas se conservan.",
+			"archiving": "Archivando…",
+			"toastArchived": "Proyecto archivado",
+			"toastArchiveError": "No se pudo archivar el proyecto"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Integraciones",
@@ -4172,7 +4180,13 @@
 				"noAccessTitle": "No tienes acceso a este proyecto",
 				"notFoundDescription": "Este proyecto no existe o se eliminó.",
 				"notFoundTitle": "No se encontró el proyecto"
-			}
+			},
+			"active": "Activos",
+			"archived": "Archivados",
+			"noArchived": "No hay proyectos archivados",
+			"retry": "Reintentar",
+			"restore": "Restaurar proyecto",
+			"restored": "Proyecto restaurado"
 		},
 		"search": {
 			"pageTitle": "Buscar",

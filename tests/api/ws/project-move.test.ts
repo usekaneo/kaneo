@@ -1010,6 +1010,46 @@ it("applies a newer access denial before letting a slow authorized response thro
   expect(conn.send).not.toHaveBeenCalled();
 });
 
+it("drops a timed-out archive refresh without disconnecting user sockets", async () => {
+  vi.useFakeTimers();
+  m.redis = true;
+  await initializeWebSocketAdapter();
+  const ws = { send: vi.fn(), close: vi.fn() };
+  const conn = addUserConnection("user", ws as unknown as WSContext);
+  const delayed = Promise.withResolvers<Array<{ userId: string }>>();
+  m.members.mockReturnValueOnce(delayed.promise);
+  const refresh = () =>
+    subscriber.emit(
+      "pmessage",
+      "kaneo:ws:*:broadcast",
+      "kaneo:ws:project:broadcast",
+      JSON.stringify({
+        projectId: "project",
+        message: {
+          type: "WORKSPACE_PROJECTS_CHANGED",
+          projectId: "project",
+          workspaceId: "old",
+        },
+      }),
+    );
+  try {
+    refresh();
+    await vi.advanceTimersByTimeAsync(5000);
+    delayed.resolve([{ userId: "user" }]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ws.send).not.toHaveBeenCalled();
+    expect(ws.close).not.toHaveBeenCalled();
+    refresh();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messages(ws)).toEqual([
+      { type: "WORKSPACE_PROJECTS_CHANGED", workspaceId: "old" },
+    ]);
+  } finally {
+    delayed.resolve([]);
+    removeUserConnection("user", conn);
+  }
+});
+
 it("reconnects affected sockets when a stuck lookup blocks Redis delivery", async () => {
   vi.useFakeTimers();
   m.redis = true;

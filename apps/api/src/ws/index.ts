@@ -1,3 +1,4 @@
+import { withBroadcastDeadline } from "./with-broadcast-deadline";
 import { deliverInOrder } from "./deliver-in-order";
 import { workspaceIsActive } from "../workspace/archive/active-workspace-sql";
 import { syncWorkspaceAccess } from "./workspace-access";
@@ -40,6 +41,8 @@ import type {
 } from "./broadcast-adapter";
 import { InMemoryBroadcastAdapter } from "./in-memory-broadcast-adapter";
 import { RedisBroadcastAdapter } from "./redis-broadcast-adapter";
+import type { PermissionMap } from "../utils/role-permissions";
+import { PROJECT_LIST_READ_PERMISSIONS } from "./project-read-permissions";
 import { getProjectReadAccess } from "./project-read-access";
 
 const INSTANCE_ID = randomUUID();
@@ -679,7 +682,8 @@ export async function revokeWorkspaceConnections(
 
 async function readBroadcastAccess(
   projectId: string,
-  recipients: ProjectConnection[],
+  recipients: Array<{ userId: string; apiKeyId?: string }>,
+  permissionsRequired?: PermissionMap,
 ) {
   // Wait within the broadcast deadline. A second interruption can supersede
   // a check in progress, and a failed subscription cannot authorize delivery.
@@ -739,6 +743,7 @@ async function readBroadcastAccess(
         workspaceId,
         recipients,
         rows,
+        permissionsRequired,
       ));
       const nonmembers = userIds.filter((userId) => !members.has(userId));
       if (nonmembers.length > 0) {
@@ -807,23 +812,15 @@ function currentBroadcastAccess(
   if (existing) return existing;
   // A stalled lookup must not pin subsequent updates. Reconnect only the
   // affected sockets so they fetch a fresh board instead of skipping a delta.
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<null>((resolve) => {
-    timer = setTimeout(() => {
+  const pending = withBroadcastDeadline(
+    readBroadcastAccess(projectId, recipients),
+    () =>
       reconnectProjectSockets(
         projectId,
         recipients,
         "Broadcast access check timed out",
-      );
-      resolve(null);
-    }, 5_000);
-    timer.unref?.();
-  });
-  const pending = Promise.race([
-    readBroadcastAccess(projectId, recipients),
-    deadline,
-  ]).finally(() => {
-    clearTimeout(timer);
+      ),
+  ).finally(() => {
     checks.delete(batch);
   });
   checks.set(batch, pending);
@@ -899,6 +896,48 @@ async function refreshRecoveredProjects(
   }
 }
 
+async function refreshWorkspaceProjects(
+  projectId: string,
+  workspaceId: string,
+) {
+  const recipients = [...userConnections].flatMap(([userId, connections]) =>
+    [...connections].map((conn) => ({ userId, conn, apiKeyId: conn.apiKeyId })),
+  );
+  if (recipients.length === 0) return;
+
+  // Only a refresh hint is lost on timeout. Never close unrelated user sockets.
+  const access = await withBroadcastDeadline(
+    readBroadcastAccess(projectId, recipients, PROJECT_LIST_READ_PERMISSIONS),
+  );
+  if (
+    !access ||
+    access.recovery !== adapter?.recovery ||
+    access.archived ||
+    access.workspaceId !== workspaceId
+  )
+    return;
+
+  const payload = JSON.stringify({
+    type: "WORKSPACE_PROJECTS_CHANGED",
+    workspaceId,
+  });
+  for (const { userId, conn, apiKeyId } of recipients) {
+    if (
+      !access.members.has(userId) ||
+      access.restricted.has(userId) ||
+      !access.readers.has(userId) ||
+      (apiKeyId && access.apiKeys.get(apiKeyId) !== userId) ||
+      !userConnections.get(userId)?.has(conn)
+    )
+      continue;
+    try {
+      conn.ws.send(payload);
+    } catch {
+      removeUserConnection(userId, conn);
+    }
+  }
+}
+
 async function deliverToLocalConnections(
   {
     projectId,
@@ -908,6 +947,9 @@ async function deliverToLocalConnections(
   }: BroadcastMessage,
   recovering?: ProjectConnection[],
 ) {
+  if (message.type === "WORKSPACE_PROJECTS_CHANGED") {
+    return refreshWorkspaceProjects(projectId, message.workspaceId);
+  }
   if (message.type === "PROJECT_MOVED") {
     closeLocalProjectConnections(projectId);
     return;
@@ -1299,6 +1341,17 @@ subscribeToEvent<{ workspaceId: string; pluginId: string; enabled: boolean }>(
     };
     for (const userId of await listWorkspaceRecipientIds(workspaceId))
       broadcastToUser(userId, message);
+  },
+);
+
+subscribeToEvent<{ projectId: string; workspaceId: string }>(
+  "project.archive_changed",
+  async ({ projectId, workspaceId }) => {
+    broadcastToProject(projectId, {
+      type: "WORKSPACE_PROJECTS_CHANGED",
+      projectId,
+      workspaceId,
+    });
   },
 );
 

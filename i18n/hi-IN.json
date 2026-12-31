@@ -1188,7 +1188,15 @@
 			"moveDialogTitle": "दूसरे वर्कस्पेस में ले जाएँ?",
 			"moveTargetLabel": "वर्कस्पेस",
 			"moving": "ले जाया जा रहा है...",
-			"tasksTitle": "कार्य"
+			"tasksTitle": "कार्य",
+			"archiveModalConfirm": "प्रोजेक्ट संग्रहित करें",
+			"archiveModalDescription": "“{{name}}” — यह प्रोजेक्ट सूची से हट जाएगा। आप इसे बाद में पुनर्स्थापित कर सकते हैं।",
+			"archiveModalTitle": "प्रोजेक्ट संग्रहित करें?",
+			"archiveProject": "प्रोजेक्ट संग्रहित करें",
+			"archiveProjectDescription": "“{{name}}” — यह प्रोजेक्ट सूची से हट जाएगा। आप इसे बाद में पुनर्स्थापित कर सकते हैं।",
+			"archiving": "संग्रहित किया जा रहा है…",
+			"toastArchived": "प्रोजेक्ट संग्रहित हो गया",
+			"toastArchiveError": "प्रोजेक्ट संग्रहित नहीं हो सका"
 		},
 		"projectIntegrations": {
 			"pageTitle": "एकीकरण",
@@ -4099,7 +4107,13 @@
 				"noAccessTitle": "You don't have access to this project",
 				"notFoundDescription": "This project doesn't exist or has been deleted.",
 				"notFoundTitle": "Project not found"
-			}
+			},
+			"active": "सक्रिय",
+			"archived": "संग्रहित",
+			"noArchived": "कोई संग्रहित प्रोजेक्ट नहीं है",
+			"retry": "फिर से प्रयास करें",
+			"restore": "प्रोजेक्ट पुनर्स्थापित करें",
+			"restored": "प्रोजेक्ट पुनर्स्थापित हो गया"
 		},
 		"search": {
 			"pageTitle": "खोजें",

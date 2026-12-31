@@ -1197,7 +1197,15 @@
 			"moveDialogTitle": "Mover para outro espaço de trabalho?",
 			"moveTargetLabel": "Espaço de trabalho",
 			"moving": "Movendo...",
-			"tasksTitle": "Tarefas"
+			"tasksTitle": "Tarefas",
+			"archiveModalConfirm": "Arquivar projeto",
+			"archiveModalDescription": "“{{name}}” — Ele sai da lista de projetos. Você pode restaurá-lo depois.",
+			"archiveModalTitle": "Arquivar projeto?",
+			"archiveProject": "Arquivar projeto",
+			"archiveProjectDescription": "“{{name}}” — Ele sai da lista de projetos. Você pode restaurá-lo depois.",
+			"archiving": "Arquivando…",
+			"toastArchived": "Projeto arquivado",
+			"toastArchiveError": "Não foi possível arquivar o projeto"
 		},
 		"projectIntegrations": {
 			"pageTitle": "Integrações",
@@ -4172,7 +4180,13 @@
 				"noAccessTitle": "You don't have access to this project",
 				"notFoundDescription": "This project doesn't exist or has been deleted.",
 				"notFoundTitle": "Project not found"
-			}
+			},
+			"active": "Ativos",
+			"archived": "Arquivados",
+			"noArchived": "Nenhum projeto arquivado",
+			"retry": "Tentar novamente",
+			"restore": "Restaurar projeto",
+			"restored": "Projeto restaurado"
 		},
 		"search": {
 			"pageTitle": "Buscar",

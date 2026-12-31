@@ -1895,6 +1895,14 @@
 			"backgroundRemoveSuccess": "Project background removed",
 			"backgroundRemoveError": "Failed to remove project background",
 			"dangerZone": "Danger zone",
+			"archiveProject": "Archive project",
+			"archiveProjectDescription": "Hides {{name}} from the project list. Its tasks are kept.",
+			"archiveModalTitle": "Archive project?",
+			"archiveModalDescription": "{{name}} will move to Archived in Projects. All tasks and history will be kept.",
+			"archiveModalConfirm": "Archive project",
+			"archiving": "Archiving…",
+			"toastArchived": "Project archived",
+			"toastArchiveError": "Failed to archive project",
 			"deleteProject": "Delete project",
 			"deleteProjectDescription": "Permanently deletes {{name}} and all of its tasks.",
 			"deleteModalTitle": "Delete project?",
@@ -4099,7 +4107,13 @@
 				"notFoundTitle": "Project not found",
 				"notFoundDescription": "This project doesn't exist or has been deleted.",
 				"backToWorkspace": "Back to workspace"
-			}
+			},
+			"active": "Active",
+			"archived": "Archived",
+			"noArchived": "No archived projects",
+			"retry": "Retry",
+			"restore": "Restore project",
+			"restored": "Project restored"
 		},
 		"search": {
 			"pageTitle": "Search",

@@ -1178,7 +1178,15 @@
 			"moveDialogTitle": "要移動到其他工作區嗎？",
 			"moveTargetLabel": "工作區",
 			"moving": "移動中...",
-			"tasksTitle": "任務"
+			"tasksTitle": "任務",
+			"archiveModalConfirm": "封存專案",
+			"archiveModalDescription": "“{{name}}” — 專案會從清單中隱藏，你可以稍後還原。",
+			"archiveModalTitle": "要封存專案嗎？",
+			"archiveProject": "封存專案",
+			"archiveProjectDescription": "“{{name}}” — 專案會從清單中隱藏，你可以稍後還原。",
+			"archiving": "正在封存…",
+			"toastArchived": "專案已封存",
+			"toastArchiveError": "無法封存專案"
 		},
 		"projectIntegrations": {
 			"pageTitle": "整合",
@@ -4026,7 +4034,13 @@
 				"noAccessTitle": "You don't have access to this project",
 				"notFoundDescription": "This project doesn't exist or has been deleted.",
 				"notFoundTitle": "Project not found"
-			}
+			},
+			"active": "進行中",
+			"archived": "已封存",
+			"noArchived": "沒有已封存的專案",
+			"retry": "重試",
+			"restore": "還原專案",
+			"restored": "專案已還原"
 		},
 		"search": {
 			"pageTitle": "搜尋",
