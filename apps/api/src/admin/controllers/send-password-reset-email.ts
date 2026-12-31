@@ -21,7 +21,7 @@ async function sendPasswordResetEmail(
       message: "Password sign-in is disabled on this instance.",
     });
   }
-  assertEmailDeliverable(user);
+  await assertEmailDeliverable(user);
   await deliverOrThrow(() => emailPasswordLink(user, "reset"));
 
   await recordAdminAction({

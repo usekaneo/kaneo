@@ -218,7 +218,9 @@
 				"opening": "{{provider}} 여는 중…",
 				"stuck": "진행되지 않나요?",
 				"continue": "{{provider}} 페이지로 이동"
-			}
+			},
+			"useCode": "Email me a code instead",
+			"usePassword": "Use a password instead"
 		},
 		"providers": {
 			"google": "Google",
@@ -1700,7 +1702,7 @@
 				"createdForSso": "User created for single sign-on.",
 				"createdLinkFailed": "User created. Password email failed; retry “Send password reset link”.",
 				"createdLinkSent": "User created. Password link sent to {{email}}.",
-				"createdNoSmtp": "User created. Set SMTP_HOST to send a password link.",
+				"createdNoSmtp": "User created. Set up email to send a password link.",
 				"createError": "Failed to create user",
 				"emailError": "The email could not be sent",
 				"emailVerified": "Email marked as verified",
@@ -1714,7 +1716,7 @@
 				"submit": "Create user",
 				"title": "Create user",
 				"nameRequired": "Enter a name",
-				"hintNoEmail": "Set SMTP_HOST to send password links."
+				"hintNoEmail": "Set up email to send password links."
 			},
 			"details": {
 				"emailStatus": "Email",
@@ -2539,7 +2541,10 @@
 				"webhookCreated": "Created webhook",
 				"webhookDeleted": "Deleted webhook",
 				"webhookSecretRotated": "Rotated webhook secret",
-				"webhookUpdated": "Updated webhook"
+				"webhookUpdated": "Updated webhook",
+				"instanceEmailCodeSignInUpdated": "Changed email code sign-in",
+				"instanceEmailRemoved": "Removed email settings",
+				"instanceEmailUpdated": "Updated email settings"
 			},
 			"categories": {
 				"all": "All actions",
@@ -2617,7 +2622,7 @@
 			"checkedAt": "{{time}} 확인",
 			"email": {
 				"down": "메일 서버에 연결할 수 없습니다 ({{code}})",
-				"notConfigured": "이메일을 사용하려면 SMTP_HOST와 SMTP_FROM을 설정하세요.",
+				"notConfigured": "이메일을 사용하려면 설정에서 메일 서버를 설정하세요.",
 				"ok": "메일 서버에 연결되었습니다.",
 				"send": "테스트 메일 보내기",
 				"sending": "보내는 중…",
@@ -2723,8 +2728,8 @@
 			"warnings": {
 				"noSecondAdmin": "현재 접근 가능한 관리자가 한 명뿐입니다. 사용자 관리에서 관리자를 한 명 더 지정하세요.",
 				"redisUnreachable": "Redis를 사용할 수 없습니다. 연결을 확인하세요.",
-				"registrationWithoutEmail": "이메일 설정 없이 회원가입이 허용되어 있습니다. SMTP를 설정하거나 DISABLE_REGISTRATION=true로 지정하세요.",
-				"smtpNotConfigured": "이메일이 설정되지 않았습니다. SMTP_HOST와 SMTP_FROM을 설정하세요.",
+				"registrationWithoutEmail": "이메일 설정 없이 회원가입이 허용되어 있습니다. 설정에서 메일 서버를 추가하거나 회원가입을 비활성화하세요.",
+				"smtpNotConfigured": "이메일이 설정되지 않았습니다. 설정에서 메일 서버를 추가하세요.",
 				"smtpUnreachable": "이메일을 사용할 수 없습니다. SMTP 설정을 확인하세요.",
 				"storageIncomplete": "파일 저장소 설정이 완료되지 않았습니다. S3 설정을 확인하세요.",
 				"storageUnreachable": "파일 저장소에 문제가 있습니다. S3 접근 권한을 확인하세요."
@@ -2882,6 +2887,36 @@
 			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
 			"webhookUrl": "Webhook URL",
 			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
+		},
+		"adminEmail": {
+			"codeSignIn": "Sign in with email codes",
+			"codeSignInDescription": "Sends a code by email. People with a password can still use it.",
+			"codeSignInNeedsTest": "Send a test email first",
+			"confirmAction": "It arrived, turn on",
+			"confirmDescription": "People will be asked for a code from their inbox. Anyone without a password can only sign in while email works.",
+			"confirmTitle": "Did the test email arrive?",
+			"edit": "Edit",
+			"fields": {
+				"from": "Sender address",
+				"host": "Host",
+				"password": "Password",
+				"port": "Port",
+				"security": "Security",
+				"username": "Username"
+			},
+			"loadError": "Couldn't load email settings.",
+			"verificationLock": "메일 서버를 변경하기 전에 필수 이메일 인증을 끄세요.",
+			"notSetUp": "Not set up. Password resets, invitations, and notifications aren't emailed.",
+			"notTested": "Not tested with these settings",
+			"passwordKept": "Saved. Leave empty to keep it",
+			"remove": "Remove",
+			"removeDescription": "Kaneo stops sending email and deletes the saved password. People who never set a password can't sign in until email works again.",
+			"removeTitle": "Remove the mail server?",
+			"saveTurnsOffCodes": "Saving turns off email code sign-in until you send another test email.",
+			"server": "Mail server",
+			"setUp": "Set up",
+			"tested": "Last accepted {{date}}",
+			"title": "Email"
 		}
 	},
 	"navigation": {

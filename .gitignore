@@ -61,6 +61,7 @@ compose.override.yml
 apps/web/.tanstack/
 .pi/
 .superpowers/
+openspec/
 
 # TypeScript incremental build state
 *.tsbuildinfo

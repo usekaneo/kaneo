@@ -146,10 +146,28 @@ Open **Settings → Administration → Settings** to change how the instance beh
 - **Instance URL**: shown read-only. It comes from `KANEO_CLIENT_URL`.
 - **Open registration**: when off, only people with a valid invitation can create an account, the same as `DISABLE_REGISTRATION=true`.
 - **Email and password sign-up**: when off, new accounts must use GitHub, Google, Discord, or your OIDC provider, the same as `DISABLE_PASSWORD_REGISTRATION=true`. Guest access is off while either registration setting is off.
-- **Require email verification**: new password sign-ups are emailed a confirmation link and can't sign in with their password until they confirm. Signing in before then sends a new link. Accounts that existed before you turned it on, administrator-created accounts, and accounts from email codes, magic links, or single sign-on are not affected. Needs SMTP.
+- **Require email verification**: new password sign-ups are emailed a confirmation link and can't sign in with their password until they confirm. Signing in before then sends a new link. Accounts that existed before you turned it on, administrator-created accounts, and accounts from email codes, magic links, or single sign-on are not affected. Needs SMTP, and a successful test email when the mail server is connected in the app.
 - **Default role for new users**: the instance role every new account gets, whether it signs up with a password, an email code, or single sign-on, or is created by an administrator without a role. It can be **User** or a custom role, never **Admin**, and you can only choose a role whose permissions you have. A role can't be deleted while it is the default. Guests and the first account on a new instance are not affected.
 - **Only administrators can create workspaces**: the same as `DISABLE_WORKSPACE_CREATION=true`.
 - **Integrations**: turning a provider off stops its connected projects from syncing, delivering, and handling webhooks, and stops projects from connecting, changing, or importing through it. Projects still show saved connections with a Disconnect action while the provider is off. Turning it back on resumes the saved connections.
+
+### Email
+
+Administrators can connect a mail server under **Email** on the same page, or with `GET`/`PUT`/`DELETE /api/admin/email`. No restart is needed. Only the built-in **Admin** role can see or change it, because whoever controls the mail server can read password reset links.
+
+1. Select **Set up** and enter the host, security, port, sender address, and the username and password if your server needs them. Use **STARTTLS** for port 587 and **TLS** for port 465. Kaneo never sends unencrypted with these settings. It connects and signs in to the server first, and saves nothing when that fails, so a mistake can't replace a working server.
+2. Select **Send test email** and check that it arrives.
+3. Optionally turn on **Sign in with email codes**. Kaneo asks you to confirm that the test arrived. The sign-in page then asks for a code and keeps a **Use a password instead** link, so people with a password can still get in when email fails.
+
+While **Require email verification** is on, you can still send a test email. To edit or remove the server, turn off required verification first. After editing, send a new test email before turning verification back on. Consider closing registration during the change to avoid unverified sign-ups.
+
+Setting up a mail server doesn't change how people sign in. Saving any change turns email codes off until you send another test. People who only ever used email codes have no password: they can choose **Forgot password?** to set one, which needs a working mail server. Keep that in mind before you remove it.
+
+- The password is encrypted with `NOTIFICATION_SECRET_ENCRYPTION_KEY`, which must be set to save one. Kaneo never shows it again. Enter it again after changing the host, port, or username.
+- The host must resolve to a public address. For a private or unencrypted relay, use the [SMTP environment variables](/core/installation/environment-variables#smtp-configuration), or set `KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS=true` for a private server that supports TLS.
+- When `SMTP_HOST` and `SMTP_FROM` are set, they win and the section is locked.
+
+### Environment overrides
 
 Environment variables win. When `DISABLE_REGISTRATION`, `DISABLE_PASSWORD_REGISTRATION`, or `DISABLE_WORKSPACE_CREATION` is `true`, the matching setting is locked and shows which variable sets it. On a new instance, or one that never saved settings, everything behaves as before this page existed. Sign-in providers are listed on the [System](#check-system-status) page.
 
@@ -179,7 +197,7 @@ When you run more than one API instance behind a load balancer, the checks and c
 
 Choose **Send test email** to send a short test message to your own account's address. Kaneo can't send it to anyone else. If the mail server rejects it, you see the error category (for example `EAUTH 535` for a wrong password), and the API logs the same. You can send 5 test emails every 10 minutes. Test email connections, greetings, and idle sockets time out after 10 seconds.
 
-The button is disabled until `SMTP_HOST` and `SMTP_FROM` are set. See [SMTP configuration](/core/installation/environment-variables#smtp-configuration) for the settings.
+The button is disabled until you [connect a mail server](#email) or set `SMTP_HOST` and `SMTP_FROM`. See [SMTP configuration](/core/installation/environment-variables#smtp-configuration) for the settings.
 
 ## API
 
