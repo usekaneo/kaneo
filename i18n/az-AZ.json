@@ -1129,7 +1129,8 @@
 			"colorInvalid": "Enter a hex color, such as #1d4ed8",
 			"customColor": "Custom hex color",
 			"customColorPlaceholder": "Custom, e.g. #1d4ed8",
-			"pickColor": "Pick a custom color"
+			"pickColor": "Pick a custom color",
+			"useColor": "Use this color"
 		},
 		"projectGeneral": {
 			"pageTitle": "Layihə parametrləri",

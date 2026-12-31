@@ -6132,6 +6132,9 @@
 						},
 						"colorInvalid": {
 							"type": "string"
+						},
+						"useColor": {
+							"type": "string"
 						}
 					},
 					"required": [
@@ -6173,7 +6176,8 @@
 						"pickColor",
 						"customColor",
 						"customColorPlaceholder",
-						"colorInvalid"
+						"colorInvalid",
+						"useColor"
 					]
 				},
 				"workspacePlugins": {
