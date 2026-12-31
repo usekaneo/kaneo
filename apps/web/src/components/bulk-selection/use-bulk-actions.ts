@@ -20,6 +20,7 @@ import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { PriorityGlyph } from "@/components/task-chips/priority-glyph";
 import { type ToastIcon, toast } from "@/lib/toast";
 import { useCachedProject } from "@/hooks/queries/task/use-cached-project";
+import { getSelectedTasks } from "./get-selected-tasks";
 
 export function useBulkActions(
   selectionTokens: SelectionTokens,
@@ -53,6 +54,15 @@ export function useBulkActions(
     return Array.from(byName.values());
   }, [workspaceLabels]);
 
+  const removableLabels = useMemo(() => {
+    const names = new Set(
+      getSelectedTasks(project, selectionTokens).flatMap((task) =>
+        (task.labels ?? []).map((label) => label.name),
+      ),
+    );
+    return labels.filter((label) => names.has(label.name));
+  }, [labels, project, selectionTokens]);
+
   const count = selectionTokens.size;
 
   const run = async (
@@ -76,6 +86,7 @@ export function useBulkActions(
     columns: project?.columns ?? [],
     members,
     labels,
+    removableLabels,
     permissions: {
       edit: canUpdateTasks(),
       delete: canDeleteTasks(),
@@ -110,6 +121,13 @@ export function useBulkActions(
         t("tasks:bulk.addLabelSuccess", { count }),
         TagIcon,
         t("tasks:bulk.addLabelError"),
+      ),
+    removeLabel: (labelId: string) =>
+      run(
+        (taskIds) => operations.bulkRemoveLabel({ taskIds, labelId }),
+        t("tasks:bulk.removeLabelSuccess"),
+        TagIcon,
+        t("tasks:bulk.removeLabelError"),
       ),
     setDueDate: (date: Date | undefined) =>
       run(

@@ -3832,7 +3832,10 @@
 			"priorityPlaceholder": "Atur prioritas…",
 			"assigneePlaceholder": "Tugaskan ke…",
 			"labelPlaceholder": "Tambah label…",
-			"columnPlaceholder": "Pindahkan ke kolom…"
+			"columnPlaceholder": "Pindahkan ke kolom…",
+			"removeLabel": "Remove label",
+			"removeLabelError": "Failed to remove label",
+			"removeLabelSuccess": "Label removed from the selected tasks"
 		},
 		"editor": {
 			"table": {

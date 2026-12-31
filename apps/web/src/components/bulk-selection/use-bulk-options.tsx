@@ -13,7 +13,7 @@ const PRIORITIES = ["urgent", "high", "medium", "low", "no-priority"];
 
 export function useBulkOptions(actions: BulkActions) {
   const { t } = useTranslation();
-  const { columns, members, labels } = actions;
+  const { columns, members, labels, removableLabels } = actions;
 
   return useMemo(() => {
     const columnOptions: OptionMenuItem[] = columns.map((column) => ({
@@ -38,7 +38,7 @@ export function useBulkOptions(actions: BulkActions) {
         </Avatar>
       ),
     }));
-    const labelOptions: OptionMenuItem[] = labels.map((label) => ({
+    const toLabelOption = (label: (typeof labels)[number]): OptionMenuItem => ({
       value: label.id,
       label: label.name,
       icon: (
@@ -47,7 +47,13 @@ export function useBulkOptions(actions: BulkActions) {
           style={{ backgroundColor: resolveLabelColor(label.color) }}
         />
       ),
-    }));
-    return { columnOptions, priorityOptions, memberOptions, labelOptions };
-  }, [columns, members, labels, t]);
+    });
+    return {
+      columnOptions,
+      priorityOptions,
+      memberOptions,
+      labelOptions: labels.map(toLabelOption),
+      removableLabelOptions: removableLabels.map(toLabelOption),
+    };
+  }, [columns, members, labels, removableLabels, t]);
 }

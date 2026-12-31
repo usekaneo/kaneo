@@ -3848,7 +3848,10 @@
 			"priorityPlaceholder": "設定優先順序…",
 			"assigneePlaceholder": "指派給…",
 			"labelPlaceholder": "新增標籤…",
-			"columnPlaceholder": "移至欄位…"
+			"columnPlaceholder": "移至欄位…",
+			"removeLabel": "Remove label",
+			"removeLabelError": "Failed to remove label",
+			"removeLabelSuccess": "Label removed from the selected tasks"
 		},
 		"editor": {
 			"table": {

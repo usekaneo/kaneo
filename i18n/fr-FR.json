@@ -3956,7 +3956,10 @@
 			"priorityPlaceholder": "Définir la priorité…",
 			"assigneePlaceholder": "Assigner à…",
 			"labelPlaceholder": "Ajouter une étiquette…",
-			"columnPlaceholder": "Déplacer vers la colonne…"
+			"columnPlaceholder": "Déplacer vers la colonne…",
+			"removeLabel": "Remove label",
+			"removeLabelError": "Failed to remove label",
+			"removeLabelSuccess": "Label removed from the selected tasks"
 		},
 		"editor": {
 			"table": {

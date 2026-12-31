@@ -3908,7 +3908,10 @@
 			"priorityPlaceholder": "Angiv prioritet…",
 			"assigneePlaceholder": "Tildel til…",
 			"labelPlaceholder": "Tilføj etiket…",
-			"columnPlaceholder": "Flyt til kolonne…"
+			"columnPlaceholder": "Flyt til kolonne…",
+			"removeLabel": "Remove label",
+			"removeLabelError": "Failed to remove label",
+			"removeLabelSuccess": "Label removed from the selected tasks"
 		},
 		"editor": {
 			"table": {

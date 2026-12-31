@@ -3909,7 +3909,10 @@
 			"priorityPlaceholder": "设置优先级…",
 			"assigneePlaceholder": "分配给…",
 			"labelPlaceholder": "添加标签…",
-			"columnPlaceholder": "移至列…"
+			"columnPlaceholder": "移至列…",
+			"removeLabel": "Remove label",
+			"removeLabelError": "Failed to remove label",
+			"removeLabelSuccess": "Label removed from the selected tasks"
 		},
 		"editor": {
 			"table": {

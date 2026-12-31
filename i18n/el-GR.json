@@ -3894,7 +3894,10 @@
 			"priorityPlaceholder": "Ορισμός προτεραιότητας…",
 			"assigneePlaceholder": "Ανάθεση σε…",
 			"labelPlaceholder": "Προσθήκη ετικέτας…",
-			"columnPlaceholder": "Μετακίνηση σε στήλη…"
+			"columnPlaceholder": "Μετακίνηση σε στήλη…",
+			"removeLabel": "Remove label",
+			"removeLabelError": "Failed to remove label",
+			"removeLabelSuccess": "Label removed from the selected tasks"
 		},
 		"editor": {
 			"table": {

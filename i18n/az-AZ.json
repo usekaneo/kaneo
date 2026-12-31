@@ -3905,7 +3905,10 @@
 			"priorityPlaceholder": "Prioriteti təyin et…",
 			"assigneePlaceholder": "Təyin et…",
 			"labelPlaceholder": "Etiket əlavə et…",
-			"columnPlaceholder": "Sütuna köçür…"
+			"columnPlaceholder": "Sütuna köçür…",
+			"removeLabel": "Remove label",
+			"removeLabelError": "Failed to remove label",
+			"removeLabelSuccess": "Label removed from the selected tasks"
 		},
 		"editor": {
 			"table": {

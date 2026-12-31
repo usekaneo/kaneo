@@ -3894,7 +3894,10 @@
 			"priorityPlaceholder": "Постави приоритет…",
 			"assigneePlaceholder": "Додели на…",
 			"labelPlaceholder": "Додај ознака…",
-			"columnPlaceholder": "Премести во колона…"
+			"columnPlaceholder": "Премести во колона…",
+			"removeLabel": "Remove label",
+			"removeLabelError": "Failed to remove label",
+			"removeLabelSuccess": "Label removed from the selected tasks"
 		},
 		"editor": {
 			"table": {

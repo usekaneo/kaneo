@@ -125,6 +125,20 @@ export function useBulkOperations() {
     },
   });
 
+  const bulkRemoveLabel = useMutation({
+    mutationFn: ({
+      taskIds,
+      labelId,
+    }: {
+      taskIds: string[];
+      labelId: string;
+    }) => bulkOperation({ taskIds, operation: "removeLabel", value: labelId }),
+    onSuccess: () => {
+      invalidateCommon();
+      queryClientRef.invalidateQueries({ queryKey: ["labels"] });
+    },
+  });
+
   const bulkDueDate = useMutation({
     mutationFn: async ({
       taskIds,
@@ -154,6 +168,7 @@ export function useBulkOperations() {
     bulkMoveToBoard: bulkChangeStatus.mutateAsync,
     bulkPriority: bulkPriority.mutateAsync,
     bulkAddLabel: bulkAddLabel.mutateAsync,
+    bulkRemoveLabel: bulkRemoveLabel.mutateAsync,
     bulkDueDate: bulkDueDate.mutateAsync,
   };
 }

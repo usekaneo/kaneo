@@ -3960,7 +3960,10 @@
 			"priorityPlaceholder": "Establecer prioridad…",
 			"assigneePlaceholder": "Asignar a…",
 			"labelPlaceholder": "Añadir etiqueta…",
-			"columnPlaceholder": "Mover a la columna…"
+			"columnPlaceholder": "Mover a la columna…",
+			"removeLabel": "Remove label",
+			"removeLabelError": "Failed to remove label",
+			"removeLabelSuccess": "Label removed from the selected tasks"
 		},
 		"move": {
 			"title": "Mover tarea",

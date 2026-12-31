@@ -67,6 +67,11 @@ export function BulkBar({
   const options = useBulkOptions(actions);
   const { mounted, hidden, displayCount } = useToolbarPresence(actions.count);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [commandGroup, setCommandGroup] = useState<string | null>(null);
+  const openCommand = (group: string | null) => {
+    setCommandGroup(group);
+    setCommandOpen(true);
+  };
   useBulkSelectionKeys({
     hasSelection: actions.count > 0,
     selectAll,
@@ -151,6 +156,17 @@ export function BulkBar({
           ),
         }
       : null,
+    can.labels
+      ? {
+          value: "remove-label",
+          label: t("tasks:bulk.removeLabel"),
+          items: toCommandItems(
+            "remove-label",
+            options.removableLabelOptions,
+            actions.removeLabel,
+          ),
+        }
+      : null,
     can.edit || can.delete
       ? {
           value: "actions",
@@ -180,6 +196,9 @@ export function BulkBar({
         }
       : null,
   ].filter((group): group is BulkCommandGroup => Boolean(group?.items.length));
+
+  const hasGroup = (value: string) =>
+    groups.some((group) => group.value === value);
 
   const moveLabel =
     variant === "board"
@@ -279,7 +298,12 @@ export function BulkBar({
             ))}
           {groups.length > 0 && (
             <BulkMoreMenu
-              onSearch={() => setCommandOpen(true)}
+              onSearch={() => openCommand(null)}
+              onRemoveLabel={
+                hasGroup("remove-label")
+                  ? () => openCommand("remove-label")
+                  : undefined
+              }
               onArchive={can.edit ? () => void actions.archive() : undefined}
               onDelete={can.delete ? actions.deleteConfirm.request : undefined}
             />
@@ -290,7 +314,11 @@ export function BulkBar({
       <BulkActionCommand
         open={commandOpen}
         onOpenChange={setCommandOpen}
-        groups={groups}
+        groups={
+          commandGroup
+            ? groups.filter((group) => group.value === commandGroup)
+            : groups
+        }
       />
 
       <BulkDeleteConfirm

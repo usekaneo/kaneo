@@ -16,12 +16,15 @@ import { BulkBar } from "./bulk-bar";
 import { useBulkActions } from "./use-bulk-actions";
 import { useBulkRequestStore } from "./bulk-request-store";
 
-const { bulkArchive, bulkDelete, canEdit, success } = vi.hoisted(() => ({
-  bulkArchive: vi.fn(),
-  bulkDelete: vi.fn().mockResolvedValue(undefined),
-  canEdit: vi.fn(() => false),
-  success: vi.fn(),
-}));
+const { board, bulkArchive, bulkDelete, bulkRemoveLabel, canEdit, success } =
+  vi.hoisted(() => ({
+    board: { project: undefined as unknown, labels: [] as unknown[] },
+    bulkRemoveLabel: vi.fn(),
+    bulkArchive: vi.fn(),
+    bulkDelete: vi.fn().mockResolvedValue(undefined),
+    canEdit: vi.fn(() => false),
+    success: vi.fn(),
+  }));
 
 vi.mock("react-i18next", async () => ({
   ...(await vi.importActual<typeof import("react-i18next")>("react-i18next")),
@@ -35,12 +38,13 @@ vi.mock("@/hooks/mutations/task/use-bulk-operations", () => ({
   useBulkOperations: () => ({
     bulkArchive,
     bulkDelete,
+    bulkRemoveLabel,
     isDeleting: false,
   }),
 }));
 
 vi.mock("@/hooks/queries/task/use-cached-project", () => ({
-  useCachedProject: () => undefined,
+  useCachedProject: () => board.project,
 }));
 
 vi.mock("@/hooks/queries/workspace/use-active-workspace", () => ({
@@ -52,7 +56,7 @@ vi.mock("@/hooks/queries/workspace-users/use-get-project-members", () => ({
 }));
 
 vi.mock("@/hooks/queries/label/use-get-labels-by-workspace", () => ({
-  default: () => ({}),
+  default: () => ({ data: board.labels }),
 }));
 
 vi.mock("@/hooks/use-workspace-permission", () => ({
@@ -70,6 +74,8 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   canEdit.mockReset();
+  board.project = undefined;
+  board.labels = [];
   useBulkSelectionStore.setState(useBulkSelectionStore.getInitialState());
   useBulkRequestStore.setState(useBulkRequestStore.getInitialState());
 });
@@ -252,4 +258,58 @@ it("keeps a task selected again while delete is pending", async () => {
     selectionAnchorId: "a",
     isSelectMode: true,
   });
+});
+
+it("offers only labels on the selected tasks for removal", async () => {
+  canEdit.mockReturnValue(true);
+  const task = (id: string, ...names: string[]) => ({
+    id,
+    labels: names.map((name) => ({ id: `${id}-${name}`, name })),
+  });
+  board.project = {
+    columns: [{ tasks: [task("a", "old"), task("c", "other")] }],
+    plannedTasks: [task("b", "old", "bug")],
+  };
+  board.labels = ["bug", "old", "other", "unused"].map((name) => ({
+    id: `workspace-${name}`,
+    name,
+    color: "gray",
+    taskId: null,
+  }));
+  useBulkSelectionStore.getState().selectTasks(["a", "b"]);
+  render(<BoardBulkBar />, { wrapper: TooltipProvider });
+  fireEvent.click(
+    screen.getByRole("button", { name: "tasks:bulk.moreActions" }),
+  );
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: "tasks:bulk.removeLabel" }),
+  );
+
+  const options = await screen.findAllByRole("option");
+  expect(options.map((option) => option.textContent)).toEqual(["bug", "old"]);
+  fireEvent.click(options[1]);
+  await waitFor(() =>
+    expect(useBulkSelectionStore.getState().selectedTaskIds.size).toBe(0),
+  );
+  expect(bulkRemoveLabel).toHaveBeenCalledExactlyOnceWith({
+    taskIds: ["a", "b"],
+    labelId: "workspace-old",
+  });
+});
+
+it("hides label removal when the selected tasks have no labels", async () => {
+  canEdit.mockReturnValue(true);
+  board.project = {
+    columns: [{ tasks: [{ id: "a", labels: [] }] }],
+    plannedTasks: [],
+  };
+  useBulkSelectionStore.getState().selectTask("a");
+  render(<BoardBulkBar />, { wrapper: TooltipProvider });
+  fireEvent.click(
+    screen.getByRole("button", { name: "tasks:bulk.moreActions" }),
+  );
+  await screen.findByRole("menuitem", { name: "tasks:bulk.archive" });
+  expect(
+    screen.queryByRole("menuitem", { name: "tasks:bulk.removeLabel" }),
+  ).toBeNull();
 });

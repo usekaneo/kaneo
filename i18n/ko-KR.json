@@ -3848,7 +3848,10 @@
 			"priorityPlaceholder": "우선순위 설정…",
 			"assigneePlaceholder": "담당자 지정…",
 			"labelPlaceholder": "라벨 추가…",
-			"columnPlaceholder": "열로 이동…"
+			"columnPlaceholder": "열로 이동…",
+			"removeLabel": "Remove label",
+			"removeLabelError": "Failed to remove label",
+			"removeLabelSuccess": "Label removed from the selected tasks"
 		},
 		"editor": {
 			"table": {
