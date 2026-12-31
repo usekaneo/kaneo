@@ -155,7 +155,10 @@ export function LabelForm({ label, workspaceId, onClose }: LabelFormProps) {
             onChange={changeColor}
           />
         </div>
-        <LabelPreview name={name.trim()} color={color} />
+        <LabelPreview
+          name={name.trim()}
+          color={toHexLabelColor(color) ?? color}
+        />
       </DialogPanel>
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onClose}>

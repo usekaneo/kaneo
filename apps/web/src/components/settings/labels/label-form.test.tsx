@@ -124,3 +124,13 @@ it("keeps an imported CSS color when only the name changes", async () => {
     ),
   );
 });
+
+it("previews a hex color typed without the leading #", () => {
+  renderForm();
+  fireEvent.change(hexField(), { target: { value: "1d4ed8" } });
+
+  const preview = screen.getByText(text("preview")).parentElement;
+  expect(preview?.querySelector("[style]")).toHaveStyle({
+    backgroundColor: "#1d4ed8",
+  });
+});
