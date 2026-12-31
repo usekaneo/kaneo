@@ -218,6 +218,19 @@ export const importTasksBody = z.object({
         description:
           "Assignable user's ID or email address. Emails match case-insensitively. Null, empty, or omitted leaves the task unassigned.",
       }),
+      labels: z
+        .array(
+          z.object({
+            name: z.string().trim().min(1).max(1024),
+            color: z.string().trim().min(1).max(64).optional(),
+          }),
+        )
+        .max(50)
+        .optional()
+        .openapi({
+          description:
+            "Optional labels, matched to workspace labels by name. An existing label is reused in its own color; a new one is created only when the caller has label:create permission, otherwise that label is skipped with a warning. Blank names are ignored and repeated names count once.",
+        }),
     }),
   ),
 });
