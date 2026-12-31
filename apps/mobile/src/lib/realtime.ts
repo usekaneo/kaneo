@@ -6,6 +6,7 @@ import {
   createRealtimeConnection,
   type RealtimeEvent,
   type RealtimeSocket,
+  type ReconnectRefresh,
 } from "./realtime-connection";
 import { useSession } from "./session";
 
@@ -17,11 +18,14 @@ import { useSession } from "./session";
 export function useRealtime(
   path: string | null,
   onEvent: (event: RealtimeEvent) => void,
+  reconnect?: ReconnectRefresh,
 ) {
   const session = useSession();
-  const handler = useRef(onEvent);
+  const handlers = useRef({ onEvent, reconnect });
+  const refreshOnReconnect = !!reconnect;
+  const hintDelayMs = reconnect?.hintDelayMs;
   useEffect(() => {
-    handler.current = onEvent;
+    handlers.current = { onEvent, reconnect };
   });
 
   useEffect(() => {
@@ -40,7 +44,15 @@ export function useRealtime(
         ) => RealtimeSocket;
         return new Ctor(url, null, { headers: credentialHeaders(session) });
       },
-      (event) => handler.current(event),
+      (event) => handlers.current.onEvent(event),
+      refreshOnReconnect
+        ? {
+            hintDelayMs,
+            refresh: () => handlers.current.reconnect?.refresh(),
+            isScheduled: () =>
+              handlers.current.reconnect?.isScheduled?.() ?? false,
+          }
+        : undefined,
     );
     let running = true;
     connection.start();
@@ -57,5 +69,5 @@ export function useRealtime(
       sub.remove();
       connection.stop();
     };
-  }, [session, path]);
+  }, [session, path, refreshOnReconnect, hintDelayMs]);
 }
