@@ -1,2 +1,18 @@
 set -e
-pnpm lint
+
+# A tooling or ignore-rule change can affect files outside the commit.
+git diff --cached --quiet -- \
+  vite.config.ts package.json pnpm-workspace.yaml pnpm-lock.yaml \
+  ':(glob)**/.gitignore' || {
+  status=$?
+  [ "$status" -eq 1 ] || exit "$status"
+  exec pnpm lint
+}
+
+# Preserve git's exit status and skip xargs on deletion-only commits.
+paths=$(mktemp)
+trap 'rm -f -- "$paths"' EXIT
+git diff --cached --name-only --diff-filter=ACMRT -z > "$paths"
+if [ -s "$paths" ]; then
+  xargs -0 pnpm exec vp check --no-error-on-unmatched-pattern -- < "$paths"
+fi
