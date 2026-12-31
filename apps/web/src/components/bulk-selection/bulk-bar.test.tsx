@@ -16,15 +16,23 @@ import { BulkBar } from "./bulk-bar";
 import { useBulkActions } from "./use-bulk-actions";
 import { useBulkRequestStore } from "./bulk-request-store";
 
-const { board, bulkArchive, bulkDelete, bulkRemoveLabel, canEdit, success } =
-  vi.hoisted(() => ({
-    board: { project: undefined as unknown, labels: [] as unknown[] },
-    bulkRemoveLabel: vi.fn(),
-    bulkArchive: vi.fn(),
-    bulkDelete: vi.fn().mockResolvedValue(undefined),
-    canEdit: vi.fn(() => false),
-    success: vi.fn(),
-  }));
+const {
+  board,
+  bulkArchive,
+  bulkDelete,
+  bulkRemoveLabel,
+  canEdit,
+  pickProject,
+  success,
+} = vi.hoisted(() => ({
+  board: { project: undefined as unknown, labels: [] as unknown[] },
+  bulkRemoveLabel: vi.fn(),
+  pickProject: vi.fn(),
+  bulkArchive: vi.fn(),
+  bulkDelete: vi.fn().mockResolvedValue(undefined),
+  canEdit: vi.fn(() => false),
+  success: vi.fn(),
+}));
 
 vi.mock("react-i18next", async () => ({
   ...(await vi.importActual<typeof import("react-i18next")>("react-i18next")),
@@ -40,6 +48,14 @@ vi.mock("@/hooks/mutations/task/use-bulk-operations", () => ({
     bulkDelete,
     bulkRemoveLabel,
     isDeleting: false,
+  }),
+}));
+
+vi.mock("./use-bulk-move", () => ({
+  useBulkMove: () => ({
+    projectOptions: [{ value: "to", label: "Mobile app" }],
+    pickProject,
+    status: { open: false, onOpenChange: vi.fn(), options: [], pick: vi.fn() },
   }),
 }));
 
@@ -311,5 +327,30 @@ it("hides label removal when the selected tasks have no labels", async () => {
   await screen.findByRole("menuitem", { name: "tasks:bulk.archive" });
   expect(
     screen.queryByRole("menuitem", { name: "tasks:bulk.removeLabel" }),
+  ).toBeNull();
+});
+
+it("offers other projects only to people who can edit tasks", async () => {
+  canEdit.mockReturnValue(true);
+  useBulkSelectionStore.getState().selectTask("a");
+  const { unmount } = render(<BoardBulkBar />, { wrapper: TooltipProvider });
+  const openMenu = () =>
+    fireEvent.click(
+      screen.getByRole("button", { name: "tasks:bulk.moreActions" }),
+    );
+  openMenu();
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: "tasks:bulk.moveToProject" }),
+  );
+  fireEvent.click(await screen.findByRole("option", { name: "Mobile app" }));
+  expect(pickProject).toHaveBeenCalledExactlyOnceWith("to");
+  unmount();
+
+  canEdit.mockReturnValue(false);
+  render(<BoardBulkBar />, { wrapper: TooltipProvider });
+  openMenu();
+  await screen.findByRole("menuitem", { name: "tasks:bulk.delete" });
+  expect(
+    screen.queryByRole("menuitem", { name: "tasks:bulk.moveToProject" }),
   ).toBeNull();
 });

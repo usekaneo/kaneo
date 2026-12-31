@@ -29,6 +29,7 @@ import type { OptionMenuItem } from "@/components/common/option-menu/option-menu
 import { BulkOptionPopover } from "./bulk-option-popover";
 import { toolbarPresenceClass } from "./toolbar-presence-class";
 import { useBulkActions } from "./use-bulk-actions";
+import { useBulkMove } from "./use-bulk-move";
 import { useBulkOptions } from "./use-bulk-options";
 import { useBulkSelectionKeys } from "./use-bulk-selection-keys";
 import { useToolbarPresence } from "./use-toolbar-presence";
@@ -64,6 +65,7 @@ export function BulkBar({
 }: BulkBarProps) {
   const { t } = useTranslation();
   const actions = useBulkActions(selectionTokens, removeFromSelection);
+  const move = useBulkMove(selectionTokens, removeFromSelection);
   const options = useBulkOptions(actions);
   const { mounted, hidden, displayCount } = useToolbarPresence(actions.count);
   const [commandOpen, setCommandOpen] = useState(false);
@@ -165,6 +167,13 @@ export function BulkBar({
             options.removableLabelOptions,
             actions.removeLabel,
           ),
+        }
+      : null,
+    can.edit
+      ? {
+          value: "move",
+          label: t("tasks:bulk.moveToProject"),
+          items: toCommandItems("move", move.projectOptions, move.pickProject),
         }
       : null,
     can.edit || can.delete
@@ -299,6 +308,9 @@ export function BulkBar({
           {groups.length > 0 && (
             <BulkMoreMenu
               onSearch={() => openCommand(null)}
+              onMoveToProject={
+                hasGroup("move") ? () => openCommand("move") : undefined
+              }
               onRemoveLabel={
                 hasGroup("remove-label")
                   ? () => openCommand("remove-label")
@@ -319,6 +331,22 @@ export function BulkBar({
             ? groups.filter((group) => group.value === commandGroup)
             : groups
         }
+      />
+
+      <BulkActionCommand
+        open={move.status.open}
+        onOpenChange={move.status.onOpenChange}
+        groups={[
+          {
+            value: "move-status",
+            label: t("tasks:bulk.moveToProjectStatus"),
+            items: toCommandItems(
+              "move-status",
+              move.status.options,
+              move.status.pick,
+            ),
+          },
+        ]}
       />
 
       <BulkDeleteConfirm
