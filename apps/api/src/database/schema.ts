@@ -1486,6 +1486,12 @@ export const externalLinkTable = pgTable(
       .where(
         sql`${table.resourceType} = 'issue' AND ${table.metadata} LIKE '%"deferredIssueEdit":%'`,
       ),
+    // Match replayDeferredLabelFields exactly. Cleared markers stay in metadata as null.
+    index("external_link_deferred_label_fields_idx")
+      .on(table.id)
+      .where(
+        sql`${table.resourceType} = 'issue' AND ${table.metadata} LIKE '%"syncLabelFieldsDeferred":"%'`,
+      ),
   ],
 );
 
