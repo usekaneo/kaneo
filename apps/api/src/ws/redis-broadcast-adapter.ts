@@ -31,6 +31,8 @@ const userBroadcastSchema = v.object({
 export class RedisBroadcastAdapter implements BroadcastAdapter {
   private readonly deliveries = new Set<Promise<void>>();
   private recoveryHandler: (() => void) | null = null;
+  private retry?: ReturnType<typeof setTimeout>;
+  recovery?: Promise<void>;
   private subscribed = false;
   private userSubscribed = false;
   private _pmessageHandler:
@@ -136,22 +138,32 @@ export class RedisBroadcastAdapter implements BroadcastAdapter {
     };
     (getRedisSub() as Redis).on("pmessage", this._userPmessageHandler);
     if (onRecovery) {
+      let delay = 1_000;
       this.recoveryHandler = () => {
         if (!this.userSubscribed) return;
-        // A browser socket can stay open while this subscriber misses messages.
-        // Restore the subscription before taking an authoritative snapshot.
+        clearTimeout(this.retry);
+        // Only the latest subscription can establish a fresh access snapshot.
+        // Serialize checks, including after a failed attempt.
+        const previous = this.recovery;
+        const recover = async () => {
+          await previous?.catch(() => {});
+          if (this.recovery !== current) return;
+          await getRedisSub().psubscribe(CHANNEL_PATTERN, USER_CHANNEL_PATTERN);
+          if (this.recovery !== current) return;
+          await onRecovery();
+          delay = 1_000;
+        };
+        const current = recover();
+        this.recovery = current;
         this.trackDelivery(
-          getRedisSub()
-            .psubscribe(USER_CHANNEL_PATTERN)
-            .then(async () => {
-              if (this.userSubscribed) await onRecovery();
-            })
-            .catch((error) => {
-              console.error(
-                "Failed to recover user broadcast subscription:",
-                error,
-              );
-            }),
+          current.catch((error) => {
+            console.error("Failed to recover broadcast subscriptions:", error);
+            // A transient failure need not cause another Redis ready event.
+            if (this.recovery !== current) return;
+            this.retry = setTimeout(() => this.recoveryHandler?.(), delay);
+            this.retry.unref();
+            delay = Math.min(delay * 2, 30_000);
+          }),
         );
       };
       getRedisSub().on("ready", this.recoveryHandler);
@@ -162,6 +174,8 @@ export class RedisBroadcastAdapter implements BroadcastAdapter {
   async shutdown(): Promise<void> {
     const sub = getRedisSub() as Redis;
     this.userSubscribed = false;
+    clearTimeout(this.retry);
+    this.recovery = undefined;
     if (this.recoveryHandler) {
       sub.off("ready", this.recoveryHandler);
       this.recoveryHandler = null;

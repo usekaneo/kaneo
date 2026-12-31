@@ -36,6 +36,24 @@ function board() {
 }
 
 describe("bounded board cache updates", () => {
+  it.each([
+    [1, ["a", "b", "c", "d"]],
+    [null, ["b", "c", "a", "d"]],
+  ] as const)(
+    "inserts a moved task at position %s in board page order",
+    (position, ids) => {
+      const current = board();
+      const task = { ...current.columns[0].tasks[0], status: "doing" };
+      current.columns[1].tasks = [
+        { ...task, id: "b", position: 1 },
+        { ...task, id: "c", position: 2 },
+        { ...task, id: "d", position: null },
+      ];
+      const updated = patchBoardTask(current, "a", { ...task, position });
+      expect(updated?.columns[1].tasks.map(({ id }) => id)).toEqual(ids);
+    },
+  );
+
   it.each(["todo", "planned", "archived"])(
     "keeps equally positioned %s tasks in their original order on a title edit",
     (status) => {
