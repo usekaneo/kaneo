@@ -190,7 +190,7 @@ overrides:
   minimatch: 11.0.25
   mongodb: 7.8.0
   glob: 14.0.6
-  node-forge: 1.4.4
+  node-forge: 1.5.0
   rollup: 4.65.1
   seroval: 1.6.11
   effect@<4.0.0-0: '>=3.20.0'
@@ -8835,8 +8835,8 @@ packages:
       encoding:
         optional: true
 
-  node-forge@1.4.4:
-    resolution: {integrity: sha512-T6VRRpF3+czIGcXW/LOeoD7Ej28d8CF1UMEAbJyJRUtYMvyXAgxUPW2kbUibumvV9LiUQAznJOFyeYclzSJMMg==}
+  node-forge@1.5.0:
+    resolution: {integrity: sha512-tgu4P1sZf7VLoFb6MYApMTG1R2wEItBN7GFtY180fgwO7ePGH7yIzRK97YsRiRJJZZTwEFOHnz+naCvz8DJgMQ==}
     engines: {node: '>= 6.13.0'}
 
   node-int64@0.4.0:
@@ -12474,7 +12474,7 @@ snapshots:
       glob: 14.0.6
       lan-network: 0.2.1
       multitars: 1.0.2
-      node-forge: 1.4.4
+      node-forge: 1.5.0
       npm-package-arg: 11.0.3
       ora: 3.4.0
       picomatch: 4.0.7
@@ -12511,7 +12511,7 @@ snapshots:
 
   '@expo/code-signing-certificates@0.0.7':
     dependencies:
-      node-forge: 1.4.4
+      node-forge: 1.5.0
 
   '@expo/config-plugins@58.0.10(supports-color@8.1.1)(typescript@7.0.2)':
     dependencies:
@@ -19049,7 +19049,7 @@ snapshots:
     dependencies:
       whatwg-url: 5.0.0
 
-  node-forge@1.4.4: {}
+  node-forge@1.5.0: {}
 
   node-int64@0.4.0: {}
 
